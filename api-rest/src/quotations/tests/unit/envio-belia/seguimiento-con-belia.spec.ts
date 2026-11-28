@@ -162,9 +162,12 @@ describe('SeguimientoConBeliaService.preparar', () => {
     expect(
       outlook.buscar.mock.calls.every(([b]: [string]) => b === ENSAYO),
     ).toBe(true);
-    const mensaje = (preguntarALaIA as jest.Mock).mock.calls[0][3] as string;
+    const llamadas = (preguntarALaIA as jest.Mock).mock.calls as unknown[][];
+    const mensaje = llamadas[0][3] as string;
     expect(mensaje).toContain(CONTACTO);
-    const borrador = outlook.borradorParaEnviar.mock.calls[0][0];
+    const borrador = (
+      outlook.borradorParaEnviar.mock.calls as unknown[][]
+    )[0][0];
     expect(borrador).toMatchObject({
       buzon: ENSAYO,
       idMensaje: null,
@@ -190,12 +193,16 @@ describe('SeguimientoConBeliaService.preparar', () => {
   });
 });
 
+type FilaDeBitacora = { tipo: string; next_contact_date: string; note: string };
+const filaAnotada = (b: { crearComoBeliaAPedidoDe: jest.Mock }) =>
+  (b.crearComoBeliaAPedidoDe.mock.calls as unknown[][])[0][1] as FilaDeBitacora;
+
 describe('SeguimientoConBeliaService.enviar', () => {
   it('envía y anota el próximo correo en 14 días con lo hablado', async () => {
     const { s, outlook, bitacora } = armar();
     const r = await s.enviar(preparado(), usuario);
     expect(outlook.enviar).toHaveBeenCalledWith(CONTACTO, 'inm1');
-    const [, fila] = bitacora.crearComoBeliaAPedidoDe.mock.calls[0];
+    const fila = filaAnotada(bitacora);
     expect(fila.tipo).toBe('correo');
     expect(fila.next_contact_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(fila.note).toMatch(/Seguimiento con IA enviado desde contacto@/);
@@ -206,7 +213,7 @@ describe('SeguimientoConBeliaService.enviar', () => {
   it('con dos sin respuesta, lo que sigue es llamar', async () => {
     const { s, bitacora } = armar();
     await s.enviar(preparado({ sin_respuesta: 1 }), usuario);
-    const [, fila] = bitacora.crearComoBeliaAPedidoDe.mock.calls[0];
+    const fila = filaAnotada(bitacora);
     expect(fila.tipo).toBe('llamada');
     expect(fila.note).toMatch(/toca llamar/);
   });
