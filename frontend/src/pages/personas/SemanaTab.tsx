@@ -1495,6 +1495,15 @@ function CasillaAbierta({
   const todasLasDeLosDias = variosDias
     ? variosDias.flatMap((d) => asignadosEn(d))
     : asignados;
+  // La lista: cada persona una vez, con su jornada del primer día en
+  // que aparece (la que está solo el jueves también se ve).
+  const enLista = variosDias
+    ? todasLasDeLosDias.filter(
+        (a, i, xs) =>
+          a.person_id == null ||
+          xs.findIndex((x) => x.person_id === a.person_id) === i,
+      )
+    : asignados;
   const suyasEnLosDias = (a: Asignacion) =>
     variosDias && a.person_id != null
       ? todasLasDeLosDias.filter((x) => x.person_id === a.person_id)
@@ -1503,7 +1512,7 @@ function CasillaAbierta({
     id: number,
     cambios: Parameters<typeof updateStaff>[1],
   ) => {
-    const a = asignados.find((x) => x.id === id);
+    const a = todasLasDeLosDias.find((x) => x.id === id);
     const suyas = a ? suyasEnLosDias(a) : [];
     if (suyas.length === 0) {
       onCambiar(id, cambios);
@@ -1689,9 +1698,9 @@ function CasillaAbierta({
         className={guardando ? "space-y-3 opacity-50 pointer-events-none select-none" : "space-y-3"}
       >
 
-      {asignados.length > 0 && (
+      {enLista.length > 0 && (
         <ul className="space-y-1.5">
-          {asignados.map((a) =>
+          {enLista.map((a) =>
             a.id < 0 ? (
               <li
                 key={a.id}
@@ -1890,7 +1899,9 @@ function CasillaAbierta({
         onAbiertoChange={setAbierto}
         placeholder={
           disponibles.length === 0
-            ? "Nadie disponible ese día"
+            ? variosDias
+              ? "Nadie libre en todos esos días"
+              : "Nadie disponible ese día"
             : soloPlantaDeEsteCargo
               ? `Traer a alguien de planta de ${fila.cargo}…`
               : "Buscar y poner a alguien…"
@@ -1898,8 +1909,9 @@ function CasillaAbierta({
       />
       {esEvento && disponibles.length === 0 && (
         <p className="text-xs text-amber-700">
-          Todos están ocupados ese día: en el staff, en otro evento o
-          ya en esta casilla. Solo se ofrece gente disponible.
+          {variosDias
+            ? "Nadie está libre en todos esos días. Elige menos días, o pon a cada uno en su día."
+            : "Todos están ocupados ese día: en el staff, en otro evento o ya en esta casilla. Solo se ofrece gente disponible."}
         </p>
       )}
 
