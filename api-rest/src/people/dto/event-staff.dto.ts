@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
 } from 'class-validator';
 
 /** Una persona trabajando un día de un evento. El cargo y planta/freelance
@@ -115,4 +116,16 @@ export class UpdateEventStaffDto {
   @IsOptional()
   @IsString()
   notes?: string | null;
+
+  // Las tareas de la jornada, mañana y tarde (migración 218): se
+  // imprimen en la hoja del día; vacías, quedan para escribir a mano.
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  tareas_am?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  tareas_pm?: string | null;
 }
