@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Loader2, Trash2, X } from "lucide-react";
 import AgregadorDeItems from "../../components/selects/AgregadorDeItems";
 import NumberInput from "../../components/inputs/NumberInput";
 import {
@@ -1317,51 +1317,11 @@ function HorarioDelDia({
   readonly asignacion: Asignacion;
   readonly onCambiar: (id: number, cambios: Parameters<typeof updateStaff>[1]) => void;
 }) {
-  const [editando, setEditando] = useState(false);
+  // SIEMPRE EDITABLE (Felipe, 28-11-2026: «¿se puede dejar siempre
+  // como editable, sin la necesidad del lápiz?»). Antes se veía el
+  // resumen con un lápiz que abría estas mismas cajas con «Listo».
   const horas = horasTrabajadas(a.starts_at, a.ends_at, a.break_minutes);
   const TOPE_INFORMATIVO = 12;
-
-  if (!editando) {
-    const colacion =
-      a.break_minutes === 60
-        ? " · col. 1 h"
-        : a.break_minutes === 30
-          ? " · col. 30 m"
-          : "";
-    return (
-      <div className="flex items-center gap-2 text-xs text-gray-500">
-        <Clock className="w-3.5 h-3.5 shrink-0" />
-        <span>
-          {a.starts_at && a.ends_at
-            ? `${a.starts_at.slice(0, 5)}–${a.ends_at.slice(0, 5)}${colacion}`
-            : "sin horario"}
-        </span>
-        {horas !== null && (
-          <span
-            className={`tabular-nums font-medium ${
-              horas > TOPE_INFORMATIVO ? "text-amber-700" : "text-gray-700"
-            }`}
-            title={
-              horas > TOPE_INFORMATIVO
-                ? `Más de ${TOPE_INFORMATIVO} horas — está bien si así se pactó; a veces convienen dos turnos`
-                : "Horas trabajadas, con la colación descontada"
-            }
-          >
-            · {formatoHoras(horas)}
-            {horas > TOPE_INFORMATIVO && " ⚠"}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => setEditando(true)}
-          aria-label="Editar el horario"
-          className="p-0.5 text-gray-400 hover:text-blue-600 rounded"
-        >
-          <Pencil className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    );
-  }
 
   return (
     <div className="flex items-center gap-2 flex-wrap text-xs text-gray-600">
@@ -1383,16 +1343,21 @@ function HorarioDelDia({
         value={a.break_minutes}
         onChange={(min) => onCambiar(a.id, { break_minutes: min })}
       />
-      <span className="ml-auto tabular-nums font-medium text-gray-700">
-        {formatoHoras(horas)}
-      </span>
-      <button
-        type="button"
-        onClick={() => setEditando(false)}
-        className="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-white border border-emerald-300 rounded-md hover:bg-emerald-50"
-      >
-        Listo
-      </button>
+      {horas !== null && (
+        <span
+          className={`ml-auto tabular-nums font-medium ${
+            horas > TOPE_INFORMATIVO ? "text-amber-700" : "text-gray-700"
+          }`}
+          title={
+            horas > TOPE_INFORMATIVO
+              ? `Más de ${TOPE_INFORMATIVO} horas — está bien si así se pactó; a veces convienen dos turnos`
+              : "Horas trabajadas, con la colación descontada"
+          }
+        >
+          {formatoHoras(horas)}
+          {horas > TOPE_INFORMATIVO && " ⚠"}
+        </span>
+      )}
     </div>
   );
 }
@@ -1689,36 +1654,22 @@ function CasillaAbierta({
     >
       <div className="space-y-3">
 
-      {guardando && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center gap-2 rounded-lg bg-gray-100 border border-gray-200 px-3 py-2 text-sm text-gray-600"
-        >
-          <Loader2 className="w-4 h-4 animate-spin" />
-          Guardando… un momento. Puedes cerrar; el guardado sigue solo.
-        </div>
-      )}
-
-      <div
-        aria-busy={guardando}
-        className={guardando ? "space-y-3 opacity-50 pointer-events-none select-none" : "space-y-3"}
-      >
+      {/* LA CASILLA NO BAILA (Felipe, 28-11-2026: «como que baila el
+          modal, no es solo que se pone gris»). Antes, mientras se
+          guardaba, aparecía un aviso arriba, todo quedaba gris y la fila
+          nueva nacía chica y después crecía. Ahora la fila nueva nace de
+          su tamaño final, con «guardando…» y sus controles quietos hasta
+          que el servidor la confirma; lo demás sigue funcionando. */}
+      <div aria-busy={guardando} className="space-y-3">
 
       {enLista.length > 0 && (
         <ul className="space-y-1.5">
-          {enLista.map((a) =>
-            a.id < 0 ? (
-              <li
-                key={a.id}
-                className="bg-gray-50 border border-dashed border-gray-300 rounded-lg px-3 py-2 flex items-center gap-2 text-sm text-gray-500"
-              >
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>{a.people?.name ?? "—"}</span>
-                <span className="text-xs">guardando…</span>
-              </li>
-            ) : (
-            <li key={a.id} className="bg-white border border-gray-200 rounded-lg px-3 py-2 space-y-1.5">
+          {enLista.map((a) => (
+            <li key={a.id} className="bg-white border border-gray-200 rounded-lg px-3 py-2">
+            {/* La fila que se está guardando (id negativo) es la misma
+                fila, con sus controles apagados: no hay nada que mandar
+                al servidor hasta que exista. */}
+            <fieldset disabled={a.id < 0} className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-gray-900">{a.people?.name ?? "—"}</span>
               {/* El tipo es una ETIQUETA, no un botón (Felipe, 15-08:
@@ -1731,6 +1682,12 @@ function CasillaAbierta({
               >
                 {etiquetaTipoPersona(a.kind)}
               </span>
+              {a.id < 0 && (
+                <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  guardando…
+                </span>
+              )}
               {variosDias && suyasEnLosDias(a).length < variosDias.length && (
                 <span className="text-xs text-amber-700">
                   en {suyasEnLosDias(a).length} de {variosDias.length} días
@@ -1883,6 +1840,7 @@ function CasillaAbierta({
                   />
                 ) : null;
               })()}
+            </fieldset>
             </li>
           ))}
         </ul>
