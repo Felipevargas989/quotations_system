@@ -380,7 +380,14 @@ export default function SemanaTab({
       const clave = ["people", "staff-semana", domingo, RANGO_DATOS];
       const persona = personas.find((x) => x.id === p.personId);
       qc.setQueryData<Asignacion[]>(clave, (viejo = []) =>
-        viejo.map((a) =>
+        viejo
+          // LA SILLA NO SE CUENTA DOS VECES (28-11-2026, Joker: «eran 2
+          // por día y ahora salen 4»). Si la persona se sentó en una silla
+          // vacía, el servidor devuelve ESA silla (su mismo id): la vacía
+          // vieja se va y queda solo la llena. Antes seguían las dos hasta
+          // recargar, y el día mostraba 2/4 en vez de 2/2.
+          .filter((a) => a.id !== real.id || a.id === ctx?.idOptimista)
+          .map((a) =>
           a.id === ctx?.idOptimista
             ? ({
                 ...real,
