@@ -16,6 +16,7 @@ import GrillaDeDias, {
 import Modal from "../../components/Modal";
 import ResumenDelDia from "./ResumenDelDia";
 import MiniCalendario from "./MiniCalendario";
+import TareasDeLaJornada from "./TareasDeLaJornada";
 import AdvertenciaHorasSemana from "./AdvertenciaHorasSemana";
 import PreguntaDiaExtra, { esDiaExtra } from "./PreguntaDiaExtra";
 import type { EleccionDiaExtra } from "./PreguntaDiaExtra";
@@ -1822,6 +1823,9 @@ function CasillaAbierta({
                 un freelance de 12 horas está bien pagado; el aviso sirve
                 para pensar si convenían dos turnos. */}
             <HorarioDelDia asignacion={a} onCambiar={cambiarEnLosDias} />
+            {/* Las tareas AM y PM (migración 218): se imprimen en la
+                hoja del día; vacías, quedan para escribir a mano. */}
+            <TareasDeLaJornada asignacion={a} onCambiar={cambiarEnLosDias} />
             {/* La advertencia de horas, donde se asignan las horas
                 (capítulo 11): solo jornadas de planta — en un evento lo
                 planificado siempre es freelance, así que acá solo puede

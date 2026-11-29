@@ -537,7 +537,9 @@ function TablaDeGente({
     );
   }
 
+  const conNombre = gente.filter((a) => a.person_id != null).length;
   return (
+    <>
     <table className="w-full text-sm">
       <thead>
         <tr className="text-left text-xs uppercase text-gray-400">
@@ -545,11 +547,19 @@ function TablaDeGente({
           <th className="font-medium pb-1">Persona</th>
           <th className="font-medium pb-1 w-32 text-right">Horario</th>
           <th className="font-medium pb-1 w-16 text-right">Horas</th>
-          <th className="font-medium pb-1 w-20 pl-3">Tipo</th>
-          <th className="font-medium pb-1 w-28 text-right">Estado</th>
+          {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
+              tareas AM y PM (lo escrito en la casilla, o el espacio para
+              escribir a mano) y «Llegó / Falló» para marcar con lápiz. En
+              la pantalla siguen el tipo, el estado y el pago. */}
+          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas AM</th>
+          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas PM</th>
+          <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">Tipo</th>
+          <th data-no-imprimir className="font-medium pb-1 w-28 text-right">Estado</th>
           <th data-dinero className="font-medium pb-1 w-24 text-right">
             Pago
           </th>
+          <th data-solo-hoja className="hidden font-medium pb-1 w-12 text-center">Llegó</th>
+          <th data-solo-hoja className="hidden font-medium pb-1 w-12 text-center">Falló</th>
         </tr>
       </thead>
       <tbody>
@@ -569,7 +579,7 @@ function TablaDeGente({
                 <td className="py-1 text-amber-700">
                   {cargo} <span className="text-xs">0 de {necesita ?? 0}</span>
                 </td>
-                <td colSpan={6} className="py-1 text-amber-700">
+                <td colSpan={10} className="py-1 text-amber-700">
                   nadie puesto todavía
                 </td>
               </tr>
@@ -582,6 +592,13 @@ function TablaDeGente({
             return (
               <tr key={a.id} className="border-t border-gray-100">
                 <td className="py-1 align-top">
+                  {/* En la hoja el cargo va en TODAS las filas: la hoja se
+                      lee de a una persona. */}
+                  {i > 0 && (
+                    <span data-solo-hoja className="hidden text-gray-600">
+                      {cargo}
+                    </span>
+                  )}
                   {i === 0 && (
                     <span className={falta ? "text-amber-700" : "text-gray-600"}>
                       {cargo}
@@ -610,10 +627,19 @@ function TablaDeGente({
                     ),
                   )}
                 </td>
-                <td className="py-1 text-gray-500 text-xs pl-3">
+                {(["tareas_am", "tareas_pm"] as const).map((campo) => (
+                  <td
+                    key={campo}
+                    data-solo-hoja
+                    className="hidden py-1 pl-3 text-xs text-gray-800 border-l border-dashed border-gray-300"
+                  >
+                    {a[campo] ?? ""}
+                  </td>
+                ))}
+                <td data-no-imprimir className="py-1 text-gray-500 text-xs pl-3">
                   {vacia ? "" : a.kind === "planta" ? "planta" : "freelance"}
                 </td>
-                <td className="py-1 text-right">
+                <td data-no-imprimir className="py-1 text-right">
                   {vacia ? null : a.status === "confirmado" ? (
                     <span className="inline-flex items-center gap-1 text-emerald-700 text-xs">
                       <Check className="w-3.5 h-3.5" /> confirmada
@@ -638,11 +664,26 @@ function TablaDeGente({
                       ? ""
                       : "—"}
                 </td>
+                {/* Dos cuadritos para marcar con lápiz; la silla vacía no
+                    tiene a quién marcar. */}
+                {[0, 1].map((k) => (
+                  <td key={k} data-solo-hoja className="hidden py-1 text-center">
+                    {!vacia && (
+                      <span className="inline-block w-3.5 h-3.5 border border-gray-600 align-middle" />
+                    )}
+                  </td>
+                ))}
               </tr>
             );
           });
         })}
       </tbody>
     </table>
+    {/* El cierre a mano, solo en la hoja. */}
+    <p data-solo-hoja className="hidden mt-2 text-xs text-gray-600">
+      Llegaron: ______ de {conNombre}
+      <span className="mx-4">Fallaron: ______</span>
+    </p>
+    </>
   );
 }

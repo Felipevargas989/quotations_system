@@ -1603,3 +1603,26 @@ Piezas: `utils/foto-de-lo-pagado.ts` (`conFoto`), `sellarConFoto` en
 de `people.service.ts` bajó a 2005) y la migración 213 con su relleno
 (`213_foto_de_lo_pagado.sql` y `.backfill.sql`), que va **antes** que el
 motor que la lee.
+
+## 16. LAS TAREAS DEL DÍA Y LA HOJA IMPRESA (28-11-2026)
+
+Felipe, 28-11-2026: *"necesito imprimir esto y que tenga una columna de
+tareas AM, una de tareas PM, y un check para marcar si finalmente llegó
+o falló… también el cargo donde está citado"*, y sobre las tareas:
+*"si escribo, se imprima; si no escribo, lo pongo a mano"*.
+
+- **Tareas AM y PM por jornada** (migración 218: `event_staff.tareas_am`
+  y `tareas_pm`, texto libre de hasta 300 caracteres). Se escriben en la
+  casilla de la planificación, bajo el horario de cada persona
+  (`TareasDeLaJornada`); se guardan al salir de la caja. Con varios días
+  elegidos arrastrando, se escriben una vez para todos.
+- **La hoja impresa del día** (`ResumenDelDia` → `imprimirHoja`): cargo en
+  cada fila, persona, horario, horas, tareas AM, tareas PM (lo escrito, o
+  el espacio en blanco para escribir a mano), y dos cuadritos «Llegó» y
+  «Falló» para marcar con lápiz; al pie de cada tabla, «Llegaron ___ de
+  N · Fallaron ___». Sin tipo, estado ni pago. En la pantalla la tabla
+  sigue igual: lo de la hoja vive escondido con `data-solo-hoja` y lo de
+  la pantalla sale con `data-no-imprimir`.
+- **Llegó / Falló se marca en papel.** En Eventia ya tiene su lugar: en
+  Liquidación, a quien no vino se le saca (§8). No se agregó un segundo
+  registro de asistencia.
