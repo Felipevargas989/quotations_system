@@ -156,7 +156,24 @@ export default function SemanaTab({
   // Los datos se piden por al menos 28 días: la clave de caché que la
   // sábana comparte con la ficha de la persona (mapa 07, riesgo 14).
   const RANGO_DATOS = diasDeDatos(vista);
-  const [casilla, setCasilla] = useState<{ dia: string; fila: FilaSemana } | null>(null);
+  // `dias` (28-11-2026): con varios días elegidos arrastrando por una
+  // fila de evento, la casilla se abre una vez y lo que se pone va a
+  // todos esos días (Felipe: «la gente que viene esos 5 días se repite
+  // día a día»). El primero es `dia`.
+  const [casilla, setCasilla] = useState<{
+    dia: string;
+    fila: FilaSemana;
+    dias?: readonly string[];
+  } | null>(null);
+  // EL ARRASTRE: se aprieta una casilla de un evento y se arrastra por
+  // su fila. Al soltar sobre otra, se abre una sola casilla con todos
+  // esos días. Un clic sin arrastrar sigue siendo el de siempre.
+  const [arrastre, setArrastre] = useState<{
+    fila: FilaSemana;
+    desde: string;
+    hasta: string;
+  } | null>(null);
+  const huboArrastre = useRef(false);
   // Los cargos de planta agregados a mano en esta sesión ("+ cargo"):
   // por defecto solo se muestran los que tienen gente — 10 filas siempre
   // visibles eran invasivas (Felipe, 15-08).
@@ -713,6 +730,67 @@ export default function SemanaTab({
     return xs.slice().sort((a, b) => llegada(a) - llegada(b));
   };
 
+  // VARIOS DÍAS DE UNA FILA (28-11-2026). Solo en los eventos: ahí no
+  // hay preguntas por día (el seguro de Staff y el día extra son del
+  // restaurante). Se puede elegir un día del evento, uno de los de antes
+  // o después, o uno que ya tenga gente; los demás no tienen casilla.
+  const seElige = (f: FilaSemana, d: string) =>
+    f.quotationId !== null &&
+    f.cargoId !== -1 &&
+    (f.diasDelEvento.has(d) ||
+      !!f.diasConMas?.has(d) ||
+      (f.necesita.get(d) || 0) > 0 ||
+      enCasilla(f, d).length > 0);
+  const diasDelArrastre = (a: { fila: FilaSemana; desde: string; hasta: string }) => {
+    const [x, y] = a.desde <= a.hasta ? [a.desde, a.hasta] : [a.hasta, a.desde];
+    return dias.filter((d) => d >= x && d <= y && seElige(a.fila, d));
+  };
+  // Al soltar el mouse, donde sea: con dos o más días, una sola casilla.
+  useEffect(() => {
+    if (!arrastre) return;
+    const soltar = () => {
+      const elegidos = diasDelArrastre(arrastre);
+      setArrastre(null);
+      if (elegidos.length > 1) {
+        setDiaAbierto(null);
+        setCasilla({ dia: elegidos[0], fila: arrastre.fila, dias: elegidos });
+      }
+    };
+    window.addEventListener("mouseup", soltar);
+    return () => window.removeEventListener("mouseup", soltar);
+  });
+  const enArrastre = (f: FilaSemana, d: string) =>
+    !!arrastre &&
+    claveDeFila(arrastre.fila) === claveDeFila(f) &&
+    diasDelArrastre(arrastre).includes(d);
+  // Lo que cada casilla de evento escucha para el arrastre.
+  const manejoDeArrastre = (f: FilaSemana, d: string) =>
+    seElige(f, d)
+      ? {
+          onMouseDown: (e: React.MouseEvent) => {
+            if (e.button !== 0) return;
+            huboArrastre.current = false;
+            setArrastre({ fila: f, desde: d, hasta: d });
+          },
+          onMouseEnter: () => {
+            if (
+              arrastre &&
+              claveDeFila(arrastre.fila) === claveDeFila(f) &&
+              arrastre.hasta !== d
+            ) {
+              huboArrastre.current = true;
+              setArrastre({ ...arrastre, hasta: d });
+            }
+          },
+        }
+      : {};
+  // Un clic que terminó un arrastre no abre la casilla de un solo día.
+  const fueArrastre = () => {
+    if (!huboArrastre.current) return false;
+    huboArrastre.current = false;
+    return true;
+  };
+
   const faltan = filas.reduce(
     (s, f) =>
       s + dias.reduce((t, d) => t + Math.max(0, (f.necesita.get(d) || 0) - enCasilla(f, d).length), 0),
@@ -917,7 +995,11 @@ export default function SemanaTab({
               const necesita = f.necesita.get(d) || 0;
               const tiene = gente.length;
               const abierta =
-                casilla?.dia === d && claveDeFila(casilla.fila) === claveDeFila(f);
+                !!casilla &&
+                claveDeFila(casilla.fila) === claveDeFila(f) &&
+                (casilla.dias ? casilla.dias.includes(d) : casilla.dia === d);
+              // Pintada de azul también mientras se arrastra por ella.
+              const marcada = abierta || enArrastre(f, d);
               // UNA SOLA REGLA (Felipe, 15-08): verde solo si están
               // TODOS y todos confirmados. Dos nombres puestos que no
               // han confirmado no son un día resuelto — todavía te
@@ -998,7 +1080,9 @@ export default function SemanaTab({
                 return (
                   <button
                     type="button"
+                    {...manejoDeArrastre(f, d)}
                     onClick={() => {
+                      if (fueArrastre()) return;
                       setDiaAbierto(null);
                       // Un evento sin cargos pregunta primero cuál.
                       if (f.cargoId === -1 && f.quotationId !== null) {
@@ -1019,8 +1103,8 @@ export default function SemanaTab({
                     // callado en el color del evento, y su cajita punteada
                     // aparece al pasar el mouse (09-11-2026: la hilera de
                     // cajitas pesaba más que lo importante).
-                    className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm border transition-colors ${
-                      abierta
+                    className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm border transition-colors select-none ${
+                      marcada
                         ? "bg-blue-600 text-white border-blue-600"
                         : esDelEvento
                           ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
@@ -1034,7 +1118,9 @@ export default function SemanaTab({
               return (
                 <button
                   type="button"
+                  {...manejoDeArrastre(f, d)}
                   onClick={() => {
+                    if (fueArrastre()) return;
                     setDiaAbierto(null);
                     setCasilla(abierta ? null : { dia: d, fila: f });
                   }}
@@ -1054,8 +1140,8 @@ export default function SemanaTab({
                   // Sin cupos que cubrir no hay contra qué comparar: se
                   // muestra solo cuánta gente hay, sin el "/0" que
                   // parecía un error.
-                  className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors border ${
-                    abierta
+                  className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors border select-none ${
+                    marcada
                       ? "bg-blue-600 text-white border-blue-600"
                       : listo
                         ? `bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ${
@@ -1127,9 +1213,27 @@ export default function SemanaTab({
           const fila =
             filas.find((f) => claveDeFila(f) === claveDeFila(casilla.fila)) ??
             casilla.fila;
+          // Quiénes YA tienen jornada ese día en otra parte. Por día:
+          // con varios días elegidos se pregunta por cada uno.
+          const ocupadosDelDia = (d: string): ReadonlySet<number> =>
+            new Set(
+              staff
+                .filter((a) => {
+                  if (iso(a.day) !== d) return false;
+                  // Los de ESTA casilla no cuentan: ya salen abajo. La
+                  // casilla es evento + cargo, no solo el evento — si no,
+                  // en la planta (null contra null) no se excluía a
+                  // nadie y salían todos. Sin evento es cargo + banda
+                  // (21-10-2026): el de planta del mismo cargo SÍ ocupa.
+                  return !vaEnLaFila(a, fila, catalogo);
+                })
+                .map((a) => a.person_id)
+                // Una silla vacía no ocupa a nadie.
+                .filter((id): id is number => id != null),
+            );
           return (
             <CasillaAbierta
-              key={`${claveDeFila(fila)}|${casilla.dia}`}
+              key={`${claveDeFila(fila)}|${casilla.dia}|${(casilla.dias ?? []).join(",")}`}
               dia={casilla.dia}
               dias={dias}
               fila={fila}
@@ -1146,23 +1250,10 @@ export default function SemanaTab({
               }
               onSacar={(id) => sacar.mutate(id)}
               onCambiar={(id, cambios) => cambiar.mutate({ id, cambios })}
-              ocupados={
-                new Set(
-                  staff
-                    .filter((a) => {
-                      if (iso(a.day) !== casilla.dia) return false;
-                      // Los de ESTA casilla no cuentan: ya salen abajo. La
-                      // casilla es evento + cargo, no solo el evento — si no,
-                      // en la planta (null contra null) no se excluía a
-                      // nadie y salían todos. Sin evento es cargo + banda
-                      // (21-10-2026): el de planta del mismo cargo SÍ ocupa.
-                      return !vaEnLaFila(a, fila, catalogo);
-                    })
-                    .map((a) => a.person_id)
-                    // Una silla vacía no ocupa a nadie.
-                    .filter((id): id is number => id != null),
-                )
-              }
+              ocupados={ocupadosDelDia(casilla.dia)}
+              diasElegidos={casilla.dias}
+              asignadosEn={(d) => enCasilla(fila, d)}
+              ocupadosEn={ocupadosDelDia}
               diasDePlanta={diasDePlanta}
               diasEnEvento={diasEnEvento}
               todoElStaff={staff}
@@ -1319,8 +1410,16 @@ function CasillaAbierta({
   onSacarDelDia,
   eventosDelDia,
   onPonerEnEvento,
+  diasElegidos,
+  asignadosEn,
+  ocupadosEn,
 }: {
   readonly dia: string;
+  /** Varios días elegidos arrastrando por la fila (28-11-2026): lo que
+   *  se pone, se cambia o se saca acá va a todos ellos. */
+  readonly diasElegidos?: readonly string[];
+  readonly asignadosEn: (dia: string) => Asignacion[];
+  readonly ocupadosEn: (dia: string) => ReadonlySet<number>;
   /** Los eventos que tienen ese día entre sus fechas: los que nombra el
    *  seguro de Staff (09-11-2026). */
   readonly eventosDelDia: (dia: string) => readonly EventoDeLaPregunta[];
@@ -1387,13 +1486,50 @@ function CasillaAbierta({
   // lento). Hasta que vuelva, nada se toca: ni montos, ni horarios, ni
   // poner a otro (evita el doble clic que choca con "ya está puesta ese
   // día"). Solo cerrar, sin el freno del monto: la fila aún no es real.
-  const guardando = asignados.some((a) => a.id < 0);
+  // VARIOS DÍAS (28-11-2026). La lista muestra a la gente del primero;
+  // cada cambio a una persona viaja a sus jornadas de los demás días
+  // elegidos en esta misma fila. Solo en los eventos (ahí no hay
+  // preguntas por día).
+  const variosDias =
+    diasElegidos && diasElegidos.length > 1 ? diasElegidos : null;
+  const todasLasDeLosDias = variosDias
+    ? variosDias.flatMap((d) => asignadosEn(d))
+    : asignados;
+  // La lista: cada persona una vez, con su jornada del primer día en
+  // que aparece (la que está solo el jueves también se ve).
+  const enLista = variosDias
+    ? todasLasDeLosDias.filter(
+        (a, i, xs) =>
+          a.person_id == null ||
+          xs.findIndex((x) => x.person_id === a.person_id) === i,
+      )
+    : asignados;
+  const suyasEnLosDias = (a: Asignacion) =>
+    variosDias && a.person_id != null
+      ? todasLasDeLosDias.filter((x) => x.person_id === a.person_id)
+      : [a];
+  const cambiarEnLosDias = (
+    id: number,
+    cambios: Parameters<typeof updateStaff>[1],
+  ) => {
+    const a = todasLasDeLosDias.find((x) => x.id === id);
+    const suyas = a ? suyasEnLosDias(a) : [];
+    if (suyas.length === 0) {
+      onCambiar(id, cambios);
+      return;
+    }
+    for (const x of suyas) if (x.id > 0) onCambiar(x.id, cambios);
+  };
+  const sacarDeLosDias = (a: Asignacion) => {
+    for (const x of suyasEnLosDias(a)) if (x.id > 0) onSacar(x.id);
+  };
+  const guardando = todasLasDeLosDias.some((a) => a.id < 0);
   const intentarCerrar = () => {
     if (guardando) {
       onCerrar();
       return;
     }
-    const sinMonto = asignados.some(
+    const sinMonto = todasLasDeLosDias.some(
       (x) => x.kind === "freelance" && !x.amount && x.person_id != null,
     );
     if (sinMonto) {
@@ -1438,14 +1574,36 @@ function CasillaAbierta({
   const esEvento = fila.quotationId !== null;
   const conTurnoDeRestaurante = (p: Persona) =>
     p.default_kind === "planta" && !(p.days_off ?? []).includes(diaSemana);
+  // Con varios días: libre en TODOS ellos (en ninguno ocupada ni con
+  // turno de restaurante). La que ya está en algunos de esos días se
+  // ofrece igual: al ponerla se completan los que le faltan.
+  const estaElDia = (personId: number, d: string) =>
+    asignadosEn(d).some((x) => x.person_id === personId);
+  const sePuedeOfrecer = (p: Persona) => {
+    if (!variosDias)
+      return (
+        !puestos.has(p.id) &&
+        !ocupados.has(p.id) &&
+        !(esEvento && conTurnoDeRestaurante(p))
+      );
+    return (
+      !variosDias.every((d) => estaElDia(p.id, d)) &&
+      variosDias.every(
+        (d) =>
+          !ocupadosEn(d).has(p.id) &&
+          !(
+            p.default_kind === "planta" &&
+            !(p.days_off ?? []).includes(new Date(`${d}T00:00:00Z`).getUTCDay())
+          ),
+      )
+    );
+  };
 
   const disponibles: SelectOption[] = personas
     .filter(
       (p) =>
         p.status === "activa" &&
-        !puestos.has(p.id) &&
-        !ocupados.has(p.id) &&
-        !(esEvento && conTurnoDeRestaurante(p)) &&
+        sePuedeOfrecer(p) &&
         (!soloPlantaDeEsteCargo ||
           (p.default_kind === "planta" &&
             (p.default_role_id ?? 0) === fila.cargoId)),
@@ -1498,14 +1656,23 @@ function CasillaAbierta({
 
   return (
     <Modal
-      titulo={`${fila.cargo} · ${r.dia} ${String(r.num)} de ${r.mes}`}
+      titulo={
+        variosDias
+          ? (() => {
+              const u = rotulo(variosDias[variosDias.length - 1]);
+              return `${fila.cargo} · ${r.dia} ${String(r.num)} ${r.mes} al ${u.dia} ${String(u.num)} ${u.mes} · ${String(variosDias.length)} días`;
+            })()
+          : `${fila.cargo} · ${r.dia} ${String(r.num)} de ${r.mes}`
+      }
       subtitulo={
         <>
           {fila.evento}
           <span className="mx-1 text-gray-300">·</span>
-          {fila.quotationId === null
-            ? `${String(asignados.length)} en el día`
-            : `${String(asignados.length)} de ${String(necesita)}`}
+          {variosDias
+            ? `lo que hagas aquí va a los ${String(variosDias.length)} días`
+            : fila.quotationId === null
+              ? `${String(asignados.length)} en el día`
+              : `${String(asignados.length)} de ${String(necesita)}`}
         </>
       }
       ancho="max-w-3xl"
@@ -1531,9 +1698,9 @@ function CasillaAbierta({
         className={guardando ? "space-y-3 opacity-50 pointer-events-none select-none" : "space-y-3"}
       >
 
-      {asignados.length > 0 && (
+      {enLista.length > 0 && (
         <ul className="space-y-1.5">
-          {asignados.map((a) =>
+          {enLista.map((a) =>
             a.id < 0 ? (
               <li
                 key={a.id}
@@ -1557,6 +1724,11 @@ function CasillaAbierta({
               >
                 {etiquetaTipoPersona(a.kind)}
               </span>
+              {variosDias && suyasEnLosDias(a).length < variosDias.length && (
+                <span className="text-xs text-amber-700">
+                  en {suyasEnLosDias(a).length} de {variosDias.length} días
+                </span>
+              )}
               <span className="flex-1" />
               {/* LA PLANTA NO LLEVA MONTO EN SU JORNADA (Felipe,
                   15-08): su sueldo ya la cubre. La caja aparece solo
@@ -1576,7 +1748,7 @@ function CasillaAbierta({
                   <NumberInput
                     value={a.amount ?? undefined}
                     onChange={(v: number | undefined) =>
-                      onCambiar(a.id, { amount: v ?? null })
+                      cambiarEnLosDias(a.id, { amount: v ?? null })
                     }
                     placeholder="0"
                     aria-label={`Monto del día de ${a.people?.name ?? "la persona"}`}
@@ -1601,7 +1773,7 @@ function CasillaAbierta({
                     toast.warn("Ponle el monto del día antes de confirmarla.");
                     return;
                   }
-                  onCambiar(a.id, {
+                  cambiarEnLosDias(a.id, {
                     status:
                       a.status === "confirmado" ? "por_confirmar" : "confirmado",
                   });
@@ -1647,7 +1819,7 @@ function CasillaAbierta({
               )}
               <button
                 type="button"
-                onClick={() => onSacar(a.id)}
+                onClick={() => sacarDeLosDias(a)}
                 aria-label={`Sacar a ${a.people?.name}`}
                 className="p-1 text-gray-300 hover:text-red-600 rounded"
               >
@@ -1685,7 +1857,7 @@ function CasillaAbierta({
                 1 h) y las horas se calculan solas. El tope es INFORMATIVO:
                 un freelance de 12 horas está bien pagado; el aviso sirve
                 para pensar si convenían dos turnos. */}
-            <HorarioDelDia asignacion={a} onCambiar={onCambiar} />
+            <HorarioDelDia asignacion={a} onCambiar={cambiarEnLosDias} />
             {/* La advertencia de horas, donde se asignan las horas
                 (capítulo 11): solo jornadas de planta — en un evento lo
                 planificado siempre es freelance, así que acá solo puede
@@ -1713,12 +1885,23 @@ function CasillaAbierta({
           está, para que la lista desplegada no la tape. */}
       <AgregadorDeItems
         opciones={disponibles}
-        onAgregar={(v) => intentarPoner(Number(v), dia)}
+        onAgregar={(v) => {
+          const personId = Number(v);
+          if (!variosDias) {
+            intentarPoner(personId, dia);
+            return;
+          }
+          // A cada día elegido que todavía no la tenga.
+          for (const d of variosDias)
+            if (!estaElDia(personId, d)) intentarPoner(personId, d);
+        }}
         abierto={abierto}
         onAbiertoChange={setAbierto}
         placeholder={
           disponibles.length === 0
-            ? "Nadie disponible ese día"
+            ? variosDias
+              ? "Nadie libre en todos esos días"
+              : "Nadie disponible ese día"
             : soloPlantaDeEsteCargo
               ? `Traer a alguien de planta de ${fila.cargo}…`
               : "Buscar y poner a alguien…"
@@ -1726,8 +1909,9 @@ function CasillaAbierta({
       />
       {esEvento && disponibles.length === 0 && (
         <p className="text-xs text-amber-700">
-          Todos están ocupados ese día: en el staff, en otro evento o
-          ya en esta casilla. Solo se ofrece gente disponible.
+          {variosDias
+            ? "Nadie está libre en todos esos días. Elige menos días, o pon a cada uno en su día."
+            : "Todos están ocupados ese día: en el staff, en otro evento o ya en esta casilla. Solo se ofrece gente disponible."}
         </p>
       )}
 
@@ -1740,7 +1924,13 @@ function CasillaAbierta({
           </>
         ) : (
           <>
-            El tipo y el monto son <strong>de este día</strong>: cambiarlos
+            El tipo y el monto son{" "}
+            <strong>
+              {variosDias
+                ? `de estos ${String(variosDias.length)} días`
+                : "de este día"}
+            </strong>
+            : cambiarlos
             acá no toca la ficha de la persona. Un planta que viene a un
             evento se marca freelance y esa jornada sí se paga.
           </>
