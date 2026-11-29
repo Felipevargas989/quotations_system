@@ -546,7 +546,10 @@ function TablaDeGente({
           <th className="font-medium pb-1 w-40">Cargo</th>
           <th className="font-medium pb-1">Persona</th>
           <th className="font-medium pb-1 w-32 text-right">Horario</th>
-          <th className="font-medium pb-1 w-16 text-right">Horas</th>
+          <th data-no-imprimir className="font-medium pb-1 w-16 text-right">Horas</th>
+          {/* En la hoja, la colación en vez de las horas (Felipe,
+              29-11-2026: «las horas están de más»). */}
+          <th data-solo-hoja className="hidden font-medium pb-1 w-20 text-right">Colación</th>
           {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
               tareas AM y PM (lo escrito en la casilla, o el espacio para
               escribir a mano) y «Llegó / Falló» para marcar con lápiz. En
@@ -558,8 +561,9 @@ function TablaDeGente({
           <th data-dinero className="font-medium pb-1 w-24 text-right">
             Pago
           </th>
-          <th data-solo-hoja className="hidden font-medium pb-1 w-12 text-center">Llegó</th>
-          <th data-solo-hoja className="hidden font-medium pb-1 w-12 text-center">Falló</th>
+          {/* Una sola columna, ✓ llegó o ✗ falló: se marca uno con
+              lápiz (Felipe, 29-11-2026). */}
+          <th data-solo-hoja className="hidden font-medium pb-1 w-24 text-center">Asistencia</th>
         </tr>
       </thead>
       <tbody>
@@ -579,7 +583,7 @@ function TablaDeGente({
                 <td className="py-1 text-amber-700">
                   {cargo} <span className="text-xs">0 de {necesita ?? 0}</span>
                 </td>
-                <td colSpan={10} className="py-1 text-amber-700">
+                <td colSpan={9} className="py-1 text-amber-700">
                   nadie puesto todavía
                 </td>
               </tr>
@@ -610,7 +614,7 @@ function TablaDeGente({
                     </span>
                   )}
                 </td>
-                <td className={`py-1 ${vacia ? "text-amber-700" : "text-gray-900"}`}>
+                <td className={`py-1 whitespace-nowrap ${vacia ? "text-amber-700" : "text-gray-900"}`}>
                   {vacia ? "Falta por conseguir" : (a.people?.name ?? "—")}
                 </td>
                 <td className="py-1 text-right tabular-nums text-gray-600">
@@ -618,7 +622,7 @@ function TablaDeGente({
                     ? `${a.starts_at.slice(0, 5)}–${a.ends_at.slice(0, 5)}`
                     : "—"}
                 </td>
-                <td className="py-1 text-right tabular-nums text-gray-600">
+                <td data-no-imprimir className="py-1 text-right tabular-nums text-gray-600">
                   {formatoHoras(
                     horasTrabajadas(
                       a.starts_at?.slice(0, 5) ?? null,
@@ -626,6 +630,17 @@ function TablaDeGente({
                       a.break_minutes,
                     ),
                   )}
+                </td>
+                <td data-solo-hoja className="hidden py-1 text-right tabular-nums text-gray-600 whitespace-nowrap">
+                  {vacia
+                    ? ""
+                    : a.break_minutes === 60
+                      ? "1 h"
+                      : a.break_minutes === 30
+                        ? "30 min"
+                        : a.break_minutes
+                          ? `${String(a.break_minutes)} min`
+                          : "—"}
                 </td>
                 {(["tareas_am", "tareas_pm"] as const).map((campo) => (
                   <td
@@ -666,13 +681,14 @@ function TablaDeGente({
                 </td>
                 {/* Dos cuadritos para marcar con lápiz; la silla vacía no
                     tiene a quién marcar. */}
-                {[0, 1].map((k) => (
-                  <td key={k} data-solo-hoja className="hidden py-1 text-center">
-                    {!vacia && (
-                      <span className="inline-block w-3.5 h-3.5 border border-gray-600 align-middle" />
-                    )}
-                  </td>
-                ))}
+                <td data-solo-hoja className="hidden py-1 text-center whitespace-nowrap">
+                  {!vacia && (
+                    <span className="inline-flex items-center gap-3 text-base leading-none">
+                      <span className="text-emerald-700">✓</span>
+                      <span className="text-red-600">✗</span>
+                    </span>
+                  )}
+                </td>
               </tr>
             );
           });
