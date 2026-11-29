@@ -108,9 +108,6 @@ export class EventStaff {
   starts_at: string | null;
   ends_at: string | null;
   break_minutes: number | null;
-  /** Tareas de la jornada (migración 218); se imprimen en la hoja del día. */
-  tareas_am?: string | null;
-  tareas_pm?: string | null;
 
   status: 'confirmado' | 'por_confirmar';
   /** La jornada de ese día. NULL en planta: no cuesta un peso extra. */

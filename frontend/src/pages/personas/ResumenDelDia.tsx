@@ -550,10 +550,9 @@ function TablaDeGente({
           <th data-no-imprimir className="font-medium pb-1 w-16 text-right">Horas</th>
           {/* En la hoja, la colación en vez de las horas (Felipe,
               29-11-2026: «las horas están de más»). */}
-          <th data-solo-hoja className="hidden font-medium pb-1 w-20 text-right">Colación</th>
+          <th data-solo-hoja className="hidden font-medium pb-1 pr-4 w-24 text-right">Colación</th>
           {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
-              tareas AM y PM (lo escrito en la casilla, o el espacio para
-              escribir a mano) y «Llegó / Falló» para marcar con lápiz. En
+              tareas AM y PM en blanco para escribir a mano y una casilla «Llegó» para marcar con lápiz. En
               la pantalla siguen el tipo, el estado y el pago. */}
           <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas AM</th>
           <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas PM</th>
@@ -640,7 +639,7 @@ function TablaDeGente({
                     ),
                   )}
                 </td>
-                <td data-solo-hoja className="hidden py-1 text-right tabular-nums text-gray-600 whitespace-nowrap">
+                <td data-solo-hoja className="hidden py-1 pr-4 text-right tabular-nums text-gray-600 whitespace-nowrap">
                   {vacia
                     ? ""
                     : a.break_minutes === 60
@@ -651,14 +650,14 @@ function TablaDeGente({
                           ? `${String(a.break_minutes)} min`
                           : "—"}
                 </td>
-                {(["tareas_am", "tareas_pm"] as const).map((campo) => (
+                {/* Las tareas se escriben a mano en el papel (Felipe,
+                    29-11-2026): dos columnas en blanco. */}
+                {["am", "pm"].map((k) => (
                   <td
-                    key={campo}
+                    key={k}
                     data-solo-hoja
-                    className="hidden py-1 pl-3 text-xs text-gray-800 border-l border-dashed border-gray-300"
-                  >
-                    {a[campo] ?? ""}
-                  </td>
+                    className="hidden py-1 pl-3 border-l border-dashed border-gray-300"
+                  />
                 ))}
                 <td data-no-imprimir className="py-1 text-gray-500 text-xs pl-3">
                   {vacia ? "" : a.kind === "planta" ? "planta" : "freelance"}

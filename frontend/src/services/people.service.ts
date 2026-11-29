@@ -180,9 +180,6 @@ export const updateStaff = async (
       | "no_tip"
       // El cambio de día de la planta (migración 89).
       | "ajuste"
-      // Las tareas de la jornada (migración 218).
-      | "tareas_am"
-      | "tareas_pm"
     >
   >,
 ) =>
