@@ -1634,9 +1634,10 @@ o falló… también el cargo donde está citado"*, y sobre las tareas:
   (`TareasDeLaJornada`); se guardan al salir de la caja. Con varios días
   elegidos arrastrando, se escriben una vez para todos.
 - **La hoja impresa del día** (`ResumenDelDia` → `imprimirHoja`): cargo en
-  cada fila, persona, horario, horas, tareas AM, tareas PM (lo escrito, o
-  el espacio en blanco para escribir a mano), y dos cuadritos «Llegó» y
-  «Falló» para marcar con lápiz; al pie de cada tabla, «Llegaron ___ de
+  cada fila, persona (en una línea), horario, colación (en vez de las
+  horas, 29-11-2026), tareas AM, tareas PM (lo escrito, o el espacio en
+  blanco para escribir a mano), y una columna «Asistencia» con ✓ y ✗
+  para marcar uno con lápiz; al pie de cada tabla, «Llegaron ___ de
   N · Fallaron ___». Sin tipo, estado ni pago. En la pantalla la tabla
   sigue igual: lo de la hoja vive escondido con `data-solo-hoja` y lo de
   la pantalla sale con `data-no-imprimir`.
