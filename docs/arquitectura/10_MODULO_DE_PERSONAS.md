@@ -1621,27 +1621,24 @@ de `people.service.ts` bajó a 2005) y la migración 213 con su relleno
 (`213_foto_de_lo_pagado.sql` y `.backfill.sql`), que va **antes** que el
 motor que la lee.
 
-## 16. LAS TAREAS DEL DÍA Y LA HOJA IMPRESA (28-11-2026)
+## 16. LA HOJA IMPRESA DEL DÍA (28/29-11-2026)
 
 Felipe, 28-11-2026: *"necesito imprimir esto y que tenga una columna de
 tareas AM, una de tareas PM, y un check para marcar si finalmente llegó
-o falló… también el cargo donde está citado"*, y sobre las tareas:
-*"si escribo, se imprima; si no escribo, lo pongo a mano"*.
+o falló… también el cargo donde está citado"*. El 29-11 lo afinó: las
+horas sobran (va la colación), una sola casilla, nombres y cargos cortos
+para que cada persona quepa en una fila, y *"las tareas solo las escribo a
+mano y listo"*.
 
-- **Tareas AM y PM por jornada** (migración 218: `event_staff.tareas_am`
-  y `tareas_pm`, texto libre de hasta 300 caracteres). Se escriben en la
-  casilla de la planificación, bajo el horario de cada persona
-  (`TareasDeLaJornada`); se guardan al salir de la caja. Con varios días
-  elegidos arrastrando, se escriben una vez para todos.
-- **La hoja impresa del día** (`ResumenDelDia` → `imprimirHoja`): cargo en
-  cada fila abreviado (Adm., Aseo, Mant.…), persona con un nombre y un
-  apellido, horario, colación (en vez de las horas), tareas AM, tareas
-  PM (lo escrito, o el espacio en blanco para escribir a mano) y una
-  casilla angosta «Llegó» para marcar con lápiz (29-11-2026,
-  `pages/personas/hojaDelDia.ts`); al pie de cada tabla, «Llegaron ___
-  de N · Faltaron ___». Sin tipo, estado ni pago. En la pantalla la tabla
-  sigue igual: lo de la hoja vive escondido con `data-solo-hoja` y lo de
-  la pantalla sale con `data-no-imprimir`.
-- **Llegó / Falló se marca en papel.** En Eventia ya tiene su lugar: en
-  Liquidación, a quien no vino se le saca (§8). No se agregó un segundo
-  registro de asistencia.
+- **La hoja** (`ResumenDelDia` → `imprimirHoja`): cargo abreviado en cada
+  fila (Adm., Aseo, Mant.…), persona con un nombre y un apellido
+  (`pages/personas/hojaDelDia.ts`), horario, colación, **Tareas AM** y
+  **Tareas PM en blanco** para escribir a mano, y una casilla angosta
+  «Llegó»; al pie de cada tabla, «Llegaron ___ de N · Faltaron ___». Sin
+  tipo, estado, horas ni pago.
+- **En la pantalla la tabla sigue igual**: lo de la hoja vive escondido
+  con `data-solo-hoja` y lo de la pantalla sale con `data-no-imprimir`.
+- **Sin datos nuevos.** Las tareas no se guardan en Eventia (se probó una
+  migración 218 con `tareas_am`/`tareas_pm` y se retiró el mismo día por
+  decisión de Felipe). La asistencia ya tiene su lugar: en Liquidación, a
+  quien no vino se le saca (§8).
