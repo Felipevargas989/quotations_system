@@ -147,7 +147,13 @@ export default function GrillaPersonal({
       if (!r) continue;
       m.set(id, { nombre: r.name, porDia: new Map(), sinDia: [], todas: [] });
     }
-    return [...m.entries()].map(([id, f]) => ({ id, ...f }));
+    // ORDEN ALFABÉTICO, FIJO (Felipe, 28-11-2026: «cuando sumo personas
+    // de aseo sube a primer lugar y si coloco menos baja»). Antes salían
+    // en el orden en que llegaban las sillas (por día), y la fila
+    // saltaba al sumar o restar. El mismo orden que la Planificación.
+    return [...m.entries()]
+      .map(([id, f]) => ({ id, ...f }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   }, [sillas, resources, cargosNuevos]);
 
   /** El valor con que nacen las sillas nuevas de un cargo: el que ya
