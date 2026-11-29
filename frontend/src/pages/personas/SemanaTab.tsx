@@ -1456,6 +1456,11 @@ function CasillaAbierta({
       group:
         p.default_kind === "planta" ? "Personal de planta" : "Personal Staff",
       hint: p.management_resources?.name,
+      // El buscador también mira el cargo (Felipe, 28-11-2026): escribir
+      // «aseo» o «garzón» trae a todos los de ese cargo, de planta y
+      // staff. El agregador no busca en el apunte gris (ahí suele ir un
+      // precio), por eso el cargo va también como texto de búsqueda.
+      buscar: p.management_resources?.name,
       // En el RESTAURANTE, poner a alguien en su día libre se puede pero
       // a sabiendas (a veces se le paga aparte). En un evento no hace
       // falta el chip: la planta que aparece está libre por definición.
