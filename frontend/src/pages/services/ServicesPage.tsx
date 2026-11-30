@@ -369,6 +369,16 @@ export default function ServicesPage() {
     await loadServices();
   };
 
+  // «Lleva horario» (migración 218): apagado, sus servicios no piden hora
+  // en la Ficha de Cocina ni en el resumen del día.
+  const handleToggleCategoryHorario = async (
+    id: number,
+    llevaHorario: boolean,
+  ) => {
+    await updateCategoryById(id, { lleva_horario: llevaHorario });
+    await loadServices();
+  };
+
   const handleReorderCategories = async (orderedIds: number[]) => {
     await reorderCategories(orderedIds);
     await loadServices();
@@ -624,6 +634,7 @@ export default function ServicesPage() {
         onReordered={loadServices}
         onRenameCategory={handleRenameCategory}
         onToggleCategoryActive={handleToggleCategoryActive}
+        onToggleCategoryHorario={handleToggleCategoryHorario}
         onDeleteCategory={handleDeleteCategory}
         onReorderCategories={handleReorderCategories}
       />

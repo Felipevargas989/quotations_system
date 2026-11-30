@@ -1,5 +1,5 @@
 import { useMemo, useRef, type ReactNode } from "react";
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Printer, Search, Users, X } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import { HoraInput, formatoHoras, horasTrabajadas } from "../../components/inputs";
@@ -12,6 +12,8 @@ import {
   getEventServiceTimes,
   setEventServiceTime,
 } from "../../services/logistics.service";
+import { getMenuOrder } from "../../services/sections.service";
+import { categoriasSinHorario } from "../../utils/categoriasSinHorario";
 import { getQuotationById } from "../../services/quotations.service";
 import type { Asignacion } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
@@ -385,6 +387,17 @@ function CabeceraEvento({
   // Fuera del rango de la cotización = día de preparativos o de desarme.
   const fueraDeRango = diaN < 1 || diaN > totalDias;
 
+  // Las categorías sin horario (migración 218): sus servicios (tickets,
+  // entrada) no se listan acá ni en la Ficha de Cocina.
+  const { data: orden } = useQuery({
+    queryKey: ["catalogo", "orden-de-la-carta"],
+    queryFn: () => getMenuOrder(companyId),
+    staleTime: 5 * 60_000,
+  });
+  const sinHorario = useMemo(
+    () => categoriasSinHorario(orden?.categories ?? []),
+    [orden],
+  );
   const [detalle, horas] = useQueries({
     queries: [
       {
@@ -412,8 +425,9 @@ function CabeceraEvento({
             totalDias,
             evento.personas,
             evento.ninos > 0,
+            sinHorario,
           ),
-    [detalle.data, horas.data, diaN, totalDias, evento, fueraDeRango],
+    [detalle.data, horas.data, diaN, totalDias, evento, fueraDeRango, sinHorario],
   );
 
   // LA HORA SE GUARDA DONDE MISMO QUE LA FICHA DE COCINA (Felipe,

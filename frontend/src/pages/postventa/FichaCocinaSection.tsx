@@ -42,6 +42,10 @@ import {
 import { canonicalServiceName } from "../../utils/searchMatch";
 import { getMenuOrder } from "../../services/sections.service";
 import {
+  categoriasSinHorario,
+  normalizarCategoria,
+} from "../../utils/categoriasSinHorario";
+import {
   CategorySection,
   VariableServiceCategoryLink,
 } from "../../types/services.types";
@@ -217,8 +221,13 @@ export default function FichaCocinaSection({
       if (tb) return 1;
       return 0;
     });
+  // Los servicios de una categoría SIN horario (tickets, entrada; migración
+  // 218) no son de la cocina: no salen en la ficha, ni en pantalla ni en
+  // papel. El conteo de claves de los demás no cambia.
+  const enCocina = (sl: (typeof slots)[number]) =>
+    !sinHorario.has(normalizarCategoria(sl.group.category));
   const slotsForDay = (n: number) =>
-    orderByTime(slots.filter((sl) => slotDay(sl) === n));
+    orderByTime(slots.filter((sl) => slotDay(sl) === n && enCocina(sl)));
 
   // Servicios fijos: día 0 = "todo el evento" (aparece en cada día).
   const fixedList = quote.items?.fixed_services || [];
@@ -325,13 +334,17 @@ export default function FichaCocinaSection({
 
   // ---------- Orden "como la carta": secciones de cada categoría ----------
   const [menu, setMenu] = useState<{
-    categories: { id: number; name: string }[];
+    categories: { id: number; name: string; lleva_horario?: boolean }[];
     sections: CategorySection[];
     links: VariableServiceCategoryLink[];
   }>({ categories: [], sections: [], links: [] });
   useEffect(() => {
     getMenuOrder(companyId).then(setMenu);
   }, [companyId]);
+  const sinHorario = useMemo(
+    () => categoriasSinHorario(menu.categories),
+    [menu.categories],
+  );
 
   // Id del servicio para efectos de orden (sin exigir que tenga receta).
   const serviceIdOf = (codigo: string, nombre: string) => {
@@ -682,7 +695,7 @@ export default function FichaCocinaSection({
         : "—";
       paginas = paginaDe(
         fechaTxt,
-        bloquesDe(slots),
+        bloquesDe(slots.filter(enCocina)),
         bodegaDe(quote.items as EventItemsSnapshot),
         "Retiro de bodega — totales del evento",
         notasDe(notes),
@@ -932,13 +945,13 @@ ${paginas}
         <>
           {/* ---- Un día (03-08): la pantalla es la PREVISUALIZACIÓN del
               papel — mismos títulos que la ficha impresa. ---- */}
-          {slots.length > 0 && (
+          {slots.some(enCocina) && (
             <>
               <h5 className="text-xs font-bold uppercase tracking-wider text-gray-600 pt-1">
                 Servicios del día
               </h5>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-                {slots.map(slotCard)}
+                {slots.filter(enCocina).map(slotCard)}
               </div>
             </>
           )}

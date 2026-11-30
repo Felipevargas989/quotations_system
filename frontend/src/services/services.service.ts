@@ -71,7 +71,12 @@ export const createCategory = async (name: string) => {
 // Rename / toggle / reorder a single category by id.
 export const updateCategoryById = async (
   id: number,
-  fields: { name?: string; is_active?: boolean; sort_order?: number },
+  fields: {
+    name?: string;
+    is_active?: boolean;
+    sort_order?: number;
+    lleva_horario?: boolean;
+  },
 ) => {
   return apiRequest(`${API_ROUTES.SERVICES_CATEGORIES}/${id}`, "PATCH", fields);
 };

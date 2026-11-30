@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import ConfirmInline from "../../../../components/ConfirmInline";
+import Interruptor from "../../../../components/Interruptor";
 import SectionChipSelect from "../../../../components/selects/SectionChipSelect";
 import {
   Edit,
   Trash2,
+  Clock,
   Eye,
   EyeOff,
   GripVertical,
@@ -56,6 +58,12 @@ interface Props {
     id: number,
     nextActive: boolean,
   ) => Promise<void>;
+  /** «Lleva horario» (migración 218): apagado, sus servicios no piden hora
+   *  en la Ficha de Cocina ni en el resumen del día. */
+  readonly onToggleCategoryHorario: (
+    id: number,
+    llevaHorario: boolean,
+  ) => Promise<void>;
   readonly onDeleteCategory: (id: number) => Promise<void>;
   readonly onReorderCategories: (orderedIds: number[]) => Promise<void>;
   /** Búsqueda activa en el catálogo: las categorías con coincidencias
@@ -81,6 +89,7 @@ export default function VariableServicesByCategory({
   onReordered,
   onRenameCategory,
   onToggleCategoryActive,
+  onToggleCategoryHorario,
   onDeleteCategory,
   onReorderCategories,
   searchActive = false,
@@ -553,6 +562,18 @@ export default function VariableServicesByCategory({
     }
   };
 
+  const doToggleHorario = async (cat: ServiceCategorySetting, lleva: boolean) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onToggleCategoryHorario(cat.id, lleva);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cambiar el horario.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const askDelete = (cat: ServiceCategorySetting) => {
     setOpenMenuId(null);
     setError(null);
@@ -724,6 +745,14 @@ export default function VariableServicesByCategory({
                   {inactiveCat && (
                     <span className="text-xs text-gray-400">(inactiva)</span>
                   )}
+                  {cat.lleva_horario === false && (
+                    <span
+                      className="text-xs px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600"
+                      title="No pide hora ni sale en la Ficha de Cocina ni en el resumen del día"
+                    >
+                      sin horario
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -771,7 +800,7 @@ export default function VariableServicesByCategory({
                   {openMenuId === cat.id && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute right-2 top-full mt-1 z-20 w-44 bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-gray-700"
+                      className="absolute right-2 top-full mt-1 z-20 w-56 bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-gray-700"
                     >
                       <button
                         type="button"
@@ -808,6 +837,19 @@ export default function VariableServicesByCategory({
                           </>
                         )}
                       </button>
+                      {/* «Lleva horario» (29-11-2026): los servicios de
+                          ingreso (tickets, entrada) no llevan hora. */}
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                        <span className="flex items-center gap-2">
+                          <Clock size={14} /> Lleva horario
+                        </span>
+                        <Interruptor
+                          prendido={cat.lleva_horario !== false}
+                          onCambiar={(v) => void doToggleHorario(cat, v)}
+                          etiqueta={`Lleva horario: ${cat.name}`}
+                          ocupado={busy}
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => askDelete(cat)}

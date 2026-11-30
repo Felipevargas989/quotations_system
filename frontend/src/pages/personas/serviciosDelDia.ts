@@ -1,3 +1,4 @@
+import { normalizarCategoria } from "../../utils/categoriasSinHorario";
 // LOS SERVICIOS QUE HAY QUE DAR EN UN DÍA
 //
 // Pedido de Felipe al pulir el resumen del día (15-08): "que muestre
@@ -65,6 +66,8 @@ export const numeroDeDia = (inicio: string, dia: string): number => {
  * @param totalDias  cuántos días dura el evento
  * @param personas   people_count del evento, por si un servicio no lo trae
  * @param tieneNinos si el evento tiene niños (decide mostrar la audiencia)
+ * @param sinHorario las categorías que no llevan hora (migración 218), por
+ *                   nombre normalizado: sus servicios no aparecen
  */
 export const serviciosDelDia = (
   items: unknown,
@@ -73,6 +76,7 @@ export const serviciosDelDia = (
   totalDias: number,
   personas: number,
   tieneNinos: boolean,
+  sinHorario: ReadonlySet<string> = new Set(),
 ): ServicioDelDia[] => {
   const variables = ((items as { variable_services?: ServicioVariable[] })
     ?.variable_services ?? []) as ServicioVariable[];
@@ -100,6 +104,10 @@ export const serviciosDelDia = (
     // El legado sin día se asume del primer día; nunca más allá del último.
     const suDia = Math.min(g.day || 1, totalDias);
     if (suDia !== diaN) continue;
+    // Los de ingreso (tickets, entrada) no llevan hora: no se muestran.
+    // Se salta DESPUÉS de contar, para que las claves de los demás no se
+    // corran.
+    if (sinHorario.has(normalizarCategoria(g.category))) continue;
 
     const clave = n === 1 ? categoria : `${categoria}#${String(n)}`;
     const repetida = (cuantasVeces.get(categoria) ?? 1) > 1;
