@@ -1671,8 +1671,31 @@ días que aún no trabajaba y $30.000 de la #199 de 2025).
    (sin `liberar`), igual que el «−» de Gestión. Con varios días
    elegidos no se ofrece.
 
-Pendiente, con maqueta antes de programar: **el anticipo** como una
-nómina individual desde la ficha de la persona (Felipe, 30-11-2026: el
-mismo flujo de la nómina —datos de la cuenta, montos y horas editables,
-generar, pagar— solo con los días elegidos y solo la jornada; la propina
-sigue su reparto).
+## 18. EL ANTICIPO ES UNA NÓMINA DE UNA PERSONA (30-11-2026)
+
+Felipe: *«Camila entra, dice pagar anticipo, selecciona los días, pone
+pagar y hace el mismo proceso que hace cuando carga la nómina. Muestra
+los datos de la cuenta corriente… deja modificar la hora, deja modificar
+los montos… Selecciona generar nómina y a mí me parece que hay una
+nómina generada solo de esa persona. Yo le pongo pagar».* Aprobó la
+maqueta el mismo día (*«Sí, prográmalo»*).
+
+- **Dónde**: ficha de la persona → Pagos → «Pagar anticipo» (bajo «Se
+  le debe»). Elige días **ya trabajados** (hoy incluido, la regla del
+  §17), con monto y sin nómina. **Solo la jornada**: la propina no se
+  anticipa, porque se calcula al repartir.
+- **La revisión** es la de la nómina (`CuerpoDeRevision`: RUT, banco,
+  cuenta, total), con las horas y el monto de cada día a mano.
+- **«Generar nómina»** crea una nómina `tipo = 'anticipo'` («Anticipo ·
+  Nombre», migración 219) que sella esas jornadas con su foto
+  (`sellarConFoto`, §15.1) y aparece en Nómina con el chip «Anticipo».
+  Se paga igual que todas («Pagar una a una»). Sin RUT no se genera.
+- **El candado (§15) cambia para el anticipo**: una nómina de anticipo
+  **no congela el evento ni el día**; congela solo sus jornadas
+  (`exigirJornadasSinSello`: ni monto, ni horario, ni día, ni borrarla;
+  la propina sí se le reparte). Por eso el evento se sigue liquidando, y
+  reabrir no se frena por un anticipo (`hayPagosEn`). En Liquidación
+  esa fila sale con el chip «anticipo» y quieta.
+- **Después**: al liquidar, la jornada anticipada ya no está pendiente
+  (tiene `payroll_id`), así que la nómina normal lleva solo su propina.
+  Nada se paga dos veces.

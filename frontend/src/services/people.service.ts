@@ -424,6 +424,30 @@ export const previaPreliminar = async (quotation_id: string) =>
     quotation_id,
   })) as PreviaNomina;
 
+/** EL ANTICIPO (doc 10 §18): la misma revisión de la nómina, para una
+ *  persona y las jornadas que se le adelantan. */
+export const previaAnticipo = async (dto: {
+  person_id: number;
+  staff_ids: number[];
+}) =>
+  (await apiRequest(
+    `${API_ROUTES.PEOPLE}/payrolls/anticipo/previa`,
+    "POST",
+    dto,
+  )) as PreviaNomina;
+
+/** «Generar nómina» del anticipo: la nómina de esa persona, lista para
+ *  pagar en Nómina como cualquier otra. */
+export const crearAnticipo = async (dto: {
+  person_id: number;
+  staff_ids: number[];
+}) =>
+  (await apiRequest(
+    `${API_ROUTES.PEOPLE}/payrolls/anticipo`,
+    "POST",
+    dto,
+  )) as Nomina;
+
 export const createPayroll = async (dto: {
   label: string;
   hasta?: string;
