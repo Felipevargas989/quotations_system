@@ -1620,3 +1620,25 @@ Piezas: `utils/foto-de-lo-pagado.ts` (`conFoto`), `sellarConFoto` en
 de `people.service.ts` bajó a 2005) y la migración 213 con su relleno
 (`213_foto_de_lo_pagado.sql` y `.backfill.sql`), que va **antes** que el
 motor que la lee.
+
+## 16. LA HOJA IMPRESA DEL DÍA (28/29-11-2026)
+
+Felipe, 28-11-2026: *"necesito imprimir esto y que tenga una columna de
+tareas AM, una de tareas PM, y un check para marcar si finalmente llegó
+o falló… también el cargo donde está citado"*. El 29-11 lo afinó: las
+horas sobran (va la colación), una sola casilla, nombres y cargos cortos
+para que cada persona quepa en una fila, y *"las tareas solo las escribo a
+mano y listo"*.
+
+- **La hoja** (`ResumenDelDia` → `imprimirHoja`): cargo abreviado en cada
+  fila (Adm., Aseo, Mant.…), persona con un nombre y un apellido
+  (`pages/personas/hojaDelDia.ts`), horario, colación, **Tareas AM** y
+  **Tareas PM en blanco** para escribir a mano, y una casilla angosta
+  «Llegó» (sin totales al pie: se ve uno a uno, 29-11-2026). Sin
+  tipo, estado, horas ni pago.
+- **En la pantalla la tabla sigue igual**: lo de la hoja vive escondido
+  con `data-solo-hoja` y lo de la pantalla sale con `data-no-imprimir`.
+- **Sin datos nuevos.** Las tareas no se guardan en Eventia (se probó una
+  migración 218 con `tareas_am`/`tareas_pm` y se retiró el mismo día por
+  decisión de Felipe). La asistencia ya tiene su lugar: en Liquidación, a
+  quien no vino se le saca (§8).
