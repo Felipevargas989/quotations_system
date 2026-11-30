@@ -51,11 +51,17 @@ traen, antes de construir pantallas encima.
 - **Respuestas:** 200 guardado o repetido; 503 puerta apagada. Por ahora
   también 200 con firma inválida: el aviso queda guardado como `invalida`
   y nada lo usa, pero un 401 haría que Aloha apague el webhook a los diez.
-- **Ojo con la cabecera (30-11-2026):** al crear el webhook, Hospitality
-  dice que firma con `Aloha-Signature`, no con las `X-Webhook-*` de Aloha
-  Pagos. Se guardan todas las cabeceras `aloha-*` y la verificación se
-  ajusta con el primer aviso real; hasta entonces los avisos pueden quedar
-  `invalida`.
+- **Lo que trae un aviso real (medido el 30-11-2026, un pago de prueba
+  en la VDSQ-000623):** cabeceras `Aloha-Signature: t=<segundos>,v1=<hex>`
+  (la misma fórmula, `hmac_sha256("{t}.{cuerpo}", secreto completo con
+  whsec_)`) y `Aloha-Webhook-Id`; `User-Agent: AxisPro-Webhooks/1.0`. El
+  cuerpo es corto: `id`, `type` («booking.payment_registered»),
+  `api_version` «v1», `created_at`, `tenant` y `data` con el `id` de la
+  reserva, `property_id`, `code` («VDSQ-000623»), `status`,
+  `transaction_id` y `url`, que apunta a la API de Hospitality:
+  `https://api.hospitality.aloha.co/api/external/v1/bookings/<id>`. **El
+  aviso no trae el monto ni el huésped:** el paso 2 los pide a esa API con
+  la llave de API de Aloha.
 - **Variables del motor:** `ALOHA_EMPRESA` (la empresa de Eventia; sin
   ella la puerta está apagada) y `ALOHA_WEBHOOK_SECRET` (el que Aloha
   muestra al crear el webhook; sin él, los avisos quedan `sin_secreto`).
