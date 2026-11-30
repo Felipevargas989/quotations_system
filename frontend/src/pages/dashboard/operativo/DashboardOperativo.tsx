@@ -399,7 +399,7 @@ export default function DashboardOperativo() {
           Icono={CalendarDays}
         />
         <Tarjeta
-          titulo="Gente por conseguir"
+          titulo="Gente"
           cifra={faltaGente.length}
           detalle={`eventos sin gente completa · ${vacias} sillas vacías · ${porConfirmar} por confirmar`}
           color="text-violet-600"
