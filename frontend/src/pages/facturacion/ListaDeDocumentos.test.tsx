@@ -468,7 +468,7 @@ describe("la lista de Facturación (§9.22)", () => {
     expect(await barra("Factura 6")).not.toHaveClass("before:bg-red-300");
   });
 
-  it("la nota cuya factura quedó fuera de las fechas no se muestra, pero cuenta en el resumen (08-11)", async () => {
+  it("la nota cuya factura quedó fuera de las fechas se muestra sola y cuenta en el resumen (§9.62, 30-11)", async () => {
     d.getListaDeFacturacion.mockResolvedValueOnce({
       ambiente: "prueba",
       mes: "2026-11",
@@ -500,7 +500,8 @@ describe("la lista de Facturación (§9.22)", () => {
     });
     abrir();
     expect(await screen.findByText("Factura 10")).toBeInTheDocument();
-    expect(screen.queryByText("NC 7")).not.toBeInTheDocument();
+    expect(screen.getByText("NC 7")).toBeInTheDocument();
+    expect(screen.getByText(/anula la 377/)).toBeInTheDocument();
     expect(resumen()).toContain("1 factura · 0 boletas · 1 nota");
   });
 
