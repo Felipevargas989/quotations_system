@@ -538,9 +538,7 @@ function TablaDeGente({
     );
   }
 
-  const conNombre = gente.filter((a) => a.person_id != null).length;
   return (
-    <>
     <table className="w-full text-sm">
       <thead>
         <tr className="text-left text-xs uppercase text-gray-400">
@@ -700,11 +698,5 @@ function TablaDeGente({
         })}
       </tbody>
     </table>
-    {/* El cierre a mano, solo en la hoja. */}
-    <p data-solo-hoja className="hidden mt-2 text-xs text-gray-600">
-      Llegaron: ______ de {conNombre}
-      <span className="mx-4">Faltaron: ______</span>
-    </p>
-    </>
   );
 }

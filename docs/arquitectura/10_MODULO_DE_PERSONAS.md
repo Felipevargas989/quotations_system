@@ -1634,7 +1634,7 @@ mano y listo"*.
   fila (Adm., Aseo, Mant.…), persona con un nombre y un apellido
   (`pages/personas/hojaDelDia.ts`), horario, colación, **Tareas AM** y
   **Tareas PM en blanco** para escribir a mano, y una casilla angosta
-  «Llegó»; al pie de cada tabla, «Llegaron ___ de N · Faltaron ___». Sin
+  «Llegó» (sin totales al pie: se ve uno a uno, 29-11-2026). Sin
   tipo, estado, horas ni pago.
 - **En la pantalla la tabla sigue igual**: lo de la hoja vive escondido
   con `data-solo-hoja` y lo de la pantalla sale con `data-no-imprimir`.
