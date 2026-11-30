@@ -14,6 +14,8 @@ export type EstadoDeLaGente =
 export interface ProveedorDelEvento {
   supplierId: number;
   proveedor: string;
+  /** Para coordinar directo por WhatsApp, si el proveedor lo tiene. */
+  telefono: string | null;
   servicios: string[];
   coordinado: { por: string | null; en: string } | null;
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import IconoWhatsApp from "../../../components/IconoWhatsApp";
 import {
   AlertTriangle,
   CalendarDays,
@@ -42,8 +43,13 @@ import {
 //    cada sección con ícono, título y una línea gris. Cada parte con su
 //    color: eventos verde, gente violeta, proveedores naranja, avisos ámbar.
 //  - Chips de una palabra; el detalle va en la línea chica de abajo.
-//  - Cada fila igual: fecha | qué y de quién | chip | acción, siempre en el
-//    mismo lugar.
+//  - Cada fila igual: fecha | qué y de quién | chip | acción | «Ir a…»,
+//    siempre en el mismo lugar. «Ir a…» lleva a donde se resuelve (Felipe,
+//    30-11: «debería estar hipervinculado dónde ir para resolver los
+//    pendientes»): el proveedor a la Gestión del evento en Post-Venta (y su
+//    WhatsApp si tiene teléfono), lo sin proveedor al Catálogo, la gente a
+//    la Planificación de ese día, la plata a Post-Venta y lo por cerrar a
+//    su seguimiento.
 
 type Tono = "rojo" | "ambar" | "verde";
 
@@ -69,15 +75,17 @@ function Fila({
   detalle,
   chip,
   accion,
+  ir,
 }: {
   fecha: string;
   titulo: ReactNode;
   detalle: ReactNode;
   chip: ReactNode;
   accion?: ReactNode;
+  ir?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem_7rem] items-center gap-3 border-b border-gray-100 py-2 text-sm last:border-b-0">
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem_4.5rem_7.5rem] items-center gap-3 border-b border-gray-100 py-2 text-sm last:border-b-0">
       <span className="font-medium text-gray-900">{fecha}</span>
       <div className="min-w-0">
         <div className="truncate text-gray-900">{titulo}</div>
@@ -85,9 +93,43 @@ function Fila({
       </div>
       <div className="text-center">{chip}</div>
       <div className="text-right">{accion}</div>
+      <div className="text-right">{ir}</div>
     </div>
   );
 }
+
+/** «Ir a…»: a donde se resuelve el pendiente, siempre en la última columna. */
+function Ir({ a, texto }: { a: string; texto: string }) {
+  return (
+    <Link
+      to={a}
+      className="inline-flex items-center whitespace-nowrap rounded-md border border-blue-200 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+    >
+      {texto} ›
+    </Link>
+  );
+}
+
+/** El enlace de WhatsApp del proveedor (solo si tiene teléfono). */
+const whatsapp = (telefono: string | null) => {
+  const n = (telefono ?? "").replace(/\D/g, "");
+  if (n.length < 8) return null;
+  return (
+    <a
+      href={`https://wa.me/${n.length === 9 ? "56" + n : n}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`WhatsApp ${telefono}`}
+      className="ml-1.5 inline-flex align-[-2px] text-[#25D366] hover:brightness-90"
+    >
+      <IconoWhatsApp size={15} />
+    </a>
+  );
+};
+
+const aGestion = (id: string) => `/post-venta/${id}?pestana=gestion`;
+const aPagos = (id: string) => `/post-venta/${id}?pestana=pagos`;
+const aPlanificar = (dia: string) => `/personas?dia=${dia}`;
 
 const nEvento = (e: { id: string; numero: number | null }) => (
   <Link
@@ -279,12 +321,21 @@ export default function DashboardOperativo() {
   const porCerrar = panel.porCerrar.filter(
     (q) => q.fecha >= rango.desde && q.fecha <= rango.hasta,
   );
-  const numeros = (lista: { id: string; numero: number | null }[]) => (
+  /** Los números, cada uno a donde se resuelve lo suyo. */
+  const numeros = (
+    lista: { id: string; numero: number | null }[],
+    destino: (id: string) => string,
+  ) => (
     <>
       {lista.map((e, i) => (
         <span key={e.id}>
           {i > 0 && ", "}
-          {nEvento(e)}
+          <Link
+            to={destino(e.id)}
+            className="font-medium text-blue-700 hover:underline"
+          >
+            #{e.numero ?? "—"}
+          </Link>
         </span>
       ))}
     </>
@@ -294,34 +345,44 @@ export default function DashboardOperativo() {
     chip: string;
     texto: string;
     detalle: ReactNode;
+    ir: ReactNode;
   }[] = [];
   if (panel.sinCerrar.length > 0)
     otros.push({
       tono: "rojo",
       chip: "Sin cerrar",
       texto: `${panel.sinCerrar.length} ${panel.sinCerrar.length === 1 ? "evento ya pasó y sigue aceptado" : "eventos ya pasaron y siguen aceptados"}: márcalos realizados en Post-Venta`,
-      detalle: numeros(panel.sinCerrar),
+      detalle: numeros(panel.sinCerrar, (id) => `/post-venta/${id}`),
+      ir: <Ir a="/post-venta" texto="Post-Venta" />,
     });
   if (conVencidas.length > 0)
     otros.push({
       tono: "rojo",
       chip: "Cuota vencida",
       texto: `${conVencidas.length} ${conVencidas.length === 1 ? "evento" : "eventos"} con cuotas vencidas`,
-      detalle: numeros(conVencidas),
+      detalle: numeros(conVencidas, aPagos),
+      ir: <Ir a="/post-venta?plata=vencido" texto="Cobrar" />,
     });
   if (sinAbono.length > 0)
     otros.push({
       tono: "ambar",
       chip: "Sin abono",
       texto: `${sinAbono.length} ${sinAbono.length === 1 ? "evento" : "eventos"} sin ningún pago`,
-      detalle: numeros(sinAbono),
+      detalle: numeros(sinAbono, aPagos),
+      ir: (
+        <Ir
+          a={sinAbono.length === 1 ? aPagos(sinAbono[0].id) : "/post-venta"}
+          texto="Cobrar"
+        />
+      ),
     });
   for (const d of cargados)
     otros.push({
       tono: "ambar",
       chip: "Día cargado",
       texto: `${fechaCorta(d.dia)}: ${d.eventos.length} eventos, ${d.eventos.reduce((s, e) => s + (e.personas || 0), 0)} personas`,
-      detalle: numeros(d.eventos),
+      detalle: numeros(d.eventos, aGestion),
+      ir: <Ir a={aPlanificar(d.dia)} texto="Planificar" />,
     });
   for (const q of porCerrar)
     otros.push({
@@ -335,6 +396,7 @@ export default function DashboardOperativo() {
           {q.nota ? ` · «${q.nota}»` : ""}
         </>
       ),
+      ir: <Ir a={`/negocio/${q.id}`} texto="Seguimiento" />,
     });
 
   const detalleGente = (e: EventoOperativo) => {
@@ -438,7 +500,12 @@ export default function DashboardOperativo() {
               <Fila
                 key={`${e.id}-${p.supplierId}`}
                 fecha={fechaCorta(e.desde)}
-                titulo={p.proveedor}
+                titulo={
+                  <>
+                    {p.proveedor}
+                    {whatsapp(p.telefono)}
+                  </>
+                }
                 detalle={
                   <>
                     {nEvento(e)}
@@ -473,6 +540,7 @@ export default function DashboardOperativo() {
                     {p.coordinado ? "Deshacer" : "Listo"}
                   </button>
                 }
+                ir={<Ir a={aGestion(e.id)} texto="Gestión" />}
               />
             )),
             ...(e.sinProveedor.length === 0
@@ -490,6 +558,7 @@ export default function DashboardOperativo() {
                       </>
                     }
                     chip={<Chip tono="rojo">Sin proveedor</Chip>}
+                    ir={<Ir a="/services" texto="Catálogo" />}
                   />,
                 ]),
           ])}
@@ -518,6 +587,11 @@ export default function DashboardOperativo() {
                 }
                 detalle={detalleGente(e)}
                 chip={<Chip tono={tono}>{texto}</Chip>}
+                ir={
+                  e.gente.estado === "con_gente" ? null : (
+                    <Ir a={aPlanificar(e.desde)} texto="Planificar" />
+                  )
+                }
               />
             );
           })}
@@ -535,7 +609,7 @@ export default function DashboardOperativo() {
           {otros.map((o, i) => (
             <div
               key={i}
-              className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3 border-b border-gray-100 py-2 text-sm last:border-b-0"
+              className="grid grid-cols-[7rem_minmax(0,1fr)_7.5rem] items-center gap-3 border-b border-gray-100 py-2 text-sm last:border-b-0"
             >
               <div>
                 <Chip tono={o.tono}>{o.chip}</Chip>
@@ -546,6 +620,7 @@ export default function DashboardOperativo() {
                   {o.detalle}
                 </div>
               </div>
+              <div className="text-right">{o.ir}</div>
             </div>
           ))}
         </div>
