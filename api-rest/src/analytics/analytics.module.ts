@@ -7,6 +7,8 @@ import { UsersModule } from 'src/users/users.module';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from './analytics.service';
 import { HoyController, HoyRepository } from './hoy.controller';
+import { OperativoController } from './operativo/operativo.controller';
+import { OperativoRepository } from './operativo/operativo.repository';
 
 @Module({
   imports: [
@@ -16,7 +18,7 @@ import { HoyController, HoyRepository } from './hoy.controller';
     UsersModule,
     EmailModule,
   ],
-  controllers: [AnalyticsController, HoyController],
-  providers: [AnalyticsService, HoyRepository],
+  controllers: [AnalyticsController, HoyController, OperativoController],
+  providers: [AnalyticsService, HoyRepository, OperativoRepository],
 })
 export class AnalyticsModule {}

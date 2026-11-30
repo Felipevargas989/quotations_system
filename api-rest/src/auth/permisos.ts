@@ -50,6 +50,8 @@ export type Permiso =
   // Las solicitudes de recepción (doc 19 §9.45, 09-11).
   | 'facturacion_solicitudes'
   | 'dashboard'
+  // El Dashboard operativo, su propia pestaña (30-11-2026, mapa 13 §9).
+  | 'dashboard_operativo'
   | 'catalogo'
   | 'personal'
   | 'marketing'
@@ -254,6 +256,18 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'dashboard',
     area: 'administracion',
     nombre: 'Dashboard',
+    fabrica: [A],
+    derecho: null,
+  },
+  // Felipe, 30-11-2026: «cuánta gente tengo que conseguir, cuántos
+  // proveedores tengo que coordinar». La pestaña de al lado del Dashboard
+  // financiero; de fábrica, solo el administrador (como todo el Dashboard).
+  // Prendido a otro cargo, el menú le muestra el Dashboard con solo esta
+  // pestaña.
+  {
+    clave: 'dashboard_operativo',
+    area: 'administracion',
+    nombre: 'Dashboard operativo',
     fabrica: [A],
     derecho: null,
   },

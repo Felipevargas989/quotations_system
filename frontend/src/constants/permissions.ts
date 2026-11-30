@@ -156,6 +156,8 @@ export type Permiso =
   // Las solicitudes de recepción (doc 19 §9.45, 09-11).
   | "facturacion_solicitudes"
   | "dashboard"
+  // El Dashboard operativo, su propia pestaña (30-11-2026, mapa 13 §9).
+  | "dashboard_operativo"
   | "catalogo"
   | "personal"
   | "marketing"
@@ -185,7 +187,9 @@ export const PERMISOS_DE_FACTURACION: readonly Permiso[] = [
 export const SECTION_PERMISO: Partial<
   Record<Section, Permiso | readonly Permiso[]>
 > = {
-  dashboard: "dashboard",
+  // Con cualquiera de las dos pestañas se entra al Dashboard; adentro cada
+  // pestaña pide la suya (DashboardConPestanas).
+  dashboard: ["dashboard", "dashboard_operativo"],
   analytics: "dashboard",
   requests: "requerimientos",
   quotations: "cotizaciones",
@@ -252,6 +256,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
     "caja_gastos",
     "facturacion_solicitudes",
     "dashboard",
+    "dashboard_operativo",
     "catalogo",
     "personal",
     "marketing",

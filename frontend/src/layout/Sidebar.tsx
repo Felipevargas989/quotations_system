@@ -59,7 +59,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       href: "/dashboard",
       icon: Home,
       section: "dashboard",
-      precargar: () => import("../pages/dashboard/DashboardPage.tsx"),
+      precargar: () => import("../pages/dashboard/DashboardConPestanas.tsx"),
     },
     {
       // Facturación (doc 19 §9.19 y §9.21): una sola entrada para las
