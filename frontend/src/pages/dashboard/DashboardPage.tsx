@@ -1164,7 +1164,9 @@ export default function DashboardPage() {
       {userRole === UserRole.ADMINISTRADOR && <NewAccount />}
 
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+        {/* El título lo pone la pestaña «Dashboard financiero»
+            (DashboardConPestanas, 30-11-2026). */}
+        <span />
         {/* Recarga manual discreta (decisión de Felipe 29-07): el
             Dashboard ya se refresca solo cada 5 min; esto queda para
             el apuro y como reintento si una carga falla. */}
