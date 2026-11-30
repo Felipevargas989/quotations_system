@@ -223,7 +223,7 @@ export default function PagosDePersona({
             <button
               type="button"
               onClick={() => setAnticipo(true)}
-              className="mt-1.5 inline-flex items-center rounded-md border border-amber-300 bg-white px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+              className="mt-1.5 flex w-fit items-center rounded-md border border-amber-300 bg-white px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
             >
               Pagar anticipo
             </button>

@@ -1781,9 +1781,18 @@ function CasillaAbierta({
             {/* La fila que se está guardando (id negativo) es la misma
                 fila, con sus controles apagados: no hay nada que mandar
                 al servidor hasta que exista. */}
-            <fieldset disabled={a.id < 0} className="space-y-1.5 min-w-0">
+            {/* La jornada pagada como anticipo queda quieta (doc 10 §18). */}
+            <fieldset disabled={a.id < 0 || a.payroll_id != null} className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-gray-900">{a.people?.name ?? "—"}</span>
+              {a.payroll_id != null && (
+                <span
+                  className="text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-800"
+                  title="Su jornada ya se pagó como anticipo: horario y monto quedan fijos"
+                >
+                  anticipo
+                </span>
+              )}
               {/* El tipo es una ETIQUETA, no un botón (Felipe, 15-08:
                   "tampoco se nota que se puede cambiar"). Lo que sí se
                   toca es el monto, que ahora está SIEMPRE — así se le
