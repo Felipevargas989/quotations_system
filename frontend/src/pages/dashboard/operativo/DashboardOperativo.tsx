@@ -375,62 +375,68 @@ export default function DashboardOperativo() {
           {filasProveedor.length === 0 && sinProveedor.length === 0
             ? vacio("Nada que coordinar en este rango.")
             : null}
-          {filasProveedor.map(({ e, p }) => (
-            <Fila
-              key={`${e.id}-${p.supplierId}`}
-              fecha={fechaCorta(e.desde)}
-              titulo={p.proveedor}
-              detalle={
-                <>
-                  {nEvento(e)}
-                  {quien(e)} · {p.servicios.join(" · ")}
-                  {p.coordinado &&
-                    ` · coordinado${p.coordinado.por ? ` por ${p.coordinado.por}` : ""}`}
-                </>
-              }
-              chip={
-                p.coordinado ? (
-                  <Chip tono="verde">Coordinado</Chip>
-                ) : (
-                  <Chip tono="ambar">Coordinar</Chip>
-                )
-              }
-              accion={
-                <button
-                  disabled={coordinar.isPending}
-                  onClick={() =>
-                    coordinar.mutate({
-                      evento: e.id,
-                      supplierId: p.supplierId,
-                      marcar: !p.coordinado,
-                    })
-                  }
-                  className={`rounded-md px-2 py-1 text-xs ${
-                    p.coordinado
-                      ? "text-gray-400 hover:bg-gray-50 hover:text-gray-600"
-                      : "border border-emerald-600 text-emerald-700 hover:bg-emerald-50"
-                  }`}
-                >
-                  {p.coordinado ? "Deshacer" : "Listo"}
-                </button>
-              }
-            />
-          ))}
-          {sinProveedor.map((e) => (
-            <Fila
-              key={`${e.id}-sin`}
-              fecha={fechaCorta(e.desde)}
-              titulo={e.sinProveedor.join(" · ")}
-              detalle={
-                <>
-                  {nEvento(e)}
-                  {quien(e)} · el servicio no tiene proveedor en su receta del
-                  Catálogo
-                </>
-              }
-              chip={<Chip tono="rojo">Sin proveedor</Chip>}
-            />
-          ))}
+          {/* En orden de fecha (la de los eventos): de cada evento, sus
+              proveedores y, al final, lo que no tiene proveedor. */}
+          {eventos.flatMap((e) => [
+            ...e.proveedores.map((p) => (
+              <Fila
+                key={`${e.id}-${p.supplierId}`}
+                fecha={fechaCorta(e.desde)}
+                titulo={p.proveedor}
+                detalle={
+                  <>
+                    {nEvento(e)}
+                    {quien(e)} · {p.servicios.join(" · ")}
+                    {p.coordinado &&
+                      ` · coordinado${p.coordinado.por ? ` por ${p.coordinado.por}` : ""}`}
+                  </>
+                }
+                chip={
+                  p.coordinado ? (
+                    <Chip tono="verde">Coordinado</Chip>
+                  ) : (
+                    <Chip tono="ambar">Coordinar</Chip>
+                  )
+                }
+                accion={
+                  <button
+                    disabled={coordinar.isPending}
+                    onClick={() =>
+                      coordinar.mutate({
+                        evento: e.id,
+                        supplierId: p.supplierId,
+                        marcar: !p.coordinado,
+                      })
+                    }
+                    className={`rounded-md px-2 py-1 text-xs ${
+                      p.coordinado
+                        ? "text-gray-400 hover:bg-gray-50 hover:text-gray-600"
+                        : "border border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                    }`}
+                  >
+                    {p.coordinado ? "Deshacer" : "Listo"}
+                  </button>
+                }
+              />
+            )),
+            ...(e.sinProveedor.length === 0
+              ? []
+              : [
+                  <Fila
+                    key={`${e.id}-sin`}
+                    fecha={fechaCorta(e.desde)}
+                    titulo={e.sinProveedor.join(" · ")}
+                    detalle={
+                      <>
+                        {nEvento(e)}
+                        {quien(e)} · el servicio no tiene proveedor en su receta
+                        del Catálogo
+                      </>
+                    }
+                    chip={<Chip tono="rojo">Sin proveedor</Chip>}
+                  />,
+                ]),
+          ])}
         </div>
       </section>
 
