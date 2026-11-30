@@ -1,9 +1,16 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Clock,
+  RefreshCw,
+  Truck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
-import TituloDeSeccion from "../../../components/grilla/TituloDeSeccion";
 import { toast } from "../../../components/toast/Toast";
 import { humanizeApiError } from "../../../utils/apiErrors";
 import {
@@ -28,9 +35,12 @@ import {
 //
 // Reglas de la casa que lo dibujan (memorias de Felipe):
 //  - Color con significado y tarjetas blancas: rojo = falta, ámbar = por
-//    hacer, verde = listo. Cada sección con su pestaña de color
-//    (TituloDeSeccion): proveedores naranja, gente violeta (el color del
-//    personal en la sábana), otros pendientes ámbar.
+//    hacer, verde = listo.
+//  - El mismo traje del Dashboard financiero (Felipe, 30-11: «siento que es
+//    un poco distinto en términos de diseño al otro dashboard»): la barra
+//    blanca de «Período:», las tarjetas con el número de color y su ícono, y
+//    cada sección con ícono, título y una línea gris. Cada parte con su
+//    color: eventos verde, gente violeta, proveedores naranja, avisos ámbar.
 //  - Chips de una palabra; el detalle va en la línea chica de abajo.
 //  - Cada fila igual: fecha | qué y de quién | chip | acción, siempre en el
 //    mismo lugar.
@@ -97,21 +107,55 @@ function Tarjeta({
   titulo,
   cifra,
   detalle,
-  borde,
+  color,
+  Icono,
 }: {
   titulo: string;
   cifra: number;
   detalle: string;
-  borde: string;
+  /** La clase del texto: el número y el ícono van del mismo color. */
+  color: string;
+  Icono: LucideIcon;
 }) {
   return (
-    <div className={`rounded-lg border-t-4 bg-white p-4 shadow ${borde}`}>
-      <p className="text-sm font-medium text-gray-600">{titulo}</p>
-      <p className="text-3xl font-bold text-gray-900">{cifra}</p>
-      <p className="truncate text-xs text-gray-500" title={detalle}>
-        {detalle}
-      </p>
+    <div className="rounded-lg bg-white p-6 shadow">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-gray-600">{titulo}</p>
+          <p className={`text-2xl font-bold ${color}`}>{cifra}</p>
+          <p className="mt-0.5 truncate text-xs text-gray-500" title={detalle}>
+            {detalle}
+          </p>
+        </div>
+        <Icono className={`h-8 w-8 shrink-0 ${color}`} />
+      </div>
     </div>
+  );
+}
+
+/** Una sección como las del financiero: ícono, título y una línea gris. */
+function Seccion({
+  titulo,
+  sub,
+  color,
+  Icono,
+  children,
+}: {
+  titulo: string;
+  sub: string;
+  color: string;
+  Icono: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-lg bg-white p-6 shadow">
+      <div className="mb-1 flex items-center gap-2">
+        <Icono className={`h-5 w-5 ${color}`} />
+        <h2 className="text-lg font-semibold text-gray-900">{titulo}</h2>
+      </div>
+      <p className="mb-3 text-xs text-gray-500">{sub}</p>
+      {children}
+    </section>
   );
 }
 
@@ -313,21 +357,25 @@ export default function DashboardOperativo() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-4 py-2.5 shadow">
+        <span className="mr-1 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
+          <Clock className="h-4 w-4 text-blue-600" />
+          Período:
+        </span>
         {PERIODOS.map((p) => (
           <button
             key={p.clave}
             onClick={() => setPeriodo(p.clave)}
-            className={`rounded-full border px-3 py-1 text-sm ${
+            className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
               periodo === p.clave
-                ? "border-blue-300 bg-blue-50 font-medium text-blue-700"
-                : "border-gray-300 text-gray-600 hover:bg-gray-50"
+                ? "border-blue-600 bg-blue-600 text-white"
+                : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
             }`}
           >
             {p.nombre}
           </button>
         ))}
-        <span className="ml-1 text-sm text-gray-500">
+        <span className="ml-1 text-xs text-gray-500">
           {rotuloDelRango(rango)}
         </span>
         <button
@@ -342,36 +390,44 @@ export default function DashboardOperativo() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
         <Tarjeta
           titulo="Eventos"
           cifra={eventos.length}
           detalle={`${eventos.reduce((s, e) => s + (e.personas || 0), 0)} personas`}
-          borde="border-emerald-600"
+          color="text-emerald-600"
+          Icono={CalendarDays}
         />
         <Tarjeta
           titulo="Gente por conseguir"
           cifra={faltaGente.length}
           detalle={`eventos sin gente completa · ${vacias} sillas vacías · ${porConfirmar} por confirmar`}
-          borde="border-violet-600"
+          color="text-violet-600"
+          Icono={Users}
         />
         <Tarjeta
           titulo="Proveedores"
           cifra={porCoordinar}
           detalle={`por coordinar · ${filasProveedor.length - porCoordinar} coordinados · ${sinProveedor.length} sin proveedor`}
-          borde="border-orange-700"
+          color="text-orange-600"
+          Icono={Truck}
         />
         <Tarjeta
           titulo="Avisos"
           cifra={otros.length}
           detalle="para revisar"
-          borde="border-amber-700"
+          color="text-amber-600"
+          Icono={AlertTriangle}
         />
       </div>
 
-      <section className="rounded-lg bg-white p-4 shadow">
-        <TituloDeSeccion titulo="Proveedores por coordinar" color="naranja" />
-        <div className="mt-2">
+      <Seccion
+        titulo="Proveedores por coordinar"
+        sub="Arriendos, shows y actividades de los eventos, según la receta de cada servicio del Catálogo. Las compras van en Proveedores."
+        color="text-orange-600"
+        Icono={Truck}
+      >
+        <div>
           {filasProveedor.length === 0 && sinProveedor.length === 0
             ? vacio("Nada que coordinar en este rango.")
             : null}
@@ -438,11 +494,15 @@ export default function DashboardOperativo() {
                 ]),
           ])}
         </div>
-      </section>
+      </Seccion>
 
-      <section className="rounded-lg bg-white p-4 shadow">
-        <TituloDeSeccion titulo="Gente por conseguir" color="violeta" />
-        <div className="mt-2">
+      <Seccion
+        titulo="Gente por conseguir"
+        sub="Lo que hay puesto en Gestión de cada evento: puestos, sillas vacías y freelance por confirmar."
+        color="text-violet-600"
+        Icono={Users}
+      >
+        <div>
           {eventos.length === 0 && vacio("No hay eventos en este rango.")}
           {eventos.map((e) => {
             const [tono, texto] = CHIP_GENTE[e.gente.estado];
@@ -462,11 +522,15 @@ export default function DashboardOperativo() {
             );
           })}
         </div>
-      </section>
+      </Seccion>
 
-      <section className="rounded-lg bg-white p-4 shadow">
-        <TituloDeSeccion titulo="Otros pendientes" color="ambar" />
-        <div className="mt-2">
+      <Seccion
+        titulo="Otros pendientes"
+        sub="Lo que conviene tener a la vista antes de los eventos."
+        color="text-amber-600"
+        Icono={AlertTriangle}
+      >
+        <div>
           {otros.length === 0 && vacio("Nada pendiente en este rango.")}
           {otros.map((o, i) => (
             <div
@@ -485,7 +549,7 @@ export default function DashboardOperativo() {
             </div>
           ))}
         </div>
-      </section>
+      </Seccion>
     </div>
   );
 }
