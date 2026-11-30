@@ -192,6 +192,9 @@ export class Payroll {
   id: number;
   company_id: Company['id'];
   label: string;
+  /** 'anticipo' = la nómina de una persona con días ya trabajados, solo
+   *  la jornada (migración 219, doc 10 §18). */
+  tipo?: 'nomina' | 'anticipo';
   created_at: Date;
 }
 

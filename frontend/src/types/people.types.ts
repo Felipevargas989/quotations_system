@@ -257,6 +257,8 @@ export interface Evaluacion {
 export interface Nomina {
   id: number;
   label: string;
+  /** 'anticipo' = la nómina de una persona (migración 219, doc 10 §18). */
+  tipo?: "nomina" | "anticipo";
   created_at: string;
   personas?: number;
   /** Cuántas de esas personas ya están pagadas. */

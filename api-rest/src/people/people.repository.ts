@@ -34,6 +34,9 @@ import {
 
 /** Código de Postgres para "ya existe uno igual". */
 const YA_EXISTE = '23505';
+/** Lo que el reparto de propina escribe en una jornada: lo único que
+ *  se puede tocar en la jornada de un anticipo (doc 10 §18). */
+const CAMPOS_DE_PROPINA = new Set(['tip_amount', 'tip_pool_id', 'no_tip']);
 
 @Injectable()
 export class PeopleRepository {
@@ -373,6 +376,9 @@ export class PeopleRepository {
       quotation_id: cambios.quotation_id as string | null | undefined,
       day: cambios.day as string | null | undefined,
     });
+    // La jornada de un anticipo queda quieta; su propina, no (doc 10 §18).
+    if (Object.keys(cambios).some((k) => !CAMPOS_DE_PROPINA.has(k)))
+      await this.candado.exigirJornadasSinSello(companyId, [id]);
     const { data, error } = await this.supabase.client
       .from('event_staff')
       .update(cambios)
@@ -669,8 +675,10 @@ export class PeopleRepository {
 
   async removeStaff(id: number, companyId: number) {
     this.logger.info(`removeStaff ${id}`);
-    // Lo de un día o evento ya pagado no se borra (doc 10 §15).
+    // Lo de un día o evento ya pagado no se borra (doc 10 §15), ni la
+    // jornada de un anticipo (§18).
     await this.candado.exigirFilasAbiertas(companyId, [id]);
+    await this.candado.exigirJornadasSinSello(companyId, [id]);
     const { data, error } = await this.supabase.client
       .from('event_staff')
       .delete()
@@ -803,15 +811,27 @@ export class PeopleRepository {
   ) {
     let q = this.supabase.client
       .from('event_staff')
-      .select('id', { count: 'exact', head: true })
+      .select('payroll_id, tip_payroll_id')
       .eq('company_id', companyId)
       .or('payroll_id.not.is.null,tip_payroll_id.not.is.null');
     q = origen.quotation_id
       ? q.eq('quotation_id', origen.quotation_id)
       : q.is('quotation_id', null).eq('day', origen.day ?? '');
-    const { count, error } = await q;
+    const { data, error } = await q;
     if (error) throw error;
-    return (count ?? 0) > 0;
+    const filas = (data ?? []) as {
+      payroll_id: number | null;
+      tip_payroll_id: number | null;
+    }[];
+    if (filas.some((f) => f.tip_payroll_id != null)) return true;
+    // Un anticipo no impide reabrir (doc 10 §18): su jornada sigue
+    // sellada y el resto del evento o del día vuelve a Liquidación.
+    const ids = [
+      ...new Set(filas.map((f) => f.payroll_id).filter((p) => p != null)),
+    ] as number[];
+    if (ids.length === 0) return false;
+    const anticipos = await this.candado.anticipos(companyId, ids);
+    return ids.some((p) => !anticipos.has(p));
   }
 
   /** El pozo de un día de restaurante vuelve a "sin repartir". */
@@ -1092,6 +1112,20 @@ export class PeopleRepository {
     if (error) throw error;
     if (!data) throw new NotFoundException('No existe esa nómina');
     return data as unknown as Payroll;
+  }
+
+  /** Las jornadas elegidas para un anticipo, con su persona (doc 10 §18).
+   *  Las reglas (de esa persona, sin sello, con monto, ya trabajadas) las
+   *  revisa AnticipoService. */
+  async jornadasPorIds(companyId: number, ids: readonly number[]) {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase.client
+      .from('event_staff')
+      .select('*, people(*), management_resources(id, name)')
+      .eq('company_id', companyId)
+      .in('id', [...ids]);
+    if (error) throw error;
+    return data as unknown as EventStaffConPersona[];
   }
 
   /** Jornadas sin nómina (pendientes), con el filtro del selector. */

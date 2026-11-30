@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getHistorial } from "../../services/people.service";
 import type { Asignacion, Persona } from "../../types/people.types";
 import { hoyEnChile } from "../../utils/dates";
+import AnticipoModal from "./AnticipoModal";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -95,6 +96,7 @@ export default function PagosDePersona({
   const mesDeHoy = Number(hoyEnChile().slice(5, 7)) - 1;
   const [ano, setAno] = useState(anoDeHoy);
   const [mesAbierto, setMesAbierto] = useState<number | null>(null);
+  const [anticipo, setAnticipo] = useState(false);
 
   const { data: historial = [], isLoading } = useQuery({
     queryKey: ["people", "historial", persona.id],
@@ -113,6 +115,17 @@ export default function PagosDePersona({
   // ya está trabajando. Lo que viene sigue en el gráfico del año.
   const hoy = hoyEnChile();
   const pendientes = lineas.filter((l) => !l.pagado && l.dia <= hoy);
+  // Lo que se puede anticipar (doc 10 §18): jornadas con monto, sin
+  // nómina y ya trabajadas. La propina no: se reparte primero.
+  const anticipables = historial
+    .filter(
+      (a) =>
+        Number(a.amount ?? 0) > 0 &&
+        a.payroll_id === null &&
+        iso(a.day) !== "" &&
+        iso(a.day) <= hoy,
+    )
+    .sort((a, b) => iso(b.day).localeCompare(iso(a.day)));
   const seLeDebe = pendientes.reduce((t, l) => t + l.monto, 0);
   const pagadoEsteAno = lineas
     .filter((l) => l.pagado && l.dia.startsWith(String(anoDeHoy)))
@@ -156,6 +169,13 @@ export default function PagosDePersona({
 
   return (
     <div className="space-y-5">
+      {anticipo && (
+        <AnticipoModal
+          persona={persona}
+          jornadas={anticipables}
+          onCerrar={() => setAnticipo(false)}
+        />
+      )}
       {/* Los tres números: lo que se le debe es la pregunta que le van
           a hacer a Felipe, así que va primero y destacado. */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -196,6 +216,17 @@ export default function PagosDePersona({
             </TooltipDeLaCasa>
           ) : (
             <p className="text-lg font-bold text-gray-400">nada pendiente</p>
+          )}
+          {/* EL ANTICIPO (Felipe, 30-11-2026): una nómina solo de esta
+              persona, con los días que ya vino; se paga en Nómina. */}
+          {anticipables.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setAnticipo(true)}
+              className="mt-1.5 inline-flex items-center rounded-md border border-amber-300 bg-white px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+            >
+              Pagar anticipo
+            </button>
           )}
         </div>
         <div className="border border-gray-200 rounded-lg px-3 py-2">

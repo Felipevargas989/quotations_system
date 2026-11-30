@@ -18,7 +18,9 @@ import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
 import { DelEvento } from 'src/clients/del-evento.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { logSafe } from '../logging/log-safe';
+import { AnticipoService } from './anticipo.service';
 import { CandadoDeNominaRepository } from './candado-de-nomina.repository';
+import { AnticipoDto } from './dto/anticipo.dto';
 import { CambioDeTipoDto, OrigenDelTipoDto } from './dto/cambio-de-tipo.dto';
 import { CreatePersonDto } from './dto/create-person.dto';
 import {
@@ -69,6 +71,8 @@ export class PeopleController {
     private readonly propinaRepartida: PropinaRepartidaService,
     // El candado a lo pagado (doc 10 §15).
     private readonly candado: CandadoDeNominaRepository,
+    // El anticipo: una nómina de una persona (doc 10 §18).
+    private readonly anticipo: AnticipoService,
   ) {
     this.logger.setContext(PeopleController.name);
   }
@@ -438,6 +442,21 @@ export class PeopleController {
   ) {
     await this.propinaRepartida.exigirSinDescalce(user.company_id, dto);
     return this.peopleService.previaPayroll(dto, user.company_id);
+  }
+
+  // ---- El anticipo (doc 10 §18): la misma revisión y el mismo pago
+  // que la nómina, para una persona y sus días ya trabajados ----
+  @Permiso('personal')
+  @Post('payrolls/anticipo/previa')
+  previaAnticipo(@Body() dto: AnticipoDto, @CurrentUser() user: User) {
+    return this.anticipo.previa(dto, user.company_id);
+  }
+
+  @Permiso('personal')
+  @Post('payrolls/anticipo')
+  crearAnticipo(@Body() dto: AnticipoDto, @CurrentUser() user: User) {
+    this.logger.info(`POST /people/payrolls/anticipo ${logSafe(dto)}`);
+    return this.anticipo.crear(dto, user.company_id);
   }
 
   @Permiso('personal')
