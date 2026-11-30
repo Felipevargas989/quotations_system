@@ -183,6 +183,7 @@ describe('recibir un aviso', () => {
       'x-webhook-signature': firmar(ts, CUERPO),
       'x-webhook-retry': '2',
       'user-agent': 'AlohaPay-Webhooks/1.0',
+      'aloha-signature': 't=1,v1=abc',
       authorization: 'no se guarda',
     });
     expect(r).toEqual({ estado: 'guardado', firma: 'valida' });
@@ -195,6 +196,7 @@ describe('recibir un aviso', () => {
       cuerpo: CUERPO.toString('utf8'),
     });
     expect(guardados[0].cabeceras).not.toHaveProperty('authorization');
+    expect(guardados[0].cabeceras['aloha-signature']).toBe('t=1,v1=abc');
   });
 
   it('una firma que no calza queda guardada como inválida', async () => {

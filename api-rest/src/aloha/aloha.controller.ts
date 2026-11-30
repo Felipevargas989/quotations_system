@@ -10,8 +10,8 @@ import { AlohaService } from './aloha.service';
 // (`firma.ts`). Responde rápido, como pide Aloha (menos de 10 segundos;
 // diez avisos fallidos seguidos le apagan el webhook):
 //  - 200 si el aviso quedó guardado (o ya estaba);
-//  - 401 si la firma no calza (igual queda guardado como 'invalida',
-//    para ver qué llegó, y nada lo usa);
+//  - 200 también si la firma no calza, por ahora (ver abajo): queda
+//    guardado como 'invalida' y nada lo usa;
 //  - 503 si la puerta está apagada (falta ALOHA_EMPRESA).
 @Controller('aloha')
 export class AlohaController {
@@ -38,10 +38,12 @@ export class AlohaController {
       res.status(503);
       return { ok: false };
     }
-    if (resultado.estado === 'guardado' && resultado.firma === 'invalida') {
-      res.status(401);
-      return { ok: false };
-    }
-    return { ok: true };
+    // Una firma inválida responde 200 igual MIENTRAS se confirma la forma
+    // de `Aloha-Signature` con avisos reales: un 401 a cada aviso bueno
+    // haría que Aloha apague el webhook a los diez. El aviso queda
+    // guardado como 'invalida' y nada lo usa.
+    return {
+      ok: resultado.estado !== 'guardado' || resultado.firma !== 'invalida',
+    };
   }
 }
