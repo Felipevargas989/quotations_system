@@ -20,6 +20,7 @@ import { CompaniesModule } from './companies/companies.module';
 import { CustomerSatisfactionSurveyModule } from './customer_satisfaction_survey/module';
 import { EmailModule } from './email/email.module';
 import { FacturacionModule } from './facturacion/facturacion.module';
+import { AlohaModule } from './aloha/aloha.module';
 import { HealthController } from './health/health.controller';
 import { LogisticsModule } from './logistics/logistics.module';
 import { MarketingModule } from './marketing/marketing.module';
@@ -103,6 +104,8 @@ import { UsersModule } from './users/users.module';
     AsistenteModule,
     // La facturación electrónica por facturacion.cl (doc 19).
     FacturacionModule,
+    // Los avisos de Aloha, el sistema de las cabañas (doc 26).
+    AlohaModule,
   ],
   controllers: [HealthController],
   providers: [
