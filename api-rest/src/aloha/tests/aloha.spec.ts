@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
 import type { AvisoParaGuardar } from '../aloha.repository';
-import { AlohaService, tipoDelEvento } from '../aloha.service';
+import { AlohaService, limpiarSecreto, tipoDelEvento } from '../aloha.service';
 import { verificarFirmaAloha } from '../firma';
 
 /**
@@ -118,6 +118,15 @@ describe('la firma de los avisos de Aloha', () => {
     expect(
       verificarFirmaAloha('', CUERPO, { firma: buena, timestamp: ts }, AHORA),
     ).toBe(false);
+  });
+});
+
+describe('el secreto pegado en Railway', () => {
+  it('quita espacios, saltos de línea y comillas', () => {
+    expect(limpiarSecreto('  whsec_abc\n')).toBe('whsec_abc');
+    expect(limpiarSecreto('"whsec_abc"')).toBe('whsec_abc');
+    expect(limpiarSecreto(" 'whsec_abc' ")).toBe('whsec_abc');
+    expect(limpiarSecreto(undefined)).toBe('');
   });
 });
 
