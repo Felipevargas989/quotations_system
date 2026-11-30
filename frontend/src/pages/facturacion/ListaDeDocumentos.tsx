@@ -64,9 +64,8 @@ import {
 //   [...] aún se entiende poco visualmente"*) va en gris parejo con sus
 //   montos tachados, y su grupo (la factura y las notas de debajo) unido
 //   por una barra roja a la izquierda. La nota cuya factura quedó fuera de
-//   las fechas no se muestra (*"si el filtro de la fecha oculta la factura,
-//   que también oculte la nota de crédito asociada"*); cuenta igual en el
-//   resumen y en el reporte, que son del período.
+//   las fechas se muestra sola, en su lugar por número (§9.62, 30-11; antes
+//   se ocultaba, §9.41); cuenta en el resumen y en el reporte.
 //   Ver, descargar el PDF y, del administrador, «Comprobar» y «Anular o
 //   rebajar…», que abre la nota en su pantalla con el documento ya elegido
 //   (sprint 3).
@@ -233,20 +232,12 @@ export default function ListaDeDocumentos({
   const docs = lista.data?.documentos ?? [];
   const visibles = docs.filter((d) => pasa(d, f));
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
-  // §9.41: la nota cuya factura (o la nota que modifica) quedó fuera de las
-  // fechas no va en la lista; los otros filtros sí la dejan encontrar.
+  // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de
+  // las fechas (la NC 116 de noviembre anula la 377, de octubre) SÍ va en
+  // la lista, sola, en su lugar por número; su línea dice qué anula.
+  // Felipe: *"no logro ver las notas de crédito que hemos emitido"*.
   const delRango = new Map(docs.map((d) => [d.id, d]));
-  const colgada = (d: DocumentoDeLaLista): boolean => {
-    const vistos = new Set<number>();
-    for (let x = d; x.modifica_id != null; ) {
-      const padre = delRango.get(x.modifica_id);
-      if (!padre || vistos.has(padre.id)) return true;
-      vistos.add(padre.id);
-      x = padre;
-    }
-    return false;
-  };
-  const enLaLista = visibles.filter((d) => !colgada(d));
+  const enLaLista = visibles;
   const conModificar = enLaLista.some(modificable);
   const ids = new Set(enLaLista.map((d) => d.id));
   const hijos = new Map<number, DocumentoDeLaLista[]>();
@@ -278,13 +269,8 @@ export default function ListaDeDocumentos({
     docs,
   );
   // El reporte va en el mismo orden que la lista (Felipe, 09-11: *"sí, el
-  // reporte también por número"*): cada documento con sus notas debajo, y
-  // al final las notas cuya factura quedó fuera de las fechas (no van en la
-  // lista, pero sí en el reporte).
-  const enOrden = [
-    ...raices.flatMap((d) => [d, ...notasDebajo(d.id)]),
-    ...porNumero(visibles.filter(colgada), docs),
-  ];
+  // reporte también por número"*): cada documento con sus notas debajo.
+  const enOrden = raices.flatMap((d) => [d, ...notasDebajo(d.id)]);
 
   // El resumen de lo que se ve (la maqueta): lo por confirmar no suma.
   const r = { neto: 0, iva: 0, total: 0, fac: 0, bol: 0, notas: 0, pc: 0 };
