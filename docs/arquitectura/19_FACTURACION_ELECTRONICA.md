@@ -4078,3 +4078,21 @@ no se parte, el cuadre, el borrador y la revisión, y la lectura de BelIA),
   (https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1060.htm),
   el rechazo CAF-3-517 (GoSocket) y la nota de Círculo Verde de 2019 sobre
   facturas con fechas distintas a la real.
+
+### 9.62 La nota de otro mes también se ve en la lista (30-11)
+
+Felipe, 30-11: *"¿por qué no logro ver las notas de crédito que hemos
+emitido?"*. Medido en producción: noviembre decía «6 notas» y mostraba 4,
+también con el filtro «Notas de crédito». Faltaban la NC 116 y la NC 117
+(emitidas el 08-11), que anulan las facturas 377 y 378, del 30-10. La
+§9.41 las ocultaba porque su factura quedaba fuera de las fechas; el código
+las ocultaba incluso con el filtro de tipo, aunque la §9.41 decía que así
+debían aparecer. Felipe eligió mostrarlas siempre («Sí, en el lab»).
+- `ListaDeDocumentos`: la nota cuya factura (o nota que modifica) quedó
+  fuera de las fechas va en la lista sola, en su lugar por número entre las
+  notas, con su línea de abajo («08-11-2026 · anula la 377»). Cambia la
+  §9.41 solo en esto: la nota que sí tiene su factura en las fechas sigue
+  debajo de ella.
+- El reporte CSV va en el mismo orden que la lista (ya no las deja al
+  final). El resumen no cambia: ya las contaba.
+- Solo pantalla; el motor no cambia.
