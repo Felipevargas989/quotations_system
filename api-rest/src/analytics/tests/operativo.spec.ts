@@ -97,6 +97,7 @@ describe('proveedoresDelEvento', () => {
           recurso: 'Audiovisual Navidad completa',
           supplier_id: 49,
           proveedor: 'Somos Show',
+          telefono: ' +56911112222 ',
         },
         {
           quotation_id: 'otra',
@@ -112,6 +113,7 @@ describe('proveedoresDelEvento', () => {
       {
         supplierId: 49,
         proveedor: 'Somos Show',
+        telefono: '+56911112222',
         servicios: ['Audiovisual Navidad completa'],
         coordinado: null,
       },

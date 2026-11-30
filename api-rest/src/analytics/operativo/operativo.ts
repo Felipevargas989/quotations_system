@@ -48,6 +48,7 @@ export type LineaDeReceta = {
   fixed_service_id: number;
   supplier_id: number | null;
   proveedor: string | null;
+  telefono?: string | null;
 };
 
 /** Un recurso ya cargado en el evento, con su proveedor. */
@@ -57,6 +58,7 @@ export type RecursoDelEvento = {
   recurso: string | null;
   supplier_id: number | null;
   proveedor: string | null;
+  telefono?: string | null;
 };
 
 export type SillaDelEvento = {
@@ -84,6 +86,8 @@ export type CuotaDelEvento = {
 export type ProveedorDelEvento = {
   supplierId: number;
   proveedor: string;
+  /** Para coordinar directo (WhatsApp o llamada), si el proveedor lo tiene. */
+  telefono: string | null;
   servicios: string[];
   coordinado: { por: string | null; en: string } | null;
 };
@@ -129,7 +133,12 @@ export function proveedoresDelEvento(
 ): { proveedores: ProveedorDelEvento[]; sinProveedor: string[] } {
   const porProveedor = new Map<number, ProveedorDelEvento>();
   const sinProveedor: string[] = [];
-  const sumar = (supplierId: number, proveedor: string, servicio: string) => {
+  const sumar = (
+    supplierId: number,
+    proveedor: string,
+    servicio: string,
+    telefono: string | null | undefined,
+  ) => {
     let p = porProveedor.get(supplierId);
     if (!p) {
       const c = coordinaciones.find(
@@ -138,6 +147,7 @@ export function proveedoresDelEvento(
       p = {
         supplierId,
         proveedor,
+        telefono: telefono?.trim() || null,
         servicios: [],
         coordinado: c
           ? { por: c.coordinado_por_nombre, en: c.coordinado_en }
@@ -158,17 +168,30 @@ export function proveedoresDelEvento(
     const conProveedor = [
       ...recetas
         .filter((l) => l.fixed_service_id === id && l.supplier_id)
-        .map((l) => ({ supplier_id: l.supplier_id!, proveedor: l.proveedor })),
+        .map((l) => ({
+          supplier_id: l.supplier_id!,
+          proveedor: l.proveedor,
+          telefono: l.telefono,
+        })),
       ...delEvento
         .filter((r) => r.origin_fixed_service_id === id && r.supplier_id)
-        .map((r) => ({ supplier_id: r.supplier_id!, proveedor: r.proveedor })),
+        .map((r) => ({
+          supplier_id: r.supplier_id!,
+          proveedor: r.proveedor,
+          telefono: r.telefono,
+        })),
     ];
     if (conProveedor.length === 0) {
       if (nombre && !sinProveedor.includes(nombre)) sinProveedor.push(nombre);
       continue;
     }
     for (const c of conProveedor) {
-      sumar(c.supplier_id, limpio(c.proveedor) || 'Proveedor', nombre);
+      sumar(
+        c.supplier_id,
+        limpio(c.proveedor) || 'Proveedor',
+        nombre,
+        c.telefono,
+      );
     }
   }
 
@@ -176,7 +199,12 @@ export function proveedoresDelEvento(
   // en la cotización) también se coordina.
   for (const r of delEvento) {
     if (!r.supplier_id || porProveedor.has(r.supplier_id)) continue;
-    sumar(r.supplier_id, limpio(r.proveedor) || 'Proveedor', limpio(r.recurso));
+    sumar(
+      r.supplier_id,
+      limpio(r.proveedor) || 'Proveedor',
+      limpio(r.recurso),
+      r.telefono,
+    );
   }
 
   return {

@@ -233,6 +233,7 @@ Felipe: *"que me muestre para mañana, para esta semana, para los próximos 7 d�
 - **Coordinado.** «Listo» guarda una fila en `coordinacion_de_proveedores` (cotización + proveedor, quién y cuándo); «Deshacer» la borra. Antes de la 222 no existía la marca.
 - **Gente.** No hay regla de cuánta gente pide un evento (medido el 30-11: la historia es muy dispareja), así que se cuenta lo que hay en Gestión: sin puestos «Sin gente», con sillas vacías «Faltan», con freelance por confirmar «Por confirmar», y si no «Con gente». Las filas solo de propina no son puestos.
 - **Otros pendientes.** Sin cerrar (rojo), cuota vencida con saldo (rojo), sin ningún abono (ámbar), día con 3 eventos o más (ámbar) y cotización grande por cerrar (ámbar).
+- **«Ir a…», a donde se resuelve** (Felipe, 30-11: *"debería estar hipervinculado dónde ir para resolver los pendientes"*). Última columna de cada fila: proveedor → Post-Venta del evento en Gestión (`/post-venta/:id?pestana=gestion`; Post-Venta abre la pestaña que diga `?pestana=`) y su WhatsApp si `suppliers.phone` existe; sin proveedor → Catálogo (`/services`); gente → Planificación de ese día (`/personas?dia=`); sin cerrar → Post-Venta; cuota vencida → `/post-venta?plata=vencido`; sin abono → Pagos del evento; día cargado → Planificación; por cerrar → su seguimiento (`/negocio/:id`). En «Otros pendientes» cada número también lleva a lo suyo.
 
 ## 6. Reglas de negocio acordadas
 
