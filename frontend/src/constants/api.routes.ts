@@ -81,6 +81,10 @@ export const API_ROUTES = {
   REFUNDS_REGISTRAR: "/refunds/registrar",
   EVENT_DOCUMENTS: "/event-documents",
   ANALYTICS_HOY: "/analytics/hoy",
+  // El Dashboard operativo (30-11-2026, mapa 13 §9). Marcar coordinado:
+  // POST/DELETE `${ANALYTICS_OPERATIVO_COORDINADO}/:cotizacion/:proveedor`.
+  ANALYTICS_OPERATIVO: "/analytics/operativo",
+  ANALYTICS_OPERATIVO_COORDINADO: "/analytics/operativo/coordinado",
   CLIENT_CONTACTS: "/client-contacts",
   PORTAL: "/portal",
   // La página pública del convenio del cliente (doc 24).

@@ -34,7 +34,8 @@ import ResetPasswordPage from "./pages/auth/ResetPasswordPage.tsx";
 // segundo plano apenas la app abre (ver useEffect en App) — así el
 // "Cargando..." entre pantallas casi nunca aparece. Los import quedan
 // en funciones nombradas para poder dispararlos anticipadamente.
-const importDashboard = () => import("./pages/dashboard/DashboardPage.tsx");
+const importDashboard = () =>
+  import("./pages/dashboard/DashboardConPestanas.tsx");
 const importRequests = () => import("./pages/RequestsPage");
 const importQuotations = () => import("./pages/quotations/QuotationsPage");
 const importQuotationForm = () => import("./pages/quotations/QuotationForm");
