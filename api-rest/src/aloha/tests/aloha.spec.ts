@@ -1,7 +1,7 @@
 import { createHmac } from 'crypto';
 import type { AvisoParaGuardar } from '../aloha.repository';
 import { AlohaService, limpiarSecreto, tipoDelEvento } from '../aloha.service';
-import { verificarFirmaAloha } from '../firma';
+import { cabecerasDeHospitality, verificarFirmaAloha } from '../firma';
 
 /**
  * LOS AVISOS DE ALOHA (doc 26 §3, 30-11-2026).
@@ -121,6 +121,42 @@ describe('la firma de los avisos de Aloha', () => {
   });
 });
 
+describe('la firma de Hospitality (Aloha-Signature)', () => {
+  it('lee t y v1 y los deja como la firma de siempre', () => {
+    expect(cabecerasDeHospitality('t=1796066743,v1=abcd')).toEqual({
+      timestamp: '1796066743',
+      firma: 'sha256=abcd',
+    });
+    expect(cabecerasDeHospitality(undefined)).toEqual({});
+    expect(cabecerasDeHospitality('v1=abcd')).toEqual({});
+  });
+
+  it('un aviso firmado como Hospitality queda válido y con su id', async () => {
+    const guardados: AvisoParaGuardar[] = [];
+    const servicio = new AlohaService(
+      {
+        get: (k: string) =>
+          ({ ALOHA_EMPRESA: '1', ALOHA_WEBHOOK_SECRET: SECRETO })[k],
+      } as never,
+      {
+        guardar: (a: AvisoParaGuardar) => {
+          guardados.push(a);
+          return Promise.resolve(true);
+        },
+      } as never,
+      { setContext: jest.fn(), info: jest.fn(), warn: jest.fn() } as never,
+    );
+    const ts = String(Math.floor(Date.now() / 1000));
+    const v1 = firmar(ts, CUERPO).slice('sha256='.length);
+    const r = await servicio.recibir(CUERPO, {
+      'aloha-signature': `t=${ts},v1=${v1}`,
+      'aloha-webhook-id': 'afe88715-8b04-4427-8673-be95535ae239',
+    });
+    expect(r).toEqual({ estado: 'guardado', firma: 'valida' });
+    expect(guardados[0].avisoId).toBe('afe88715-8b04-4427-8673-be95535ae239');
+  });
+});
+
 describe('el secreto pegado en Railway', () => {
   it('quita espacios, saltos de línea y comillas', () => {
     expect(limpiarSecreto('  whsec_abc\n')).toBe('whsec_abc');
@@ -192,7 +228,7 @@ describe('recibir un aviso', () => {
       'x-webhook-signature': firmar(ts, CUERPO),
       'x-webhook-retry': '2',
       'user-agent': 'AlohaPay-Webhooks/1.0',
-      'aloha-signature': 't=1,v1=abc',
+      'aloha-otra-cosa': 'se guarda',
       authorization: 'no se guarda',
     });
     expect(r).toEqual({ estado: 'guardado', firma: 'valida' });
@@ -205,7 +241,7 @@ describe('recibir un aviso', () => {
       cuerpo: CUERPO.toString('utf8'),
     });
     expect(guardados[0].cabeceras).not.toHaveProperty('authorization');
-    expect(guardados[0].cabeceras['aloha-signature']).toBe('t=1,v1=abc');
+    expect(guardados[0].cabeceras['aloha-otra-cosa']).toBe('se guarda');
   });
 
   it('una firma que no calza queda guardada como inválida', async () => {

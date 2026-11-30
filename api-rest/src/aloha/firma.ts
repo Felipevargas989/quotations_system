@@ -10,11 +10,32 @@ import { createHmac, timingSafeEqual } from 'crypto';
 // cualquier otro serializador cambia los bytes con una tilde o una eñe
 // (justo los nombres de los huéspedes). La ventana de 5 minutos la pone
 // quien recibe; cada reintento llega firmado con su propia hora.
+//
+// Hospitality (medido con el primer aviso real, 30-11-2026) usa la MISMA
+// fórmula en otra cabecera: `Aloha-Signature: t=<segundos>,v1=<hex>`, y
+// el id de la entrega en `Aloha-Webhook-Id`. Las dos formas se aceptan.
 
 export type CabecerasDeAloha = {
   firma?: string;
   timestamp?: string;
 };
+
+/** Lee `Aloha-Signature: t=...,v1=...` (Hospitality) y la deja en la
+ *  forma de `X-Webhook-*` (Pagos). Si no viene, no cambia nada. */
+export function cabecerasDeHospitality(
+  alohaSignature: string | undefined,
+): CabecerasDeAloha {
+  if (!alohaSignature) return {};
+  const partes = new Map<string, string>();
+  for (const pedazo of alohaSignature.split(',')) {
+    const [clave, ...resto] = pedazo.split('=');
+    if (clave && resto.length) partes.set(clave.trim(), resto.join('=').trim());
+  }
+  const t = partes.get('t');
+  const v1 = partes.get('v1');
+  if (!t || !v1) return {};
+  return { timestamp: t, firma: `sha256=${v1}` };
+}
 
 export function verificarFirmaAloha(
   secreto: string,
