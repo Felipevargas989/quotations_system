@@ -45,6 +45,7 @@ import {
 import {
   addStaff,
   proyectarPlanta,
+  getPayrolls,
   getStaffSemana,
   peopleQueryOptions,
   removeStaff,
@@ -279,6 +280,28 @@ export default function SemanaTab({
   // La sábana es PLANIFICACIÓN: la planta que la ficha de liquidación
   // trae a un evento no entra acá (Felipe, 18-08). Ver esPlanificacion.
   const staff = useMemo(() => staffCrudo.filter(esPlanificacion), [staffCrudo]);
+  // DÍAS DE PLANTA Y STAFF YA PAGADOS (Felipe, 30-11-2026: «¿se
+  // deberían achurar?»). La misma regla del candado del motor (doc 10
+  // §15): un día sin evento con algo en una nómina queda congelado
+  // entero. El anticipo no cuenta: congela solo su jornada (§18).
+  const { data: nominas = [] } = useQuery({
+    queryKey: ["people", "payrolls"],
+    queryFn: getPayrolls,
+  });
+  const diasPagados = useMemo(() => {
+    const anticipos = new Set(
+      nominas.filter((n) => n.tipo === "anticipo").map((n) => n.id),
+    );
+    const s = new Set<string>();
+    for (const a of staffCrudo) {
+      if (a.quotation_id !== null) continue;
+      const enNomina =
+        (a.payroll_id != null && !anticipos.has(a.payroll_id)) ||
+        a.tip_payroll_id != null;
+      if (enNomina) s.add(iso(a.day) ?? "");
+    }
+    return s;
+  }, [staffCrudo, nominas]);
   const { data: personas = [] } = useQuery(peopleQueryOptions);
 
   // Poner o sacar gente NO cambia las necesidades (esas viven en
@@ -1079,6 +1102,22 @@ export default function SemanaTab({
                     }`,
                 )
                 .join("\n");
+              // DÍA YA PAGADO: achurado como el evento realizado, se ve
+              // cuántos hubo y no se abre (el motor igual lo rechaza).
+              if (f.quotationId === null && diasPagados.has(d)) {
+                if (tiene === 0) return <span />;
+                return (
+                  <div
+                    title={["Día ya pagado en una nómina: no se puede cambiar", quienes || null]
+                      .filter(Boolean)
+                      .join("\n")}
+                    style={{ backgroundImage: ACHURADO }}
+                    className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
+                  >
+                    {tiene}
+                  </div>
+                );
+              }
               // El restaurante no tiene cuota: muestra cuántos van, o un
               // + para empezar a poner gente.
               if (f.quotationId === null)
