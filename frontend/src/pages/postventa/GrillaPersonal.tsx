@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { esPlanificacion } from "../personas/estadoDelPago";
 import { Link } from "react-router-dom";
@@ -246,21 +246,27 @@ export default function GrillaPersonal({
   }, [resources, filas]);
 
   // ---- Los cambios: sillas que nacen, se mueven o se van ----
+  // CLICS RÁPIDOS, UNO TRAS OTRO (Felipe, 28-11-2026: «si pincho rápido
+  // 2, sube a 2 y vuelve a uno»). Antes el segundo clic, mientras el
+  // primero se guardaba, se pintaba pero se botaba en silencio, y al
+  // recargar volvía. Ahora cada clic es «uno más» o «uno menos», van en
+  // fila (scope) y cada uno mira las sillas reales del servidor recién
+  // pedidas; la pantalla se reconcilia una sola vez, al terminar la fila.
+  const pendientes = useRef(0);
   const cambiar = useMutation({
+    scope: { id: `grilla-personal-${quotationId}` },
     mutationFn: async (p: {
       fila: (typeof filas)[number];
       day: string;
-      nueva: number;
+      delta: 1 | -1;
     }) => {
-      const delDia = p.fila.porDia.get(p.day) ?? [];
-      // Una silla con id negativo es optimista: todavía no existe en el
-      // servidor. El clic siguiente llega tras la sincronización.
-      if (delDia.some((s) => s.id < 0) || p.fila.sinDia.some((s) => s.id < 0))
-        return;
-      if (p.nueva > delDia.length) {
+      const delCargo = (await getStaff(quotationId))
+        .filter(esPlanificacion)
+        .filter((s) => (s.role_id ?? 0) === p.fila.id);
+      if (p.delta > 0) {
         // Primero se ubica una silla "sin día": el aviso baja solo
         // (Felipe, 15-08). Si no queda, nace una silla nueva.
-        const sinDia = p.fila.sinDia[0];
+        const sinDia = delCargo.find((s) => !iso(s.day));
         if (sinDia) {
           await updateStaff(sinDia.id, { day: p.day });
         } else {
@@ -271,17 +277,19 @@ export default function GrillaPersonal({
             amount: valorDe(p.fila) || null,
           });
         }
-      } else if (p.nueva < delDia.length) {
-        // Se quita una silla VACÍA. Las con nombre se sacan en
-        // Planificación: acá no se despide a nadie.
-        const vacia = delDia.find((s) => s.person_id == null);
-        if (!vacia) {
-          throw new Error(
-            "Los de ese día tienen nombre: sácalos en Personas → Planificación.",
-          );
-        }
-        await removeStaff(vacia.id);
+        return;
       }
+      // Se quita una silla VACÍA. Las con nombre se sacan en
+      // Planificación: acá no se despide a nadie.
+      const vacia = delCargo.find(
+        (s) => iso(s.day) === p.day && s.person_id == null,
+      );
+      if (!vacia) {
+        throw new Error(
+          "Los de ese día tienen nombre: sácalos en Personas → Planificación.",
+        );
+      }
+      await removeStaff(vacia.id);
     },
     // LA CLAVE DE LA VELOCIDAD (15-08, "la navegabilidad es lenta"; y
     // otra vez el 17-08 cuando la reescritura la perdió): la pantalla se
@@ -289,12 +297,12 @@ export default function GrillaPersonal({
     // reconcilia con lo que diga el servidor. Sin esto, cada clic
     // espera el viaje de ida y vuelta.
     onMutate: async (p) => {
+      pendientes.current += 1;
       await qc.cancelQueries({ queryKey: staffKey });
-      const previo = qc.getQueryData<Asignacion[]>(staffKey);
       qc.setQueryData<Asignacion[]>(staffKey, (old = []) => {
-        const delDia = p.fila.porDia.get(p.day) ?? [];
-        if (p.nueva > delDia.length) {
-          const sinDia = p.fila.sinDia[0];
+        const delCargo = old.filter((s) => (s.role_id ?? 0) === p.fila.id);
+        if (p.delta > 0) {
+          const sinDia = delCargo.find((s) => !iso(s.day));
           if (sinDia) {
             return old.map((s) =>
               s.id === sinDia.id ? { ...s, day: p.day } : s,
@@ -317,19 +325,20 @@ export default function GrillaPersonal({
             } as unknown as Asignacion,
           ];
         }
-        if (p.nueva < delDia.length) {
-          const vacia = delDia.find((s) => s.person_id == null);
-          return vacia ? old.filter((s) => s.id !== vacia.id) : old;
-        }
-        return old;
+        const vacia = delCargo.find(
+          (s) => iso(s.day) === p.day && s.person_id == null,
+        );
+        return vacia ? old.filter((s) => s.id !== vacia.id) : old;
       });
-      return { previo };
     },
-    // Reconciliar con los ids reales del servidor: una sola consulta.
-    onSettled: refrescar,
-    onError: (e: unknown, _p, ctx) => {
-      if (ctx?.previo) qc.setQueryData(staffKey, ctx.previo);
+    onError: (e: unknown) => {
       toast.error(e instanceof Error ? e.message : humanizeApiError(e));
+    },
+    // Reconciliar con los ids reales del servidor: una sola consulta,
+    // cuando ya no queda ningún clic en la fila.
+    onSettled: () => {
+      pendientes.current -= 1;
+      if (pendientes.current === 0) refrescar();
     },
   });
 
@@ -401,7 +410,8 @@ export default function GrillaPersonal({
       masDeshabilitado: soloLectura,
       onCambiar: (d, nueva) => {
         if (soloLectura) return;
-        cambiar.mutate({ fila: f, day: d, nueva });
+        const delta = nueva - cantidadDelDia(f, d);
+        if (delta === 1 || delta === -1) cambiar.mutate({ fila: f, day: d, delta });
       },
       valores: [
         <span key="t" className="font-medium text-gray-900">
