@@ -1643,7 +1643,7 @@ mano y listo"*.
   decisión de Felipe). La asistencia ya tiene su lugar: en Liquidación, a
   quien no vino se le saca (§8).
 
-## 17. LO YA TRABAJADO, EL EVENTO REALIZADO Y QUITAR UN PUESTO (30-11-2026)
+## 17. LO YA TRABAJADO, EL EVENTO REALIZADO Y QUITAR UN PUESTO (30-11-2026, EN PRODUCCIÓN desde el 30-11-2026)
 
 Tres reglas que Felipe pidió el 30-11-2026, mirando la ficha de
 Margarita Rosales (mostraba unos $400.000 «se le debe», con $62.000 de
@@ -1671,7 +1671,7 @@ días que aún no trabajaba y $30.000 de la #199 de 2025).
    (sin `liberar`), igual que el «−» de Gestión. Con varios días
    elegidos no se ofrece.
 
-## 18. EL ANTICIPO ES UNA NÓMINA DE UNA PERSONA (30-11-2026)
+## 18. EL ANTICIPO ES UNA NÓMINA DE UNA PERSONA (30-11-2026, EN PRODUCCIÓN desde el 30-11-2026; migración 219 en las dos bases)
 
 Felipe: *«Camila entra, dice pagar anticipo, selecciona los días, pone
 pagar y hace el mismo proceso que hace cuando carga la nómina. Muestra
