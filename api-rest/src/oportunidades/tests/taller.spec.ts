@@ -1,9 +1,13 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
 import {
   archivosEntregados,
+  BETA_DE_LIMPIEZA,
   EJECUCION_DE_CODIGO,
+  errorDelTaller,
   HABILIDAD_DE_PDF,
   HABILIDAD_DE_WORD,
+  LIMPIEZA_DE_MEMORIA,
+  LIMPIEZA_ESTRICTA,
   trabajarEnElTaller,
 } from '../generacion/taller';
 
@@ -12,6 +16,8 @@ import {
 // empresa se quede allá. La API va de mentira.
 
 type Pedido = {
+  betas: string[];
+  context_management: unknown;
   model: string;
   container: { id?: string; skills: unknown[] };
   tools: unknown[];
@@ -85,7 +91,7 @@ function clienteDePrueba(respuestas: unknown[]) {
   };
   const cliente = {
     files: archivos,
-    messages: { stream },
+    beta: { messages: { stream } },
   } as unknown as Anthropic;
   return { cliente, archivos, pedidos };
 }
@@ -117,6 +123,8 @@ describe('el taller de Word de la IA', () => {
     expect(subida.file.name).toBe('anexo_6.docx');
     const [p] = pedidos;
     expect(p.model).toBe('claude-opus-5-5');
+    expect(p.betas).toEqual([BETA_DE_LIMPIEZA]);
+    expect(p.context_management).toEqual(LIMPIEZA_DE_MEMORIA);
     expect(p.container).toEqual({ skills: [HABILIDAD_DE_WORD] });
     expect(p.tools).toEqual([EJECUCION_DE_CODIGO]);
     expect(p.cache_control).toEqual({ type: 'ephemeral' });
@@ -256,7 +264,89 @@ describe('el taller de Word de la IA', () => {
             content: [{ type: 'code_execution_output', file_id: 'c' }],
           },
         },
-      ] as unknown as Anthropic.ContentBlock[]),
+      ] as unknown as Anthropic.Beta.BetaContentBlock[]),
     ).toEqual(['a', 'b', 'c']);
+  });
+
+  describe('la memoria que se llena (30-11, la 3567-50-LE26 de Florida)', () => {
+    // Un PDF de 4 páginas y la API dijo "prompt is too long: 1046195
+    // tokens > 1000000 maximum": era el trabajo de la IA, no las páginas.
+    const muyLargo = () =>
+      new Anthropic.BadRequestError(
+        400,
+        {
+          type: 'error',
+          error: {
+            type: 'invalid_request_error',
+            message: 'prompt is too long: 1046195 tokens > 1000000 maximum',
+          },
+        },
+        'prompt is too long: 1046195 tokens > 1000000 maximum',
+        new Headers(),
+      );
+
+    it('limpia los resultados de código viejos al pasar 400.000 tokens y deja los últimos 6', () => {
+      expect(LIMPIEZA_DE_MEMORIA).toEqual({
+        edits: [
+          {
+            type: 'clear_tool_uses_20250919',
+            trigger: { type: 'input_tokens', value: 400_000 },
+            keep: { type: 'tool_uses', value: 6 },
+            clear_at_least: { type: 'input_tokens', value: 50_000 },
+            clear_tool_inputs: true,
+          },
+        ],
+      });
+    });
+
+    it('si igual se pasa, parte de cero una vez, en un contenedor nuevo y con la limpieza estricta, y no deja nada en Anthropic', async () => {
+      const { cliente, archivos, pedidos } = clienteDePrueba([
+        respuesta('pause_turn', [entrega('f-viejo')]),
+        muyLargo(),
+        respuesta('end_turn', [entrega('f-lleno', 'f-informe')]),
+      ]);
+
+      const r = await trabajarEnElTaller(cliente, PEDIDO);
+
+      expect(pedidos).toHaveLength(3);
+      expect(pedidos[2].context_management).toEqual(LIMPIEZA_ESTRICTA);
+      expect(pedidos[2].container).toEqual({ skills: [HABILIDAD_DE_WORD] });
+      expect(pedidos[2].messages).toHaveLength(1);
+      // Lo de la pasada que se cayó no cuenta como entregado.
+      expect(r.archivos.map((a) => a.nombre)).toEqual([
+        'lleno_6.docx',
+        'informe.json',
+      ]);
+      expect(archivos.upload).toHaveBeenCalledTimes(1);
+      expect(archivos.delete.mock.calls.map(([id]) => id).sort()).toEqual([
+        'f-informe',
+        'f-lleno',
+        'f-viejo',
+        'subido-1',
+      ]);
+    });
+
+    it('lo intenta una sola vez más: si vuelve a pasarse, lanza', async () => {
+      const { cliente, pedidos } = clienteDePrueba([muyLargo(), muyLargo()]);
+      await expect(trabajarEnElTaller(cliente, PEDIDO)).rejects.toThrow(
+        'prompt is too long',
+      );
+      expect(pedidos).toHaveLength(2);
+    });
+
+    it('otra falla no se reintenta', async () => {
+      const { cliente, pedidos } = clienteDePrueba([new Error('se cortó')]);
+      await expect(trabajarEnElTaller(cliente, PEDIDO)).rejects.toThrow();
+      expect(pedidos).toHaveLength(1);
+    });
+
+    it('en la pantalla ya no dice «demasiadas páginas», que no era', () => {
+      const texto = errorDelTaller(muyLargo());
+      expect(texto).not.toContain('páginas');
+      expect(texto).toContain('vuelve a intentar');
+      expect(errorDelTaller(new Error('se cortó'))).toBe(
+        'No se pudo terminar el trabajo: se cortó',
+      );
+    });
   });
 });
