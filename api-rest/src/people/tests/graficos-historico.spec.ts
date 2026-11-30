@@ -1,4 +1,5 @@
-import { armarGraficosHistorico, mesesAtras } from '../people.service';
+import { armarGraficosHistorico } from '../people.service';
+import { mesesAtras } from '../utils/meses-atras';
 
 /** Los tres gráficos del Histórico de pagos (Felipe, 24-08). */
 describe('armarGraficosHistorico', () => {

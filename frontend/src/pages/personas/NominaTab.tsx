@@ -107,8 +107,18 @@ export default function NominaTab() {
                 >
                   <FileText className="w-4 h-4 text-gray-400" />
                   <span className="flex-1 min-w-0">
-                    <span className="block font-medium text-gray-900 truncate">
-                      {n.label}
+                    <span className="flex items-center gap-2 font-medium text-gray-900 min-w-0">
+                      {/* El anticipo de una persona (doc 10 §18). */}
+                      {n.tipo === "anticipo" && (
+                        <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-normal text-violet-800">
+                          Anticipo
+                        </span>
+                      )}
+                      <span className="truncate">
+                        {n.tipo === "anticipo"
+                          ? n.label.replace(/^Anticipo · /, "")
+                          : n.label}
+                      </span>
                     </span>
                     <span className="block text-xs text-gray-500">
                       {formatISOUTCDateToString(iso(n.created_at))}

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule } from 'src/clients/clients.module';
+import { AnticipoService } from './anticipo.service';
 import { CandadoDeNominaRepository } from './candado-de-nomina.repository';
 import { PeopleController } from './people.controller';
 import { PeopleRepository } from './people.repository';
@@ -25,6 +26,7 @@ import { TipoDePersonaService } from './tipo-de-persona.service';
     PropinaRepartidaService,
     PropinaRepartidaRepository,
     CandadoDeNominaRepository,
+    AnticipoService,
   ],
   exports: [PeopleService],
 })

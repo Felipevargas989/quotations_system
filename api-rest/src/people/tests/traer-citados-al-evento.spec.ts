@@ -27,6 +27,7 @@ const citado = (personId: number, kind: string, day = '2026-09-18') => ({
 const armar = (citados: unknown[], yaEnEvento: unknown[] = []) => {
   const repo = {
     esCotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
+    estadoDeLaCotizacion: jest.fn().mockResolvedValue('aceptada'),
     diasDeEvento: jest.fn().mockResolvedValue(['2026-09-18']),
     citadosEnDias: jest.fn().mockResolvedValue(citados),
     findStaff: jest.fn().mockResolvedValue(yaEnEvento),

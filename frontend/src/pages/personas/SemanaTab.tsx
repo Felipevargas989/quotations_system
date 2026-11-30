@@ -53,6 +53,7 @@ import {
 import type { Asignacion, Persona } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { hoyEnChile } from "../../utils/dates";
+import { esEventoCongelado } from "../../utils/eventoCongelado";
 import { chipTipoPersona, etiquetaTipoPersona } from "../../utils/estadoPersona";
 import { esPlanificacion } from "./estadoDelPago";
 import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
@@ -70,6 +71,9 @@ import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
 // Ver docs/arquitectura/10_MODULO_DE_PERSONAS.md
 
 const DIA_MS = 86_400_000;
+/** Las rayas de una casilla cerrada (evento realizado, 30-11-2026). */
+const ACHURADO =
+  "repeating-linear-gradient(135deg, #f3f4f6 0 4px, #ffffff 4px 9px)";
 
 const sumarDias = (isoDia: string, n: number) =>
   new Date(new Date(`${isoDia}T00:00:00Z`).getTime() + n * DIA_MS)
@@ -249,10 +253,20 @@ export default function SemanaTab({
           observaciones: (q.observations as string) || null,
           contacto: nombreContacto,
           telefono: suyo ?? cliente?.phone ?? null,
+          // EL EVENTO REALIZADO NO SE CARGA (Felipe, 30-11-2026): sus
+          // casillas se achuran y no se abren. El motor lo rechaza igual.
+          realizado: esEventoCongelado(q.quotation_status as string),
         };
       });
     },
   });
+
+  const realizados = useMemo(
+    () => new Set(eventos.filter((e) => e.realizado).map((e) => e.id)),
+    [eventos],
+  );
+  const esRealizado = (f: Pick<FilaSemana, "quotationId">) =>
+    f.quotationId !== null && realizados.has(f.quotationId);
 
   const { data: catalogo = [] } = useQuery({
     queryKey: ["people", "catalogo-recursos"],
@@ -461,6 +475,39 @@ export default function SemanaTab({
         refrescar();
       }
     },
+  });
+  // QUITAR UN PUESTO (Felipe, 30-11-2026: «¿cómo elimino el 1?»). El
+  // «0/1» es una silla vacía que puso Gestión; acá se borra una (sin
+  // `liberar`: no queda nada), igual que el «−» de Gestión. Solo
+  // sillas vacías: a la gente se la saca con su basurero.
+  const sillasVacias = (f: FilaSemana, d: string) =>
+    f.quotationId === null
+      ? []
+      : staff.filter(
+          (a) =>
+            a.person_id == null &&
+            a.id > 0 &&
+            String(a.quotation_id) === f.quotationId &&
+            (a.role_id ?? 0) === f.cargoId &&
+            iso(a.day) === d,
+        );
+  const quitarPuesto = useMutation({
+    mutationFn: (id: number) => removeStaff(id),
+    onMutate: async (id) => {
+      const clave = ["people", "staff-semana", domingo, RANGO_DATOS];
+      await qc.cancelQueries({ queryKey: clave });
+      const antes = qc.getQueryData<Asignacion[]>(clave);
+      qc.setQueryData<Asignacion[]>(clave, (viejo = []) =>
+        viejo.filter((a) => a.id !== id),
+      );
+      return { antes };
+    },
+    onError: (e: unknown, _id, ctx) => {
+      if (ctx?.antes)
+        qc.setQueryData(["people", "staff-semana", domingo, RANGO_DATOS], ctx.antes);
+      toast.error(humanizeApiError(e));
+    },
+    onSettled: () => refrescar(),
   });
   // LA PLANTA SE PROYECTA A 12 MESES, UNA VEZ POR SESIÓN (Felipe,
   // 15-08: "no estar cargando y metiéndole sobrecarga cada vez que
@@ -744,6 +791,7 @@ export default function SemanaTab({
   const seElige = (f: FilaSemana, d: string) =>
     f.quotationId !== null &&
     f.cargoId !== -1 &&
+    !esRealizado(f) &&
     (f.diasDelEvento.has(d) ||
       !!f.diasConMas?.has(d) ||
       (f.necesita.get(d) || 0) > 0 ||
@@ -798,9 +846,12 @@ export default function SemanaTab({
     return true;
   };
 
+  // Lo de un evento realizado ya no se consigue: no suma en «Faltan».
   const faltan = filas.reduce(
     (s, f) =>
-      s + dias.reduce((t, d) => t + Math.max(0, (f.necesita.get(d) || 0) - enCasilla(f, d).length), 0),
+      esRealizado(f)
+        ? s
+        : s + dias.reduce((t, d) => t + Math.max(0, (f.necesita.get(d) || 0) - enCasilla(f, d).length), 0),
     0,
   );
   const sinRepartir = filas.reduce((s, f) => s + f.sinRepartir, 0);
@@ -930,7 +981,11 @@ export default function SemanaTab({
             // con su color, su número y una barra sobre sus días.
             grupoBarra: barraDelEvento(f, colorDeFila(f), puedeVerPostVenta),
             grupoAccion:
-              f.quotationId !== null ? (
+              f.quotationId !== null && esRealizado(f) ? (
+                <span className="inline-flex items-center rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs font-normal normal-case text-gray-500">
+                  Realizado
+                </span>
+              ) : f.quotationId !== null ? (
                 // El «+ cargo» como botoncito del color de su evento.
                 <div
                   className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-normal normal-case ${colorDeFila(f).boton}`}
@@ -1070,6 +1125,23 @@ export default function SemanaTab({
                     {tiene > 0 ? tiene : "+"}
                   </button>
                 );
+              // EVENTO REALIZADO (Felipe, 30-11-2026: «que se achuren las
+              // casillas para cargar gente»): se ve lo que hubo, achurado,
+              // y no se abre. Sin nada, en blanco: no hay «+».
+              if (esRealizado(f)) {
+                if (necesita === 0 && tiene === 0) return <span />;
+                return (
+                  <div
+                    title={["Evento realizado: ya no se le carga gente", quienes || null]
+                      .filter(Boolean)
+                      .join("\n")}
+                    style={{ backgroundImage: ACHURADO }}
+                    className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
+                  >
+                    {necesita === 0 ? tiene : `${String(tiene)}/${String(necesita)}`}
+                  </div>
+                );
+              }
               // UN DÍA DEL EVENTO SIEMPRE SE PUEDE USAR, tenga o no
               // cupo asignado (Felipe, 15-08: "tampoco puedo agregarle
               // acá personal"). Antes, si el cupo había quedado "sin
@@ -1256,6 +1328,15 @@ export default function SemanaTab({
                 })
               }
               onSacar={(id) => sacar.mutate(id)}
+              puestosVacios={
+                casilla.dias && casilla.dias.length > 1
+                  ? 0
+                  : sillasVacias(fila, casilla.dia).length
+              }
+              onQuitarPuesto={() => {
+                const silla = sillasVacias(fila, casilla.dia)[0];
+                if (silla) quitarPuesto.mutate(silla.id);
+              }}
               onCambiar={(id, cambios) => cambiar.mutate({ id, cambios })}
               ocupados={ocupadosDelDia(casilla.dia)}
               diasElegidos={casilla.dias}
@@ -1277,7 +1358,12 @@ export default function SemanaTab({
                 );
                 if (suya) sacar.mutate(suya.id);
               }}
-              eventosDelDia={(d) => eventosDelDia(eventos, d)}
+              eventosDelDia={(d) =>
+                eventosDelDia(
+                  eventos.filter((e) => !e.realizado),
+                  d,
+                )
+              }
               onPonerEnEvento={(personId, d, quotationId) => {
                 // EL SEGURO DE STAFF (09-11-2026): era para un evento. Va
                 // a ese evento con el cargo de su fila, y la casilla salta
@@ -1385,7 +1471,13 @@ function CasillaAbierta({
   diasElegidos,
   asignadosEn,
   ocupadosEn,
+  puestosVacios,
+  onQuitarPuesto,
 }: {
+  /** Las sillas vacías de este día (el «Faltan»): se pueden quitar de a
+   *  una (30-11-2026). Con varios días elegidos no se ofrece. */
+  readonly puestosVacios: number;
+  readonly onQuitarPuesto: () => void;
   readonly dia: string;
   /** Varios días elegidos arrastrando por la fila (28-11-2026): lo que
    *  se pone, se cambia o se saca acá va a todos ellos. */
@@ -1662,6 +1754,26 @@ function CasillaAbierta({
           que el servidor la confirma; lo demás sigue funcionando. */}
       <div aria-busy={guardando} className="space-y-3">
 
+      {/* QUITAR UN PUESTO (30-11-2026): lo que falta es una silla vacía
+          de Gestión; si al final no se necesita, se quita acá de a una. */}
+      {puestosVacios > 0 && (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+          <span className="text-amber-800">
+            {puestosVacios === 1
+              ? "Falta 1 por conseguir"
+              : `Faltan ${String(puestosVacios)} por conseguir`}
+          </span>
+          <button
+            type="button"
+            onClick={onQuitarPuesto}
+            className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-xs text-amber-800 hover:bg-amber-100"
+          >
+            <X className="w-3.5 h-3.5" />
+            Quitar un puesto
+          </button>
+        </div>
+      )}
+
       {enLista.length > 0 && (
         <ul className="space-y-1.5">
           {enLista.map((a) => (
@@ -1669,9 +1781,18 @@ function CasillaAbierta({
             {/* La fila que se está guardando (id negativo) es la misma
                 fila, con sus controles apagados: no hay nada que mandar
                 al servidor hasta que exista. */}
-            <fieldset disabled={a.id < 0} className="space-y-1.5 min-w-0">
+            {/* La jornada pagada como anticipo queda quieta (doc 10 §18). */}
+            <fieldset disabled={a.id < 0 || a.payroll_id != null} className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-gray-900">{a.people?.name ?? "—"}</span>
+              {a.payroll_id != null && (
+                <span
+                  className="text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-800"
+                  title="Su jornada ya se pagó como anticipo: horario y monto quedan fijos"
+                >
+                  anticipo
+                </span>
+              )}
               {/* El tipo es una ETIQUETA, no un botón (Felipe, 15-08:
                   "tampoco se nota que se puede cambiar"). Lo que sí se
                   toca es el monto, que ahora está SIEMPRE — así se le

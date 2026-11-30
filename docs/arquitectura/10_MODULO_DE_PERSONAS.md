@@ -1642,3 +1642,60 @@ mano y listo"*.
   migración 218 con `tareas_am`/`tareas_pm` y se retiró el mismo día por
   decisión de Felipe). La asistencia ya tiene su lugar: en Liquidación, a
   quien no vino se le saca (§8).
+
+## 17. LO YA TRABAJADO, EL EVENTO REALIZADO Y QUITAR UN PUESTO (30-11-2026, EN PRODUCCIÓN desde el 30-11-2026)
+
+Tres reglas que Felipe pidió el 30-11-2026, mirando la ficha de
+Margarita Rosales (mostraba unos $400.000 «se le debe», con $62.000 de
+días que aún no trabajaba y $30.000 de la #199 de 2025).
+
+1. **«Se le debe» es solo lo ya trabajado.** *«Lo que diga se le debe
+   siempre mire de días pasados a la fecha, no días futuros… así yo ya
+   sé que lo que se le debe ya vino a trabajar, porque finalmente es
+   gente freelance.»* Cuenta hasta hoy, **con hoy incluido** (ese día ya
+   está trabajando; Felipe aprobó la propuesta). Los días que vienen
+   siguen en el gráfico del año. Solo pantalla (`PagosDePersona`).
+2. **En un evento realizado no se carga gente.** Gestión ya se cerraba
+   (`congelado` en `GrillaPersonal`), pero la Planificación no: el
+   09-11-2026 se cargó a dos personas en la #199 de 2025 (realizada desde
+   el 21-10-2025), probablemente entrando por «Poner nombres», que abre
+   el mes del evento. Ahora la sábana achura las casillas del evento
+   realizado y no las abre, cambia su «+ cargo» por «Realizado», no lo
+   cuenta en «Faltan» y el seguro de Staff no lo ofrece. El candado de
+   verdad vive en el motor: `addStaff` (la única puerta que crea filas,
+   silla vacía o alta) rechaza un evento realizado. Sacar, cambiar y la
+   liquidación siguen por sus propias puertas.
+3. **Quitar un puesto desde la Planificación.** El «0/1» es una silla
+   vacía de Gestión. Al abrir la casilla de un día, la caja ámbar «Falta
+   N por conseguir» trae «Quitar un puesto», que borra una silla vacía
+   (sin `liberar`), igual que el «−» de Gestión. Con varios días
+   elegidos no se ofrece.
+
+## 18. EL ANTICIPO ES UNA NÓMINA DE UNA PERSONA (30-11-2026, EN PRODUCCIÓN desde el 30-11-2026; migración 219 en las dos bases)
+
+Felipe: *«Camila entra, dice pagar anticipo, selecciona los días, pone
+pagar y hace el mismo proceso que hace cuando carga la nómina. Muestra
+los datos de la cuenta corriente… deja modificar la hora, deja modificar
+los montos… Selecciona generar nómina y a mí me parece que hay una
+nómina generada solo de esa persona. Yo le pongo pagar».* Aprobó la
+maqueta el mismo día (*«Sí, prográmalo»*).
+
+- **Dónde**: ficha de la persona → Pagos → «Pagar anticipo» (bajo «Se
+  le debe»). Elige días **ya trabajados** (hoy incluido, la regla del
+  §17), con monto y sin nómina. **Solo la jornada**: la propina no se
+  anticipa, porque se calcula al repartir.
+- **La revisión** es la de la nómina (`CuerpoDeRevision`: RUT, banco,
+  cuenta, total), con las horas y el monto de cada día a mano.
+- **«Generar nómina»** crea una nómina `tipo = 'anticipo'` («Anticipo ·
+  Nombre», migración 219) que sella esas jornadas con su foto
+  (`sellarConFoto`, §15.1) y aparece en Nómina con el chip «Anticipo».
+  Se paga igual que todas («Pagar una a una»). Sin RUT no se genera.
+- **El candado (§15) cambia para el anticipo**: una nómina de anticipo
+  **no congela el evento ni el día**; congela solo sus jornadas
+  (`exigirJornadasSinSello`: ni monto, ni horario, ni día, ni borrarla;
+  la propina sí se le reparte). Por eso el evento se sigue liquidando, y
+  reabrir no se frena por un anticipo (`hayPagosEn`). En Liquidación
+  esa fila sale con el chip «anticipo» y quieta.
+- **Después**: al liquidar, la jornada anticipada ya no está pendiente
+  (tiene `payroll_id`), así que la nómina normal lleva solo su propina.
+  Nada se paga dos veces.

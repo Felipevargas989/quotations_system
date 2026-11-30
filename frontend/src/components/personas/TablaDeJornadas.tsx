@@ -126,8 +126,20 @@ export default function TablaDeJornadas({
                 key={a.id}
                 className={`${COLS} h-10 border-b border-gray-100`}
               >
-                <span className="truncate text-gray-900" title={nombreDe(a)}>
-                  {nombreDe(a)}
+                {/* LA JORNADA PAGADA COMO ANTICIPO (doc 10 §18): queda
+                    quieta, con su chip; su propina sí se reparte. */}
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="truncate text-gray-900" title={nombreDe(a)}>
+                    {nombreDe(a)}
+                  </span>
+                  {!cerrada && a.payroll_id != null && (
+                    <span
+                      className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800"
+                      title="Su jornada ya se pagó como anticipo: horario y monto quedan fijos"
+                    >
+                      anticipo
+                    </span>
+                  )}
                 </span>
                 <span
                   className="text-gray-500 truncate"
@@ -139,7 +151,7 @@ export default function TablaDeJornadas({
                 {/* EL INVITADO DEL EVENTO (Felipe, 24-08): su horario
                       es el del evento y se corrige allá — acá va en
                       gris, bloqueado. */}
-                {cerrada || a.solo_propina ? (
+                {cerrada || a.solo_propina || a.payroll_id != null ? (
                   <>
                     <span className="tabular-nums text-gray-400 text-center">
                       {a.starts_at?.slice(0, 5) ?? "—"}
@@ -188,8 +200,12 @@ export default function TablaDeJornadas({
                   )}
                 </span>
 
-                {cerrada ? (
-                  <span className="text-right tabular-nums text-gray-700">
+                {cerrada || a.payroll_id != null ? (
+                  <span
+                    className={`text-right tabular-nums ${
+                      !cerrada ? "text-violet-800" : "text-gray-700"
+                    }`}
+                  >
                     {a.amount ? clp(Number(a.amount)) : "—"}
                   </span>
                 ) : (

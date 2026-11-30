@@ -60,17 +60,18 @@ export class CandadoDeNominaRepository {
         ? base().in('quotation_id', eventos)
         : base().is('quotation_id', null).in('day', dias));
       if (error) throw error;
+      // Cada sello por separado: la jornada de un anticipo puede tener su
+      // propina en una nómina normal, y esa sí congela el grupo.
       for (const f of (data ?? []) as {
         quotation_id: string | null;
         day: string | null;
         payroll_id: number | null;
         tip_payroll_id: number | null;
       }[]) {
-        sellados.push({
-          quotation_id: f.quotation_id,
-          day: f.day,
-          p: (f.payroll_id ?? f.tip_payroll_id) as number,
-        });
+        for (const p of [f.payroll_id, f.tip_payroll_id]) {
+          if (p != null)
+            sellados.push({ quotation_id: f.quotation_id, day: f.day, p });
+        }
       }
     };
     await Promise.all([
@@ -82,18 +83,25 @@ export class CandadoDeNominaRepository {
     const ids = [...new Set(sellados.map((s) => s.p))];
     const { data, error } = await this.supabase.client
       .from('payrolls')
-      .select('id, label')
+      .select('id, label, tipo')
       .eq('company_id', companyId)
       .in('id', ids);
     if (error) throw error;
-    const etiqueta = new Map(
-      ((data ?? []) as { id: number; label: string | null }[]).map((n) => [
-        n.id,
-        n.label,
-      ]),
+    const nominas = (data ?? []) as {
+      id: number;
+      label: string | null;
+      tipo?: string | null;
+    }[];
+    const etiqueta = new Map(nominas.map((n) => [n.id, n.label]));
+    // UN ANTICIPO NO CONGELA EL GRUPO (doc 10 §18): solo su jornada, que
+    // cuida `exigirJornadasSinSello`. El resto del evento o del día sigue
+    // abierto para liquidarlo y repartir la propina.
+    const anticipos = new Set(
+      nominas.filter((n) => n.tipo === 'anticipo').map((n) => n.id),
     );
     const out = new Map<string, Sello>();
     for (const s of sellados) {
+      if (anticipos.has(s.p)) continue;
       const g = grupoDe(s);
       if (!g) continue;
       const k = claveDe(g);
@@ -143,6 +151,34 @@ export class CandadoDeNominaRepository {
     await this.exigirAbiertos(companyId, grupos);
   }
 
+  /** Las nóminas de anticipo entre esos ids (migración 219). */
+  async anticipos(companyId: number, ids: readonly number[]) {
+    if (ids.length === 0) return new Set<number>();
+    const { data, error } = await this.supabase.client
+      .from('payrolls')
+      .select('id')
+      .eq('company_id', companyId)
+      .eq('tipo', 'anticipo')
+      .in('id', [...ids]);
+    if (error) throw error;
+    return new Set(((data ?? []) as { id: number }[]).map((n) => n.id));
+  }
+
+  /**
+   * LA JORNADA PAGADA NO SE TOCA (doc 10 §18). Con el anticipo, una
+   * jornada puede estar sellada en un evento todavía abierto: su monto,
+   * su horario, su día y su persona quedan quietos. Su propina sí se
+   * reparte (la llamada solo viene cuando el cambio toca la jornada).
+   */
+  async exigirJornadasSinSello(companyId: number, ids: readonly number[]) {
+    const filas = await this.filas(companyId, ids);
+    if (filas.some((f) => f.payroll_id != null)) {
+      throw new BadRequestException(
+        'Esa jornada ya se pagó (anticipo): no se puede cambiar ni borrar',
+      );
+    }
+  }
+
   /** El día de staff de una jornada de evento: el invitado del evento
    *  entra al día, así que el que no puede estar pagado es el día. */
   async exigirDiaDeLaJornadaAbierto(companyId: number, jornadaId: number) {
@@ -185,15 +221,17 @@ export class CandadoDeNominaRepository {
       companyId,
       filas.map((f) => grupoDe(f)).filter((g): g is Grupo => !!g),
     );
-    if (sellos.size === 0) return [...ids];
     const cerrados = new Set(
       filas
         .filter((f) => {
+          // La jornada de un anticipo tampoco se borra (doc 10 §18).
+          if (f.payroll_id != null) return true;
           const g = grupoDe(f);
           return g && sellos.has(claveDe(g));
         })
         .map((f) => f.id),
     );
+    if (cerrados.size === 0) return [...ids];
     this.logger.warn(
       `candado: ${cerrados.size} filas de un día o evento ya pagado no se borran`,
     );
@@ -204,7 +242,7 @@ export class CandadoDeNominaRepository {
     if (ids.length === 0) return [];
     const { data, error } = await this.supabase.client
       .from('event_staff')
-      .select('id, quotation_id, day')
+      .select('id, quotation_id, day, payroll_id')
       .eq('company_id', companyId)
       .in('id', [...ids]);
     if (error) throw error;
@@ -212,6 +250,7 @@ export class CandadoDeNominaRepository {
       id: number;
       quotation_id: string | null;
       day: string | null;
+      payroll_id: number | null;
     }[];
   }
 }

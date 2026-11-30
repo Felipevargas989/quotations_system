@@ -39,6 +39,12 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>) {
         (valores = v),
         q
       ),
+      // El upsert de las pruebas inserta: basta para `insertPagos`.
+      upsert: (v: Record<string, unknown>[]) => (
+        (op = 'insert'),
+        (valores = v),
+        q
+      ),
       update: (v: Record<string, unknown>) => (
         (op = 'update'),
         (valores = v),
