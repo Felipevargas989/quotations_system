@@ -13,7 +13,7 @@ import { baseEnMemoria, type Fila } from './base-en-memoria';
  */
 
 jest.mock('../utils/tipo-vigente', () => ({
-  ...jest.requireActual('../utils/tipo-vigente'),
+  ...jest.requireActual<Record<string, unknown>>('../utils/tipo-vigente'),
   hoyEnChile: () => '2026-11-30',
 }));
 
