@@ -1,6 +1,6 @@
 # Mapa: Dashboard y analítica
 
-> **Estado: verificado una vez contra el código** (commit 0de0ddb, 11-09-2026), revisada la columna de llamadores el 14-09-2026. Falta la etapa de completar lo que no quedó escrito. Parte del atlas de docs/arquitectura/mapa; el índice es 00_MAPA_DEL_SISTEMA.md. Actualizado el 05-11-2026 con los tipos de cliente de cada cargo (doc 22 §9.8): con un tipo apagado, sus clientes no cuentan en el panel ni en Análisis. Actualizado el 06-11-2026: corregir la cosecha es de quien tiene el Dashboard (doc 22 §4.3).
+> **Estado: verificado una vez contra el código** (commit 0de0ddb, 11-09-2026), revisada la columna de llamadores el 14-09-2026. Falta la etapa de completar lo que no quedó escrito. Parte del atlas de docs/arquitectura/mapa; el índice es 00_MAPA_DEL_SISTEMA.md. Actualizado el 05-11-2026 con los tipos de cliente de cada cargo (doc 22 §9.8): con un tipo apagado, sus clientes no cuentan en el panel ni en Análisis. Actualizado el 06-11-2026: corregir la cosecha es de quien tiene el Dashboard (doc 22 §4.3). Actualizado el 30-11-2026: el Dashboard operativo, la pestaña de al lado (§5.H), con su interruptor `dashboard_operativo` y la migración 222.
 
 ## 1. Qué hace
 
@@ -34,6 +34,9 @@ La antigua pantalla Analytics se fusionó al Dashboard el 23-07 y `/analytics` r
 | `GET /analytics/dashboard?start_date=&end_date=` (`GetDashboardStatsDto`, fechas opcionales) | `AnalyticsController.getDashboardStats` | `AnalyticsService.getDashboardStats` | `getDashboardStats` (`frontend/src/services/analytics.service.ts`) ← `DashboardPage.dashboardQuery` | `@Roles(...ADMIN_ONLY)` en la clase |
 | `GET /analytics/complete?start_date=&end_date=` (`GetCompleteStatsDto`) | `AnalyticsController.getCompleteStats` | `AnalyticsService.getCompleteStats` (9 funciones SQL por `supabase.client.rpc`) | `getCompleteStats` ← `DashboardPage.statsQuery` (y el `Analytics` muerto) | `ADMIN_ONLY` |
 | `GET /analytics/hoy` | `HoyController.alerts` | sin service: `HoyRepository.alerts` + función pura `sumarPorCobrar`, todo en `hoy.controller.ts` | `getHoyAlerts` (`frontend/src/services/hoy.service.ts`) ← `DashboardPage.hoyQuery` | `ADMIN_ONLY` |
+| `GET /analytics/operativo` | `OperativoController.panel` | sin service: `OperativoRepository.panel` + la cuenta pura de `analytics/operativo/operativo.ts` | `getPanelOperativo` (`frontend/src/services/operativo.service.ts`) ← `DashboardOperativo` | `ADMIN_ONLY` + `@Permiso('dashboard_operativo')` |
+| `POST /analytics/operativo/coordinado/:quotationId/:supplierId` | `OperativoController.marcar` | `OperativoRepository.marcar` (cotización y proveedor de la empresa; `exigirQueLaVea`) | `marcarCoordinado` ← botón «Listo» del Dashboard operativo | ídem |
+| `DELETE /analytics/operativo/coordinado/:quotationId/:supplierId` | `OperativoController.desmarcar` | `OperativoRepository.desmarcar` | `desmarcarCoordinado` ← botón «Deshacer» | ídem |
 
 Endpoints de **otros módulos** que el Dashboard consume (se documentan en su mapa):
 
@@ -67,6 +70,8 @@ Endpoints de **otros módulos** que el Dashboard consume (se documentan en su ma
 | `recipes`, `supplies`, `furniture`, `suppliers` y costos de servicios fijos | La "base" de logística para estimar insumos | lee vía `base-catalogo` | mapa 06 |
 | `event_staff` | Las sillas del personal: `amount` por evento y cargo (costo), y `payroll_id`, `tip_payroll_id` y `tip_amount` (pagado) | lee | reformada en `84_las_sillas.sql`; mapas 07 y 08 |
 | `payroll_people`, `people` | Qué se marcó pagado (`jornada_paid`, `propina_paid`, `paid_at`) y los nombres | lee `pagadoDePersonalPorMes` | `77_ciclo_propinas_nomina.sql` y mapa 08 |
+| `coordinacion_de_proveedores` | El proveedor de un evento ya coordinado: una fila por cotización y proveedor, con quién y cuándo | lee y escribe el Dashboard operativo (§5.H) | `222_coordinacion_de_proveedores.sql` |
+| `fixed_service_cost_items`, `event_resources` | La receta de cada servicio fijo (recurso → proveedor) y los recursos cargados al evento | lee el Dashboard operativo, para saber qué proveedor hace cada servicio fijo | mapas 05 y 06 |
 | Funciones SQL `get_quotation_status_stats`, `get_event_type_conversion_stats`, `get_event_type_revenue_stats`, `get_revenue_by_client_type`, `get_top_clients_by_revenue`, `get_variable_services_usage`, `get_fixed_services_usage`, `get_top_clients_by_quotations`, `get_recurring_clients` | Los 9 cuadros de análisis. Reciben `p_company_id`, `p_from_date`, `p_to_date` | lee (`rpc`) | **no están en `docs/migrations/`**: la única copia versionada es `db_functions_analytics_23_07.sql` en la raíz del repo |
 
 ## 5. Flujos principales
@@ -217,6 +222,17 @@ Sin el nivel 2 no se pinta ni Ingresos y Caja ni el Pipeline ni ninguna
 sección de Análisis, y en su lugar va **una sola** invitación para toda
 esa zona: tres recuadros seguidos diciendo lo mismo se leen como una
 pantalla rota, no como una oferta.
+
+### H. El Dashboard operativo (30-11-2026)
+
+Felipe: *"que me muestre para mañana, para esta semana, para los próximos 7 días y los próximos 15 días cuánta gente tengo que conseguir, cuántos proveedores tengo que coordinar, pero no los proveedores de las compras"*. Maqueta aprobada el 30-11 (*"Sí, prográmala"*).
+
+- **La pestaña.** `/dashboard` abre `DashboardConPestanas`: «Dashboard financiero» (la pantalla de siempre, `DashboardPage`, que solo perdió su título) y «Dashboard operativo» (`?vista=operativo`). Cada pestaña tiene su interruptor (`dashboard`, `dashboard_operativo`); con uno solo se ve solo esa, y cada una se carga recién al abrirla. El menú muestra «Dashboard» con cualquiera de los dos (`SECTION_PERMISO.dashboard` es una lista). De fábrica, `dashboard_operativo` es solo del administrador.
+- **El motor.** `GET /analytics/operativo` responde de hoy a 15 días (hora de Chile): los eventos aceptados que tocan el rango, con su gente, sus proveedores y su plata; los aceptados que ya pasaron (`sinCerrar`) y las enviadas o en negociación de 100 personas o más (`porCerrar`, con la primera línea del comentario interno). Sigue los tipos de cliente del cargo (`soloLasQueVe`). La pantalla recorta el rango que se elige (mañana, esta semana hasta el domingo, 7 o 15 días; todos desde mañana) en `rangoOperativo.ts`.
+- **Proveedores.** El proveedor de un servicio fijo NO se inventa: sale de la receta del servicio (`fixed_service_cost_items` → `management_resources.supplier_id`) o de un recurso ya cargado en el evento (`event_resources`). Lo propio (`fixed_services.no_cost`: salones, exclusividad, tinajas) no se coordina. Un fijo con costo y sin receta sale en rojo «Sin proveedor», para completar el Catálogo. Las compras de insumos NO van acá (viven en Proveedores → Compras).
+- **Coordinado.** «Listo» guarda una fila en `coordinacion_de_proveedores` (cotización + proveedor, quién y cuándo); «Deshacer» la borra. Antes de la 222 no existía la marca.
+- **Gente.** No hay regla de cuánta gente pide un evento (medido el 30-11: la historia es muy dispareja), así que se cuenta lo que hay en Gestión: sin puestos «Sin gente», con sillas vacías «Faltan», con freelance por confirmar «Por confirmar», y si no «Con gente». Las filas solo de propina no son puestos.
+- **Otros pendientes.** Sin cerrar (rojo), cuota vencida con saldo (rojo), sin ningún abono (ámbar), día con 3 eventos o más (ámbar) y cotización grande por cerrar (ámbar).
 
 ## 6. Reglas de negocio acordadas
 
