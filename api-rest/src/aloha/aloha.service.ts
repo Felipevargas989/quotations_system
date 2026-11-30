@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
+import { AlohaClient, esIdDeReserva } from './aloha.client';
 import { AlohaRepository, type FirmaDelAviso } from './aloha.repository';
 import { cabecerasDeHospitality, verificarFirmaAloha } from './firma';
+import { ReservasDeAlohaRepository } from './reservas.repository';
 
 /** El cuerpo se guarda hasta este largo: un aviso de reserva pesa unos
  *  pocos KB, y la puerta es pública. */
@@ -41,6 +43,10 @@ export class AlohaService {
     private readonly config: ConfigService,
     private readonly repo: AlohaRepository,
     private readonly logger: PinoLogger,
+    // Doc 26 §4: con un aviso válido de una reserva, se lee la reserva en
+    // la API de Aloha y se guarda al día (lo pagado, la cabaña, el huésped).
+    @Optional() private readonly cliente?: AlohaClient,
+    @Optional() private readonly reservas?: ReservasDeAlohaRepository,
   ) {
     this.logger.setContext(AlohaService.name);
   }
@@ -106,7 +112,23 @@ export class AlohaService {
     });
     if (!nuevo) return { estado: 'repetido' };
     this.logger.info(`aviso de Aloha guardado (firma ${firma})`);
+    if (firma === 'valida') await this.ponerAlDia(empresa, texto);
     return { estado: 'guardado', firma };
+  }
+
+  /** Doc 26 §4: el aviso dice qué reserva cambió (no cuánto se pagó): se
+   *  lee en la API de Aloha y se guarda. Si falla, el aviso ya quedó
+   *  guardado y se registra el porqué: Aloha no debe reintentar por esto. */
+  private async ponerAlDia(empresa: number, texto: string): Promise<void> {
+    const id = reservaDelAviso(texto);
+    if (!id || !this.cliente || !this.reservas) return;
+    try {
+      await this.reservas.guardar(empresa, await this.cliente.reserva(id));
+    } catch (error) {
+      this.logger.warn(
+        `no se pudo poner al día la reserva de Aloha ${id}: ${(error as Error)?.message ?? error}`,
+      );
+    }
   }
 }
 
@@ -117,6 +139,20 @@ export function limpiarSecreto(valor: string | undefined | null): string {
     .trim()
     .replace(/^["']+|["']+$/g, '')
     .trim();
+}
+
+/** El id de la reserva de un aviso de Hospitality (`data.object` =
+ *  «booking», `data.id`), o nada. */
+export function reservaDelAviso(texto: string): string | null {
+  try {
+    const json = JSON.parse(texto) as {
+      data?: { object?: unknown; id?: unknown };
+    };
+    if (json?.data?.object !== 'booking') return null;
+    return esIdDeReserva(json.data.id) ? json.data.id : null;
+  } catch {
+    return null;
+  }
 }
 
 /** El nombre del evento («booking.checked_in», «booking.payment_registered»…)

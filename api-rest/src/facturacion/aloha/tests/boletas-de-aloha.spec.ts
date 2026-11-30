@@ -1,0 +1,245 @@
+import { reservaDelAviso } from 'src/aloha/aloha.service';
+import {
+  filaDeLaReserva,
+  type ReservaDeAloha,
+} from 'src/aloha/reservas.repository';
+import { UserRole, type User } from 'src/users/entities/user.entity';
+import { BoletasDeAlohaService } from '../boletas-de-aloha.service';
+import {
+  cabanaCorta,
+  filasPorBoletear,
+  lineaDeLaReserva,
+  type BoleteadoDeLaReserva,
+} from '../por-boletear';
+
+/**
+ * «POR BOLETEAR» DESDE ALOHA (doc 26 §4; Felipe, 30-11-2026).
+ *
+ * El caso de Felipe: una reserva de 300 abona 100, llega y se boletean 100;
+ * al final paga los 200 restantes y aparece una línea por 200. Nunca se
+ * boletea dos veces, y el monto nunca lo escribe nadie: sale de Aloha.
+ */
+
+const ID = '01a22cba-4f28-73ae-bc13-8cb3accfcd2a';
+const HOY = '2026-12-19';
+
+const reserva = (r: Partial<ReservaDeAloha> = {}): ReservaDeAloha => ({
+  reserva_id: ID,
+  codigo: 'VDSQ-000623',
+  estado: 'checked_in',
+  cabana: 'Cabaña para 2 Personas',
+  numero: '4',
+  huesped: 'Felipe',
+  correo: 'felipe@valledelsolquillon.cl',
+  llegada: '2026-12-19',
+  salida: '2026-12-21',
+  noches: 2,
+  adultos: 2,
+  total: 300,
+  pagado: 100,
+  saldo: 200,
+  leida_en: '2026-12-19T15:00:00Z',
+  ...r,
+});
+
+const boleteado = (monto: number, enCamino = false) =>
+  new Map<string, BoleteadoDeLaReserva>([[ID, { monto, enCamino }]]);
+
+describe('lo que trae la API de Aloha', () => {
+  it('guarda pesos enteros, la cabaña con su número y el huésped', () => {
+    expect(
+      filaDeLaReserva({
+        id: ID,
+        code: 'VDSQ-000623',
+        status: 'confirmed',
+        start_date: '2026-12-18',
+        end_date: '2026-12-20',
+        nights: 2,
+        adults: 2,
+        total_price: '168000.00',
+        paid_amount: '168000.00',
+        balance_due: '0.00',
+        unit: { name: 'Cabaña para 2  Personas', inventory: { label: '4' } },
+        guest: {
+          first_name: 'Felipe',
+          last_name: null,
+          email: 'Felipe@ValleDelSolQuillon.cl',
+        },
+      }),
+    ).toMatchObject({
+      codigo: 'VDSQ-000623',
+      cabana: 'Cabaña para 2 Personas',
+      numero: '4',
+      huesped: 'Felipe',
+      correo: 'felipe@valledelsolquillon.cl',
+      total: 168000,
+      pagado: 168000,
+      saldo: 0,
+    });
+  });
+
+  it('lee la reserva de un aviso de Hospitality y nada más', () => {
+    const aviso = (data: unknown) =>
+      JSON.stringify({ type: 'booking.payment_registered', data });
+    expect(reservaDelAviso(aviso({ object: 'booking', id: ID }))).toBe(ID);
+    expect(reservaDelAviso(aviso({ object: 'room', id: ID }))).toBeNull();
+    expect(
+      reservaDelAviso(aviso({ object: 'booking', id: '../../otra' })),
+    ).toBeNull();
+    expect(reservaDelAviso('no es json')).toBeNull();
+  });
+});
+
+describe('qué aparece en «Por boletear»', () => {
+  it('al llegar, lo abonado (A2, A4)', () => {
+    const [f] = filasPorBoletear([reserva()], new Map(), HOY);
+    expect(f).toMatchObject({ pagado: 100, boleteado: 0, por_boletear: 100 });
+  });
+
+  it('el abono antes del check-in espera a que llegue', () => {
+    expect(
+      filasPorBoletear([reserva({ estado: 'confirmed' })], new Map(), HOY),
+    ).toEqual([]);
+  });
+
+  it('boleteados los 100, paga los 200 restantes: aparece solo la diferencia', () => {
+    expect(filasPorBoletear([reserva()], boleteado(100), HOY)).toEqual([]);
+    const [f] = filasPorBoletear(
+      [reserva({ pagado: 300, saldo: 0, estado: 'checked_out' })],
+      boleteado(100),
+      HOY,
+    );
+    expect(f.por_boletear).toBe(200);
+  });
+
+  it('al día siguiente de la llegada, sin boletear, va en ámbar (A5)', () => {
+    expect(filasPorBoletear([reserva()], new Map(), HOY)[0].atrasada).toBe(
+      false,
+    );
+    expect(
+      filasPorBoletear([reserva()], new Map(), '2026-12-20')[0].atrasada,
+    ).toBe(true);
+  });
+
+  it('un pago revertido después de boletear sale en rojo para revisar', () => {
+    const [f] = filasPorBoletear([reserva({ pagado: 0 })], boleteado(100), HOY);
+    expect(f).toMatchObject({ revisar: true, por_boletear: 0 });
+  });
+
+  it('con una boleta en camino se ve, sin nada nuevo por boletear', () => {
+    const [f] = filasPorBoletear([reserva()], boleteado(100, true), HOY);
+    expect(f).toMatchObject({ en_camino: true, por_boletear: 0 });
+  });
+});
+
+describe('la línea de la boleta', () => {
+  it('dice la cabaña, la reserva y las fechas, con lo que falta boletear', () => {
+    expect(lineaDeLaReserva(reserva(), 200)).toEqual({
+      descripcion: 'Alojamiento Cabaña 4 · VDSQ-000623 · 19-12 al 21-12',
+      cantidad: 1,
+      precio: 200,
+    });
+    expect(
+      cabanaCorta({ numero: null, cabana: 'Cabaña para 6 personas' }),
+    ).toBe('Cabaña para 6 personas');
+  });
+});
+
+describe('boletear una reserva', () => {
+  const armar = (
+    r: ReservaDeAloha | null,
+    ya = { monto: 0, enCamino: false },
+  ) => {
+    const reservas = {
+      una: jest.fn(() => Promise.resolve(r)),
+      guardar: jest.fn(() => Promise.resolve()),
+    };
+    const cliente = {
+      conectado: true,
+      reserva: jest.fn(() => Promise.resolve({ id: ID })),
+    };
+    const boleteadoRepo = {
+      deLasReservas: jest.fn(() => Promise.resolve(new Map([[ID, ya]]))),
+    };
+    const boletas = {
+      emitirSolicitada: jest.fn(() =>
+        Promise.resolve({
+          documento: { id: 1, folio: 5, estado: 'emitido' },
+          aviso: null,
+        }),
+      ),
+    };
+    const solicitudes = {
+      solicitarBoletaDeAloha: jest.fn(() => Promise.resolve({ id: 9 })),
+    };
+    const logger = { setContext: jest.fn(), info: jest.fn() };
+    const servicio = new BoletasDeAlohaService(
+      reservas as never,
+      cliente as never,
+      boleteadoRepo as never,
+      boletas as never,
+      solicitudes as never,
+      { turnoAbierto: jest.fn() } as never,
+      logger as never,
+    );
+    return { servicio, reservas, cliente, boletas, solicitudes };
+  };
+  const usuario = (role: UserRole) =>
+    ({ id: 'u', company_id: 1, role }) as unknown as User;
+  const dto = { correo: 'Huesped@Correo.cl', medio_de_pago: 'debito' as const };
+
+  it('recepción manda la solicitud por lo pagado menos lo boleteado, leído de nuevo en Aloha', async () => {
+    const { servicio, cliente, reservas, solicitudes, boletas } = armar(
+      reserva({ pagado: 300 }),
+      { monto: 100, enCamino: false },
+    );
+    await servicio.boletear(usuario(UserRole.RECEPCION), ID, dto);
+    expect(cliente.reserva).toHaveBeenCalledWith(ID);
+    expect(reservas.guardar).toHaveBeenCalled();
+    expect(boletas.emitirSolicitada).not.toHaveBeenCalled();
+    expect(solicitudes.solicitarBoletaDeAloha).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        correo: 'huesped@correo.cl',
+        cabana: 'Cabaña 4',
+        medioDePago: 'debito',
+        alohaReservaId: ID,
+        lineas: [expect.objectContaining({ precio: 200 })],
+      }),
+    );
+  });
+
+  it('el administrador emite directo', async () => {
+    const { servicio, boletas, solicitudes } = armar(reserva());
+    await servicio.boletear(usuario(UserRole.ADMINISTRADOR), ID, dto);
+    expect(solicitudes.solicitarBoletaDeAloha).not.toHaveBeenCalled();
+    expect(boletas.emitirSolicitada).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        lineas: [expect.objectContaining({ precio: 100 })],
+      }),
+    );
+  });
+
+  it('no boletea dos veces: con una boleta en camino, nada por boletear o sin check-in', async () => {
+    const enCamino = armar(reserva(), { monto: 0, enCamino: true });
+    await expect(
+      enCamino.servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
+    ).rejects.toThrow('en camino');
+    const nada = armar(reserva(), { monto: 100, enCamino: false });
+    await expect(
+      nada.servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
+    ).rejects.toThrow('nada por boletear');
+    const antes = armar(reserva({ estado: 'confirmed' }));
+    await expect(
+      antes.servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
+    ).rejects.toThrow('check-in');
+  });
+
+  it('una reserva que no está en Eventia no se boletea', async () => {
+    const { servicio } = armar(null);
+    await expect(
+      servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
+    ).rejects.toThrow('no está');
+  });
+});

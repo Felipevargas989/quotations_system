@@ -7,6 +7,8 @@ import { getSolicitudes } from "../../services/solicitudes.service";
 import TarifarioDeBoletas from "../boletas/TarifarioDeBoletas";
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
+import CabanasPorBoletear from "./CabanasPorBoletear";
+import { useCabanasPorBoletear } from "./cabanas";
 import CajaDeRecepcion from "./CajaDeRecepcion";
 import LoVendido from "./LoVendido";
 import Pulseras from "./Pulseras";
@@ -57,6 +59,7 @@ import { LLAVE_SOLICITUDES } from "./solicitudes";
 
 type Pestana =
   | "documentos"
+  | "cabanas"
   | "solicitudes"
   | "por_facturar"
   | "tarifario"
@@ -113,9 +116,23 @@ export default function FacturacionPage() {
   const hoy = useEmitidasHoy();
   const porFacturar = usePorFacturar(conEventos);
   const pendientes = porFacturar.data?.eventos.length;
+  // Doc 26 §4: lo pagado en Aloha por boletear, con el permiso de boletas.
+  const conBoletas = permisos.includes("boletas");
+  const cabanas = useCabanasPorBoletear(conBoletas);
+  const porBoletear = cabanas.data?.reservas.filter(
+    (r) => r.por_boletear > 0 || r.revisar,
+  ).length;
   const pestanas: { key: Pestana; label: string }[] = [
     ...(conDocumentos
       ? [{ key: "documentos" as const, label: "Documentos" }]
+      : []),
+    ...(conBoletas
+      ? [
+          {
+            key: "cabanas" as const,
+            label: porBoletear ? `Cabañas (${porBoletear})` : "Cabañas",
+          },
+        ]
       : []),
     ...(conSolicitudes
       ? [
@@ -286,6 +303,7 @@ export default function FacturacionPage() {
               }
             />
           )}
+          {pestana === "cabanas" && <CabanasPorBoletear solicita={solicita} />}
           {pestana === "solicitudes" && <SolicitudesPorAprobar />}
           {pestana === "por_facturar" && <PorFacturar />}
           {pestana === "caja" && (

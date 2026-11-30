@@ -78,6 +78,8 @@ export type NuevoDocumentoTributario = Pick<
   forma_de_pago?: number | null;
   vencimiento?: string | null;
   medio_de_pago?: string | null;
+  /** Doc 26 §4 (migración 221): la reserva de Aloha que boletea. */
+  aloha_reserva_id?: string | null;
   /** §9.43: el turno de la caja de recepción al que entra. */
   turno_de_caja_id?: number | null;
 };

@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AlohaModule } from 'src/aloha/aloha.module';
 import { ClientsModule } from 'src/clients/clients.module';
 import { EmailModule } from 'src/email/email.module';
 import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-followups.module';
+import { BoletasDeAlohaController } from './aloha/boletas-de-aloha.controller';
+import { BoletasDeAlohaService } from './aloha/boletas-de-aloha.service';
+import { BoleteadoDeAlohaRepository } from './aloha/boleteado.repository';
 import { FacturasAprobadasController } from './aprobadas/facturas-aprobadas.controller';
 import { FacturasAprobadasRepository } from './aprobadas/facturas-aprobadas.repository';
 import { FacturasAprobadasService } from './aprobadas/facturas-aprobadas.service';
@@ -54,7 +58,8 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
  */
 @Module({
   // El correo: el resumen del cierre de la caja (doc 19 §9.43).
-  imports: [ClientsModule, QuotationFollowupsModule, EmailModule],
+  // Aloha: «Por boletear» de las cabañas (doc 26 §4).
+  imports: [ClientsModule, QuotationFollowupsModule, EmailModule, AlohaModule],
   controllers: [
     OrdenesDeCompraController,
     FacturasController,
@@ -73,8 +78,12 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     FacturasAprobadasController,
     // Las pulseras de recepción (doc 19 §9.49).
     PulserasController,
+    // «Por boletear» desde Aloha (doc 26 §4).
+    BoletasDeAlohaController,
   ],
   providers: [
+    BoletasDeAlohaService,
+    BoleteadoDeAlohaRepository,
     CajaService,
     CajaRepository,
     PulserasService,

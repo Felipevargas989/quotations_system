@@ -188,6 +188,71 @@ export class SolicitudesService {
     return vista(s);
   }
 
+  /**
+   * Doc 26 §4: la boleta de una reserva de Aloha que manda recepción. La
+   * línea y el monto (lo pagado en Aloha menos lo boleteado) los arma el
+   * servicio de Aloha; aquí se arma igual que al emitirla y se guarda con
+   * la marca de la reserva. El candado de la migración 221 deja una sola
+   * solicitud viva por reserva: la segunda choca y se avisa.
+   */
+  async solicitarBoletaDeAloha(
+    user: User,
+    b: {
+      lineas: LineaDeDetalle[];
+      correo: string | null;
+      cabana: string | null;
+      medioDePago: MedioDePago;
+      alohaReservaId: string;
+    },
+  ) {
+    const companyId = user.company_id;
+    const turnoId = await this.turnoDeRecepcion(user);
+    const armado = armarBoleta({
+      fecha: hoyEnChile(),
+      receptor: b.correo ? { correo: b.correo } : null,
+      lineas: b.lineas,
+      observaciones: [],
+      totalEsperado: null,
+      ambiente: this.conexion.de(companyId).ambiente,
+    });
+    if (!armado.ok)
+      throw new BadRequestException(
+        `La boleta no se pudo armar: ${armado.problemas.join('. ')}`,
+      );
+    const pedido: PedidoDeBoleta = {
+      lineas: b.lineas,
+      correo: b.correo,
+      cabana: b.cabana,
+    };
+    let s: Solicitud;
+    try {
+      s = await this.repo.crear({
+        company_id: companyId,
+        tipo: BOLETA,
+        pedido: pedido as unknown as Record<string, unknown>,
+        detalle: b.lineas,
+        total: armado.montos.total,
+        medio_de_pago: b.medioDePago,
+        correo: b.correo,
+        imprimir: false,
+        para: b.cabana,
+        turno_de_caja_id: turnoId,
+        aloha_reserva_id: b.alohaReservaId,
+        ...this.quien(user),
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === '23505')
+        throw new ConflictException(
+          'Esta reserva ya tiene una solicitud de boleta esperando: apruébala o recházala primero.',
+        );
+      throw error;
+    }
+    this.logger.info(
+      `solicitud de boleta ${s.id} de la reserva de Aloha ${b.alohaReservaId} (turno ${turnoId})`,
+    );
+    return vista(s);
+  }
+
   /** La factura que manda recepción (§9.46: un solo proceso, sea cual sea
    *  su condición de pago), revisada igual que al emitirla y siempre con
    *  el medio con que se cobró: su venta entra a la caja del turno. */
