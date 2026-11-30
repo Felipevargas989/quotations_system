@@ -826,3 +826,14 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 **Por qué.** Felipe, 08-11-2026: *"a producción y luego con lo que falta"*: el paso 3 de «Recibidos» (doc 19 §9.25 y §9.30). Aceptar o reclamar una factura ante el SII tiene efecto legal: queda anotado quién lo hizo.
 
 **Estado.** Escrita el 08-11-2026. Aplicada en el laboratorio el 08-11-2026. **No está en producción.**
+
+## 39. Migración 222: el proveedor ya coordinado (30-11-2026)
+
+(Las 196 a 221 se anotan en sus documentos de módulo.)
+
+**Qué hace.** Una tabla, `coordinacion_de_proveedores` (`company_id`, `quotation_id`, `supplier_id`, `coordinado_por`, `coordinado_por_nombre`, `coordinado_en`), única por (`quotation_id`, `supplier_id`). Cerrada a `anon` y `authenticated`; a `service_role`, `select`, `insert` y `delete`. Reversa: `222_coordinacion_de_proveedores_reversa.sql`.
+
+**Por qué.** El Dashboard operativo (mapa 13 §5.H): qué proveedor de cada evento ya se coordinó. Qué proveedor hace cada servicio fijo ya estaba en la receta; la marca no existía.
+
+**Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
+
