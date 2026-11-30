@@ -23,7 +23,6 @@ import { AnalisisRepository } from '../analisis/analisis.repository';
 import {
   costoDelUso,
   ENCENDIDO,
-  errorDeIA,
   loQueSabeLaCasa,
   MODELO_HAIKU,
   MODELO_OPUS,
@@ -89,7 +88,11 @@ import {
   salidasDeLaFirma,
 } from './revision';
 import { limpiarDespues, textosDeLoFirmado } from './solo-el-pdf';
-import { type ArchivoParaElTaller, trabajarEnElTaller } from './taller';
+import {
+  type ArchivoParaElTaller,
+  errorDelTaller,
+  trabajarEnElTaller,
+} from './taller';
 
 // ANEXOS LLENOS CON IA, FIRMA Y PROPUESTA TÉCNICA (doc 17, sprint 3, paso
 // 4; migración 129). Felipe, 17-10: "1.- si 2.- si 3.- si, pero primero
@@ -669,7 +672,7 @@ export class GeneracionService {
       await this.repo
         .terminar(companyId, generacionId, {
           estado: 'error',
-          error: errorDeIA(error, 'No se pudo terminar el trabajo'),
+          error: errorDelTaller(error),
         })
         .catch((e) =>
           this.logger.error(
