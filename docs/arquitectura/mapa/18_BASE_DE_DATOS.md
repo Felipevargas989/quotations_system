@@ -816,5 +816,5 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Por qué.** El Dashboard operativo (mapa 13 §5.H): qué proveedor de cada evento ya se coordinó. Qué proveedor hace cada servicio fijo ya estaba en la receta; la marca no existía.
 
-**Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
+**Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Aplicada en el laboratorio y **en producción el 30-11-2026**, antes del motor (verificado: RLS encendido, `anon` sin permisos, `service_role` con `insert`).
 
