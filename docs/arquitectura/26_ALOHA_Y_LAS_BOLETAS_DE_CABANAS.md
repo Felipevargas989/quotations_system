@@ -48,8 +48,14 @@ traen, antes de construir pantallas encima.
   con `firma` = `valida`, `invalida` o `sin_secreto`, su `aviso_id`
   (`X-Webhook-Id`, igual en los reintentos) y las cabeceras de Aloha. Un
   aviso válido repetido no se guarda dos veces. No se cambia ni se borra.
-- **Respuestas:** 200 guardado o repetido; 401 firma inválida (igual queda
-  guardado, y nada lo usa); 503 puerta apagada.
+- **Respuestas:** 200 guardado o repetido; 503 puerta apagada. Por ahora
+  también 200 con firma inválida: el aviso queda guardado como `invalida`
+  y nada lo usa, pero un 401 haría que Aloha apague el webhook a los diez.
+- **Ojo con la cabecera (30-11-2026):** al crear el webhook, Hospitality
+  dice que firma con `Aloha-Signature`, no con las `X-Webhook-*` de Aloha
+  Pagos. Se guardan todas las cabeceras `aloha-*` y la verificación se
+  ajusta con el primer aviso real; hasta entonces los avisos pueden quedar
+  `invalida`.
 - **Variables del motor:** `ALOHA_EMPRESA` (la empresa de Eventia; sin
   ella la puerta está apagada) y `ALOHA_WEBHOOK_SECRET` (el que Aloha
   muestra al crear el webhook; sin él, los avisos quedan `sin_secreto`).

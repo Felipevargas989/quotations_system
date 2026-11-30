@@ -78,7 +78,15 @@ export class AlohaService {
 
     const texto = cuerpoCrudo.toString('utf8');
     const guardadas: Record<string, string> = {};
-    for (const nombre of CABECERAS_QUE_SE_GUARDAN) {
+    // Hospitality firma con `Aloha-Signature` (lo dice su pantalla al
+    // crear el webhook, 30-11-2026), no con las `X-Webhook-*` de la
+    // documentación de Aloha Pagos: se guardan todas las `aloha-*` para
+    // ver su forma exacta en el primer aviso real.
+    const nombres = [
+      ...CABECERAS_QUE_SE_GUARDAN,
+      ...Object.keys(cabeceras).filter((n) => n.startsWith('aloha-')),
+    ];
+    for (const nombre of nombres) {
       const v = leer(nombre);
       if (v) guardadas[nombre] = v.slice(0, 300);
     }
