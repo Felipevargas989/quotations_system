@@ -808,9 +808,9 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Estado.** Escrita el 08-11-2026. Aplicada en el laboratorio el 08-11-2026. **En producción desde el 08-11-2026** (PR #312), antes del motor; ahí se le quitaron a `service_role` el `DELETE` y el `TRUNCATE`, que Supabase de producción da en cada tabla nueva (la migración lo dice desde ese día).
 
-## 37. Migración 222: el proveedor ya coordinado (30-11-2026)
+## 39. Migración 222: el proveedor ya coordinado (30-11-2026)
 
-(Las 194 a 221 se anotan en sus documentos de módulo.)
+(Las 196 a 221 se anotan en sus documentos de módulo.)
 
 **Qué hace.** Una tabla, `coordinacion_de_proveedores` (`company_id`, `quotation_id`, `supplier_id`, `coordinado_por`, `coordinado_por_nombre`, `coordinado_en`), única por (`quotation_id`, `supplier_id`). Cerrada a `anon` y `authenticated`; a `service_role`, `select`, `insert` y `delete`. Reversa: `222_coordinacion_de_proveedores_reversa.sql`.
 
