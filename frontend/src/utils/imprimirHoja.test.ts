@@ -37,6 +37,15 @@ describe("cuerpoDeLaHoja", () => {
     expect(html).toContain("9 h");
     expect(html).not.toContain("<button");
   });
+  it("lo solo de la hoja aparece en ella y la pantalla no cambia (28-11-2026)", () => {
+    const nodo = document.createElement("div");
+    nodo.innerHTML = `<table><tr><td>Garzón</td><td class="hidden" data-solo-hoja>Montar mesas</td><td data-no-imprimir>freelance</td></tr></table>`;
+    const html = cuerpoDeLaHoja(nodo);
+    expect(html).toContain("Montar mesas");
+    expect(html).not.toContain("hidden");
+    expect(html).not.toContain("freelance");
+    expect(nodo.querySelector("[data-solo-hoja]")?.classList.contains("hidden")).toBe(true);
+  });
   it("no toca la pantalla", () => {
     const nodo = armar();
     cuerpoDeLaHoja(nodo);

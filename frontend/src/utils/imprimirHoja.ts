@@ -14,6 +14,9 @@
 // - Los campos se cambian por su valor escrito: el HTML de un <input> no
 //   trae lo que se tecleó, y la hora del servicio salía vacía.
 // - Los botones que quedan (ej: un nombre que abre algo) van como texto.
+// - Lo marcado con `data-solo-hoja` (escondido con `hidden` en pantalla)
+//   aparece solo en la hoja: las tareas AM/PM, «Llegó / Falló» y el cargo
+//   repetido en cada fila (Felipe, 28-11-2026).
 
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -33,6 +36,11 @@ export function cuerpoDeLaHoja(nodo: HTMLElement): string {
   copia
     .querySelectorAll("[data-no-imprimir], [data-dinero]")
     .forEach((n) => n.remove());
+  // Lo que es SOLO de la hoja (las tareas, «Llegó / Falló», el cargo en
+  // cada fila; 28-11-2026) vive escondido en la pantalla y aparece acá.
+  copia
+    .querySelectorAll("[data-solo-hoja]")
+    .forEach((n) => n.classList.remove("hidden"));
   copia.querySelectorAll("button").forEach((b) => {
     const texto = document.createElement("span");
     texto.innerHTML = b.innerHTML;

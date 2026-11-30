@@ -17,6 +17,7 @@ import type { Asignacion } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatPhone } from "../../utils/phone";
 import { imprimirHoja } from "../../utils/imprimirHoja";
+import { cargoCorto, nombreCorto } from "./hojaDelDia";
 import {
   diasDelEvento,
   numeroDeDia,
@@ -544,12 +545,23 @@ function TablaDeGente({
           <th className="font-medium pb-1 w-40">Cargo</th>
           <th className="font-medium pb-1">Persona</th>
           <th className="font-medium pb-1 w-32 text-right">Horario</th>
-          <th className="font-medium pb-1 w-16 text-right">Horas</th>
-          <th className="font-medium pb-1 w-20 pl-3">Tipo</th>
-          <th className="font-medium pb-1 w-28 text-right">Estado</th>
+          <th data-no-imprimir className="font-medium pb-1 w-16 text-right">Horas</th>
+          {/* En la hoja, la colación en vez de las horas (Felipe,
+              29-11-2026: «las horas están de más»). */}
+          <th data-solo-hoja className="hidden font-medium pb-1 pr-4 w-24 text-right">Colación</th>
+          {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
+              tareas AM y PM en blanco para escribir a mano y una casilla «Llegó» para marcar con lápiz. En
+              la pantalla siguen el tipo, el estado y el pago. */}
+          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas AM</th>
+          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas PM</th>
+          <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">Tipo</th>
+          <th data-no-imprimir className="font-medium pb-1 w-28 text-right">Estado</th>
           <th data-dinero className="font-medium pb-1 w-24 text-right">
             Pago
           </th>
+          {/* Una sola casilla angosta: se marca si llegó (Felipe,
+              29-11-2026). */}
+          <th data-solo-hoja className="hidden font-medium pb-1 w-10 text-center">Llegó</th>
         </tr>
       </thead>
       <tbody>
@@ -569,7 +581,7 @@ function TablaDeGente({
                 <td className="py-1 text-amber-700">
                   {cargo} <span className="text-xs">0 de {necesita ?? 0}</span>
                 </td>
-                <td colSpan={6} className="py-1 text-amber-700">
+                <td colSpan={9} className="py-1 text-amber-700">
                   nadie puesto todavía
                 </td>
               </tr>
@@ -582,8 +594,13 @@ function TablaDeGente({
             return (
               <tr key={a.id} className="border-t border-gray-100">
                 <td className="py-1 align-top">
+                  {/* En la hoja el cargo va en TODAS las filas y abreviado
+                      (29-11-2026): la hoja se lee de a una persona. */}
+                  <span data-solo-hoja className="hidden text-gray-600 whitespace-nowrap">
+                    {cargoCorto(cargo)}
+                  </span>
                   {i === 0 && (
-                    <span className={falta ? "text-amber-700" : "text-gray-600"}>
+                    <span data-no-imprimir className={falta ? "text-amber-700" : "text-gray-600"}>
                       {cargo}
                       {necesita !== undefined && (
                         <span className="text-xs ml-1">
@@ -593,15 +610,25 @@ function TablaDeGente({
                     </span>
                   )}
                 </td>
-                <td className={`py-1 ${vacia ? "text-amber-700" : "text-gray-900"}`}>
-                  {vacia ? "Falta por conseguir" : (a.people?.name ?? "—")}
+                <td className={`py-1 whitespace-nowrap ${vacia ? "text-amber-700" : "text-gray-900"}`}>
+                  {vacia ? (
+                    "Falta por conseguir"
+                  ) : (
+                    <>
+                      <span data-no-imprimir>{a.people?.name ?? "—"}</span>
+                      {/* En la hoja, un nombre y un apellido (29-11-2026). */}
+                      <span data-solo-hoja className="hidden">
+                        {nombreCorto(a.people?.name ?? "—")}
+                      </span>
+                    </>
+                  )}
                 </td>
                 <td className="py-1 text-right tabular-nums text-gray-600">
                   {a.starts_at && a.ends_at
                     ? `${a.starts_at.slice(0, 5)}–${a.ends_at.slice(0, 5)}`
                     : "—"}
                 </td>
-                <td className="py-1 text-right tabular-nums text-gray-600">
+                <td data-no-imprimir className="py-1 text-right tabular-nums text-gray-600">
                   {formatoHoras(
                     horasTrabajadas(
                       a.starts_at?.slice(0, 5) ?? null,
@@ -610,10 +637,30 @@ function TablaDeGente({
                     ),
                   )}
                 </td>
-                <td className="py-1 text-gray-500 text-xs pl-3">
+                <td data-solo-hoja className="hidden py-1 pr-4 text-right tabular-nums text-gray-600 whitespace-nowrap">
+                  {vacia
+                    ? ""
+                    : a.break_minutes === 60
+                      ? "1 h"
+                      : a.break_minutes === 30
+                        ? "30 min"
+                        : a.break_minutes
+                          ? `${String(a.break_minutes)} min`
+                          : "—"}
+                </td>
+                {/* Las tareas se escriben a mano en el papel (Felipe,
+                    29-11-2026): dos columnas en blanco. */}
+                {["am", "pm"].map((k) => (
+                  <td
+                    key={k}
+                    data-solo-hoja
+                    className="hidden py-1 pl-3 border-l border-dashed border-gray-300"
+                  />
+                ))}
+                <td data-no-imprimir className="py-1 text-gray-500 text-xs pl-3">
                   {vacia ? "" : a.kind === "planta" ? "planta" : "freelance"}
                 </td>
-                <td className="py-1 text-right">
+                <td data-no-imprimir className="py-1 text-right">
                   {vacia ? null : a.status === "confirmado" ? (
                     <span className="inline-flex items-center gap-1 text-emerald-700 text-xs">
                       <Check className="w-3.5 h-3.5" /> confirmada
@@ -637,6 +684,13 @@ function TablaDeGente({
                     : a.kind === "planta" && !vacia
                       ? ""
                       : "—"}
+                </td>
+                {/* Dos cuadritos para marcar con lápiz; la silla vacía no
+                    tiene a quién marcar. */}
+                <td data-solo-hoja className="hidden py-1 text-center whitespace-nowrap">
+                  {!vacia && (
+                    <span className="inline-block w-3.5 h-3.5 border border-gray-600 align-middle" />
+                  )}
                 </td>
               </tr>
             );
