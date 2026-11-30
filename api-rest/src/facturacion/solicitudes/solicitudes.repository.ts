@@ -49,7 +49,10 @@ export type NuevaSolicitud = Pick<
   | 'solicitada_por'
   | 'solicitada_por_nombre'
   | 'solicitada_por_cargo'
->;
+> & {
+  /** Doc 26 §4 (migración 221): la reserva de Aloha que boletea. */
+  aloha_reserva_id?: string | null;
+};
 
 const SOLICITUD =
   'id, company_id, tipo, estado, pedido, detalle, total, medio_de_pago, correo, imprimir, para, turno_de_caja_id, solicitada_por, solicitada_por_nombre, solicitada_por_cargo, created_at, resuelta_por, resuelta_por_nombre, resuelta_en, motivo_rechazo, error, documento_id, documento:documentos_tributarios(folio, estado, pdf_path)';

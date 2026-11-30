@@ -1,9 +1,10 @@
 # 26 · Aloha y las boletas de las cabañas
 
-> **Estado (30-11-2026):** paso 1 construido en la rama
-> `feature/aloha-avisos`: la puerta que recibe y guarda los avisos de
-> Aloha (migración 220). El paso 2 («Por boletear») espera los primeros
-> avisos reales. Este documento manda sobre la memoria.
+> **Estado (30-11-2026):** en la rama `feature/aloha-avisos`. Paso 1: la
+> puerta que recibe y guarda los avisos de Aloha (migración 220), probada
+> con avisos reales firmados. Paso 2: la pestaña «Cabañas» de Facturación,
+> lo pagado en Aloha por boletear (migración 221; Felipe: *"sí,
+> constrúyelo"*). Este documento manda sobre la memoria.
 
 ## 1. Por qué
 
@@ -73,10 +74,40 @@ puerta del motor y escucha: `booking.checked_in`,
 `booking.payment_registered`, `booking.payment_reverted` y
 `booking.refunded`.
 
-## 4. Paso 2 (pendiente): «Por boletear» desde Aloha
+## 4. Paso 2 (30-11-2026): «Cabañas», lo pagado en Aloha por boletear
 
-Con los avisos reales a la vista: en Facturación → Boletas, cada reserva con
-check-in y algo pagado aparece por lo pagado menos lo boleteado (A2, A4),
-con huésped, cabaña, noches y canal; recepción la manda como solicitud con
-su medio de pago (doc 19 §9.45) y queda amarrada a su reserva para no
-boletear dos veces. Se diseña y se aprueba antes de construir.
+Felipe aprobó la maqueta el 30-11 (*"sí, constrúyelo"*).
+
+- **La reserva al día.** Con cada aviso válido de una reserva (`data.object`
+  = «booking»), el motor la pide a la API de Aloha (`AlohaClient`, `GET
+  /bookings/:id` con `Authorization: Bearer <ALOHA_API_KEY>` y `X-Property:
+  <ALOHA_PROPIEDAD>`; la dirección es fija, nunca la `url` del aviso) y la
+  guarda en `reservas_de_aloha` (migración 221): código, estado, cabaña y su
+  N° (`unit.inventory.label`), huésped y correo, fechas, noches, total,
+  pagado y saldo en pesos enteros. Si Aloha no responde, el aviso queda
+  guardado igual y se registra el porqué.
+- **La pestaña «Cabañas»** de Facturación (permiso «Boletas y facturas del
+  tarifario», `boletas`; `CabanasPorBoletear`, `GET
+  /facturacion/aloha/por-boletear`): las reservas que ya llegaron
+  (`checked_in` o `checked_out`, con salida en los últimos 60 días) con
+  pagado, boleteado y por boletear. Lo boleteado suma las solicitudes no
+  rechazadas y las boletas directas con `aloha_reserva_id` (la boleta de una
+  solicitud aprobada no lleva la marca: no se cuenta dos veces). En ámbar
+  al día siguiente de la llegada sin boletear (A5); en rojo, sin botón, si
+  lo boleteado pasa lo pagado (un pago revertido o reembolsado después):
+  se arregla con una nota de crédito, a mano. «En camino» si hay una
+  solicitud por aprobar o una boleta enviándose.
+- **Boletear** (`POST /facturacion/aloha/reservas/:reservaId/boleta`, con
+  el correo y el medio de pago): el motor lee la reserva de nuevo en Aloha
+  y arma una línea «Alojamiento Cabaña 4 · VDSQ-000623 · 18-12 al 20-12»
+  por lo que falta boletear. Nadie escribe el monto. Recepción manda la
+  solicitud (doc 19 §9.45, `solicitarBoletaDeAloha`, en su turno de caja);
+  los demás cargos emiten directo (`emitirSolicitada` con la marca de la
+  reserva). El candado: una sola solicitud viva y una sola boleta
+  enviándose por reserva (índices únicos de la 221).
+- **Variables nuevas del motor:** `ALOHA_API_KEY` (la llave de API de
+  Aloha; la carga Felipe) y `ALOHA_PROPIEDAD` (el id de la propiedad).
+  Sin ellas, la pestaña avisa que los montos pueden no estar al día.
+- **Lo que no hace:** las reservas anteriores al webhook no aparecen (solo
+  las que reciben un aviso desde ahora); el canal (Booking, Airbnb…) no
+  viene en la reserva de la API, así que no se muestra.

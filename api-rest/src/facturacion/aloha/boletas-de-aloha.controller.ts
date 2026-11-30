@@ -1,0 +1,44 @@
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { CurrentUser } from 'src/auth';
+import { Derecho } from 'src/auth/derecho.decorator';
+import { Permiso } from 'src/auth/permiso.decorator';
+import { Roles } from 'src/auth/roles.decorator';
+import type { User } from 'src/users/entities/user.entity';
+import { DEL_TARIFARIO } from '../cargos-del-tarifario';
+import { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
+import { BoletasDeAlohaService } from './boletas-de-aloha.service';
+
+// «POR BOLETEAR» DESDE ALOHA (doc 26 §4). Las dos puertas son de «Boletas y
+// facturas del tarifario» (`boletas`), como las demás boletas de recepción,
+// y solo con el módulo propio `facturacion`. La empresa sale SIEMPRE de la
+// sesión.
+@Derecho('facturacion')
+@Controller('facturacion/aloha')
+export class BoletasDeAlohaController {
+  constructor(
+    private readonly aloha: BoletasDeAlohaService,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(BoletasDeAlohaController.name);
+  }
+
+  @Permiso('boletas')
+  @Get('por-boletear')
+  @Roles(...DEL_TARIFARIO)
+  porBoletear(@CurrentUser() user: User) {
+    return this.aloha.porBoletear(user.company_id);
+  }
+
+  @Permiso('boletas')
+  @Post('reservas/:reservaId/boleta')
+  @Roles(...DEL_TARIFARIO)
+  boletear(
+    @Param('reservaId') reservaId: string,
+    @Body() dto: BoletaDeAlohaDto,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(`POST /facturacion/aloha/reservas/${reservaId}/boleta`);
+    return this.aloha.boletear(user, reservaId, dto);
+  }
+}

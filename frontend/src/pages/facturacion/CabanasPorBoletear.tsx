@@ -1,0 +1,259 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
+import ConfirmInline from "../../components/ConfirmInline";
+import SelectWithSearch from "../../components/selects/SelectWithSearch";
+import { toast } from "../../components/toast/Toast";
+import { MEDIOS_DE_PAGO, type MedioDePago } from "../../constants/facturacion";
+import {
+  boletearReserva,
+  type ReservaPorBoletear,
+} from "../../services/aloha.service";
+import { humanizeApiError } from "../../utils/apiErrors";
+import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
+import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
+
+// «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4; Felipe, 30-11-2026).
+// Cada reserva que hizo check-in en Aloha con algo pagado sin boletear, por
+// cualquier canal. El monto es lo pagado en Aloha menos lo boleteado: no se
+// escribe. Recepción elige el medio de pago y el correo y manda la
+// solicitud (doc 19 §9.45); los demás cargos emiten directo. Al día
+// siguiente de la llegada, sin boletear, la fila va en ámbar; un pago
+// revertido después de boletear, en rojo, para revisarlo con nota de
+// crédito.
+
+/** «18-12» desde «2026-12-18»: la fecha de Aloha ya es del día, sin hora. */
+const diaMes = (f: string | null) =>
+  f ? `${f.slice(8, 10)}-${f.slice(5, 7)}` : "";
+
+const cabanaDe = (r: ReservaPorBoletear) =>
+  r.numero ? `Cabaña ${r.numero}` : (r.cabana ?? "Cabaña");
+
+function Fila({
+  r,
+  solicita,
+}: {
+  readonly r: ReservaPorBoletear;
+  readonly solicita: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [abierta, setAbierta] = useState(false);
+  const [medio, setMedio] = useState<MedioDePago | "">("");
+  const [correo, setCorreo] = useState(r.correo ?? "");
+  const [enviando, setEnviando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const accion = solicita ? "Solicitar boleta" : "Emitir boleta";
+
+  const boletear = async () => {
+    if (!medio) return;
+    setEnviando(true);
+    try {
+      const res = await boletearReserva(r.reserva_id, {
+        correo,
+        medio_de_pago: medio,
+      });
+      if (res.aviso) toast.warn(res.aviso, { sticky: true });
+      toast.success(
+        solicita
+          ? `Solicitud enviada: ${cabanaDe(r)} por ${clp(r.por_boletear)}`
+          : `Boleta emitida: ${cabanaDe(r)} por ${clp(r.por_boletear)}`,
+      );
+      setAbierta(false);
+      setConfirmando(false);
+      void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
+      void queryClient.invalidateQueries({ queryKey: LLAVE_DEL_TURNO });
+      void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
+      void queryClient.invalidateQueries({
+        queryKey: ["facturacion", "lista"],
+      });
+    } catch (e) {
+      toast.error(humanizeApiError(e, "No se pudo boletear la reserva."));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const fondo = r.revisar
+    ? "bg-red-50"
+    : r.atrasada
+      ? "bg-amber-50"
+      : "bg-white";
+
+  return (
+    <>
+      <tr className={`border-t border-gray-100 ${fondo}`}>
+        <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-900">
+          {r.codigo ?? "—"}
+        </td>
+        <td className="whitespace-nowrap px-3 py-2">
+          <div className="text-gray-900">{cabanaDe(r)}</div>
+          {r.numero && r.cabana && (
+            <div className="text-xs text-gray-500">{r.cabana}</div>
+          )}
+        </td>
+        <td className="px-3 py-2 text-gray-900">{r.huesped ?? "—"}</td>
+        <td className="whitespace-nowrap px-3 py-2">
+          <div className="text-gray-900">
+            {diaMes(r.llegada)} al {diaMes(r.salida)}
+          </div>
+          {r.noches != null && (
+            <div className="text-xs text-gray-500">
+              {r.noches} {r.noches === 1 ? "noche" : "noches"}
+            </div>
+          )}
+        </td>
+        <td className="whitespace-nowrap px-3 py-2 text-right text-gray-700">
+          {clp(r.pagado)}
+        </td>
+        <td className="whitespace-nowrap px-3 py-2 text-right text-gray-700">
+          {clp(r.boleteado)}
+        </td>
+        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-gray-900">
+          {clp(r.por_boletear)}
+        </td>
+        <td className="whitespace-nowrap px-3 py-2 text-right">
+          {r.revisar ? (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
+              <AlertTriangle size={13} /> Revisar
+            </span>
+          ) : r.en_camino ? (
+            <span className="text-xs font-semibold text-blue-700">
+              En camino
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAbierta((a) => !a)}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              {accion}
+            </button>
+          )}
+        </td>
+      </tr>
+      {r.revisar && (
+        <tr className="bg-red-50">
+          <td colSpan={8} className="px-3 pb-2 text-xs text-red-700">
+            Se boleteó {clp(r.boleteado)} y en Aloha hoy figura pagado{" "}
+            {clp(r.pagado)}: un pago se revirtió o se reembolsó después de
+            boletear. Se arregla con una nota de crédito.
+          </td>
+        </tr>
+      )}
+      {abierta && !r.revisar && !r.en_camino && (
+        <tr className={fondo}>
+          <td colSpan={8} className="px-3 pb-3">
+            <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3">
+              <div role="group" aria-label="Medio de pago" className="w-56">
+                <span className="text-xs text-gray-500">Medio de pago</span>
+                <SelectWithSearch
+                  options={MEDIOS_DE_PAGO.map((m) => ({
+                    value: m.value,
+                    label: m.label,
+                  }))}
+                  value={medio}
+                  onChange={(v) => setMedio((v ?? "") as MedioDePago | "")}
+                  placeholder="Elegir el medio de pago"
+                  tamano="sm"
+                  sinLimpiar
+                  mostrarConteo={false}
+                />
+              </div>
+              <label className="block w-72">
+                <span className="text-xs text-gray-500">
+                  Correo para enviarle la boleta
+                </span>
+                <input
+                  type="email"
+                  value={correo}
+                  placeholder="huesped@correo.cl"
+                  onChange={(e) => setCorreo(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                />
+              </label>
+              {confirmando ? (
+                <ConfirmInline
+                  question={`¿${accion} de ${cabanaDe(r)} por ${clp(r.por_boletear)}?`}
+                  yesLabel={accion}
+                  tono="normal"
+                  busy={enviando}
+                  onYes={() => void boletear()}
+                  onNo={() => setConfirmando(false)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  disabled={!medio || !correo.trim()}
+                  onClick={() => setConfirmando(true)}
+                  className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {accion} por {clp(r.por_boletear)}
+                </button>
+              )}
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+export default function CabanasPorBoletear({
+  solicita,
+}: {
+  readonly solicita: boolean;
+}) {
+  const q = useCabanasPorBoletear(true);
+  if (q.isLoading)
+    return (
+      <p className="text-sm text-gray-500">Cargando las reservas de Aloha…</p>
+    );
+  if (q.isError)
+    return (
+      <p className="text-sm text-red-700">
+        {humanizeApiError(
+          q.error,
+          "No se pudieron leer las reservas de Aloha.",
+        )}
+      </p>
+    );
+  const reservas = q.data?.reservas ?? [];
+  return (
+    <div className="space-y-3">
+      {q.data && !q.data.conectado && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Eventia todavía no tiene la llave de la API de Aloha: los montos
+          pueden no estar al día.
+        </p>
+      )}
+      {reservas.length === 0 ? (
+        <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-center text-sm text-gray-500">
+          No hay cabañas por boletear. Aparecen solas cuando una reserva hace
+          check-in en Aloha con algo pagado.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
+              <tr>
+                <th className="px-3 py-2">Reserva</th>
+                <th className="px-3 py-2">Cabaña</th>
+                <th className="px-3 py-2">Huésped</th>
+                <th className="px-3 py-2">Estadía</th>
+                <th className="px-3 py-2 text-right">Pagado</th>
+                <th className="px-3 py-2 text-right">Boleteado</th>
+                <th className="px-3 py-2 text-right">Por boletear</th>
+                <th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {reservas.map((r) => (
+                <Fila key={r.reserva_id} r={r} solicita={solicita} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

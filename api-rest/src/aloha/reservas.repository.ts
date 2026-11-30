@@ -1,0 +1,117 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { SupabaseService } from 'src/supabase/supabase.service';
+import type { ReservaDeAlohaApi } from './aloha.client';
+
+/** Una reserva de Aloha guardada en Eventia (migración 221). */
+export interface ReservaDeAloha {
+  reserva_id: string;
+  codigo: string | null;
+  estado: string | null;
+  cabana: string | null;
+  numero: string | null;
+  huesped: string | null;
+  correo: string | null;
+  llegada: string | null;
+  salida: string | null;
+  noches: number | null;
+  adultos: number | null;
+  total: number;
+  pagado: number;
+  saldo: number;
+  leida_en: string;
+}
+
+const COLUMNAS =
+  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en';
+
+/** «168000.00» → 168000. Los montos de Aloha vienen como texto con
+ *  decimales; en Chile se boletea en pesos enteros. */
+const pesos = (v: string | number | null | undefined) =>
+  Math.round(Number(v ?? 0)) || 0;
+
+/** La fila que se guarda, desde lo que entrega la API de Aloha. Pura. */
+export const filaDeLaReserva = (r: ReservaDeAlohaApi) => {
+  const nombre = [r.guest?.first_name, r.guest?.last_name]
+    .map((p) => (p ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+  return {
+    reserva_id: r.id,
+    codigo: r.code?.slice(0, 40) ?? null,
+    estado: r.status?.slice(0, 40) ?? null,
+    cabana: r.unit?.name?.replace(/\s+/g, ' ').trim().slice(0, 80) ?? null,
+    numero: r.unit?.inventory?.label?.trim().slice(0, 20) ?? null,
+    huesped: nombre.slice(0, 120) || null,
+    correo: r.guest?.email?.trim().toLowerCase().slice(0, 200) || null,
+    llegada: r.start_date ?? null,
+    salida: r.end_date ?? null,
+    noches: r.nights ?? null,
+    adultos: r.adults ?? null,
+    total: pesos(r.total_price),
+    pagado: pesos(r.paid_amount),
+    saldo: pesos(r.balance_due),
+  };
+};
+
+/** Lo que Eventia guarda de las reservas de Aloha. Siempre por empresa. */
+@Injectable()
+export class ReservasDeAlohaRepository {
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(ReservasDeAlohaRepository.name);
+  }
+
+  async guardar(companyId: number, r: ReservaDeAlohaApi): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('reservas_de_aloha')
+      .upsert(
+        [
+          {
+            company_id: companyId,
+            ...filaDeLaReserva(r),
+            leida_en: new Date().toISOString(),
+          },
+        ],
+        { onConflict: 'company_id,reserva_id' },
+      );
+    if (error) throw error;
+    this.logger.info(`reserva de Aloha ${r.code ?? r.id} al día`);
+  }
+
+  /** Las reservas que ya llegaron y salen desde `desde` (o siguen
+   *  adentro): las candidatas a «Por boletear». Con lo pagado en $0
+   *  también, para ver en rojo un pago revertido después de boletear. */
+  async yaLlegaron(
+    companyId: number,
+    estados: string[],
+    desde: string,
+  ): Promise<ReservaDeAloha[]> {
+    const { data, error } = await this.supabase.client
+      .from('reservas_de_aloha')
+      .select(COLUMNAS)
+      .eq('company_id', companyId)
+      .in('estado', estados)
+      .gte('salida', desde)
+      .order('llegada', { ascending: true })
+      .limit(500);
+    if (error) throw error;
+    return (data ?? []) as ReservaDeAloha[];
+  }
+
+  async una(
+    companyId: number,
+    reservaId: string,
+  ): Promise<ReservaDeAloha | null> {
+    const { data, error } = await this.supabase.client
+      .from('reservas_de_aloha')
+      .select(COLUMNAS)
+      .eq('company_id', companyId)
+      .eq('reserva_id', reservaId)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as ReservaDeAloha | null) ?? null;
+  }
+}

@@ -4,6 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
+import { AlohaModule } from './aloha/aloha.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AsistenteModule } from './asistente/asistente.module';
 import { AuthGuard } from './auth';
@@ -33,7 +34,6 @@ import { QuotationFollowupsModule } from './quotation-followups/quotation-follow
 import { QuotationsModule } from './quotations/quotations.module';
 import { RefundsModule } from './refunds/refunds.module';
 import { RobotOcModule } from './robot-oc/robot-oc.module';
-import { AlohaModule } from './aloha/aloha.module';
 import { ServiceGroupCollectionsModule } from './service-group-collections/service-group-collections.module';
 import { ServiceGroupsModule } from './service-groups/service-groups.module';
 import { ServicesModule } from './services/services.module';
