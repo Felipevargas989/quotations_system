@@ -91,6 +91,7 @@ function base() {
     ),
     // Lo que usa PeopleService.reabrirLiquidacion.
     esCotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
+    estadoDeLaCotizacion: jest.fn().mockResolvedValue('aceptada'),
     hayPagosEn: jest.fn(
       async (companyId: number, o: { quotation_id?: string; day?: string }) =>
         filas.some(

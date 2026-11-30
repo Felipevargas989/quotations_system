@@ -107,7 +107,12 @@ export default function PagosDePersona({
   );
 
   // Los tres números de arriba.
-  const pendientes = lineas.filter((l) => !l.pagado);
+  // «SE LE DEBE» ES SOLO LO YA TRABAJADO (Felipe, 30-11-2026: «lo que
+  // diga se le debe siempre mire de días pasados a la fecha, no días
+  // futuros… es gente freelance»). Hasta hoy, con hoy incluido: ese día
+  // ya está trabajando. Lo que viene sigue en el gráfico del año.
+  const hoy = hoyEnChile();
+  const pendientes = lineas.filter((l) => !l.pagado && l.dia <= hoy);
   const seLeDebe = pendientes.reduce((t, l) => t + l.monto, 0);
   const pagadoEsteAno = lineas
     .filter((l) => l.pagado && l.dia.startsWith(String(anoDeHoy)))

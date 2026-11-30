@@ -32,7 +32,9 @@ import type {
 import { CreatePerson, UpdatePerson } from './interfaces/people.interfaces';
 import { PeopleRepository } from './people.repository';
 import { cambiosParaRevivir, horarioDelDia } from './utils/alta-de-jornada';
+import { noEsEventoRealizado } from './utils/evento-realizado';
 import { filaTraidaAlEvento } from './utils/fila-traida-al-evento';
+import { mesesAtras } from './utils/meses-atras';
 import { noEsJornadaDeEvento } from './utils/propina-de-otros-eventos';
 import { normalizarRut } from './utils/rut';
 import { esPlantaDesde, hoyEnChile, leTocaPlanta } from './utils/tipo-vigente';
@@ -250,6 +252,7 @@ export class PeopleService {
         throw new BadRequestException('Una silla vacía necesita su cargo');
       }
       await this.sonDeLaEmpresa(companyId, dto);
+      await noEsEventoRealizado(this.repo, companyId, dto.quotation_id);
       const vacia = await this.repo.addStaff({
         company_id: companyId,
         quotation_id: dto.quotation_id,
@@ -283,6 +286,7 @@ export class PeopleService {
         ? Promise.resolve(null)
         : this.repo.findDormida(companyId, dto.person_id, dto.day),
       this.sonDeLaEmpresa(companyId, dto),
+      noEsEventoRealizado(this.repo, companyId, dto.quotation_id),
     ]);
 
     // ---- SENTAR EN UNA SILLA (migración 84) ----
@@ -1843,15 +1847,6 @@ export const repartirAlPeso = (total: number, pesos: number[]): number[] => {
     faltan -= 1;
   }
   return pisos;
-};
-
-/** 'YYYY-MM' de N meses atrás de una fecha ISO. */
-export const mesesAtras = (hoyISO: string, n: number): string => {
-  const [y, m] = hoyISO.split('-').map(Number);
-  const total = y * 12 + (m - 1) - n;
-  const yy = Math.floor(total / 12);
-  const mm = (total % 12) + 1;
-  return `${String(yy)}-${String(mm).padStart(2, '0')}`;
 };
 
 /** Los tres gráficos del Histórico, puros para poder probarlos. */

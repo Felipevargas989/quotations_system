@@ -491,6 +491,24 @@ export class PeopleRepository {
     return !!data;
   }
 
+  /** El estado de la cotización (null si no es de la empresa). Lo usa
+   *  el candado del evento realizado al poner gente (30-11-2026). */
+  async estadoDeLaCotizacion(
+    companyId: number,
+    quotationId: string,
+  ): Promise<string | null> {
+    const { data, error } = await this.supabase.client
+      .from('quotations')
+      .select('quotation_status')
+      .eq('id', quotationId)
+      .eq('company_id', companyId)
+      .maybeSingle();
+    if (error) throw error;
+    return (
+      (data as { quotation_status?: string } | null)?.quotation_status ?? null
+    );
+  }
+
   async esRecursoDeLaEmpresa(companyId: number, roleId: number) {
     const { data, error } = await this.supabase.client
       .from('management_resources')

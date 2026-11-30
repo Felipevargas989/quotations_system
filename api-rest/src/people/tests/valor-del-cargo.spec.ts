@@ -16,6 +16,7 @@ const armar = (fila: Record<string, unknown>, valorDelCargo = 28000) => {
     valorDelCargo: jest.fn().mockResolvedValue(valorDelCargo),
     valorizarVaciasSinMonto: jest.fn().mockResolvedValue(undefined),
     esCotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
+    estadoDeLaCotizacion: jest.fn().mockResolvedValue('aceptada'),
     esRecursoDeLaEmpresa: jest.fn().mockResolvedValue(true),
   };
   const logger = { setContext: jest.fn(), info: jest.fn(), warn: jest.fn() };
