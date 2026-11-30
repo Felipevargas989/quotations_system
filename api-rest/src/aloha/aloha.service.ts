@@ -60,7 +60,9 @@ export class AlohaService {
       return Array.isArray(v) ? v[0] : v;
     };
 
-    const secreto = this.config.get<string>('ALOHA_WEBHOOK_SECRET') ?? '';
+    const secreto = limpiarSecreto(
+      this.config.get<string>('ALOHA_WEBHOOK_SECRET'),
+    );
     let firma: FirmaDelAviso;
     if (!secreto) {
       this.logger.warn(
@@ -105,6 +107,15 @@ export class AlohaService {
     this.logger.info(`aviso de Aloha guardado (firma ${firma})`);
     return { estado: 'guardado', firma };
   }
+}
+
+/** El secreto tal como se pegó en Railway, sin lo que suele colarse al
+ *  pegar: espacios, saltos de línea o comillas alrededor. */
+export function limpiarSecreto(valor: string | undefined | null): string {
+  return (valor ?? '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
 }
 
 /** El nombre del evento («booking.checked_in», «booking.payment_registered»…)
