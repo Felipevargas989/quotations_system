@@ -60,7 +60,11 @@ export const getMenuOrder = async (_companyId: number) => {
   try {
     const data = await apiRequest(API_ROUTES.SECTIONS_MENU_ORDER, "GET");
     return {
-      categories: (data?.categories || []) as { id: number; name: string }[],
+      categories: (data?.categories || []) as {
+        id: number;
+        name: string;
+        lleva_horario?: boolean;
+      }[],
       sections: (data?.sections || []) as CategorySection[],
       links: (data?.links || []) as VariableServiceCategoryLink[],
     };
@@ -68,6 +72,7 @@ export const getMenuOrder = async (_companyId: number) => {
     return { categories: [], sections: [], links: [] };
   }
 };
+
 
 // Marca una sección como la FIJA de su categoría (o ninguna, con null).
 export const setDefaultSection = async (

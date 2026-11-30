@@ -336,9 +336,16 @@ export class ServicesService {
   async renameOrUpdateCategory(
     companyId: Company['id'],
     id: number,
-    fields: { name?: string; is_active?: boolean; sort_order?: number },
+    fields: {
+      name?: string;
+      is_active?: boolean;
+      sort_order?: number;
+      lleva_horario?: boolean;
+    },
   ) {
     const clean: Record<string, unknown> = {};
+    if (fields.lleva_horario !== undefined)
+      clean.lleva_horario = fields.lleva_horario;
     if (fields.name !== undefined) clean.name = fields.name.trim();
     if (fields.is_active !== undefined) clean.is_active = fields.is_active;
     if (fields.sort_order !== undefined) clean.sort_order = fields.sort_order;
