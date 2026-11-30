@@ -10,21 +10,13 @@
 // eligió la 2). Antes era una franja pastel con una línea a la izquierda,
 // igual a la de cada evento. La pieza es TituloDeSeccion.
 
-export type ColorDeSeccion =
-  | "verde"
-  | "azul"
-  | "violeta"
-  // El Dashboard operativo (30-11-2026): proveedores y otros pendientes.
-  | "naranja"
-  | "ambar";
+export type ColorDeSeccion = "verde" | "azul" | "violeta";
 
 /** El fondo de la pestaña del título. */
 export const PESTANA_DE_SECCION: Record<ColorDeSeccion, string> = {
   verde: "bg-emerald-600",
   azul: "bg-blue-600",
   violeta: "bg-violet-600",
-  naranja: "bg-orange-700",
-  ambar: "bg-amber-700",
 };
 
 /** La línea fina que sigue a la pestaña. */
@@ -32,8 +24,6 @@ export const LINEA_DE_SECCION: Record<ColorDeSeccion, string> = {
   verde: "border-emerald-600",
   azul: "border-blue-600",
   violeta: "border-violet-600",
-  naranja: "border-orange-700",
-  ambar: "border-amber-700",
 };
 
 /** El texto de lo que acompaña al título a la derecha (un subtotal). */
@@ -41,6 +31,4 @@ export const TEXTO_DE_SECCION: Record<ColorDeSeccion, string> = {
   verde: "text-emerald-800",
   azul: "text-blue-800",
   violeta: "text-violet-800",
-  naranja: "text-orange-800",
-  ambar: "text-amber-800",
 };
