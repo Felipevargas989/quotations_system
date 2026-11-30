@@ -49,7 +49,9 @@ export class SectionsRepository {
     const [cats, secs, links] = await Promise.all([
       this.supabase.client
         .from('service_categories')
-        .select('id, name')
+        // lleva_horario: la Ficha de Cocina y el resumen del día esconden
+        // los servicios de las categorías sin horario (migración 218).
+        .select('id, name, lleva_horario')
         .eq('company_id', companyId),
       this.supabase.client
         .from('category_sections')

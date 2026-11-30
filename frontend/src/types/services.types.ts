@@ -44,6 +44,9 @@ export interface ServiceCategorySetting {
   name: string;
   is_active: boolean;
   sort_order?: number | null;
+  /** Falso = sus servicios no piden hora ni salen en la Ficha de Cocina ni
+   *  en el resumen del día (migración 218; de fábrica, verdadero). */
+  lleva_horario?: boolean;
   company_id: Company["id"];
 }
 
