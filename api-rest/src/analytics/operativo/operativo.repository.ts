@@ -235,7 +235,7 @@ export class OperativoRepository {
       const { data, error } = await this.supabase.client
         .from('fixed_service_cost_items')
         .select(
-          'fixed_service_id, management_resources(supplier_id, suppliers(name))',
+          'fixed_service_id, management_resources(supplier_id, suppliers(name, phone))',
         )
         .eq('company_id', companyId)
         .in('fixed_service_id', tanda);
@@ -245,13 +245,14 @@ export class OperativoRepository {
           fixed_service_id: number;
           management_resources: {
             supplier_id: number | null;
-            suppliers: { name: string | null } | null;
+            suppliers: { name: string | null; phone: string | null } | null;
           } | null;
         }[]
       ).map((l) => ({
         fixed_service_id: Number(l.fixed_service_id),
         supplier_id: l.management_resources?.supplier_id ?? null,
         proveedor: l.management_resources?.suppliers?.name ?? null,
+        telefono: l.management_resources?.suppliers?.phone ?? null,
       }));
     });
   }
@@ -264,7 +265,7 @@ export class OperativoRepository {
       const { data, error } = await this.supabase.client
         .from('event_resources')
         .select(
-          'quotation_id, origin_fixed_service_id, management_resources(name, supplier_id, suppliers(name))',
+          'quotation_id, origin_fixed_service_id, management_resources(name, supplier_id, suppliers(name, phone))',
         )
         .eq('company_id', companyId)
         .in('quotation_id', tanda);
@@ -276,7 +277,7 @@ export class OperativoRepository {
           management_resources: {
             name: string | null;
             supplier_id: number | null;
-            suppliers: { name: string | null } | null;
+            suppliers: { name: string | null; phone: string | null } | null;
           } | null;
         }[]
       ).map((r) => ({
@@ -288,6 +289,7 @@ export class OperativoRepository {
         recurso: r.management_resources?.name ?? null,
         supplier_id: r.management_resources?.supplier_id ?? null,
         proveedor: r.management_resources?.suppliers?.name ?? null,
+        telefono: r.management_resources?.suppliers?.phone ?? null,
       }));
     });
   }
