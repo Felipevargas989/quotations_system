@@ -13,6 +13,7 @@ import { PeopleService } from '../people.service';
 const armar = (hayPagos: boolean) => {
   const repo = {
     esCotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
+    estadoDeLaCotizacion: jest.fn().mockResolvedValue('aceptada'),
     hayPagosEn: jest.fn().mockResolvedValue(hayPagos),
     upsertSheet: jest.fn().mockResolvedValue({}),
     desrepartirPozoDelDia: jest.fn().mockResolvedValue(undefined),

@@ -1625,3 +1625,37 @@ mano y listo"*.
   migración 218 con `tareas_am`/`tareas_pm` y se retiró el mismo día por
   decisión de Felipe). La asistencia ya tiene su lugar: en Liquidación, a
   quien no vino se le saca (§8).
+
+## 17. LO YA TRABAJADO, EL EVENTO REALIZADO Y QUITAR UN PUESTO (30-11-2026)
+
+Tres reglas que Felipe pidió el 30-11-2026, mirando la ficha de
+Margarita Rosales (mostraba unos $400.000 «se le debe», con $62.000 de
+días que aún no trabajaba y $30.000 de la #199 de 2025).
+
+1. **«Se le debe» es solo lo ya trabajado.** *«Lo que diga se le debe
+   siempre mire de días pasados a la fecha, no días futuros… así yo ya
+   sé que lo que se le debe ya vino a trabajar, porque finalmente es
+   gente freelance.»* Cuenta hasta hoy, **con hoy incluido** (ese día ya
+   está trabajando; Felipe aprobó la propuesta). Los días que vienen
+   siguen en el gráfico del año. Solo pantalla (`PagosDePersona`).
+2. **En un evento realizado no se carga gente.** Gestión ya se cerraba
+   (`congelado` en `GrillaPersonal`), pero la Planificación no: el
+   09-11-2026 se cargó a dos personas en la #199 de 2025 (realizada desde
+   el 21-10-2025), probablemente entrando por «Poner nombres», que abre
+   el mes del evento. Ahora la sábana achura las casillas del evento
+   realizado y no las abre, cambia su «+ cargo» por «Realizado», no lo
+   cuenta en «Faltan» y el seguro de Staff no lo ofrece. El candado de
+   verdad vive en el motor: `addStaff` (la única puerta que crea filas,
+   silla vacía o alta) rechaza un evento realizado. Sacar, cambiar y la
+   liquidación siguen por sus propias puertas.
+3. **Quitar un puesto desde la Planificación.** El «0/1» es una silla
+   vacía de Gestión. Al abrir la casilla de un día, la caja ámbar «Falta
+   N por conseguir» trae «Quitar un puesto», que borra una silla vacía
+   (sin `liberar`), igual que el «−» de Gestión. Con varios días
+   elegidos no se ofrece.
+
+Pendiente, con maqueta antes de programar: **el anticipo** como una
+nómina individual desde la ficha de la persona (Felipe, 30-11-2026: el
+mismo flujo de la nómina —datos de la cuenta, montos y horas editables,
+generar, pagar— solo con los días elegidos y solo la jornada; la propina
+sigue su reparto).

@@ -28,6 +28,7 @@ const armar = (sobre: Partial<Record<string, unknown>> = {}) => {
   const repo = {
     esRecursoDeLaEmpresa: jest.fn().mockResolvedValue(true),
     esCotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
+    estadoDeLaCotizacion: jest.fn().mockResolvedValue('aceptada'),
     findOne: jest.fn().mockResolvedValue(PERSONA),
     findDormida: jest.fn().mockResolvedValue(null),
     findSillaVacia: jest.fn().mockResolvedValue(null),
