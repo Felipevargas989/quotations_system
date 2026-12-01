@@ -100,3 +100,6 @@ sabe de tu empresa». Si un dato cambia, se cambia allá, no aquí.
   fuera la oferta. Ante la duda, menor. Las órdenes de compra de la
   experiencia bastan como respaldo aunque digan «Aceptada», y los
   certificados que las bases no piden no se comentan.
+- «Validar todo» muestra solo lo que está mal: rojo si deja fuera, amarillo
+  si hay que corregirlo. Los consejos para sacar más puntaje no van ahí:
+  eso se ve en «Bases y criterios».

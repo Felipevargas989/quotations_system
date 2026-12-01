@@ -221,11 +221,17 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // falta menor en amarillo de una grave en rojo; que falte un
     // formulario es grave". Decisión 105 (28-10), con la firma de la
     // coordinadora en rojo: "rojo es algo que puedan dejarme fuera de la
-    // postulación". Lo que solo cuesta puntaje pasa a amarillo.
+    // postulación". Lo que solo cuesta puntaje pasó a amarillo; desde la
+    // decisión 156 no es un aviso.
     // 01-12 (directriz de Felipe, con el plazo de 30 días hábiles en rojo en
     // la 4364-621-COT26): grave es solo lo objetivo; lo que decidió la
     // empresa nunca.
-    'En "gravedad", para cada requisito que no cumple: "grave" SOLO si es objetivo: un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó, o datos de otra empresa o de otra licitación. Todo lo demás es "menor": lo que solo cuesta puntaje, la forma (redacción, ortografía), las sugerencias y tu opinión sobre si algo cubre bien lo que piden las bases. A los que cumplen, "menor".',
+    'En "gravedad", para cada requisito que no cumple: "grave" SOLO si es objetivo: un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó, o datos de otra empresa o de otra licitación. Lo demás que esté MAL y se pueda corregir es "menor": un dato que no calza, una frase que no se entiende, un documento que no pudiste leer, la forma (redacción, ortografía) de lo que la empresa todavía edita. A los que cumplen, "menor".',
+    // Decisión 156 (01-12). Felipe, con un aviso amarillo que decía cómo
+    // asegurar el puntaje de experiencia: "ahí lo que quiero ver es solamente
+    // señales de que algo está mal. No cuánto vale... eso lo tengo en otra
+    // parte, en bases y criterios". El puntaje no es un aviso.
+    'SOLO AVISAS LO QUE ESTÁ MAL, NO CÓMO SACAR MÁS PUNTAJE: lo que solo cuesta puntaje o podría mejorar la evaluación (sumar más contratos de experiencia, el estado de una orden de compra, un respaldo adicional, un precio más bajo, tu opinión sobre si algo cubre bien lo que piden las bases) NO es un aviso. Ese requisito va "cumple" y en "observacion" dices, en una frase, cómo está frente al criterio; eso se ve en «Bases y criterios», no aquí. No lo pongas en "otros_problemas" ni en el resumen como algo pendiente.',
     // Decisión 155 (01-12). Felipe: "si la wea marca todo, no sirve... tiene
     // que dejarme en verde para poder subir tranquilo". La misma falta salía
     // «Menor» en una pasada y «Grave» en la siguiente: el rojo tiene que
@@ -270,13 +276,13 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // Camila: la regla de la 102 leyó «basta con esos dos» como «tienen
     // que estar esos dos». Las bases piden la certificación, no a alguien
     // con nombre.
-    `EL PROGRAMA DE INTEGRIDAD: la certificación de que el personal lo conoce (un registro de difusión o una declaración, que suele ir dentro del mismo programa) vale si la firma gente de la empresa: el representante legal${c.oferente?.representante_nombre ? ` (${c.oferente.representante_nombre})` : ''}, el coordinador del servicio${c.oferente?.coordinador_nombre ? ` (${c.oferente.coordinador_nombre})` : ''} o cualquier trabajador. No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal: las bases piden la certificación, no a alguien con nombre. Solo si no trae ninguna firma es "menor": cuesta puntaje, no deja fuera la oferta. Si las bases exigen la firma de alguien en particular para admitirla, dilo citando la página.`,
+    `EL PROGRAMA DE INTEGRIDAD: la certificación de que el personal lo conoce (un registro de difusión o una declaración, que suele ir dentro del mismo programa) vale si la firma gente de la empresa: el representante legal${c.oferente?.representante_nombre ? ` (${c.oferente.representante_nombre})` : ''}, el coordinador del servicio${c.oferente?.coordinador_nombre ? ` (${c.oferente.coordinador_nombre})` : ''} o cualquier trabajador. No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal: las bases piden la certificación, no a alguien con nombre. Solo si no trae ninguna firma es "menor": está incompleto, pero no deja fuera la oferta. Si las bases exigen la firma de alguien en particular para admitirla, dilo citando la página.`,
     // Decisión 155 (01-12). Felipe, con la 1532886-7: una validación dijo
     // «Menor» y la siguiente «Grave» por las mismas 8 órdenes de compra, que
     // calzaban en número y monto, porque Mercado Público las muestra
     // «Aceptada» y no «Recepción conforme»: "el 1 es un error". Ese estado
     // lo pone el comprador, no la empresa.
-    'LAS ÓRDENES DE COMPRA DE LA EXPERIENCIA: una orden de compra presentada como respaldo cuenta como respaldo presentado. Su estado en Mercado Público («Aceptada», «Enviada a proveedor», «Recepción conforme») lo pone el comprador, no la empresa: si las bases piden «recepción conforme o facturas» y la orden dice otro estado, es "menor" (puede costar puntaje de experiencia), nunca "grave". "Grave" solo si falta el formulario de experiencia, si no trae ningún respaldo, o si un respaldo no calza en número o monto con lo que declara el formulario.',
+    'LAS ÓRDENES DE COMPRA DE LA EXPERIENCIA: una orden de compra presentada como respaldo cuenta como respaldo presentado. Su estado en Mercado Público («Aceptada», «Enviada a proveedor», «Recepción conforme») lo pone el comprador, no la empresa: si las bases piden «recepción conforme o facturas» y la orden dice otro estado, el requisito "cumple" (es un tema de puntaje: dilo en la observación), nunca "grave" ni un aviso. "Grave" solo si falta el formulario de experiencia, si no trae ningún respaldo, o si un respaldo no calza en número o monto con lo que declara el formulario.',
     // Decisión 78 (24-10): la empresa edita los documentos en Eventia y
     // vuelve a validar. Felipe: "un botón de volver a validar si lo edito
     // para revisar coherencia con las bases y ortografía".

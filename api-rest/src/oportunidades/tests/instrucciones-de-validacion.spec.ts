@@ -266,7 +266,7 @@ describe('lo que lee la IA para validar', () => {
       'una orden de compra presentada como respaldo cuenta como respaldo presentado',
     );
     expect(t).toContain(
-      'es "menor" (puede costar puntaje de experiencia), nunca "grave"',
+      'el requisito "cumple" (es un tema de puntaje: dilo en la observación), nunca "grave" ni un aviso',
     );
     // El rojo se explica siempre igual; ante la duda, menor.
     expect(t).toContain(
@@ -279,7 +279,7 @@ describe('lo que lee la IA para validar', () => {
     );
   });
 
-  it('decisión 105: rojo solo lo que puede dejar fuera la oferta; lo que cuesta puntaje, amarillo', () => {
+  it('decisiones 105 y 156: rojo solo lo que puede dejar fuera; amarillo lo que está mal; el puntaje no es un aviso', () => {
     const t = instruccionesDeValidacion({
       codigo: '5040-14-LE26',
       nombre: 'Día de Campo del Dirigente Social 2026',
@@ -293,7 +293,16 @@ describe('lo que lee la IA para validar', () => {
     });
     // Felipe: "rojo es algo que puedan dejarme fuera de la postulación".
     // Desde el 01-12 (directriz de Felipe): grave solo lo objetivo.
-    expect(t).toContain('Todo lo demás es "menor": lo que solo cuesta puntaje');
+    expect(t).toContain('Lo demás que esté MAL y se pueda corregir es "menor"');
+    // Decisión 156. Felipe: "lo que quiero ver es solamente señales de que
+    // algo está mal. No cuánto vale... eso lo tengo en bases y criterios".
+    expect(t).toContain(
+      'SOLO AVISAS LO QUE ESTÁ MAL, NO CÓMO SACAR MÁS PUNTAJE',
+    );
+    expect(t).toContain(
+      'Ese requisito va "cumple" y en "observacion" dices, en una frase, cómo está frente al criterio',
+    );
+    expect(t).not.toContain('lo que solo cuesta puntaje, la forma');
     expect(t).toContain(
       'Lo que falla es "grave" solo con la regla objetiva de arriba; lo demás, "menor".',
     );
