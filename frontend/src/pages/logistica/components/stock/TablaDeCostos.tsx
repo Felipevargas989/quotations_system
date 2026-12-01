@@ -143,7 +143,7 @@ export default function TablaDeCostos({
           <input
             value={buscar}
             onChange={(e) => setBuscar(e.target.value)}
-            placeholder="Buscar insumo o nombre en factura"
+            placeholder="Buscar insumo o nombre"
             className="pl-7 pr-2 py-1.5 text-sm border border-gray-300 rounded-lg w-64"
           />
         </span>

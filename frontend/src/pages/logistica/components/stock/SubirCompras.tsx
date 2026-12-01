@@ -737,7 +737,7 @@ function TarjetaDeCompra({
                             </span>
                           ) : eqGuardado ? (
                             <span className="text-violet-700">
-                              Recordado: «{eqGuardado.nombre}» es {insumo?.name}
+                              Recordado: “{l.texto}” es {insumo?.name}
                             </span>
                           ) : (
                             " "
