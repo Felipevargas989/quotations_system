@@ -8,8 +8,8 @@ import {
 // formularios firmados venían del mismo Word del comprador y sin número en
 // el nombre: se tomaban por un Word lleno entero y quedaba solo el más
 // nuevo (el de Identificación); el Técnico y la Oferta Económica quedaban
-// fuera. Además entraba la propuesta técnica propia, que esa compra ágil no
-// pedía (decisión 118).
+// fuera. La propuesta técnica propia va también: Felipe, «nunca se descarta
+// ninguna de las dos».
 
 const archivo = (
   id: number,
@@ -98,27 +98,9 @@ describe('el ZIP lleva todos los firmados (4364-621-COT26)', () => {
     );
   });
 
-  it('en una compra ágil que no la pide, la propuesta técnica propia no va', () => {
-    expect(nombres(datos())).not.toContain(
-      'Propuesta técnica 4364-621-COT26 - firmado.pdf',
-    );
-  });
-
-  it('si las bases piden una propuesta técnica sin formulario, sí va', () => {
-    expect(
-      nombres(
-        datos({
-          requisitos: [
-            { que: 'Propuesta técnica con el detalle del servicio' },
-          ],
-        }),
-      ),
-    ).toContain('Propuesta técnica 4364-621-COT26 - firmado.pdf');
-  });
-
-  it('en una licitación la propuesta sigue yendo como antes', () => {
-    expect(nombres(datos({ compraAgil: false }))).toContain(
-      'Propuesta técnica 4364-621-COT26 - firmado.pdf',
-    );
+  it('la propuesta técnica propia va junto al formulario técnico: nunca se descarta ninguna de las dos', () => {
+    const n = nombres(datos());
+    expect(n).toContain('Propuesta técnica 4364-621-COT26 - firmado.pdf');
+    expect(n).toContain('Formulario Técnico (Detalle técnico) - firmado.pdf');
   });
 });

@@ -385,15 +385,10 @@ export function armarElSet(d: DatosDelSet): ElSet {
     documentos: d.documentos ?? [],
     formularios: d.formularios,
   });
-  // En una compra ágil va solo lo que piden las bases (decisión 118): la
-  // propuesta técnica propia, solo si la piden (01-12, 4364-621-COT26).
-  const pidenLaPropuesta =
-    d.requisitos.some((r) => PROPUESTA.test(normalizar(r.que))) &&
-    !formularios.some(
-      (f) => (f.archivo ?? 'sí').trim() && PROPUESTA.test(normalizar(f.nombre)),
-    );
+  // La propuesta técnica propia va siempre que exista, también junto al
+  // formulario técnico del comprador: nunca se descarta ninguna de las dos
+  // (01-12, Felipe, tras la 4364-621-COT26).
   for (const [clave, grupo] of grupos) {
-    if (clave === 'propuesta' && d.compraAgil && !pidenLaPropuesta) continue;
     const ultimo = masNuevo(grupo) as ArchivoDelSet;
     const delMotor = clave === 'cotizacion' || clave.startsWith('declaracion-');
     const vigentes =

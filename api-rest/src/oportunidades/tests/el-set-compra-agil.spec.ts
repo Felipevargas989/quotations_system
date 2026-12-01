@@ -106,14 +106,14 @@ describe('el set de una compra ágil', () => {
         ...extra,
       });
     const set = armarElSet(compra());
-    // La propuesta técnica propia no va: estas bases no la piden (01-12,
-    // directriz de Felipe).
     expect(set.piezas.map((p) => [p.nombre, p.carpetas])).toEqual([
+      ['Propuesta técnica 2705-1740-COT26 - firmado.pdf', ['tecnica']],
       ['Cotización detallada 2705-1740-COT26.pdf', ['economica']],
     ]);
     expect(set.faltan.join(' ')).not.toContain('Para contratar');
     // Y en el ZIP, una sola carpeta: «Compra ágil».
     expect(rutasEnElZip(enUnaSolaCarpeta(set).piezas)).toEqual([
+      ['Compra ágil/Propuesta técnica 2705-1740-COT26 - firmado.pdf'],
       ['Compra ágil/Cotización detallada 2705-1740-COT26.pdf'],
     ]);
     // Si piden la patente, va ella y, justo detrás, sus respaldos; los
