@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { AlohaModule } from 'src/aloha/aloha.module';
 import { AuthModule } from 'src/auth/auth.module';
 import { ClientsModule } from 'src/clients/clients.module';
 import { CompaniesModule } from 'src/companies/companies.module';
@@ -36,6 +37,8 @@ import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
 
 @Module({
   imports: [
+    // Liberar las cabañas de Aloha al anular o cambiar la fecha (doc 26).
+    AlohaModule,
     // La sesión opcional de GET /quotations/:id (comentario interno, 17-10).
     AuthModule,
     RefundsModule,

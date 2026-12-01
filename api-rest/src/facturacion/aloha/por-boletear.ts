@@ -172,4 +172,8 @@ export const filasPorBoletear = (
         revisar,
       };
     })
-    .filter((f) => f.por_boletear > 0 || f.revisar || f.en_camino);
+    // Lo pagado de $1 o menos no se boletea (Felipe, 01-12-2026: «no se
+    // boletea 1 peso»): son las cabañas de un grupo cobradas en el evento.
+    .filter(
+      (f) => (f.por_boletear > 0 && f.pagado > 1) || f.revisar || f.en_camino,
+    );

@@ -40,6 +40,16 @@ export class CierresDeCabanasController {
   }
 
   @Permiso('postventa')
+  @Get(':quotationId/resumen')
+  @Roles(...OPERATIONS_AND_UP)
+  resumen(
+    @Param('quotationId', ParseUUIDPipe) quotationId: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.cierres.resumen(user, quotationId);
+  }
+
+  @Permiso('postventa')
   @Get(':quotationId')
   @Roles(...OPERATIONS_AND_UP)
   ver(
