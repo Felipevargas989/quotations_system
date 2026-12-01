@@ -49,22 +49,34 @@ export const EJECUCION_DE_CODIGO = {
  *  mismo: los archivos siguen en el contenedor) y deja los últimos. No se
  *  borran los documentos ni las instrucciones. */
 export const BETA_DE_LIMPIEZA = 'context-management-2025-06-27';
-export const limpiezaDeMemoria = (disparo: number, quedan: number) => ({
+export const limpiezaDeMemoria = (
+  disparo: number,
+  quedan: number,
+  minimo: number,
+) => ({
   edits: [
     {
       type: 'clear_tool_uses_20250919' as const,
       trigger: { type: 'input_tokens' as const, value: disparo },
       keep: { type: 'tool_uses' as const, value: quedan },
-      clear_at_least: { type: 'input_tokens' as const, value: 50_000 },
+      clear_at_least: { type: 'input_tokens' as const, value: minimo },
       clear_tool_inputs: true,
     },
   ],
 });
-/** Lo normal: limpiar al pasar 400.000 tokens (de 1.000.000) y dejar las
- *  últimas 6 ejecuciones. */
-export const LIMPIEZA_DE_MEMORIA = limpiezaDeMemoria(400_000, 6);
-/** Si igual se pasó, el segundo intento parte de cero y limpia antes. */
-export const LIMPIEZA_ESTRICTA = limpiezaDeMemoria(150_000, 3);
+/** POCAS LIMPIEZAS Y GRANDES (01-12-2026). Cada limpieza bota la caché: lo
+ *  que queda se vuelve a escribir a precio de escritura (25 veces lo que
+ *  cuesta leerlo). Con 400.000 y un mínimo de 50.000 limpiaba cada pocas
+ *  vueltas: en los anexos de la 21157 (30-11 y 01-12) entre el 25 % y el
+ *  37 % de lo leído se pagó como escritura, contra el 3 % de antes de tener
+ *  limpieza, y cada corrida costó de US$4,7 a US$8,3. Limpiar no ahorra:
+ *  solo sirve para no pasar el tope de 1.000.000. Por eso espera a 600.000
+ *  y limpia solo si puede botar 250.000 de una vez; deja las últimas 6
+ *  ejecuciones. */
+export const LIMPIEZA_DE_MEMORIA = limpiezaDeMemoria(600_000, 6, 250_000);
+/** Si igual se pasó, el segundo intento parte de cero y limpia antes: es el
+ *  último recurso, aquí importa terminar y no lo que cueste. */
+export const LIMPIEZA_ESTRICTA = limpiezaDeMemoria(150_000, 3, 50_000);
 
 /** La API rechazó el pedido por largo (el tope de 1.000.000 tokens). */
 export const esPedidoMuyLargo = (error: unknown): boolean =>
@@ -118,6 +130,8 @@ export type ResultadoDelTaller = {
   uso: UsoDeTokens;
   /** Por qué terminó: end_turn, max_tokens, refusal… */
   motivo: string | null;
+  /** Cuántas veces la API limpió la memoria (cada una reescribe la caché). */
+  limpiezas: number;
 };
 
 /** Los `file_id` de lo que la IA dejó en $OUTPUT_DIR, en orden. */
@@ -242,6 +256,7 @@ async function trabajar(
     cacheLeida: 0,
   };
   let contenedor: string | undefined;
+  let limpiezas = 0;
   let respuesta: Anthropic.Beta.BetaMessage | null = null;
   for (let vuelta = 0; vuelta <= MAX_REANUDACIONES; vuelta++) {
     respuesta = await cliente.beta.messages
@@ -264,6 +279,7 @@ async function trabajar(
       })
       .finalMessage();
     sumar(uso, respuesta.usage);
+    limpiezas += respuesta.context_management?.applied_edits?.length ?? 0;
     contenedor = respuesta.container?.id ?? contenedor;
     const nuevos = archivosEntregados(respuesta.content);
     entregados.push(...nuevos);
@@ -291,5 +307,6 @@ async function trabajar(
     texto: respuesta ? textoDe(respuesta.content) : '',
     uso,
     motivo: respuesta?.stop_reason ?? null,
+    limpiezas,
   };
 }

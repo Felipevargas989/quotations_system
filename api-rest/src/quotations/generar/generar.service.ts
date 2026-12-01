@@ -4,6 +4,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import type { User } from 'src/users/entities/user.entity';
+import { UsoDeIaService } from 'src/uso-de-ia/uso-de-ia.service';
 import type { UpdateQuotationDto } from '../dto/update-quotation.dto';
 import { QuotationsService } from '../quotations.service';
 import { computeMoney } from '../utils/money';
@@ -123,6 +125,8 @@ export class GenerarCotizacionService {
     private readonly quotationsService: QuotationsService,
     private readonly bitacora: QuotationFollowupsService,
     private readonly logger: PinoLogger,
+    // Lo gastado queda anotado (migración 228).
+    @Optional() private readonly usoDeIa?: UsoDeIaService,
   ) {
     this.logger.setContext(GenerarCotizacionService.name);
   }
@@ -233,6 +237,16 @@ export class GenerarCotizacionService {
         },
       );
     }
+    // Sirva o no lo que armó: lo gastado, gastado está.
+    void this.usoDeIa?.anotar({
+      companyId,
+      funcion: 'crear_cotizacion',
+      modelo: this.modelo,
+      quotationId: id,
+      uso,
+      costo: costoEnDolares(this.modelo, uso),
+      inicio,
+    });
     if (!elegido) {
       throw new UnprocessableEntityException(
         `La IA no logró armar una cotización válida: ${errores.slice(0, 5).join(' · ') || 'sin respuesta'}`,

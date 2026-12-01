@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { esGestion } from 'src/quotation-followups/cambio-de-estado';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import type { User } from 'src/users/entities/user.entity';
+import { UsoDeIaService } from 'src/uso-de-ia/uso-de-ia.service';
 import { ChoquesDeFechaService } from '../choques/choques.service';
 import { fechaLegible } from '../generar/fechas';
 import { costoEnDolares, MODELO_POR_DEFECTO } from '../generar/generar.service';
@@ -165,6 +167,8 @@ export class SeguimientoConIAService {
     private readonly logger: PinoLogger,
     // Con tope de calendario no se insiste (mapa 02 §5.6, 18-10-2026).
     private readonly choques: ChoquesDeFechaService,
+    // Lo gastado queda anotado (migración 228).
+    @Optional() private readonly usoDeIa?: UsoDeIaService,
   ) {
     this.logger.setContext(SeguimientoConIAService.name);
   }
@@ -457,6 +461,15 @@ export class SeguimientoConIAService {
       uso,
     );
     const costo = costoEnDolares(this.modelo, uso);
+    void this.usoDeIa?.anotar({
+      companyId,
+      funcion: 'seguimiento',
+      modelo: this.modelo,
+      quotationId: id,
+      uso,
+      costo,
+      inicio,
+    });
     if (respuesta.accion === 'saltar') {
       return saltada(
         respuesta.motivo.trim() ||

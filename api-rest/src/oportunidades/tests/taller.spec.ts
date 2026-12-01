@@ -285,18 +285,40 @@ describe('el taller de Word de la IA', () => {
         new Headers(),
       );
 
-    it('limpia los resultados de código viejos al pasar 400.000 tokens y deja los últimos 6', () => {
+    it('limpia pocas veces y de a mucho: al pasar 600.000 tokens, solo si bota 250.000, y deja los últimos 6', () => {
       expect(LIMPIEZA_DE_MEMORIA).toEqual({
         edits: [
           {
             type: 'clear_tool_uses_20250919',
-            trigger: { type: 'input_tokens', value: 400_000 },
+            trigger: { type: 'input_tokens', value: 600_000 },
             keep: { type: 'tool_uses', value: 6 },
-            clear_at_least: { type: 'input_tokens', value: 50_000 },
+            clear_at_least: { type: 'input_tokens', value: 250_000 },
             clear_tool_inputs: true,
           },
         ],
       });
+    });
+
+    it('cuenta las limpiezas que hizo la API, para ver en el registro cuánto costó la caché', async () => {
+      const { cliente } = clienteDePrueba([
+        {
+          ...respuesta('pause_turn', []),
+          context_management: {
+            applied_edits: [
+              {
+                type: 'clear_tool_uses_20250919',
+                cleared_tool_uses: 9,
+                cleared_input_tokens: 260_000,
+              },
+            ],
+          },
+        },
+        respuesta('end_turn', [entrega('f-lleno', 'f-informe')]),
+      ]);
+
+      const r = await trabajarEnElTaller(cliente, PEDIDO);
+
+      expect(r.limpiezas).toBe(1);
     });
 
     it('si igual se pasa, parte de cero una vez, en un contenedor nuevo y con la limpieza estricta, y no deja nada en Anthropic', async () => {
