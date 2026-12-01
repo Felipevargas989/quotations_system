@@ -34,7 +34,7 @@
 > con la tanda 4"*) programada al final (§9.8). Con eso, las cuatro.
 
 > **El súper administrador y el Catálogo en dos (§10): en el laboratorio
-> desde el 01-12-2026** (Felipe: *"ok hazlo así"*). Migración 225. Falta la
+> desde el 01-12-2026** (Felipe: *"ok hazlo así"*). Migración 227. Falta la
 > prueba entrando como la otra administradora y el «a producción».
 
 ## 1. Lo que pidió Felipe
@@ -662,7 +662,7 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
 ### 10.2 La regla
 
 - **Un súper administrador por empresa**: `companies.dueno_user_id`
-  (migración 225), el `user_id` de la persona. Por dentro se llama «dueño»
+  (migración 227), el `user_id` de la persona. Por dentro se llama «dueño»
   porque «super-admin» ya es la Torre de Control (`SUPER_ADMIN_EMAILS`), que
   es otra cosa. En pantalla dice «Súper administrador».
 - **Un permiso puede ir `reservado`** (`auth/permisos.ts`). Si la empresa
@@ -710,7 +710,7 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
   app nueva decide «solo lectura» por la falta de `catalogo_productos` en el
   perfil; un motor anterior no lo manda, y hasta el súper administrador
   vería el Catálogo sin poder editar. En el laboratorio desde el 01-12-2026:
-  motor `e2361a8`, web `6b0f0962`, migración 225 con su relleno.
+  motor `e2361a8`, web `6b0f0962`, migración 227 con su relleno.
 
 ### 10.5 La pantalla
 

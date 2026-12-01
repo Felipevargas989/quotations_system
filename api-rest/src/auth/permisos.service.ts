@@ -138,7 +138,7 @@ export class PermisosService {
   }
 
   /** El súper administrador de la empresa (su `user_id`), o null. De la
-   *  memoria, una hora. Si no se puede leer (la migración 225 sin aplicar),
+   *  memoria, una hora. Si no se puede leer (la migración 227 sin aplicar),
    *  null: nadie pierde nada. */
   async duenoDe(companyId: number): Promise<string | null> {
     const ya = cacheDueno.get(String(companyId));
