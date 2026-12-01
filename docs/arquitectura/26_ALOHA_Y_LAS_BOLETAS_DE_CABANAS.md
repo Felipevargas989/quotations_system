@@ -111,3 +111,55 @@ Felipe aprobó la maqueta el 30-11 (*"sí, constrúyelo"*).
 - **Lo que no hace:** las reservas anteriores al webhook no aparecen (solo
   las que reciben un aviso desde ahora); el canal (Booking, Airbnb…) no
   viene en la reserva de la API, así que no se muestra.
+
+## 5. Boleta al pagar y cierre de cabañas (Felipe aprobó la maqueta el 30-11-2026: *"sí, al lab"*)
+
+Felipe, 30-11-2026: *"cuando reservan cabañas y se registre pago eso se
+factura (nuestro saldo, no la comisión de Booking; revisa si esto es legal
+o cómo se hace); luego, si acepto un evento con alojamiento, algún modal o
+algo en Eventia para bloquear cabañas"*.
+
+### 5.1 Decisiones que cambian o se agregan
+
+| # | Pregunta | Propuesta |
+|---|---|---|
+| A4' | ¿Cuándo aparece en «Cabañas»? | **Al registrarse el pago en Aloha**, aunque falte para la llegada (reemplaza a A4: ya no espera el check-in). Coincide con la ley: en los servicios, el IVA se devenga cuando se percibe el pago (DL 825, art. 9 letra b), así que la boleta corresponde al recibir la plata. Si paga más después, aparece solo la diferencia, como hoy. |
+| A7 | ¿Por cuánto va la boleta de una reserva de agencia? | **Por el precio que pagó el huésped por la cabaña, sin descontar la comisión.** La base del IVA es el valor de la operación y no admite descontar comisiones; la comisión de Booking/Airbnb/Expedia es un gasto aparte, respaldado con la factura de la agencia (servicio del extranjero, con su propio IVA). **Por confirmar con el contador**: (a) Expedia o Booking en modalidad «cobra la agencia», donde la agencia le paga al hotel el neto; (b) turistas extranjeros que pagan en dólares (exentos, art. 12 letra E N.º 17). |
+| A8 | ¿Qué ve recepción en una reserva de agencia? | ~~El canal y la comisión aparte~~: **no se puede**. Medido el 30-11 con la llave: `GET /bookings/:id` no trae el canal ni las notas (donde Aloha anota la comisión). Queda para cuando Aloha los agregue a la API. |
+
+### 5.2 Cerrar cabañas en Aloha al aceptar un evento con alojamiento
+
+- **Cuándo:** al pasar una cotización a «Aceptada» (Seguimiento, mapa 04)
+  si tiene servicios de alojamiento.
+- **El modal «Cerrar cabañas en Aloha»:** propone las noches (los días con
+  alojamiento) y cuántas cabañas de 2, de 4 y de 6, sugeridas por las
+  personas alojadas y **editables** (lo configurable que pidió Felipe).
+  Muestra lo libre en Aloha esas noches. Botones «Cerrar cabañas» y «Ahora
+  no»; se puede volver a abrir desde la cotización.
+- **Cómo cierra:** la API de Aloha **no tiene permiso para bloqueos**
+  (sell stops); solo crea y cancela reservas (`bookings:write`,
+  `bookings:cancel`, 100 al día). Mientras Aloha no responda el pedido del
+  permiso, se cierra con **una reserva por cabaña** a nombre del cliente,
+  notas «Eventia C-xxx», sin correo de huésped (no dispara mensajes) y
+  fuera de «Cabañas por boletear» (el alojamiento se cobra en la
+  cotización). Si Aloha da el permiso de bloqueos, se cambia por bloqueos
+  sin tocar el modal.
+- **Si la cotización se anula o cambian las fechas:** Eventia cancela esas
+  reservas en Aloha (aviso antes, como en el reembolso al anular).
+- **Lo que guarda Eventia:** una tabla con cada cierre (cotización, tipo,
+  noches, id en Aloha, estado), para no cerrar dos veces y poder deshacer.
+  Migración nueva, número por reservar.
+
+### 5.3 Paso 3 (30-11-2026): la boleta aparece al pagar — construido
+
+- Migración **223** (`pago_visto_en` en `reservas_de_aloha`): cuándo vio
+  Eventia que subió lo pagado (`pagoVistoEn` en `reservas.repository.ts`,
+  que lee la fila de antes al guardar). Las ya guardadas con algo pagado
+  parten con su `leida_en`.
+- «Cabañas» trae las reservas en cualquier estado que salen desde hace 60
+  días en adelante (`ReservasDeAlohaRepository.candidatas`), con algo
+  pagado sin boletear; sale `YA_LLEGO` y el freno «se boletea al llegar».
+  Ámbar al día siguiente del pago (`diaDelPago`, en hora de Chile). La
+  pantalla dice «Llega en N días» bajo las noches.
+- Las reservas que cree Eventia para cerrar cabañas (§5.2) no tienen pago,
+  así que nunca aparecen aquí.

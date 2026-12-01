@@ -20,10 +20,12 @@ export interface ReservaDeAloha {
   pagado: number;
   saldo: number;
   leida_en: string;
+  /** Cuándo vio Eventia que subió lo pagado (migración 223). */
+  pago_visto_en: string | null;
 }
 
 const COLUMNAS =
-  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en';
+  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en';
 
 /** «168000.00» → 168000. Los montos de Aloha vienen como texto con
  *  decimales; en Chile se boletea en pesos enteros. */
@@ -54,6 +56,17 @@ export const filaDeLaReserva = (r: ReservaDeAlohaApi) => {
   };
 };
 
+/** Cuándo se vio el pago: ahora si lo pagado subió (o es la primera vez
+ *  con algo pagado); si no, lo que ya estaba. Pura. */
+export const pagoVistoEn = (
+  antes: Pick<ReservaDeAloha, 'pagado' | 'pago_visto_en'> | null,
+  pagado: number,
+  ahora: string,
+): string | null => {
+  if (pagado > (antes?.pagado ?? 0)) return ahora;
+  return antes?.pago_visto_en ?? null;
+};
+
 /** Lo que Eventia guarda de las reservas de Aloha. Siempre por empresa. */
 @Injectable()
 export class ReservasDeAlohaRepository {
@@ -65,14 +78,18 @@ export class ReservasDeAlohaRepository {
   }
 
   async guardar(companyId: number, r: ReservaDeAlohaApi): Promise<void> {
+    const fila = filaDeLaReserva(r);
+    const antes = await this.una(companyId, r.id);
+    const ahora = new Date().toISOString();
     const { error } = await this.supabase.client
       .from('reservas_de_aloha')
       .upsert(
         [
           {
             company_id: companyId,
-            ...filaDeLaReserva(r),
-            leida_en: new Date().toISOString(),
+            ...fila,
+            leida_en: ahora,
+            pago_visto_en: pagoVistoEn(antes, fila.pagado, ahora),
           },
         ],
         { onConflict: 'company_id,reserva_id' },
@@ -81,19 +98,18 @@ export class ReservasDeAlohaRepository {
     this.logger.info(`reserva de Aloha ${r.code ?? r.id} al día`);
   }
 
-  /** Las reservas que ya llegaron y salen desde `desde` (o siguen
-   *  adentro): las candidatas a «Por boletear». Con lo pagado en $0
-   *  también, para ver en rojo un pago revertido después de boletear. */
-  async yaLlegaron(
+  /** Las reservas que salen desde `desde` (o más adelante), en cualquier
+   *  estado: las candidatas a «Por boletear» (doc 26 §5, A4'). Con lo
+   *  pagado en $0 también, para ver en rojo un pago revertido después de
+   *  boletear. */
+  async candidatas(
     companyId: number,
-    estados: string[],
     desde: string,
   ): Promise<ReservaDeAloha[]> {
     const { data, error } = await this.supabase.client
       .from('reservas_de_aloha')
       .select(COLUMNAS)
       .eq('company_id', companyId)
-      .in('estado', estados)
       .gte('salida', desde)
       .order('llegada', { ascending: true })
       .limit(500);

@@ -13,18 +13,34 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 
-// «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4; Felipe, 30-11-2026).
-// Cada reserva que hizo check-in en Aloha con algo pagado sin boletear, por
-// cualquier canal. El monto es lo pagado en Aloha menos lo boleteado: no se
+// «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4 y §5; Felipe, 30-11-2026).
+// Cada reserva con algo pagado en Aloha sin boletear, apenas se registra el
+// pago (aunque falte para la llegada), por cualquier canal. El monto es lo pagado en Aloha menos lo boleteado: no se
 // escribe. Recepción elige el medio de pago y el correo y manda la
 // solicitud (doc 19 §9.45); los demás cargos emiten directo. Al día
-// siguiente de la llegada, sin boletear, la fila va en ámbar; un pago
+// siguiente del pago, sin boletear, la fila va en ámbar; un pago
 // revertido después de boletear, en rojo, para revisarlo con nota de
 // crédito.
 
 /** «18-12» desde «2026-12-18»: la fecha de Aloha ya es del día, sin hora. */
 const diaMes = (f: string | null) =>
   f ? `${f.slice(8, 10)}-${f.slice(5, 7)}` : "";
+
+/** «Llega en 18 días», «Llega mañana», «Llega hoy» o nada si ya llegó. */
+const cuandoLlega = (llegada: string | null) => {
+  if (!llegada) return null;
+  const hoy = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Santiago",
+  });
+  const dias = Math.round(
+    (Date.parse(`${llegada}T00:00:00Z`) - Date.parse(`${hoy}T00:00:00Z`)) /
+      86_400_000,
+  );
+  if (dias < 0) return null;
+  if (dias === 0) return "Llega hoy";
+  if (dias === 1) return "Llega mañana";
+  return `Llega en ${dias} días`;
+};
 
 const cabanaDe = (r: ReservaPorBoletear) =>
   r.numero ? `Cabaña ${r.numero}` : (r.cabana ?? "Cabaña");
@@ -99,6 +115,7 @@ function Fila({
           {r.noches != null && (
             <div className="text-xs text-gray-500">
               {r.noches} {r.noches === 1 ? "noche" : "noches"}
+              {cuandoLlega(r.llegada) ? ` · ${cuandoLlega(r.llegada)}` : ""}
             </div>
           )}
         </td>
@@ -228,8 +245,8 @@ export default function CabanasPorBoletear({
       )}
       {reservas.length === 0 ? (
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-center text-sm text-gray-500">
-          No hay cabañas por boletear. Aparecen solas cuando una reserva hace
-          check-in en Aloha con algo pagado.
+          No hay cabañas por boletear. Aparecen solas apenas se registra un pago
+          de una reserva en Aloha.
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">

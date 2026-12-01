@@ -17,7 +17,6 @@ import { SolicitudesService } from '../solicitudes/solicitudes.service';
 import type { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
-  YA_LLEGO,
   cabanaCorta,
   filasPorBoletear,
   lineaDeLaReserva,
@@ -29,8 +28,8 @@ const DIAS_HACIA_ATRAS = 60;
 const DIA = 24 * 60 * 60 * 1000;
 
 /**
- * «POR BOLETEAR» DESDE ALOHA (doc 26 §4). Lo pagado en Aloha menos lo
- * boleteado, de las reservas que ya llegaron. Recepción manda la solicitud
+ * «POR BOLETEAR» DESDE ALOHA (doc 26 §4 y §5). Lo pagado en Aloha menos
+ * lo boleteado, apenas se registra el pago. Recepción manda la solicitud
  * (doc 19 §9.45); los demás cargos emiten directo. El monto nunca lo
  * escribe nadie: sale de Aloha, leído de nuevo justo antes de boletear.
  */
@@ -51,7 +50,7 @@ export class BoletasDeAlohaService {
   async porBoletear(companyId: number) {
     const hoy = hoyEnChile();
     const desde = hoyEnChile(new Date(Date.now() - DIAS_HACIA_ATRAS * DIA));
-    const reservas = await this.reservas.yaLlegaron(companyId, YA_LLEGO, desde);
+    const reservas = await this.reservas.candidatas(companyId, desde);
     const boleteado = await this.boleteado.deLasReservas(
       companyId,
       reservas.map((r) => r.reserva_id),
@@ -74,10 +73,6 @@ export class BoletasDeAlohaService {
       );
     const reserva = await this.reservas.una(companyId, reservaId);
     if (!reserva) throw new NotFoundException('Esa reserva de Aloha no está');
-    if (!YA_LLEGO.includes(reserva.estado ?? ''))
-      throw new BadRequestException(
-        'La reserva todavía no hace check-in en Aloha: se boletea al llegar',
-      );
     const b = (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
       reservaId,
     ) ?? { monto: 0, enCamino: false };
