@@ -103,7 +103,7 @@ export interface Oportunidad {
 
 export interface CambioDeProceso {
   id: number;
-  /** fecha_cierre | reapertura */
+  /** fecha_cierre | reapertura | estado | resultado */
   tipo: string;
   antes: Record<string, unknown> | null;
   despues: Record<string, unknown> | null;

@@ -111,18 +111,25 @@ describe('Las compras ágiles cerradas de la empresa', () => {
       .mockResolvedValueOnce({
         proveedores_cotizando: [{ rut: '77.701.305-K', monto: 7_000_000 }],
         id_orden_compra: '1346350-99-AG26',
-        estado: { codigo: 'oc_emitida' },
+        estado: { codigo: 'oc_emitida', glosa: 'OC emitida' },
+        fechas: { fecha_cierre: '2026-10-23 13:00' },
       })
       .mockResolvedValueOnce({
         proveedores_cotizando: [],
         id_orden_compra: null,
       });
     expect(await servicio.revisar(1, Date.now() + 60_000)).toBe(1);
-    expect(repo.guardarCotizantes).toHaveBeenNthCalledWith(1, PROCESO.codigo, {
-      proveedores_cotizando: [{ rut: '77.701.305-K', monto: 7_000_000 }],
-      id_orden_compra: '1346350-99-AG26',
-      estado: { codigo: 'oc_emitida' },
-    });
+    expect(repo.guardarCotizantes).toHaveBeenNthCalledWith(
+      1,
+      PROCESO.codigo,
+      {
+        proveedores_cotizando: [{ rut: '77.701.305-K', monto: 7_000_000 }],
+        id_orden_compra: '1346350-99-AG26',
+        estado: { codigo: 'oc_emitida', glosa: 'OC emitida' },
+      },
+      // Decisión 150: el estado y el cierre de hoy quedan al día.
+      { estado: 'OC emitida', fecha_cierre: '2026-10-23T16:00:00.000Z' },
+    );
     expect(repo.guardarOfertas).toHaveBeenCalledTimes(1);
     expect(repo.guardarOfertas).toHaveBeenCalledWith(PROCESO.codigo, [
       expect.objectContaining({ rut: '77701305-K', total_ofertado: 7_000_000 }),

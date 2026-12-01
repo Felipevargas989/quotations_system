@@ -503,6 +503,9 @@ const describirCambio = (c: CambioDeProceso): string => {
     return `movieron el cierre de ${formatMomento(antes, "diaHora", "sin fecha")} a ${formatMomento(despues, "diaHora", "sin fecha")}`;
   }
   if (c.tipo === "reapertura") return "estaba cerrada y volvió a abrirse";
+  // Decisión 150: en qué terminó (cancelada, proveedor seleccionado…).
+  if (c.tipo === "estado")
+    return `pasó de «${String(c.antes?.estado ?? "sin estado")}» a «${String(c.despues?.estado ?? "sin estado")}»`;
   // Decisión 92: a quién eligieron, igual para cualquier empresa.
   if (c.tipo === "resultado") return textoDelResultadoPublico(c.despues);
   return c.tipo;
