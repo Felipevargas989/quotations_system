@@ -114,6 +114,7 @@ viven fuera del repo, en `Eventia_Desarrollo/atlas_pendiente/permisos_por_cargo/
 | Facturación | Aprobar y emitir solicitudes (`facturacion_solicitudes`) | Facturación → Solicitudes: lo que pide recepción (su boleta y su factura al contado ya no se emiten, se mandan como solicitud), para revisar que nada se boletee dos veces y «Aprobar y emitir» o «Rechazar» (desde el 09-11-2026, doc 19 §9.45) | – | – | ✓ | ✓ | `facturacion` |
 | Facturación | Pulseras (`facturacion_vendido`; se llamó «Lo vendido» hasta el 16-11-2026) | Facturación → Pulseras: entregar pulseras a recepción y ver entregadas, vendidas, deberían quedar y contadas; y Facturación → Lo vendido, la pestaña de al lado, con lo vendido por ítem (doc 19 §9.49; antes, solo lo vendido por ítem, fechas y persona, desde el 09-11-2026, §9.43; Felipe: *"otra pestaña que solo lo vea operaciones y administración"*) | – | – | ✓ | ✓ | `facturacion` |
 | Administración | Dashboard (`dashboard`) | Menú → Dashboard | – | – | – | ✓ | — |
+| Administración | Dashboard operativo (`dashboard_operativo`) | Menú → Dashboard → pestaña «Dashboard operativo» (desde el 30-11-2026, mapa 13 §5.H): gente por conseguir, proveedores por coordinar y otros pendientes. Con solo este, el Dashboard muestra solo esa pestaña | – | – | – | ✓ | — |
 | Administración | Catálogo (`catalogo`) | Menú → Catálogo | – | – | – | ✓ | — |
 | Administración | Personal (`personal`) | Menú → Personal | – | – | – | ✓ | `personal` |
 | Administración | Marketing (`marketing`) | Menú → Marketing | – | – | – | ✓ | `marketing` |

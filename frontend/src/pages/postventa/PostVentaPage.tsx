@@ -168,7 +168,14 @@ export default function PostVentaPage() {
   // con sus filtros, el botón atrás funciona y el enlace se comparte.
   const { id: routeId } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<EventModalProps["tab"]>("pagos");
+  // ?pestana= abre esa pestaña del evento (el Dashboard operativo lleva a
+  // Gestión o a Pagos, 30-11-2026); sin ella, Pagos como siempre.
+  const [tab, setTab] = useState<EventModalProps["tab"]>(() => {
+    const p = new URLSearchParams(window.location.search).get("pestana");
+    return PESTANAS_DEL_EVENTO.includes(p as EventModalProps["tab"])
+      ? (p as EventModalProps["tab"])
+      : "pagos";
+  });
 
   // Restaurar los filtros persistidos (por usuario) al entrar. Si solo
   // existe la clave vieja (una lista mezclada), se reparte una vez entre
@@ -890,6 +897,15 @@ export default function PostVentaPage() {
 }
 
 // ---- Event detail modal ----
+const PESTANAS_DEL_EVENTO: readonly string[] = [
+  "seguimiento",
+  "pagos",
+  "documentos",
+  "servicios",
+  "gestion",
+  "cocina",
+];
+
 interface EventModalProps {
   readonly event: EventRow;
   readonly tab:
