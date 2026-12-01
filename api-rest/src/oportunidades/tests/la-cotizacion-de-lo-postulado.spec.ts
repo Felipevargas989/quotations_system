@@ -70,9 +70,11 @@ describe('Lo que va sin precio aparte (decisión 120)', () => {
       fila('subcontratar', 'Amplificación con 2 micrófonos inalámbricos'),
       fila('subcontratar', 'Amplificación con 2 micrófonos inalámbricos'),
     ]);
+    // Desde el 01-12 cada línea dice lo ofrecido con las palabras de las
+    // bases; lo que ninguna fila nombra sigue con su nombre.
     expect(dias[0].lineas.map((l) => l.detalle)).toEqual([
-      '',
-      'Sándwich de ave; Jugo natural; Taza de regalo para cada participante',
+      'Salón para 200 personas',
+      'Colación en bolsa individual; Jugo natural; Taza de regalo para cada participante',
     ]);
     expect(tambien).toEqual([
       '2 galvanos para el premio a los 30 años de servicio',
@@ -82,6 +84,17 @@ describe('Lo que va sin precio aparte (decisión 120)', () => {
     expect(dias[0].lineas.map((l) => l.total)).toEqual([600_000, 400_000]);
     // Y lo de entrada queda como estaba.
     expect(DIAS[0].lineas[1].detalle).toBe('Sándwich de ave; Jugo natural');
+  });
+
+  it('la cotización usa las palabras de las bases, no el nombre del catálogo (01-12, 3904-1131-COT26)', () => {
+    const { dias } = sinPrecioAparte(DIAS, [
+      fila('parecido', 'Ensalada de lechuga, choclo y zanahoria', [2201]),
+      fila('catalogo', 'Jugo natural', [2202]),
+    ]);
+    expect(dias[0].lineas[1].detalle).toBe(
+      'Ensalada de lechuga, choclo y zanahoria; Jugo natural',
+    );
+    expect(dias[0].lineas[1].total).toBe(400_000);
   });
 
   it('lo particular de un fijo va en su línea, y lo que no calza con ningún producto va aparte', () => {

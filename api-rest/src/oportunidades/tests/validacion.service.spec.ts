@@ -12,7 +12,10 @@ import {
   loQueCabe,
   loQueVaEnElZip,
 } from '../analisis/el-zip-para-validar';
-import { ValidacionService } from '../analisis/validacion.service';
+import {
+  ValidacionService,
+  loQueNoLeiste,
+} from '../analisis/validacion.service';
 import type { OferenteRepository } from '../oferente/oferente.repository';
 import type { OportunidadesRepository } from '../oportunidades.repository';
 import type { PiezaDelSet } from '../postulacion/el-set';
@@ -413,7 +416,7 @@ describe('ValidacionService — pedir', () => {
             {
               nombre: 'Patente.jpg',
               motivo:
-                'la IA lee PDF, Word y Excel: súbelo en PDF para que lo revise',
+                'es una imagen: va en el ZIP, pero la IA no la abre (en PDF sí la revisa)',
             },
           ],
         }),
@@ -590,5 +593,16 @@ describe('ValidacionService — ejecutar', () => {
       estado: 'error',
       error: expect.stringContaining('se cortó la red') as unknown,
     });
+  });
+});
+
+describe('lo que va en el ZIP y la IA no abre (01-12, 3904-1131-COT26)', () => {
+  it('cuenta como presente: la foto de la piscina no es una foto que falta', () => {
+    const t = loQueNoLeiste([
+      { nombre: '17.- Piscina.jpeg', motivo: 'es una imagen' },
+    ]);
+    expect(t).toContain('cuentan como presentes: nunca digas que faltan');
+    expect(t).toContain('- 17.- Piscina.jpeg (es una imagen)');
+    expect(t).toContain('"menor"');
   });
 });

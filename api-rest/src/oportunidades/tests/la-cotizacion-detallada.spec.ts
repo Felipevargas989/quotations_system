@@ -265,6 +265,17 @@ describe('la cotización detallada', () => {
         ['Salón cúpula día completo', 'Cena'],
       ],
     ]);
+    // 01-12 (3904-1131-COT26): sin fecha conocida, ni la de hoy ni la
+    // del cierre: «En la fecha que indique la orden de compra».
+    const sinFecha = diasDeLaCotizacion({
+      ...LA_574,
+      event_date: null,
+      event_end_date: null,
+      items: { fixed_services: [fijo(0)], variable_services: [caja(1)] },
+    });
+    expect(sinFecha.map((d) => d.titulo)).toEqual([
+      'En la fecha que indique la orden de compra',
+    ]);
     const dosDias = diasDeLaCotizacion({
       ...LA_574,
       event_date: '2026-11-20',
