@@ -207,6 +207,7 @@ La 122 también agrega `'oportunidades'` a `companies.modulos_propios` de la emp
 
 ## 6. Reglas de negocio acordadas
 
+- **Las fotos del recinto** (doc 17, decisión 143): tipo `fotos_recinto` de la carpeta de «Mi empresa»; van al ZIP solas cuando las bases piden fotos (`postulacion/las-fotos.ts`).
 - **Los datos fijos, en la pantalla** (doc 17, decisión 141, migración 225): la ficha del oferente suma nombre de fantasía, RUT del coordinador, contacto de facturación, celular de pagos, vigencia y plazo por defecto, y vuelve la página web. `COMO_SE_POSTULA.md` del cerebro queda solo con criterios.
 - **Los datos fijos de la empresa en los anexos** (doc 17, decisión 133, 01-12): «Mi empresa» + `companies.bank_details` (con `correo_pagos`) + `companies.whatsapp` (celular) + `sitio_web`. Sin contacto de facturación propio va el coordinador; país Chile; plazo de entrega «30 días hábiles» si las bases fijan las fechas (`laEmpresa`, `generacion/instrucciones.ts`).
 - **Una marca [COMPLETAR] siempre se borra** (doc 17, decisión 134, 01-12): en un párrafo que no se edita entero, la marca sola se edita y se guarda aparte (`marcas` en `PUT …/editor`, `guardarCambios`); un clic la deja marcada entera.
