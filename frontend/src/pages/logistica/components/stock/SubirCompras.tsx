@@ -272,7 +272,8 @@ function TarjetaDeCompra({
   );
   const [ocupado, setOcupado] = useState(false);
   const [descartando, setDescartando] = useState(false);
-  // Las preguntas «¿Es un corte o una marca?» que se contestaron «No».
+  // Las preguntas «¿Lo recuerdo para las próximas facturas?» que se
+  // contestaron «No».
   const [noEs, setNoEs] = useState<Set<number>>(new Set());
   const guardados = useMemo(
     () =>
@@ -282,8 +283,11 @@ function TarjetaDeCompra({
 
   // LOS EQUIVALENTES SE DEFINEN AQUÍ (doc 25 D14, 23-11-2026). Felipe:
   // *"que ahí pregunte bien de qué insumo estamos hablando"*. Si la línea
-  // trae un corte o una marca que no es el nombre del insumo y todavía no
-  // está guardado, se pregunta; la respuesta queda para la próxima compra.
+  // trae un nombre que no es el del insumo y todavía no está guardado, se
+  // pregunta; la respuesta queda para la próxima compra. SOLO «SÍ» O «NO»
+  // (Felipe, 30-11-2026): «corte» y «marca» hacían lo mismo y confundían,
+  // así que se guarda siempre con el tipo 'marca' (el motor no los
+  // distingue) y en pantalla nunca se nombra ninguno de los dos.
   const preguntarEquivalente = (l: LineaDeCompra, insumo?: Supply) =>
     !!insumo &&
     !!l.equivalente &&
@@ -292,14 +296,10 @@ function TarjetaDeCompra({
     normal(l.equivalente) !== normal(insumo.name) &&
     !guardados.has(`${insumo.id}|${normal(l.equivalente)}`);
 
-  const guardarEquivalente = async (
-    l: LineaDeCompra,
-    insumo: Supply,
-    tipo: "corte" | "marca",
-  ) => {
+  const guardarEquivalente = async (l: LineaDeCompra, insumo: Supply) => {
     try {
-      await agregarEquivalente(insumo.id, l.equivalente ?? l.texto, tipo);
-      toast.success(`«${l.equivalente}» quedó como ${tipo} de ${insumo.name}`);
+      await agregarEquivalente(insumo.id, l.equivalente ?? l.texto, "marca");
+      toast.success(`Listo: la próxima vez «${l.texto}» será ${insumo.name}`);
       onCambio();
     } catch (e) {
       toast.error(humanizeApiError(e, "No se pudo guardar"));
@@ -713,26 +713,16 @@ function TarjetaDeCompra({
                             </span>
                           ) : insumo && preguntarEquivalente(l, insumo) ? (
                             <span className="text-violet-800">
-                              La factura dice «{l.equivalente}». ¿Lo recuerdo
-                              como {insumo.name} para las próximas facturas?{" "}
+                              “{l.texto}” es {insumo.name}. ¿Lo recuerdo para
+                              las próximas facturas?{" "}
                               <button
                                 type="button"
                                 onClick={() =>
-                                  void guardarEquivalente(l, insumo, "corte")
+                                  void guardarEquivalente(l, insumo)
                                 }
                                 className="font-semibold text-blue-600 hover:text-blue-800"
                               >
-                                Sí, es un corte
-                              </button>
-                              {" · "}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void guardarEquivalente(l, insumo, "marca")
-                                }
-                                className="font-semibold text-blue-600 hover:text-blue-800"
-                              >
-                                Sí, es una marca
+                                Sí
                               </button>
                               {" · "}
                               <button
@@ -747,11 +737,7 @@ function TarjetaDeCompra({
                             </span>
                           ) : eqGuardado ? (
                             <span className="text-violet-700">
-                              «{eqGuardado.nombre}» es otr
-                              {eqGuardado.tipo === "corte"
-                                ? "o corte"
-                                : "a marca"}{" "}
-                              de {insumo?.name}
+                              Recordado: “{l.texto}” es {insumo?.name}
                             </span>
                           ) : (
                             " "

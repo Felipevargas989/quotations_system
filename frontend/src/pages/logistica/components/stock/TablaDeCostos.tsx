@@ -25,8 +25,9 @@ import { toast } from "../../../../components/toast/Toast";
 // bodega salió (D16, Felipe: *"son muchos insumos, difícilmente voy a
 // mantener actualizados los stocks… dejemos solamente lo que estamos
 // desarrollando para meter el costeo que sea automático"*). Agrupados por
-// proveedor (D13); los cortes o marcas de cada insumo se ven al pasar el
-// mouse por su chip (D14).
+// proveedor (D13); los otros nombres con que llega cada insumo en las
+// facturas se ven al pasar el mouse por su chip (D14). Sin «corte» ni
+// «marca» en pantalla (Felipe, 30-11-2026): un solo chip con todos.
 
 const fmtCosto = (v: number) =>
   `$${v.toLocaleString("es-CL", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
@@ -142,7 +143,7 @@ export default function TablaDeCostos({
           <input
             value={buscar}
             onChange={(e) => setBuscar(e.target.value)}
-            placeholder="Buscar insumo, corte o marca"
+            placeholder="Buscar insumo o nombre"
             className="pl-7 pr-2 py-1.5 text-sm border border-gray-300 rounded-lg w-64"
           />
         </span>
@@ -235,29 +236,19 @@ export default function TablaDeCostos({
                         </td>
                         <td className="px-3 py-1.5">
                           <span className="text-gray-900">{s.name}</span>
-                          {(["corte", "marca"] as const).map((t) => {
-                            const nombres = eqs
-                              .filter((e) => e.tipo === t)
-                              .map((e) => e.nombre);
-                            if (!nombres.length) return null;
-                            const texto = nombres.join(" · ");
-                            return (
-                              <span key={t} className="ml-1.5">
-                                <Tooltip contenido={texto} titulo={texto}>
-                                  <span
-                                    className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${
-                                      t === "corte"
-                                        ? "bg-violet-100 text-violet-700"
-                                        : "bg-sky-100 text-sky-700"
-                                    }`}
-                                  >
-                                    {nombres.length} {t}
-                                    {nombres.length === 1 ? "" : "s"}
-                                  </span>
-                                </Tooltip>
-                              </span>
-                            );
-                          })}
+                          {eqs.length > 0 && (
+                            <span className="ml-1.5">
+                              <Tooltip
+                                contenido={eqs.map((e) => e.nombre).join(" · ")}
+                                titulo={eqs.map((e) => e.nombre).join(" · ")}
+                              >
+                                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-violet-100 text-violet-700">
+                                  {eqs.length} nombre
+                                  {eqs.length === 1 ? "" : "s"} más
+                                </span>
+                              </Tooltip>
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums">
                           {s.price ? (
