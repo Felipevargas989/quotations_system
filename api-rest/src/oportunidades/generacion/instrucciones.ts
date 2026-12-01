@@ -554,6 +554,37 @@ const losFormulariosDelAnalisis = (
   ];
 };
 
+/** Lo que la propuesta técnica tiene que saber de los formularios de las
+ *  bases (01-12, 4364-621-COT26: la propuesta dijo que las bases no traían
+ *  formulario técnico, y el análisis sí lo listaba, dentro de
+ *  «Formularios_del_Oferente..docx»). Felipe: si hay formulario técnico se
+ *  llena ESE y la propuesta propia puede ir además; si no hay, se crea la
+ *  propia. Nunca se descarta ninguna de las dos. */
+export const losFormulariosParaLaPropuesta = (
+  c: Pick<ContextoDeGeneracion, 'bases'>,
+): string[] => {
+  const formularios = (c.bases?.formularios ?? []).filter((f) => f.aplica);
+  if (formularios.length === 0) return [];
+  const tecnicos = formularios.filter((f) =>
+    /tecnic|calidad|especificaci|propuesta/.test(
+      f.nombre
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase(),
+    ),
+  );
+  return [
+    'LOS FORMULARIOS DE LAS BASES (los encontró el análisis; son la verdad sobre qué formularios traen las bases):',
+    ...formularios.map(
+      (f) => `- ${f.nombre}${f.archivo ? ` (en «${f.archivo}»)` : ''}`,
+    ),
+    tecnicos.length > 0
+      ? `Las bases SÍ traen formulario técnico: ${tecnicos.map((f) => `«${f.nombre}»`).join(', ')}. Ese se llena aparte, con su formato, en «Generar anexos». Esta propuesta va además y lo complementa: sigue el orden de sus filas y no digas que las bases no traen formulario técnico.`
+      : 'Las bases no traen formulario técnico: esta propuesta es el documento técnico de la oferta.',
+    '',
+  ];
+};
+
 /** Mismo archivo aunque el análisis lo escriba distinto: sin tildes,
  *  mayúsculas, extensión ni signos. */
 export const mismoNombre = (a: string, b: string): boolean => {
@@ -717,6 +748,7 @@ export const instruccionesDePropuesta = (
           '',
           ...laRevision(c.bases),
         ]),
+    ...losFormulariosParaLaPropuesta(c),
     'CÓMO TRABAJAR',
     ...numerar([
       `Archivos en el contenedor: ${
