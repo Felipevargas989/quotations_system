@@ -71,6 +71,13 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
     expect(t).toContain('30 días hábiles');
     expect(t).toContain('[COMPLETAR: propongo X, porque …]');
     expect(t).toContain('nunca son una');
+    // Los valores que Felipe usó en sus 20 postulaciones firmadas.
+    expect(t).toContain(
+      'Contacto de facturación: Camila Carvajal, Administradora',
+    );
+    expect(t).toContain('Gerente General · Representante legal');
+    expect(t).toContain('Neto = total / 1,19');
+    expect(t).toContain('«en Los Guindos 467, Quillón»');
   });
 
   it('las directrices de postular no van a cotizar, a los correos ni a otra empresa', () => {
