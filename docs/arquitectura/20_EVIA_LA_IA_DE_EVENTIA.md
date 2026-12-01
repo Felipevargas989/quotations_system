@@ -1017,3 +1017,53 @@ El botón «✉ Generar seguimiento» y `proponer_seguimiento` siguen igual: dej
 el borrador para revisarlo en Outlook. El laboratorio nunca le escribe a un
 cliente (buzón de ensayo, igual que §19). `outlook.spec.ts` cuida que solo
 estos dos servicios envíen.
+
+## 21. BelIA lee las facturas de un evento y las adjunta a un correo (01-12-2026, en el laboratorio)
+
+**El pedido.** Felipe le pidió a BelIA un correo para Santo Tomás (evento
+N° 481) con sus facturas. Ella contestó que no ve facturas, ni su número ni
+el PDF, y que las adjuntara a mano en Outlook. Felipe: es demasiado limitada.
+Era cierto: ninguna herramienta leía la facturación (doc 19).
+
+**Cómo queda.**
+1. «¿Qué facturas tiene el evento 481?» → `facturas_del_evento`
+   (`herramientas/facturas.ts`). Solo lee. Trae cada factura, boleta y nota
+   de crédito o de débito del evento con su N°, fecha, total, la orden de
+   compra y su estado en la cadena de anulaciones (`notas/cadena.ts`, la
+   misma de «Por facturar»): vigente, rebajada, o anulada y por cuál nota.
+   También lo facturado y lo que queda por facturar. Lo rechazado y los
+   borradores no salen. Lee solo el ambiente donde se emite (en el
+   laboratorio, lo simulado, y lo dice).
+2. **Quién.** De operaciones para arriba, con «Facturar eventos» o
+   «Documentos y reporte» prendido (doc 22 §7) y el derecho `facturacion`
+   del plan: los mismos que ven esos documentos en la sección Facturación.
+   El vendedor y recepción no la tienen. La herramienta revisa el permiso de
+   nuevo al correr, y lee siempre con la empresa de la sesión
+   (`FacturasDelEventoService`, `facturacion/facturas/`). Con un tipo de
+   cliente apagado (doc 22 §9), tampoco.
+3. **El correo con las facturas.** No es un envío nuevo: es «Respóndele a
+   este cliente» (§18, sprint 3) con `adjuntar_facturas` en
+   `proponer_seguimiento`. La tarjeta dice qué facturas van adjuntas; con el
+   «Sí, dejar el borrador» la IA del correo recibe la lista (N°, fecha,
+   monto, OC) para nombrarlas tal cual, y el motor cuelga del borrador el PDF
+   de cada factura **vigente** (`adjuntos-del-borrador.ts`). Una anulada por
+   su nota de crédito no va; una rebajada va, con lo que vale hoy.
+4. **De dónde sale el PDF.** De la copia propia que Eventia guarda al emitir
+   (`pdf_path`, balde privado, doc 19 L10): no se le pide nada a
+   facturacion.cl. Si una factura todavía no tiene su copia, la tarjeta lo
+   avisa, el correo la nombra igual y la persona la adjunta a mano. Nunca se
+   inventa un PDF. Tope: 3 MB por archivo.
+5. **Sigue siendo un borrador.** Queda en Outlook con el aviso ámbar y lo
+   envía una persona. BelIA no envía facturas por su cuenta: los únicos
+   correos que salen con su «Sí, enviar» siguen siendo los de §19 y §20.
+6. El permiso se revisa dos veces: al armar la tarjeta y en el «Sí» (las
+   facturas se leen de nuevo ahí: van las vigentes de ese momento).
+
+**Lo que no hace.** Emitir, anular o rebajar: eso sigue en la sección
+Facturación. Tampoco adjunta el XML ni la nota de crédito, ni facturas de un
+evento a un correo de otro evento.
+
+**Sin migración y sin cambios en la pantalla** (la tarjeta `seguimiento` ya
+muestra los avisos). Pruebas: `asistente/tests/facturas.spec.ts` (otra
+empresa no ve nada, sin permiso no ve nada, la anulada sale como anulada y
+no se adjunta, el «Sí» revisa el permiso de nuevo).

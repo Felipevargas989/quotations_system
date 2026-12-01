@@ -16,6 +16,10 @@ import { UsoDeIaService } from 'src/uso-de-ia/uso-de-ia.service';
 import { ChoquesDeFechaService } from '../choques/choques.service';
 import { fechaLegible } from '../generar/fechas';
 import { costoEnDolares, MODELO_POR_DEFECTO } from '../generar/generar.service';
+import {
+  adjuntarAlBorrador,
+  type FacturasParaElCorreo,
+} from './adjuntos-del-borrador';
 import { mensajeDelSeguimiento } from './contexto';
 import {
   compromisoVivo,
@@ -154,6 +158,8 @@ export type ResultadoDelSeguimiento = {
   angulo: string | null;
   segundos: number;
   costo_usd: number | null;
+  /** Las facturas que quedaron adjuntas, si se pidieron (doc 20 §21). */
+  adjuntos?: number;
 };
 
 @Injectable()
@@ -283,8 +289,12 @@ export class SeguimientoConIAService {
   async generar(
     id: string,
     user: User,
-    // `instruccion`: «Respóndele a este cliente» (doc 20 §18, sprint 3).
-    opciones: { aPedido?: boolean; instruccion?: string | null } = {},
+    // `instruccion`: «Respóndele a este cliente» (§18); `facturas`: §21.
+    opciones: {
+      aPedido?: boolean;
+      instruccion?: string | null;
+      facturas?: FacturasParaElCorreo;
+    } = {},
   ): Promise<ResultadoDelSeguimiento> {
     if (!process.env.ANTHROPIC_API_KEY?.trim()) {
       throw new ServiceUnavailableException(
@@ -457,6 +467,7 @@ export class SeguimientoConIAService {
         buzon: decision.buzon,
         hilo: delHilo,
         instruccion: pedido,
+        facturas: opciones.facturas?.lineas,
       }),
       uso,
     );
@@ -531,6 +542,13 @@ export class SeguimientoConIAService {
     }
 
     const angulo = respuesta.angulo.trim();
+    const adjuntos = await adjuntarAlBorrador(
+      outlook,
+      decision.buzon,
+      borrador.id,
+      opciones.facturas,
+      this.logger,
+    );
 
     // Para saber después si salió (doc 18 §9): su identificador inmutable,
     // el mismo en Borradores y en Enviados. Si no se pudo guardar, el
@@ -567,7 +585,7 @@ export class SeguimientoConIAService {
         quotation_id: id,
         tipo: 'correo',
         next_contact_date: null,
-        note: `Borrador de ${pedido ? 'respuesta' : 'seguimiento'} con IA listo ${donde}${angulo ? `: ${angulo}` : ''}. Revísalo en Outlook y envíalo desde ahí.`,
+        note: `Borrador de ${pedido ? 'respuesta' : 'seguimiento'} con IA listo ${donde}${angulo ? `: ${angulo}` : ''}${adjuntos ? `, con ${adjuntos} ${adjuntos === 1 ? 'factura adjunta' : 'facturas adjuntas'}` : ''}. Revísalo en Outlook y envíalo desde ahí.`,
       })
       .catch((e: unknown) =>
         this.logger.warn(`no pude anotar en la bitácora: ${mensajeDe(e)}`),
@@ -587,6 +605,7 @@ export class SeguimientoConIAService {
       angulo: angulo || null,
       segundos,
       costo_usd: costo,
+      ...(opciones.facturas ? { adjuntos } : {}),
     };
   }
 

@@ -36,6 +36,9 @@ export type DatosDelSeguimiento = {
   /** «Respóndele a este cliente» (doc 20 §18, sprint 3): lo que la persona
    *  del equipo quiere decirle. Con ella, no es un seguimiento. */
   instruccion?: string | null;
+  /** Las facturas vigentes del evento, una por línea (doc 20 §21): van
+   *  adjuntas en PDF al borrador. */
+  facturas?: string[];
 };
 
 /** Cuántas notas de la bitácora ve la IA: las más recientes. */
@@ -127,6 +130,14 @@ export function mensajeDelSeguimiento(d: DatosDelSeguimiento): string {
         texto(m.texto) || texto(m.adelanto) || '(sin texto)',
       );
     }
+  }
+
+  if (d.facturas?.length) {
+    l.push(
+      '',
+      'LAS FACTURAS DEL EVENTO (de Eventia; sus PDF van ADJUNTOS a este correo, salvo la que diga SIN PDF). Nómbralas por su número y su monto, tal cual; no inventes otras ni cambies cifras, y di que van adjuntas:',
+      ...d.facturas.map((f) => `- ${f}`),
+    );
   }
 
   if (pedido) {
