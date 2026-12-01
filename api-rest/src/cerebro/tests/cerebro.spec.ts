@@ -78,6 +78,12 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
     expect(t).toContain('Gerente General · Representante legal');
     expect(t).toContain('Neto = total / 1,19');
     expect(t).toContain('«en Los Guindos 467, Quillón»');
+    // Las respuestas tipo de las postulaciones de 2026.
+    expect(t).toContain('«NO he sido condenado»');
+    expect(t).toContain('E109.036/2025');
+    expect(t).toContain('denuncias@valledelsolquillon.cl');
+    expect(t).toContain('4352-103-SE23');
+    expect(t).toContain('son de la competencia');
   });
 
   it('las directrices de postular no van a cotizar, a los correos ni a otra empresa', () => {
