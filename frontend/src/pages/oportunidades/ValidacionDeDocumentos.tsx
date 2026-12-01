@@ -138,9 +138,6 @@ export default function ValidacionDeDocumentos({
   // validación el motor responde vacío (""), sin `archivos`.
   const leyoElZip =
     validacion?.archivos?.some((a) => Boolean(a.carpeta)) ?? false;
-  // Si falta algo en el ZIP, todavía no está lista, diga lo que diga la
-  // última validación.
-  const veredicto = faltantes.length > 0 ? "no" : (r?.listo ?? null);
 
   const filas: Fila[] = [
     ...delZip.map((f) => ({
@@ -190,6 +187,15 @@ export default function ValidacionDeDocumentos({
     ...filas.filter((f) => f.grave),
     ...filas.filter((f) => !f.grave),
   ];
+  // Decisión 153 (01-12). Felipe: "que el validador nos ponga luz verde
+  // cuando esté todo bien". El color lo decide lo que se ve: con algo en
+  // rojo, todavía no; sin nada en rojo, verde, aunque queden avisos en
+  // amarillo (son sugerencias: no dejan fuera la oferta). Si falta algo en
+  // el ZIP, todavía no, diga lo que diga la última validación.
+  const hayGrave = faltantes.length > 0 || filas.some((f) => f.grave);
+  const veredicto =
+    !r && faltantes.length === 0 ? null : hayGrave ? "no" : "si";
+  const conAvisos = veredicto === "si" && filas.length > 0;
   const listo = veredicto ? LISTO_PARA_POSTULAR[veredicto] : null;
 
   return (
@@ -234,6 +240,11 @@ export default function ValidacionDeDocumentos({
               className={`inline-block rounded border px-2 py-1 text-sm font-semibold ${listo.clases}`}
             >
               {listo.titulo}
+            </p>
+          )}
+          {conAvisos && (
+            <p className="text-xs text-gray-500">
+              Lo de abajo, en amarillo, son sugerencias: no impiden postular.
             </p>
           )}
           {enOrden.length > 0 && (
