@@ -380,6 +380,8 @@ describe('ResultadosDePostuladasService — revisar', () => {
     expect(competencia.guardarCotizantes).toHaveBeenCalledWith(
       '1346350-37-COT26',
       expect.objectContaining({ id_orden_compra: 55732521 }),
+      // Decisión 150: el estado de hoy queda en el proceso.
+      expect.objectContaining({ estado: 'Proveedor seleccionado' }),
     );
     expect(resultados.marcarResultado).toHaveBeenCalledWith(1, 3219, 'perdida');
     // Lo que se anota es lo público, igual para cualquier empresa.

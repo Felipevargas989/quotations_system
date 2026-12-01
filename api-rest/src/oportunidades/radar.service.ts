@@ -10,6 +10,7 @@ import {
   type Uso,
 } from './lectura/lectura.service';
 import { aplicarReglas } from './lectura/reglas';
+import { puestasAlDia } from './mercado-publico/compras-agiles-al-dia';
 import {
   cierreCambio,
   codigosDeRegiones,
@@ -519,14 +520,8 @@ export class RadarService {
       return;
     }
 
-    // SIEMPRE los últimos 10 días (las compras ágiles cierran en días), no
-    // "desde la última corrida buena": el 17-10 la pasada de las 18:00 vio
-    // 750 y guardó 54 (todavía pedía el detalle de a una) y aun así quedó
-    // "ok", así que la siguiente habría pedido solo desde el 15-10 y lo
-    // publicado antes, todavía abierto, no se habría vuelto a pedir nunca
-    // (Felipe, 18-10: "¿cómo sé que está trayendo todas?"). Pedir 10 días
-    // cuesta unas páginas más de la lista y se arregla solo si una corrida
-    // se corta: lo que ya está en la base no se vuelve a guardar.
+    // SIEMPRE los últimos 10 días (Felipe, 18-10: "¿cómo sé que está
+    // trayendo todas?"); lo conocido solo se pone al día (decisión 150).
     const desde = new Date(Date.now() - VENTANA_COMPRAS_AGILES_MS)
       .toISOString()
       .replace(/\.\d{3}Z$/, 'Z');
@@ -548,6 +543,10 @@ export class RadarService {
     const conocidos = await this.repo.procesosConocidos(
       filas.map((i) => i.codigo!.trim()),
     );
+    for (const a of puestasAlDia(filas, conocidos)) {
+      await this.repo.actualizarCierre(a.codigo, a.fecha_cierre, a.estado);
+      await this.repo.registrarCambios(a.cambios);
+    }
     const nuevas = filas.filter((i) => !conocidos.has(i.codigo!.trim()));
     r.nuevas = nuevas.length;
     this.logger.info(

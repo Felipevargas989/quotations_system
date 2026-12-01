@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
+import { loQueDiceHoy } from '../mercado-publico/compras-agiles-al-dia';
 import {
   MercadoPublicoClient,
   MercadoPublicoError,
@@ -47,11 +48,15 @@ export class CotizantesService {
             `compra ágil ${p.codigo}: quien cotiza trae los campos ${campos.join(', ')}`,
           );
         }
-        await this.repo.guardarCotizantes(p.codigo, {
-          proveedores_cotizando: detalle.proveedores_cotizando ?? null,
-          id_orden_compra: detalle.id_orden_compra ?? null,
-          estado: detalle.estado ?? null,
-        });
+        await this.repo.guardarCotizantes(
+          p.codigo,
+          {
+            proveedores_cotizando: detalle.proveedores_cotizando ?? null,
+            id_orden_compra: detalle.id_orden_compra ?? null,
+            estado: detalle.estado ?? null,
+          },
+          loQueDiceHoy(detalle),
+        );
         const ofertas = cotizantesDeCompraAgil(detalle, p);
         if (ofertas.length > 0) {
           await this.repo.guardarOfertas(p.codigo, ofertas);
