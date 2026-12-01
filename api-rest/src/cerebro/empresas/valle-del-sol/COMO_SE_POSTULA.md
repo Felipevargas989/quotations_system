@@ -58,6 +58,25 @@ armado de los formularios, la propuesta técnica y la validación.
 - Responde también las frases ambiguas de las bases, diciendo cómo se
   cumplen.
 
+## El recinto, medido (dictado por Felipe el 01-12-2026)
+
+Hechos fijos: se usan sin preguntar.
+
+- Salón Cúpula: 300 m². Declarado antes para 200 personas.
+- Salón Auditorio: 180 m².
+- Restaurante: 250 m², con una terraza de unos 90 m².
+- Baños de hombres: 5 baños más urinales. Baños de mujeres: 5 baños.
+- Hay duchas.
+- Áreas verdes: 2,4 hectáreas.
+- Estacionamiento para 100 vehículos.
+- Piscina de 35 × 12 m.
+- Cuando las bases piden aforo o una cantidad de personas por salón,
+  compara los m² con las personas y avisa en pendientes si queda justo. En
+  la 4364-13-LE26 la comisión objetó 300 m² para 234 personas.
+- Todavía sin confirmar: el aforo de cada salón, el número de urinales y el
+  de duchas. No los inventes: si las bases los piden, van como
+  [COMPLETAR: propongo …, porque …].
+
 ## Los documentos de la empresa
 
 - Si las bases piden la patente u otro documento de la empresa, va como
