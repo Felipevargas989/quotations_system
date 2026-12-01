@@ -501,6 +501,16 @@ export default function RevisionDeLaFacturacion({
     </button>
   ) : corrigiendo ? (
     <>
+      {/* Por qué «Aprobar» está apagado, a la vista (Felipe, 01-12: *"no
+          hay ninguna marcación"*): antes solo salía al pasar el mouse. */}
+      {enCurso && !enCurso.listo && loQueLeFalta(enCurso.dte.vista) && (
+        <span
+          role="alert"
+          className="mr-auto min-w-0 text-sm font-medium text-red-700"
+        >
+          No se puede aprobar: {loQueLeFalta(enCurso.dte.vista)}
+        </span>
+      )}
       <button
         type="button"
         onClick={() => {
@@ -537,6 +547,14 @@ export default function RevisionDeLaFacturacion({
     <>
       {!corrigiendo && (
         <>
+          {!aprobado && falta && (
+            <span
+              role="alert"
+              className="mr-auto min-w-0 text-sm font-medium text-red-700"
+            >
+              No se puede aprobar: {falta}
+            </span>
+          )}
           <button
             type="button"
             onClick={corregir}
