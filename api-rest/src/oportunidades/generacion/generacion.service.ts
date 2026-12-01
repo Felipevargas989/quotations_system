@@ -665,7 +665,7 @@ export class GeneracionService {
         pares: soloPdf?.pares ?? [],
       });
       this.logger.info(
-        `generación ${generacionId} (${plan.tipo}) lista: ${documentos.length} documentos, US$${costo}`,
+        `generación ${generacionId} (${plan.tipo}) lista: ${documentos.length} documentos, US$${costo} (caché escrita ${taller.uso.cacheEscrita}, leída ${taller.uso.cacheLeida}, limpiezas ${taller.limpiezas ?? 0})`,
       );
     } catch (error) {
       this.logger.warn(`generación ${generacionId}: ${mensajeDe(error)}`);
