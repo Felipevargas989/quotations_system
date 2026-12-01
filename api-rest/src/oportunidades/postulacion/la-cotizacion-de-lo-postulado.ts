@@ -180,7 +180,13 @@ export function sinPrecioAparte(
         !SIN_DEFINIR.test(f.como),
     );
     const comos = filas
-      .map((f) => f.como.replace(/\s+/g, ' ').trim())
+      // Sin el punto final: van unidos por «; » (01-12: salía «persona.;»).
+      .map((f) =>
+        f.como
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/[.;]+$/, ''),
+      )
       .filter(Boolean);
     if (comos.length === 0) continue;
     // Lo de la línea que ninguna fila nombra sigue con su nombre: mejor
@@ -194,7 +200,10 @@ export function sinPrecioAparte(
     l.detalle = [...new Set([...comos, ...sueltos])].join('; ');
   }
   for (const f of matriz) {
-    const como = f.como.replace(/\s+/g, ' ').trim();
+    const como = f.como
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[.;]+$/, '');
     if (!como || SIN_DEFINIR.test(como)) continue;
     if (f.origen === 'subcontratar') {
       agregar(como);
