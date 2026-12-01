@@ -380,7 +380,7 @@ export function permisosDelCargo(
 
 /**
  * EL SÚPER ADMINISTRADOR (doc 22 §10, 01-12-2026). Una persona por empresa
- * (`companies.dueno_user_id`, migración 225). Por dentro se llama «dueño»:
+ * (`companies.dueno_user_id`, migración 227). Por dentro se llama «dueño»:
  * «super-admin» ya es la Torre de Control (`SUPER_ADMIN_EMAILS`), que es
  * otra cosa. Lo reservado lo tiene solo él; a los demás se les quita de la
  * lista de su cargo. Sin dueño en la empresa no se quita nada: lo de

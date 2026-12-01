@@ -1,4 +1,4 @@
--- 225 · relleno: el súper administrador de Valle del Sol (empresa 1) es
+-- 227 · relleno: el súper administrador de Valle del Sol (empresa 1) es
 -- Felipe Vargas. Las demás empresas quedan sin súper administrador (nadie
 -- gana ni pierde nada). Si no encuentra exactamente una persona, no cambia
 -- nada.

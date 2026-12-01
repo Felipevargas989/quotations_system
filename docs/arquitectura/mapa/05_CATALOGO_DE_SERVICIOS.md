@@ -1,5 +1,5 @@
 # Mapa: Catálogo de servicios, menús guardados y paquetes
-> **Estado: verificado una vez contra el código** (commit bd6a0e1, 11-09-2026), actualizado el 11-09-2026 con las migraciones 107-109 y el estado del sprint 1, revisada la columna de llamadores el 14-09-2026, y el 12-10-2026 con los grupos de paquetes y de menús guardados (migraciones 120 y 121). Actualizado el 01-12-2026 con el Catálogo en dos y el súper administrador (doc 22 §10, migración 225). Falta la etapa de completar lo que no quedó escrito. Parte del atlas de docs/arquitectura/mapa; el índice es 00_MAPA_DEL_SISTEMA.md.
+> **Estado: verificado una vez contra el código** (commit bd6a0e1, 11-09-2026), actualizado el 11-09-2026 con las migraciones 107-109 y el estado del sprint 1, revisada la columna de llamadores el 14-09-2026, y el 12-10-2026 con los grupos de paquetes y de menús guardados (migraciones 120 y 121). Actualizado el 01-12-2026 con el Catálogo en dos y el súper administrador (doc 22 §10, migración 227). Falta la etapa de completar lo que no quedó escrito. Parte del atlas de docs/arquitectura/mapa; el índice es 00_MAPA_DEL_SISTEMA.md.
 
 ## 1. Qué hace
 

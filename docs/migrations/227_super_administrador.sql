@@ -1,4 +1,4 @@
--- 225 · El súper administrador de la empresa (doc 22 §10, 01-12-2026)
+-- 227 · El súper administrador de la empresa (doc 22 §10, 01-12-2026)
 --
 -- Felipe: «la idea es que precios y nombres los pueda cambiar solo yo...
 -- Camila las recetas» y «mi cuenta debería ser súper admin y esos cambios
