@@ -40,6 +40,7 @@ import { CerradasSinPostularService } from './decisiones/cerradas-sin-postular.s
 import { DecisionesRepository } from './decisiones/decisiones.repository';
 import { EventiaRepository } from './eventia/eventia.repository';
 import { FichaRepository } from './ficha/ficha.repository';
+import { FirmasCortadasService } from './generacion/firmas-cortadas.service';
 import { GeneracionRepository } from './generacion/generacion.repository';
 import { GeneracionService } from './generacion/generacion.service';
 import { HistoriaRepository } from './historia/historia.repository';
@@ -160,6 +161,7 @@ import { SeguimientoController } from './seguimiento/seguimiento.controller';
     ValidacionService,
     GeneracionRepository,
     GeneracionService,
+    FirmasCortadasService,
     MisLicitacionesService,
     EventiaRepository,
     OferenteRepository,

@@ -397,6 +397,11 @@ export const SOLO_LO_QUE_PIDEN =
  *  no preguntarlo (decisión 119, parte 3). */
 export const LO_QUE_SE_SUBCONTRATA =
   'audiovisual: sonido, micrófonos, consola, proyector e iluminación; escenarios y estructuras; mobiliario, mantelería, cristalería, vajilla y decoración; flores; fotografía; música, animación, shows y DJ; generador';
+/** El día del servicio no es el de hoy (01-12, 3904-1131-COT26: salió
+ *  «martes 1 de diciembre de 2026», el día en que se armó). */
+export const FECHA_DEL_SERVICIO =
+  'El día del servicio es el que dicen las bases. Si no lo dicen, escribe «en la fecha que indique la orden de compra»: nunca la fecha de hoy ni la del cierre.';
+
 export const LO_SUBCONTRATADO = `Lo que la empresa subcontrata (${LO_QUE_SE_SUBCONTRATA}): en el documento escribe EXACTAMENTE lo que piden las bases, con sus cantidades y características (por ejemplo, "4 cajas activas con sus respectivos atriles"), comprometiendo su cumplimiento como un servicio más de la empresa: sin [POR CONFIRMAR], sin nombres de proveedores, artistas ni marcas, y sin decir que se subcontrata o que lo presta un tercero (eso no le interesa al comprador). Si las bases dejan algo para que lo defina el oferente (por ejemplo, la temática de un show), escribe [COMPLETAR: qué hay que definir] y anótalo en pendientes. Lo de subcontratar es interno: va SOLO en pendientes, nunca en el documento (ni como comentario), en una sola línea: "Subcontratar y cotizar: ...".`;
 
 const NO_PROMETER =
@@ -555,7 +560,8 @@ export const instruccionesDeAnexos = (
       ...(pdfs.length > 0 ? REESCRIBIR_UN_PDF(pdfs) : []),
       'NO firmes ni pongas imágenes de firma: deja el espacio de la firma como está. Si bajo la firma piden el nombre y el RUT de quien firma, escríbelos.',
       FIRMA_JUNTA,
-      'Fechas: la de hoy, escrita como la pida el formulario. Lugar: la comuna de la empresa.',
+      'Fechas: la del documento es la de hoy, escrita como la pida el formulario. Lugar: la comuna de la empresa.',
+      FECHA_DEL_SERVICIO,
       'No inventes NADA. Si un dato no está arriba, deja el espacio en blanco y anótalo en pendientes. Vale para números de certificados, nombres de personas y precios.',
       c.experienciaConfirmada
         ? LA_EXPERIENCIA_CONFIRMADA
@@ -658,6 +664,7 @@ export const instruccionesDePropuesta = (
       FIRMA_JUNTA,
       'Estructura: la de las bases y nada más. Si las bases traen un formulario de calidad de la oferta o de propuesta técnica (por ejemplo, "Formulario N°4 Calidad de la oferta", con filas como Infraestructura, Logística o Servicio de alimentación), sigue sus filas en su orden y, dentro de cada una, todas las especificaciones técnicas que le tocan. Si no hay formulario, recorre TODAS las especificaciones técnicas en su orden. No agregues secciones propias: ni presentación de la empresa, ni entendimiento del servicio, ni programa u horarios, ni montaje, ni personal, ni seguridad o accesibilidad, ni contingencias, ni compromisos, ni experiencia (va en su propio anexo), ni visita técnica, ni tablas resumen, salvo que las bases o CÓMO SE EVALÚA los pidan expresamente.',
       ...(c.oferta ? [ESCRIBIR_LA_OFERTA] : []),
+      FECHA_DEL_SERVICIO,
       SOLO_LO_QUE_PIDEN,
       valor
         ? `Al final, antes de la firma, una sección «Valor de la oferta» con una tabla de tres filas y nada más: Valor neto ${pesos(valor.neto)}; IVA (19%) ${pesos(valor.iva)}; Valor total ${pesos(valor.total)}. Esas cifras van exactas. En ninguna otra parte escribas precios ni montos: nada por ítem, por persona ni precios unitarios.`

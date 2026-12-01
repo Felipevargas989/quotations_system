@@ -4,6 +4,7 @@ import {
   normalizar,
   type PapelSinFormato,
   quienLoHace,
+  sonFotos,
   type TipoDeDeclaracion,
 } from './los-papeles';
 
@@ -90,8 +91,16 @@ export const cubierto = (papel: PapelSinFormato, piezas: PiezaDelSet[]) => {
         suyo.tipo === q.tipo
       );
     }
-    // Lo que sube la empresa: subido a mano con alguna palabra suya.
+    // Lo que sube la empresa: subido a mano con alguna palabra suya. Si
+    // piden fotos, cualquier imagen subida cuenta (01-12, 3904-1131-COT26).
     const nombre = normalizar(p.nombre);
+    if (
+      p.que_es === 'subido' &&
+      sonFotos(papel.nombre) &&
+      /\.(jpe?g|png|webp|heic|gif)$/i.test(p.nombre)
+    ) {
+      return true;
+    }
     return (
       p.que_es === 'subido' &&
       palabras(papel.nombre).some((x) => nombre.includes(x))

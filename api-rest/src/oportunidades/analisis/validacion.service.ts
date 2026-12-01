@@ -304,6 +304,16 @@ const delAnalisis = (
   };
 };
 
+/** Lo que va en el ZIP y la IA no pudo abrir (fotos, un archivo muy
+ *  pesado): cuenta como presente (01-12, 3904-1131-COT26: «Fotografías del
+ *  local» salió grave, «no está», y la foto de la piscina estaba subida). */
+export const loQueNoLeiste = (noLeidos: NoLeido[]): string =>
+  [
+    'TAMBIÉN VAN EN EL ZIP, AUNQUE NO LOS PUDISTE ABRIR (cuentan como presentes: nunca digas que faltan):',
+    ...noLeidos.map((n) => `- ${n.nombre}${n.motivo ? ` (${n.motivo})` : ''}`),
+    'Si uno de ellos es lo que piden las bases (por ejemplo, una foto cuando piden fotografías del local), ese requisito está presentado: márcalo "revisar" como "menor", diciendo que no lo pudiste abrir y que la empresa lo revise.',
+  ].join('\n');
+
 @Injectable()
 export class ValidacionService {
   private clienteAnthropic: Anthropic | null = null;
@@ -453,6 +463,14 @@ export class ValidacionService {
             role: 'user',
             content: [
               ...bloques,
+              ...(noLeidosFinal.length > 0
+                ? [
+                    {
+                      type: 'text' as const,
+                      text: loQueNoLeiste(noLeidosFinal),
+                    },
+                  ]
+                : []),
               {
                 type: 'text',
                 text:

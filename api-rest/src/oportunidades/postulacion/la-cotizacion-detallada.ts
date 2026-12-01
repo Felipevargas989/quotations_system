@@ -244,9 +244,9 @@ export const diasDeLaCotizacion = (
         ? 'Todo el evento'
         : fecha
           ? fechaDelDia(fecha).replace(/^./, (c) => c.toUpperCase())
-          : d > 0
+          : conDia.length > 1 && d > 0
             ? `Día ${d}`
-            : 'Todo el evento';
+            : EN_LA_FECHA_DE_LA_OC.replace(/^./, (c) => c.toUpperCase());
     return {
       titulo,
       lineas,
@@ -254,6 +254,11 @@ export const diasDeLaCotizacion = (
     };
   });
 };
+
+/** Cuando las bases no dicen el día del servicio (01-12, 3904-1131-COT26:
+ *  la cotización salió con la fecha de hoy). */
+export const EN_LA_FECHA_DE_LA_OC =
+  'en la fecha que indique la orden de compra';
 
 /** «el miércoles 11 y el jueves 12 de noviembre de 2026». */
 export const plazoDeLaCotizacion = (
