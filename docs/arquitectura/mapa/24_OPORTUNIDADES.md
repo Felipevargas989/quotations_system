@@ -207,6 +207,7 @@ La 122 también agrega `'oportunidades'` a `companies.modulos_propios` de la emp
 
 ## 6. Reglas de negocio acordadas
 
+- **Una marca [COMPLETAR] siempre se borra** (doc 17, decisión 134, 01-12): en un párrafo que no se edita entero, la marca sola se edita y se guarda aparte (`marcas` en `PUT …/editor`, `guardarCambios`); un clic la deja marcada entera.
 - **Nuevo = no está en la base** (doc 17, decisión 2). Lo que Mercado Público mostró tarde, o se publicó un viernes en la noche, entra en la corrida siguiente.
 - **Las licitaciones se guardan de todo Chile.** La región solo viene en el detalle, así que hay que abrir cada licitación nueva igual; guardarlas evita volver a abrirlas en cada pasada. El doc 17 §5.1 decía "si es de la región se guarda"; **Felipe confirmó todo Chile el 17-10** (decisión 12). La IA lee solo lo de las regiones de cada empresa.
 - **Mercado Público a veces responde 200 con el error adentro** (`{ Codigo, Mensaje }`, lección del código del bot): `errorDeLaApi` lo convierte en error; el 10500 ("peticiones simultáneas") se espera y se reintenta. Una lista de activas sin `Listado` es una falla, nunca "no hay nada".

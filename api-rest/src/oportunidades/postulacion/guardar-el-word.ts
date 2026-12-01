@@ -1,7 +1,17 @@
 import { archivoDelZip, nombresDelZip, textoDeDocx } from '../analisis/docx';
-import { leerElWord, type ParrafoEditable } from './el-word-editable';
+import {
+  corridasParaVer,
+  leerElWord,
+  type ParrafoEditable,
+} from './el-word-editable';
 import type { Alineacion, Formato } from './estilos-del-word';
-import { arbolDelXml, enXml, hijo, type Nodo } from './xml-del-word';
+import {
+  arbolDelXml,
+  decodificar,
+  enXml,
+  hijo,
+  type Nodo,
+} from './xml-del-word';
 import { armarZip } from './zip';
 
 // GUARDAR LO EDITADO EN EL MISMO WORD (decisión 78 del doc 17, 24-10): se
@@ -32,6 +42,17 @@ export type ParrafoEditado = {
   id: number;
   tramos: TramoEditado[];
   alineacion?: AlineacionEditada;
+};
+
+/** Una marca [COMPLETAR] de un párrafo que no se edita entero (01-12,
+ *  4364-621-COT26: la marca del plazo estaba en uno así y no se podía
+ *  borrar). `k`: cuál de las marcas del párrafo; `antes`: cómo estaba;
+ *  `texto`: lo que queda en su lugar (vacío = se borra). */
+export type MarcaEditada = {
+  p: number;
+  k: number;
+  antes: string;
+  texto: string;
 };
 
 /** No se guarda, por lo que dice el mensaje. */
@@ -337,12 +358,90 @@ export const conElDocumento = (docx: Buffer, xml: string): Buffer => {
   );
 };
 
+const MARCA = /\[(?:COMPLETAR|ILEGIBLE)[^\]]*\]/gi;
+
+type Reemplazo = { inicio: number; fin: number; nuevo: string };
+
+/** Dónde va cada marca editada: su `w:t` entero, con el texto nuevo. Se
+ *  cuentan como en la pantalla, en el orden de sus corridas; la marca tiene
+ *  que estar entera en un mismo `w:t` y ser la que se vio. */
+const reemplazosDeLasMarcas = (
+  xml: string,
+  marcables: Map<number, Nodo>,
+  marcas: readonly MarcaEditada[],
+): Reemplazo[] => {
+  const porTexto = new Map<Nodo, string>();
+  const corridasConCambios: Nodo[] = [];
+  const vistas = new Set<string>();
+  for (const m of marcas) {
+    const p = marcables.get(m.p);
+    if (!p || vistas.has(`${m.p}:${m.k}`)) {
+      throw new NoSeGuarda(
+        `La marca del párrafo ${m.p + 1} no se puede cambiar.`,
+      );
+    }
+    vistas.add(`${m.p}:${m.k}`);
+    let k = 0;
+    let hecha = false;
+    for (const r of corridasParaVer(p)) {
+      for (const t of r.hijos.filter((h) => h.nombre === 'w:t')) {
+        const actual =
+          porTexto.get(t) ??
+          decodificar(xml.slice(t.finApertura, t.inicioCierre));
+        const original = decodificar(xml.slice(t.finApertura, t.inicioCierre));
+        for (const hallada of original.matchAll(MARCA)) {
+          if (k++ !== m.k) continue;
+          if (hallada[0] !== m.antes || !actual.includes(m.antes)) {
+            throw new NoSeGuarda(
+              'El Word cambió mientras se editaba: ábrelo de nuevo.',
+            );
+          }
+          porTexto.set(t, actual.replace(m.antes, m.texto));
+          if (!corridasConCambios.includes(r)) corridasConCambios.push(r);
+          hecha = true;
+        }
+        if (hecha) break;
+      }
+      if (hecha) break;
+    }
+    if (!hecha) {
+      throw new NoSeGuarda(`La marca del párrafo ${m.p + 1} no se encontró.`);
+    }
+  }
+  const textos = [...porTexto].map(([t, texto]) => ({
+    inicio: t.inicio,
+    fin: t.fin,
+    nuevo: `<w:t xml:space="preserve">${escapar(texto)}</w:t>`,
+  }));
+  // Lo llenado pierde el amarillo, como en un párrafo editable: la corrida
+  // que ya no tiene marcas queda sin resaltado ni sombreado.
+  const resaltados = corridasConCambios.flatMap((r) => {
+    const rPr = hijo(r, 'w:rPr');
+    const quedan = r.hijos
+      .filter((h) => h.nombre === 'w:t')
+      .some((t) =>
+        new RegExp(MARCA.source, 'i').test(
+          porTexto.get(t) ??
+            decodificar(xml.slice(t.finApertura, t.inicioCierre)),
+        ),
+      );
+    if (!rPr || quedan) return [];
+    const sin = rPr.hijos.filter((h) =>
+      ['w:highlight', 'w:shd'].includes(h.nombre),
+    );
+    return sin.map((h) => ({ inicio: h.inicio, fin: h.fin, nuevo: '' }));
+  });
+  return [...textos, ...resaltados];
+};
+
 /** El Word con los párrafos editados. `version`: la huella con que se
- *  abrió (si el Word cambió desde entonces, OtraVersion). */
+ *  abrió (si el Word cambió desde entonces, OtraVersion). `marcas`: las
+ *  [COMPLETAR] cambiadas en párrafos que no se editan enteros. */
 export const guardarCambios = (
   docx: Buffer,
   version: string,
   parrafos: readonly ParrafoEditado[],
+  marcas: readonly MarcaEditada[] = [],
 ): Buffer => {
   const lectura = leerElWord(docx);
   if (!lectura) throw new NoSeGuarda('Este Word no se puede editar aquí.');
@@ -357,12 +456,17 @@ export const guardarCambios = (
         throw new NoSeGuarda(`El párrafo ${p.id + 1} no se puede editar aquí.`);
       }
       vistos.add(p.id);
-      return { e, nuevo: parrafoNuevo(lectura.xml, e, p) };
+      return {
+        inicio: e.nodo.inicio,
+        fin: e.nodo.fin,
+        nuevo: parrafoNuevo(lectura.xml, e, p),
+      };
     })
-    .sort((a, b) => b.e.nodo.inicio - a.e.nodo.inicio);
+    .concat(reemplazosDeLasMarcas(lectura.xml, lectura.marcables, marcas))
+    .sort((a, b) => b.inicio - a.inicio);
   // De atrás hacia adelante: así no se corren los lugares de los demás.
   const xml = cambios.reduce(
-    (x, c) => x.slice(0, c.e.nodo.inicio) + c.nuevo + x.slice(c.e.nodo.fin),
+    (x, c) => x.slice(0, c.inicio) + c.nuevo + x.slice(c.fin),
     lectura.xml,
   );
   if (!arbolDelXml(xml)) throw new NoSeGuarda('El Word quedaría dañado.');

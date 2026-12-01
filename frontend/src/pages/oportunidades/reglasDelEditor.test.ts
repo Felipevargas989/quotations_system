@@ -176,7 +176,7 @@ describe("lo que se ve: saltos de página, [ILEGIBLE], letra y color", () => {
 });
 
 describe("parrafosPorId y cuantosPendientes", () => {
-  it("solo los editables, también los de una tabla", () => {
+  it("todos los párrafos, también los que no se editan enteros y los de una tabla (01-12)", () => {
     const ids = parrafosPorId([
       PARRAFO,
       { ...PARRAFO, id: 4, editable: false, motivo: "tiene una imagen" },
@@ -185,7 +185,7 @@ describe("parrafosPorId y cuantosPendientes", () => {
         filas: [[{ bloques: [{ ...PARRAFO, id: 7 }] }]],
       },
     ]);
-    expect([...ids.keys()]).toEqual([3, 7]);
+    expect([...ids.keys()]).toEqual([3, 4, 7]);
   });
 
   it("cuenta los [COMPLETAR] que quedan", () => {

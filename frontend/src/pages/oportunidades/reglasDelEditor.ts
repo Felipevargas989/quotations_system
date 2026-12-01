@@ -55,24 +55,32 @@ export const SALTO_DE_PAGINA =
 const conSaltos = (t: string) =>
   escaparHtml(t).replace(/\n/g, "<br>").replace(/\f/g, SALTO_DE_PAGINA);
 
-/** Lo pendiente, en amarillo. */
-const conPendientes = (t: string) =>
+/** Lo pendiente, en amarillo. En un párrafo que no se edita entero, la
+ *  marca sola sí se edita (01-12): se borra o se escribe encima. */
+const conPendientes = (t: string, marcaEditable: boolean) =>
   t
     .split(/(\[(?:COMPLETAR|ILEGIBLE)[^\]]*\])/gi)
     .map((x, i) =>
       i % 2 === 1
-        ? `<mark data-completar="" class="bg-yellow-200 rounded-sm">${conSaltos(x)}</mark>`
+        ? `<mark data-completar=""${marcaEditable ? ' contenteditable="true"' : ""} class="bg-yellow-200 rounded-sm">${conSaltos(x)}</mark>`
         : conSaltos(x),
     )
     .join("");
 
+/** Las marcas pendientes de un párrafo, en el orden en que se ven. */
+export const marcasDe = (p: ParrafoDelWord): string[] =>
+  p.tramos.flatMap((t) => t.t.match(PENDIENTE) ?? []);
+
 /** El párrafo para escribir encima. Si termina en salto de línea, lleva un
  *  `<br>` más: sin él el navegador no muestra la última línea vacía. */
-export const htmlDelParrafo = (p: ParrafoDelWord): string => {
+export const htmlDelParrafo = (
+  p: ParrafoDelWord,
+  marcasEditables = false,
+): string => {
   const html = p.tramos
     .map(
       (t) =>
-        `<span${t.r === undefined ? "" : ` data-r="${t.r}"`} style="${estiloDe(t)}">${conPendientes(t.t)}</span>`,
+        `<span${t.r === undefined ? "" : ` data-r="${t.r}"`} style="${estiloDe(t)}">${conPendientes(t.t, marcasEditables)}</span>`,
     )
     .join("");
   return p.tramos[p.tramos.length - 1]?.t.endsWith("\n") ? `${html}<br>` : html;
@@ -226,10 +234,11 @@ export const parrafosPorId = (
 ): Map<number, ParrafoDelWord> => {
   const todos = new Map<number, ParrafoDelWord>();
   const recorrer = (b: BloqueDelWord) => {
-    if (b.tipo === "parrafo") {
-      if (b.editable) todos.set(b.id, b);
-    } else
-      b.filas.forEach((f) => f.forEach((c) => c.bloques.forEach(recorrer)));
+    // También los que no se editan enteros: sus marcas [COMPLETAR] sí
+    // (01-12). Los editables se reconocen por `data-p`, los otros por
+    // `data-pc`.
+    if (b.tipo === "parrafo") todos.set(b.id, b);
+    else b.filas.forEach((f) => f.forEach((c) => c.bloques.forEach(recorrer)));
   };
   bloques.forEach(recorrer);
   return todos;

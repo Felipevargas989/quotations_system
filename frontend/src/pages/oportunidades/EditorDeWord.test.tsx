@@ -213,6 +213,7 @@ describe("El documento, para verlo y editarlo", () => {
         13,
         "a".repeat(40),
         CAMBIO,
+        [],
       ),
     );
     // Se relee el Word guardado, en su ruta nueva, sin cerrar.
@@ -237,21 +238,27 @@ describe("El documento, para verlo y editarlo", () => {
     expect(p.style.textAlign).toBe("right");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() =>
-      expect(e.guardarElWord).toHaveBeenCalledWith(40, 13, "a".repeat(40), [
-        {
-          id: 1,
-          tramos: [
-            {
-              r: 0,
-              t: "[COMPLETAR: tamaño de la piscina]",
-              b: false,
-              i: false,
-              u: false,
-            },
-          ],
-          alineacion: "derecha",
-        },
-      ]),
+      expect(e.guardarElWord).toHaveBeenCalledWith(
+        40,
+        13,
+        "a".repeat(40),
+        [
+          {
+            id: 1,
+            tramos: [
+              {
+                r: 0,
+                t: "[COMPLETAR: tamaño de la piscina]",
+                b: false,
+                i: false,
+                u: false,
+              },
+            ],
+            alineacion: "derecha",
+          },
+        ],
+        [],
+      ),
     );
   });
 
@@ -266,6 +273,7 @@ describe("El documento, para verlo y editarlo", () => {
       13,
       "a".repeat(40),
       CAMBIO,
+      [],
     );
     expect(
       await screen.findByText(/Validando tus documentos contra las bases/),
@@ -408,6 +416,7 @@ describe("El documento, para verlo y editarlo", () => {
       13,
       "a".repeat(40),
       CAMBIO,
+      [],
     );
   });
 
@@ -437,6 +446,77 @@ describe("El documento, para verlo y editarlo", () => {
     fireEvent.input(document.querySelector('[data-p="1"]') as HTMLElement);
     expect(nuevo.style.backgroundColor).toBe("");
     expect(screen.queryByText(/por completar/)).not.toBeInTheDocument();
+  });
+
+  it("la marca de un párrafo que no se edita entero se borra o se reemplaza sola (01-12, 4364-621-COT26)", async () => {
+    e.abrirElWord.mockResolvedValue({
+      version: "a".repeat(40),
+      bloques: [
+        {
+          tipo: "parrafo",
+          id: 7,
+          editable: false,
+          motivo: "tiene un control de contenido",
+          formato: { b: false, i: false, u: false },
+          tramos: [
+            { t: "Plazo de entrega: ", b: false, i: false, u: false },
+            {
+              t: "[COMPLETAR: plazo en días hábiles]",
+              b: false,
+              i: false,
+              u: false,
+            },
+          ],
+        },
+      ],
+    });
+    pintar();
+    const marca = await screen.findByText("[COMPLETAR: plazo en días hábiles]");
+    expect(marca).toHaveAttribute("contenteditable", "true");
+    // Un clic la deja marcada entera, para escribir encima.
+    fireEvent.click(marca);
+    expect(window.getSelection()?.toString()).toBe(
+      "[COMPLETAR: plazo en días hábiles]",
+    );
+    marca.textContent = "30 días hábiles";
+    fireEvent.input(marca);
+    expect(screen.queryByText(/por completar/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(e.guardarElWord).toHaveBeenCalledWith(
+        40,
+        13,
+        "a".repeat(40),
+        [],
+        [
+          {
+            p: 7,
+            k: 0,
+            antes: "[COMPLETAR: plazo en días hábiles]",
+            texto: "30 días hábiles",
+          },
+        ],
+      ),
+    );
+  });
+
+  it("en el encabezado la marca no se edita", async () => {
+    e.abrirElWord.mockResolvedValue({
+      ...WORD,
+      encabezado: [
+        {
+          tipo: "parrafo",
+          id: 0,
+          editable: false,
+          motivo: "está en el encabezado",
+          formato: { b: false, i: false, u: false },
+          tramos: [{ t: "[COMPLETAR: logo]", b: false, i: false, u: false }],
+        },
+      ],
+    });
+    pintar();
+    const marca = await screen.findByText("[COMPLETAR: logo]");
+    expect(marca).not.toHaveAttribute("contenteditable");
   });
 
   it("salir con cambios pregunta antes", async () => {

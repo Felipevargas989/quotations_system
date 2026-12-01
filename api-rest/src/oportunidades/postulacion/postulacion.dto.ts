@@ -169,6 +169,31 @@ export class ParrafoEditadoDto {
   tramos!: TramoEditadoDto[];
 }
 
+/** Una marca [COMPLETAR] de un párrafo que no se edita entero (tiene un
+ *  control de contenido, un campo, un vínculo...): se borra o se reemplaza
+ *  sola, sin tocar lo demás (01-12, 4364-621-COT26). `k`: cuál de las
+ *  marcas del párrafo, desde 0. */
+export class MarcaEditadaDto {
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  p!: number;
+
+  @IsInt()
+  @Min(0)
+  @Max(1_000)
+  k!: number;
+
+  /** La marca como estaba: si no calza con la del Word, no se guarda. */
+  @IsString()
+  @MaxLength(5_000)
+  antes!: string;
+
+  @IsString()
+  @MaxLength(5_000)
+  texto!: string;
+}
+
 /** Guardar un Word editado en Eventia (decisión 78): la huella con que se
  *  abrió y solo los párrafos que cambiaron. */
 export class GuardarElWordDto {
@@ -180,4 +205,11 @@ export class GuardarElWordDto {
   @ValidateNested({ each: true })
   @Type(() => ParrafoEditadoDto)
   parrafos!: ParrafoEditadoDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => MarcaEditadaDto)
+  marcas?: MarcaEditadaDto[];
 }
