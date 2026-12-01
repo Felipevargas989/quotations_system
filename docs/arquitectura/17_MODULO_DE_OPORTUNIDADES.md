@@ -1069,6 +1069,9 @@ Las tres rondas de la prueba de la lectura corta (12-11; la vara: 0 «no es para
     - Una descartada que se reabre en segundo llamado no vuelve sola a «en estudio»: el cierre nuevo queda en su ficha y en el historial.
     - Lo fijan `compras-agiles-al-dia.spec.ts`, `cotizantes.spec.ts` y `resultados-compra-agil.spec.ts`.
 
+151. **Un requisito no sale dos veces en «Validar todo» por estar escrito con otras palabras** (01-12, Felipe con la 1532886-7-LE26: el OS10 salía dos veces, una de la lista de las bases —«…ante OS10 de Carabineros», «No está en tu carpeta ni en tu postulación»— y otra de la validación —«…ante OS10 de Carabineros de Chile, vigente»—; Felipe: *"se repite dos veces el mismo problema"*).
+    - Antes se comparaban los nombres exactos. Ahora `mismoRequisito` (`frontend/src/pages/oportunidades/mismoRequisito.ts`) compara las palabras con contenido: si el 85 % de las del nombre más corto está en el otro, es el mismo requisito y queda solo el de la validación, que trae el detalle.
+    - Los números cuentan: «Formulario N°1» y «Formulario N°2» siguen siendo dos. Lo fija `mismoRequisito.test.ts`.
 152. **Las fotos del recinto van en un solo PDF** (01-12, Felipe: *"lo mismo que cuando pidan fotos, adjuntarlas en el mismo pdf que descargo"* y *"sí, en un PDF"*). Antes iban sueltas en la carpeta «Fotos del recinto» del ZIP, una imagen por archivo (12 en la 3904-1131-COT26).
     - `lasFotosDelRecinto` arma una sola pieza, «Fotos del recinto.pdf», sin archivo propio (`ruta` vacía) y con las fotos como `adjuntos`, en orden por nombre. Al armar el ZIP parte de un PDF en blanco (`pdfEnBlanco`) y `unirPdf` pega una foto por página tamaño carta, igual que los respaldos del anexo de experiencia (19-10).
     - Lo que no se puede pegar (HEIC, WEBP) va suelto en «Fotos del recinto» (`aparteEn`). Si no se pegó ninguna, el PDF no va.
