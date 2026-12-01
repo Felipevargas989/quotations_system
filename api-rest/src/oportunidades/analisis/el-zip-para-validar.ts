@@ -51,14 +51,16 @@ export const loQueVaEnElZip = (piezas: PiezaDelSet[]): ArchivoParaValidar[] => {
   };
   for (const p of piezas) {
     const donde = dondeVa(p);
-    sumar({
-      nombre: p.nombre,
-      ruta: p.ruta,
-      bytes: p.bytes,
-      donde,
-      que_es: p.que_es,
-      titulo: `${donde} / ${p.nombre}`,
-    });
+    // Decisión 152: un PDF sin archivo propio (las fotos) solo trae lo suyo.
+    if (p.ruta)
+      sumar({
+        nombre: p.nombre,
+        ruta: p.ruta,
+        bytes: p.bytes,
+        donde,
+        que_es: p.que_es,
+        titulo: `${donde} / ${p.nombre}`,
+      });
     for (const a of p.adjuntos ?? []) {
       sumar({
         nombre: a.nombre,
