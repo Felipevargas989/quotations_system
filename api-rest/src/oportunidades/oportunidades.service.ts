@@ -166,7 +166,11 @@ export class OportunidadesService {
     const filas = await this.repo.listar(companyId, {
       vigentes,
       semaforo: dto.semaforo,
-      sinRojas: dto.sin_rojas === true,
+      parte: dto.de_partida
+        ? 'de_partida'
+        : dto.sin_rojas
+          ? 'sin_rojas'
+          : undefined,
       estado: dto.estado,
       tipo: dto.tipo,
       limite: dto.limite ?? LIMITE_DE_LA_BANDEJA,

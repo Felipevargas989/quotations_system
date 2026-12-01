@@ -242,7 +242,7 @@ describe('OportunidadesRepository — lo de cada empresa filtra por company_id',
 
   it('sin rojas: todo menos las rojas, y lo sin leer también entra (medición de salud, 01-12-2026)', async () => {
     const { repo, consultas } = armar();
-    await repo.listar(1, { vigentes: true, sinRojas: true, limite: 3000 });
+    await repo.listar(1, { vigentes: true, parte: 'sin_rojas', limite: 3000 });
     const filtros = consultas[0].pasos.filter((p) => p[0] === 'or');
     expect(filtros).toContainEqual([
       'or',
@@ -250,6 +250,15 @@ describe('OportunidadesRepository — lo de cada empresa filtra por company_id',
     ]);
     // El de lo vigente sigue ahí, sobre el proceso.
     expect(filtros).toHaveLength(2);
+  });
+
+  it('de partida: además de lo que no es rojo, las rojas de comuna cercana (Felipe, 01-12-2026: la lista saltaba)', async () => {
+    const { repo, consultas } = armar();
+    await repo.listar(1, { vigentes: true, parte: 'de_partida', limite: 3000 });
+    expect(consultas[0].pasos).toContainEqual([
+      'or',
+      'semaforo.neq.rojo,semaforo.is.null,alertas.cs.{comuna_cercana}',
+    ]);
   });
 
   it('el historial (vigentes: false) no filtra por cierre', async () => {

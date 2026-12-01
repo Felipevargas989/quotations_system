@@ -163,7 +163,7 @@ describe('OportunidadesService — la bandeja', () => {
     expect(repo.listar).toHaveBeenCalledWith(1, {
       vigentes: true,
       semaforo: undefined,
-      sinRojas: false,
+      parte: undefined,
       estado: undefined,
       tipo: undefined,
       limite: 3000,
@@ -176,12 +176,18 @@ describe('OportunidadesService — la bandeja', () => {
     await servicio.listar(1, { sin_rojas: true });
     expect(repo.listar).toHaveBeenLastCalledWith(
       1,
-      expect.objectContaining({ vigentes: true, sinRojas: true }),
+      expect.objectContaining({ vigentes: true, parte: 'sin_rojas' }),
     );
     await servicio.listar(1, { semaforo: 'rojo' });
     expect(repo.listar).toHaveBeenLastCalledWith(
       1,
-      expect.objectContaining({ semaforo: 'rojo', sinRojas: false }),
+      expect.objectContaining({ semaforo: 'rojo', parte: undefined }),
+    );
+    // Lo que se ve de partida manda sobre «sin rojas».
+    await servicio.listar(1, { de_partida: true, sin_rojas: true });
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ vigentes: true, parte: 'de_partida' }),
     );
   });
 
