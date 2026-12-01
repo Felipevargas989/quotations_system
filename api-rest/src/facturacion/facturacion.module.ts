@@ -24,6 +24,7 @@ import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.serv
 import { ConexionConFacturacionCl } from './facturas/conexion';
 import { DocumentosTributariosRepository } from './facturas/documentos-tributarios.repository';
 import { FacturaSinEventoController } from './facturas/factura-sin-evento.controller';
+import { FacturasDelEventoService } from './facturas/facturas-del-evento.service';
 import { FacturasController } from './facturas/facturas.controller';
 import { FacturasService } from './facturas/facturas.service';
 import { PorFacturarController } from './facturas/por-facturar.controller';
@@ -97,6 +98,8 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     LeerOrdenDeCompraService,
     FacturasService,
     PorFacturarService,
+    // Lo facturado de un evento, para BelIA (doc 20 §21): solo lee.
+    FacturasDelEventoService,
     DocumentosTributariosRepository,
     ConexionConFacturacionCl,
     BoletasService,
@@ -111,6 +114,6 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     RecibidosService,
     RecibidosRepository,
   ],
-  exports: [OrdenesDeCompraService],
+  exports: [OrdenesDeCompraService, FacturasDelEventoService],
 })
 export class FacturacionModule {}

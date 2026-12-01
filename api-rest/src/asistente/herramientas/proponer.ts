@@ -426,6 +426,11 @@ export const proponerSeguimiento: Herramienta = {
         description:
           'Solo para RESPONDERLE al cliente («respóndele que…», «contéstale…»): lo que la persona quiere decirle, en sus palabras. Con esto no es un seguimiento: responde el último correo del cliente en su hilo, en cualquier estado (también requerimientos). Sin esto, el seguimiento de siempre.',
       },
+      adjuntar_facturas: {
+        type: 'boolean',
+        description:
+          'Con `instruccion`: el borrador lleva adjunto el PDF de las facturas vigentes del evento y la IA las nombra por su folio y monto. Solo si la persona pide mandar o adjuntar las facturas y su cargo ve la facturación (mira antes facturas_del_evento).',
+      },
     },
   },
   // Recepción también, en las cotizaciones de particulares (doc 21).
@@ -437,6 +442,7 @@ export const proponerSeguimiento: Herramienta = {
       ctx.usuario,
       cual(entrada, ctx),
       texto(entrada.instruccion, 1500) ?? null,
+      entrada.adjuntar_facturas === true,
     );
     mostrar(ctx, tarjeta);
     return {

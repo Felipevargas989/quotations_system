@@ -12,6 +12,7 @@ import {
   proponerEnvioDeCotizaciones,
   proponerEnvioDeSeguimientos,
 } from './envio';
+import { facturasDelEvento } from './facturas';
 import {
   lecciones,
   proponerDecisionDeLeccion,
@@ -68,6 +69,8 @@ export const HERRAMIENTAS: readonly Herramienta[] = [
   // Doc 20 §19: enviar las solicitadas, con una tarjeta por correo.
   proponerEnvioDeCotizaciones,
   proponerEnvioDeSeguimientos,
+  // Doc 20 §21: las facturas de un evento, solo lectura.
+  facturasDelEvento,
 ];
 
 /** Las que puede usar esta persona: su cargo las ve en pantalla (con los

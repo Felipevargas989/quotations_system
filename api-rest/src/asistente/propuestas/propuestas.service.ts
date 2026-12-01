@@ -165,9 +165,10 @@ export class PropuestasService {
     usuario: User,
     por: { numero: number } | { id: string },
     instruccion?: string | null,
+    facturas = false,
   ): Promise<TarjetaDePropuesta> {
     await this.deRecepcion.alProponerSeguimiento(usuario, por);
-    return this.conSeguimiento().proponer(usuario, por, instruccion);
+    return this.conSeguimiento().proponer(usuario, por, instruccion, facturas);
   }
 
   /** Arma la propuesta de cambiar los servicios y la guarda. Lo que no se
