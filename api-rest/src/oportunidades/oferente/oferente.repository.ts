@@ -133,6 +133,30 @@ export class OferenteRepository {
     return (data as Oferente | null) ?? null;
   }
 
+  /** El RUT de una persona de la empresa (módulo de Personas, `people`),
+   *  por su nombre exacto, sin mayúsculas ni espacios de más. Solo si hay
+   *  una sola con ese nombre. Lo usa el armado de los formularios para el
+   *  RUT de la coordinadora (01-12): no se escribe en ningún registro. */
+  async rutDeLaPersona(
+    companyId: number,
+    nombre: string,
+  ): Promise<string | null> {
+    const limpio = nombre.trim().replace(/\s+/g, ' ');
+    if (!limpio) return null;
+    const { data, error } = await this.db
+      .from('people')
+      .select('rut')
+      .eq('company_id', companyId)
+      .ilike(
+        'name',
+        limpio.replace(/[%_\\]/g, (c) => `\\${c}`),
+      )
+      .limit(2);
+    if (error) throw error;
+    const filas = (data ?? []) as Array<{ rut: string | null }>;
+    return filas.length === 1 ? filas[0].rut?.trim() || null : null;
+  }
+
   /** Guarda solo lo que viene (un upsert por empresa no toca las demás
    *  columnas). */
   async guardar(companyId: number, cambios: Partial<Oferente>): Promise<void> {

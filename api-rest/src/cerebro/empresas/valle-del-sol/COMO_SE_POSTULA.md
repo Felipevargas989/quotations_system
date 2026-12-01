@@ -24,8 +24,8 @@ armado de los formularios, la propuesta técnica y la validación.
 - Comprobante o aviso de pago: el correo para pagos guardado
   (pagos@valledelsolquillon.cl) y el celular +56 9 5095 5947. El banco, la
   cuenta y el titular salen de lo guardado en Configuración de empresa.
-- Firma: el nombre del representante legal y, debajo,
-  «Gerente General · Representante legal · Valle del Sol Quillon SPA».
+- Firma: el nombre del representante legal y, debajo, su cargo
+  «Gerente General y Representante Legal» y «Valle del Sol Quillon SPA».
 
 ## Si falta un dato menor, criterio: nunca en blanco
 
@@ -141,11 +141,14 @@ persona; tipo auditorio, solo sillas, 1 m² por persona).
   Hilton, Canela & Pimienta) son de la competencia: nunca se copian sus
   datos ni su experiencia.
 
-## Mientras Felipe fija la regla de tres datos
+## Tres datos fijos (Felipe, 01-12-2026: «esos datos los tienes»)
 
 - Nombre de fantasía: Valle del Sol Quillón.
-- Correo del representante, si no está guardado: felipe@valledelsolquillon.cl.
-- Cargo del representante: «Gerente General y Representante Legal».
+- Correo del representante: felipe@valledelsolquillon.cl.
+- Cargo del representante, también en la firma: «Gerente General y
+  Representante Legal».
+- El RUT de la coordinadora sale de Personas (viene arriba, con los datos
+  de la empresa): nunca queda por completar.
 
 ## [COMPLETAR] solo para decisiones reales
 

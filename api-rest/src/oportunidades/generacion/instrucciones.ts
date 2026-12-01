@@ -149,6 +149,8 @@ export type ContextoDeGeneracion = {
   hoyLargo: string;
   oferente: Oferente;
   empresa: EmpresaDeConfiguracion | null;
+  /** El RUT de la coordinadora, de Personas (01-12). */
+  coordinador_rut?: string | null;
   bases: LoQuePidenLasBases | null;
   /** Lo que la empresa tiene en Eventia (17-10): su carta, sin precios, y
    *  sus eventos realizados de los últimos 4 años. */
@@ -234,6 +236,9 @@ const laEmpresa = (c: ContextoDeGeneracion): string[] => {
     ...DATOS.filter(([campo]) => o[campo]).map(
       ([campo, etiqueta]) => `- ${etiqueta}: ${o[campo]}`,
     ),
+    ...(c.coordinador_rut
+      ? [`- RUT del coordinador: ${c.coordinador_rut}`]
+      : []),
     ...(c.empresa?.name ? [`- Nombre de fantasía: ${c.empresa.name}`] : []),
     ...(web ? [`- Página web: ${web}`] : []),
     // Decisión 43 (19-10): el Formulario N°1 del Profesor los pedía aparte.

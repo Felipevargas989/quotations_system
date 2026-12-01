@@ -1016,6 +1016,11 @@ Las tres rondas de la prueba de la lectura corta (12-11; la vara: 0 «no es para
     - Cambia la decisión 47 en la página web: antes mandaba Configuración; ahora manda la ficha del oferente cuando las dos tienen una (`laEmpresa` en `generacion/instrucciones.ts` y `las-declaraciones.ts`). Hoy es el único dato que está en los dos lugares.
     - Lo fija `datos-de-la-empresa.spec.ts`.
 
+140. **Tres datos fijos y el RUT de la coordinadora desde Personas** (01-12, Felipe: «esos datos los tienes»).
+    - Fijos en `COMO_SE_POSTULA.md`: nombre de fantasía «Valle del Sol Quillón», correo del representante felipe@valledelsolquillon.cl, y cargo «Gerente General y Representante Legal», también en la firma.
+    - **El RUT de la coordinadora** no estaba en la ficha del oferente (en la 4457-116-COT26 quedó [COMPLETAR]); está en Personas (`people.rut`). `OferenteRepository.rutDeLaPersona` lo busca por el nombre exacto de la coordinadora de la ficha, solo si hay una persona con ese nombre, y `contextoDeGeneracion` lo pasa a la IA como «RUT del coordinador». No va a ningún registro: si la búsqueda falla, el aviso no lleva el valor.
+    - Lo fijan `datos-de-la-empresa.spec.ts` y `cerebro.spec.ts`.
+
 **El cerebro común de la IA de Eventia, también al postular** (sin número de este documento: es la mejora 6 del doc 20 §17, la etapa 3 de «una sola IA»; 04-11, en producción esa noche, Felipe: *"conéctalo tú y a producción"*). El análisis de bases, «¿Puedo cumplir?», «Pregúntale a la IA», «Validar todo», los anexos y la propuesta técnica leen, después de sus instrucciones, lo que sabe de la empresa toda la IA de Eventia: las reglas de la casa (`LA_CASA.md`), su complejo (`EL_COMPLEJO.md`) y las lecciones aprobadas para «todas» (`cerebroPara(empresa, 'postular')`, sin las guías de armar ni de escribir).
     - Va con la frase «al postular, lo que piden las bases manda sobre esto»: lo de la casa sirve para saber qué ofrece y cómo trabaja la empresa, nunca para pasar por encima de las bases (la regla de la decisión 60).
     - En el análisis y las preguntas va dentro de `instruccionesComunes`, antes de la marca de caché: siguen mandando el mismo comienzo (decisión 115). Una lección aprobada cambia ese comienzo: la caché de las bases se escribe de nuevo una vez.

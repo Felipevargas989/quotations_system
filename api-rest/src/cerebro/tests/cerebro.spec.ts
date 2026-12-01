@@ -75,7 +75,10 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
     expect(t).toContain(
       'Contacto de facturación: Camila Carvajal, Administradora',
     );
-    expect(t).toContain('Gerente General · Representante legal');
+    expect(t).toContain('«Gerente General y Representante Legal»');
+    expect(t).toContain(
+      'Correo del representante: felipe@valledelsolquillon.cl',
+    );
     expect(t).toContain('Neto = total / 1,19');
     expect(t).toContain('«en Los Guindos 467, Quillón»');
     // Las respuestas tipo de las postulaciones de 2026.

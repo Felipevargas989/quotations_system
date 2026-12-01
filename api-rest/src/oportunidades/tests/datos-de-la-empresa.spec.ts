@@ -44,6 +44,23 @@ describe('Los datos de la empresa en los anexos', () => {
       expect(sistema).toContain('«30 días hábiles»');
     }));
 
+  it('el RUT de la coordinadora sale de Personas, por su nombre (01-12)', () =>
+    entorno(async () => {
+      const { oferente, servicio, ejecutar } = armar();
+      oferente.oferente.mockResolvedValue({
+        razon_social: 'PRUEBA SPA',
+        rut: '11.111.111-1',
+        coordinador_nombre: 'Ana Prueba',
+      });
+      const rutDeLaPersona = jest.fn().mockResolvedValue('22.222.222-2');
+      Object.assign(oferente, { rutDeLaPersona });
+      await servicio.generarAnexos(1, CUENTA, 40, { monto_total: 1_190_000 });
+      expect(rutDeLaPersona).toHaveBeenCalledWith(1, 'Ana Prueba');
+      expect(planDe(ejecutar).sistema).toContain(
+        '- RUT del coordinador: 22.222.222-2',
+      );
+    }));
+
   it('sin correo de pagos ni celular guardados, no los inventa', () =>
     entorno(async () => {
       const { oferente, servicio, ejecutar } = armar();
