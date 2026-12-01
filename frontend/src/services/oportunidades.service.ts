@@ -353,6 +353,16 @@ export interface Oferente {
   coordinador_correo: string | null;
   coordinador_telefono: string | null;
   sitio_web: string | null;
+  /** Los datos fijos (migración 225, decisión 141). */
+  nombre_fantasia: string | null;
+  coordinador_rut: string | null;
+  facturacion_nombre: string | null;
+  facturacion_cargo: string | null;
+  facturacion_correo: string | null;
+  facturacion_telefono: string | null;
+  pagos_celular: string | null;
+  vigencia_oferta: string | null;
+  plazo_entrega: string | null;
   experiencia: string | null;
   instalaciones: string | null;
   /** La foto de la firma, en el balde privado. */

@@ -149,8 +149,6 @@ export type ContextoDeGeneracion = {
   hoyLargo: string;
   oferente: Oferente;
   empresa: EmpresaDeConfiguracion | null;
-  /** El RUT de la coordinadora, de Personas (01-12). */
-  coordinador_rut?: string | null;
   bases: LoQuePidenLasBases | null;
   /** Lo que la empresa tiene en Eventia (17-10): su carta, sin precios, y
    *  sus eventos realizados de los últimos 4 años. */
@@ -207,6 +205,17 @@ const DATOS: ReadonlyArray<[CampoDelOferente, string]> = [
   ['coordinador_cargo', 'Cargo del coordinador'],
   ['coordinador_correo', 'Correo del coordinador'],
   ['coordinador_telefono', 'Teléfono del coordinador'],
+  // Decisión 141 (01-12): los datos fijos que antes vivían en las reglas
+  // del cerebro, ahora en la ficha del oferente.
+  ['coordinador_rut', 'RUT del coordinador'],
+  ['nombre_fantasia', 'Nombre de fantasía'],
+  ['facturacion_nombre', 'Contacto de facturación'],
+  ['facturacion_cargo', 'Cargo del contacto de facturación'],
+  ['facturacion_correo', 'Correo de facturación'],
+  ['facturacion_telefono', 'Teléfono de facturación'],
+  ['pagos_celular', 'Celular para el comprobante de pago'],
+  ['vigencia_oferta', 'Vigencia de la oferta por defecto'],
+  ['plazo_entrega', 'Plazo de entrega por defecto (en días hábiles)'],
 ];
 
 const laEmpresa = (c: ContextoDeGeneracion): string[] => {
@@ -236,10 +245,9 @@ const laEmpresa = (c: ContextoDeGeneracion): string[] => {
     ...DATOS.filter(([campo]) => o[campo]).map(
       ([campo, etiqueta]) => `- ${etiqueta}: ${o[campo]}`,
     ),
-    ...(c.coordinador_rut
-      ? [`- RUT del coordinador: ${c.coordinador_rut}`]
+    ...(c.empresa?.name && !o.nombre_fantasia
+      ? [`- Nombre de fantasía: ${c.empresa.name}`]
       : []),
-    ...(c.empresa?.name ? [`- Nombre de fantasía: ${c.empresa.name}`] : []),
     ...(web ? [`- Página web: ${web}`] : []),
     // Decisión 43 (19-10): el Formulario N°1 del Profesor los pedía aparte.
     '- Si un formulario pide la dirección, el teléfono o el correo del representante legal y no están arriba, usa los de la empresa.',
@@ -255,8 +263,8 @@ const laEmpresa = (c: ContextoDeGeneracion): string[] => {
       : []),
     ...(celular ? [`- Celular de la empresa: ${celular}`] : []),
     '- País: Chile.',
-    '- Si un formulario pide un contacto de facturación, de pagos o de cobranza, usa el que dicen las reglas de la empresa (más abajo, «Cómo se postula»); si no dicen nada, al coordinador (nombre, cargo, correo y teléfono). Si pide un celular y la persona no tiene uno propio arriba, usa el celular de la empresa; un teléfono fijo que no está arriba, el teléfono de la empresa.',
-    '- Plazo de entrega: como dicen las reglas de la empresa; si no dicen nada y las bases fijan las fechas del servicio, escribe «30 días hábiles», salvo que las bases exijan otro plazo.',
+    '- Si un formulario pide un contacto de facturación, de pagos o de cobranza, usa el contacto de facturación de arriba; si no hay, al coordinador (nombre, cargo, correo y teléfono). Si pide un celular y la persona no tiene uno propio arriba, usa el celular de la empresa; un teléfono fijo que no está arriba, el teléfono de la empresa.',
+    '- Plazo de entrega: el plazo por defecto de arriba; si no hay y las bases fijan las fechas del servicio, escribe «30 días hábiles». Si las bases exigen otro plazo, manda el de las bases.',
     '',
     'SU EXPERIENCIA (lo que escribió la empresa; no agregues nada):',
     o.experiencia?.trim() || '(no la ha escrito)',
