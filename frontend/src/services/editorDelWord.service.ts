@@ -97,6 +97,16 @@ export interface ParrafoEditado {
   alineacion?: AlineacionDelWord;
 }
 
+/** Una marca [COMPLETAR] de un párrafo que no se edita entero (tiene un
+ *  control de contenido, un campo...): se borra o se reemplaza sola
+ *  (01-12, 4364-621-COT26). `k`: cuál de las marcas del párrafo. */
+export interface MarcaEditada {
+  p: number;
+  k: number;
+  antes: string;
+  texto: string;
+}
+
 const ruta = (oportunidadId: number, adjuntoId: number) =>
   `${API_ROUTES.OPORTUNIDADES}/${oportunidadId}/adjuntos/${adjuntoId}/editor`;
 
@@ -110,8 +120,10 @@ export const guardarElWord = async (
   adjuntoId: number,
   version: string,
   parrafos: ParrafoEditado[],
+  marcas: MarcaEditada[] = [],
 ) =>
   (await apiRequest(ruta(oportunidadId, adjuntoId), "PUT", {
     version,
     parrafos,
+    ...(marcas.length > 0 ? { marcas } : {}),
   })) as AdjuntoDeOportunidad;

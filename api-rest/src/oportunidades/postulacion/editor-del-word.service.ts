@@ -7,8 +7,8 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import { sanitize } from 'src/storage/storage.service';
 import {
-  type Adjunto,
   AdjuntosRepository,
+  type Adjunto,
 } from '../adjuntos/adjuntos.repository';
 import { sello } from '../adjuntos/adjuntos.service';
 import { GeneracionService } from '../generacion/generacion.service';
@@ -23,6 +23,7 @@ import {
   guardarCambios,
   NoSeGuarda,
   OtraVersion,
+  type MarcaEditada,
   type ParrafoEditado,
 } from './guardar-el-word';
 import { conLaLetraDelFormulario } from './la-letra-del-formulario';
@@ -89,7 +90,11 @@ export class EditorDelWordService {
     companyId: number,
     oportunidadId: number,
     adjuntoId: number,
-    pedido: { version: string; parrafos: ParrafoEditado[] },
+    pedido: {
+      version: string;
+      parrafos: ParrafoEditado[];
+      marcas?: MarcaEditada[];
+    },
   ): Promise<Adjunto> {
     const ficha = await this.oportunidades.ficha(companyId, oportunidadId);
     if (!ficha) throw new NotFoundException('No encontramos esa oportunidad.');
@@ -101,7 +106,8 @@ export class EditorDelWordService {
         'La IA está trabajando en los documentos de esta licitación: guarda cuando termine.',
       );
     }
-    if (pedido.parrafos.length === 0) return a;
+    const marcas = pedido.marcas ?? [];
+    if (pedido.parrafos.length === 0 && marcas.length === 0) return a;
 
     let nuevo: Buffer;
     try {
@@ -109,6 +115,7 @@ export class EditorDelWordService {
         await this.adjuntos.bajarArchivo(a.ruta),
         pedido.version,
         pedido.parrafos,
+        marcas,
       );
     } catch (e) {
       if (e instanceof OtraVersion)
@@ -143,7 +150,7 @@ export class EditorDelWordService {
       this.logger.warn(`no se pudo borrar del balde: ${a.ruta}`);
     }
     this.logger.info(
-      `Word ${adjuntoId} editado en Eventia (oportunidad ${oportunidadId}, ${pedido.parrafos.length} párrafos)`,
+      `Word ${adjuntoId} editado en Eventia (oportunidad ${oportunidadId}, ${pedido.parrafos.length} párrafos, ${marcas.length} marcas)`,
     );
     return guardado;
   }
