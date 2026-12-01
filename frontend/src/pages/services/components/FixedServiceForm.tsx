@@ -29,6 +29,9 @@ interface FixedServiceFormProps {
   readonly service?: FixedService;
   readonly isEditing?: boolean;
   readonly initialTab?: "datos" | "receta";
+  /** Sin «Catálogo: productos y precios» (doc 22 §10): solo se marca «sin
+   *  costo» y se trabajan los costos; lo demás se ve, sin editarse. */
+  readonly soloCosteo?: boolean;
 }
 
 export default function FixedServiceForm({
@@ -38,6 +41,7 @@ export default function FixedServiceForm({
   service,
   isEditing = false,
   initialTab = "datos",
+  soloCosteo = false,
 }: FixedServiceFormProps) {
   const { company } = useAuth();
   // Los costos y la receta son del plan Opera y Crece (14-09-2026): sin el
@@ -123,7 +127,9 @@ export default function FixedServiceForm({
         no_cost: formData.no_cost || false,
       };
 
-      if (isEditing && service) {
+      if (isEditing && service && soloCosteo) {
+        await updateFixedService(service.id, { no_cost: payload.no_cost });
+      } else if (isEditing && service) {
         // Update existing fixed service
         await updateFixedService(service.id, payload);
       } else {
@@ -228,218 +234,232 @@ export default function FixedServiceForm({
             </SoloConLogistica>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <p className="text-red-800 text-sm">{error}</p>
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="name"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              Nombre *
-            </label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Nombre del servicio"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="calculation_type"
-              className="block text-sm font-medium text-gray-700 mb-1"
-            >
-              Tipo de Cálculo *
-            </label>
-            {/* Desplegable del sistema (pedido de Felipe 30-07): el
-                nativo del navegador se veía ajeno al resto. */}
-            <SelectWithSearch
-              options={SELECTABLE_CALCULATION_TYPES.map((type) => ({
-                value: type,
-                label: CALCULATION_TYPES_NAMES[type],
-              }))}
-              value={formData.calculation_type || ""}
-              onChange={(value) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  calculation_type: value as CalculationType,
-                }))
-              }
-              placeholder="Seleccionar tipo"
-              required
-            />
-            <div className="text-sm text-gray-500">
-              {formData.calculation_type !== CalculationType.FIJO &&
-                CALCULATION_TYPES_EXPLANATIONS[formData.calculation_type]}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {formData.calculation_type ===
-              CalculationType.VARIABLE_CON_LIMITES && (
-              <>
-                <div>
-                  <label
-                    htmlFor="min_price"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Precio Mínimo
-                  </label>
-                  <NumberInput
-                    id="min_price"
-                    name="min_price"
-                    value={formData.min_price}
-                    onChange={(value) => {
-                      setFormData((prev) => ({
-                        ...prev,
-                        min_price: value ? Number(value) : undefined,
-                      }));
-                    }}
-                    min={0}
-                    formatThousands={true}
-                    placeholder="0.00"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="max_price"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Precio Máximo
-                  </label>
-                  <NumberInput
-                    id="max_price"
-                    name="max_price"
-                    value={formData.max_price}
-                    onChange={(value) => {
-                      setFormData((prev) => ({
-                        ...prev,
-                        max_price: value ? Number(value) : undefined,
-                      }));
-                    }}
-                    min={0}
-                    formatThousands={true}
-                    placeholder="0.00"
-                  />
-                </div>
-              </>
-            )}
-
-            {(formData.calculation_type === CalculationType.FIJO_VARIABLE ||
-              formData.calculation_type ===
-                CalculationType.VARIABLE_CON_LIMITES) && (
-              <div>
-                <label
-                  htmlFor="price_per_person"
-                  className="block text-sm font-medium text-gray-700 mb-1"
-                >
-                  Precio por Persona
-                </label>
-                <NumberInput
-                  id="price_per_person"
-                  name="price_per_person"
-                  value={formData.price_per_person}
-                  onChange={(value) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      price_per_person: value ? Number(value) : undefined,
-                    }));
-                  }}
-                  min={0}
-                  formatThousands={true}
-                  placeholder="0.00"
-                />
+          <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                <p className="text-red-800 text-sm">{error}</p>
               </div>
             )}
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {formData.calculation_type !==
-              CalculationType.VARIABLE_CON_LIMITES &&
-              formData.calculation_type !== ("" as CalculationType) && (
-                <div>
-                  <label
-                    htmlFor="price"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Precio
-                  </label>
-                  <NumberInput
-                    id="price"
-                    name="price"
-                    value={formData.price}
-                    onChange={(value) => {
-                      setFormData((prev) => ({
-                        ...prev,
-                        price: value ? Number(value) : undefined,
-                      }));
-                    }}
-                    min={0}
-                    formatThousands={true}
-                    placeholder="0.00"
-                  />
+            {soloCosteo && (
+              <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                El nombre, el precio y los demás datos del producto los cambia
+                solo el súper administrador. Tú puedes trabajar su costo.
+              </p>
+            )}
+            <fieldset
+              disabled={soloCosteo}
+              className={`space-y-6 ${soloCosteo ? "opacity-70" : ""}`}
+            >
+              <div>
+                <label
+                  htmlFor="name"
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
+                  Nombre *
+                </label>
+                <input
+                  type="text"
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Nombre del servicio"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="calculation_type"
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
+                  Tipo de Cálculo *
+                </label>
+                {/* Desplegable del sistema (pedido de Felipe 30-07): el
+                nativo del navegador se veía ajeno al resto. */}
+                <SelectWithSearch
+                  options={SELECTABLE_CALCULATION_TYPES.map((type) => ({
+                    value: type,
+                    label: CALCULATION_TYPES_NAMES[type],
+                  }))}
+                  value={formData.calculation_type || ""}
+                  onChange={(value) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      calculation_type: value as CalculationType,
+                    }))
+                  }
+                  placeholder="Seleccionar tipo"
+                  required
+                />
+                <div className="text-sm text-gray-500">
+                  {formData.calculation_type !== CalculationType.FIJO &&
+                    CALCULATION_TYPES_EXPLANATIONS[formData.calculation_type]}
                 </div>
-              )}
-          </div>
+              </div>
 
-          {/* Sin costo en Eventia (migración 57): Exclusividad… —
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {formData.calculation_type ===
+                  CalculationType.VARIABLE_CON_LIMITES && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="min_price"
+                        className="block text-sm font-medium text-gray-700 mb-1"
+                      >
+                        Precio Mínimo
+                      </label>
+                      <NumberInput
+                        id="min_price"
+                        name="min_price"
+                        value={formData.min_price}
+                        onChange={(value) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            min_price: value ? Number(value) : undefined,
+                          }));
+                        }}
+                        min={0}
+                        formatThousands={true}
+                        placeholder="0.00"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="max_price"
+                        className="block text-sm font-medium text-gray-700 mb-1"
+                      >
+                        Precio Máximo
+                      </label>
+                      <NumberInput
+                        id="max_price"
+                        name="max_price"
+                        value={formData.max_price}
+                        onChange={(value) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            max_price: value ? Number(value) : undefined,
+                          }));
+                        }}
+                        min={0}
+                        formatThousands={true}
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {(formData.calculation_type === CalculationType.FIJO_VARIABLE ||
+                  formData.calculation_type ===
+                    CalculationType.VARIABLE_CON_LIMITES) && (
+                  <div>
+                    <label
+                      htmlFor="price_per_person"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Precio por Persona
+                    </label>
+                    <NumberInput
+                      id="price_per_person"
+                      name="price_per_person"
+                      value={formData.price_per_person}
+                      onChange={(value) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          price_per_person: value ? Number(value) : undefined,
+                        }));
+                      }}
+                      min={0}
+                      formatThousands={true}
+                      placeholder="0.00"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {formData.calculation_type !==
+                  CalculationType.VARIABLE_CON_LIMITES &&
+                  formData.calculation_type !== ("" as CalculationType) && (
+                    <div>
+                      <label
+                        htmlFor="price"
+                        className="block text-sm font-medium text-gray-700 mb-1"
+                      >
+                        Precio
+                      </label>
+                      <NumberInput
+                        id="price"
+                        name="price"
+                        value={formData.price}
+                        onChange={(value) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            price: value ? Number(value) : undefined,
+                          }));
+                        }}
+                        min={0}
+                        formatThousands={true}
+                        placeholder="0.00"
+                      />
+                    </div>
+                  )}
+              </div>
+            </fieldset>
+
+            {/* Sin costo en Eventia (migración 57): Exclusividad… —
               cuenta $0 real y deja de figurar como pendiente de costos. */}
-          <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={formData.no_cost || false}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, no_cost: e.target.checked }))
-              }
-              className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-            />
-            <span>
-              No lleva costo en Eventia
-              <span className="block text-xs text-gray-500">
-                Cuenta costo $0 real y no aparece como pendiente de costos.
-              </span>
-            </span>
-          </label>
-
-          <div className="flex justify-end space-x-3 pt-6 border-t">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
-            >
-              {isSubmitting ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              ) : (
-                <Save size={16} />
-              )}
+            <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.no_cost || false}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    no_cost: e.target.checked,
+                  }))
+                }
+                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              />
               <span>
-                {(() => {
-                  if (isSubmitting) return "Procesando...";
-                  if (isEditing) return "Actualizar";
-                  return "Crear";
-                })()}
+                No lleva costo en Eventia
+                <span className="block text-xs text-gray-500">
+                  Cuenta costo $0 real y no aparece como pendiente de costos.
+                </span>
               </span>
-            </button>
-          </div>
-        </form>
+            </label>
+
+            <div className="flex justify-end space-x-3 pt-6 border-t">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
+              >
+                {isSubmitting ? (
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                ) : (
+                  <Save size={16} />
+                )}
+                <span>
+                  {(() => {
+                    if (isSubmitting) return "Procesando...";
+                    if (isEditing) return "Actualizar";
+                    return "Crear";
+                  })()}
+                </span>
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </div>

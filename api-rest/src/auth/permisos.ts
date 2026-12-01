@@ -53,6 +53,8 @@ export type Permiso =
   // El Dashboard operativo, su propia pestaña (30-11-2026, mapa 13 §9).
   | 'dashboard_operativo'
   | 'catalogo'
+  // Productos, nombres y precios del Catálogo (doc 22 §10, 01-12-2026).
+  | 'catalogo_productos'
   | 'personal'
   | 'marketing'
   | 'oportunidades'
@@ -75,6 +77,10 @@ export type DefinicionDePermiso = {
   /** No se mueve: el motor ignora sus filas y la puerta de guardar lo
    *  rechaza. */
   fijo?: true;
+  /** Reservado al súper administrador (doc 22 §10): si la empresa tiene
+   *  uno, solo esa persona lo tiene, aunque su cargo lo traiga prendido.
+   *  Sin súper administrador, es un permiso por cargo como los demás. */
+  reservado?: true;
 };
 
 const {
@@ -271,12 +277,27 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     fabrica: [A],
     derecho: null,
   },
+  // Felipe, 01-12-2026 (doc 22 §10): «la idea es que precios y nombres los
+  // pueda cambiar solo yo... Camila las recetas» y «mi cuenta debería ser
+  // súper admin y esos cambios solo para la cuenta súper admin». El Catálogo
+  // se parte en dos: entrar y trabajar las recetas y los costos (`catalogo`,
+  // como siempre del administrador), y crear, renombrar, poner precio,
+  // ordenar y borrar (`catalogo_productos`, reservado al súper
+  // administrador de la empresa cuando lo hay).
   {
     clave: 'catalogo',
     area: 'administracion',
-    nombre: 'Catálogo',
+    nombre: 'Catálogo: recetas y costos',
     fabrica: [A],
     derecho: null,
+  },
+  {
+    clave: 'catalogo_productos',
+    area: 'administracion',
+    nombre: 'Catálogo: productos y precios',
+    fabrica: [A],
+    derecho: null,
+    reservado: true,
   },
   {
     clave: 'personal',
@@ -355,6 +376,23 @@ export function permisosDelCargo(
     const fila = filas.find((f) => f.cargo === cargo && f.permiso === p.clave);
     return fila ? fila.prendido : esDeFabrica(p, cargo);
   }).map((p) => p.clave);
+}
+
+/**
+ * EL SÚPER ADMINISTRADOR (doc 22 §10, 01-12-2026). Una persona por empresa
+ * (`companies.dueno_user_id`, migración 227). Por dentro se llama «dueño»:
+ * «super-admin» ya es la Torre de Control (`SUPER_ADMIN_EMAILS`), que es
+ * otra cosa. Lo reservado lo tiene solo él; a los demás se les quita de la
+ * lista de su cargo. Sin dueño en la empresa no se quita nada: lo de
+ * fábrica es lo de siempre.
+ */
+export function sinLoReservado(
+  permisos: readonly Permiso[],
+  duenoId: string | null | undefined,
+  usuarioId: string | null | undefined,
+): Permiso[] {
+  if (!duenoId || duenoId === usuarioId) return [...permisos];
+  return permisos.filter((clave) => !definicionDe(clave)?.reservado);
 }
 
 // LOS TIPOS DE CLIENTE QUE TRABAJA CADA CARGO (doc 22 §9; Felipe,

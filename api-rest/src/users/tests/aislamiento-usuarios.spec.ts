@@ -21,7 +21,9 @@ const armar = (perfil: Record<string, unknown> | null, editado = true) => {
     mockPinoLogger() as never,
     {} as never,
     {
-      delCargo: jest.fn().mockResolvedValue(['cotizaciones']),
+      delUsuario: jest.fn().mockResolvedValue(['cotizaciones']),
+      // El súper administrador de la empresa (doc 22 §10).
+      duenoDe: jest.fn().mockResolvedValue(null),
       // Los tipos de cliente que trabaja (doc 22 §9).
       nombresDeSusTipos: jest.fn().mockResolvedValue(['Particulares']),
     } as never,
