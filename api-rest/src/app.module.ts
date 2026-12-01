@@ -40,6 +40,7 @@ import { StorageModule } from './storage/storage.module';
 import { SupabaseModule } from './supabase/supabase.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { UsersModule } from './users/users.module';
+import { UsoDeIaModule } from './uso-de-ia/uso-de-ia.module';
 
 @Module({
   imports: [
@@ -77,6 +78,8 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     ConfigModule,
     SupabaseModule,
+    // Lo que gasta la IA donde no quedaba anotado (migración 228).
+    UsoDeIaModule,
     MovilModule,
     StorageModule,
     CompaniesModule,

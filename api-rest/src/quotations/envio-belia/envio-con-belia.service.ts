@@ -4,6 +4,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { CompaniesRepository } from 'src/companies/companies.repository';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import type { User } from 'src/users/entities/user.entity';
+import { UsoDeIaService } from 'src/uso-de-ia/uso-de-ia.service';
 import { ChoquesDeFechaService } from '../choques/choques.service';
 import { QuotationStatus, RequestType } from '../constants/constants';
 import {
@@ -128,6 +130,8 @@ export class EnvioConBeliaService {
     private readonly bitacora: QuotationFollowupsService,
     private readonly choques: ChoquesDeFechaService,
     private readonly logger: PinoLogger,
+    // Lo gastado queda anotado (migración 228).
+    @Optional() private readonly usoDeIa?: UsoDeIaService,
   ) {
     this.logger.setContext(EnvioConBeliaService.name);
   }
@@ -268,6 +272,14 @@ export class EnvioConBeliaService {
       uso,
     );
     const costo = costoEnDolares(this.modelo, uso);
+    void this.usoDeIa?.anotar({
+      companyId,
+      funcion: 'envio_belia',
+      modelo: this.modelo,
+      quotationId: q.id,
+      uso,
+      costo,
+    });
     if (r.accion === 'saltar') {
       return saltada(r.motivo.trim() || 'la IA decidió no escribirlo.');
     }
