@@ -164,6 +164,15 @@ describe('lo facturado de un evento, con la cadena', () => {
     expect(repo.ordenesDelEvento).toHaveBeenCalledWith('q481', 1);
   });
 
+  it('fuera de producción muestra lo de ensayo y nunca lo real', async () => {
+    const { servicio } = armarServicio();
+    (
+      servicio as unknown as { conexion: { de: () => { ambiente: string } } }
+    ).conexion = { de: () => ({ ambiente: 'prueba' }) };
+    const lo = await servicio.delEvento(1, 'q481');
+    expect(lo.documentos.map((d) => d.folio)).toEqual([12]);
+  });
+
   it('otra empresa no ve nada de ese evento', async () => {
     const { servicio } = armarServicio();
     const lo = await servicio.delEvento(2, 'q481');

@@ -1032,8 +1032,8 @@ Era cierto: ninguna herramienta leía la facturación (doc 19).
    compra y su estado en la cadena de anulaciones (`notas/cadena.ts`, la
    misma de «Por facturar»): vigente, rebajada, o anulada y por cuál nota.
    También lo facturado y lo que queda por facturar. Lo rechazado y los
-   borradores no salen. Lee solo el ambiente donde se emite (en el
-   laboratorio, lo simulado, y lo dice).
+   borradores no salen. En producción lee solo lo emitido de verdad; en
+   el laboratorio, lo de ensayo (simulado o de prueba), y lo dice.
 2. **Quién.** De operaciones para arriba, con «Facturar eventos» o
    «Documentos y reporte» prendido (doc 22 §7) y el derecho `facturacion`
    del plan: los mismos que ven esos documentos en la sección Facturación.
