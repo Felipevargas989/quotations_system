@@ -97,6 +97,20 @@ describe('Lo que va sin precio aparte (decisión 120)', () => {
     expect(dias[0].lineas[1].total).toBe(400_000);
   });
 
+  it('sin el punto final de cada frase: no sale «persona.;» (01-12, 3904-1131-COT26)', () => {
+    const { dias } = sinPrecioAparte(DIAS, [
+      fila(
+        'parecido',
+        'Un aperitivo sin alcohol: limonada natural, 1 por persona.',
+        [2201],
+      ),
+      fila('catalogo', 'Una bebida por persona.', [2202]),
+    ]);
+    expect(dias[0].lineas[1].detalle).toBe(
+      'Un aperitivo sin alcohol: limonada natural, 1 por persona; Una bebida por persona',
+    );
+  });
+
   it('lo particular de un fijo va en su línea, y lo que no calza con ningún producto va aparte', () => {
     const { dias, tambien } = sinPrecioAparte(DIAS, [
       fila('particular', 'Decoración con los colores institucionales', [40]),

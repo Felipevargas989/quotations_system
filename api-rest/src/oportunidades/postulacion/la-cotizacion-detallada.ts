@@ -328,7 +328,9 @@ const A_DETALLE = [1750, 4222, 1300, 1350, 1350];
 /** «Incluye: miércoles 11 de noviembre de 2026: salón…; desayuno para 20
  *  personas (té, café…)». Sin precios. */
 export const loQueIncluye = (dias: DiaDeLaCotizacion[]): string =>
-  `Incluye: ${dias
+  // Sin día conocido: «Incluye, en la fecha que indique la orden de
+  // compra: …», no «Incluye: en la fecha…: …» (01-12, 3904-1131-COT26).
+  `Incluye${dias.length === 1 && dias[0].titulo.toLowerCase() === EN_LA_FECHA_DE_LA_OC ? ',' : ':'} ${dias
     .map(
       (d, i) =>
         // El primer día va en minúscula tras «Incluye:»; los demás, tras un
