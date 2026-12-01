@@ -33,6 +33,10 @@
 > después (§9.7) y la tanda 4 (Clientes, Encuestas y Dashboard, *"si sigue
 > con la tanda 4"*) programada al final (§9.8). Con eso, las cuatro.
 
+> **El súper administrador y el Catálogo en dos (§10): en el laboratorio
+> desde el 01-12-2026** (Felipe: *"ok hazlo así"*). Migración 225. Falta la
+> prueba entrando como la otra administradora y el «a producción».
+
 ## 1. Lo que pidió Felipe
 
 05-11-2026, después de mover permisos sección por sección:
@@ -115,7 +119,8 @@ viven fuera del repo, en `Eventia_Desarrollo/atlas_pendiente/permisos_por_cargo/
 | Facturación | Pulseras (`facturacion_vendido`; se llamó «Lo vendido» hasta el 16-11-2026) | Facturación → Pulseras: entregar pulseras a recepción y ver entregadas, vendidas, deberían quedar y contadas; y Facturación → Lo vendido, la pestaña de al lado, con lo vendido por ítem (doc 19 §9.49; antes, solo lo vendido por ítem, fechas y persona, desde el 09-11-2026, §9.43; Felipe: *"otra pestaña que solo lo vea operaciones y administración"*) | – | – | ✓ | ✓ | `facturacion` |
 | Administración | Dashboard (`dashboard`) | Menú → Dashboard | – | – | – | ✓ | — |
 | Administración | Dashboard operativo (`dashboard_operativo`) | Menú → Dashboard → pestaña «Dashboard operativo» (desde el 30-11-2026, mapa 13 §5.H): gente por conseguir, proveedores por coordinar y otros pendientes. Con solo este, el Dashboard muestra solo esa pestaña | – | – | – | ✓ | — |
-| Administración | Catálogo (`catalogo`) | Menú → Catálogo | – | – | – | ✓ | — |
+| Administración | Catálogo: recetas y costos (`catalogo`; se llamó «Catálogo» hasta el 01-12-2026) | Menú → Catálogo: entrar, ver la carta, la pestaña Receta, la pestaña Costo y la marca «sin costo» (§10) | – | – | – | ✓ | — |
+| Administración | Catálogo: productos y precios (`catalogo_productos`, desde el 01-12-2026) | Catálogo: crear, renombrar, poner precio, categorías y secciones, ordenar, activar, borrar y la carga por Excel. **Reservado al súper administrador** si la empresa tiene uno (§10) | – | – | – | ✓ | — |
 | Administración | Personal (`personal`) | Menú → Personal | – | – | – | ✓ | `personal` |
 | Administración | Marketing (`marketing`) | Menú → Marketing | – | – | – | ✓ | `marketing` |
 | Administración | Oportunidades (`oportunidades`) | Menú → Oportunidades | – | – | – | ✓ | `oportunidades` |
@@ -636,3 +641,89 @@ clientes no aparecen ni cuentan en sus números.
   de esos clientes no aparecen ni cuentan en los promedios.
 - **Sin migración**, como las otras tres.
 
+
+## 10. El súper administrador y el Catálogo en dos (01-12-2026)
+
+### 10.1 Lo que pidió Felipe
+
+*"deja configurado que el catálogo solamente lo pueda cambiar yo, porque creo
+que tenemos demasiados productos que son lo mismo"*. Al ver la medición:
+*"la idea es que precios y nombres los pueda cambiar solo yo... Camila las
+recetas"* y *"si con Camila ambos somos administradores... mi cuenta debería
+ser súper admin y esos cambios solo para la cuenta súper admin"*. Se le
+propuso sin columna nueva en la pantalla, por ahora: *"ok hazlo así"*.
+
+Medido ese día en producción (empresa 1): dos administradores (Felipe y
+Camila), una de operaciones y recepción; ninguna fila de `catalogo` en
+`permisos_por_cargo`. 262 productos activos, 7 pares con el mismo nombre
+(carta normal contra lista Sernatur, con precio distinto) y unos 13 grupos de
+nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
+
+### 10.2 La regla
+
+- **Un súper administrador por empresa**: `companies.dueno_user_id`
+  (migración 225), el `user_id` de la persona. Por dentro se llama «dueño»
+  porque «super-admin» ya es la Torre de Control (`SUPER_ADMIN_EMAILS`), que
+  es otra cosa. En pantalla dice «Súper administrador».
+- **Un permiso puede ir `reservado`** (`auth/permisos.ts`). Si la empresa
+  tiene súper administrador, lo reservado lo tiene solo él: a los demás se
+  les quita de la lista de su cargo (`sinLoReservado`). Sigue pidiendo el
+  cargo: el súper administrador lo tiene porque además es administrador.
+- **Sin súper administrador, nada cambia**: lo reservado es un permiso por
+  cargo como los demás. Las otras empresas quedan como estaban.
+- **Hoy hay uno reservado**: «Catálogo: productos y precios»
+  (`catalogo_productos`).
+- **Sin columna en la pantalla, por ahora.** La fila sale con candado y la
+  etiqueta «Solo súper administrador: <nombre>»; el motor rechaza moverla.
+  Si se reserva una segunda cosa, se evalúa la columna «Súper adm.».
+- **Quién es el súper administrador se cambia por migración**: no hay
+  pantalla para traspasarlo.
+
+### 10.3 El Catálogo en dos
+
+| Permiso | Qué abre | Puertas |
+|---|---|---|
+| `catalogo` («recetas y costos») | Entrar al Catálogo y leerlo; recetas, costos de fijos y sus líneas (`/logistics/recipes`, `fixed-costs`, `fixed-cost-items`); `GET /services/used-codes`; y la marca «sin costo» | Las de logística no cambiaron |
+| `catalogo_productos` («productos y precios») | Crear, editar, activar y borrar servicios; categorías; secciones de variables y de fijos; ordenar; Excel | 18 de `services.controller.ts` y 6 de `sections.controller.ts` |
+
+- `PATCH /services/variable/:id` y `PATCH /services/fixed/:id` llevan los
+  dos permisos: quien tiene solo `catalogo` puede mandar **solo `no_cost`**
+  (`services/solo-sin-costo.ts`); cualquier otro campo es `SIN_PERMISO`.
+- Categorías, secciones y el orden de la carta van con productos (cambian
+  cómo sale la cotización). Menús guardados y paquetes siguen como estaban
+  (`@DentroDe('cotizaciones')`, vendedor y arriba): no pasan por acá.
+- Insumos, mobiliario y recursos siguen con «Proveedores e inventario».
+
+### 10.4 Cómo lo cumple el motor
+
+- `PermisosService.duenoDe` (memoria de una hora, `cacheDueno`; si no puede
+  leer la columna, null: nadie pierde nada) y `delUsuario` (los permisos del
+  cargo sin lo reservado). `AuthGuard` y el perfil (`GET /users/:id`) usan
+  `delUsuario`; `delCargo` queda para las cuentas por cargo.
+- El perfil trae `dueno_user_id`; la pantalla de permisos, el candado
+  `'dueno'` y `superAdministrador` (el nombre).
+- De fábrica, las puertas dan exactamente su `@Roles`: `catalogo_productos`
+  es del administrador, así que `permisos-de-fabrica.spec.ts` y la matriz de
+  cargos no cambian.
+
+### 10.5 La pantalla
+
+- `ServicesPage`: sin `catalogo_productos`, `soloLectura`. No aparecen
+  «Nueva categoría» ni «Nuevo servicio»; las listas
+  (`VariableServicesByCategory`, `FixedServicesBySection`) no arrastran ni
+  muestran flechas, menú ⋮, sección, activar ni borrar; el lápiz dice «Ver».
+- Los formularios (`VariableServiceForm`, `FixedServiceForm`) con
+  `soloCosteo`: los datos van en un `fieldset` deshabilitado con su aviso,
+  «No lleva costo» sigue editable y el guardado manda solo `no_cost`. Las
+  pestañas Receta y Costo, como siempre.
+- `PermisosPorCargo`: la etiqueta del candado. `UserManagementPage`
+  (Equipo): la etiqueta «Súper administrador» (`useAuth().duenoUserId`).
+
+### 10.6 Anotado, no hecho
+
+- El registro de quién crea y cambia cada producto.
+- Que nadie más pueda editar o borrar el perfil del súper administrador
+  (hoy otro administrador puede cambiarle el cargo; no gana lo reservado,
+  pero se lo quita a él hasta que se lo devuelvan).
+- La pantalla para traspasar el súper administrador y la columna «Súper
+  adm.».

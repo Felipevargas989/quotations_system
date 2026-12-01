@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   CINCO_MINUTOS_MS,
   HORA_MS,
+  cacheDueno,
   cachePermisos,
   cacheTiposDeCliente,
   olvidarPermisos,
@@ -18,6 +19,7 @@ import {
   claveDeTipo,
   definicionDe,
   permisosDelCargo,
+  sinLoReservado,
   tipoDeFabrica,
   tipoPrendido,
   tiposQueTrabaja,
@@ -50,8 +52,9 @@ export type FilaDeLaPantalla = {
   area: Area;
   nombre: string;
   /** 'fijo': Mi empresa y Usuarios. 'plan': el plan o los módulos de la
-   *  empresa no lo traen, y va apagado de verdad. */
-  candado: 'fijo' | 'plan' | null;
+   *  empresa no lo traen, y va apagado de verdad. 'dueno': reservado al
+   *  súper administrador de la empresa (doc 22 §10). */
+  candado: 'fijo' | 'plan' | 'dueno' | null;
   celdas: Record<UserRole, CeldaDePermiso>;
 };
 
@@ -81,6 +84,9 @@ export type PantallaDePermisos = {
    *  hacer. */
   deFabrica: boolean;
   ultimoCambio: UltimoCambio | null;
+  /** El nombre del súper administrador de la empresa, o null si no tiene
+   *  (doc 22 §10). */
+  superAdministrador: string | null;
 };
 
 /** Quien cambia, como viene en la sesión. */
@@ -114,6 +120,59 @@ export class PermisosService {
     cargo: string | null | undefined,
   ): Promise<Permiso[]> {
     return permisosDelCargo(cargo, await this.apartados(companyId));
+  }
+
+  /** Los permisos de UNA persona: los de su cargo, sin lo reservado al
+   *  súper administrador si la empresa tiene uno y no es ella (doc 22
+   *  §10). Es lo que va a la sesión y al perfil. */
+  async delUsuario(
+    companyId: number,
+    cargo: string | null | undefined,
+    usuarioId: string | null | undefined,
+  ): Promise<Permiso[]> {
+    const [permisos, dueno] = await Promise.all([
+      this.delCargo(companyId, cargo),
+      this.duenoDe(companyId),
+    ]);
+    return sinLoReservado(permisos, dueno, usuarioId);
+  }
+
+  /** El súper administrador de la empresa (su `user_id`), o null. De la
+   *  memoria, una hora. Si no se puede leer (la migración 225 sin aplicar),
+   *  null: nadie pierde nada. */
+  async duenoDe(companyId: number): Promise<string | null> {
+    const ya = cacheDueno.get(String(companyId));
+    if (ya) return ya.id;
+    const { data, error } = await this.supabase.client
+      .from('companies')
+      .select('dueno_user_id')
+      .eq('id', companyId)
+      .maybeSingle();
+    if (error) {
+      this.logger.warn(
+        `no pude leer el súper administrador de la empresa ${companyId}: ${mensajeDe(error)}`,
+      );
+      return null;
+    }
+    const id =
+      (data as { dueno_user_id?: string | null } | null)?.dueno_user_id ?? null;
+    cacheDueno.set(String(companyId), { id }, HORA_MS);
+    return id;
+  }
+
+  private async nombreDelDueno(companyId: number): Promise<string | null> {
+    const id = await this.duenoDe(companyId);
+    if (!id) return null;
+    const { data } = await this.supabase.client
+      .from('user_profiles')
+      .select('full_name')
+      .eq('user_id', id)
+      .eq('company_id', companyId)
+      .maybeSingle();
+    return (
+      (data as { full_name?: string | null } | null)?.full_name?.trim() ||
+      'Súper administrador'
+    );
   }
 
   /** Los tipos de cliente de la empresa con su marca de particular, de la
@@ -164,11 +223,13 @@ export class PermisosService {
     companyId: number,
     derechos: Derecho[] | undefined,
   ): Promise<PantallaDePermisos> {
-    const [filas, tiposDeLaEmpresa, ultimoCambio] = await Promise.all([
-      this.leer(companyId),
-      this.leerTipos(companyId),
-      this.ultimoCambio(companyId),
-    ]);
+    const [filas, tiposDeLaEmpresa, ultimoCambio, superAdministrador] =
+      await Promise.all([
+        this.leer(companyId),
+        this.leerTipos(companyId),
+        this.ultimoCambio(companyId),
+        this.nombreDelDueno(companyId),
+      ]);
     const deLaEmpresa = new Map(
       CARGOS.map((c) => [c, permisosDelCargo(c, filas)]),
     );
@@ -178,7 +239,9 @@ export class PermisosService {
         ? 'fijo'
         : p.derecho && !tieneDerecho(derechos, p.derecho)
           ? 'plan'
-          : null;
+          : p.reservado && superAdministrador
+            ? 'dueno'
+            : null;
       const celdas = Object.fromEntries(
         CARGOS.map((c) => [
           c,
@@ -224,6 +287,7 @@ export class PermisosService {
           CARGOS.every((c) => t.celdas[c].prendido === t.celdas[c].fabrica),
         ),
       ultimoCambio,
+      superAdministrador,
     };
   }
 
@@ -243,6 +307,13 @@ export class PermisosService {
     if (p.fijo) {
       throw new BadRequestException(
         `${p.nombre} es fijo: lo tiene el administrador y nadie más.`,
+      );
+    }
+    // Lo reservado al súper administrador no se reparte por cargo mientras
+    // la empresa tenga uno (doc 22 §10).
+    if (p.reservado && (await this.duenoDe(quien.company_id))) {
+      throw new BadRequestException(
+        `${p.nombre} es solo del súper administrador de la empresa.`,
       );
     }
     // El plan manda arriba (doc 22 §4.7): lo que no trae no se prende.

@@ -183,21 +183,21 @@ export class SectionsController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Post()
   create(@Body() dto: CreateSectionDto, @CurrentUser() user: User) {
     return this.repo.create(user.company_id, dto);
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('reorder')
   reorder(@Body() dto: ReorderSectionsDto, @CurrentUser() user: User) {
     return this.repo.reorder(user.company_id, dto.orderedIds);
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('default')
   setDefault(@Body() dto: SetDefaultSectionDto, @CurrentUser() user: User) {
     return this.repo.setDefault(
@@ -208,7 +208,7 @@ export class SectionsController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('link/:linkId')
   setLinkSection(
     @Param('linkId', ParseIntPipe) linkId: number,
@@ -224,7 +224,7 @@ export class SectionsController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch(':id')
   rename(
     @Param('id', ParseIntPipe) id: number,
@@ -235,7 +235,7 @@ export class SectionsController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Delete(':id')
   delete(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
     return this.repo.delete(user.company_id, id);

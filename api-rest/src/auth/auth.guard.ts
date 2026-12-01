@@ -68,9 +68,12 @@ export class AuthGuard implements CanActivate {
 
       // Los permisos por cargo (doc 22, 05-11-2026): los prendidos del
       // cargo en su empresa, para RolesGuard y la lista de cotizaciones.
-      const permisos = await this.permisos.delCargo(
+      // Sin lo reservado al súper administrador, si no es esta persona
+      // (doc 22 §10, 01-12-2026).
+      const permisos = await this.permisos.delUsuario(
         fullUser!.company_id,
         fullUser!.role,
+        user.id,
       );
 
       // Attach the full user with company_id AND role to request object.

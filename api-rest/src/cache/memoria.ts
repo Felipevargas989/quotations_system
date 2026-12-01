@@ -88,3 +88,9 @@ export const cacheTiposDeCliente = new CacheMemoria<unknown>(500);
 
 export const olvidarTiposDeCliente = (companyId: number): void =>
   cacheTiposDeCliente.delete(String(companyId));
+
+// El súper administrador de cada empresa (doc 22 §10, 01-12-2026): una hora.
+// `null` también se recuerda (la empresa no tiene), por eso va envuelto.
+export const cacheDueno = new CacheMemoria<{ id: string | null }>(500);
+export const olvidarDueno = (companyId: number): void =>
+  cacheDueno.delete(String(companyId));

@@ -16,8 +16,9 @@ export interface FilaDePermisos {
   /** comercial, operacion, facturacion o administracion. */
   area: string;
   nombre: string;
-  /** 'fijo': Mi empresa y Usuarios. 'plan': el plan no lo trae. */
-  candado: "fijo" | "plan" | null;
+  /** 'fijo': Mi empresa y Usuarios. 'plan': el plan no lo trae. 'dueno':
+   *  reservado al súper administrador de la empresa (doc 22 §10). */
+  candado: "fijo" | "plan" | "dueno" | null;
   celdas: Record<UserRole, CeldaDePermiso>;
 }
 
@@ -43,6 +44,9 @@ export interface PantallaDePermisos {
   /** Los tipos de cliente de la empresa, en su orden. Un motor sin el
    *  §9 no los manda. */
   tipos?: FilaDeTipo[];
+  /** El nombre del súper administrador de la empresa, o null si no tiene
+   *  (doc 22 §10). Un motor anterior no lo manda. */
+  superAdministrador?: string | null;
   deFabrica: boolean;
   ultimoCambio: UltimoCambio | null;
 }
