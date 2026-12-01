@@ -1038,6 +1038,11 @@ Las tres rondas de la prueba de la lectura corta (12-11; la vara: 0 «no es para
     - **La cotización formal** (`LaCotizacionDetalladaService`): sin cotización vinculada y sin `fecha_del_servicio_iso` en el análisis, el documento no lleva fecha: el día se titula «En la fecha que indique la orden de compra» (`EN_LA_FECHA_DE_LA_OC`) y el plazo dice lo mismo.
     - **La IA** de anexos y propuesta (`FECHA_DEL_SERVICIO`) y el cerebro: la fecha del documento es la de hoy; la del servicio, la de las bases o esa frase.
     - Lo fija `la-cotizacion-detallada.spec.ts`.
+145. **Una foto que no se pudo abrir no es una foto que falta** (01-12, 3904-1131-COT26: «Grave: Fotografías del local, no está en tu carpeta ni en tu postulación», con «17.- Piscina.jpeg», 6,4 MB, subida).
+    - **La pantalla** (`checklistDeDocumentos.ts`): si las bases piden fotos (`sonFotos`), cualquier imagen subida en «Mi postulación» cuenta, se llame como se llame; y si hay «Fotos del recinto» en la carpeta (decisión 143), sale «en tu carpeta».
+    - **El set** (`cubierto`, `los-papeles-del-set.ts`): lo mismo, así el ZIP deja de avisar «te falta subir las fotos».
+    - **El validador** (`loQueNoLeiste`, `validacion.service.ts`): la IA lee PDF, Word y Excel; a las imágenes ni las nombraba, y por eso las daba por faltantes. Ahora recibe la lista de lo que va en el ZIP y no pudo abrir, como presente: si es lo que piden, «revisar», menor.
+    - Lo fijan `checklistLosPapeles.test.ts` y `validacion.service.spec.ts`.
 
 **El cerebro común de la IA de Eventia, también al postular** (sin número de este documento: es la mejora 6 del doc 20 §17, la etapa 3 de «una sola IA»; 04-11, en producción esa noche, Felipe: *"conéctalo tú y a producción"*). El análisis de bases, «¿Puedo cumplir?», «Pregúntale a la IA», «Validar todo», los anexos y la propuesta técnica leen, después de sus instrucciones, lo que sabe de la empresa toda la IA de Eventia: las reglas de la casa (`LA_CASA.md`), su complejo (`EL_COMPLEJO.md`) y las lecciones aprobadas para «todas» (`cerebroPara(empresa, 'postular')`, sin las guías de armar ni de escribir).
     - Va con la frase «al postular, lo que piden las bases manda sobre esto»: lo de la casa sirve para saber qué ofrece y cómo trabaja la empresa, nunca para pasar por encima de las bases (la regla de la decisión 60).
