@@ -91,6 +91,9 @@ export type EmpresaDeConfiguracion = {
   /** Los colores de la marca: los usa la cotización de la postulación
    *  (decisión 119), como la cotización que Eventia manda a los clientes. */
   colors?: { primary?: string | null; secondary?: string | null } | null;
+  /** El WhatsApp de la empresa (Configuración): es su celular, el que va
+   *  donde un formulario pide un celular de contacto o para el pago. */
+  whatsapp?: string | null;
   bank_details: {
     rut?: string | null;
     banco?: string | null;
@@ -130,6 +133,30 @@ export class OferenteRepository {
     return (data as Oferente | null) ?? null;
   }
 
+  /** El RUT de una persona de la empresa (módulo de Personas, `people`),
+   *  por su nombre exacto, sin mayúsculas ni espacios de más. Solo si hay
+   *  una sola con ese nombre. Lo usa el armado de los formularios para el
+   *  RUT de la coordinadora (01-12): no se escribe en ningún registro. */
+  async rutDeLaPersona(
+    companyId: number,
+    nombre: string,
+  ): Promise<string | null> {
+    const limpio = nombre.trim().replace(/\s+/g, ' ');
+    if (!limpio) return null;
+    const { data, error } = await this.db
+      .from('people')
+      .select('rut')
+      .eq('company_id', companyId)
+      .ilike(
+        'name',
+        limpio.replace(/[%_\\]/g, (c) => `\\${c}`),
+      )
+      .limit(2);
+    if (error) throw error;
+    const filas = (data ?? []) as Array<{ rut: string | null }>;
+    return filas.length === 1 ? filas[0].rut?.trim() || null : null;
+  }
+
   /** Guarda solo lo que viene (un upsert por empresa no toca las demás
    *  columnas). */
   async guardar(companyId: number, cambios: Partial<Oferente>): Promise<void> {
@@ -162,7 +189,7 @@ export class OferenteRepository {
   async empresa(companyId: number): Promise<EmpresaDeConfiguracion | null> {
     const { data, error } = await this.db
       .from('companies')
-      .select('name, logo_url, bank_details, sitio_web, colors')
+      .select('name, logo_url, bank_details, sitio_web, colors, whatsapp')
       .eq('id', companyId)
       .maybeSingle();
     if (error) throw error;

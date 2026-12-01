@@ -207,6 +207,8 @@ La 122 también agrega `'oportunidades'` a `companies.modulos_propios` de la emp
 
 ## 6. Reglas de negocio acordadas
 
+- **Los datos fijos de la empresa en los anexos** (doc 17, decisión 133, 01-12): «Mi empresa» + `companies.bank_details` (con `correo_pagos`) + `companies.whatsapp` (celular) + `sitio_web`. Sin contacto de facturación propio va el coordinador; país Chile; plazo de entrega «30 días hábiles» si las bases fijan las fechas (`laEmpresa`, `generacion/instrucciones.ts`).
+- **Una marca [COMPLETAR] siempre se borra** (doc 17, decisión 134, 01-12): en un párrafo que no se edita entero, la marca sola se edita y se guarda aparte (`marcas` en `PUT …/editor`, `guardarCambios`); un clic la deja marcada entera.
 - **Nuevo = no está en la base** (doc 17, decisión 2). Lo que Mercado Público mostró tarde, o se publicó un viernes en la noche, entra en la corrida siguiente.
 - **Las licitaciones se guardan de todo Chile.** La región solo viene en el detalle, así que hay que abrir cada licitación nueva igual; guardarlas evita volver a abrirlas en cada pasada. El doc 17 §5.1 decía "si es de la región se guarda"; **Felipe confirmó todo Chile el 17-10** (decisión 12). La IA lee solo lo de las regiones de cada empresa.
 - **Mercado Público a veces responde 200 con el error adentro** (`{ Codigo, Mensaje }`, lección del código del bot): `errorDeLaApi` lo convierte en error; el 10500 ("peticiones simultáneas") se espera y se reintenta. Una lista de activas sin `Listado` es una falla, nunca "no hay nada".
@@ -522,6 +524,7 @@ La 122 también agrega `'oportunidades'` a `companies.modulos_propios` de la emp
 
 ## 12. Archivos clave
 
+- `api-rest/src/oportunidades/generacion/la-empresa-para-la-ia.ts` (01-12): `laEmpresa` (los datos fijos que lee la IA de los anexos y la propuesta: la ficha del oferente, Configuración de empresa y sus reglas) y `losFormulariosParaLaPropuesta` (decisión 138). Aparte de `instrucciones.ts`, que cruzó las 800 líneas del portero.
 - `api-rest/src/oportunidades/ficha/ficha.repository.ts` (`FichaRepository`, 17-10: el color según las bases, el responsable al marcar «Me interesa» y la historia pendiente; aparte porque `oportunidades.repository.ts` pasaba las 800 líneas)
 - `api-rest/src/oportunidades/oportunidades.module.ts`, `oportunidades.controller.ts`, `oportunidades-cron.service.ts`, `radar.service.ts`, `oportunidades.repository.ts`, `dto/listar-oportunidades.dto.ts`
 - `api-rest/src/oportunidades/mercado-publico/mercado-publico.client.ts`, `mapeo.ts`, `tipos.ts`

@@ -15,6 +15,7 @@ import {
   type ClipboardEvent,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   memo,
   useEffect,
   useMemo,
@@ -31,6 +32,7 @@ import {
   type BloqueDelWord,
   guardarElWord,
   type ParrafoDelWord,
+  type MarcaEditada,
   type ParrafoEditado,
   type TablaDelWord,
 } from "../../services/editorDelWord.service";
@@ -50,6 +52,7 @@ import {
   cuantosPendientes,
   familiaDe,
   htmlDelParrafo,
+  marcasDe,
   paraGuardar,
   parrafosPorId,
   textoDeLosBloques,
@@ -123,6 +126,20 @@ const estiloDelParrafo = (p: ParrafoDelWord): CSSProperties => ({
   color: colorDe(p.formato.c),
 });
 
+// Un párrafo del cuerpo que no se edita entero (control de contenido,
+// campo, vínculo...) deja editar sus marcas [COMPLETAR], una por una: se
+// borran o se escribe encima (01-12, 4364-621-COT26: la del plazo no se
+// podía borrar). En el encabezado y el pie, no (el motor no las guarda).
+const marcasEditablesEn = (p: ParrafoDelWord) =>
+  !p.editable &&
+  !/^está en (el encabezado|el pie)/.test(p.motivo ?? "") &&
+  marcasDe(p).length > 0;
+
+// En la marca, Enter no hace nada: no es un párrafo nuevo.
+const alTeclearEnLaMarca = (e: KeyboardEvent<HTMLElement>) => {
+  if (e.key === "Enter") e.preventDefault();
+};
+
 // Memo: después de abrir, React no vuelve a dibujar los párrafos; lo
 // escrito vive en la página hasta guardar.
 const Parrafo = memo(function Parrafo({ p }: { readonly p: ParrafoDelWord }) {
@@ -154,9 +171,17 @@ const Parrafo = memo(function Parrafo({ p }: { readonly p: ParrafoDelWord }) {
           style={{ width: img.ancho ? `${img.ancho}pt` : undefined }}
         />
       ))}
-      {p.tramos.length > 0 && (
-        <span dangerouslySetInnerHTML={{ __html: htmlDelParrafo(p) }} />
-      )}
+      {p.tramos.length > 0 &&
+        (marcasEditablesEn(p) ? (
+          <span
+            data-pc={p.id}
+            onKeyDown={alTeclearEnLaMarca}
+            onPaste={alPegar}
+            dangerouslySetInnerHTML={{ __html: htmlDelParrafo(p, true) }}
+          />
+        ) : (
+          <span dangerouslySetInnerHTML={{ __html: htmlDelParrafo(p) }} />
+        ))}
     </div>
   );
   return p.vineta ? (
@@ -286,8 +311,38 @@ export default function EditorDeWord({
   useEffect(() => setTextoAhora(null), [data?.version]);
   useEffect(() => () => clearTimeout(reloj.current), []);
 
+  /** Las marcas cambiadas de los párrafos que no se editan enteros. */
+  const marcasCambiadas = (): MarcaEditada[] => {
+    if (!porId || !hoja.current) return [];
+    return Array.from(
+      hoja.current.querySelectorAll<HTMLElement>("[data-pc]"),
+    ).flatMap((el) => {
+      const p = porId.get(Number(el.dataset.pc));
+      if (!p) return [];
+      const antes = marcasDe(p);
+      const marcas = Array.from(
+        el.querySelectorAll<HTMLElement>("mark[data-completar]"),
+      );
+      if (marcas.length !== antes.length) return [];
+      return marcas.flatMap((m, k) => {
+        const texto = (m.textContent ?? "").replace(/\u00a0/g, " ");
+        return texto === antes[k]
+          ? []
+          : [{ p: p.id, k, antes: antes[k], texto }];
+      });
+    });
+  };
+
+  /** Lo que cambió: los párrafos, como quedaron, y las marcas sueltas. */
+  const cambios = () => ({
+    parrafos: parrafosCambiados(),
+    marcas: marcasCambiadas(),
+  });
+  const hayCambios = (c: ReturnType<typeof cambios>) =>
+    c.parrafos.length + c.marcas.length > 0;
+
   /** Los párrafos que cambiaron, como quedaron. */
-  const cambios = (): ParrafoEditado[] => {
+  const parrafosCambiados = (): ParrafoEditado[] => {
     if (!porId || !hoja.current) return [];
     return Array.from(
       hoja.current.querySelectorAll<HTMLElement>("[data-p]"),
@@ -309,8 +364,14 @@ export default function EditorDeWord({
   };
 
   const guardar = useMutation({
-    mutationFn: (parrafos: ParrafoEditado[]) =>
-      guardarElWord(oportunidadId, actual.id, data?.version ?? "", parrafos),
+    mutationFn: (c: { parrafos: ParrafoEditado[]; marcas: MarcaEditada[] }) =>
+      guardarElWord(
+        oportunidadId,
+        actual.id,
+        data?.version ?? "",
+        c.parrafos,
+        c.marcas,
+      ),
     onSuccess: (nuevo) => {
       setActual(nuevo);
       setSucio(false);
@@ -326,7 +387,7 @@ export default function EditorDeWord({
    *  null si no se pudo. */
   const guardarSiHaceFalta = async (): Promise<AdjuntoDeOportunidad | null> => {
     const lista = cambios();
-    if (lista.length === 0) {
+    if (!hayCambios(lista)) {
       setSucio(false);
       return actual;
     }
@@ -348,7 +409,7 @@ export default function EditorDeWord({
 
   const alGuardar = async () => {
     const lista = cambios();
-    if (lista.length === 0) {
+    if (!hayCambios(lista)) {
       setSucio(false);
       return;
     }
@@ -384,7 +445,7 @@ export default function EditorDeWord({
 
   const intentarCerrar = () => {
     if (ocupado) return;
-    if (cambios().length > 0) setConfirmar("salir");
+    if (hayCambios(cambios())) setConfirmar("salir");
     else onCerrar();
   };
 
@@ -404,7 +465,7 @@ export default function EditorDeWord({
     );
     raiz
       .querySelectorAll<HTMLElement>(
-        "[data-p] mark, [data-p] [style*='background']",
+        "[data-p] mark, [data-p] [style*='background'], [data-pc] mark",
       )
       .forEach((el) => {
         if (/\[(COMPLETAR|ILEGIBLE)/i.test(el.textContent ?? "")) {
@@ -433,6 +494,21 @@ export default function EditorDeWord({
       el.style.textAlign = CSS_DE_ALINEACION[a];
     }
     setSucio(true);
+  };
+
+  // Un clic en una marca todavía pendiente la deja marcada entera: se
+  // escribe encima o se borra con una tecla (01-12, 4364-621-COT26).
+  const alTocar = (e: MouseEvent<HTMLElement>) => {
+    const m = (e.target as HTMLElement).closest<HTMLElement>(
+      "mark[data-completar]",
+    );
+    if (!m || !/\[(COMPLETAR|ILEGIBLE)/i.test(m.textContent ?? "")) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    const rango = document.createRange();
+    rango.selectNodeContents(m);
+    sel?.removeAllRanges();
+    sel?.addRange(rango);
   };
 
   // «Siguiente»: lleva al próximo pendiente y lo deja marcado, para
@@ -640,6 +716,7 @@ export default function EditorDeWord({
             lang="es"
             spellCheck
             onInput={alEscribir}
+            onClick={alTocar}
             className="mx-auto max-w-[800px] space-y-1 bg-white px-12 py-10 text-[11pt] leading-snug text-gray-900 shadow-sm"
           >
             {data.encabezado && (

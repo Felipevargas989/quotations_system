@@ -4,7 +4,6 @@ import type {
   EventoDeEventia,
 } from '../eventia/eventia.repository';
 import type {
-  CampoDelOferente,
   EmpresaDeConfiguracion,
   Oferente,
 } from '../oferente/oferente.repository';
@@ -20,6 +19,10 @@ import {
 } from '../postulacion/la-oferta-en-texto';
 import { type Aclaracion, textoDeLoAclarado } from '../preguntas/lo-aclarado';
 import { type DocumentoDeLaCarpeta, textoDeLaCarpeta } from './la-carpeta';
+import {
+  laEmpresa,
+  losFormulariosParaLaPropuesta,
+} from './la-empresa-para-la-ia';
 import { desgloseDeOferta, IVA, pesos } from './la-plata';
 import {
   COMO_LISTAR_LA_OFERTA,
@@ -149,6 +152,8 @@ export type ContextoDeGeneracion = {
   hoyLargo: string;
   oferente: Oferente;
   empresa: EmpresaDeConfiguracion | null;
+  /** El RUT de la coordinadora, de Personas (01-12). */
+  coordinador_rut?: string | null;
   bases: LoQuePidenLasBases | null;
   /** Lo que la empresa tiene en Eventia (17-10): su carta, sin precios, y
    *  sus eventos realizados de los últimos 4 años. */
@@ -181,68 +186,6 @@ export type ArchivoNombrado = { enElTaller: string; original: string };
 /** Un formulario del comprador: Word, Word antiguo (.doc) o PDF. */
 export type FormularioNombrado = ArchivoNombrado & {
   clase: 'word' | 'doc' | 'pdf';
-};
-
-const DATOS: ReadonlyArray<[CampoDelOferente, string]> = [
-  ['razon_social', 'Razón social'],
-  ['rut', 'RUT'],
-  ['giro', 'Giro'],
-  ['direccion', 'Dirección'],
-  ['comuna', 'Comuna'],
-  ['region', 'Región'],
-  ['telefono', 'Teléfono'],
-  ['correo', 'Correo'],
-  ['representante_nombre', 'Representante legal'],
-  ['representante_rut', 'RUT del representante legal'],
-  ['representante_cargo', 'Cargo del representante legal'],
-  // Decisión 121 (09-11): el Anexo N°1 de Tomé las pedía.
-  ['representante_nacionalidad', 'Nacionalidad del representante legal'],
-  ['representante_profesion', 'Profesión u oficio del representante legal'],
-  ['representante_correo', 'Correo del representante legal'],
-  ['representante_telefono', 'Teléfono del representante legal'],
-  ['representante_direccion', 'Dirección del representante legal'],
-  ['coordinador_nombre', 'Coordinador durante la licitación'],
-  ['coordinador_cargo', 'Cargo del coordinador'],
-  ['coordinador_correo', 'Correo del coordinador'],
-  ['coordinador_telefono', 'Teléfono del coordinador'],
-];
-
-const laEmpresa = (c: ContextoDeGeneracion): string[] => {
-  const o = c.oferente;
-  const b = c.empresa?.bank_details;
-  // La página web vive en Configuración de empresa (decisión 47); la de
-  // «Mi empresa» quedó de antes y solo sirve si Configuración no tiene.
-  const web = c.empresa?.sitio_web?.trim() || o.sitio_web?.trim();
-  const banco = b
-    ? [
-        b.banco && `banco ${b.banco}`,
-        b.tipo_cuenta && `cuenta ${b.tipo_cuenta}`,
-        b.numero && `N° ${b.numero}`,
-        b.titular && `a nombre de ${b.titular}`,
-        b.rut && `RUT ${b.rut}`,
-      ].filter(Boolean)
-    : [];
-  return [
-    'LA EMPRESA (usa estos datos tal cual, sin cambiar ni una letra):',
-    ...DATOS.filter(([campo]) => o[campo]).map(
-      ([campo, etiqueta]) => `- ${etiqueta}: ${o[campo]}`,
-    ),
-    ...(c.empresa?.name ? [`- Nombre de fantasía: ${c.empresa.name}`] : []),
-    ...(web ? [`- Página web: ${web}`] : []),
-    // Decisión 43 (19-10): el Formulario N°1 del Profesor los pedía aparte.
-    '- Si un formulario pide la dirección, el teléfono o el correo del representante legal y no están arriba, usa los de la empresa.',
-    ...(banco.length > 0
-      ? [
-          `- Cuenta para pagos (solo si el formulario la pide): ${banco.join(', ')}`,
-        ]
-      : []),
-    '',
-    'SU EXPERIENCIA (lo que escribió la empresa; no agregues nada):',
-    o.experiencia?.trim() || '(no la ha escrito)',
-    '',
-    'SUS INSTALACIONES:',
-    o.instalaciones?.trim() || '(no las ha descrito)',
-  ];
 };
 
 const laLicitacion = (c: ContextoDeGeneracion): string =>
@@ -467,7 +410,7 @@ const NO_PROMETER =
 // diseño no se toca; lo que se escribe en él sigue estas reglas, igual en
 // todas las licitaciones.
 export const NORMAS_DE_LA_CASA =
-  'Normas de la casa para lo que escribes en el formulario (su diseño no se toca: ni bordes, ni colores, ni columnas, ni su letra): usa la misma letra y el mismo tamaño del formulario; lo que escribes va SIN negrita (salvo el título de cada punto en el formulario de calidad), en mayúsculas y minúsculas normales (nombres propios con mayúscula inicial; MAYÚSCULAS solo si el formulario las usa en ese campo); un dato corto respeta la alineación de su celda, y un texto largo (más de una línea) va alineado a la izquierda. Montos en pesos chilenos como $1.234.567 (con el signo, puntos de miles y sin decimales); fechas como 11 de noviembre de 2026, salvo que el formulario muestre otro formato (por ejemplo, dd/mm/aaaa); RUT como 77.701.305-K; teléfonos como +56 9 5095 5947. Ningún campo de datos queda vacío: lo que no corresponde a la empresa (fax, departamento, teléfono de red fija que no tiene) dice «No aplica»; lo que falta y la empresa debe completar va como [COMPLETAR: qué falta]. En el documento no van notas, páginas de las bases ni comentarios: eso va en pendientes.';
+  'Normas de la casa para lo que escribes en el formulario (su diseño no se toca: ni bordes, ni colores, ni columnas, ni su letra): usa la misma letra y el mismo tamaño del formulario; lo que escribes va SIN negrita (salvo el título de cada punto en el formulario de calidad), en mayúsculas y minúsculas normales (nombres propios con mayúscula inicial; MAYÚSCULAS solo si el formulario las usa en ese campo); un dato corto respeta la alineación de su celda, y un texto largo (más de una línea) va alineado a la izquierda. Montos en pesos chilenos como $1.234.567 (con el signo, puntos de miles y sin decimales); fechas como 11 de noviembre de 2026, salvo que el formulario muestre otro formato (por ejemplo, dd/mm/aaaa); RUT como 77.701.305-K; teléfonos como +56 9 5095 5947. Ningún campo de datos queda vacío: lo que no corresponde a la empresa (fax, departamento, teléfono de red fija que no tiene) dice «No aplica»; un dato menor que falta se llena con criterio, según las reglas de la empresa (un correo, un teléfono, la fecha, el plazo); [COMPLETAR: propongo …, porque …] queda SOLO para una decisión real que no puedes tomar (un precio sin monto ni cotización, un alcance dudoso), y aun ahí propone un valor y di por qué. En el documento no van notas, páginas de las bases ni comentarios: eso va en pendientes.';
 
 /** La firma nunca partida ni sola (Felipe, 19-10: "que la firma no quede
  *  sola... si la firma no alcanza a caer en la hoja, tiene que saltarse a la
@@ -703,6 +646,7 @@ export const instruccionesDePropuesta = (
           '',
           ...laRevision(c.bases),
         ]),
+    ...losFormulariosParaLaPropuesta(c),
     'CÓMO TRABAJAR',
     ...numerar([
       `Archivos en el contenedor: ${
@@ -790,3 +734,5 @@ export const leerInforme = (datos?: Buffer): InformeDelTaller | null => {
     return null;
   }
 };
+
+export { losFormulariosParaLaPropuesta };

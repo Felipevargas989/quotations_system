@@ -171,6 +171,9 @@ type Contexto = {
   presupuesto: { bytes: number };
   ids: Map<Nodo, number>;
   editables: Map<number, ParrafoEditable>;
+  /** Los párrafos del cuerpo que no se editan enteros: en ellos solo se
+   *  borran o reemplazan las marcas [COMPLETAR] (01-12). */
+  marcables: Map<number, Nodo>;
   /** En el encabezado y el pie: nada se edita, por esta razón. */
   soloVer?: string;
 };
@@ -308,7 +311,7 @@ export const textoDeLaCorrida = (xml: string, r: Nodo): string =>
 /** Las corridas de lo que no se edita, solo para mostrarlas: también las
  *  de un vínculo o un control de contenido; sin lo borrado con control de
  *  cambios ni lo de adentro de una imagen. */
-const corridasParaVer = (n: Nodo): Nodo[] =>
+export const corridasParaVer = (n: Nodo): Nodo[] =>
   n.hijos.flatMap((h) => {
     if (h.nombre === 'w:r') return [h];
     if (
@@ -394,6 +397,7 @@ const parrafo = (ctx: Contexto, p: Nodo, ancestros: Nodo[]): Parrafo => {
   const deLaMarca = encima(base, formatoDe(xml, hijo(pPr, 'w:rPr')));
   const motivo = ctx.soloVer ?? porQueNoSeEdita(xml, p);
   if (motivo) {
+    if (!ctx.soloVer) ctx.marcables.set(id, p);
     const imagenes = imagenesDe(ctx, p);
     const tramos = corridasParaVer(p).flatMap((r) => {
       const t = textoDeLaCorrida(xml, r);
@@ -534,6 +538,7 @@ const encabezadoOPie = (
       rels: relacionesDe(documento.docx, parte),
       ids: numerar(arbol),
       editables: new Map(),
+      marcables: new Map(),
       soloVer:
         cual === 'header'
           ? 'está en el encabezado'
@@ -551,6 +556,7 @@ export const versionDe = (xml: string): string =>
 export type LecturaDelWord = WordParaEditar & {
   xml: string;
   editables: Map<number, ParrafoEditable>;
+  marcables: Map<number, Nodo>;
 };
 
 /** El Word para verlo y editarlo; null si no es un Word que se pueda
@@ -571,6 +577,7 @@ export const leerElWord = (docx: Buffer): LecturaDelWord | null => {
     presupuesto: { bytes: MAX_BYTES_DE_IMAGENES },
     ids: numerar(arbol),
     editables: new Map(),
+    marcables: new Map(),
   };
   const encabezado = encabezadoOPie(ctx, cuerpo, 'header');
   const bloques = bloquesDe(ctx, cuerpo, [arbol, documento]);
@@ -582,6 +589,7 @@ export const leerElWord = (docx: Buffer): LecturaDelWord | null => {
     ...(pie.length > 0 ? { pie } : {}),
     xml,
     editables: ctx.editables,
+    marcables: ctx.marcables,
   };
 };
 
