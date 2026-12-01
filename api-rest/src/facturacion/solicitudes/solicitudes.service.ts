@@ -258,9 +258,12 @@ export class SolicitudesService {
    *  el medio con que se cobró: su venta entra a la caja del turno. */
   async solicitarFactura(user: User, dto: DtePedido) {
     const turnoId = await this.turnoDeRecepcion(user);
+    // Doc 26 §4.1: la de una reserva de Aloha llega armada, con su marca.
+    const deAloha = dto.aloha_reserva_id ?? null;
     const { pedida, revision } = await this.facturas.revisadaParaSolicitar(
       user,
       dto,
+      deAloha !== null,
     );
     if (!revision.ok || !revision.montos || !pedida.medio_de_pago)
       throw new BadRequestException(
@@ -268,19 +271,29 @@ export class SolicitudesService {
           ? `Falta ${revision.faltan.map((f) => f.texto).join(', ')}`
           : revision.problemas.join('. ') || 'Falta el medio de pago',
       );
-    const s = await this.repo.crear({
-      company_id: user.company_id,
-      tipo: FACTURA,
-      pedido: pedida as unknown as Record<string, unknown>,
-      detalle: revision.lineas,
-      total: revision.montos.total,
-      medio_de_pago: pedida.medio_de_pago,
-      correo: pedida.receptor.correo ?? null,
-      imprimir: false,
-      para: (pedida.receptor.razon_social || '').slice(0, 100) || null,
-      turno_de_caja_id: turnoId,
-      ...this.quien(user),
-    });
+    let s: Solicitud;
+    try {
+      s = await this.repo.crear({
+        company_id: user.company_id,
+        tipo: FACTURA,
+        pedido: pedida as unknown as Record<string, unknown>,
+        detalle: revision.lineas,
+        total: revision.montos.total,
+        medio_de_pago: pedida.medio_de_pago,
+        correo: pedida.receptor.correo ?? null,
+        imprimir: false,
+        para: (pedida.receptor.razon_social || '').slice(0, 100) || null,
+        turno_de_caja_id: turnoId,
+        aloha_reserva_id: deAloha,
+        ...this.quien(user),
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === '23505')
+        throw new ConflictException(
+          'Esta reserva ya tiene una solicitud esperando: apruébala o recházala primero.',
+        );
+      throw error;
+    }
     this.logger.info(`solicitud de factura ${s.id} (turno ${turnoId})`);
     return vista(s);
   }

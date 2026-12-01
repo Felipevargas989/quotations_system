@@ -112,6 +112,58 @@ Felipe aprobó la maqueta el 30-11 (*"sí, constrúyelo"*).
   las que reciben un aviso desde ahora); el canal (Booking, Airbnb…) no
   viene en la reserva de la API, así que no se muestra.
 
+### 4.1 «Emitir DTE»: boleta o factura (Felipe, 01-12-2026)
+
+Felipe: *"que sea emitir DTE … si es boleta, se emite la boleta y punto, y
+si es factura, vamos a necesitar los datos, porque Aloha no va a tener los
+datos de facturación"*.
+
+- El botón de cada fila es **«Emitir DTE»** («Solicitar DTE» para
+  recepción). Abre «Documento: Boleta | Factura», el medio de pago y el
+  correo. La boleta sigue igual.
+- **La factura** pide el receptor con `CamposDelReceptor`, la misma pieza de
+  «Nuevo DTE»: el RUT llena el resto (Eventia, facturas anteriores o la
+  nómina del SII). Sin RUT y razón social no sale.
+- Va **al contado**, con la misma línea «Alojamiento Cabaña N · código ·
+  fechas» y el mismo monto con IVA (`facturaDeLaReserva` en
+  `por-boletear.ts`). No pasa por el tarifario: la línea la arma el motor,
+  no la escribe nadie.
+- Recepción manda la solicitud (`solicitarFactura`, que ahora guarda
+  `aloha_reserva_id` y choca con el mismo candado de la 221). Los demás
+  emiten directo (`FacturasService.emitirPedida`). La factura queda en
+  `documentos_tributarios.aloha_reserva_id` (`DtePedido.aloha_reserva_id`,
+  que pone solo el motor: la puerta de «Nuevo DTE» no lo acepta).
+- **El $1 del redondeo.** La factura lleva el neto con decimales y su total
+  puede quedar $1 arriba o abajo de lo pagado. Con algo ya emitido, una
+  diferencia de $1 se da por cuadrada (`porBoletearDe`): no queda $1 por
+  boletear ni pide revisar. Una reserva de $1 sin nada emitido sigue
+  apareciendo.
+- Sin migración. `POST /facturacion/aloha/reservas/:reservaId/boleta` acepta
+  `tipo` («boleta» o «factura», sin decir es boleta) y `receptor`.
+
+### 4.2 Las cabañas solo desde Aloha y «Ya está boleteada» (Felipe, 01-12-2026)
+
+Felipe: *"la idea es que no se vuelvan a boletear las cabañas"* fuera de lo
+que llega de Aloha.
+
+- **Tarifario.** Las 18 cabañas del tarifario de boletas (2, 4 y 6
+  personas, temporada baja, media y alta, con y sin reembolso; ids 1 a 18)
+  quedaron **apagadas en producción el 01-12-2026** (respaldo en
+  `02_RESPALDOS/cambios_de_datos/respaldo_tarifario_cabanas_2026-12-01.json`).
+  No se borran: lo emitido conserva su nombre. Siguen la persona
+  adicional, el late check-out, el lavado, las tinajas, los tickets y los
+  vinos. Las cabañas se boletean solo desde «Cabañas», con el precio de
+  Aloha.
+- **Recepción** sigue igual: ve «Cabañas» y manda la solicitud; operaciones
+  y el administrador aprueban y emiten.
+- **«Ya está boleteada»** (migración 226, `reservas_de_aloha.boleteado_fuera`,
+  `_por` y `_en`): para operaciones y el administrador, nunca recepción. Lo
+  que falta por boletear se da por boleteado fuera de Eventia y la reserva
+  sale de la lista sin emitir nada; si después pagan más, aparece solo la
+  diferencia. Sirve para las 23 reservas traídas del Aloha antiguo que ya
+  tenían boleta ($2.756.469; Felipe: *"sí"*) y para las de $1 de un grupo
+  que se cobra en el evento.
+
 ## 5. Boleta al pagar y cierre de cabañas (Felipe aprobó la maqueta el 30-11-2026: *"sí, al lab"*)
 
 Felipe, 30-11-2026: *"cuando reservan cabañas y se registre pago eso se

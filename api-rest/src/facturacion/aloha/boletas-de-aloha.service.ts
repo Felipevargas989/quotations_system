@@ -13,13 +13,18 @@ import { BoletasService } from '../boletas/boletas.service';
 import { correoLimpio } from '../boletas/suelta';
 import { CajaRepository } from '../caja/caja.repository';
 import { recepcionSolicita, turnoParaEmitir } from '../caja/regla';
+import { FacturasService } from '../facturas/facturas.service';
+import { normalizada } from '../facturas/normalizada';
 import { SolicitudesService } from '../solicitudes/solicitudes.service';
 import type { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
   cabanaCorta,
+  conLoDeFuera,
+  facturaDeLaReserva,
   filasPorBoletear,
   lineaDeLaReserva,
+  porBoletearDe,
 } from './por-boletear';
 
 /** Cuánto atrás se miran las reservas: una que salió hace más de dos
@@ -40,6 +45,7 @@ export class BoletasDeAlohaService {
     private readonly cliente: AlohaClient,
     private readonly boleteado: BoleteadoDeAlohaRepository,
     private readonly boletas: BoletasService,
+    private readonly facturas: FacturasService,
     private readonly solicitudes: SolicitudesService,
     private readonly caja: CajaRepository,
     private readonly logger: PinoLogger,
@@ -73,16 +79,20 @@ export class BoletasDeAlohaService {
       );
     const reserva = await this.reservas.una(companyId, reservaId);
     if (!reserva) throw new NotFoundException('Esa reserva de Aloha no está');
-    const b = (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
-      reservaId,
-    ) ?? { monto: 0, enCamino: false };
+    const b = conLoDeFuera(
+      reserva,
+      (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
+        reservaId,
+      ),
+    );
     if (b.enCamino)
       throw new ConflictException(
         'Esta reserva ya tiene una boleta en camino: espera que se apruebe o se rechace.',
       );
-    const monto = reserva.pagado - b.monto;
+    const monto = porBoletearDe(reserva.pagado, b.monto);
     if (monto <= 0)
       throw new BadRequestException('Esta reserva no tiene nada por boletear');
+    if (dto.tipo === 'factura') return this.facturar(user, reserva, monto, dto);
 
     const pedido = {
       lineas: [lineaDeLaReserva(reserva, monto)],
@@ -112,6 +122,87 @@ export class BoletasDeAlohaService {
         estado: documento.estado,
       },
       aviso,
+    };
+  }
+
+  /**
+   * «YA ESTÁ BOLETEADA» (doc 26 §4.2; Felipe, 01-12-2026). Lo que falta por
+   * boletear de la reserva se da por boleteado fuera de Eventia y sale de
+   * «Cabañas»; si después pagan más, aparece solo la diferencia. Nunca
+   * recepción: sacaría una venta de la lista sin documento.
+   */
+  async yaBoleteada(user: User, reservaId: string) {
+    recepcionSolicita(user);
+    const companyId = user.company_id;
+    const reserva = await this.reservas.una(companyId, reservaId);
+    if (!reserva)
+      throw new NotFoundException('Esa reserva de Aloha no está en Eventia');
+    const b = conLoDeFuera(
+      reserva,
+      (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
+        reservaId,
+      ),
+    );
+    if (b.enCamino)
+      throw new ConflictException(
+        'Esta reserva tiene un documento en camino: espera que se apruebe o se rechace.',
+      );
+    const monto = porBoletearDe(reserva.pagado, b.monto);
+    if (monto <= 0)
+      throw new BadRequestException('Esta reserva no tiene nada por boletear');
+    await this.reservas.boleteadoFuera(
+      companyId,
+      reservaId,
+      (reserva.boleteado_fuera ?? 0) + monto,
+      (user.full_name ?? '').trim().slice(0, 60) || null,
+    );
+    this.logger.info(
+      `reserva de Aloha ${reserva.codigo ?? reservaId}: ${monto} dado por boleteado fuera de Eventia`,
+    );
+    return { boleteado_fuera: monto };
+  }
+
+  /**
+   * Doc 26 §4.1 (Felipe, 01-12-2026): la factura de la reserva. Aloha no
+   * tiene los datos de facturación: los pone quien emite (el RUT llena el
+   * resto, como en «Nuevo DTE»). Al contado, con la misma línea y el mismo
+   * monto con IVA de la boleta, y con la marca de la reserva.
+   */
+  private async facturar(
+    user: User,
+    reserva: Parameters<typeof facturaDeLaReserva>[0],
+    monto: number,
+    dto: BoletaDeAlohaDto,
+  ) {
+    if (!dto.receptor?.rut?.trim() || !dto.receptor.razon_social?.trim())
+      throw new BadRequestException(
+        'Para la factura faltan el RUT y la razón social',
+      );
+    const pedido = facturaDeLaReserva(reserva, monto, {
+      receptor: dto.receptor,
+      correo: correoLimpio(dto.correo),
+      medioDePago: dto.medio_de_pago,
+    });
+    this.logger.info(
+      `factura de la reserva de Aloha ${reserva.codigo ?? reserva.reserva_id} por ${monto}`,
+    );
+    if (user.role === UserRole.RECEPCION)
+      return {
+        solicitud: await this.solicitudes.solicitarFactura(user, pedido),
+      };
+    recepcionSolicita(user);
+    const documento = await this.facturas.emitirPedida(
+      user,
+      normalizada(pedido),
+      await turnoParaEmitir(user, this.caja),
+    );
+    return {
+      factura: {
+        id: documento.id,
+        folio: documento.folio,
+        estado: documento.estado,
+      },
+      aviso: null,
     };
   }
 }

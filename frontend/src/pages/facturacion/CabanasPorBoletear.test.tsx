@@ -13,6 +13,11 @@ import CabanasPorBoletear from "./CabanasPorBoletear";
 vi.mock("../../services/aloha.service", () => ({
   getPorBoletearAloha: vi.fn(),
   boletearReserva: vi.fn(),
+  marcarYaBoleteada: vi.fn(),
+}));
+// La factura usa `CamposDelReceptor`, que busca el RUT por la API.
+vi.mock("../../services/facturas.service", () => ({
+  buscarRazonSocial: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("../../components/toast/Toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warn: vi.fn() },
@@ -98,7 +103,7 @@ describe("Cabañas por boletear", () => {
     vi.mocked(api.boletearReserva).mockResolvedValue({});
     pintar(true);
     const [boton] = await screen.findAllByRole("button", {
-      name: "Solicitar boleta",
+      name: "Solicitar DTE",
     });
     fireEvent.click(boton);
     const enviar = screen.getByRole("button", {
@@ -110,10 +115,31 @@ describe("Cabañas por boletear", () => {
     ).toBeInTheDocument();
   });
 
-  it("los demás cargos emiten directo", async () => {
-    pintar(false);
+  it("recepción no ve «Ya está boleteada»", async () => {
+    pintar(true);
+    const [boton] = await screen.findAllByRole("button", {
+      name: "Solicitar DTE",
+    });
+    fireEvent.click(boton);
     expect(
-      (await screen.findAllByRole("button", { name: "Emitir boleta" })).length,
-    ).toBe(2);
+      screen.queryByRole("button", { name: "Ya está boleteada" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("los demás cargos emiten directo, y la factura pide el RUT", async () => {
+    pintar(false);
+    const botones = await screen.findAllByRole("button", {
+      name: "Emitir DTE",
+    });
+    expect(botones.length).toBe(2);
+    fireEvent.click(botones[0]);
+    expect(
+      screen.getByRole("button", { name: "Ya está boleteada" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Factura" }));
+    expect(
+      screen.getByRole("button", { name: "Emitir factura por $100.000" }),
+    ).toBeDisabled();
+    expect(screen.getByText(/escribe el RUT/)).toBeInTheDocument();
   });
 });

@@ -57,6 +57,8 @@ export const normalizada = (p: DtePedido): DtePedido => {
     medio_de_pago:
       !boleta && p.forma_de_pago === 1 ? (p.medio_de_pago ?? null) : null,
     cliente_id: boleta ? null : (p.cliente_id ?? null),
+    // Doc 26 §4.1: la marca de la reserva de Aloha (nunca llega de afuera).
+    aloha_reserva_id: boleta ? null : (p.aloha_reserva_id ?? null),
     // §9.32: la factura puede elegir su fecha; la boleta, la del día.
     fecha_emision: boleta ? null : (p.fecha_emision ?? '').trim() || null,
     // §9.59: la línea de la OC, solo en la factura contra una OC.

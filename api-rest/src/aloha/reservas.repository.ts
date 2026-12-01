@@ -22,10 +22,12 @@ export interface ReservaDeAloha {
   leida_en: string;
   /** Cuándo vio Eventia que subió lo pagado (migración 223). */
   pago_visto_en: string | null;
+  /** Pesos dados por boleteados fuera de Eventia (migración 226). */
+  boleteado_fuera: number;
 }
 
 const COLUMNAS =
-  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en';
+  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en, boleteado_fuera';
 
 /** «168000.00» → 168000. Los montos de Aloha vienen como texto con
  *  decimales; en Chile se boletea en pesos enteros. */
@@ -115,6 +117,26 @@ export class ReservasDeAlohaRepository {
       .limit(500);
     if (error) throw error;
     return (data ?? []) as ReservaDeAloha[];
+  }
+
+  /** «Ya está boleteada» (doc 26 §4.2): suma lo dado por boleteado fuera
+   *  de Eventia. `guardar` no toca estas columnas. */
+  async boleteadoFuera(
+    companyId: number,
+    reservaId: string,
+    monto: number,
+    quien: string | null,
+  ): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('reservas_de_aloha')
+      .update({
+        boleteado_fuera: monto,
+        boleteado_fuera_por: quien,
+        boleteado_fuera_en: new Date().toISOString(),
+      })
+      .eq('company_id', companyId)
+      .eq('reserva_id', reservaId);
+    if (error) throw error;
   }
 
   async una(
