@@ -161,11 +161,20 @@ const POR_EL_NOMBRE: ReadonlyArray<[RegExp, QuienLoHace]> = [
 
 /** Quién hace un papel que las bases piden sin formulario con archivo;
  *  null si no se reconoce (lo de «Mi empresa» lo reconoce su carpeta). */
+/** Sin el verbo del comienzo: «Adjuntar especificaciones del servicio
+ *  ofertado» es «especificaciones…» (01-12, Felipe: la pregunta «¿Tienes
+ *  redactadas las especificaciones…?» no debía salir, las redacta Eventia). */
+const sinElVerbo = (n: string): string =>
+  n.replace(
+    /^(adjuntar|presentar|acompanar|incluir|entregar|anexar|enviar)\s+((las|los|el|la|un|una|sus)\s+)?/,
+    '',
+  );
+
 export const quienLoHace = (
   nombre: string,
   condicion = '',
 ): QuienLoHace | null => {
-  const n = normalizar(nombre);
+  const n = sinElVerbo(normalizar(nombre));
   const conCondicion = normalizar(`${nombre} ${condicion}`);
   return (
     POR_EL_NOMBRE_Y_LA_CONDICION.find(([p]) => p.test(conCondicion))?.[1] ??
@@ -191,7 +200,7 @@ export const esUnPapel = (que: string): boolean => {
   if (!q) return false;
   if (q.quien === 'empresa') return q.porque === SON_TUS_FOTOS;
   if (q.quien === 'propuesta')
-    return !/^(menu|programa)\b/.test(normalizar(que));
+    return !/^(menu|programa)\b/.test(sinElVerbo(normalizar(que)));
   return true;
 };
 

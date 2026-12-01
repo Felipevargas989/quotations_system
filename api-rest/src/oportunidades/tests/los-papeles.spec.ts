@@ -460,6 +460,9 @@ describe('Una exigencia que es un papel (decisión 120)', () => {
       'Anexo 4 - Oferta Técnica detallada, de elaboración propia, con imagen referencial',
       'Presentar el Anexo Oferta Técnica Económica (o una cotización propia)',
       'Detalle de prestaciones, cantidades y plazos',
+      // 01-12, la 2904-1131: el verbo del comienzo despistaba.
+      'Adjuntar especificaciones del servicio ofertado',
+      'Presentar las especificaciones técnicas del servicio',
       'Fotografías del salón, las áreas verdes, el estacionamiento y los baños',
       'Set de fotos de los buses',
       'Catálogo fotográfico de presentación: mínimo 4 fotos reales',
@@ -474,6 +477,7 @@ describe('Una exigencia que es un papel (decisión 120)', () => {
     for (const que of [
       'Menú para 80 personas: vacuno o pechuga a la plancha, opciones vegana y celíaca',
       'Programa de actividades recreativas para la tarde',
+      'Adjuntar menú de tres tiempos para 120 personas',
       'Bus con capacidad mínima de 42 pasajeros sentados',
       'Conductores profesionales habilitados',
       'Estación para bebés con alfombra, juegos blandos y 1 monitora',
