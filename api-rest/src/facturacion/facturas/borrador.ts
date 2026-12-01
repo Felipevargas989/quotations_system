@@ -210,12 +210,12 @@ export interface DtePedido {
   plazo_dias?: number | null;
   /** §9.43: al contado, con qué se pagó, para cuadrar la caja. */
   medio_de_pago?: MedioDePago | null;
-  /** «Nuevo documento»: el cliente al que va (su ficha recibe la razón
-   *  social al emitir). */
+  /** «Nuevo documento»: el cliente (su ficha recibe la razón social). */
   cliente_id?: string | null;
-  /** §9.32: la fecha de emisión elegida (AAAA-MM-DD); sin ella, la de hoy.
-   *  Solo la factura: la boleta va con la del día. */
+  /** §9.32: la fecha de emisión (AAAA-MM-DD; solo factura); sin ella, hoy. */
   fecha_emision?: string | null;
+  /** Doc 26 §4.1: la reserva de Aloha que factura (la pone solo el motor). */
+  aloha_reserva_id?: string | null;
   /** §9.59: la línea de la OC (desde 0) de una factura por línea. */
   linea_de_la_oc?: number | null;
 }

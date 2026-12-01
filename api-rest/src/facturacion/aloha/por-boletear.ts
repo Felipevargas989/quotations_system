@@ -1,6 +1,8 @@
 import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
-import type { LineaDeDetalle } from '../archivo/tipos';
+import type { LineaDeDetalle, Receptor } from '../archivo/tipos';
+import type { DtePedido } from '../facturas/borrador';
+import type { MedioDePago } from '../facturas/pago-de-la-factura';
 
 /**
  * «POR BOLETEAR» DESDE ALOHA (doc 26 §4; Felipe, 30-11-2026). Puro: no lee
@@ -79,6 +81,50 @@ export const lineaDeLaReserva = (
   };
 };
 
+/**
+ * Lo que falta por boletear: lo pagado menos lo boleteado. La factura
+ * lleva el neto con decimales y el SII redondea neto e IVA por separado,
+ * así que su total puede quedar $1 arriba o abajo de lo pagado: con algo
+ * ya emitido, una diferencia de $1 se da por cuadrada (doc 26 §4.1).
+ */
+export const porBoletearDe = (pagado: number, boleteado: number) => {
+  const diferencia = pagado - boleteado;
+  if (boleteado > 0 && Math.abs(diferencia) <= 1) return 0;
+  return Math.max(0, diferencia);
+};
+
+/** La factura de una reserva (doc 26 §4.1): al contado, una sola línea con
+ *  el monto con IVA y la marca de la reserva. */
+export const facturaDeLaReserva = (
+  r: Pick<
+    ReservaDeAloha,
+    'reserva_id' | 'numero' | 'cabana' | 'codigo' | 'llegada' | 'salida'
+  >,
+  monto: number,
+  d: { receptor: Receptor; correo: string | null; medioDePago: MedioDePago },
+): DtePedido => {
+  const linea = lineaDeLaReserva(r, monto);
+  return {
+    tipo: 33,
+    orden_de_compra_id: null,
+    receptor: { ...d.receptor, correo: d.receptor.correo || d.correo },
+    lineas: [
+      {
+        descripcion: linea.descripcion,
+        descripcion_larga: null,
+        cantidad: 1,
+        precio: monto,
+      },
+    ],
+    referencias: [],
+    pedir_siempre: [],
+    forma_de_pago: 1,
+    plazo_dias: null,
+    medio_de_pago: d.medioDePago,
+    aloha_reserva_id: r.reserva_id,
+  };
+};
+
 /** El día (en Chile) en que Eventia vio el pago; sin marca, el de la
  *  lectura. */
 const diaDelPago = (r: Pick<ReservaDeAloha, 'pago_visto_en' | 'leida_en'>) =>
@@ -92,7 +138,9 @@ export const filasPorBoletear = (
   reservas
     .map((r) => {
       const b = boleteado.get(r.reserva_id) ?? { monto: 0, enCamino: false };
-      const porBoletear = Math.max(0, r.pagado - b.monto);
+      const porBoletear = porBoletearDe(r.pagado, b.monto);
+      // Boleteado de más, sin contar el $1 del redondeo de una factura.
+      const revisar = b.monto > r.pagado + (porBoletear === 0 ? 1 : 0);
       return {
         reserva_id: r.reserva_id,
         codigo: r.codigo,
@@ -111,7 +159,7 @@ export const filasPorBoletear = (
         por_boletear: porBoletear,
         en_camino: b.enCamino,
         atrasada: porBoletear > 0 && diaDelPago(r) < hoy,
-        revisar: b.monto > r.pagado,
+        revisar,
       };
     })
     .filter((f) => f.por_boletear > 0 || f.revisar || f.en_camino);

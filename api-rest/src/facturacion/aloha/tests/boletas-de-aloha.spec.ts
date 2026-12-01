@@ -8,8 +8,10 @@ import { UserRole, type User } from 'src/users/entities/user.entity';
 import { BoletasDeAlohaService } from '../boletas-de-aloha.service';
 import {
   cabanaCorta,
+  facturaDeLaReserva,
   filasPorBoletear,
   lineaDeLaReserva,
+  porBoletearDe,
   type BoleteadoDeLaReserva,
 } from '../por-boletear';
 
@@ -205,6 +207,12 @@ describe('boletear una reserva', () => {
     };
     const solicitudes = {
       solicitarBoletaDeAloha: jest.fn(() => Promise.resolve({ id: 9 })),
+      solicitarFactura: jest.fn(() => Promise.resolve({ id: 10 })),
+    };
+    const facturas = {
+      emitirPedida: jest.fn(() =>
+        Promise.resolve({ id: 2, folio: 400, estado: 'emitido' }),
+      ),
     };
     const logger = { setContext: jest.fn(), info: jest.fn() };
     const servicio = new BoletasDeAlohaService(
@@ -212,11 +220,12 @@ describe('boletear una reserva', () => {
       cliente as never,
       boleteadoRepo as never,
       boletas as never,
+      facturas as never,
       solicitudes as never,
       { turnoAbierto: jest.fn() } as never,
       logger as never,
     );
-    return { servicio, reservas, cliente, boletas, solicitudes };
+    return { servicio, reservas, cliente, boletas, solicitudes, facturas };
   };
   const usuario = (role: UserRole) =>
     ({ id: 'u', company_id: 1, role }) as unknown as User;
@@ -272,10 +281,109 @@ describe('boletear una reserva', () => {
     expect(solicitudes.solicitarBoletaDeAloha).toHaveBeenCalled();
   });
 
+  // Doc 26 §4.1 (Felipe, 01-12-2026): «Emitir DTE», boleta o factura.
+  const receptor = {
+    rut: '76.123.456-7',
+    razon_social: 'Comercial Los Robles SpA',
+    giro: 'Comercio',
+    direccion: 'Calle 1',
+    comuna: 'Chillán',
+  };
+
+  it('la factura sin RUT ni razón social no sale', async () => {
+    const { servicio } = armar(reserva());
+    await expect(
+      servicio.boletear(usuario(UserRole.RECEPCION), ID, {
+        ...dto,
+        tipo: 'factura',
+      }),
+    ).rejects.toThrow('RUT');
+  });
+
+  it('recepción solicita la factura con la marca de la reserva', async () => {
+    const { servicio, solicitudes, boletas } = armar(reserva());
+    await servicio.boletear(usuario(UserRole.RECEPCION), ID, {
+      ...dto,
+      tipo: 'factura',
+      receptor,
+    });
+    expect(boletas.emitirSolicitada).not.toHaveBeenCalled();
+    expect(solicitudes.solicitarFactura).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        tipo: 33,
+        forma_de_pago: 1,
+        medio_de_pago: 'debito',
+        aloha_reserva_id: ID,
+        receptor: expect.objectContaining({
+          razon_social: 'Comercial Los Robles SpA',
+          correo: 'huesped@correo.cl',
+        }),
+        lineas: [expect.objectContaining({ precio: 100 })],
+      }),
+    );
+  });
+
+  it('el administrador emite la factura directo', async () => {
+    const { servicio, facturas, solicitudes } = armar(reserva());
+    const r = await servicio.boletear(usuario(UserRole.ADMINISTRADOR), ID, {
+      ...dto,
+      tipo: 'factura',
+      receptor,
+    });
+    expect(solicitudes.solicitarFactura).not.toHaveBeenCalled();
+    expect(facturas.emitirPedida).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ aloha_reserva_id: ID, tipo: 33 }),
+      null,
+    );
+    expect(r).toMatchObject({ factura: { folio: 400 } });
+  });
+
   it('una reserva que no está en Eventia no se boletea', async () => {
     const { servicio } = armar(null);
     await expect(
       servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
     ).rejects.toThrow('no está');
+  });
+});
+
+describe('el redondeo de la factura', () => {
+  it('con algo emitido, $1 de diferencia se da por cuadrado', () => {
+    expect(porBoletearDe(119000, 118999)).toBe(0);
+    expect(porBoletearDe(119000, 119001)).toBe(0);
+    expect(porBoletearDe(119000, 100000)).toBe(19000);
+  });
+
+  it('una reserva de $1 sin nada emitido sigue apareciendo', () => {
+    expect(porBoletearDe(1, 0)).toBe(1);
+  });
+
+  it('el $1 de más de una factura no pide revisar', () => {
+    const [f] = filasPorBoletear(
+      [reserva({ pagado: 119000 })],
+      new Map([[ID, { monto: 119001, enCamino: false }]]),
+      HOY,
+    );
+    expect(f).toBeUndefined();
+  });
+
+  it('la factura va al contado con la línea de la reserva', () => {
+    const p = facturaDeLaReserva(reserva(), 100, {
+      receptor: { rut: '1-9', razon_social: 'X', correo: null },
+      correo: 'a@b.cl',
+      medioDePago: 'efectivo',
+    });
+    expect(p).toMatchObject({
+      tipo: 33,
+      forma_de_pago: 1,
+      receptor: { correo: 'a@b.cl' },
+      lineas: [
+        {
+          descripcion: 'Alojamiento Cabaña 4 · VDSQ-000623 · 19-12 al 21-12',
+          precio: 100,
+        },
+      ],
+    });
   });
 });
