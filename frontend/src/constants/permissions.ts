@@ -159,6 +159,8 @@ export type Permiso =
   // El Dashboard operativo, su propia pestaña (30-11-2026, mapa 13 §9).
   | "dashboard_operativo"
   | "catalogo"
+  // Productos, nombres y precios del Catálogo (doc 22 §10, 01-12-2026).
+  | "catalogo_productos"
   | "personal"
   | "marketing"
   | "oportunidades"
@@ -258,6 +260,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
     "dashboard",
     "dashboard_operativo",
     "catalogo",
+    "catalogo_productos",
     "personal",
     "marketing",
     "oportunidades",

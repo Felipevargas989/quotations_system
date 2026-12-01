@@ -51,6 +51,8 @@ const PAGINA = 1000;
 /** De a cuántos códigos se pregunta (la URL tiene tope). */
 const LOTE = 100;
 const VIGENCIA_MS = 10 * 60_000;
+/** Cuántas respuestas de «el año anterior» se recuerdan a la vez. */
+const ANTERIORES_EN_MEMORIA = 30;
 
 @Injectable()
 export class MercadoDeLaZonaRepository {
@@ -63,6 +65,11 @@ export class MercadoDeLaZonaRepository {
   private readonly recientes = new Map<
     string,
     { en: number; procesos: ProcesoReciente[] }
+  >();
+  /** «Quién ganó el año anterior», por conjunto de compradores. */
+  private readonly anteriores = new Map<
+    string,
+    { en: number; procesos: ProcesoPasado[] }
   >();
 
   constructor(private readonly supabase: SupabaseService) {}
@@ -147,28 +154,61 @@ export class MercadoDeLaZonaRepository {
     organismos: string[],
   ): Promise<ProcesoPasado[] | null> {
     if (!(await this.hayCapa())) return null;
-    const unicos = [...new Set(organismos.filter(Boolean))];
+    // Ordenados: la misma bandeja pregunta siempre por los mismos, en el
+    // orden que sea, y tiene que caer en la misma memoria.
+    const unicos = [...new Set(organismos.filter(Boolean))].sort();
+    // Diez minutos en memoria (medición de salud, 01-12-2026): abrir la
+    // bandeja bajaba 1,7 MB de historia cada vez (3.261 licitaciones, en 5
+    // viajes uno tras otro), y la primera del día salía del disco frío:
+    // 3 a 8 s. La historia cambia cuando se cargan archivos del mercado.
+    const clave = unicos.join('|');
+    const guardado = this.anteriores.get(clave);
+    if (guardado && Date.now() - guardado.en < VIGENCIA_MS) {
+      return guardado.procesos;
+    }
     const desde = new Date();
     desde.setUTCMonth(desde.getUTCMonth() - MESES_DEL_ANTERIOR);
-    const pasados: ProcesoPasado[] = [];
+    const dia = desde.toISOString().slice(0, 10);
+    const lotes: string[][] = [];
     for (let i = 0; i < unicos.length; i += LOTE) {
-      for (let ultimo = ''; ; ) {
-        let consulta = this.licitacionesDelRubro()
-          .in('organismo_codigo', unicos.slice(i, i + LOTE))
-          .not('ganadores', 'is', null)
-          .gte('fecha_publicacion', desde.toISOString().slice(0, 10))
-          .order('codigo', { ascending: true })
-          .limit(PAGINA);
-        if (ultimo) consulta = consulta.gt('codigo', ultimo);
-        const { data, error } = await consulta;
-        if (error) throw error;
-        const pagina = (data ?? []) as unknown as FilaDeLaZona[];
-        pasados.push(...pagina.map(procesoDeLaZona));
-        if (pagina.length < PAGINA) break;
-        ultimo = pagina[pagina.length - 1].codigo;
-      }
+      lotes.push(unicos.slice(i, i + LOTE));
     }
-    return pasados;
+    // Los lotes van a la vez: no dependen uno del otro.
+    const porLote = await Promise.all(
+      lotes.map((lote) => this.historialDelLote(lote, dia)),
+    );
+    const procesos = porLote.flat();
+    this.anteriores.set(clave, { en: Date.now(), procesos });
+    // La ficha pregunta por un organismo a la vez: que la memoria no crezca
+    // sin fin. Se va la más vieja (un Map recuerda el orden de entrada).
+    while (this.anteriores.size > ANTERIORES_EN_MEMORIA) {
+      const masVieja = this.anteriores.keys().next().value as string;
+      this.anteriores.delete(masVieja);
+    }
+    return procesos;
+  }
+
+  /** Lo adjudicado de un lote de compradores, página a página. */
+  private async historialDelLote(
+    lote: string[],
+    desde: string,
+  ): Promise<ProcesoPasado[]> {
+    const pasados: ProcesoPasado[] = [];
+    for (let ultimo = ''; ; ) {
+      let consulta = this.licitacionesDelRubro()
+        .in('organismo_codigo', lote)
+        .not('ganadores', 'is', null)
+        .gte('fecha_publicacion', desde)
+        .order('codigo', { ascending: true })
+        .limit(PAGINA);
+      if (ultimo) consulta = consulta.gt('codigo', ultimo);
+      const { data, error } = await consulta;
+      if (error) throw error;
+      const pagina = (data ?? []) as unknown as FilaDeLaZona[];
+      pasados.push(...pagina.map(procesoDeLaZona));
+      if (pagina.length < PAGINA) return pasados;
+      ultimo = pagina[pagina.length - 1].codigo;
+    }
   }
 
   /** Lo que salió este año en las regiones de la empresa, para que «Se

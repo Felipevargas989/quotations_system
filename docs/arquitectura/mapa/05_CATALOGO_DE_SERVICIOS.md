@@ -1,5 +1,5 @@
 # Mapa: Catálogo de servicios, menús guardados y paquetes
-> **Estado: verificado una vez contra el código** (commit bd6a0e1, 11-09-2026), actualizado el 11-09-2026 con las migraciones 107-109 y el estado del sprint 1, revisada la columna de llamadores el 14-09-2026, y el 12-10-2026 con los grupos de paquetes y de menús guardados (migraciones 120 y 121). Falta la etapa de completar lo que no quedó escrito. Parte del atlas de docs/arquitectura/mapa; el índice es 00_MAPA_DEL_SISTEMA.md.
+> **Estado: verificado una vez contra el código** (commit bd6a0e1, 11-09-2026), actualizado el 11-09-2026 con las migraciones 107-109 y el estado del sprint 1, revisada la columna de llamadores el 14-09-2026, y el 12-10-2026 con los grupos de paquetes y de menús guardados (migraciones 120 y 121). Actualizado el 01-12-2026 con el Catálogo en dos y el súper administrador (doc 22 §10, migración 227). Falta la etapa de completar lo que no quedó escrito. Parte del atlas de docs/arquitectura/mapa; el índice es 00_MAPA_DEL_SISTEMA.md.
 
 ## 1. Qué hace
 
@@ -11,6 +11,8 @@ Es la **carta de la empresa**: todo lo que se puede vender, con su precio. Tiene
 Encima del catálogo viven dos atajos: el **menú guardado** (una categoría + N servicios con cantidad, ej. "Sernatur - Almuerzo Día 1") y el **paquete** (varios menús + servicios sueltos + fijos, ej. "Graduación solo cóctel").
 
 Lo mantiene el **administrador** en la pantalla "Catálogo" (`/services`) antes de cotizar. Los menús y paquetes los crea y aplica el **vendedor** desde el cotizador. El catálogo se lee al cotizar, al ajustar el evento en Post-Venta, al imprimir o enviar el documento (agrupa por secciones) y al estimar costos (recetas, "sin costo"). **Regla madre:** la cotización guarda una *foto* de cada ítem (código, nombre, precio, categoría); cambiar el catálogo no reescribe cotizaciones ya guardadas.
+
+> **Quién cambia el Catálogo desde el 01-12-2026 (doc 22 §10).** Donde las tablas de abajo dicen «administrador» o `ADMIN_ONLY` para crear, editar, ordenar o borrar servicios, categorías y secciones, ahora es el permiso `catalogo_productos` («Catálogo: productos y precios»), reservado al **súper administrador** de la empresa si tiene uno (`companies.dueno_user_id`). Con solo `catalogo` («recetas y costos») se entra, se lee, se trabajan recetas y costos, y `PATCH /services/variable/:id` y `/fixed/:id` aceptan solo `no_cost`. Menús guardados y paquetes no cambiaron.
 
 ## 2. Pantallas y rutas de la app
 

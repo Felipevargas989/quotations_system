@@ -9,6 +9,11 @@ import type { ProcesoParaLeer } from './lectura/lectura.service';
 import { leidaSegunLasBases, type LecturaFinal } from './lectura/reglas';
 import { regionCalza } from './mercado-publico/mapeo';
 import type { CompraAgilListada, ProcesoMp } from './mercado-publico/tipos';
+import {
+  COLUMNAS_DE_FICHA,
+  COLUMNAS_DE_LISTA,
+  PARTES,
+} from './oportunidades.columnas';
 
 // LA ÚNICA CAPA QUE TOCA LA BASE en este módulo (regla del motor).
 //
@@ -46,14 +51,6 @@ export type ConfigOportunidades = {
   /** Decisión 129 (migración 204): lo que pide menos queda en rojo. */
   monto_minimo?: number | null;
 };
-
-const COLUMNAS_DE_LISTA =
-  'id, codigo, semaforo, etiquetas, se_hace_en_el_complejo, razon, alertas, estado, responsable_id, leida_con, leida_en, ' +
-  'proceso:mp_procesos!inner(tipo, nombre, organismo, organismo_codigo, unidad, comuna, region, monto, fecha_publicacion, fecha_cierre, estado)';
-
-const COLUMNAS_DE_FICHA =
-  'id, codigo, semaforo, etiquetas, se_hace_en_el_complejo, razon, alertas, leida_con, leida_en, estado, responsable_id, notas, quotation_id, exigencias_marcadas, actualizado_en, ' +
-  'proceso:mp_procesos!inner(codigo, tipo, nombre, descripcion, organismo, organismo_codigo, unidad, comuna, region, monto, moneda, estado, fecha_publicacion, fecha_cierre, fechas, productos, adjudicacion, acta, primera_vez_visto, actualizado_en)';
 
 type ProcesoDeLista = {
   tipo: string;
@@ -516,6 +513,8 @@ export class OportunidadesRepository {
     filtros: {
       vigentes: boolean;
       semaforo?: string;
+      /** Solo una parte de la bandeja, según su color (`PARTES`). */
+      parte?: keyof typeof PARTES;
       estado?: string;
       tipo?: string;
       limite: number;
@@ -531,6 +530,7 @@ export class OportunidadesRepository {
         .eq('company_id', companyId);
       if (filtros.semaforo)
         consulta = consulta.eq('semaforo', filtros.semaforo);
+      if (filtros.parte) consulta = consulta.or(PARTES[filtros.parte]);
       if (filtros.estado) consulta = consulta.eq('estado', filtros.estado);
       if (filtros.tipo) consulta = consulta.eq('proceso.tipo', filtros.tipo);
       if (filtros.vigentes) {

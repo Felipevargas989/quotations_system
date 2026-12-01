@@ -1,4 +1,4 @@
-import { type QuienLoHace, quienLoHace } from "@los-papeles";
+import { type QuienLoHace, quienLoHace, sonFotos } from "@los-papeles";
 import type { DocumentoPedido } from "../../services/exigencias.service";
 import type {
   AdjuntoDeOportunidad,
@@ -6,6 +6,9 @@ import type {
   ResultadoDeBases,
 } from "../../services/oportunidades.service";
 import { normalizeText } from "../../utils/searchMatch";
+
+/** Una foto o imagen, por su extensión. */
+const ES_IMAGEN = /\.(jpe?g|png|webp|heic|gif)$/i;
 
 // EL CHECKLIST DE DOCUMENTOS (19-10). Felipe: "un checklist documental para
 // saber si tengo toda la documentación... un cruce de documentación que ya
@@ -283,9 +286,16 @@ export function checklistDeDocumentos(d: {
     // Lo que sube la empresa (o lo de UTP, si postula así): lo subido a
     // mano, por sus palabras. Lo de Eventia: su archivo, por su nombre.
     const porSusPalabras = q.quien === "empresa" || q.quien === "no_aplica";
+    // Si piden fotos, cualquier imagen subida cuenta, se llame como se llame
+    // (01-12, 3904-1131-COT26: «17.- Piscina.jpeg» salía «no está»).
+    const esFoto = sonFotos(p.nombre);
     const suyos = porSusPalabras
-      ? d.postulacion.filter((a) =>
-          palabrasClave(p.nombre).some((c) => normalizar(a.nombre).includes(c)),
+      ? d.postulacion.filter(
+          (a) =>
+            palabrasClave(p.nombre).some((c) =>
+              normalizar(a.nombre).includes(c),
+            ) ||
+            (esFoto && ES_IMAGEN.test(a.nombre)),
         )
       : d.postulacion.filter(
           (a) => !delComprador(a) && mismoPapel(q, quienLoHace(a.nombre)),
@@ -297,6 +307,16 @@ export function checklistDeDocumentos(d: {
     if (q.quien === "no_aplica")
       return { estado: "no_aplica", detalle: q.porque };
     if (q.quien === "empresa") {
+      // Las fotos del recinto de «Mi empresa» van solas al ZIP (decisión 143).
+      const fotos = esFoto
+        ? d.carpeta.filter((x) => x.tipo === "fotos_recinto")
+        : [];
+      if (fotos.length > 0) {
+        return {
+          estado: "en_tu_carpeta",
+          detalle: `${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"} del recinto`,
+        };
+      }
       return { estado: "falta", detalle: `Lo subes tú: ${q.porque}` };
     }
     const hecho = suyos.find((a) => a.origen === "generado");

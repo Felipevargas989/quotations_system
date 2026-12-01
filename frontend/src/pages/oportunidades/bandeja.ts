@@ -85,6 +85,29 @@ export const contarPorVista = (
   };
 };
 
+/** La bandeja llega en dos viajes (medición de salud, 01-12-2026): primero
+ *  lo que se ve de partida, después las rojas. Juntas quedan como las
+ *  entregaba el motor en un solo viaje: de la que cierra antes a la que
+ *  cierra después, y sin cierre informado al final. Las rojas de comuna
+ *  cercana vienen en los dos viajes: se quedan una vez, la primera. */
+export const juntarPorCierre = (
+  ...partes: ReadonlyArray<readonly Oportunidad[]>
+): Oportunidad[] => {
+  const instante = (o: Oportunidad): number => {
+    const t = o.proceso.fecha_cierre
+      ? new Date(o.proceso.fecha_cierre).getTime()
+      : NaN;
+    return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+  };
+  const vistas = new Set<number>();
+  const unicas = partes.flat().filter((o) => {
+    if (vistas.has(o.id)) return false;
+    vistas.add(o.id);
+    return true;
+  });
+  return unicas.sort((a, b) => instante(a) - instante(b));
+};
+
 export type ClaveDeGrupo =
   | "prioridad"
   | "pronto"

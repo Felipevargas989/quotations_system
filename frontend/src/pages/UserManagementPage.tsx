@@ -44,7 +44,7 @@ interface UserProfile {
 }
 
 export default function UserManagementPage() {
-  const { user, company } = useAuth();
+  const { user, company, duenoUserId } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const vista =
@@ -390,6 +390,13 @@ export default function UserManagementPage() {
                           >
                             {getRoleInfo(userProfile.role).label}
                           </span>
+                          {/* El súper administrador de la empresa (doc 22
+                              §10): el único con lo reservado. */}
+                          {duenoUserId === userProfile.user_id && (
+                            <span className="ml-2 px-2 py-1 text-xs font-medium rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              Súper administrador
+                            </span>
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {formatDate(userProfile.created_at)}

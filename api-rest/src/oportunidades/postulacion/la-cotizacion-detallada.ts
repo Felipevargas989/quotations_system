@@ -244,9 +244,9 @@ export const diasDeLaCotizacion = (
         ? 'Todo el evento'
         : fecha
           ? fechaDelDia(fecha).replace(/^./, (c) => c.toUpperCase())
-          : d > 0
+          : conDia.length > 1 && d > 0
             ? `Día ${d}`
-            : 'Todo el evento';
+            : EN_LA_FECHA_DE_LA_OC.replace(/^./, (c) => c.toUpperCase());
     return {
       titulo,
       lineas,
@@ -254,6 +254,11 @@ export const diasDeLaCotizacion = (
     };
   });
 };
+
+/** Cuando las bases no dicen el día del servicio (01-12, 3904-1131-COT26:
+ *  la cotización salió con la fecha de hoy). */
+export const EN_LA_FECHA_DE_LA_OC =
+  'en la fecha que indique la orden de compra';
 
 /** «el miércoles 11 y el jueves 12 de noviembre de 2026». */
 export const plazoDeLaCotizacion = (
@@ -323,7 +328,9 @@ const A_DETALLE = [1750, 4222, 1300, 1350, 1350];
 /** «Incluye: miércoles 11 de noviembre de 2026: salón…; desayuno para 20
  *  personas (té, café…)». Sin precios. */
 export const loQueIncluye = (dias: DiaDeLaCotizacion[]): string =>
-  `Incluye: ${dias
+  // Sin día conocido: «Incluye, en la fecha que indique la orden de
+  // compra: …», no «Incluye: en la fecha…: …» (01-12, 3904-1131-COT26).
+  `Incluye${dias.length === 1 && dias[0].titulo.toLowerCase() === EN_LA_FECHA_DE_LA_OC ? ',' : ':'} ${dias
     .map(
       (d, i) =>
         // El primer día va en minúscula tras «Incluye:»; los demás, tras un

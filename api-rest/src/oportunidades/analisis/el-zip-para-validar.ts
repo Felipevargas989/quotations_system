@@ -87,7 +87,9 @@ export const loQueCabe = (
     if (!esLeible(a.nombre)) {
       fuera.set(
         a,
-        'la IA lee PDF, Word y Excel: súbelo en PDF para que lo revise',
+        /\.(jpe?g|png|webp|heic|gif)$/i.test(a.nombre)
+          ? 'es una imagen: va en el ZIP, pero la IA no la abre (en PDF sí la revisa)'
+          : 'la IA lee PDF, Word y Excel: súbelo en PDF para que lo revise',
       );
       continue;
     }

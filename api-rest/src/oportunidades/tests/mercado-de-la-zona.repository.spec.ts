@@ -180,6 +180,35 @@ describe('«Quién ganó el año anterior» desde el mercado (decisión 109)', (
     const { repo } = armar({ mercado_compras: [] });
     expect(await repo.historialDeOrganismos(['135562'])).toBeNull();
   });
+
+  it('diez minutos en memoria: la segunda vez no pregunta, venga en el orden que venga (medición de salud, 01-12-2026)', async () => {
+    const { repo, consultas } = armar({
+      mercado_compras: [fila('4364-5-LE25', 'Región del Ñuble')],
+    });
+    const primera = await repo.historialDeOrganismos(['135562', '7']);
+    const hechas = consultas.length;
+    const segunda = await repo.historialDeOrganismos(['7', '135562']);
+    expect(consultas).toHaveLength(hechas);
+    expect(segunda).toBe(primera);
+    // Otro conjunto de compradores sí pregunta.
+    await repo.historialDeOrganismos(['135562']);
+    expect(consultas.length).toBeGreaterThan(hechas);
+  });
+
+  it('con más de cien compradores pregunta por lotes, y los junta', async () => {
+    const { repo, consultas } = armar({
+      mercado_compras: [fila('4364-5-LE25', 'Región del Ñuble')],
+    });
+    const muchos = Array.from({ length: 150 }, (_, i) => `org-${i}`);
+    await repo.historialDeOrganismos([...muchos, '135562']);
+    const lotes = consultas
+      .map((c) =>
+        c.pasos.find((p) => p[0] === 'in' && p[1] === 'organismo_codigo'),
+      )
+      .filter((p): p is unknown[] => Boolean(p))
+      .map((p) => (p[2] as string[]).length);
+    expect(lotes).toEqual([100, 51]);
+  });
 });
 
 describe('Lo que ya salió este año, para «Se viene» (decisión 110)', () => {

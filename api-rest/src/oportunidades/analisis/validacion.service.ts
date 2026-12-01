@@ -260,7 +260,12 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // públicas a quienes está orientado ese papel... mientras el
     // representante legal y el coordinador del evento estén, el papel es
     // válido".
-    `EL PROGRAMA DE INTEGRIDAD: la certificación de que el personal lo conoce (un registro de difusión o una declaración, que suele ir dentro del mismo programa) vale si la firman el representante legal${c.oferente?.representante_nombre ? ` (${c.oferente.representante_nombre})` : ''} y el coordinador del servicio${c.oferente?.coordinador_nombre ? ` (${c.oferente.coordinador_nombre})` : ''}: el programa apunta a quienes deciden en las compras públicas, no a todo el personal del servicio. No pidas fecha ni las firmas del resto del personal. Si falta la firma de uno de los dos, es "menor": cuesta puntaje, no deja fuera la oferta, salvo que las bases exijan esa firma para admitirla.`,
+    // Decisión 148 (01-12). Felipe, con la 3567-50-LE26 en amarillo porque
+    // el registro de difusión traía 7 firmas del personal y no la de
+    // Camila: la regla de la 102 leyó «basta con esos dos» como «tienen
+    // que estar esos dos». Las bases piden la certificación, no a alguien
+    // con nombre.
+    `EL PROGRAMA DE INTEGRIDAD: la certificación de que el personal lo conoce (un registro de difusión o una declaración, que suele ir dentro del mismo programa) vale si la firma gente de la empresa: el representante legal${c.oferente?.representante_nombre ? ` (${c.oferente.representante_nombre})` : ''}, el coordinador del servicio${c.oferente?.coordinador_nombre ? ` (${c.oferente.coordinador_nombre})` : ''} o cualquier trabajador. No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal: las bases piden la certificación, no a alguien con nombre. Solo si no trae ninguna firma es "menor": cuesta puntaje, no deja fuera la oferta. Si las bases exigen la firma de alguien en particular para admitirla, dilo citando la página.`,
     // Decisión 78 (24-10): la empresa edita los documentos en Eventia y
     // vuelve a validar. Felipe: "un botón de volver a validar si lo edito
     // para revisar coherencia con las bases y ortografía".
@@ -303,6 +308,16 @@ const delAnalisis = (
     documentos: r.documentos ?? [],
   };
 };
+
+/** Lo que va en el ZIP y la IA no pudo abrir (fotos, un archivo muy
+ *  pesado): cuenta como presente (01-12, 3904-1131-COT26: «Fotografías del
+ *  local» salió grave, «no está», y la foto de la piscina estaba subida). */
+export const loQueNoLeiste = (noLeidos: NoLeido[]): string =>
+  [
+    'TAMBIÉN VAN EN EL ZIP, AUNQUE NO LOS PUDISTE ABRIR (cuentan como presentes: nunca digas que faltan):',
+    ...noLeidos.map((n) => `- ${n.nombre}${n.motivo ? ` (${n.motivo})` : ''}`),
+    'Si uno de ellos es lo que piden las bases (por ejemplo, una foto cuando piden fotografías del local), ese requisito está presentado: márcalo "revisar" como "menor", diciendo que no lo pudiste abrir y que la empresa lo revise.',
+  ].join('\n');
 
 @Injectable()
 export class ValidacionService {
@@ -453,6 +468,14 @@ export class ValidacionService {
             role: 'user',
             content: [
               ...bloques,
+              ...(noLeidosFinal.length > 0
+                ? [
+                    {
+                      type: 'text' as const,
+                      text: loQueNoLeiste(noLeidosFinal),
+                    },
+                  ]
+                : []),
               {
                 type: 'text',
                 text:

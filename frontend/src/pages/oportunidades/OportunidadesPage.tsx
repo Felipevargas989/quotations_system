@@ -33,6 +33,7 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento, hoyEnChile } from "../../utils/dates";
 import {
   agruparPorCierre,
+  juntarPorCierre,
   type ClaveDeGrupo,
   contarPorVista,
   conVistaValida,
@@ -325,14 +326,39 @@ function Bandeja({
   // «No es para ti» (decisión 129) se ve entera: las bases las dejaron
   // rojas a todas.
   const sinSemaforo = enSeguimiento || filtros.vista === "no_es_para_ti";
-  const {
-    data: todas = [],
-    isPending,
-    isError,
-  } = useQuery({
-    queryKey: ["oportunidades", "lista", historial ? "historial" : "vigentes"],
-    queryFn: () => getOportunidades({ vigentes: !historial }),
+  // LA BANDEJA EN DOS VIAJES (medición de salud, 01-12-2026): de 1.333
+  // vigentes, 1.325 eran rojas, y las 8 que importan esperaban a todas (1 s,
+  // y hasta 8 s la primera vez del día). Primero llega lo que «Por revisar»
+  // muestra de partida (también las rojas de comuna cercana: si llegaban
+  // después, la lista saltaba; Felipe, 01-12); las rojas llegan por detrás y
+  // se suman: contadores, buscador y «No es para ti» quedan igual que antes.
+  // El historial sigue en un solo viaje.
+  const primeras = useQuery({
+    queryKey: [
+      "oportunidades",
+      "lista",
+      historial ? "historial" : "vigentes",
+      historial ? "todo" : "de-partida",
+    ],
+    queryFn: () =>
+      getOportunidades(
+        historial ? { vigentes: false } : { vigentes: true, de_partida: true },
+      ),
   });
+  const rojas = useQuery({
+    queryKey: ["oportunidades", "lista", "vigentes", "rojas"],
+    queryFn: () => getOportunidades({ vigentes: true, semaforo: "rojo" }),
+    enabled: !historial,
+  });
+  const faltanLasRojas = !historial && rojas.isPending;
+  const todas = useMemo(
+    () =>
+      historial
+        ? (primeras.data ?? [])
+        : juntarPorCierre(primeras.data ?? [], rojas.data ?? []),
+    [historial, primeras.data, rojas.data],
+  );
+  const isError = primeras.isError || (!historial && rojas.isError);
   // Las que se siguen (decisión 30): también las ya cerradas, que esperan
   // quién gana. Pocas, y aparte, para su número en el montón.
   const { data: seguidas = [] } = useQuery({
@@ -359,6 +385,11 @@ function Bandeja({
     }),
     [todas, seguidas, filtros],
   );
+  // Mientras no hay nada que mostrar y las rojas vienen en camino, no se
+  // dice «no hay nada»: se espera.
+  const estaCargando =
+    primeras.isPending ||
+    (!enSeguimiento && faltanLasRojas && visibles.length === 0);
   const regiones = useMemo(
     () =>
       [...new Set(lista.map((o) => o.proceso.region).filter(Boolean))].sort(
@@ -422,7 +453,13 @@ function Bandeja({
         regiones={regiones}
       />
 
-      {isPending ? (
+      {!estaCargando && faltanLasRojas && !enSeguimiento && (
+        <p className="text-xs text-gray-400">
+          Cargando las de «No es para ti»…
+        </p>
+      )}
+
+      {estaCargando ? (
         <p className="py-10 text-center text-sm text-gray-500">Cargando…</p>
       ) : isError ? (
         <p className="py-10 text-center text-sm text-red-600">

@@ -204,6 +204,8 @@ export interface CorridaDelRadar {
 export const getOportunidades = async (params: {
   vigentes?: boolean;
   estado?: EstadoOportunidad;
+  semaforo?: "verde" | "amarillo" | "rojo";
+  de_partida?: boolean;
 }) =>
   (await apiRequest(
     API_ROUTES.OPORTUNIDADES,

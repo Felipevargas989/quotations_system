@@ -105,4 +105,66 @@ export class GeneracionRepository extends TrabajosDeIARepository {
   ): Promise<FilaDeGeneracion | null> {
     return (await this.crear(fila)) as FilaDeGeneracion | null;
   }
+
+  /** Las firmas que quedaron «procesando» entre `desde` y `antes` (el
+   *  encendido de este motor): las cortó un reinicio (01-12). De todas las
+   *  empresas: corre al encender, sin pedido de nadie. */
+  async firmasCortadas(
+    desde: string,
+    antes: string,
+  ): Promise<
+    Array<{
+      id: number;
+      company_id: number;
+      oportunidad_id: number;
+      parametros: Record<string, unknown> | null;
+      pedido_por: string | null;
+    }>
+  > {
+    const { data, error } = await this.db
+      .from(this.tabla)
+      .select('id, company_id, oportunidad_id, parametros, pedido_por')
+      .eq('tipo', 'firma')
+      .eq('estado', 'procesando')
+      .gte('creado_en', desde)
+      .lt('creado_en', antes);
+    if (error) throw error;
+    return (data ?? []) as Array<{
+      id: number;
+      company_id: number;
+      oportunidad_id: number;
+      parametros: Record<string, unknown> | null;
+      pedido_por: string | null;
+    }>;
+  }
+
+  /** Marca la firma cortada como reintentada; false si otro motor (otra
+   *  réplica) ya la tomó. */
+  async tomarLaFirmaCortada(companyId: number, id: number): Promise<boolean> {
+    const { data, error } = await this.db
+      .from(this.tabla)
+      .update({
+        estado: 'error',
+        error:
+          'Se cortó porque el motor se reinició: Eventia la volvió a firmar sola.',
+        terminado_en: new Date().toISOString(),
+      })
+      .eq('company_id', companyId)
+      .eq('id', id)
+      .eq('estado', 'procesando')
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  /** La cuenta (Auth) de un perfil: para firmar a su nombre. */
+  async cuentaDelPerfil(perfilId: string): Promise<string | null> {
+    const { data, error } = await this.db
+      .from('user_profiles')
+      .select('user_id')
+      .eq('id', perfilId)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as { user_id: string | null } | null)?.user_id ?? null;
+  }
 }
