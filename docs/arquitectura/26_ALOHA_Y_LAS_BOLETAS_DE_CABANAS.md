@@ -246,6 +246,41 @@ algo en Eventia para bloquear cabañas"*.
   `cierres_de_cabanas` (migración 224). No cierra dos veces: con cabañas
   cerradas, pide liberarlas primero. **Liberar** (`DELETE`) las cancela en
   Aloha y deja la marca.
-- **Pendiente:** liberar solas al anular la cotización o al cambiar sus
-  fechas (hoy se hace a mano con «Liberar cabañas»), y cambiar las fechas
-  dentro del modal (el motor ya tiene `GET /aloha/cierres/libres`).
+- ~~Pendiente: liberar solas y cambiar las fechas~~: hecho en §5.5.
+
+### 5.5 Paso 5 (01-12-2026): cabañas a mano, fechas y liberar solas
+
+Felipe, 01-12-2026: *"si una cotización que tiene desayuno, después me
+piden sumar cabañas, también debería poder, como en el postventa, lo
+mismo, cerrar cabañas"*; *"cambiar las fechas, ok"*.
+
+- **Por qué la 429 y la 430 no cerraron:** la ventana se abre sola solo
+  en el momento de pasar a «Aceptada» y solo si la cotización tiene
+  alojamiento. Las que se aceptaron antes del 30-11 (o sin alojamiento)
+  no la vieron nunca.
+- **El botón «Cabañas en Aloha»** (`BotonCabanasEnAloha`): en el detalle
+  del evento en Post-Venta y en la ficha de una aceptada, para
+  operaciones y el administrador, solo si la empresa está conectada
+  (`GET /aloha/cierres/:id/resumen`, que no llama a Aloha). Dice cuántas
+  hay cerradas.
+- **Sin alojamiento** (el evento con desayuno al que le suman cabañas):
+  propone la noche del evento con las personas de la casilla con más
+  (`propuestaSinAlojamiento`); `desdeAlojamiento: false` hace que al
+  aceptar la ventana siga de largo, como antes.
+- **Las fechas se cambian** en la ventana (llega / sale); con otras
+  fechas lee lo libre de nuevo (`GET /aloha/cierres/libres`).
+- **Sumar cabañas:** con cabañas ya cerradas, «Agregar cabañas» cierra
+  otras sin pedir liberar las primeras. La llave única de cada reserva
+  sigue la cuenta de todos los cierres de la cotización (así no repite la
+  de una reserva ya creada o cancelada).
+- **Se liberan solas** (`QuotationsService.update` →
+  `CierresDeCabanasService.liberarSolas`): cuando la cotización deja de
+  estar aceptada (se anula o vuelve atrás; no al marcarla realizada) o
+  cambia su fecha del evento, Eventia cancela en Aloha sus cabañas y BelIA
+  lo anota en el Seguimiento: «Se liberaron 7 cabañas en Aloha porque pasó
+  a Anulada (VDSQ-…)». Si Aloha no responde, el cambio queda igual y la
+  nota pide liberarlas a mano. Para volver a cerrar con la fecha nueva, el
+  botón.
+- **Lo pagado de $1 o menos** no aparece en «Cabañas» (`filasPorBoletear`):
+  son cabañas de un grupo cobradas en el evento (Felipe: *"no se boletea 1
+  peso"*).

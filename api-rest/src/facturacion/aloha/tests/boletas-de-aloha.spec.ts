@@ -131,6 +131,16 @@ describe('qué aparece en «Por boletear»', () => {
     ).toEqual([]);
   });
 
+  it('lo pagado de $1 (cabañas de un grupo cobradas en el evento) no aparece', () => {
+    expect(
+      filasPorBoletear(
+        [reserva({ pagado: 1, estado: 'confirmed' })],
+        new Map(),
+        HOY,
+      ),
+    ).toEqual([]);
+  });
+
   it('boleteados los 100, paga los 200 restantes: aparece solo la diferencia', () => {
     expect(filasPorBoletear([reserva()], boleteado(100), HOY)).toEqual([]);
     const [f] = filasPorBoletear(

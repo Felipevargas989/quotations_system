@@ -13,6 +13,7 @@ import type { CerrarCabanasDto } from './cierres.dto';
 import { CierresDeCabanasRepository } from './cierres.repository';
 import {
   propuestaDeCabanas,
+  propuestaSinAlojamiento,
   sugerirCabanas,
   type TipoDeCabana,
 } from './propuesta';
@@ -67,7 +68,11 @@ export class CierresDeCabanasService {
   async ver(user: User, quotationId: string) {
     const companyId = user.company_id;
     const cot = await this.cotizacion(companyId, quotationId);
-    const propuesta = propuestaDeCabanas(cot.event_date, cot.casillas);
+    // Sin alojamiento, la noche del evento: se cierra a mano desde la
+    // cotización o Post-Venta (al aceptar, la pantalla sigue de largo).
+    const deAlojamiento = propuestaDeCabanas(cot.event_date, cot.casillas);
+    const propuesta =
+      deAlojamiento ?? propuestaSinAlojamiento(cot.event_date, cot.casillas);
     const cierres = await this.repo.deLaCotizacion(companyId, quotationId);
     const conectado =
       this.empresaConectada(companyId) && this.cliente.puedeCerrar;
@@ -83,9 +88,24 @@ export class CierresDeCabanasService {
         cliente: cot.cliente,
       },
       propuesta,
+      desdeAlojamiento: !!deAlojamiento,
       tipos,
       sugerencia: propuesta ? sugerirCabanas(propuesta.personas, tipos) : {},
       cierres,
+    };
+  }
+
+  /** Para el botón «Cabañas en Aloha»: si la empresa está conectada y
+   *  cuántas tiene cerradas. Solo la base, sin llamar a Aloha. */
+  async resumen(user: User, quotationId: string) {
+    const companyId = user.company_id;
+    const conectado =
+      this.empresaConectada(companyId) && this.cliente.puedeCerrar;
+    if (!conectado) return { conectado, cerradas: 0 };
+    const cierres = await this.repo.deLaCotizacion(companyId, quotationId);
+    return {
+      conectado,
+      cerradas: cierres.filter((c) => c.estado === 'cerrada').length,
     };
   }
 
@@ -110,13 +130,12 @@ export class CierresDeCabanasService {
       throw new ForbiddenException('Aloha no está conectado a tu empresa');
     this.validarFechas(dto.llegada, dto.salida);
     const cot = await this.cotizacion(companyId, quotationId);
-    const activos = (
-      await this.repo.deLaCotizacion(companyId, quotationId)
-    ).filter((c) => c.estado === 'cerrada');
-    if (activos.length > 0)
-      throw new ConflictException(
-        `Esta cotización ya tiene ${activos.length} cabañas cerradas en Aloha: deshazlas antes de cerrar otras.`,
-      );
+    // Con cabañas ya cerradas se pueden sumar otras (Felipe, 01-12-2026:
+    // «después me piden sumar cabañas»). La llave única sigue la cuenta de
+    // todos los cierres de la cotización, para no repetir la de una
+    // reserva ya creada o cancelada.
+    let numero = (await this.repo.deLaCotizacion(companyId, quotationId))
+      .length;
     const pedidas = dto.cantidades.filter((c) => c.cantidad > 0);
     if (pedidas.length === 0)
       throw new BadRequestException('Elige al menos una cabaña para cerrar');
@@ -136,6 +155,7 @@ export class CierresDeCabanasService {
       for (const p of pedidas) {
         const t = tipos.find((x) => x.unit_id === p.unit_id)!;
         for (let k = 1; k <= p.cantidad; k++) {
+          numero += 1;
           const reserva = await this.cliente.cerrarCabana({
             unitId: t.unit_id,
             llegada: dto.llegada,
@@ -143,7 +163,7 @@ export class CierresDeCabanasService {
             adultos: t.capacidad,
             nombre: cot.cliente ?? 'Grupo',
             detalle: `Eventia C-${cot.quotation_number}`,
-            llaveUnica: `eventia-${quotationId}-${t.unit_id}-${dto.llegada}-${dto.salida}-${k}`,
+            llaveUnica: `eventia-${quotationId}-${t.unit_id}-${dto.llegada}-${dto.salida}-${numero}`,
           });
           await this.repo.guardar(companyId, {
             quotation_id: quotationId,
@@ -183,21 +203,8 @@ export class CierresDeCabanasService {
     if (!this.empresaConectada(companyId) || !this.cliente.puedeCerrar)
       throw new ForbiddenException('Aloha no está conectado a tu empresa');
     await this.cotizacion(companyId, quotationId);
-    const activos = (
-      await this.repo.deLaCotizacion(companyId, quotationId)
-    ).filter((c) => c.estado === 'cerrada');
-    let canceladas = 0;
-    for (const c of activos) {
-      try {
-        await this.cliente.cancelarReserva(c.aloha_reserva_id);
-        await this.repo.cancelado(companyId, c.id);
-        canceladas++;
-      } catch (e) {
-        this.logger.warn(
-          `no se pudo cancelar ${c.codigo ?? c.aloha_reserva_id}: ${(e as Error).message}`,
-        );
-      }
-    }
+    const { liberadas, activos } = await this.liberar(companyId, quotationId);
+    const canceladas = liberadas.length;
     return {
       canceladas,
       aviso:
@@ -206,5 +213,47 @@ export class CierresDeCabanasService {
           : null,
       cierres: await this.repo.deLaCotizacion(companyId, quotationId),
     };
+  }
+
+  /** Cancela en Aloha las cabañas cerradas de la cotización. Devuelve los
+   *  códigos liberados y cuántas había. */
+  private async liberar(companyId: number, quotationId: string) {
+    const activos = (
+      await this.repo.deLaCotizacion(companyId, quotationId)
+    ).filter((c) => c.estado === 'cerrada');
+    const liberadas: string[] = [];
+    for (const c of activos) {
+      try {
+        await this.cliente.cancelarReserva(c.aloha_reserva_id);
+        await this.repo.cancelado(companyId, c.id);
+        liberadas.push(c.codigo ?? c.aloha_reserva_id);
+      } catch (e) {
+        this.logger.warn(
+          `no se pudo cancelar ${c.codigo ?? c.aloha_reserva_id}: ${(e as Error).message}`,
+        );
+      }
+    }
+    return { liberadas, activos };
+  }
+
+  /**
+   * LIBERAR SOLAS (doc 26 §5.2; Felipe, 01-12-2026): la cotización deja de
+   * estar aceptada (se anula o vuelve atrás) o cambia su fecha. Lo llama
+   * `QuotationsService.update` después de guardar; sin empresa conectada o
+   * sin cabañas cerradas no hace nada. Nunca lanza: el cambio ya quedó.
+   */
+  async liberarSolas(companyId: number, quotationId: string) {
+    if (!this.empresaConectada(companyId) || !this.cliente.puedeCerrar)
+      return null;
+    try {
+      const { liberadas, activos } = await this.liberar(companyId, quotationId);
+      if (activos.length === 0) return null;
+      return { liberadas, fallidas: activos.length - liberadas.length };
+    } catch (e) {
+      this.logger.warn(
+        `no se pudieron liberar las cabañas de ${quotationId}: ${(e as Error).message}`,
+      );
+      return null;
+    }
   }
 }

@@ -81,6 +81,22 @@ export const propuestaDeCabanas = (
   };
 };
 
+/** Sin alojamiento en la cotización (un evento con desayuno al que después
+ *  le suman cabañas; Felipe, 01-12-2026): la noche del evento, con las
+ *  personas de la casilla con más. Quien cierra corrige las fechas. */
+export const propuestaSinAlojamiento = (
+  fechaDelEvento: string | null | undefined,
+  casillas: CasillaDeServicios[] | null | undefined,
+): PropuestaDeCabanas | null => {
+  if (!fechaDelEvento) return null;
+  return {
+    llegada: sumarDias(fechaDelEvento, 0),
+    salida: sumarDias(fechaDelEvento, 1),
+    noches: 1,
+    personas: Math.max(0, ...(casillas ?? []).map((c) => c.people ?? 0)),
+  };
+};
+
 /** Cuántas cabañas de cada tipo, las más grandes primero, hasta alcanzar
  *  las camas (o hasta que no queden libres). */
 export const sugerirCabanas = (

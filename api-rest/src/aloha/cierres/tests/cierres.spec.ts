@@ -176,11 +176,23 @@ describe('cerrar y deshacer en Aloha', () => {
     expect(r.cerradas).toHaveLength(9);
   });
 
-  it('no cierra dos veces ni más de lo libre', async () => {
-    const yaCerrada = armar([{ id: 1, estado: 'cerrada' }]);
-    await expect(
-      yaCerrada.servicio.cerrar(usuario as unknown as User, QID, dto),
-    ).rejects.toThrow('ya tiene 1 cabañas cerradas');
+  it('con cabañas ya cerradas suma otras, sin repetir la llave', async () => {
+    const { servicio, cliente } = armar([
+      { id: 1, estado: 'cerrada' },
+      { id: 2, estado: 'cancelada' },
+    ]);
+    await servicio.cerrar(usuario as unknown as User, QID, {
+      ...dto,
+      cantidades: [{ unit_id: 'u2', cantidad: 1 }],
+    });
+    expect(cliente.cerrarCabana).toHaveBeenCalledWith(
+      expect.objectContaining({
+        llaveUnica: `eventia-${QID}-u2-2026-12-14-2026-12-15-3`,
+      }),
+    );
+  });
+
+  it('no cierra más de lo libre', async () => {
     const { servicio } = armar();
     await expect(
       servicio.cerrar(usuario as unknown as User, QID, {
@@ -208,5 +220,52 @@ describe('cerrar y deshacer en Aloha', () => {
     expect(cliente.cancelarReserva).toHaveBeenCalledTimes(1);
     expect(repo.cancelado).toHaveBeenCalledWith(1, 1);
     expect(r).toMatchObject({ canceladas: 1, aviso: null });
+  });
+
+  it('sin alojamiento propone la noche del evento, sin abrirse al aceptar', async () => {
+    const { servicio, repo } = armar();
+    repo.cotizacion.mockResolvedValueOnce({
+      id: QID,
+      quotation_number: 447,
+      event_date: '2026-12-14',
+      cliente: 'Club Flor de Vida',
+      casillas: [{ day: 1, people: 30, category: 'Desayuno', items: [] }],
+    });
+    const v = await servicio.ver(usuario as unknown as User, QID);
+    expect(v).toMatchObject({
+      desdeAlojamiento: false,
+      propuesta: {
+        llegada: '2026-12-14',
+        salida: '2026-12-15',
+        noches: 1,
+        personas: 30,
+      },
+    });
+  });
+
+  it('el resumen cuenta las cerradas sin llamar a Aloha', async () => {
+    const { servicio, cliente } = armar([
+      { id: 1, estado: 'cerrada' },
+      { id: 2, estado: 'cancelada' },
+    ]);
+    expect(await servicio.resumen(usuario as unknown as User, QID)).toEqual({
+      conectado: true,
+      cerradas: 1,
+    });
+    expect(cliente.unidades).not.toHaveBeenCalled();
+  });
+
+  it('liberar solas: cancela las cerradas y nunca lanza', async () => {
+    const { servicio, cliente } = armar([
+      { id: 1, estado: 'cerrada', aloha_reserva_id: 'a', codigo: 'VDSQ-1' },
+      { id: 2, estado: 'cerrada', aloha_reserva_id: 'b', codigo: 'VDSQ-2' },
+    ]);
+    cliente.cancelarReserva.mockRejectedValueOnce(new Error('caída'));
+    expect(await servicio.liberarSolas(1, QID)).toEqual({
+      liberadas: ['VDSQ-2'],
+      fallidas: 1,
+    });
+    expect(await armar().servicio.liberarSolas(1, QID)).toBeNull();
+    expect(await armar([], '99').servicio.liberarSolas(1, QID)).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import BotonCabanasEnAloha from "../quotations/BotonCabanasEnAloha";
 import { toast } from "../../components/toast/Toast";
 import EventoCajitas from "../../components/EventoCajitas";
 import { esEventoCongelado } from "../../utils/eventoCongelado";
@@ -1344,6 +1345,9 @@ function EventModal({
                   Marcar realizado
                 </button>
               ))}
+            {!event.cancelled && (
+              <BotonCabanasEnAloha quotationId={event.quotationId} />
+            )}
             {event.cancelled ? (
               <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-gray-200 text-gray-600">
                 CANCELADO

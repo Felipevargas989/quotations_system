@@ -33,6 +33,7 @@ import {
 import { planCubreElTotal } from "../../utils/planDePagos";
 import { CreatePayment } from "../../types/payments.types";
 import PaymentPlanEditor from "../../components/PaymentPlanEditor";
+import BotonCabanasEnAloha from "./BotonCabanasEnAloha";
 import { useCerrarCabanasAlAceptar } from "./useCerrarCabanasAlAceptar";
 import AvisoDeChoque from "../../components/AvisoDeChoque";
 import EventoCajitas from "../../components/EventoCajitas";
@@ -555,6 +556,9 @@ export default function NegocioPage() {
               >
                 <Send size={15} /> Enviar cotización
               </button>
+              {fila?.quotation_status === "aceptada" && (
+                <BotonCabanasEnAloha quotationId={fila.id} />
+              )}
               <button
                 type="button"
                 onClick={() => setVerPdf(true)}

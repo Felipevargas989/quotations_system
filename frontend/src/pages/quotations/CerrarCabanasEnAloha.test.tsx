@@ -18,6 +18,7 @@ import CerrarCabanasEnAloha from "./CerrarCabanasEnAloha";
 
 vi.mock("../../services/aloha.service", () => ({
   getCierresDeCabanas: vi.fn(),
+  getCabanasLibres: vi.fn(),
   cerrarCabanas: vi.fn(),
   deshacerCierres: vi.fn(),
 }));
@@ -58,10 +59,14 @@ const base: CierresDeLaCotizacion = {
   cierres: [],
 };
 
-const pintar = (onListo = vi.fn()) => {
+const pintar = (onListo = vi.fn(), alAceptar = false) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CerrarCabanasEnAloha quotationId="q" onListo={onListo} />
+      <CerrarCabanasEnAloha
+        quotationId="q"
+        onListo={onListo}
+        alAceptar={alAceptar}
+      />
     </QueryClientProvider>,
   );
   return onListo;
@@ -134,5 +139,75 @@ describe("Cerrar cabañas en Aloha", () => {
       await screen.findByText("Cabañas cerradas en Aloha"),
     ).toBeInTheDocument();
     expect(screen.getByText("Liberar cabañas")).toBeInTheDocument();
+  });
+
+  it("sin alojamiento: al aceptar sigue de largo, a mano propone la noche", async () => {
+    const sinAlojamiento = {
+      ...base,
+      desdeAlojamiento: false,
+      propuesta: { ...base.propuesta!, personas: 30 },
+    };
+    vi.mocked(api.getCierresDeCabanas).mockResolvedValue(sinAlojamiento);
+    const onListo = pintar(vi.fn(), true);
+    await waitFor(() => expect(onListo).toHaveBeenCalled());
+    cleanup();
+    pintar();
+    expect(await screen.findByText(/· 30 personas/)).toBeInTheDocument();
+    expect(screen.queryByText(/alojadas/)).not.toBeInTheDocument();
+    expect(screen.getByText("Cerrar 7 cabañas")).toBeInTheDocument();
+  });
+
+  it("al cambiar las fechas lee lo libre de nuevo y las manda", async () => {
+    vi.mocked(api.getCierresDeCabanas).mockResolvedValue(base);
+    vi.mocked(api.getCabanasLibres).mockResolvedValue([
+      { ...base.tipos[2], libres: 1 },
+    ]);
+    vi.mocked(api.cerrarCabanas).mockResolvedValue({
+      cerradas: ["a"],
+      aviso: null,
+    });
+    pintar();
+    const salida = await screen.findByLabelText("Salida");
+    fireEvent.change(salida, { target: { value: "2026-12-16" } });
+    await waitFor(() =>
+      expect(api.getCabanasLibres).toHaveBeenCalledWith(
+        "2026-12-14",
+        "2026-12-16",
+      ),
+    );
+    expect(await screen.findByText(/2 noches/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByText("Cerrar 1 cabañas"));
+    await waitFor(() =>
+      expect(api.cerrarCabanas).toHaveBeenCalledWith("q", {
+        llegada: "2026-12-14",
+        salida: "2026-12-16",
+        cantidades: [{ unit_id: "u6", cantidad: 1 }],
+      }),
+    );
+  });
+
+  it("con cabañas cerradas deja agregar otras", async () => {
+    vi.mocked(api.getCierresDeCabanas).mockResolvedValue({
+      ...base,
+      cierres: [
+        {
+          id: 1,
+          unit_id: "u6",
+          tipo: "Cabaña para 6 personas",
+          llegada: "2026-12-14",
+          salida: "2026-12-15",
+          aloha_reserva_id: "r",
+          codigo: "VDSQ-000700",
+          estado: "cerrada",
+        },
+      ],
+    });
+    pintar();
+    fireEvent.click(await screen.findByText("Agregar cabañas"));
+    expect(
+      await screen.findByText("Agregar cabañas en Aloha"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/estas se suman/)).toBeInTheDocument();
+    expect(screen.getByText("Cerrar 0 cabañas")).toBeDisabled();
   });
 });
