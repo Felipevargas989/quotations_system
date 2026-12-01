@@ -442,7 +442,9 @@ export class BoletasService {
       correo: string | null;
       cabana: string | null;
       medioDePago: MedioDePago;
-      turnoDeCajaId: number;
+      turnoDeCajaId: number | null;
+      /** Doc 26 §4: la boleta directa de una reserva de Aloha. */
+      alohaReservaId?: string | null;
     },
   ) {
     const conexion = this.conexion.de(user.company_id);
@@ -597,6 +599,8 @@ export class BoletasService {
       /** §9.43: la boleta suelta, con qué pagó el huésped y su turno. */
       medioDePago?: MedioDePago | null;
       turnoDeCajaId?: number | null;
+      /** Doc 26 §4: la reserva de Aloha que boletea. */
+      alohaReservaId?: string | null;
       antesDeMandar?: (docId: number) => Promise<void>;
       siLaRechazan?: () => Promise<void>;
     },
@@ -645,6 +649,7 @@ export class BoletasService {
         archivo_enviado: armado.archivo,
         medio_de_pago: b.medioDePago ?? null,
         turno_de_caja_id: b.turnoDeCajaId ?? null,
+        aloha_reserva_id: b.alohaReservaId ?? null,
         // La boleta va con folio 0: el que debería tocarle, para
         // «Comprobar» si se corta (L5).
         respuesta: { folio_esperado: await conexion.folioSiguiente(BOLETA) },

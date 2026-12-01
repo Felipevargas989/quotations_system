@@ -1,0 +1,199 @@
+# 26 · Aloha y las boletas de las cabañas
+
+> **Estado (30-11-2026):** en la rama `feature/aloha-avisos`. Paso 1: la
+> puerta que recibe y guarda los avisos de Aloha (migración 220), probada
+> con avisos reales firmados. Paso 2: la pestaña «Cabañas» de Facturación,
+> lo pagado en Aloha por boletear (migración 221; Felipe: *"sí,
+> constrúyelo"*). Este documento manda sobre la memoria.
+
+## 1. Por qué
+
+Felipe, 30-11-2026: *"¿cómo hacemos para conectar Aloha, las reservas con
+las cabañas, para efectos de la facturación… cosa que llegue un huésped y
+me aparezca que le debo la boleta?"*
+
+Aloha Hospitality (hospitality.aloha.co) es el sistema de las cabañas de
+Valle del Sol: reservas de todos los canales (directo, Booking.com,
+Expedia, Airbnb), estado de cada reserva y lo pagado. Las boletas se
+emiten en Eventia (doc 19: recepción solicita y otro aprueba y emite,
+§9.45).
+
+## 2. Lo que decidió Felipe (30-11-2026)
+
+| # | Pregunta | Decisión |
+|---|---|---|
+| A1 | ¿De dónde sale el monto de la boleta de una cabaña? | **De Aloha**, no del tarifario: *"la tarifa debe venir ahora de Aloha"*. |
+| A2 | ¿Cuánto se boletea? | **Lo pagado en Aloha** (no el total de la reserva). |
+| A3 | ¿Qué canales llevan boleta? | **Todos**, también Booking, Expedia y Airbnb. |
+| A4 | ¿Cuándo aparece? | Cuando la reserva hace check-in y tiene algo pagado. Si se paga más después (al otro día o al salir), aparece **solo la diferencia** contra lo ya boleteado. Ejemplo de Felipe: reserva de 300, abona 100, llega y se boletean 100; al final paga 200 y aparece una línea por 200. |
+| A5 | ¿Y si no se boletea a tiempo? | Queda en «Por boletear» hasta que se emita; al día siguiente, en ámbar. |
+| A6 | ¿Cómo se entera Eventia? | Por los **webhooks** de Aloha (avisos al instante), no consultando cada 15 minutos. |
+
+Condición: el pago tiene que quedar registrado en Aloha; si recepción cobra
+y no lo anota ahí, Eventia no se entera.
+
+## 3. Paso 1 (30-11-2026): recibir y guardar los avisos
+
+La documentación de la API de Hospitality no es pública (docs.aloha.co es
+la de Aloha Pagos). Por eso primero se reciben avisos reales y se mira qué
+traen, antes de construir pantallas encima.
+
+- **La puerta:** `POST /aloha/avisos`, pública (la llama Aloha), con techo
+  de 300 por minuto. Módulo `api-rest/src/aloha/`.
+- **La firma** (`firma.ts`), según «Firmar y verificar webhooks» de
+  docs.aloha.co: `X-Webhook-Signature = "sha256=" + hex(hmac_sha256("{ts}.{cuerpo crudo}", secreto))`,
+  con `X-Webhook-Timestamp` en segundos y una ventana de 5 minutos. Se firma
+  el cuerpo crudo (`rawBody` de Nest): Aloha serializa con PHP y otro
+  serializador cambia los bytes con tildes y eñes.
+- **La tabla** `avisos_de_aloha` (migración 220): el aviso tal como llegó,
+  con `firma` = `valida`, `invalida` o `sin_secreto`, su `aviso_id`
+  (`X-Webhook-Id`, igual en los reintentos) y las cabeceras de Aloha. Un
+  aviso válido repetido no se guarda dos veces. No se cambia ni se borra.
+- **Respuestas:** 200 guardado o repetido; 503 puerta apagada. Por ahora
+  también 200 con firma inválida: el aviso queda guardado como `invalida`
+  y nada lo usa, pero un 401 haría que Aloha apague el webhook a los diez.
+- **Lo que trae un aviso real (medido el 30-11-2026, un pago de prueba
+  en la VDSQ-000623):** cabeceras `Aloha-Signature: t=<segundos>,v1=<hex>`
+  (la misma fórmula, `hmac_sha256("{t}.{cuerpo}", secreto completo con
+  whsec_)`) y `Aloha-Webhook-Id`; `User-Agent: AxisPro-Webhooks/1.0`. El
+  cuerpo es corto: `id`, `type` («booking.payment_registered»),
+  `api_version` «v1», `created_at`, `tenant` y `data` con el `id` de la
+  reserva, `property_id`, `code` («VDSQ-000623»), `status`,
+  `transaction_id` y `url`, que apunta a la API de Hospitality:
+  `https://api.hospitality.aloha.co/api/external/v1/bookings/<id>`. **El
+  aviso no trae el monto ni el huésped:** el paso 2 los pide a esa API con
+  la llave de API de Aloha.
+- **Variables del motor:** `ALOHA_EMPRESA` (la empresa de Eventia; sin
+  ella la puerta está apagada) y `ALOHA_WEBHOOK_SECRET` (el que Aloha
+  muestra al crear el webhook; sin él, los avisos quedan `sin_secreto`).
+- **Regla para lo que venga:** solo un aviso con firma `valida` puede
+  mover algo en Eventia.
+
+El webhook en Aloha (Configuración → Integraciones → Webhooks) apunta a la
+puerta del motor y escucha: `booking.checked_in`,
+`booking.payment_registered`, `booking.payment_reverted` y
+`booking.refunded`.
+
+## 4. Paso 2 (30-11-2026): «Cabañas», lo pagado en Aloha por boletear
+
+Felipe aprobó la maqueta el 30-11 (*"sí, constrúyelo"*).
+
+- **La reserva al día.** Con cada aviso válido de una reserva (`data.object`
+  = «booking»), el motor la pide a la API de Aloha (`AlohaClient`, `GET
+  /bookings/:id` con `Authorization: Bearer <ALOHA_API_KEY>` y `X-Property:
+  <ALOHA_PROPIEDAD>`; la dirección es fija, nunca la `url` del aviso) y la
+  guarda en `reservas_de_aloha` (migración 221): código, estado, cabaña y su
+  N° (`unit.inventory.label`), huésped y correo, fechas, noches, total,
+  pagado y saldo en pesos enteros. Si Aloha no responde, el aviso queda
+  guardado igual y se registra el porqué.
+- **La pestaña «Cabañas»** de Facturación (permiso «Boletas y facturas del
+  tarifario», `boletas`; `CabanasPorBoletear`, `GET
+  /facturacion/aloha/por-boletear`): las reservas que ya llegaron
+  (`checked_in` o `checked_out`, con salida en los últimos 60 días) con
+  pagado, boleteado y por boletear. Lo boleteado suma las solicitudes no
+  rechazadas y las boletas directas con `aloha_reserva_id` (la boleta de una
+  solicitud aprobada no lleva la marca: no se cuenta dos veces). En ámbar
+  al día siguiente de la llegada sin boletear (A5); en rojo, sin botón, si
+  lo boleteado pasa lo pagado (un pago revertido o reembolsado después):
+  se arregla con una nota de crédito, a mano. «En camino» si hay una
+  solicitud por aprobar o una boleta enviándose.
+- **Boletear** (`POST /facturacion/aloha/reservas/:reservaId/boleta`, con
+  el correo y el medio de pago): el motor lee la reserva de nuevo en Aloha
+  y arma una línea «Alojamiento Cabaña 4 · VDSQ-000623 · 18-12 al 20-12»
+  por lo que falta boletear. Nadie escribe el monto. Recepción manda la
+  solicitud (doc 19 §9.45, `solicitarBoletaDeAloha`, en su turno de caja);
+  los demás cargos emiten directo (`emitirSolicitada` con la marca de la
+  reserva). El candado: una sola solicitud viva y una sola boleta
+  enviándose por reserva (índices únicos de la 221).
+- **Variables nuevas del motor:** `ALOHA_API_KEY` (la llave de API de
+  Aloha; la carga Felipe) y `ALOHA_PROPIEDAD` (el id de la propiedad).
+  Sin ellas, la pestaña avisa que los montos pueden no estar al día.
+- **Lo que no hace:** las reservas anteriores al webhook no aparecen (solo
+  las que reciben un aviso desde ahora); el canal (Booking, Airbnb…) no
+  viene en la reserva de la API, así que no se muestra.
+
+## 5. Boleta al pagar y cierre de cabañas (Felipe aprobó la maqueta el 30-11-2026: *"sí, al lab"*)
+
+Felipe, 30-11-2026: *"cuando reservan cabañas y se registre pago eso se
+factura (nuestro saldo, no la comisión de Booking; revisa si esto es legal
+o cómo se hace); luego, si acepto un evento con alojamiento, algún modal o
+algo en Eventia para bloquear cabañas"*.
+
+### 5.1 Decisiones que cambian o se agregan
+
+| # | Pregunta | Propuesta |
+|---|---|---|
+| A4' | ¿Cuándo aparece en «Cabañas»? | **Al registrarse el pago en Aloha**, aunque falte para la llegada (reemplaza a A4: ya no espera el check-in). Coincide con la ley: en los servicios, el IVA se devenga cuando se percibe el pago (DL 825, art. 9 letra b), así que la boleta corresponde al recibir la plata. Si paga más después, aparece solo la diferencia, como hoy. |
+| A7 | ¿Por cuánto va la boleta de una reserva de agencia? | **Por el precio que pagó el huésped por la cabaña, sin descontar la comisión.** La base del IVA es el valor de la operación y no admite descontar comisiones; la comisión de Booking/Airbnb/Expedia es un gasto aparte, respaldado con la factura de la agencia (servicio del extranjero, con su propio IVA). **Por confirmar con el contador**: (a) Expedia o Booking en modalidad «cobra la agencia», donde la agencia le paga al hotel el neto; (b) turistas extranjeros que pagan en dólares (exentos, art. 12 letra E N.º 17). |
+| A8 | ¿Qué ve recepción en una reserva de agencia? | ~~El canal y la comisión aparte~~: **no se puede**. Medido el 30-11 con la llave: `GET /bookings/:id` no trae el canal ni las notas (donde Aloha anota la comisión). Queda para cuando Aloha los agregue a la API. |
+
+### 5.2 Cerrar cabañas en Aloha al aceptar un evento con alojamiento
+
+- **Cuándo:** al pasar una cotización a «Aceptada» (Seguimiento, mapa 04)
+  si tiene servicios de alojamiento.
+- **El modal «Cerrar cabañas en Aloha»:** propone las noches (los días con
+  alojamiento) y cuántas cabañas de 2, de 4 y de 6, sugeridas por las
+  personas alojadas y **editables** (lo configurable que pidió Felipe).
+  Muestra lo libre en Aloha esas noches. Botones «Cerrar cabañas» y «Ahora
+  no»; se puede volver a abrir desde la cotización.
+- **Cómo cierra:** la API de Aloha **no tiene permiso para bloqueos**
+  (sell stops); solo crea y cancela reservas (`bookings:write`,
+  `bookings:cancel`, 100 al día). Mientras Aloha no responda el pedido del
+  permiso, se cierra con **una reserva por cabaña** a nombre del cliente,
+  notas «Eventia C-xxx», sin correo de huésped (no dispara mensajes) y
+  fuera de «Cabañas por boletear» (el alojamiento se cobra en la
+  cotización). Si Aloha da el permiso de bloqueos, se cambia por bloqueos
+  sin tocar el modal.
+- **Si la cotización se anula o cambian las fechas:** Eventia cancela esas
+  reservas en Aloha (aviso antes, como en el reembolso al anular).
+- **Lo que guarda Eventia:** una tabla con cada cierre (cotización, tipo,
+  noches, id en Aloha, estado), para no cerrar dos veces y poder deshacer.
+  Migración nueva, número por reservar.
+
+### 5.3 Paso 3 (30-11-2026): la boleta aparece al pagar — construido
+
+- Migración **223** (`pago_visto_en` en `reservas_de_aloha`): cuándo vio
+  Eventia que subió lo pagado (`pagoVistoEn` en `reservas.repository.ts`,
+  que lee la fila de antes al guardar). Las ya guardadas con algo pagado
+  parten con su `leida_en`.
+- «Cabañas» trae las reservas en cualquier estado que salen desde hace 60
+  días en adelante (`ReservasDeAlohaRepository.candidatas`), con algo
+  pagado sin boletear; sale `YA_LLEGO` y el freno «se boletea al llegar».
+  Ámbar al día siguiente del pago (`diaDelPago`, en hora de Chile). La
+  pantalla dice «Llega en N días» bajo las noches.
+- Las reservas que cree Eventia para cerrar cabañas (§5.2) no tienen pago,
+  así que nunca aparecen aquí.
+
+### 5.4 Paso 4 (30-11-2026): cerrar cabañas al aceptar — construido
+
+- **La tarifa «Eventia · grupos»** (canal «API / Integraciones», $0, para
+  las cabañas de 2, de 4 y de 6), creada en Aloha el 30-11 con el OK de
+  Felipe (*"sí, créala"*). Sin una tarifa de canal API, la API no ve las
+  cabañas (`api_rate_plans_configured: false`, `GET /units` vacío).
+  Variable nueva del motor: `ALOHA_TARIFA_GRUPOS` (su id).
+- **Medido con la llave el 30-11** (reserva de prueba VDSQ-000624, creada
+  y cancelada): `POST /bookings` (con `Idempotency-Key`, `unit_id`,
+  `rate_plan_id`, `start_date`, `end_date`, `adults` y `guest`) bloquea al
+  crearla (queda `pending`); `POST /bookings/:id/confirm` la confirma;
+  `POST /bookings/:id/cancel` la cancela y libera. `GET /availability?
+  start=&end=` da lo libre por tipo (`remaining_capacity`); los bloqueos de
+  venta también descuentan.
+- **El modal** `CerrarCabanasEnAloha` (con `useCerrarCabanasAlAceptar`) se
+  abre al aceptar en la ficha del negocio (antes de ir a Post-Venta) y en
+  el tablero, solo para operaciones y el administrador (los que guardan el
+  plan de pagos). Si la cotización no tiene alojamiento o la empresa no
+  está conectada, sigue de largo sin mostrar nada. Con cabañas ya
+  cerradas, las muestra con «Liberar cabañas».
+- **La propuesta** (`aloha/cierres/propuesta.ts`): las casillas con un
+  ítem «Alojamiento…» u «hospedaje»; el día N es la noche del evento +
+  (N − 1); las personas, de la casilla con más. La sugerencia llena primero
+  las cabañas grandes libres. Las cantidades se cambian en el modal.
+- **Cerrar** (`POST /aloha/cierres/:quotationId`): vuelve a leer lo libre
+  y crea una reserva por cabaña a nombre del cliente, apellido «Eventia
+  C-447», sin correo (no salen mensajes), y la anota en
+  `cierres_de_cabanas` (migración 224). No cierra dos veces: con cabañas
+  cerradas, pide liberarlas primero. **Liberar** (`DELETE`) las cancela en
+  Aloha y deja la marca.
+- **Pendiente:** liberar solas al anular la cotización o al cambiar sus
+  fechas (hoy se hace a mano con «Liberar cabañas»), y cambiar las fechas
+  dentro del modal (el motor ya tiene `GET /aloha/cierres/libres`).

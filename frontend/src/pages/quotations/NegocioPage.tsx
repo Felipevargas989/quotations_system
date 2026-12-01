@@ -33,6 +33,7 @@ import {
 import { planCubreElTotal } from "../../utils/planDePagos";
 import { CreatePayment } from "../../types/payments.types";
 import PaymentPlanEditor from "../../components/PaymentPlanEditor";
+import { useCerrarCabanasAlAceptar } from "./useCerrarCabanasAlAceptar";
 import AvisoDeChoque from "../../components/AvisoDeChoque";
 import EventoCajitas from "../../components/EventoCajitas";
 import ServiciosTab from "../postventa/ServiciosTab";
@@ -115,6 +116,8 @@ export default function NegocioPage() {
   // y, si no, abre el editor antes de coronar.
   const [estadoMenu, setEstadoMenu] = useState(false);
   const [planAbierto, setPlanAbierto] = useState(false);
+  // Al aceptar con alojamiento: cerrar las cabañas en Aloha (doc 26 §5.4).
+  const cabanas = useCerrarCabanasAlAceptar();
   const [guardandoPlan, setGuardandoPlan] = useState(false);
 
   // La lista liviana trae cliente + mandante con teléfono/correo (la
@@ -256,7 +259,7 @@ export default function NegocioPage() {
           if (error) throw new Error(error.message);
           toast.success("Cotización aceptada (el plan de pagos ya existía).");
           await refrescarEstado();
-          irAPostVenta(fila.id);
+          cabanas.abrir(fila.id, () => irAPostVenta(fila.id));
           return;
         }
         setPlanAbierto(true);
@@ -316,7 +319,7 @@ export default function NegocioPage() {
       );
       setPlanAbierto(false);
       await refrescarEstado();
-      irAPostVenta(fila.id);
+      cabanas.abrir(fila.id, () => irAPostVenta(fila.id));
     } catch (error) {
       // El motor explica qué no calzó (el portero del plan): se muestra.
       toast.error(humanizeApiError(error, "No se pudo crear el plan"));
@@ -743,6 +746,7 @@ export default function NegocioPage() {
           onCancel={() => setPlanAbierto(false)}
         />
       )}
+      {cabanas.ventana}
     </div>
   );
 }

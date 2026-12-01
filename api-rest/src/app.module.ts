@@ -4,6 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
+import { AlohaModule } from './aloha/aloha.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AsistenteModule } from './asistente/asistente.module';
 import { AuthGuard } from './auth';
@@ -106,6 +107,7 @@ import { UsersModule } from './users/users.module';
     FacturacionModule,
     // El robot de órdenes de compra de la rutina de correo (doc 23).
     RobotOcModule,
+    AlohaModule,
   ],
   controllers: [HealthController],
   providers: [

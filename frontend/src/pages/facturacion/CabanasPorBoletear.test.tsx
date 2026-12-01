@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../services/aloha.service";
+import type { ReservaPorBoletear } from "../../services/aloha.service";
+import CabanasPorBoletear from "./CabanasPorBoletear";
+
+// «CABAÑAS» (doc 26 §4): lo pagado en Aloha por boletear. El monto no se
+// escribe; recepción elige el medio y el correo y manda la solicitud.
+
+vi.mock("../../services/aloha.service", () => ({
+  getPorBoletearAloha: vi.fn(),
+  boletearReserva: vi.fn(),
+}));
+vi.mock("../../components/toast/Toast", () => ({
+  toast: { error: vi.fn(), success: vi.fn(), warn: vi.fn() },
+}));
+
+const reserva = (r: Partial<ReservaPorBoletear>): ReservaPorBoletear => ({
+  reserva_id: "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
+  codigo: "VDSQ-000623",
+  cabana: "Cabaña para 2 Personas",
+  numero: "4",
+  huesped: "Felipe",
+  correo: "felipe@valledelsolquillon.cl",
+  llegada: "2026-12-18",
+  salida: "2026-12-20",
+  noches: 2,
+  estado: "checked_in",
+  total: 300000,
+  pagado: 100000,
+  saldo: 200000,
+  boleteado: 0,
+  por_boletear: 100000,
+  en_camino: false,
+  atrasada: false,
+  revisar: false,
+  ...r,
+});
+
+const pintar = (solicita = true) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CabanasPorBoletear solicita={solicita} />
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => {
+  vi.mocked(api.getPorBoletearAloha).mockResolvedValue({
+    conectado: true,
+    reservas: [
+      reserva({}),
+      reserva({
+        reserva_id: "otra",
+        codigo: "VDSQ-000700",
+        numero: "8",
+        atrasada: true,
+      }),
+      reserva({
+        reserva_id: "revertida",
+        codigo: "VDSQ-000701",
+        pagado: 0,
+        boleteado: 50000,
+        por_boletear: 0,
+        revisar: true,
+      }),
+    ],
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Cabañas por boletear", () => {
+  it("muestra cada reserva con la cabaña, lo pagado y lo que falta boletear", async () => {
+    pintar();
+    expect(await screen.findByText("VDSQ-000623")).toBeInTheDocument();
+    expect(screen.getAllByText("Cabaña 4").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("18-12 al 20-12").length).toBe(3);
+    expect(screen.getAllByText("$100.000").length).toBeGreaterThan(0);
+  });
+
+  it("la atrasada va en ámbar y la boleteada de más en rojo, sin botón", async () => {
+    pintar();
+    const atrasada = (await screen.findByText("VDSQ-000700")).closest("tr");
+    expect(atrasada).toHaveClass("bg-amber-50");
+    const revisar = screen.getByText("VDSQ-000701").closest("tr");
+    expect(revisar).toHaveClass("bg-red-50");
+    expect(
+      screen.getByText(/Se arregla con una nota de crédito/),
+    ).toBeInTheDocument();
+  });
+
+  it("recepción solicita la boleta con el medio de pago y el correo, después de confirmar", async () => {
+    vi.mocked(api.boletearReserva).mockResolvedValue({});
+    pintar(true);
+    const [boton] = await screen.findAllByRole("button", {
+      name: "Solicitar boleta",
+    });
+    fireEvent.click(boton);
+    const enviar = screen.getByRole("button", {
+      name: "Solicitar boleta por $100.000",
+    });
+    expect(enviar).toBeDisabled();
+    expect(
+      screen.getByDisplayValue("felipe@valledelsolquillon.cl"),
+    ).toBeInTheDocument();
+  });
+
+  it("los demás cargos emiten directo", async () => {
+    pintar(false);
+    expect(
+      (await screen.findAllByRole("button", { name: "Emitir boleta" })).length,
+    ).toBe(2);
+  });
+});
