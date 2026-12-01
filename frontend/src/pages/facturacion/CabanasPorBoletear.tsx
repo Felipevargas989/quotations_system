@@ -9,6 +9,9 @@ import {
   boletearReserva,
   type ReservaPorBoletear,
 } from "../../services/aloha.service";
+import type { Receptor } from "../../services/facturas.service";
+import CamposDelReceptor from "../postventa/facturacion/CamposDelReceptor";
+import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
@@ -21,6 +24,9 @@ import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 // siguiente del pago, sin boletear, la fila va en ámbar; un pago
 // revertido después de boletear, en rojo, para revisarlo con nota de
 // crédito.
+// «Emitir DTE» (doc 26 §4.1; Felipe, 01-12-2026): boleta o factura. La
+// factura pide el RUT y los datos del receptor (Aloha no los tiene); el RUT
+// llena el resto, como en «Nuevo DTE».
 
 /** «18-12» desde «2026-12-18»: la fecha de Aloha ya es del día, sin hora. */
 const diaMes = (f: string | null) =>
@@ -58,7 +64,12 @@ function Fila({
   const [correo, setCorreo] = useState(r.correo ?? "");
   const [enviando, setEnviando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
-  const accion = solicita ? "Solicitar boleta" : "Emitir boleta";
+  const [tipo, setTipo] = useState<"boleta" | "factura">("boleta");
+  const [receptor, setReceptor] = useState<Receptor>(RECEPTOR_VACIO);
+  const accion = `${solicita ? "Solicitar" : "Emitir"} ${tipo}`;
+  const faltaReceptor =
+    tipo === "factura" &&
+    (!receptor.rut.trim() || !receptor.razon_social.trim());
 
   const boletear = async () => {
     if (!medio) return;
@@ -67,12 +78,14 @@ function Fila({
       const res = await boletearReserva(r.reserva_id, {
         correo,
         medio_de_pago: medio,
+        tipo,
+        ...(tipo === "factura" ? { receptor } : {}),
       });
       if (res.aviso) toast.warn(res.aviso, { sticky: true });
       toast.success(
         solicita
           ? `Solicitud enviada: ${cabanaDe(r)} por ${clp(r.por_boletear)}`
-          : `Boleta emitida: ${cabanaDe(r)} por ${clp(r.por_boletear)}`,
+          : `${tipo === "factura" ? "Factura emitida" : "Boleta emitida"}: ${cabanaDe(r)} por ${clp(r.por_boletear)}`,
       );
       setAbierta(false);
       setConfirmando(false);
@@ -83,7 +96,7 @@ function Fila({
         queryKey: ["facturacion", "lista"],
       });
     } catch (e) {
-      toast.error(humanizeApiError(e, "No se pudo boletear la reserva."));
+      toast.error(humanizeApiError(e, `No se pudo emitir la ${tipo}.`));
     } finally {
       setEnviando(false);
     }
@@ -143,7 +156,7 @@ function Fila({
               onClick={() => setAbierta((a) => !a)}
               className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
             >
-              {accion}
+              {solicita ? "Solicitar DTE" : "Emitir DTE"}
             </button>
           )}
         </td>
@@ -161,6 +174,29 @@ function Fila({
         <tr className={fondo}>
           <td colSpan={8} className="px-3 pb-3">
             <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3">
+              <div role="group" aria-label="Documento">
+                <span className="text-xs text-gray-500">Documento</span>
+                <div className="mt-1 flex overflow-hidden rounded-lg border border-gray-300">
+                  {(["boleta", "factura"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={tipo === t}
+                      onClick={() => {
+                        setTipo(t);
+                        setConfirmando(false);
+                      }}
+                      className={`px-3 py-1.5 text-sm ${
+                        tipo === t
+                          ? "bg-blue-600 font-semibold text-white"
+                          : "bg-white text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      {t === "boleta" ? "Boleta" : "Factura"}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div role="group" aria-label="Medio de pago" className="w-56">
                 <span className="text-xs text-gray-500">Medio de pago</span>
                 <SelectWithSearch
@@ -178,7 +214,7 @@ function Fila({
               </div>
               <label className="block w-72">
                 <span className="text-xs text-gray-500">
-                  Correo para enviarle la boleta
+                  Correo para enviarle la {tipo}
                 </span>
                 <input
                   type="email"
@@ -200,12 +236,29 @@ function Fila({
               ) : (
                 <button
                   type="button"
-                  disabled={!medio || !correo.trim()}
+                  disabled={!medio || !correo.trim() || faltaReceptor}
                   onClick={() => setConfirmando(true)}
                   className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {accion} por {clp(r.por_boletear)}
                 </button>
+              )}
+              {tipo === "factura" && (
+                <div className="w-full border-t border-gray-100 pt-3">
+                  <p className="mb-2 text-xs text-gray-500">
+                    Aloha no tiene los datos de facturación: escribe el RUT y se
+                    llena el resto.
+                  </p>
+                  <CamposDelReceptor
+                    receptor={receptor}
+                    onChange={(campo, valor) =>
+                      setReceptor((x) => ({ ...x, [campo]: valor }))
+                    }
+                    onLlenar={(datos) =>
+                      setReceptor((x) => ({ ...x, ...datos }))
+                    }
+                  />
+                </div>
               )}
             </div>
           </td>

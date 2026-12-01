@@ -1,5 +1,6 @@
 import { apiRequest } from "./api";
 import type { MedioDePago } from "../constants/facturacion";
+import type { Receptor } from "./facturas.service";
 import type { Solicitud } from "./solicitudes.service";
 
 /**
@@ -45,10 +46,17 @@ export const getPorBoletearAloha = async (): Promise<{
 
 export const boletearReserva = async (
   reservaId: string,
-  datos: { correo: string; medio_de_pago: MedioDePago },
+  datos: {
+    correo: string;
+    medio_de_pago: MedioDePago;
+    /** Doc 26 §4.1: «Emitir DTE», boleta o factura (con su receptor). */
+    tipo: "boleta" | "factura";
+    receptor?: Receptor;
+  },
 ): Promise<{
   solicitud?: Solicitud;
   boleta?: { id: number; folio: number | null } | null;
+  factura?: { id: number; folio: number | null } | null;
   aviso?: string | null;
 }> =>
   (await apiRequest(
@@ -58,6 +66,7 @@ export const boletearReserva = async (
   )) as {
     solicitud?: Solicitud;
     boleta?: { id: number; folio: number | null } | null;
+    factura?: { id: number; folio: number | null } | null;
     aviso?: string | null;
   };
 

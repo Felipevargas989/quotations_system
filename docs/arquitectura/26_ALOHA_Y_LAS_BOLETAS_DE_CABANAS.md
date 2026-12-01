@@ -112,6 +112,35 @@ Felipe aprobó la maqueta el 30-11 (*"sí, constrúyelo"*).
   las que reciben un aviso desde ahora); el canal (Booking, Airbnb…) no
   viene en la reserva de la API, así que no se muestra.
 
+### 4.1 «Emitir DTE»: boleta o factura (Felipe, 01-12-2026)
+
+Felipe: *"que sea emitir DTE … si es boleta, se emite la boleta y punto, y
+si es factura, vamos a necesitar los datos, porque Aloha no va a tener los
+datos de facturación"*.
+
+- El botón de cada fila es **«Emitir DTE»** («Solicitar DTE» para
+  recepción). Abre «Documento: Boleta | Factura», el medio de pago y el
+  correo. La boleta sigue igual.
+- **La factura** pide el receptor con `CamposDelReceptor`, la misma pieza de
+  «Nuevo DTE»: el RUT llena el resto (Eventia, facturas anteriores o la
+  nómina del SII). Sin RUT y razón social no sale.
+- Va **al contado**, con la misma línea «Alojamiento Cabaña N · código ·
+  fechas» y el mismo monto con IVA (`facturaDeLaReserva` en
+  `por-boletear.ts`). No pasa por el tarifario: la línea la arma el motor,
+  no la escribe nadie.
+- Recepción manda la solicitud (`solicitarFactura`, que ahora guarda
+  `aloha_reserva_id` y choca con el mismo candado de la 221). Los demás
+  emiten directo (`FacturasService.emitirPedida`). La factura queda en
+  `documentos_tributarios.aloha_reserva_id` (`DtePedido.aloha_reserva_id`,
+  que pone solo el motor: la puerta de «Nuevo DTE» no lo acepta).
+- **El $1 del redondeo.** La factura lleva el neto con decimales y su total
+  puede quedar $1 arriba o abajo de lo pagado. Con algo ya emitido, una
+  diferencia de $1 se da por cuadrada (`porBoletearDe`): no queda $1 por
+  boletear ni pide revisar. Una reserva de $1 sin nada emitido sigue
+  apareciendo.
+- Sin migración. `POST /facturacion/aloha/reservas/:reservaId/boleta` acepta
+  `tipo` («boleta» o «factura», sin decir es boleta) y `receptor`.
+
 ## 5. Boleta al pagar y cierre de cabañas (Felipe aprobó la maqueta el 30-11-2026: *"sí, al lab"*)
 
 Felipe, 30-11-2026: *"cuando reservan cabañas y se registre pago eso se

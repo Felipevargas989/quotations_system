@@ -426,8 +426,11 @@ export class FacturasService {
    * emitirla y sin mandarla: el pedido con las líneas del tarifario (lo que
    * se emitirá tal cual al aprobarla), sus líneas y su total.
    */
-  async revisadaParaSolicitar(user: User, dto: DtePedido) {
-    const pedida = await this.pedidaSinEvento(user, dto);
+  async revisadaParaSolicitar(user: User, dto: DtePedido, armada = false) {
+    // `armada`: la de una reserva de Aloha (doc 26 §4.1), con su línea.
+    const pedida = armada
+      ? normalizada(dto)
+      : await this.pedidaSinEvento(user, dto);
     const ctx = await this.sinEvento(user.company_id, pedida.cliente_id);
     const { fecha, problema } = conLaFecha(pedida);
     const revision = conElMedioExigido(
@@ -608,6 +611,7 @@ export class FacturasService {
         vencimiento: revision.pago?.vencimiento ?? null,
         medio_de_pago: pedida.medio_de_pago ?? null,
         turno_de_caja_id: revisada.turnoDeCajaId ?? null,
+        aloha_reserva_id: pedida.aloha_reserva_id ?? null,
       },
       // El mismo archivo de la vista previa, con el folio que toque.
       armar: (f) =>
