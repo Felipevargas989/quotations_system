@@ -125,6 +125,16 @@ export const facturaDeLaReserva = (
   };
 };
 
+/** Lo boleteado en Eventia más lo dado por boleteado fuera («Ya está
+ *  boleteada», doc 26 §4.2, migración 226). */
+export const conLoDeFuera = (
+  r: Pick<ReservaDeAloha, 'boleteado_fuera'>,
+  b: BoleteadoDeLaReserva | undefined,
+): BoleteadoDeLaReserva => ({
+  monto: (b?.monto ?? 0) + (r.boleteado_fuera ?? 0),
+  enCamino: b?.enCamino ?? false,
+});
+
 /** El día (en Chile) en que Eventia vio el pago; sin marca, el de la
  *  lectura. */
 const diaDelPago = (r: Pick<ReservaDeAloha, 'pago_visto_en' | 'leida_en'>) =>
@@ -137,7 +147,7 @@ export const filasPorBoletear = (
 ): FilaPorBoletear[] =>
   reservas
     .map((r) => {
-      const b = boleteado.get(r.reserva_id) ?? { monto: 0, enCamino: false };
+      const b = conLoDeFuera(r, boleteado.get(r.reserva_id));
       const porBoletear = porBoletearDe(r.pagado, b.monto);
       // Boleteado de más, sin contar el $1 del redondeo de una factura.
       const revisar = b.monto > r.pagado + (porBoletear === 0 ? 1 : 0);

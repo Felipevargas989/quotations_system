@@ -43,6 +43,7 @@ const reserva = (r: Partial<ReservaDeAloha> = {}): ReservaDeAloha => ({
   saldo: 200,
   leida_en: '2026-12-19T15:00:00Z',
   pago_visto_en: '2026-12-19T15:00:00Z',
+  boleteado_fuera: 0,
   ...r,
 });
 
@@ -189,6 +190,7 @@ describe('boletear una reserva', () => {
     const reservas = {
       una: jest.fn(() => Promise.resolve(r)),
       guardar: jest.fn(() => Promise.resolve()),
+      boleteadoFuera: jest.fn(() => Promise.resolve()),
     };
     const cliente = {
       conectado: true,
@@ -338,6 +340,39 @@ describe('boletear una reserva', () => {
       null,
     );
     expect(r).toMatchObject({ factura: { folio: 400 } });
+  });
+
+  // Doc 26 §4.2: «Ya está boleteada».
+  it('«Ya está boleteada» da por boleteado lo que falta, y nunca recepción', async () => {
+    const { servicio, reservas } = armar(reserva({ pagado: 300 }), {
+      monto: 100,
+      enCamino: false,
+    });
+    await expect(
+      servicio.yaBoleteada(usuario(UserRole.RECEPCION), ID),
+    ).rejects.toThrow();
+    const r = await servicio.yaBoleteada(usuario(UserRole.ADMINISTRADOR), ID);
+    expect(r).toEqual({ boleteado_fuera: 200 });
+    expect(reservas.boleteadoFuera).toHaveBeenCalledWith(1, ID, 200, null);
+  });
+
+  it('lo boleteado fuera se suma: si pagan más, queda solo la diferencia', async () => {
+    const { servicio, solicitudes } = armar(
+      reserva({ pagado: 500, boleteado_fuera: 300 }),
+    );
+    await servicio.boletear(usuario(UserRole.RECEPCION), ID, dto);
+    expect(solicitudes.solicitarBoletaDeAloha).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        lineas: [expect.objectContaining({ precio: 200 })],
+      }),
+    );
+    const [f] = filasPorBoletear(
+      [reserva({ pagado: 300, boleteado_fuera: 300 })],
+      new Map(),
+      HOY,
+    );
+    expect(f).toBeUndefined();
   });
 
   it('una reserva que no está en Eventia no se boletea', async () => {

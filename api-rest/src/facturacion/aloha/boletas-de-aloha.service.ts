@@ -20,6 +20,7 @@ import type { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
   cabanaCorta,
+  conLoDeFuera,
   facturaDeLaReserva,
   filasPorBoletear,
   lineaDeLaReserva,
@@ -78,9 +79,12 @@ export class BoletasDeAlohaService {
       );
     const reserva = await this.reservas.una(companyId, reservaId);
     if (!reserva) throw new NotFoundException('Esa reserva de Aloha no está');
-    const b = (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
-      reservaId,
-    ) ?? { monto: 0, enCamino: false };
+    const b = conLoDeFuera(
+      reserva,
+      (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
+        reservaId,
+      ),
+    );
     if (b.enCamino)
       throw new ConflictException(
         'Esta reserva ya tiene una boleta en camino: espera que se apruebe o se rechace.',
@@ -119,6 +123,43 @@ export class BoletasDeAlohaService {
       },
       aviso,
     };
+  }
+
+  /**
+   * «YA ESTÁ BOLETEADA» (doc 26 §4.2; Felipe, 01-12-2026). Lo que falta por
+   * boletear de la reserva se da por boleteado fuera de Eventia y sale de
+   * «Cabañas»; si después pagan más, aparece solo la diferencia. Nunca
+   * recepción: sacaría una venta de la lista sin documento.
+   */
+  async yaBoleteada(user: User, reservaId: string) {
+    recepcionSolicita(user);
+    const companyId = user.company_id;
+    const reserva = await this.reservas.una(companyId, reservaId);
+    if (!reserva)
+      throw new NotFoundException('Esa reserva de Aloha no está en Eventia');
+    const b = conLoDeFuera(
+      reserva,
+      (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
+        reservaId,
+      ),
+    );
+    if (b.enCamino)
+      throw new ConflictException(
+        'Esta reserva tiene un documento en camino: espera que se apruebe o se rechace.',
+      );
+    const monto = porBoletearDe(reserva.pagado, b.monto);
+    if (monto <= 0)
+      throw new BadRequestException('Esta reserva no tiene nada por boletear');
+    await this.reservas.boleteadoFuera(
+      companyId,
+      reservaId,
+      (reserva.boleteado_fuera ?? 0) + monto,
+      (user.full_name ?? '').trim().slice(0, 60) || null,
+    );
+    this.logger.info(
+      `reserva de Aloha ${reserva.codigo ?? reservaId}: ${monto} dado por boleteado fuera de Eventia`,
+    );
+    return { boleteado_fuera: monto };
   }
 
   /**
