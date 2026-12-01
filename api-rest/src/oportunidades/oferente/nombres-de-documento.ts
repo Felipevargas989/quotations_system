@@ -18,5 +18,6 @@ export const NOMBRES_DE_DOCUMENTO: Readonly<Record<string, string>> = {
   dicom: 'Informe comercial (DICOM)',
   estatutos: 'Escritura de constitución y estatutos',
   respaldo_patente: 'Respaldo de la patente (contrato, comodato o dictamen)',
+  fotos_recinto: 'Fotos del recinto',
   otro: 'Otro',
 };

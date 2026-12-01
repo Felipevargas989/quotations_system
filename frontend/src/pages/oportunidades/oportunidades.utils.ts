@@ -462,6 +462,8 @@ export const TIPOS_DE_DOCUMENTO: ReadonlyArray<{
     value: "respaldo_patente",
     label: "Respaldo de la patente (contrato, comodato o dictamen)",
   },
+  // Van al ZIP cuando las bases piden fotos (decisión 143).
+  { value: "fotos_recinto", label: "Fotos del recinto" },
   { value: "otro", label: "Otro" },
 ];
 
