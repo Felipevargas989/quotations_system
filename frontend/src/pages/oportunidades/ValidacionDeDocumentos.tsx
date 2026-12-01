@@ -10,7 +10,6 @@ import {
 } from "../../services/oportunidades.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
-import { normalizeText } from "../../utils/searchMatch";
 import type { FilaDelChecklist } from "./checklistDeDocumentos";
 import { sinLosWordYaFirmados } from "./firmarTodos";
 import {
@@ -23,6 +22,7 @@ import {
   LISTO_PARA_POSTULAR,
   textoDeCosto,
 } from "./oportunidades.utils";
+import { mismoRequisito } from "./mismoRequisito";
 import { useChecklistDeDocumentos } from "./useChecklistDeDocumentos";
 import { claveDeLaPostulacion, useGeneraciones } from "./useGeneraciones";
 
@@ -127,10 +127,10 @@ export default function ValidacionDeDocumentos({
     (bases?.requisitos ?? []).map((q) => q.obligatorio),
   );
   const pendientes = pendientesPorDocumento(documentos, porDocumento);
-  // Lo que la validación ya nombra igual no se repite como falta del ZIP.
-  const nombrados = new Set(requisitos.map((q) => normalizeText(q.que)));
+  // Lo que la validación ya nombra, aunque sea con otras palabras, no se
+  // repite como falta del ZIP (decisión 151).
   const delZip = faltantes.filter(
-    (f) => !nombrados.has(normalizeText(f.nombre)),
+    (f) => !requisitos.some((q) => mismoRequisito(q.que, f.nombre)),
   );
   const cumplen = r ? contarPorEstadoDeValidacion(r.requisitos).cumple : 0;
   // Decisión 83: desde el 26-10 lee todo lo que va en el ZIP y anota la
