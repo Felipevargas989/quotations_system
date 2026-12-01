@@ -33,9 +33,11 @@
 > después (§9.7) y la tanda 4 (Clientes, Encuestas y Dashboard, *"si sigue
 > con la tanda 4"*) programada al final (§9.8). Con eso, las cuatro.
 
-> **El súper administrador y el Catálogo en dos (§10): en el laboratorio
-> desde el 01-12-2026** (Felipe: *"ok hazlo así"*). Migración 227. Falta la
-> prueba entrando como la otra administradora y el «a producción».
+> **El súper administrador y el Catálogo en dos (§10): EN PRODUCCIÓN desde
+> el 01-12-2026** (Felipe, tras verlo en el laboratorio: *"excelente a
+> producción"*). PR #440, `main` f39d471, web de producción 6b0f1be8,
+> migración 227 con su relleno aplicada antes del motor. En el laboratorio
+> desde ese mismo día (`pruebas` e2361a85, web 6b0f0962).
 
 ## 1. Lo que pidió Felipe
 
@@ -709,8 +711,8 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
 - **El orden al publicar: migración, motor y recién después la app.** La
   app nueva decide «solo lectura» por la falta de `catalogo_productos` en el
   perfil; un motor anterior no lo manda, y hasta el súper administrador
-  vería el Catálogo sin poder editar. En el laboratorio desde el 01-12-2026:
-  motor `e2361a8`, web `6b0f0962`, migración 227 con su relleno.
+  vería el Catálogo sin poder editar. Así se hizo en el laboratorio y en
+  producción el 01-12-2026.
 
 ### 10.5 La pantalla
 
