@@ -44,20 +44,39 @@ describe('Los datos de la empresa en los anexos', () => {
       expect(sistema).toContain('«30 días hábiles»');
     }));
 
-  it('el RUT de la coordinadora sale de Personas, por su nombre (01-12)', () =>
+  it('los datos fijos de la ficha del oferente van a la IA (migración 225, decisión 141)', () =>
     entorno(async () => {
       const { oferente, servicio, ejecutar } = armar();
+      oferente.empresa.mockResolvedValue({
+        name: 'Nombre en Configuración',
+        logo_url: null,
+        sitio_web: null,
+        bank_details: null,
+      });
       oferente.oferente.mockResolvedValue({
         razon_social: 'PRUEBA SPA',
         rut: '11.111.111-1',
-        coordinador_nombre: 'Ana Prueba',
+        coordinador_rut: '22.222.222-2',
+        nombre_fantasia: 'Prueba Eventos',
+        facturacion_nombre: 'Ana Prueba',
+        facturacion_correo: 'factura@prueba.cl',
+        pagos_celular: '+56 9 3333 4444',
+        vigencia_oferta: '30 días',
+        plazo_entrega: '30 días hábiles',
       });
-      const rutDeLaPersona = jest.fn().mockResolvedValue('22.222.222-2');
-      Object.assign(oferente, { rutDeLaPersona });
       await servicio.generarAnexos(1, CUENTA, 40, { monto_total: 1_190_000 });
-      expect(rutDeLaPersona).toHaveBeenCalledWith(1, 'Ana Prueba');
-      expect(planDe(ejecutar).sistema).toContain(
-        '- RUT del coordinador: 22.222.222-2',
+      const sistema = planDe(ejecutar).sistema;
+      expect(sistema).toContain('- RUT del coordinador: 22.222.222-2');
+      expect(sistema).toContain('- Nombre de fantasía: Prueba Eventos');
+      expect(sistema).not.toContain('Nombre en Configuración');
+      expect(sistema).toContain('- Contacto de facturación: Ana Prueba');
+      expect(sistema).toContain('- Correo de facturación: factura@prueba.cl');
+      expect(sistema).toContain(
+        '- Celular para el comprobante de pago: +56 9 3333 4444',
+      );
+      expect(sistema).toContain('- Vigencia de la oferta por defecto: 30 días');
+      expect(sistema).toContain(
+        '- Plazo de entrega por defecto (en días hábiles): 30 días hábiles',
       );
     }));
 
