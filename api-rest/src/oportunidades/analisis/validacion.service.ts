@@ -266,6 +266,12 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // que estar esos dos». Las bases piden la certificación, no a alguien
     // con nombre.
     `EL PROGRAMA DE INTEGRIDAD: la certificación de que el personal lo conoce (un registro de difusión o una declaración, que suele ir dentro del mismo programa) vale si la firma gente de la empresa: el representante legal${c.oferente?.representante_nombre ? ` (${c.oferente.representante_nombre})` : ''}, el coordinador del servicio${c.oferente?.coordinador_nombre ? ` (${c.oferente.coordinador_nombre})` : ''} o cualquier trabajador. No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal: las bases piden la certificación, no a alguien con nombre. Solo si no trae ninguna firma es "menor": cuesta puntaje, no deja fuera la oferta. Si las bases exigen la firma de alguien en particular para admitirla, dilo citando la página.`,
+    // Decisión 155 (01-12). Felipe, con la 1532886-7: una validación dijo
+    // «Menor» y la siguiente «Grave» por las mismas 8 órdenes de compra, que
+    // calzaban en número y monto, porque Mercado Público las muestra
+    // «Aceptada» y no «Recepción conforme»: "el 1 es un error". Ese estado
+    // lo pone el comprador, no la empresa.
+    'LAS ÓRDENES DE COMPRA DE LA EXPERIENCIA: una orden de compra presentada como respaldo cuenta como respaldo presentado. Su estado en Mercado Público («Aceptada», «Enviada a proveedor», «Recepción conforme») lo pone el comprador, no la empresa: si las bases piden «recepción conforme o facturas» y la orden dice otro estado, es "menor" (puede costar puntaje de experiencia), nunca "grave". "Grave" solo si falta el formulario de experiencia, si no trae ningún respaldo, o si un respaldo no calza en número o monto con lo que declara el formulario.',
     // Decisión 78 (24-10): la empresa edita los documentos en Eventia y
     // vuelve a validar. Felipe: "un botón de volver a validar si lo edito
     // para revisar coherencia con las bases y ortografía".
