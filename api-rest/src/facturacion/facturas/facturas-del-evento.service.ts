@@ -20,7 +20,7 @@ import { nombreDelPdf } from './nombre-del-pdf';
 /**
  * LO FACTURADO DE UN EVENTO, PARA LEERLO (doc 20 §21; Felipe, 01-12-2026:
  * BelIA no veía las facturas de Santo Tomás, ni su número ni el PDF). Solo
- * lee: los documentos tributarios del evento en el ambiente donde se emite,
+ * lee: los documentos tributarios del evento (en producción, solo los reales),
  * cada uno con su estado en la cadena de anulaciones, la misma de «Por
  * facturar» y de la lista de Facturación (`notas/cadena.ts`). No emite, no
  * anula y no le pide nada a facturacion.cl: el PDF es la copia propia del
@@ -165,7 +165,12 @@ export class FacturasDelEventoService {
       ...resumirDocumentos(
         docs.filter(
           (d) =>
-            d.ambiente === ambiente &&
+            // En producción, solo lo emitido de verdad. Fuera de ella (el
+            // laboratorio), lo de ensayo: simulado y de prueba, que nunca
+            // se mezcla con lo real.
+            (ambiente === 'produccion'
+              ? d.ambiente === 'produccion'
+              : d.ambiente !== 'produccion') &&
             (d.tipo === FACTURA || d.tipo === BOLETA || NOTAS.has(d.tipo)),
         ),
         ordenes,

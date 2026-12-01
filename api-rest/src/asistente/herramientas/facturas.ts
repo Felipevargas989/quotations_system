@@ -41,9 +41,9 @@ export const puedeVerFacturas = (usuario: User): boolean =>
 
 const DE_PRUEBA: Partial<Record<LoFacturadoDelEvento['ambiente'], string>> = {
   simulado:
-    'Documentos SIMULADOS (este motor no emite de verdad): no valen ante el SII.',
+    'Documentos de ENSAYO (este motor no emite de verdad): no valen ante el SII.',
   prueba:
-    'Documentos del ambiente de PRUEBA de facturacion.cl: no valen ante el SII.',
+    'Documentos de ENSAYO (simulados o del ambiente de prueba de facturacion.cl): no valen ante el SII.',
 };
 
 /** Lo facturado como lo lee la persona. Exportada para probarla. */
