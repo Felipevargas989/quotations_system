@@ -62,20 +62,25 @@ armado de los formularios, la propuesta técnica y la validación.
 
 Hechos fijos: se usan sin preguntar.
 
-| Espacio | Superficie | Con mesas (1,5 m² por persona) | Tipo auditorio (1 m² por persona) |
-|---|---|---|---|
-| Salón Cúpula | 300 m² | 200 personas | 300 personas |
-| Salón Auditorio | 180 m² | 120 personas | 180 personas |
-| Restaurante | 250 m² | 166 personas | — |
-| Terraza del restaurante | 90 m² | 60 personas | — |
+Cada espacio tiene dos aforos: el REAL, el que usa Felipe, y el tope POR
+NORMA (la que aplicó la comisión en la 4364-13-LE26: con mesas, 1,5 m² por
+persona; tipo auditorio, solo sillas, 1 m² por persona).
 
-- La regla de aforo es la que aplicó la comisión en la 4364-13-LE26: con
-  mesas (restaurante o banquete), 1,5 m² por persona; tipo auditorio (solo
-  sillas), 1 m² por persona.
-- Nunca declares más personas que el aforo del espacio según el formato
-  del evento. Si las bases piden más, propone combinar espacios (por
-  ejemplo, el restaurante con su terraza) y dilo en pendientes; si ni así
-  alcanza, avísalo.
+| Espacio | Superficie | Con mesas: real / norma | Auditorio: real / norma |
+|---|---|---|---|
+| Salón Cúpula | 300 m² | 220 / 200 | 250 / 300 |
+| Salón Auditorio | 180 m² | 100 / 120 | 120 / 180 |
+| Restaurante | 250 m² | 200 / 166 | no se usa en auditorio |
+| Terraza del restaurante | 180 m² | 120 / 120 | — |
+
+- El Cúpula tiene menos aforo real en auditorio porque el escenario quita
+  espacio. El máximo histórico del restaurante fue 204 personas.
+- Qué aforo se declara: si las bases citan una norma de superficie o piden
+  los m², el MENOR de los dos (real o norma); en los demás casos, el real.
+- Nunca declares más personas que ese aforo según el formato del evento.
+  Si las bases piden más, avísalo en pendientes y propone combinar
+  espacios: por ejemplo, el restaurante más la terraza son 320 personas
+  con mesas (real), o 286 por norma.
 - Baños de hombres: 5 baños, 2 urinales y 5 duchas.
 - Baños de mujeres: 5 baños y 5 duchas.
 - Áreas verdes: 2,4 hectáreas.
