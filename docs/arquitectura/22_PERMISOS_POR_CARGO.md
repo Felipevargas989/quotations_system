@@ -706,6 +706,12 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
   es del administrador, así que `permisos-de-fabrica.spec.ts` y la matriz de
   cargos no cambian.
 
+- **El orden al publicar: migración, motor y recién después la app.** La
+  app nueva decide «solo lectura» por la falta de `catalogo_productos` en el
+  perfil; un motor anterior no lo manda, y hasta el súper administrador
+  vería el Catálogo sin poder editar. En el laboratorio desde el 01-12-2026:
+  motor `e2361a8`, web `6b0f0962`, migración 225 con su relleno.
+
 ### 10.5 La pantalla
 
 - `ServicesPage`: sin `catalogo_productos`, `soloLectura`. No aparecen
