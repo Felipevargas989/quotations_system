@@ -277,8 +277,9 @@ describe("Validar todo (decisión 79)", () => {
         },
       },
     );
+    // Decisión 153: con algo en rojo, todavía no.
     expect(
-      await screen.findByText("Casi lista: faltan detalles"),
+      await screen.findByText("Todavía no: falta algo obligatorio"),
     ).toBeInTheDocument();
     const sellos = within(vista.container.querySelector("ul")!)
       .getAllByText(/^(Grave|Menor)$/)
@@ -316,14 +317,51 @@ describe("Validar todo (decisión 79)", () => {
       undefined,
       { ...VALIDACION, resultado: { ...VALIDACION.resultado, listo: "casi" } },
     );
+    // La boleta de garantía que falta sigue en rojo (decisión 153).
     expect(
-      await screen.findByText("Casi lista: faltan detalles"),
+      await screen.findByText("Todavía no: falta algo obligatorio"),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(
         "Certificación de que el personal conoce el programa de integridad",
       ),
     ).toBeNull();
+  });
+
+  it("decisión 153: sin nada en rojo, luz verde, aunque queden avisos en amarillo", async () => {
+    pintar(
+      <ValidacionDeDocumentos oportunidadId={40} />,
+      {
+        ...ANALISIS,
+        resultado: { ...RESULTADO, documentos: [], requisitos: [] },
+      },
+      POSTULACION,
+      undefined,
+      {
+        ...VALIDACION,
+        resultado: {
+          ...VALIDACION.resultado,
+          listo: "casi",
+          requisitos: [
+            {
+              que: "Experiencia con órdenes de compra",
+              estado: "revisar",
+              donde: "Formulario N°3.pdf",
+              observacion: "Las OC dicen «Aceptada».",
+              gravedad: "menor",
+            },
+          ],
+          otros_problemas: ["El certificado de vigencia es de octubre."],
+        },
+      },
+    );
+    expect(await screen.findByText("Lista para postular")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Lo de abajo, en amarillo, son sugerencias: no impiden postular.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Casi lista: faltan detalles")).toBeNull();
   });
 
   it("decisión 85: un formulario que falta en el ZIP es grave y la oferta no está lista", async () => {
