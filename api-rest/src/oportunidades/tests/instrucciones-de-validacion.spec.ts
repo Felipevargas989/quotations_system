@@ -26,6 +26,26 @@ const REQUISITOS = [
 ];
 
 describe('lo que lee la IA para validar', () => {
+  it('01-12: grave solo lo objetivo; el plazo, el precio y el alcance de la empresa nunca (4364-621-COT26)', () => {
+    const t = instruccionesDeValidacion({
+      codigo: '4364-621-COT26',
+      nombre: 'Alimentación HPV 2026',
+      organismo: null,
+      fecha_cierre: null,
+      hoy: '2026-12-01',
+      oferente: null,
+      carpeta: [],
+      requisitos: REQUISITOS,
+      criterios: [],
+    });
+    expect(t).toContain(
+      'un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó',
+    );
+    expect(t).toContain('LAS DECISIONES DE LA EMPRESA NUNCA SON GRAVES');
+    expect(t).toContain('un plazo de 30 días hábiles con fechas fijas');
+    expect(t).not.toContain('algo que no cubre lo que piden las bases');
+  });
+
   it('decisión 85: la respuesta trae la gravedad de cada requisito y los otros problemas graves aparte', () => {
     expect(ESQUEMA_DE_VALIDACION.required).toContain('otros_graves');
     expect(
@@ -74,9 +94,7 @@ describe('lo que lee la IA para validar', () => {
     expect(t).toContain('Certificado F30: F30 octubre.pdf (no vence)');
     // Decisión 85: cada hallazgo, grave o menor; desde la 105, grave solo
     // lo que puede dejar fuera la oferta.
-    expect(t).toContain(
-      '"grave" solo si puede dejar la oferta fuera de bases o anularla',
-    );
+    expect(t).toContain('"grave" SOLO si es objetivo');
     expect(t).toContain('va en "otros_graves" si es grave');
     expect(t).toContain('Precio (30%)');
     expect(t).toContain('"vencido"');
@@ -256,11 +274,10 @@ describe('lo que lee la IA para validar', () => {
       criterios: [],
     });
     // Felipe: "rojo es algo que puedan dejarme fuera de la postulación".
+    // Desde el 01-12 (directriz de Felipe): grave solo lo objetivo.
+    expect(t).toContain('Todo lo demás es "menor": lo que solo cuesta puntaje');
     expect(t).toContain(
-      '"menor" si solo le cuesta puntaje, aunque después no se pueda corregir',
-    );
-    expect(t).toContain(
-      'Lo que falla es "grave" solo si puede dejar fuera la oferta o anularla; si solo le cuesta puntaje o es de forma, "menor".',
+      'Lo que falla es "grave" solo con la regla objetiva de arriba; lo demás, "menor".',
     );
     expect(t).not.toContain('costarle puntaje');
   });
