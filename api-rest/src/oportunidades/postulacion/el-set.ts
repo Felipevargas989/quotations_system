@@ -300,11 +300,26 @@ const masNuevo = <T extends { creado_en: string }>(xs: T[]): T | undefined =>
  *  más nueva de cada número, aunque vengan de corridas distintas («Volver a
  *  armar», decisión 49: lo firmado no se rehace). Un Word lleno entero (de
  *  antes, sin número) vale solo si es más nuevo que todos los separados. */
-const vigentesDelArchivo = (grupo: ArchivoDelSet[]): ArchivoDelSet[] => {
+const vigentesDelArchivo = (
+  grupo: ArchivoDelSet[],
+  formularios: readonly FormularioDeLasBases[] = [],
+): ArchivoDelSet[] => {
   const porNumero = new Map<string, ArchivoDelSet>();
   const enteros: ArchivoDelSet[] = [];
   for (const g of grupo) {
-    const n = numeroDe(g.nombre);
+    // Sin número en el nombre («Formulario Técnico», «Formulario Oferta
+    // Económica»), cada uno se reconoce por su formulario de las bases; un
+    // firmado que no calza con ninguno va igual, por su nombre. Antes se
+    // tomaban por un Word lleno entero y quedaba solo el más nuevo (01-12,
+    // 4364-621-COT26: el ZIP dejó fuera el Técnico y la Oferta Económica
+    // firmados). Lo firmado nunca se bota.
+    const suFormulario = formularios.find((f) =>
+      mismoFormulario(f.nombre, g.nombre),
+    );
+    const n =
+      numeroDe(g.nombre) ??
+      (suFormulario ? `formulario ${nucleo(suFormulario.nombre)}` : null) ??
+      (g.origen === 'firmado' ? `firmado ${nucleo(g.nombre)}` : null);
     if (!n) {
       enteros.push(g);
       continue;
@@ -317,7 +332,7 @@ const vigentesDelArchivo = (grupo: ArchivoDelSet[]): ArchivoDelSet[] => {
   );
   const entero = masNuevo(enteros);
   if (entero && separados.every((s) => s.creado_en < entero.creado_en)) {
-    return [entero];
+    return [entero, ...separados.filter((s) => s.origen === 'firmado')];
   }
   return separados.length > 0 ? separados : entero ? [entero] : [];
 };
@@ -370,7 +385,15 @@ export function armarElSet(d: DatosDelSet): ElSet {
     documentos: d.documentos ?? [],
     formularios: d.formularios,
   });
+  // En una compra ágil va solo lo que piden las bases (decisión 118): la
+  // propuesta técnica propia, solo si la piden (01-12, 4364-621-COT26).
+  const pidenLaPropuesta =
+    d.requisitos.some((r) => PROPUESTA.test(normalizar(r.que))) &&
+    !formularios.some(
+      (f) => (f.archivo ?? 'sí').trim() && PROPUESTA.test(normalizar(f.nombre)),
+    );
   for (const [clave, grupo] of grupos) {
+    if (clave === 'propuesta' && d.compraAgil && !pidenLaPropuesta) continue;
     const ultimo = masNuevo(grupo) as ArchivoDelSet;
     const delMotor = clave === 'cotizacion' || clave.startsWith('declaracion-');
     const vigentes =
@@ -379,7 +402,7 @@ export function armarElSet(d: DatosDelSet): ElSet {
       clave.startsWith('solo-') ||
       ultimo.generacion_id === null
         ? [ultimo]
-        : vigentesDelArchivo(grupo);
+        : vigentesDelArchivo(grupo, formularios);
     for (const g of vigentes) {
       const firmado = g.origen === 'firmado' ? g : firmadoDe(g.id);
       const usado = firmado ?? g;
