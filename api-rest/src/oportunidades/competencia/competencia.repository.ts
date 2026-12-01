@@ -463,7 +463,12 @@ export class CompetenciaRepository {
     companyId: number,
     ahora = Date.now(),
   ): Promise<CompraAgilPorRevisar[]> {
-    const mias = await this.misLicitaciones(companyId);
+    // Decisión 150: también las verdes o amarillas descartadas, para saber
+    // en qué terminaron (una cancelada, un segundo llamado).
+    const mias = [
+      ...(await this.misLicitaciones(companyId)),
+      ...(await this.descartadasDelRubro(companyId)),
+    ];
     const hace45 = new Date(ahora - 45 * 24 * 3600_000).toISOString();
     const hace20h = ahora - 20 * 3600_000;
     const r: CompraAgilPorRevisar[] = [];
@@ -489,14 +494,39 @@ export class CompetenciaRepository {
     return r;
   }
 
+  /** Las descartadas en verde o amarillo: del rubro, aunque no se
+   *  postulara. */
+  private async descartadasDelRubro(
+    companyId: number,
+  ): Promise<Array<{ codigo: string }>> {
+    const { data, error } = await this.db
+      .from('oportunidades')
+      .select('codigo')
+      .eq('company_id', companyId)
+      .eq('estado', 'descartada')
+      .in('semaforo', ['verde', 'amarillo'])
+      .order('id', { ascending: false })
+      .limit(1000);
+    if (error) throw error;
+    return (data ?? []) as Array<{ codigo: string }>;
+  }
+
   /** Lo que dijo Mercado Público de una compra ágil cerrada: quién cotizó
    *  (crudo, aparte de `detalle`, que el radar reescribe) y cuándo. */
-  async guardarCotizantes(codigo: string, cotizantes: unknown): Promise<void> {
+  async guardarCotizantes(
+    codigo: string,
+    cotizantes: unknown,
+    hoy?: { estado: string | null; fecha_cierre: string | null },
+  ): Promise<void> {
+    // Decisión 150: con lo que dice hoy el detalle, el estado y el cierre
+    // quedan al día (antes seguía «Publicada» con el primer cierre).
     const { error } = await this.db
       .from('mp_procesos')
       .update({
         cotizantes,
         cotizantes_leidos_en: new Date().toISOString(),
+        ...(hoy?.estado ? { estado: hoy.estado } : {}),
+        ...(hoy?.fecha_cierre ? { fecha_cierre: hoy.fecha_cierre } : {}),
       })
       .eq('codigo', codigo);
     if (error) throw error;

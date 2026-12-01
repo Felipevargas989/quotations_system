@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
+import { loQueDiceHoy } from '../mercado-publico/compras-agiles-al-dia';
 import {
   MercadoPublicoClient,
   MercadoPublicoError,
@@ -68,11 +69,15 @@ export class ResultadosDePostuladasService {
           unknown
         > | null;
         if (!detalle) continue;
-        await this.competencia.guardarCotizantes(p.codigo, {
-          proveedores_cotizando: detalle.proveedores_cotizando ?? null,
-          id_orden_compra: detalle.id_orden_compra ?? null,
-          estado: detalle.estado ?? null,
-        });
+        await this.competencia.guardarCotizantes(
+          p.codigo,
+          {
+            proveedores_cotizando: detalle.proveedores_cotizando ?? null,
+            id_orden_compra: detalle.id_orden_compra ?? null,
+            estado: detalle.estado ?? null,
+          },
+          loQueDiceHoy(detalle),
+        );
         const publico = resultadoPublicoDeCompraAgil(detalle);
         if (publico && (await this.anotar(companyId, p, publico, rut))) {
           resueltas += 1;
