@@ -31,6 +31,7 @@ import ResultadosDeSeguimiento from "../../components/ResultadosDeSeguimiento";
 import { useChoquesDeFecha } from "../../hooks/useChoquesDeFecha";
 import { useSeguimientoConIA } from "../../hooks/useSeguimientoConIA";
 import PaymentPlanEditor from "../../components/PaymentPlanEditor";
+import { useCerrarCabanasAlAceptar } from "./useCerrarCabanasAlAceptar";
 import AvisoDeCierre from "../../components/AvisoDeCierre";
 import MotivoPerdida from "../../components/MotivoPerdida";
 import MultiSelect from "../../components/MultiSelect";
@@ -210,6 +211,8 @@ export default function QuotationsPage() {
   const [viewingQuotation, setViewingQuotation] =
     useState<QuotationWithClient | null>(null);
   const [showPaymentPlanEditor, setShowPaymentPlanEditor] = useState(false);
+  // Al aceptar con alojamiento: cerrar las cabañas en Aloha (doc 26 §5.4).
+  const cabanas = useCerrarCabanasAlAceptar();
   const [quotationForPaymentPlan, setQuotationForPaymentPlan] =
     useState<Quotation | null>(null);
   const [guardandoPlan, setGuardandoPlan] = useState(false);
@@ -469,6 +472,7 @@ export default function QuotationsPage() {
           toast.success("Cotización aceptada (el plan de pagos ya existía).");
           await fetchQuotations();
           await fetchRequirements();
+          cabanas.abrir(quotationId);
           return true;
         }
 
@@ -550,10 +554,12 @@ export default function QuotationsPage() {
       toast.success(
         "Plan de pagos creado y cotización aceptada. Se envió el correo de confirmación al cliente.",
       );
+      const aceptada = quotationForPaymentPlan.id;
       setShowPaymentPlanEditor(false);
       setQuotationForPaymentPlan(null);
       await fetchQuotations();
       await fetchRequirements();
+      cabanas.abrir(aceptada);
     } catch (error) {
       // El motor explica qué no calzó (el portero del plan): se muestra.
       toast.error(
@@ -813,6 +819,7 @@ export default function QuotationsPage() {
         />
       )}
 
+      {cabanas.ventana}
       {showPaymentPlanEditor && quotationForPaymentPlan && (
         <PaymentPlanEditor
           quotation={{
