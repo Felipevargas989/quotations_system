@@ -107,7 +107,7 @@ describe("Mi empresa: lo que vende, junto a las instalaciones", () => {
     expect(s.guardarOferente).not.toHaveBeenCalled();
   });
 
-  it("la página web no se escribe aquí: se ve la de Configuración de empresa (decisión 47)", async () => {
+  it("la página web y los datos fijos se escriben aquí; la de Configuración queda a la vista (decisiones 139 y 141)", async () => {
     s.getOferente.mockResolvedValue({
       ...VISTA,
       empresa: { ...VISTA.empresa, sitio_web: "www.valledelsolquillon.cl" },
@@ -121,7 +121,14 @@ describe("Mi empresa: lo que vende, junto a las instalaciones", () => {
     expect(
       await screen.findByText("www.valledelsolquillon.cl"),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Página web")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Página web")).toBeInTheDocument();
+    expect(screen.getByLabelText("RUT del coordinador")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Contacto de facturación"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Plazo de entrega por defecto"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Se cambian en Configuración de empresa."),
     ).toBeInTheDocument();

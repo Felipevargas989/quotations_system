@@ -64,35 +64,20 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
     );
   });
 
-  it('lee las directrices de Felipe para postular (01-12): datos siempre, criterio y [COMPLETAR] solo para decidir', () => {
+  it('lee los criterios de Felipe para postular (01-12): sin datos, que viven en la pantalla (decisión 141)', () => {
     const t = cerebroPara(VALLE_DEL_SOL, 'postular');
     expect(t).toContain('# Cómo se postula (Valle del Sol)');
-    expect(t).toContain('contacto@valledelsolquillon.cl');
-    expect(t).toContain('30 días hábiles');
+    expect(t).toContain('Aquí van solo los CRITERIOS');
+    expect(t).toContain('manda la ficha del oferente');
     expect(t).toContain('[COMPLETAR: propongo X, porque …]');
-    expect(t).toContain('nunca son una');
-    // Los valores que Felipe usó en sus 20 postulaciones firmadas.
-    expect(t).toContain(
-      'Contacto de facturación: Camila Carvajal, Administradora',
-    );
-    expect(t).toContain('«Gerente General y Representante Legal»');
-    expect(t).toContain(
-      'Correo del representante: felipe@valledelsolquillon.cl',
-    );
     expect(t).toContain('Neto = total / 1,19');
-    expect(t).toContain('«en Los Guindos 467, Quillón»');
-    // Las respuestas tipo de las postulaciones de 2026.
-    expect(t).toContain('«NO he sido condenado»');
-    expect(t).toContain('E109.036/2025');
-    expect(t).toContain('denuncias@valledelsolquillon.cl');
-    expect(t).toContain('4352-103-SE23');
-    expect(t).toContain('son de la competencia');
-    // El recinto, medido (01-12).
-    expect(t).toContain('| Salón Cúpula | 300 m² | 220 / 200 | 250 / 300 |');
-    expect(t).toContain('| Terraza del restaurante | 180 m² | 120 / 120 | — |');
-    expect(t).toContain('el MENOR de los dos (real o norma)');
-    expect(t).toContain('Nunca declares más personas que ese aforo');
-    expect(t).toContain('5 baños, 2 urinales y 5 duchas');
+    expect(t).toContain('el MENOR de los dos');
+    expect(t).toContain('nunca son una');
+    // Los datos ya no están aquí: no se duplican.
+    expect(t).not.toContain('E109.036/2025');
+    expect(t).not.toContain('Camila Carvajal');
+    expect(t).not.toContain('300 m²');
+    expect(t).not.toContain('4352-103-SE23');
   });
 
   it('las directrices de postular no van a cotizar, a los correos ni a otra empresa', () => {

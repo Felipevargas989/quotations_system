@@ -152,8 +152,6 @@ export type ContextoDeGeneracion = {
   hoyLargo: string;
   oferente: Oferente;
   empresa: EmpresaDeConfiguracion | null;
-  /** El RUT de la coordinadora, de Personas (01-12). */
-  coordinador_rut?: string | null;
   bases: LoQuePidenLasBases | null;
   /** Lo que la empresa tiene en Eventia (17-10): su carta, sin precios, y
    *  sus eventos realizados de los últimos 4 años. */

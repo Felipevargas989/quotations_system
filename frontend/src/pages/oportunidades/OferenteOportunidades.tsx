@@ -44,6 +44,11 @@ const CAMPOS: ReadonlyArray<{
   largo?: boolean;
 }> = [
   { campo: "razon_social", etiqueta: "Razón social" },
+  {
+    campo: "nombre_fantasia",
+    etiqueta: "Nombre de fantasía",
+    ayuda: "Vacío: se usa el nombre de Configuración de empresa",
+  },
   { campo: "rut", etiqueta: "RUT de la empresa", ayuda: "12.345.678-9" },
   { campo: "giro", etiqueta: "Giro" },
   { campo: "direccion", etiqueta: "Dirección" },
@@ -51,6 +56,11 @@ const CAMPOS: ReadonlyArray<{
   { campo: "region", etiqueta: "Región" },
   { campo: "telefono", etiqueta: "Teléfono" },
   { campo: "correo", etiqueta: "Correo para licitaciones" },
+  {
+    campo: "sitio_web",
+    etiqueta: "Página web",
+    ayuda: "Manda sobre la de Configuración de empresa",
+  },
   { campo: "representante_nombre", etiqueta: "Representante legal" },
   { campo: "representante_rut", etiqueta: "RUT del representante" },
   { campo: "representante_cargo", etiqueta: "Cargo del representante" },
@@ -89,6 +99,34 @@ const CAMPOS: ReadonlyArray<{
   { campo: "coordinador_cargo", etiqueta: "Cargo del coordinador" },
   { campo: "coordinador_correo", etiqueta: "Correo del coordinador" },
   { campo: "coordinador_telefono", etiqueta: "Teléfono del coordinador" },
+  {
+    campo: "coordinador_rut",
+    etiqueta: "RUT del coordinador",
+    ayuda: "12.345.678-9",
+  },
+  {
+    campo: "facturacion_nombre",
+    etiqueta: "Contacto de facturación",
+    ayuda: "Vacío: se usa el coordinador",
+  },
+  { campo: "facturacion_cargo", etiqueta: "Cargo del contacto de facturación" },
+  { campo: "facturacion_correo", etiqueta: "Correo de facturación" },
+  { campo: "facturacion_telefono", etiqueta: "Teléfono de facturación" },
+  {
+    campo: "pagos_celular",
+    etiqueta: "Celular para el comprobante de pago",
+    ayuda: "El correo de pagos y el banco están en Configuración de empresa",
+  },
+  {
+    campo: "vigencia_oferta",
+    etiqueta: "Vigencia de la oferta",
+    ayuda: "30 días",
+  },
+  {
+    campo: "plazo_entrega",
+    etiqueta: "Plazo de entrega por defecto",
+    ayuda: "30 días hábiles",
+  },
   {
     campo: "experiencia",
     etiqueta: "Experiencia destacada",
@@ -269,11 +307,11 @@ export default function OferenteOportunidades() {
 
         <div className="p-3 rounded-lg bg-gray-50 text-xs text-gray-600 space-y-0.5">
           <p>
-            <span className="font-semibold">Nombre de fantasía:</span>{" "}
+            <span className="font-semibold">Nombre en Configuración:</span>{" "}
             {data.empresa.nombre ?? "—"}
           </p>
           <p>
-            <span className="font-semibold">Página web:</span>{" "}
+            <span className="font-semibold">Web en Configuración:</span>{" "}
             {data.empresa.sitio_web ?? "sin página web"}
           </p>
           <p>

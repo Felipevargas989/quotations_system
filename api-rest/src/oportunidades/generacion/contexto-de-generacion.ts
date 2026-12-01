@@ -35,8 +35,7 @@ export type FuentesDelContexto = {
   analisis: Pick<AnalisisRepository, 'ultimo'>;
   oferente: Pick<OferenteRepository, 'oferente' | 'empresa' | 'respaldos'> &
     // La carpeta de «Mi empresa» (decisión 121); sin ella, la IA no la ve.
-    // El RUT de la coordinadora sale de Personas (01-12).
-    Partial<Pick<OferenteRepository, 'documentos' | 'rutDeLaPersona'>>;
+    Partial<Pick<OferenteRepository, 'documentos'>>;
   eventia: Pick<EventiaRepository, 'carta' | 'eventosRealizados'>;
   loPostulado: Pick<LoPostuladoService, 'paraDocumentos'>;
   /** La memoria de la licitación (decisión 68); sin ella, nada aclarado. */
@@ -89,20 +88,6 @@ export async function contextoDeGeneracion(
         })
       : Promise.resolve([]),
   ]);
-  // El RUT de la coordinadora: la ficha del oferente no lo tiene; está en
-  // Personas (01-12, Felipe: «esos datos los tienes»). Nunca va a un
-  // registro: si falla, se avisa sin el valor.
-  const coordinadorRut =
-    oferente?.coordinador_nombre && f.oferente.rutDeLaPersona
-      ? await f.oferente
-          .rutDeLaPersona(companyId, oferente.coordinador_nombre)
-          .catch((e: unknown) => {
-            f.avisar(
-              `el RUT de la coordinadora de la empresa ${companyId}: ${mensajeDe(e)}`,
-            );
-            return null;
-          })
-      : null;
   const listo =
     analisis?.estado === 'listo' && analisis.resultado ? analisis : null;
   // Lo que ya respondió la empresa (decisión 119, parte 3): lo respondido
@@ -121,7 +106,6 @@ export async function contextoDeGeneracion(
     hoyLargo: fechaLarga(),
     oferente: { ...OFERENTE_VACIO, ...(oferente ?? {}) },
     empresa,
-    coordinador_rut: coordinadorRut,
     // La memoria de la licitación (decisión 68): lo aclarado manda.
     bases: bases ? { ...bases, aclarado } : null,
     carta,

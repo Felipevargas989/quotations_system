@@ -38,6 +38,15 @@ export class GuardarOferenteDto {
   @IsOptional() @IsString() @MaxLength(200) coordinador_correo?: string;
   @IsOptional() @IsString() @MaxLength(40) coordinador_telefono?: string;
   @IsOptional() @IsString() @MaxLength(200) sitio_web?: string;
+  @IsOptional() @IsString() @MaxLength(200) nombre_fantasia?: string;
+  @IsOptional() @IsString() @MaxLength(20) coordinador_rut?: string;
+  @IsOptional() @IsString() @MaxLength(200) facturacion_nombre?: string;
+  @IsOptional() @IsString() @MaxLength(100) facturacion_cargo?: string;
+  @IsOptional() @IsString() @MaxLength(200) facturacion_correo?: string;
+  @IsOptional() @IsString() @MaxLength(40) facturacion_telefono?: string;
+  @IsOptional() @IsString() @MaxLength(40) pagos_celular?: string;
+  @IsOptional() @IsString() @MaxLength(100) vigencia_oferta?: string;
+  @IsOptional() @IsString() @MaxLength(200) plazo_entrega?: string;
   @IsOptional() @IsString() @MaxLength(5000) experiencia?: string;
   @IsOptional() @IsString() @MaxLength(5000) instalaciones?: string;
 }
