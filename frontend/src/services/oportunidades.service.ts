@@ -205,7 +205,7 @@ export const getOportunidades = async (params: {
   vigentes?: boolean;
   estado?: EstadoOportunidad;
   semaforo?: "verde" | "amarillo" | "rojo";
-  sin_rojas?: boolean;
+  de_partida?: boolean;
 }) =>
   (await apiRequest(
     API_ROUTES.OPORTUNIDADES,

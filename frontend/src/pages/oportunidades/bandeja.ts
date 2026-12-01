@@ -86,9 +86,10 @@ export const contarPorVista = (
 };
 
 /** La bandeja llega en dos viajes (medición de salud, 01-12-2026): primero
- *  todo menos las rojas, después las rojas. Juntas quedan como las entregaba
- *  el motor en un solo viaje: de la que cierra antes a la que cierra
- *  después, y sin cierre informado al final. */
+ *  lo que se ve de partida, después las rojas. Juntas quedan como las
+ *  entregaba el motor en un solo viaje: de la que cierra antes a la que
+ *  cierra después, y sin cierre informado al final. Las rojas de comuna
+ *  cercana vienen en los dos viajes: se quedan una vez, la primera. */
 export const juntarPorCierre = (
   ...partes: ReadonlyArray<readonly Oportunidad[]>
 ): Oportunidad[] => {
@@ -98,7 +99,13 @@ export const juntarPorCierre = (
       : NaN;
     return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
   };
-  return partes.flat().sort((a, b) => instante(a) - instante(b));
+  const vistas = new Set<number>();
+  const unicas = partes.flat().filter((o) => {
+    if (vistas.has(o.id)) return false;
+    vistas.add(o.id);
+    return true;
+  });
+  return unicas.sort((a, b) => instante(a) - instante(b));
 };
 
 export type ClaveDeGrupo =

@@ -317,6 +317,22 @@ describe("juntarPorCierre", () => {
     ]);
   });
 
+  it("las rojas de comuna cercana vienen en los dos viajes y quedan una sola vez, donde estaban (Felipe, 01-12: la lista saltaba)", () => {
+    const cercana = op(3, {
+      semaforo: "rojo",
+      alertas: ["comuna_cercana"],
+      cierre: cierraEn(1),
+    });
+    const primeras = [cercana, op(1, { cierre: cierraEn(5) })];
+    const rojas = [
+      { ...cercana },
+      op(4, { semaforo: "rojo", cierre: cierraEn(9) }),
+    ];
+    const juntas = juntarPorCierre(primeras, rojas);
+    expect(juntas.map((o) => o.id)).toEqual([3, 1, 4]);
+    expect(juntas[0]).toBe(cercana);
+  });
+
   it("mientras las rojas no llegan, se ve lo primero tal cual", () => {
     const primeras = [op(1, { cierre: cierraEn(2) })];
     expect(juntarPorCierre(primeras, [])).toEqual(primeras);

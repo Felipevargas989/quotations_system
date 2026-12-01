@@ -9,7 +9,11 @@ import type { ProcesoParaLeer } from './lectura/lectura.service';
 import { leidaSegunLasBases, type LecturaFinal } from './lectura/reglas';
 import { regionCalza } from './mercado-publico/mapeo';
 import type { CompraAgilListada, ProcesoMp } from './mercado-publico/tipos';
-import { COLUMNAS_DE_FICHA, COLUMNAS_DE_LISTA } from './oportunidades.columnas';
+import {
+  COLUMNAS_DE_FICHA,
+  COLUMNAS_DE_LISTA,
+  PARTES,
+} from './oportunidades.columnas';
 
 // LA ÚNICA CAPA QUE TOCA LA BASE en este módulo (regla del motor).
 //
@@ -509,8 +513,8 @@ export class OportunidadesRepository {
     filtros: {
       vigentes: boolean;
       semaforo?: string;
-      /** Todo menos las rojas; lo sin leer (sin color) también entra. */
-      sinRojas?: boolean;
+      /** Solo una parte de la bandeja, según su color (`PARTES`). */
+      parte?: keyof typeof PARTES;
       estado?: string;
       tipo?: string;
       limite: number;
@@ -526,8 +530,7 @@ export class OportunidadesRepository {
         .eq('company_id', companyId);
       if (filtros.semaforo)
         consulta = consulta.eq('semaforo', filtros.semaforo);
-      if (filtros.sinRojas)
-        consulta = consulta.or('semaforo.neq.rojo,semaforo.is.null');
+      if (filtros.parte) consulta = consulta.or(PARTES[filtros.parte]);
       if (filtros.estado) consulta = consulta.eq('estado', filtros.estado);
       if (filtros.tipo) consulta = consulta.eq('proceso.tipo', filtros.tipo);
       if (filtros.vigentes) {
