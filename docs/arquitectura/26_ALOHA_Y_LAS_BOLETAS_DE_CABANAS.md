@@ -163,3 +163,37 @@ algo en Eventia para bloquear cabañas"*.
   pantalla dice «Llega en N días» bajo las noches.
 - Las reservas que cree Eventia para cerrar cabañas (§5.2) no tienen pago,
   así que nunca aparecen aquí.
+
+### 5.4 Paso 4 (30-11-2026): cerrar cabañas al aceptar — construido
+
+- **La tarifa «Eventia · grupos»** (canal «API / Integraciones», $0, para
+  las cabañas de 2, de 4 y de 6), creada en Aloha el 30-11 con el OK de
+  Felipe (*"sí, créala"*). Sin una tarifa de canal API, la API no ve las
+  cabañas (`api_rate_plans_configured: false`, `GET /units` vacío).
+  Variable nueva del motor: `ALOHA_TARIFA_GRUPOS` (su id).
+- **Medido con la llave el 30-11** (reserva de prueba VDSQ-000624, creada
+  y cancelada): `POST /bookings` (con `Idempotency-Key`, `unit_id`,
+  `rate_plan_id`, `start_date`, `end_date`, `adults` y `guest`) bloquea al
+  crearla (queda `pending`); `POST /bookings/:id/confirm` la confirma;
+  `POST /bookings/:id/cancel` la cancela y libera. `GET /availability?
+  start=&end=` da lo libre por tipo (`remaining_capacity`); los bloqueos de
+  venta también descuentan.
+- **El modal** `CerrarCabanasEnAloha` (con `useCerrarCabanasAlAceptar`) se
+  abre al aceptar en la ficha del negocio (antes de ir a Post-Venta) y en
+  el tablero, solo para operaciones y el administrador (los que guardan el
+  plan de pagos). Si la cotización no tiene alojamiento o la empresa no
+  está conectada, sigue de largo sin mostrar nada. Con cabañas ya
+  cerradas, las muestra con «Liberar cabañas».
+- **La propuesta** (`aloha/cierres/propuesta.ts`): las casillas con un
+  ítem «Alojamiento…» u «hospedaje»; el día N es la noche del evento +
+  (N − 1); las personas, de la casilla con más. La sugerencia llena primero
+  las cabañas grandes libres. Las cantidades se cambian en el modal.
+- **Cerrar** (`POST /aloha/cierres/:quotationId`): vuelve a leer lo libre
+  y crea una reserva por cabaña a nombre del cliente, apellido «Eventia
+  C-447», sin correo (no salen mensajes), y la anota en
+  `cierres_de_cabanas` (migración 224). No cierra dos veces: con cabañas
+  cerradas, pide liberarlas primero. **Liberar** (`DELETE`) las cancela en
+  Aloha y deja la marca.
+- **Pendiente:** liberar solas al anular la cotización o al cambiar sus
+  fechas (hoy se hace a mano con «Liberar cabañas»), y cambiar las fechas
+  dentro del modal (el motor ya tiene `GET /aloha/cierres/libres`).

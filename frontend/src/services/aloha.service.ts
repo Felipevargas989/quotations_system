@@ -60,3 +60,81 @@ export const boletearReserva = async (
     boleta?: { id: number; folio: number | null } | null;
     aviso?: string | null;
   };
+
+/**
+ * CERRAR CABAÑAS EN ALOHA (doc 26 §5.4). Al aceptar una cotización con
+ * alojamiento: las noches y cuántas cabañas de cada tipo; Eventia crea en
+ * Aloha una reserva a $0 por cabaña y la puede deshacer.
+ */
+export interface TipoDeCabana {
+  unit_id: string;
+  nombre: string;
+  capacidad: number;
+  libres: number;
+}
+
+export interface CierreDeCabana {
+  id: number;
+  unit_id: string;
+  tipo: string;
+  llegada: string;
+  salida: string;
+  aloha_reserva_id: string;
+  codigo: string | null;
+  estado: "cerrada" | "cancelada";
+}
+
+export interface CierresDeLaCotizacion {
+  conectado: boolean;
+  cotizacion: { id: string; numero: number; cliente: string | null };
+  propuesta: {
+    llegada: string;
+    salida: string;
+    noches: number;
+    personas: number;
+  } | null;
+  tipos: TipoDeCabana[];
+  sugerencia: Record<string, number>;
+  cierres: CierreDeCabana[];
+}
+
+const cierres = "/aloha/cierres";
+
+export const getCierresDeCabanas = async (
+  quotationId: string,
+): Promise<CierresDeLaCotizacion> =>
+  (await apiRequest(
+    `${cierres}/${encodeURIComponent(quotationId)}`,
+    "GET",
+  )) as CierresDeLaCotizacion;
+
+export const getCabanasLibres = async (
+  llegada: string,
+  salida: string,
+): Promise<TipoDeCabana[]> =>
+  (await apiRequest(
+    `${cierres}/libres?llegada=${llegada}&salida=${salida}`,
+    "GET",
+  )) as TipoDeCabana[];
+
+export const cerrarCabanas = async (
+  quotationId: string,
+  datos: {
+    llegada: string;
+    salida: string;
+    cantidades: { unit_id: string; cantidad: number }[];
+  },
+): Promise<{ cerradas: string[]; aviso: string | null }> =>
+  (await apiRequest(
+    `${cierres}/${encodeURIComponent(quotationId)}`,
+    "POST",
+    datos,
+  )) as { cerradas: string[]; aviso: string | null };
+
+export const deshacerCierres = async (
+  quotationId: string,
+): Promise<{ canceladas: number; aviso: string | null }> =>
+  (await apiRequest(
+    `${cierres}/${encodeURIComponent(quotationId)}`,
+    "DELETE",
+  )) as { canceladas: number; aviso: string | null };

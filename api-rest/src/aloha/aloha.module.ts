@@ -3,13 +3,19 @@ import { AlohaClient } from './aloha.client';
 import { AlohaController } from './aloha.controller';
 import { AlohaRepository } from './aloha.repository';
 import { AlohaService } from './aloha.service';
+import { CierresDeCabanasController } from './cierres/cierres.controller';
+import { CierresDeCabanasRepository } from './cierres/cierres.repository';
+import { CierresDeCabanasService } from './cierres/cierres.service';
 import { ReservasDeAlohaRepository } from './reservas.repository';
 
-/** Los avisos de Aloha, el sistema de las cabañas (doc 26). */
+/** Los avisos de Aloha, el sistema de las cabañas, y el cierre de cabañas
+ *  desde una cotización con alojamiento (doc 26). */
 @Module({
-  controllers: [AlohaController],
+  controllers: [AlohaController, CierresDeCabanasController],
   providers: [
     AlohaService,
+    CierresDeCabanasService,
+    CierresDeCabanasRepository,
     AlohaRepository,
     AlohaClient,
     ReservasDeAlohaRepository,
