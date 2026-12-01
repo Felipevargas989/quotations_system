@@ -525,6 +525,7 @@ La 122 también agrega `'oportunidades'` a `companies.modulos_propios` de la emp
 
 ## 12. Archivos clave
 
+- `api-rest/src/oportunidades/generacion/la-empresa-para-la-ia.ts` (01-12): `laEmpresa` (los datos fijos que lee la IA de los anexos y la propuesta: la ficha del oferente, Configuración de empresa y sus reglas) y `losFormulariosParaLaPropuesta` (decisión 138). Aparte de `instrucciones.ts`, que cruzó las 800 líneas del portero.
 - `api-rest/src/oportunidades/ficha/ficha.repository.ts` (`FichaRepository`, 17-10: el color según las bases, el responsable al marcar «Me interesa» y la historia pendiente; aparte porque `oportunidades.repository.ts` pasaba las 800 líneas)
 - `api-rest/src/oportunidades/oportunidades.module.ts`, `oportunidades.controller.ts`, `oportunidades-cron.service.ts`, `radar.service.ts`, `oportunidades.repository.ts`, `dto/listar-oportunidades.dto.ts`
 - `api-rest/src/oportunidades/mercado-publico/mercado-publico.client.ts`, `mapeo.ts`, `tipos.ts`
