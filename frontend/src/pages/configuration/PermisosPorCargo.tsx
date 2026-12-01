@@ -215,11 +215,8 @@ export default function PermisosPorCargo({
                       <td className="px-4 py-3 text-gray-900">
                         {p.nombre}
                         {p.candado === "dueno" && (
-                          <span className="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
-                            Solo súper administrador
-                            {data.superAdministrador
-                              ? `: ${data.superAdministrador}`
-                              : ""}
+                          <span className="ml-2 inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+                            Solo súper administradores
                           </span>
                         )}
                       </td>

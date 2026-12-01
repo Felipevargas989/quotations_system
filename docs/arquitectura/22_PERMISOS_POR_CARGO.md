@@ -676,7 +676,7 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
 - **Hoy hay uno reservado**: «Catálogo: productos y precios»
   (`catalogo_productos`).
 - **Sin columna en la pantalla, por ahora.** La fila sale con candado y la
-  etiqueta «Solo súper administrador: <nombre>»; el motor rechaza moverla.
+  etiqueta «Solo súper administradores», sin el nombre (Felipe, 01-12); el motor rechaza moverla.
   Si se reserva una segunda cosa, se evalúa la columna «Súper adm.».
 - **Quién es el súper administrador se cambia por migración**: no hay
   pantalla para traspasarlo.
