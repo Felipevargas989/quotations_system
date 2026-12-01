@@ -1,4 +1,5 @@
 import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
+import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import type { LineaDeDetalle } from '../archivo/tipos';
 
 /**
@@ -7,17 +8,16 @@ import type { LineaDeDetalle } from '../archivo/tipos';
  *
  * - A2: se boletea lo pagado en Aloha, no el total de la reserva.
  * - A3: todos los canales.
- * - A4: aparece cuando la reserva hizo check-in (o ya salió) y tiene algo
- *   pagado sin boletear; si se paga más después, aparece solo la
- *   diferencia. El abono antes de llegar espera al check-in.
- * - A5: si no se boletea, al día siguiente de la llegada se pone en ámbar.
+ * - A4' (doc 26 §5, Felipe 30-11-2026): aparece apenas Aloha registra el
+ *   pago, aunque falten días para la llegada (el IVA del servicio se
+ *   devenga al percibir el pago); si se paga más después, aparece solo la
+ *   diferencia. Cualquier estado, también una cancelada que se quedó con
+ *   la plata.
+ * - A5: si no se boletea, al día siguiente del pago se pone en ámbar.
  * - Si lo boleteado pasa lo pagado (un pago revertido o reembolsado después
  *   de boletear), sale en rojo para revisar: eso se arregla con una nota de
  *   crédito, a mano, nunca solo.
  */
-
-/** Los estados de Aloha en que el huésped ya llegó. */
-export const YA_LLEGO = ['checked_in', 'checked_out'];
 
 /** Lo que ya va boleteado de una reserva, y si hay una boleta en camino
  *  (una solicitud por aprobar o una boleta enviándose). */
@@ -43,7 +43,7 @@ export interface FilaPorBoletear {
   boleteado: number;
   por_boletear: number;
   en_camino: boolean;
-  /** A5: pasó el día de llegada y sigue sin boletear. */
+  /** A5: pasó el día del pago y sigue sin boletear. */
   atrasada: boolean;
   /** Boleteado de más: revisar con nota de crédito. */
   revisar: boolean;
@@ -79,13 +79,17 @@ export const lineaDeLaReserva = (
   };
 };
 
+/** El día (en Chile) en que Eventia vio el pago; sin marca, el de la
+ *  lectura. */
+const diaDelPago = (r: Pick<ReservaDeAloha, 'pago_visto_en' | 'leida_en'>) =>
+  hoyEnChile(new Date(r.pago_visto_en ?? r.leida_en));
+
 export const filasPorBoletear = (
   reservas: ReservaDeAloha[],
   boleteado: Map<string, BoleteadoDeLaReserva>,
   hoy: string,
 ): FilaPorBoletear[] =>
   reservas
-    .filter((r) => YA_LLEGO.includes(r.estado ?? ''))
     .map((r) => {
       const b = boleteado.get(r.reserva_id) ?? { monto: 0, enCamino: false };
       const porBoletear = Math.max(0, r.pagado - b.monto);
@@ -106,7 +110,7 @@ export const filasPorBoletear = (
         boleteado: b.monto,
         por_boletear: porBoletear,
         en_camino: b.enCamino,
-        atrasada: porBoletear > 0 && !!r.llegada && r.llegada < hoy,
+        atrasada: porBoletear > 0 && diaDelPago(r) < hoy,
         revisar: b.monto > r.pagado,
       };
     })

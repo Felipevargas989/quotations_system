@@ -3,8 +3,8 @@ import type { MedioDePago } from "../constants/facturacion";
 import type { Solicitud } from "./solicitudes.service";
 
 /**
- * «POR BOLETEAR» DESDE ALOHA (doc 26 §4). Lo pagado en Aloha menos lo ya
- * boleteado, de las reservas que hicieron check-in. El monto lo pone
+ * «POR BOLETEAR» DESDE ALOHA (doc 26 §4 y §5). Lo pagado en Aloha menos lo
+ * ya boleteado, apenas se registra el pago. El monto lo pone
  * Aloha; recepción elige el medio de pago y el correo.
  */
 
@@ -28,7 +28,7 @@ export interface ReservaPorBoletear {
   por_boletear: number;
   /** Hay una solicitud por aprobar o una boleta enviándose. */
   en_camino: boolean;
-  /** Pasó el día de llegada y sigue sin boletear (ámbar). */
+  /** Pasó el día del pago y sigue sin boletear (ámbar). */
   atrasada: boolean;
   /** Boleteado de más: un pago revertido después de boletear (rojo). */
   revisar: boolean;

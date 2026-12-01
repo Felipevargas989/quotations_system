@@ -1,6 +1,7 @@
 import { reservaDelAviso } from 'src/aloha/aloha.service';
 import {
   filaDeLaReserva,
+  pagoVistoEn,
   type ReservaDeAloha,
 } from 'src/aloha/reservas.repository';
 import { UserRole, type User } from 'src/users/entities/user.entity';
@@ -39,6 +40,7 @@ const reserva = (r: Partial<ReservaDeAloha> = {}): ReservaDeAloha => ({
   pagado: 100,
   saldo: 200,
   leida_en: '2026-12-19T15:00:00Z',
+  pago_visto_en: '2026-12-19T15:00:00Z',
   ...r,
 });
 
@@ -90,15 +92,39 @@ describe('lo que trae la API de Aloha', () => {
   });
 });
 
+describe('cuándo se vio el pago', () => {
+  const ahora = '2026-12-20T10:00:00Z';
+  it('se marca ahora si lo pagado sube o es el primer pago', () => {
+    expect(pagoVistoEn(null, 100, ahora)).toBe(ahora);
+    expect(pagoVistoEn({ pagado: 100, pago_visto_en: 'x' }, 300, ahora)).toBe(
+      ahora,
+    );
+  });
+  it('se queda con la de antes si no subió, y sin pago no hay marca', () => {
+    expect(pagoVistoEn({ pagado: 100, pago_visto_en: 'x' }, 100, ahora)).toBe(
+      'x',
+    );
+    expect(pagoVistoEn(null, 0, ahora)).toBeNull();
+  });
+});
+
 describe('qué aparece en «Por boletear»', () => {
-  it('al llegar, lo abonado (A2, A4)', () => {
-    const [f] = filasPorBoletear([reserva()], new Map(), HOY);
+  it("lo abonado aparece al pagar, aunque falte para la llegada (A2, A4')", () => {
+    const [f] = filasPorBoletear(
+      [reserva({ estado: 'confirmed', llegada: '2027-01-05' })],
+      new Map(),
+      HOY,
+    );
     expect(f).toMatchObject({ pagado: 100, boleteado: 0, por_boletear: 100 });
   });
 
-  it('el abono antes del check-in espera a que llegue', () => {
+  it('una reserva sin nada pagado no aparece', () => {
     expect(
-      filasPorBoletear([reserva({ estado: 'confirmed' })], new Map(), HOY),
+      filasPorBoletear(
+        [reserva({ pagado: 0, estado: 'confirmed' })],
+        new Map(),
+        HOY,
+      ),
     ).toEqual([]);
   });
 
@@ -112,12 +138,20 @@ describe('qué aparece en «Por boletear»', () => {
     expect(f.por_boletear).toBe(200);
   });
 
-  it('al día siguiente de la llegada, sin boletear, va en ámbar (A5)', () => {
+  it('al día siguiente del pago, sin boletear, va en ámbar (A5)', () => {
     expect(filasPorBoletear([reserva()], new Map(), HOY)[0].atrasada).toBe(
       false,
     );
     expect(
       filasPorBoletear([reserva()], new Map(), '2026-12-20')[0].atrasada,
+    ).toBe(true);
+    // Sin marca del pago, cuenta el día en que se leyó.
+    expect(
+      filasPorBoletear(
+        [reserva({ pago_visto_en: null })],
+        new Map(),
+        '2026-12-20',
+      )[0].atrasada,
     ).toBe(true);
   });
 
@@ -221,7 +255,7 @@ describe('boletear una reserva', () => {
     );
   });
 
-  it('no boletea dos veces: con una boleta en camino, nada por boletear o sin check-in', async () => {
+  it('no boletea dos veces: con una boleta en camino o nada por boletear', async () => {
     const enCamino = armar(reserva(), { monto: 0, enCamino: true });
     await expect(
       enCamino.servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
@@ -230,10 +264,12 @@ describe('boletear una reserva', () => {
     await expect(
       nada.servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
     ).rejects.toThrow('nada por boletear');
-    const antes = armar(reserva({ estado: 'confirmed' }));
-    await expect(
-      antes.servicio.boletear(usuario(UserRole.RECEPCION), ID, dto),
-    ).rejects.toThrow('check-in');
+  });
+
+  it('un abono antes de llegar se boletea igual', async () => {
+    const { servicio, solicitudes } = armar(reserva({ estado: 'confirmed' }));
+    await servicio.boletear(usuario(UserRole.RECEPCION), ID, dto);
+    expect(solicitudes.solicitarBoletaDeAloha).toHaveBeenCalled();
   });
 
   it('una reserva que no está en Eventia no se boletea', async () => {
