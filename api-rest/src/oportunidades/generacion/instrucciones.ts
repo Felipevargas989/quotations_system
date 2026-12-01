@@ -222,6 +222,11 @@ const laEmpresa = (c: ContextoDeGeneracion): string[] => {
         b.rut && `RUT ${b.rut}`,
       ].filter(Boolean)
     : [];
+  // 01-12 (Felipe: «dato fijo guardado, formulario lleno»): en la
+  // 4364-621-COT26 el correo y el celular del comprobante de pago y el
+  // contacto de facturación quedaron [COMPLETAR] aunque Eventia los tenía.
+  const correoPagos = b?.correo_pagos?.trim();
+  const celular = c.empresa?.whatsapp?.trim();
   return [
     'LA EMPRESA (usa estos datos tal cual, sin cambiar ni una letra):',
     ...DATOS.filter(([campo]) => o[campo]).map(
@@ -236,6 +241,15 @@ const laEmpresa = (c: ContextoDeGeneracion): string[] => {
           `- Cuenta para pagos (solo si el formulario la pide): ${banco.join(', ')}`,
         ]
       : []),
+    ...(correoPagos
+      ? [
+          `- Correo para pagos (el del comprobante o aviso de pago): ${correoPagos}`,
+        ]
+      : []),
+    ...(celular ? [`- Celular de la empresa: ${celular}`] : []),
+    '- País: Chile.',
+    '- Si un formulario pide un contacto de facturación, de pagos o de cobranza y no hay uno propio arriba, usa al coordinador (nombre, cargo, correo y teléfono). Si pide un celular y la persona no tiene uno propio arriba, usa el celular de la empresa; un teléfono fijo que no está arriba, el teléfono de la empresa.',
+    '- Plazo de entrega: si las bases fijan las fechas del servicio y el formulario pide un plazo de entrega, escribe «30 días hábiles», salvo que las bases exijan otro plazo.',
     '',
     'SU EXPERIENCIA (lo que escribió la empresa; no agregues nada):',
     o.experiencia?.trim() || '(no la ha escrito)',

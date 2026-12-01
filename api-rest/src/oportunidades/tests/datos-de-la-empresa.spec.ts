@@ -15,6 +15,48 @@ jest.mock('../generacion/taller', () => ({
 beforeEach(() => (trabajarEnElTaller as jest.Mock).mockReset());
 
 describe('Los datos de la empresa en los anexos', () => {
+  it('el correo y el celular del pago, el país y el plazo salen solos (01-12, la 4364-621-COT26)', () =>
+    entorno(async () => {
+      const { oferente, servicio, ejecutar } = armar();
+      oferente.empresa.mockResolvedValue({
+        name: 'Empresa de prueba',
+        logo_url: null,
+        sitio_web: null,
+        whatsapp: '+56 9 1111 2222',
+        bank_details: {
+          banco: 'Banco de Prueba',
+          numero: '000111',
+          correo_pagos: 'pagos@prueba.cl',
+        },
+      });
+      oferente.oferente.mockResolvedValue({
+        razon_social: 'PRUEBA SPA',
+        rut: '11.111.111-1',
+      });
+      await servicio.generarAnexos(1, CUENTA, 40, { monto_total: 1_190_000 });
+      const sistema = planDe(ejecutar).sistema;
+      expect(sistema).toContain(
+        '- Correo para pagos (el del comprobante o aviso de pago): pagos@prueba.cl',
+      );
+      expect(sistema).toContain('- Celular de la empresa: +56 9 1111 2222');
+      expect(sistema).toContain('- País: Chile.');
+      expect(sistema).toContain('contacto de facturación');
+      expect(sistema).toContain('«30 días hábiles»');
+    }));
+
+  it('sin correo de pagos ni celular guardados, no los inventa', () =>
+    entorno(async () => {
+      const { oferente, servicio, ejecutar } = armar();
+      oferente.oferente.mockResolvedValue({
+        razon_social: 'PRUEBA SPA',
+        rut: '11.111.111-1',
+      });
+      await servicio.generarAnexos(1, CUENTA, 40, { monto_total: 1_190_000 });
+      const sistema = planDe(ejecutar).sistema;
+      expect(sistema).not.toContain('Correo para pagos');
+      expect(sistema).not.toContain('Celular de la empresa:');
+    }));
+
   it('la página web sale de Configuración, aunque «Mi empresa» tenga otra', () =>
     entorno(async () => {
       const { oferente, servicio, ejecutar } = armar();

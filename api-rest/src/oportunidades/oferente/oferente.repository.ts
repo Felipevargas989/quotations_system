@@ -91,6 +91,9 @@ export type EmpresaDeConfiguracion = {
   /** Los colores de la marca: los usa la cotización de la postulación
    *  (decisión 119), como la cotización que Eventia manda a los clientes. */
   colors?: { primary?: string | null; secondary?: string | null } | null;
+  /** El WhatsApp de la empresa (Configuración): es su celular, el que va
+   *  donde un formulario pide un celular de contacto o para el pago. */
+  whatsapp?: string | null;
   bank_details: {
     rut?: string | null;
     banco?: string | null;
@@ -162,7 +165,7 @@ export class OferenteRepository {
   async empresa(companyId: number): Promise<EmpresaDeConfiguracion | null> {
     const { data, error } = await this.db
       .from('companies')
-      .select('name, logo_url, bank_details, sitio_web, colors')
+      .select('name, logo_url, bank_details, sitio_web, colors, whatsapp')
       .eq('id', companyId)
       .maybeSingle();
     if (error) throw error;
