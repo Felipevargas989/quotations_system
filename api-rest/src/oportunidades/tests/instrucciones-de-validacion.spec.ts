@@ -261,6 +261,22 @@ describe('lo que lee la IA para validar', () => {
     );
     expect(t).toContain('Solo si no trae ninguna firma es "menor"');
     expect(t).not.toContain('Si falta la firma de uno de los dos');
+    // Decisión 155: el estado de la OC lo pone el comprador; nunca grave.
+    expect(t).toContain(
+      'una orden de compra presentada como respaldo cuenta como respaldo presentado',
+    );
+    expect(t).toContain(
+      'es "menor" (puede costar puntaje de experiencia), nunca "grave"',
+    );
+    // El rojo se explica siempre igual; ante la duda, menor.
+    expect(t).toContain(
+      'PARA MARCAR "grave" TIENES QUE PODER DECIR POR QUÉ DEJA FUERA LA OFERTA',
+    );
+    expect(t).toContain('Ante la duda entre "grave" y "menor", es "menor".');
+    // Lo que las bases no piden: solo un problema de fondo.
+    expect(t).toContain(
+      'La vigencia o la antigüedad de lo que va en el ZIP sin que las bases lo pidan',
+    );
   });
 
   it('decisión 105: rojo solo lo que puede dejar fuera la oferta; lo que cuesta puntaje, amarillo', () => {

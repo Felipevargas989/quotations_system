@@ -226,6 +226,11 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // la 4364-621-COT26): grave es solo lo objetivo; lo que decidió la
     // empresa nunca.
     'En "gravedad", para cada requisito que no cumple: "grave" SOLO si es objetivo: un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó, o datos de otra empresa o de otra licitación. Todo lo demás es "menor": lo que solo cuesta puntaje, la forma (redacción, ortografía), las sugerencias y tu opinión sobre si algo cubre bien lo que piden las bases. A los que cumplen, "menor".',
+    // Decisión 155 (01-12). Felipe: "si la wea marca todo, no sirve... tiene
+    // que dejarme en verde para poder subir tranquilo". La misma falta salía
+    // «Menor» en una pasada y «Grave» en la siguiente: el rojo tiene que
+    // poder explicarse siempre igual.
+    'PARA MARCAR "grave" TIENES QUE PODER DECIR POR QUÉ DEJA FUERA LA OFERTA: que está en la lista objetiva de arriba, o la página de las bases que lo pide como obligatorio o que dice que sin eso la oferta queda «fuera de bases», es «inadmisible» o «no se evalúa». Si no puedes decirlo, es "menor". Ante la duda entre "grave" y "menor", es "menor". La misma situación se marca igual en cada validación.',
     'LAS DECISIONES DE LA EMPRESA NUNCA SON GRAVES: el plazo de entrega, el precio y el alcance que eligió la empresa son suyos. Si te parecen discutibles (por ejemplo, un plazo de 30 días hábiles con fechas fijas), dilo como "menor" y explica por qué; solo es "grave" si las bases fijan un valor exacto o un máximo y el documento lo incumple, citando la página.',
     'Lo que no es de un requisito va en "otros_graves" si es grave, con la misma regla objetiva (un RUT o una razón social de otra empresa, no otra forma de escribir la misma; montos que no calzan con la oferta; anexos de otra licitación), y en "otros_problemas" si es menor.',
     // Decisión 87 (27-10): Felipe quedó fuera del Día del Funcionario de
@@ -266,6 +271,12 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // que estar esos dos». Las bases piden la certificación, no a alguien
     // con nombre.
     `EL PROGRAMA DE INTEGRIDAD: la certificación de que el personal lo conoce (un registro de difusión o una declaración, que suele ir dentro del mismo programa) vale si la firma gente de la empresa: el representante legal${c.oferente?.representante_nombre ? ` (${c.oferente.representante_nombre})` : ''}, el coordinador del servicio${c.oferente?.coordinador_nombre ? ` (${c.oferente.coordinador_nombre})` : ''} o cualquier trabajador. No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal: las bases piden la certificación, no a alguien con nombre. Solo si no trae ninguna firma es "menor": cuesta puntaje, no deja fuera la oferta. Si las bases exigen la firma de alguien en particular para admitirla, dilo citando la página.`,
+    // Decisión 155 (01-12). Felipe, con la 1532886-7: una validación dijo
+    // «Menor» y la siguiente «Grave» por las mismas 8 órdenes de compra, que
+    // calzaban en número y monto, porque Mercado Público las muestra
+    // «Aceptada» y no «Recepción conforme»: "el 1 es un error". Ese estado
+    // lo pone el comprador, no la empresa.
+    'LAS ÓRDENES DE COMPRA DE LA EXPERIENCIA: una orden de compra presentada como respaldo cuenta como respaldo presentado. Su estado en Mercado Público («Aceptada», «Enviada a proveedor», «Recepción conforme») lo pone el comprador, no la empresa: si las bases piden «recepción conforme o facturas» y la orden dice otro estado, es "menor" (puede costar puntaje de experiencia), nunca "grave". "Grave" solo si falta el formulario de experiencia, si no trae ningún respaldo, o si un respaldo no calza en número o monto con lo que declara el formulario.',
     // Decisión 78 (24-10): la empresa edita los documentos en Eventia y
     // vuelve a validar. Felipe: "un botón de volver a validar si lo edito
     // para revisar coherencia con las bases y ortografía".
@@ -279,6 +290,9 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     '- La redacción o el formato de los documentos de terceros (certificados, comodatos, dictámenes, órdenes de compra, facturas, patentes): de ellos solo importa si sirven para lo que piden las bases, si están vigentes, a nombre de quién están y qué acreditan.',
     '- Lo que viene escrito en el formulario del comprador: solo cuenta lo que escribió la empresa.',
     '- Los nombres de los archivos.',
+    // Decisión 155: en la 1532886-7 avisaba que la vigencia y la no quiebra
+    // eran de octubre, cuando las bases no los pedían.
+    '- La vigencia o la antigüedad de lo que va en el ZIP sin que las bases lo pidan (lo general de «4. Otros»: e-RUT, certificado de vigencia, de no quiebra, estatutos). De esos, avisa solo un problema de fondo: una deuda, una quiebra o una sociedad que no aparece vigente.',
     '- Consejos que no son de los documentos, como la operación del día del evento. Una pregunta al foro, solo si puede cambiar la admisión o el puntaje.',
     // En la prueba de la 89 avisó que la vigencia y la quiebra «están en
     // orden»: eso no es algo que hacer.
