@@ -9,7 +9,8 @@ import {
   type PedidoDeLaCarpeta,
   pedidosDeLaSeccion4,
 } from './la-seccion-4';
-import { papelesSinFormato } from './los-papeles';
+import { lasFotosDelRecinto } from './las-fotos';
+import { papelesSinFormato, sonFotos } from './los-papeles';
 import {
   carpetaDeLaDeclaracion,
   cubierto,
@@ -547,11 +548,20 @@ export function armarElSet(d: DatosDelSet): ElSet {
     });
   }
 
+  // Las fotos del recinto de «Mi empresa», si las bases piden fotos
+  // (decisión 143).
+  const fotos = lasFotosDelRecinto({ ...d, subidos });
+  piezas.push(...fotos);
+
   // Lo que las bases piden sin formato (decisión 119, parte 3b): lo cubre
   // la pieza que lo hace (la cotización, la propuesta o la declaración); lo
   // del portal y lo que no aplica no se sube.
   const papelesQueFaltan = sinFormato.filter(
-    (p) => p.quien && p.obligatorio && !cubierto(p, piezas),
+    (p) =>
+      p.quien &&
+      p.obligatorio &&
+      !cubierto(p, piezas) &&
+      !(fotos.length > 0 && sonFotos(p.nombre)),
   );
   for (const f of formularios) {
     if (cubiertos.has(f)) continue;

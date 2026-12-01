@@ -68,6 +68,9 @@ export const TIPOS_DE_DOCUMENTO = [
   // El contrato de arriendo o comodato de una patente de otro, y lo que lo
   // valida: va siempre en el set detrás de la patente (decisión 61).
   'respaldo_patente',
+  // Las fotos del recinto (decisión 143): van al ZIP cuando las bases
+  // piden fotos.
+  'fotos_recinto',
   'otro',
 ] as const;
 
