@@ -1,6 +1,8 @@
+import { PDFDocument } from 'pdf-lib';
 import type { DocumentoDeEmpresa } from '../oferente/oferente.repository';
 import { armarElSet, type DatosDelSet } from '../postulacion/el-set';
 import { lasFotosDelRecinto } from '../postulacion/las-fotos';
+import { pdfEnBlanco, unirPdf } from '../postulacion/unir-pdf';
 
 // LAS FOTOS DEL RECINTO DE «MI EMPRESA» VAN SOLAS AL ZIP (decisión 143,
 // 01-12). Felipe: "las subo como documentos y me las carga en el zip?".
@@ -38,14 +40,18 @@ describe('las fotos del recinto', () => {
         requisitos: [{ que: 'Fotografías del salón y de las áreas verdes' }],
       }),
     );
+    // Decisión 152: un solo PDF, una foto por página, en orden.
     const fotos = set.piezas.filter(
-      (p) => p.subcarpeta === 'Fotos del recinto',
+      (p) => p.nombre === 'Fotos del recinto.pdf',
     );
-    expect(fotos.map((p) => p.nombre)).toEqual([
+    expect(fotos).toHaveLength(1);
+    expect(fotos[0].ruta).toBe('');
+    expect(fotos[0].carpetas).toEqual(['tecnica']);
+    expect(fotos[0].aparteEn).toBe('Fotos del recinto');
+    expect(fotos[0].adjuntos?.map((a) => a.nombre)).toEqual([
       'Piscina.jpg',
       'Salón Cúpula.jpg',
     ]);
-    expect(fotos.every((p) => p.carpetas[0] === 'tecnica')).toBe(true);
   });
 
   it('el papel de las fotos ya no sale como «te falta subir»', () => {
@@ -77,5 +83,21 @@ describe('las fotos del recinto', () => {
         subidos: [{ nombre: 'salon.jpg' }],
       }),
     ).toEqual([]);
+  });
+
+  it('decisión 152: las fotos salen en un solo PDF, una por página; lo que no se puede pegar va aparte', async () => {
+    // Un PNG de 1×1.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const unido = await unirPdf(await pdfEnBlanco(), [
+      { nombre: 'Piscina.png', datos: png },
+      { nombre: 'Salón.png', datos: png },
+      { nombre: 'Terraza.heic', datos: Buffer.from('heic') },
+    ]);
+    expect(unido?.saltados).toEqual(['Terraza.heic']);
+    const doc = await PDFDocument.load(unido!.datos);
+    expect(doc.getPageCount()).toBe(2);
   });
 });

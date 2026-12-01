@@ -145,6 +145,9 @@ export type PiezaDelSet = {
   /** Los respaldos que van DENTRO de este PDF, detrás del anexo (19-10;
    *  Felipe: "un solo PDF, un solo documento con los respaldos"). */
   adjuntos?: Array<{ nombre: string; ruta: string; bytes: number }>;
+  /** Decisión 152: la carpeta de lo que no se pudo pegar (por omisión,
+   *  «Respaldos de experiencia»). Sin `ruta`, el PDF parte en blanco. */
+  aparteEn?: string;
 };
 
 export type ElSet = { piezas: PiezaDelSet[]; faltan: string[] };
