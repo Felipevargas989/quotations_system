@@ -108,6 +108,23 @@ describe("Quién hace cada papel, en la lista (decisión 119, parte 3b)", () => 
     ).toEqual(["en_tu_postulacion", "Permiso circulacion bus 2026.pdf"]);
   });
 
+  it("si piden fotos, cualquier imagen subida cuenta, y también las de tu carpeta (01-12, 3904-1131-COT26)", () => {
+    const p = pedido("Fotografías del local", "otro", { parte: "tecnica" });
+    expect(
+      fila(p, {
+        postulacion: [enLaPostulacion(999, "17.- Piscina.jpeg", "subido")],
+      }),
+    ).toEqual(["en_tu_postulacion", "17.- Piscina.jpeg"]);
+    expect(
+      fila(p, {
+        carpeta: [
+          { id: 1, tipo: "fotos_recinto", nombre: "Piscina.jpg" },
+          { id: 2, tipo: "fotos_recinto", nombre: "Salón.jpg" },
+        ] as DocumentoDeEmpresa[],
+      }),
+    ).toEqual(["en_tu_carpeta", "2 fotos del recinto"]);
+  });
+
   it("la «patente» del vehículo no es la patente municipal de tu carpeta", () => {
     expect(
       fila(

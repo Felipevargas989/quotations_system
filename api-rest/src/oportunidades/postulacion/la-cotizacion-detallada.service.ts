@@ -23,6 +23,7 @@ import {
   armarLaCotizacionDetallada,
   type DiaDeLaCotizacion,
   diasDeLaCotizacion,
+  EN_LA_FECHA_DE_LA_OC,
   medidasDeLaImagen,
   nombreDeLaCotizacionDetallada,
   pidenElDetalle,
@@ -114,7 +115,22 @@ export class LaCotizacionDetalladaService {
     const cual = vinculada
       ? `La cotización N° ${vinculada.quotation_number}`
       : 'Lo postulado';
-    const dias = diasDeLaCotizacion(q);
+    // Sin cotización vinculada y sin fecha en las bases, el día del servicio
+    // no se sabe: la fecha que trae lo postulado es la del cierre o la de
+    // hoy, y no va al documento (01-12, 3904-1131-COT26).
+    const delAnalisis =
+      analisis?.estado === 'listo' ? analisis.resultado : null;
+    const fechaDeLasBases = delAnalisis?.fecha_del_servicio_iso;
+    const sinFecha =
+      !vinculada &&
+      !(
+        typeof fechaDeLasBases === 'string' &&
+        /^\d{4}-\d{2}-\d{2}/.test(fechaDeLasBases)
+      );
+    const qDelDocumento = sinFecha
+      ? { ...q, event_date: null, event_end_date: null }
+      : q;
+    const dias = diasDeLaCotizacion(qDelDocumento);
     const subtotal = dias.reduce((s, d) => s + d.subtotal, 0);
     if (subtotal <= 0) {
       throw new BadRequestException(`${cual} no tiene servicios con precio.`);
@@ -215,7 +231,7 @@ export class LaCotizacionDetalladaService {
       tambien,
       marca: primario ? { primario, secundario: secundario ?? 'F3F4F6' } : null,
       conPropuesta: opciones.conPropuesta,
-      plazo: plazoDeLaCotizacion(q),
+      plazo: sinFecha ? EN_LA_FECHA_DE_LA_OC : plazoDeLaCotizacion(q),
       lugar: enElComplejo && direccion ? direccion : null,
       banco,
       firma: {
