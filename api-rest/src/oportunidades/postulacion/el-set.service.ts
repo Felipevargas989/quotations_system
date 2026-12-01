@@ -25,6 +25,7 @@ import {
   conLaPropuestaQueNombran,
   conLosRespaldos,
 } from './los-respaldos-del-set';
+import { conNombresDelPortal } from './nombres-del-portal';
 import { PostulacionRepository } from './postulacion.repository';
 import { type ParaUnir, unirPdf } from './unir-pdf';
 import { type ArchivoParaElZip, armarZip } from './zip';
@@ -142,7 +143,10 @@ export class ElSetService {
     this.logger.info(
       `set de la oportunidad ${oportunidadId} (empresa ${companyId}): ${archivos.length} archivos${sinBajar.length > 0 ? `, ${sinBajar.length} sin bajar` : ''}`,
     );
-    return { nombre: `Postulación ${codigo}.zip`, datos: armarZip(archivos) };
+    return {
+      nombre: `Postulación ${codigo}.zip`,
+      datos: armarZip(conNombresDelPortal(archivos)),
+    };
   }
 
   /** Lo que la empresa va a presentar, con su ruta: la comparación de
