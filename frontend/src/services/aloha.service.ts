@@ -70,6 +70,17 @@ export const boletearReserva = async (
     aviso?: string | null;
   };
 
+/** Doc 26 §4.2: «Ya está boleteada» (boleteada fuera de Eventia). Nunca
+ *  recepción. */
+export const marcarYaBoleteada = async (
+  reservaId: string,
+): Promise<{ boleteado_fuera: number }> =>
+  (await apiRequest(
+    `${base}/reservas/${encodeURIComponent(reservaId)}/ya-boleteada`,
+    "POST",
+    {},
+  )) as { boleteado_fuera: number };
+
 /**
  * CERRAR CABAÑAS EN ALOHA (doc 26 §5.4). Al aceptar una cotización con
  * alojamiento: las noches y cuántas cabañas de cada tipo; Eventia crea en

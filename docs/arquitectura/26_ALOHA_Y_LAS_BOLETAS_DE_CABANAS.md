@@ -141,6 +141,29 @@ datos de facturación"*.
 - Sin migración. `POST /facturacion/aloha/reservas/:reservaId/boleta` acepta
   `tipo` («boleta» o «factura», sin decir es boleta) y `receptor`.
 
+### 4.2 Las cabañas solo desde Aloha y «Ya está boleteada» (Felipe, 01-12-2026)
+
+Felipe: *"la idea es que no se vuelvan a boletear las cabañas"* fuera de lo
+que llega de Aloha.
+
+- **Tarifario.** Las 18 cabañas del tarifario de boletas (2, 4 y 6
+  personas, temporada baja, media y alta, con y sin reembolso; ids 1 a 18)
+  quedaron **apagadas en producción el 01-12-2026** (respaldo en
+  `02_RESPALDOS/cambios_de_datos/respaldo_tarifario_cabanas_2026-12-01.json`).
+  No se borran: lo emitido conserva su nombre. Siguen la persona
+  adicional, el late check-out, el lavado, las tinajas, los tickets y los
+  vinos. Las cabañas se boletean solo desde «Cabañas», con el precio de
+  Aloha.
+- **Recepción** sigue igual: ve «Cabañas» y manda la solicitud; operaciones
+  y el administrador aprueban y emiten.
+- **«Ya está boleteada»** (migración 226, `reservas_de_aloha.boleteado_fuera`,
+  `_por` y `_en`): para operaciones y el administrador, nunca recepción. Lo
+  que falta por boletear se da por boleteado fuera de Eventia y la reserva
+  sale de la lista sin emitir nada; si después pagan más, aparece solo la
+  diferencia. Sirve para las 23 reservas traídas del Aloha antiguo que ya
+  tenían boleta ($2.756.469; Felipe: *"sí"*) y para las de $1 de un grupo
+  que se cobra en el evento.
+
 ## 5. Boleta al pagar y cierre de cabañas (Felipe aprobó la maqueta el 30-11-2026: *"sí, al lab"*)
 
 Felipe, 30-11-2026: *"cuando reservan cabañas y se registre pago eso se

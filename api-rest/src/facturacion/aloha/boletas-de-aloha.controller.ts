@@ -41,4 +41,18 @@ export class BoletasDeAlohaController {
     this.logger.info(`POST /facturacion/aloha/reservas/${reservaId}/boleta`);
     return this.aloha.boletear(user, reservaId, dto);
   }
+
+  // Doc 26 §4.2: «Ya está boleteada». El servicio no deja a recepción.
+  @Permiso('boletas')
+  @Post('reservas/:reservaId/ya-boleteada')
+  @Roles(...DEL_TARIFARIO)
+  yaBoleteada(
+    @Param('reservaId') reservaId: string,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(
+      `POST /facturacion/aloha/reservas/${reservaId}/ya-boleteada`,
+    );
+    return this.aloha.yaBoleteada(user, reservaId);
+  }
 }

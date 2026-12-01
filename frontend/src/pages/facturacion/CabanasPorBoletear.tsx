@@ -7,6 +7,7 @@ import { toast } from "../../components/toast/Toast";
 import { MEDIOS_DE_PAGO, type MedioDePago } from "../../constants/facturacion";
 import {
   boletearReserva,
+  marcarYaBoleteada,
   type ReservaPorBoletear,
 } from "../../services/aloha.service";
 import type { Receptor } from "../../services/facturas.service";
@@ -26,7 +27,8 @@ import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 // crédito.
 // «Emitir DTE» (doc 26 §4.1; Felipe, 01-12-2026): boleta o factura. La
 // factura pide el RUT y los datos del receptor (Aloha no los tiene); el RUT
-// llena el resto, como en «Nuevo DTE».
+// llena el resto, como en «Nuevo DTE». «Ya está boleteada» (§4.2, nunca
+// recepción) la saca de la lista sin emitir: se boleteó fuera de Eventia.
 
 /** «18-12» desde «2026-12-18»: la fecha de Aloha ya es del día, sin hora. */
 const diaMes = (f: string | null) =>
@@ -65,11 +67,36 @@ function Fila({
   const [enviando, setEnviando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [tipo, setTipo] = useState<"boleta" | "factura">("boleta");
+  const [marcando, setMarcando] = useState(false);
   const [receptor, setReceptor] = useState<Receptor>(RECEPTOR_VACIO);
   const accion = `${solicita ? "Solicitar" : "Emitir"} ${tipo}`;
   const faltaReceptor =
     tipo === "factura" &&
     (!receptor.rut.trim() || !receptor.razon_social.trim());
+
+  const alDia = () => {
+    void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_DEL_TURNO });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
+    void queryClient.invalidateQueries({
+      queryKey: ["facturacion", "lista"],
+    });
+  };
+
+  const yaBoleteada = async () => {
+    setEnviando(true);
+    try {
+      await marcarYaBoleteada(r.reserva_id);
+      toast.success(`${cabanaDe(r)} sale de la lista: ya estaba boleteada`);
+      setMarcando(false);
+      setAbierta(false);
+      alDia();
+    } catch (e) {
+      toast.error(humanizeApiError(e, "No se pudo marcar la reserva."));
+    } finally {
+      setEnviando(false);
+    }
+  };
 
   const boletear = async () => {
     if (!medio) return;
@@ -89,12 +116,7 @@ function Fila({
       );
       setAbierta(false);
       setConfirmando(false);
-      void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
-      void queryClient.invalidateQueries({ queryKey: LLAVE_DEL_TURNO });
-      void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
-      void queryClient.invalidateQueries({
-        queryKey: ["facturacion", "lista"],
-      });
+      alDia();
     } catch (e) {
       toast.error(humanizeApiError(e, `No se pudo emitir la ${tipo}.`));
     } finally {
@@ -243,6 +265,25 @@ function Fila({
                   {accion} por {clp(r.por_boletear)}
                 </button>
               )}
+              {!solicita &&
+                (marcando ? (
+                  <ConfirmInline
+                    question={`¿${cabanaDe(r)} ya se boleteó fuera de Eventia? Sale de la lista sin emitir nada.`}
+                    yesLabel="Ya está boleteada"
+                    tono="normal"
+                    busy={enviando}
+                    onYes={() => void yaBoleteada()}
+                    onNo={() => setMarcando(false)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMarcando(true)}
+                    className="ml-auto rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    Ya está boleteada
+                  </button>
+                ))}
               {tipo === "factura" && (
                 <div className="w-full border-t border-gray-100 pt-3">
                   <p className="mb-2 text-xs text-gray-500">
