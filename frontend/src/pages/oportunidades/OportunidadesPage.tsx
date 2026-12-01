@@ -328,19 +328,21 @@ function Bandeja({
   const sinSemaforo = enSeguimiento || filtros.vista === "no_es_para_ti";
   // LA BANDEJA EN DOS VIAJES (medición de salud, 01-12-2026): de 1.333
   // vigentes, 1.325 eran rojas, y las 8 que importan esperaban a todas (1 s,
-  // y hasta 8 s la primera vez del día). Primero llega todo menos las rojas;
-  // las rojas llegan por detrás y se suman: contadores, buscador y «No es
-  // para ti» quedan igual que antes. El historial sigue en un solo viaje.
+  // y hasta 8 s la primera vez del día). Primero llega lo que «Por revisar»
+  // muestra de partida (también las rojas de comuna cercana: si llegaban
+  // después, la lista saltaba; Felipe, 01-12); las rojas llegan por detrás y
+  // se suman: contadores, buscador y «No es para ti» quedan igual que antes.
+  // El historial sigue en un solo viaje.
   const primeras = useQuery({
     queryKey: [
       "oportunidades",
       "lista",
       historial ? "historial" : "vigentes",
-      historial ? "todo" : "sin-rojas",
+      historial ? "todo" : "de-partida",
     ],
     queryFn: () =>
       getOportunidades(
-        historial ? { vigentes: false } : { vigentes: true, sin_rojas: true },
+        historial ? { vigentes: false } : { vigentes: true, de_partida: true },
       ),
   });
   const rojas = useQuery({
