@@ -96,3 +96,7 @@ sabe de tu empresa». Si un dato cambia, se cambia allá, no aquí.
 - Las decisiones de Felipe (el plazo, el precio, el alcance) nunca son una
   falta grave. Grave es solo lo objetivo: un documento que falta, una firma
   que falta, un monto que no cuadra o un [COMPLETAR] que quedó.
+- El validador sirve para subir tranquilo: verde cuando no hay nada que deje
+  fuera la oferta. Ante la duda, menor. Las órdenes de compra de la
+  experiencia bastan como respaldo aunque digan «Aceptada», y los
+  certificados que las bases no piden no se comentan.

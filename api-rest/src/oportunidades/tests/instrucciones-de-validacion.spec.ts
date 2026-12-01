@@ -268,6 +268,15 @@ describe('lo que lee la IA para validar', () => {
     expect(t).toContain(
       'es "menor" (puede costar puntaje de experiencia), nunca "grave"',
     );
+    // El rojo se explica siempre igual; ante la duda, menor.
+    expect(t).toContain(
+      'PARA MARCAR "grave" TIENES QUE PODER DECIR POR QUÉ DEJA FUERA LA OFERTA',
+    );
+    expect(t).toContain('Ante la duda entre "grave" y "menor", es "menor".');
+    // Lo que las bases no piden: solo un problema de fondo.
+    expect(t).toContain(
+      'La vigencia o la antigüedad de lo que va en el ZIP sin que las bases lo pidan',
+    );
   });
 
   it('decisión 105: rojo solo lo que puede dejar fuera la oferta; lo que cuesta puntaje, amarillo', () => {
