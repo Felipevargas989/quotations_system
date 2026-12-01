@@ -120,13 +120,12 @@ export class LaCotizacionDetalladaService {
     // hoy, y no va al documento (01-12, 3904-1131-COT26).
     const delAnalisis =
       analisis?.estado === 'listo' ? analisis.resultado : null;
+    const fechaDeLasBases = delAnalisis?.fecha_del_servicio_iso;
     const sinFecha =
       !vinculada &&
-      !/^\d{4}-\d{2}-\d{2}/.test(
-        String(
-          (delAnalisis as Record<string, unknown> | null)
-            ?.fecha_del_servicio_iso ?? '',
-        ),
+      !(
+        typeof fechaDeLasBases === 'string' &&
+        /^\d{4}-\d{2}-\d{2}/.test(fechaDeLasBases)
       );
     const qDelDocumento = sinFecha
       ? { ...q, event_date: null, event_end_date: null }
