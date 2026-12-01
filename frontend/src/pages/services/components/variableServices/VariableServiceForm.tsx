@@ -30,6 +30,9 @@ interface VariableServiceFormProps {
     variable_service_id: number;
     category_id: number;
   }[];
+  /** Sin «Catálogo: productos y precios» (doc 22 §10): solo se marca «sin
+   *  costo» y se trabaja la receta; lo demás se ve, sin editarse. */
+  readonly soloCosteo?: boolean;
 }
 
 export default function VariableServiceForm({
@@ -41,6 +44,7 @@ export default function VariableServiceForm({
   initialTab = "datos",
   allCategories,
   allCategoryLinks,
+  soloCosteo = false,
 }: VariableServiceFormProps) {
   const { company } = useAuth();
   // La receta es del plan Opera y Crece (14-09-2026): sin el derecho no se
@@ -208,12 +212,18 @@ export default function VariableServiceForm({
           return;
         setAutoEstado("guardando");
         try {
-          await updateVariableService(service.id, {
-            name: nombre,
-            price: formData.price,
-            no_cost: formData.no_cost || false,
-          });
-          await setServiceCategories(service.id, selectedCategoryIds);
+          if (soloCosteo) {
+            await updateVariableService(service.id, {
+              no_cost: formData.no_cost || false,
+            });
+          } else {
+            await updateVariableService(service.id, {
+              name: nombre,
+              price: formData.price,
+              no_cost: formData.no_cost || false,
+            });
+            await setServiceCategories(service.id, selectedCategoryIds);
+          }
           autoSnapRef.current = foto;
           huboGuardadosRef.current = true;
           setAutoEstado("ok");
@@ -232,7 +242,7 @@ export default function VariableServiceForm({
     return () => {
       if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
     };
-  }, [isOpen, isEditing, service, formData, selectedCategoryIds]);
+  }, [isOpen, isEditing, service, formData, selectedCategoryIds, soloCosteo]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,7 +255,11 @@ export default function VariableServiceForm({
 
     setIsSubmitting(true);
     try {
-      if (isEditing && service) {
+      if (isEditing && service && soloCosteo) {
+        await updateVariableService(service.id, {
+          no_cost: formData.no_cost || false,
+        });
+      } else if (isEditing && service) {
         await updateVariableService(service.id, {
           name: formData.name,
           price: formData.price,
@@ -362,111 +376,125 @@ export default function VariableServiceForm({
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label
-                  htmlFor="name"
-                  className="block text-sm font-medium text-gray-700 mb-1"
-                >
-                  Nombre *
-                </label>
-                <input
-                  type="text"
-                  id="name"
-                  name="name"
-                  value={formData.name || ""}
-                  onChange={handleInputChange}
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Nombre del servicio"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="price"
-                  className="block text-sm font-medium text-gray-700 mb-1"
-                >
-                  Precio
-                </label>
-                <NumberInput
-                  value={formData.price}
-                  onChange={(value) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      price: value ? Number(value) : undefined,
-                    }));
-                  }}
-                  min={0}
-                  formatThousands={true}
-                  placeholder="0.00"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Categorías * (al menos una)
-              </label>
-              <div className="border border-gray-300 rounded-lg p-3 max-h-56 overflow-y-auto space-y-1">
-                {categories.length === 0 ? (
-                  <p className="text-sm text-gray-500">
-                    No hay categorías. Crea una abajo.
-                  </p>
-                ) : (
-                  categories.map((cat) => (
-                    <label
-                      key={cat.id}
-                      className="flex items-center space-x-2 px-2 py-1 rounded hover:bg-gray-50 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedCategoryIds.includes(cat.id)}
-                        onChange={() => toggleCategory(cat.id)}
-                        className="h-4 w-4 text-blue-600 rounded"
-                      />
-                      <span className="text-sm text-gray-800">
-                        {cat.name}
-                        {cat.is_active === false && (
-                          <span className="ml-2 text-xs text-gray-400">
-                            (inactiva)
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                  ))
-                )}
-              </div>
-
-              {/* Inline create new category */}
-              <div className="flex items-center space-x-2 mt-2">
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddCategory();
-                    }
-                  }}
-                  placeholder="Nueva categoría..."
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCategory}
-                  disabled={addingCategory || !newCategoryName.trim()}
-                  className="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 flex items-center space-x-1 text-sm"
-                >
-                  <Plus size={16} />
-                  <span>Agregar</span>
-                </button>
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                El servicio aparecerá en cada categoría marcada, sin duplicarse.
+            {soloCosteo && (
+              <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                El nombre, el precio y los demás datos del producto los cambia
+                solo el súper administrador. Tú puedes trabajar su receta.
               </p>
-            </div>
+            )}
+            <fieldset
+              disabled={soloCosteo}
+              className={`space-y-6 ${soloCosteo ? "opacity-70" : ""}`}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="name"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    Nombre *
+                  </label>
+                  <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value={formData.name || ""}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="Nombre del servicio"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="price"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    Precio
+                  </label>
+                  <NumberInput
+                    value={formData.price}
+                    onChange={(value) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        price: value ? Number(value) : undefined,
+                      }));
+                    }}
+                    min={0}
+                    formatThousands={true}
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Categorías * (al menos una)
+                </label>
+                <div className="border border-gray-300 rounded-lg p-3 max-h-56 overflow-y-auto space-y-1">
+                  {categories.length === 0 ? (
+                    <p className="text-sm text-gray-500">
+                      No hay categorías. Crea una abajo.
+                    </p>
+                  ) : (
+                    categories.map((cat) => (
+                      <label
+                        key={cat.id}
+                        className="flex items-center space-x-2 px-2 py-1 rounded hover:bg-gray-50 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedCategoryIds.includes(cat.id)}
+                          onChange={() => toggleCategory(cat.id)}
+                          className="h-4 w-4 text-blue-600 rounded"
+                        />
+                        <span className="text-sm text-gray-800">
+                          {cat.name}
+                          {cat.is_active === false && (
+                            <span className="ml-2 text-xs text-gray-400">
+                              (inactiva)
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
+
+                {/* Inline create new category */}
+                <div
+                  className={`flex items-center space-x-2 mt-2 ${soloCosteo ? "hidden" : ""}`}
+                >
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCategory();
+                      }
+                    }}
+                    placeholder="Nueva categoría..."
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCategory}
+                    disabled={addingCategory || !newCategoryName.trim()}
+                    className="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 flex items-center space-x-1 text-sm"
+                  >
+                    <Plus size={16} />
+                    <span>Agregar</span>
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  El servicio aparecerá en cada categoría marcada, sin
+                  duplicarse.
+                </p>
+              </div>
+            </fieldset>
 
             {/* Sin costo en Eventia (migración 57): Ticket diario,
               alojamientos… — cuenta $0 real y deja de figurar como

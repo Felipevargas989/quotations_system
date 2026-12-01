@@ -9,6 +9,7 @@ import {
   type DatosDeLaCotizacionDetallada,
   type DiaDeLaCotizacion,
   diasDeLaCotizacion,
+  EN_LA_FECHA_DE_LA_OC,
   esLaCotizacionDetallada,
   laCotizacionQueFalta,
   loQueIncluye,
@@ -264,6 +265,17 @@ describe('la cotización detallada', () => {
         'Viernes 20 de noviembre de 2026',
         ['Salón cúpula día completo', 'Cena'],
       ],
+    ]);
+    // 01-12 (3904-1131-COT26): sin fecha conocida, ni la de hoy ni la
+    // del cierre: «En la fecha que indique la orden de compra».
+    const sinFecha = diasDeLaCotizacion({
+      ...LA_574,
+      event_date: null,
+      event_end_date: null,
+      items: { fixed_services: [fijo(0)], variable_services: [caja(1)] },
+    });
+    expect(sinFecha.map((d) => d.titulo)).toEqual([
+      'En la fecha que indique la orden de compra',
     ]);
     const dosDias = diasDeLaCotizacion({
       ...LA_574,
@@ -632,5 +644,29 @@ describe('el reparto del precio', () => {
     expect(
       repartoGuardado([{ titulo: 'Día 1', subtotal: 1, lineas: [{}] }]),
     ).toBeNull();
+  });
+});
+
+describe('«Incluye» sin día conocido (01-12, 3904-1131-COT26)', () => {
+  it('dice «Incluye, en la fecha que indique la orden de compra: …»', () => {
+    const t = loQueIncluye([
+      {
+        titulo: EN_LA_FECHA_DE_LA_OC.replace(/^./, (c) => c.toUpperCase()),
+        subtotal: 1,
+        lineas: [
+          {
+            servicio: 'Almuerzo',
+            detalle: 'Ensaladas grandes',
+            cantidad: '35 personas',
+            unidades: 35,
+            unitario: 1,
+            total: 35,
+          },
+        ],
+      },
+    ]);
+    expect(t).toBe(
+      'Incluye, en la fecha que indique la orden de compra: Almuerzo para 35 personas (Ensaladas grandes).',
+    );
   });
 });

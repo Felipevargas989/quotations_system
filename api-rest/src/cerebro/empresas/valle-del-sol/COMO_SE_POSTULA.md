@@ -40,6 +40,8 @@ sabe de tu empresa». Si un dato cambia, se cambia allá, no aquí.
   servicio, más «en» y la dirección de la empresa.
 - Fecha y lugar del documento: «[comuna de la empresa], [la fecha del día
   en que se arma]».
+- El día del servicio es el de las bases. Si no lo dicen: «en la fecha que
+  indique la orden de compra». Nunca la fecha de hoy ni la del cierre.
 
 ## Los precios
 

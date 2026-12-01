@@ -70,6 +70,9 @@ interface Props {
    *  se abren solas y las sin coincidencias se ocultan (el estado de
    *  pliegues guardado NO se toca). */
   readonly searchActive?: boolean;
+  /** Sin «Catálogo: productos y precios» (doc 22 §10): se ve la carta y
+   *  se entra a la receta, pero no se ordena, renombra, apaga ni borra. */
+  readonly soloLectura?: boolean;
 }
 
 // Variable services grouped by category. Each category box has its own header
@@ -93,6 +96,7 @@ export default function VariableServicesByCategory({
   onDeleteCategory,
   onReorderCategories,
   searchActive = false,
+  soloLectura = false,
 }: Props) {
   // --- Service drag (within a category+sección) ---
   // Confirmación de eliminar anclada al basurero (Tanda 3a).
@@ -265,7 +269,10 @@ export default function VariableServicesByCategory({
   const groupsForCategory = (categoryId: number) => {
     const cats = sectionsFor(categoryId);
     const groups: { section: CategorySection | null; ids: number[] }[] =
-      cats.map((s) => ({ section: s, ids: serviceIdsForGroup(categoryId, s.id) }));
+      cats.map((s) => ({
+        section: s,
+        ids: serviceIdsForGroup(categoryId, s.id),
+      }));
     const loose = serviceIdsForGroup(categoryId, 0);
     if (loose.length > 0 || cats.length === 0) {
       groups.push({ section: null, ids: loose });
@@ -364,7 +371,9 @@ export default function VariableServicesByCategory({
     const name = newSectionName.trim();
     if (!name || companyId === null) return;
     const existing = sectionsFor(categoryId);
-    if (existing.some((s) => s.name.trim().toLowerCase() === name.toLowerCase())) {
+    if (
+      existing.some((s) => s.name.trim().toLowerCase() === name.toLowerCase())
+    ) {
       setError(`Ya existe la sección "${name}" en esta categoría.`);
       return;
     }
@@ -503,8 +512,6 @@ export default function VariableServicesByCategory({
     ...orderedCategories.filter((c) => !categoryOrderIds.includes(c.id)),
   ];
 
-
-
   // --- Category menu actions ---
   const toggleMenu = (id: number) => {
     setError(null);
@@ -531,8 +538,7 @@ export default function VariableServicesByCategory({
     }
     const clash = orderedCategories.some(
       (c) =>
-        c.id !== cat.id &&
-        c.name.trim().toLowerCase() === name.toLowerCase(),
+        c.id !== cat.id && c.name.trim().toLowerCase() === name.toLowerCase(),
     );
     if (clash) {
       setError(`Ya existe una categoría llamada "${name}".`);
@@ -556,19 +562,26 @@ export default function VariableServicesByCategory({
     try {
       await onToggleCategoryActive(cat.id, cat.is_active === false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cambiar el estado.");
+      setError(
+        e instanceof Error ? e.message : "No se pudo cambiar el estado.",
+      );
     } finally {
       setBusy(false);
     }
   };
 
-  const doToggleHorario = async (cat: ServiceCategorySetting, lleva: boolean) => {
+  const doToggleHorario = async (
+    cat: ServiceCategorySetting,
+    lleva: boolean,
+  ) => {
     setError(null);
     setBusy(true);
     try {
       await onToggleCategoryHorario(cat.id, lleva);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cambiar el horario.");
+      setError(
+        e instanceof Error ? e.message : "No se pudo cambiar el horario.",
+      );
     } finally {
       setBusy(false);
     }
@@ -644,10 +657,7 @@ export default function VariableServicesByCategory({
         const isOpen = searchActive || openCats.has(cat.id);
 
         return (
-          <div
-            key={cat.id}
-            className="bg-white rounded-lg shadow"
-          >
+          <div key={cat.id} className="bg-white rounded-lg shadow">
             {/* Category header: drag handle + name + count + ⋮ menu */}
             <div
               onClick={() => {
@@ -764,39 +774,43 @@ export default function VariableServicesByCategory({
                   {/* Orden por flechas (06-08, decisión de Felipe): el
                       arrastre de categorías se jubiló — esto es preciso
                       y no se pega. */}
-                  <span
-                    className="flex items-center gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  {!soloLectura && (
+                    <span
+                      className="flex items-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        title="Subir categoría"
+                        onClick={() => moverCategoria(cat.id, -1)}
+                        className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-blue-600"
+                      >
+                        <ChevronUp size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Bajar categoría"
+                        onClick={() => moverCategoria(cat.id, 1)}
+                        className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-blue-600"
+                      >
+                        <ChevronDown size={15} />
+                      </button>
+                    </span>
+                  )}
+                  {!soloLectura && (
                     <button
                       type="button"
-                      title="Subir categoría"
-                      onClick={() => moverCategoria(cat.id, -1)}
-                      className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-blue-600"
+                      title="Opciones"
+                      onClick={(e) => {
+                        // que abrir el menú no pliegue/despliegue la categoría
+                        e.stopPropagation();
+                        toggleMenu(cat.id);
+                      }}
+                      className="p-1 rounded hover:bg-gray-100 text-gray-500"
                     >
-                      <ChevronUp size={15} />
+                      <MoreVertical size={18} />
                     </button>
-                    <button
-                      type="button"
-                      title="Bajar categoría"
-                      onClick={() => moverCategoria(cat.id, 1)}
-                      className="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-blue-600"
-                    >
-                      <ChevronDown size={15} />
-                    </button>
-                  </span>
-                  <button
-                    type="button"
-                    title="Opciones"
-                    onClick={(e) => {
-                      // que abrir el menú no pliegue/despliegue la categoría
-                      e.stopPropagation();
-                      toggleMenu(cat.id);
-                    }}
-                    className="p-1 rounded hover:bg-gray-100 text-gray-500"
-                  >
-                    <MoreVertical size={18} />
-                  </button>
+                  )}
                   {openMenuId === cat.id && (
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -866,161 +880,184 @@ export default function VariableServicesByCategory({
             {/* Services within this category (drag to reorder por sección),
                 visibles solo con la categoría desplegada */}
             {isOpen && (
-            <div className="p-2">
-              {ids.length === 0 ? (
-                <p className="px-4 py-3 text-sm text-gray-400">
-                  Sin servicios en esta categoría.
-                </p>
-              ) : (
-                groups.map((group) => {
-                  const sectionKey = group.section?.id ?? 0;
-                  return (
-                    <div key={`sec-${sectionKey}`}>
-                      {(group.section || catSections.length > 0) && (
-                        <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400 flex items-center gap-1">
-                          {group.section ? group.section.name : "Sin sección"}
-                          {group.section?.is_default && (
-                            <span
-                              className="inline-flex items-center gap-0.5 text-amber-500"
-                              title="Sección fija: sus servicios entran solos a la cotización"
-                            >
-                              <Star size={10} fill="currentColor" /> fija
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {group.ids.map((id) => {
-                  const service = serviceById.get(id);
-                  if (!service) return null;
-                  const inactive = service.is_active === false;
-                  const link = linkForService(id);
-                  return (
-                    <div
-                      key={id}
-                      draggable
-                      onDragStart={() => {
-                        setDragCategory(cat.id);
-                        setDragSection(sectionKey);
-                        setDragServiceId(id);
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => handleServiceDrop(cat.id, sectionKey, id)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-lg border border-transparent hover:border-gray-200 hover:bg-gray-50 ${
-                        inactive ? "opacity-60" : ""
-                      } ${dragServiceId === id ? "bg-blue-50" : ""}`}
-                    >
-                      <div className="flex items-center space-x-3 min-w-0">
-                        <GripVertical
-                          size={16}
-                          className="text-gray-400 cursor-grab flex-shrink-0"
-                        />
-                        <span className="text-sm text-gray-900 truncate">
-                          {service.name}
-                        </span>
-                        <span className="text-sm text-gray-500 flex-shrink-0">
-                          ${Number(service.price).toLocaleString("es-CL")}
-                        </span>
-                        {(() => {
-                          const cost = recipeCosts?.[service.id];
-                          if (cost === undefined) return null;
-                          const price = Number(service.price) || 0;
-                          const marginPct =
-                            price > 0
-                              ? Math.round(((price - cost) / price) * 100)
-                              : 0;
-                          return (
-                            <span className="text-xs flex-shrink-0 text-gray-400">
-                              costo ${Math.round(cost).toLocaleString("es-CL")}{" "}
-                              ·{" "}
+              <div className="p-2">
+                {ids.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-gray-400">
+                    Sin servicios en esta categoría.
+                  </p>
+                ) : (
+                  groups.map((group) => {
+                    const sectionKey = group.section?.id ?? 0;
+                    return (
+                      <div key={`sec-${sectionKey}`}>
+                        {(group.section || catSections.length > 0) && (
+                          <div className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400 flex items-center gap-1">
+                            {group.section ? group.section.name : "Sin sección"}
+                            {group.section?.is_default && (
                               <span
-                                className={`font-semibold ${
-                                  price - cost >= 0
-                                    ? "text-green-600"
-                                    : "text-red-600"
-                                }`}
+                                className="inline-flex items-center gap-0.5 text-amber-500"
+                                title="Sección fija: sus servicios entran solos a la cotización"
                               >
-                                {marginPct}%
-                              </span>
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <div className="flex items-center space-x-2 flex-shrink-0">
-                        {catSections.length > 0 && link && (
-                          <SectionChipSelect
-                            value={link.section_id || 0}
-                            options={catSections.map((sc) => ({
-                              id: sc.id,
-                              name: sc.name,
-                            }))}
-                            onChange={(id) => changeSection(link, id)}
-                            title="Sección"
-                            ariaLabel={`Sección de ${service.name}`}
-                          />
-                        )}
-                        <button
-                          type="button"
-                          title={inactive ? "Activar" : "Desactivar"}
-                          onClick={() => onToggleActive(service)}
-                          className="text-gray-400 hover:text-gray-700"
-                        >
-                          {inactive ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                        {onEditRecipe && (
-                          <button
-                            type="button"
-                            title="Receta"
-                            onClick={() => onEditRecipe(service)}
-                            className="text-amber-600 hover:text-amber-800"
-                          >
-                            <ChefHat size={16} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          title="Editar"
-                          onClick={() => onEdit(service)}
-                          className="text-blue-600 hover:text-blue-800"
-                        >
-                          <Edit size={16} />
-                        </button>
-                        {servicioEnUso(usedCodes, service) ? (
-                          <span className="text-gray-300 cursor-not-allowed">
-                            <Trash2 size={16} />
-                          </span>
-                        ) : (
-                          <span className="relative">
-                            <button
-                              type="button"
-                              title="Eliminar"
-                              onClick={() => setConfirmDelId(service.id)}
-                              className="text-red-500 hover:text-red-700"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                            {confirmDelId === service.id && (
-                              <span className="absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2 whitespace-nowrap block">
-                                <ConfirmInline
-                                  question="¿Eliminar este servicio?"
-                                  onYes={() => {
-                                    setConfirmDelId(null);
-                                    onDelete(service.id);
-                                  }}
-                                  onNo={() => setConfirmDelId(null)}
-                                />
+                                <Star size={10} fill="currentColor" /> fija
                               </span>
                             )}
-                          </span>
+                          </div>
                         )}
+                        {group.ids.map((id) => {
+                          const service = serviceById.get(id);
+                          if (!service) return null;
+                          const inactive = service.is_active === false;
+                          const link = linkForService(id);
+                          return (
+                            <div
+                              key={id}
+                              draggable={!soloLectura}
+                              onDragStart={() => {
+                                setDragCategory(cat.id);
+                                setDragSection(sectionKey);
+                                setDragServiceId(id);
+                              }}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={() =>
+                                handleServiceDrop(cat.id, sectionKey, id)
+                              }
+                              className={`flex items-center justify-between px-3 py-2 rounded-lg border border-transparent hover:border-gray-200 hover:bg-gray-50 ${
+                                inactive ? "opacity-60" : ""
+                              } ${dragServiceId === id ? "bg-blue-50" : ""}`}
+                            >
+                              <div className="flex items-center space-x-3 min-w-0">
+                                {!soloLectura && (
+                                  <GripVertical
+                                    size={16}
+                                    className="text-gray-400 cursor-grab flex-shrink-0"
+                                  />
+                                )}
+                                <span className="text-sm text-gray-900 truncate">
+                                  {service.name}
+                                </span>
+                                <span className="text-sm text-gray-500 flex-shrink-0">
+                                  $
+                                  {Number(service.price).toLocaleString(
+                                    "es-CL",
+                                  )}
+                                </span>
+                                {(() => {
+                                  const cost = recipeCosts?.[service.id];
+                                  if (cost === undefined) return null;
+                                  const price = Number(service.price) || 0;
+                                  const marginPct =
+                                    price > 0
+                                      ? Math.round(
+                                          ((price - cost) / price) * 100,
+                                        )
+                                      : 0;
+                                  return (
+                                    <span className="text-xs flex-shrink-0 text-gray-400">
+                                      costo $
+                                      {Math.round(cost).toLocaleString("es-CL")}{" "}
+                                      ·{" "}
+                                      <span
+                                        className={`font-semibold ${
+                                          price - cost >= 0
+                                            ? "text-green-600"
+                                            : "text-red-600"
+                                        }`}
+                                      >
+                                        {marginPct}%
+                                      </span>
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                              <div className="flex items-center space-x-2 flex-shrink-0">
+                                {!soloLectura &&
+                                  catSections.length > 0 &&
+                                  link && (
+                                    <SectionChipSelect
+                                      value={link.section_id || 0}
+                                      options={catSections.map((sc) => ({
+                                        id: sc.id,
+                                        name: sc.name,
+                                      }))}
+                                      onChange={(id) => changeSection(link, id)}
+                                      title="Sección"
+                                      ariaLabel={`Sección de ${service.name}`}
+                                    />
+                                  )}
+                                {!soloLectura && (
+                                  <button
+                                    type="button"
+                                    title={inactive ? "Activar" : "Desactivar"}
+                                    onClick={() => onToggleActive(service)}
+                                    className="text-gray-400 hover:text-gray-700"
+                                  >
+                                    {inactive ? (
+                                      <EyeOff size={16} />
+                                    ) : (
+                                      <Eye size={16} />
+                                    )}
+                                  </button>
+                                )}
+                                {onEditRecipe && (
+                                  <button
+                                    type="button"
+                                    title="Receta"
+                                    onClick={() => onEditRecipe(service)}
+                                    className="text-amber-600 hover:text-amber-800"
+                                  >
+                                    <ChefHat size={16} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  title={soloLectura ? "Ver" : "Editar"}
+                                  onClick={() => onEdit(service)}
+                                  className="text-blue-600 hover:text-blue-800"
+                                >
+                                  <Edit size={16} />
+                                </button>
+                                {soloLectura ? null : servicioEnUso(
+                                    usedCodes,
+                                    service,
+                                  ) ? (
+                                  <span className="text-gray-300 cursor-not-allowed">
+                                    <Trash2 size={16} />
+                                  </span>
+                                ) : (
+                                  <span className="relative">
+                                    <button
+                                      type="button"
+                                      title="Eliminar"
+                                      onClick={() =>
+                                        setConfirmDelId(service.id)
+                                      }
+                                      className="text-red-500 hover:text-red-700"
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                    {confirmDelId === service.id && (
+                                      <span className="absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white border border-gray-200 rounded-lg shadow-lg px-3 py-2 whitespace-nowrap block">
+                                        <ConfirmInline
+                                          question="¿Eliminar este servicio?"
+                                          onYes={() => {
+                                            setConfirmDelId(null);
+                                            onDelete(service.id);
+                                          }}
+                                          onNo={() => setConfirmDelId(null)}
+                                        />
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    </div>
-                  );
-                      })}
-                    </div>
-                  );
-                })
-              )}
-            </div>
+                    );
+                  })
+                )}
+              </div>
             )}
           </div>
         );
@@ -1058,9 +1095,9 @@ export default function VariableServicesByCategory({
                   Secciones · {editCat.name}
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  Ordenan la carta de esta categoría. La sección con la
-                  estrella es la <b>fija</b>: sus servicios entran solos a la
-                  cotización y no se pueden quitar del evento.
+                  Ordenan la carta de esta categoría. La sección con la estrella
+                  es la <b>fija</b>: sus servicios entran solos a la cotización
+                  y no se pueden quitar del evento.
                 </p>
               </div>
 

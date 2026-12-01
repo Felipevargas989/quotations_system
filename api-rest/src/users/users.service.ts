@@ -108,7 +108,13 @@ export class UsersService {
     // Y de sus permisos por cargo (doc 22 §5, 05-11-2026), con la misma
     // cuenta que usa el motor: el menú, las rutas y los botones dejan de
     // tener su propia copia.
-    const permisos = await this.permisosService.delCargo(companyId, data.role);
+    // Sin lo reservado al súper administrador si no es esta persona (doc
+    // 22 §10); `dueno_user_id` le dice a la app quién lo es, para la
+    // etiqueta de Equipo.
+    const [permisos, dueno_user_id] = await Promise.all([
+      this.permisosService.delUsuario(companyId, data.role, data.user_id),
+      this.permisosService.duenoDe(companyId),
+    ]);
     // Y los tipos de cliente que trabaja (doc 22 §9): null si todos. Si no
     // se pueden leer, el perfil sale igual y la app usa lo de fábrica.
     const tipos_de_cliente = await this.permisosService
@@ -118,6 +124,7 @@ export class UsersService {
       data: {
         ...data,
         permisos,
+        dueno_user_id,
         ...(tipos_de_cliente !== undefined ? { tipos_de_cliente } : {}),
         companies: empresa ? { ...empresa, ...derechos } : empresa,
       },

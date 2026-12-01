@@ -38,6 +38,7 @@ const NOMBRE_DEL_AREA: Record<string, string> = {
 const MOTIVO_DEL_CANDADO = {
   fijo: "Fijo: es del administrador y de nadie más",
   plan: "No está incluido en tu plan",
+  dueno: "Reservado al súper administrador de la empresa",
 } as const;
 
 /** Los 403 que ya avisó `services/api.ts` con su mensaje propio. */
@@ -211,7 +212,17 @@ export default function PermisosPorCargo({
                   .filter((p) => p.area === area)
                   .map((p) => (
                     <tr key={p.clave} className="border-t border-gray-100">
-                      <td className="px-4 py-3 text-gray-900">{p.nombre}</td>
+                      <td className="px-4 py-3 text-gray-900">
+                        {p.nombre}
+                        {p.candado === "dueno" && (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+                            Solo súper administrador
+                            {data.superAdministrador
+                              ? `: ${data.superAdministrador}`
+                              : ""}
+                          </span>
+                        )}
+                      </td>
                       {data.cargos.map((c) => (
                         <td key={c} className="px-4 py-3 text-center">
                           <Interruptor

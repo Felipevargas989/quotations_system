@@ -166,8 +166,44 @@ export function sinPrecioAparte(
   const agregar = (como: string) => {
     if (!tambien.includes(como)) tambien.push(como);
   };
+  // Con las palabras de las bases (01-12, Felipe con la 3904-1131-COT26:
+  // «la cotización formal se redacta en función de las bases»): cada línea
+  // dice lo que se ofreció en la propuesta, no el nombre interno del
+  // catálogo («Ensalada surtida de 3 ingredientes var. 1»). El precio sigue
+  // saliendo del catálogo, por sus códigos.
+  for (const l of conDetalle.flatMap((d) => d.lineas)) {
+    const codigos = l.codigos ?? [];
+    const filas = matriz.filter(
+      (f) =>
+        (f.origen === 'catalogo' || f.origen === 'parecido') &&
+        f.productos.some((p) => codigos.includes(String(p))) &&
+        !SIN_DEFINIR.test(f.como),
+    );
+    const comos = filas
+      // Sin el punto final: van unidos por «; » (01-12: salía «persona.;»).
+      .map((f) =>
+        f.como
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/[.;]+$/, ''),
+      )
+      .filter(Boolean);
+    if (comos.length === 0) continue;
+    // Lo de la línea que ninguna fila nombra sigue con su nombre: mejor
+    // que se pierda de la cotización (solo si se puede saber cuál es).
+    const cubiertos = new Set(filas.flatMap((f) => f.productos.map(String)));
+    const nombres = l.detalle ? l.detalle.split('; ') : [];
+    const sueltos =
+      nombres.length === codigos.length
+        ? nombres.filter((_, i) => !cubiertos.has(codigos[i]))
+        : [];
+    l.detalle = [...new Set([...comos, ...sueltos])].join('; ');
+  }
   for (const f of matriz) {
-    const como = f.como.replace(/\s+/g, ' ').trim();
+    const como = f.como
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[.;]+$/, '');
     if (!como || SIN_DEFINIR.test(como)) continue;
     if (f.origen === 'subcontratar') {
       agregar(como);
