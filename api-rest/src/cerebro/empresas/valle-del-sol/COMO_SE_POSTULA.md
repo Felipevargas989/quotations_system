@@ -62,20 +62,25 @@ armado de los formularios, la propuesta técnica y la validación.
 
 Hechos fijos: se usan sin preguntar.
 
-- Salón Cúpula: 300 m². Declarado antes para 200 personas.
-- Salón Auditorio: 180 m².
-- Restaurante: 250 m², con una terraza de unos 90 m².
-- Baños de hombres: 5 baños más urinales. Baños de mujeres: 5 baños.
-- Hay duchas.
+| Espacio | Superficie | Con mesas (1,5 m² por persona) | Tipo auditorio (1 m² por persona) |
+|---|---|---|---|
+| Salón Cúpula | 300 m² | 200 personas | 300 personas |
+| Salón Auditorio | 180 m² | 120 personas | 180 personas |
+| Restaurante | 250 m² | 166 personas | — |
+| Terraza del restaurante | 90 m² | 60 personas | — |
+
+- La regla de aforo es la que aplicó la comisión en la 4364-13-LE26: con
+  mesas (restaurante o banquete), 1,5 m² por persona; tipo auditorio (solo
+  sillas), 1 m² por persona.
+- Nunca declares más personas que el aforo del espacio según el formato
+  del evento. Si las bases piden más, propone combinar espacios (por
+  ejemplo, el restaurante con su terraza) y dilo en pendientes; si ni así
+  alcanza, avísalo.
+- Baños de hombres: 5 baños, 2 urinales y 5 duchas.
+- Baños de mujeres: 5 baños y 5 duchas.
 - Áreas verdes: 2,4 hectáreas.
 - Estacionamiento para 100 vehículos.
 - Piscina de 35 × 12 m.
-- Cuando las bases piden aforo o una cantidad de personas por salón,
-  compara los m² con las personas y avisa en pendientes si queda justo. En
-  la 4364-13-LE26 la comisión objetó 300 m² para 234 personas.
-- Todavía sin confirmar: el aforo de cada salón, el número de urinales y el
-  de duchas. No los inventes: si las bases los piden, van como
-  [COMPLETAR: propongo …, porque …].
 
 ## Los documentos de la empresa
 

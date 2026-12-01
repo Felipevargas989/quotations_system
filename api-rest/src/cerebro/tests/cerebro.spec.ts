@@ -86,7 +86,9 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
     expect(t).toContain('son de la competencia');
     // El recinto, medido (01-12).
     expect(t).toContain('Salón Cúpula: 300 m²');
-    expect(t).toContain('compara los m² con las personas');
+    expect(t).toContain('| Salón Cúpula | 300 m² | 200 personas | 300 personas |');
+    expect(t).toContain('Nunca declares más personas que el aforo');
+    expect(t).toContain('5 baños, 2 urinales y 5 duchas');
   });
 
   it('las directrices de postular no van a cotizar, a los correos ni a otra empresa', () => {
