@@ -3,7 +3,8 @@ import type { Carpeta, PiezaDelSet } from './el-set';
 import type { DocumentoDeLaSeccion4 } from './la-seccion-4';
 import { sonFotos } from './los-papeles';
 
-// LAS FOTOS DEL RECINTO VAN SOLAS AL ZIP (doc 17, decisión 143, 01-12).
+// LAS FOTOS DEL RECINTO VAN SOLAS AL ZIP (doc 17, decisión 143, 01-12;
+// en un solo PDF desde la decisión 152).
 // Felipe: "¿no tengo fotografías del lugar en la información de mi
 // empresa?" y "las subo como documentos y me las carga en el zip?". Se
 // suben una vez en «Mi empresa» (tipo «Fotos del recinto») y van al ZIP
@@ -36,16 +37,28 @@ export function lasFotosDelRecinto(d: {
     return [];
   }
   const carpeta = PARTES[pedido?.parte ?? ''] ?? 'tecnica';
-  return d.carpeta
+  const fotos = d.carpeta
     .filter((x) => x.tipo === FOTOS_DEL_RECINTO)
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
-    .map((x) => ({
-      nombre: x.nombre,
-      ruta: x.ruta,
-      bytes: x.bytes,
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  if (fotos.length === 0) return [];
+  // Decisión 152 (01-12). Felipe: "lo mismo que cuando pidan fotos,
+  // adjuntarlas en el mismo pdf": un solo «Fotos del recinto.pdf», una
+  // foto por página, como los respaldos del anexo de experiencia. Lo que
+  // no se puede pegar (un HEIC, un WEBP) va suelto en «Fotos del recinto».
+  return [
+    {
+      nombre: 'Fotos del recinto.pdf',
+      ruta: '',
+      bytes: fotos.reduce((t, x) => t + x.bytes, 0),
       carpetas: [carpeta],
-      subcarpeta: 'Fotos del recinto',
       que_es: 'documento' as const,
       aviso: null,
-    }));
+      adjuntos: fotos.map((x) => ({
+        nombre: x.nombre,
+        ruta: x.ruta,
+        bytes: x.bytes,
+      })),
+      aparteEn: 'Fotos del recinto',
+    },
+  ];
 }

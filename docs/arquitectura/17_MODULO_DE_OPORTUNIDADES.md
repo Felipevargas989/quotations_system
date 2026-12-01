@@ -1069,6 +1069,12 @@ Las tres rondas de la prueba de la lectura corta (12-11; la vara: 0 «no es para
     - Una descartada que se reabre en segundo llamado no vuelve sola a «en estudio»: el cierre nuevo queda en su ficha y en el historial.
     - Lo fijan `compras-agiles-al-dia.spec.ts`, `cotizantes.spec.ts` y `resultados-compra-agil.spec.ts`.
 
+152. **Las fotos del recinto van en un solo PDF** (01-12, Felipe: *"lo mismo que cuando pidan fotos, adjuntarlas en el mismo pdf que descargo"* y *"sí, en un PDF"*). Antes iban sueltas en la carpeta «Fotos del recinto» del ZIP, una imagen por archivo (12 en la 3904-1131-COT26).
+    - `lasFotosDelRecinto` arma una sola pieza, «Fotos del recinto.pdf», sin archivo propio (`ruta` vacía) y con las fotos como `adjuntos`, en orden por nombre. Al armar el ZIP parte de un PDF en blanco (`pdfEnBlanco`) y `unirPdf` pega una foto por página tamaño carta, igual que los respaldos del anexo de experiencia (19-10).
+    - Lo que no se puede pegar (HEIC, WEBP) va suelto en «Fotos del recinto» (`aparteEn`). Si no se pegó ninguna, el PDF no va.
+    - «Validar todo» lee las fotos por su nombre, como antes: el PDF sin archivo propio no se lista.
+    - Lo fija `las-fotos-del-recinto.spec.ts`.
+
 **El cerebro común de la IA de Eventia, también al postular** (sin número de este documento: es la mejora 6 del doc 20 §17, la etapa 3 de «una sola IA»; 04-11, en producción esa noche, Felipe: *"conéctalo tú y a producción"*). El análisis de bases, «¿Puedo cumplir?», «Pregúntale a la IA», «Validar todo», los anexos y la propuesta técnica leen, después de sus instrucciones, lo que sabe de la empresa toda la IA de Eventia: las reglas de la casa (`LA_CASA.md`), su complejo (`EL_COMPLEJO.md`) y las lecciones aprobadas para «todas» (`cerebroPara(empresa, 'postular')`, sin las guías de armar ni de escribir).
     - Va con la frase «al postular, lo que piden las bases manda sobre esto»: lo de la casa sirve para saber qué ofrece y cómo trabaja la empresa, nunca para pasar por encima de las bases (la regla de la decisión 60).
     - En el análisis y las preguntas va dentro de `instruccionesComunes`, antes de la marca de caché: siguen mandando el mismo comienzo (decisión 115). Una lección aprobada cambia ese comienzo: la caché de las bases se escribe de nuevo una vez.
