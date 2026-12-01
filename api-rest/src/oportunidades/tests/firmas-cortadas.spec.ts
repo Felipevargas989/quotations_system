@@ -1,3 +1,4 @@
+import { FirmasCortadasService } from '../generacion/firmas-cortadas.service';
 import { armar } from './generacion-de-prueba';
 
 // LA FIRMA QUE CORTÓ UN REINICIO SE VUELVE A LANZAR SOLA (01-12,
@@ -11,6 +12,15 @@ const cortada = {
   parametros: { adjuntos: [996] },
   pedido_por: 'perfil-1',
 };
+
+const logger = {
+  setContext: jest.fn(),
+  info: jest.fn(),
+  warn: jest.fn(),
+} as never;
+
+const elReintento = (repo: unknown, servicio: unknown) =>
+  new FirmasCortadasService(repo as never, servicio as never, logger);
 
 const conElReintento = (repo: Record<string, unknown>, tomada = true) =>
   Object.assign(repo, {
@@ -26,7 +36,7 @@ describe('las firmas cortadas por un reinicio', () => {
     const firmar = jest
       .spyOn(servicio, 'firmar')
       .mockResolvedValue({ id: 166 } as never);
-    expect(await servicio.reintentarFirmasCortadas()).toBe(1);
+    expect(await elReintento(repo, servicio).reintentar()).toBe(1);
     expect(firmar).toHaveBeenCalledWith(1, 'cuenta-1', 23221, [996]);
   });
 
@@ -34,7 +44,7 @@ describe('las firmas cortadas por un reinicio', () => {
     const { repo, servicio } = armar();
     conElReintento(repo, false);
     const firmar = jest.spyOn(servicio, 'firmar');
-    expect(await servicio.reintentarFirmasCortadas()).toBe(0);
+    expect(await elReintento(repo, servicio).reintentar()).toBe(0);
     expect(firmar).not.toHaveBeenCalled();
   });
 
@@ -42,7 +52,9 @@ describe('las firmas cortadas por un reinicio', () => {
     const { repo, servicio } = armar();
     conElReintento(repo);
     jest.spyOn(servicio, 'firmar').mockResolvedValue({ id: 166 } as never);
-    await servicio.reintentarFirmasCortadas(new Date('2026-12-01T18:00:00Z'));
+    await elReintento(repo, servicio).reintentar(
+      new Date('2026-12-01T18:00:00Z'),
+    );
     const [desde] = (repo as unknown as { firmasCortadas: jest.Mock })
       .firmasCortadas.mock.calls[0] as [string, string];
     expect(desde).toBe('2026-12-01T17:30:00.000Z');
