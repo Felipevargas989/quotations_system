@@ -163,11 +163,26 @@ describe('OportunidadesService — la bandeja', () => {
     expect(repo.listar).toHaveBeenCalledWith(1, {
       vigentes: true,
       semaforo: undefined,
+      sinRojas: false,
       estado: undefined,
       tipo: undefined,
       limite: 3000,
     });
     expect(lista.map((f) => f.id)).toEqual([3, 2, 1]);
+  });
+
+  it('la bandeja puede pedir todo menos las rojas, y las rojas aparte', async () => {
+    const { repo, servicio } = armar();
+    await servicio.listar(1, { sin_rojas: true });
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ vigentes: true, sinRojas: true }),
+    );
+    await servicio.listar(1, { semaforo: 'rojo' });
+    expect(repo.listar).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ semaforo: 'rojo', sinRojas: false }),
+    );
   });
 
   it('el historial se pide con vigentes: false', async () => {

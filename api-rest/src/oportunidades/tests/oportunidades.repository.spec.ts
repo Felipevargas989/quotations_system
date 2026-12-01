@@ -240,6 +240,18 @@ describe('OportunidadesRepository — lo de cada empresa filtra por company_id',
     expect(paso(c, 'range')).toEqual(['range', 0, 999]);
   });
 
+  it('sin rojas: todo menos las rojas, y lo sin leer también entra (medición de salud, 01-12-2026)', async () => {
+    const { repo, consultas } = armar();
+    await repo.listar(1, { vigentes: true, sinRojas: true, limite: 3000 });
+    const filtros = consultas[0].pasos.filter((p) => p[0] === 'or');
+    expect(filtros).toContainEqual([
+      'or',
+      'semaforo.neq.rojo,semaforo.is.null',
+    ]);
+    // El de lo vigente sigue ahí, sobre el proceso.
+    expect(filtros).toHaveLength(2);
+  });
+
   it('el historial (vigentes: false) no filtra por cierre', async () => {
     const { repo, consultas } = armar();
     await repo.listar(1, { vigentes: false, limite: 500 });

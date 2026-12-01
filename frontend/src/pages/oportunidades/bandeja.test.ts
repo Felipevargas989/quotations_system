@@ -6,6 +6,7 @@ import {
   contarPorVista,
   conVistaValida,
   HORAS_DEL_RADAR,
+  juntarPorCierre,
   MINUTO_DEL_RADAR,
   proximaPasada,
   queDiceLaBandejaVacia,
@@ -300,5 +301,24 @@ describe("«No es para ti» (decisión 129)", () => {
     expect(ids("no_es_para_ti")).toEqual([20]);
     expect(ids("descartada")).toEqual([23]);
     expect(ids("historial")).toEqual([20, 21, 22, 23]);
+  });
+});
+
+// LA BANDEJA EN DOS VIAJES (medición de salud, 01-12-2026).
+describe("juntarPorCierre", () => {
+  it("junta lo que llegó primero con las rojas, de la que cierra antes a la que cierra después, y sin cierre al final", () => {
+    const primeras = [op(1, { cierre: cierraEn(5) }), op(2, { cierre: null })];
+    const rojas = [
+      op(3, { semaforo: "rojo", cierre: cierraEn(1) }),
+      op(4, { semaforo: "rojo", cierre: cierraEn(9) }),
+    ];
+    expect(juntarPorCierre(primeras, rojas).map((o) => o.id)).toEqual([
+      3, 1, 4, 2,
+    ]);
+  });
+
+  it("mientras las rojas no llegan, se ve lo primero tal cual", () => {
+    const primeras = [op(1, { cierre: cierraEn(2) })];
+    expect(juntarPorCierre(primeras, [])).toEqual(primeras);
   });
 });
