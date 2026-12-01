@@ -115,7 +115,12 @@ export default function ServicesPage() {
   // Costo de insumos por persona de cada servicio variable (desde recetas),
   // para mostrar costo y margen junto al precio en la lista. Vía React
   // Query (Etapa 3): silencioso — la lista funciona igual sin costos.
-  const { company } = useAuth();
+  const { company, permisos } = useAuth();
+  // «Catálogo: productos y precios» (doc 22 §10, 01-12-2026): sin él se ve
+  // la carta y se trabajan las recetas y los costos, pero no se crea,
+  // renombra, ordena, apaga ni borra, ni se cambia un precio. El motor lo
+  // niega igual; acá solo se deja de ofrecer.
+  const soloLectura = !permisos.includes("catalogo_productos");
   // Recetas y costos son del plan Opera y Crece (14-09-2026, paso 3.2). Sin
   // ese derecho las dos consultas de abajo no se disparan: el motor las
   // niega con 403 y la lista funciona igual sin costos. Pedirlas de todas
@@ -444,7 +449,9 @@ export default function ServicesPage() {
         {/* Botonera sobria (30-07): blanco y borde fino — el azul fuerte
             se reserva para Guardar. Nueva categoría vive arriba, a la
             vista, no escondida en el formulario de servicio. */}
-        <div className="flex items-center gap-2">
+        <div
+          className={`flex items-center gap-2 ${soloLectura ? "hidden" : ""}`}
+        >
           <div className="relative">
             {newTopCategory !== null ? (
               <span className="flex items-center gap-1">
@@ -626,6 +633,7 @@ export default function ServicesPage() {
         usedCodes={usedCodes}
         categoryLinks={categoryLinks}
         searchActive={searchingSvc || recipeFilterActive}
+        soloLectura={soloLectura}
         onEdit={(s) => handleEditService(s, ServiceType.VARIABLE)}
         onEditRecipe={(s) => handleEditRecipe(s, ServiceType.VARIABLE)}
         recipeCosts={recipeCosts}
@@ -653,6 +661,7 @@ export default function ServicesPage() {
             fixedServices={shownFixedServices}
             usedCodes={usedCodes}
             fixedCosts={fixedCosts}
+            soloLectura={soloLectura}
             onEdit={(s) => handleEditService(s, ServiceType.FIXED)}
             onEditRecipe={(s) => handleEditRecipe(s, ServiceType.FIXED)}
             onDelete={(id) => handleDeleteService(id, ServiceType.FIXED)}
@@ -669,6 +678,7 @@ export default function ServicesPage() {
         service={editingService as FixedService | undefined}
         isEditing={!!editingService}
         initialTab={initialFormTab}
+        soloCosteo={soloLectura}
       />
 
       <VariableServiceForm
@@ -680,6 +690,7 @@ export default function ServicesPage() {
         initialTab={initialFormTab}
         allCategories={orderedCategories}
         allCategoryLinks={categoryLinks}
+        soloCosteo={soloLectura}
       />
     </div>
   );

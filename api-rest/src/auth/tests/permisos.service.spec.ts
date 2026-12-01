@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   cachePermisos,
+  olvidarDueno,
   olvidarPermisos,
   olvidarTiposDeCliente,
 } from 'src/cache/memoria';
@@ -34,7 +35,12 @@ const TIPOS = [
 
 const armar = (
   filas: FilaDePermiso[] = [],
-  opciones: { ultimo?: unknown; errorAlLeer?: unknown } = {},
+  opciones: {
+    ultimo?: unknown;
+    errorAlLeer?: unknown;
+    /** El súper administrador de la empresa (doc 22 §10). */
+    dueno?: string | null;
+  } = {},
 ) => {
   const rpc = jest.fn().mockResolvedValue({ error: null });
   // Una copia en cada lectura, como la base: la memoria no puede ver los
@@ -52,27 +58,53 @@ const armar = (
   const from = jest.fn((tabla: string) =>
     tabla === 'permisos_por_cargo'
       ? { select: () => ({ eq: leer }) }
-      : tabla === 'client_types'
+      : tabla === 'companies'
         ? {
             select: () => ({
-              eq: () => ({ order: () => ({ order: leerTipos }) }),
+              eq: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({
+                    data: { dueno_user_id: opciones.dueno ?? null },
+                    error: null,
+                  }),
+              }),
             }),
           }
-        : {
-            select: () => ({
-              eq: () => ({
-                order: () => ({
-                  limit: () => ({
+        : tabla === 'user_profiles'
+          ? {
+              select: () => ({
+                eq: () => ({
+                  eq: () => ({
                     maybeSingle: () =>
                       Promise.resolve({
-                        data: opciones.ultimo ?? null,
+                        data: { full_name: 'Felipe Vargas' },
                         error: null,
                       }),
                   }),
                 }),
               }),
-            }),
-          },
+            }
+          : tabla === 'client_types'
+            ? {
+                select: () => ({
+                  eq: () => ({ order: () => ({ order: leerTipos }) }),
+                }),
+              }
+            : {
+                select: () => ({
+                  eq: () => ({
+                    order: () => ({
+                      limit: () => ({
+                        maybeSingle: () =>
+                          Promise.resolve({
+                            data: opciones.ultimo ?? null,
+                            error: null,
+                          }),
+                      }),
+                    }),
+                  }),
+                }),
+              },
   );
   const service = new PermisosService(
     { client: { from, rpc } } as never,
@@ -92,6 +124,59 @@ describe('PermisosService', () => {
   beforeEach(() => {
     olvidarPermisos(EMPRESA);
     olvidarTiposDeCliente(EMPRESA);
+    olvidarDueno(EMPRESA);
+  });
+
+  // EL SÚPER ADMINISTRADOR (doc 22 §10, 01-12-2026).
+  describe('lo reservado al súper administrador', () => {
+    const A = UserRole.ADMINISTRADOR;
+
+    it('sin súper administrador, productos y precios es del cargo, como siempre', async () => {
+      const { service } = armar();
+      const permisos = await service.delUsuario(EMPRESA, A, 'auth-camila');
+      expect(permisos).toContain('catalogo_productos');
+      expect(permisos).toContain('catalogo');
+    });
+
+    it('con súper administrador, solo él tiene productos y precios', async () => {
+      const { service } = armar([], { dueno: 'auth-felipe' });
+      const deFelipe = await service.delUsuario(EMPRESA, A, 'auth-felipe');
+      const deCamila = await service.delUsuario(EMPRESA, A, 'auth-camila');
+      expect(deFelipe).toContain('catalogo_productos');
+      expect(deCamila).not.toContain('catalogo_productos');
+      // Las recetas y los costos siguen siendo de la administradora.
+      expect(deCamila).toContain('catalogo');
+      // Y nada más cambia.
+      expect(deCamila).toEqual(
+        deFelipe.filter((p) => p !== 'catalogo_productos'),
+      );
+    });
+
+    it('la pantalla lo muestra con candado y con su nombre', async () => {
+      const { service } = armar([], { dueno: 'auth-felipe' });
+      const pantalla = await service.pantalla(EMPRESA, TODOS_LOS_DERECHOS);
+      expect(pantalla.superAdministrador).toBe('Felipe Vargas');
+      expect(
+        pantalla.permisos.find((p) => p.clave === 'catalogo_productos')
+          ?.candado,
+      ).toBe('dueno');
+      expect(
+        pantalla.permisos.find((p) => p.clave === 'catalogo')?.candado,
+      ).toBeNull();
+    });
+
+    it('con súper administrador no se reparte por cargo', async () => {
+      const { service, rpc } = armar([], { dueno: 'auth-felipe' });
+      await expect(
+        service.cambiar(
+          quien,
+          UserRole.OPERACIONES,
+          'catalogo_productos',
+          true,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(rpc).not.toHaveBeenCalled();
+    });
   });
 
   it('la lista del cargo se lee una vez y queda en la memoria', async () => {

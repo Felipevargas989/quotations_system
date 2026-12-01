@@ -16,6 +16,9 @@ interface AuthContextType {
    *  null si todos; undefined si el motor todavía no lo manda (entonces,
    *  lo de fábrica: `tiposQueTrabaja` en utils/recepcion). */
   tiposDeCliente: string[] | null | undefined;
+  /** El súper administrador de la empresa (su id de sesión), o null si no
+   *  tiene (doc 22 §10). */
+  duenoUserId: string | null;
   userName: string | null;
   company: Omit<Company, "created_at"> | null;
   loading: boolean;
@@ -49,6 +52,7 @@ interface ProfileData {
   companies?: Omit<Company, "created_at"> | null;
   permisos?: string[] | null;
   tipos_de_cliente?: string[] | null;
+  dueno_user_id?: string | null;
 }
 
 const readCachedProfile = (userId: string): ProfileData | undefined => {
@@ -91,6 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         permisos: (data as { permisos?: string[] }).permisos ?? null,
         tipos_de_cliente: (data as { tipos_de_cliente?: string[] | null })
           .tipos_de_cliente,
+        dueno_user_id:
+          (data as { dueno_user_id?: string | null }).dueno_user_id ?? null,
       };
       writeCachedProfile(user!.id, profile);
       return profile;
@@ -106,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRole: UserRole | null = profileQuery.data?.role ?? null;
   const permisos = permisosDe(userRole, profileQuery.data?.permisos);
   const tiposDeCliente = profileQuery.data?.tipos_de_cliente;
+  const duenoUserId = profileQuery.data?.dueno_user_id ?? null;
   const userName = profileQuery.data?.full_name ?? null;
   const company = profileQuery.data?.companies ?? null;
   const roleLoading = !!user && !profileQuery.data && profileQuery.isPending;
@@ -279,6 +286,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     userRole,
     permisos,
     tiposDeCliente,
+    duenoUserId,
     userName,
     company,
     roleLoading,

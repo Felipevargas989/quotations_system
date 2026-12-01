@@ -48,6 +48,9 @@ interface Props {
   // desde el catálogo de recursos. El % de margen solo se muestra
   // cuando es honesto (precio y costo puros por evento).
   readonly fixedCosts?: Record<number, { fijo: number; pp: number }>;
+  /** Sin «Catálogo: productos y precios» (doc 22 §10): se ve la lista y
+   *  se entra a los costos, pero no se ordena, apaga ni borra. */
+  readonly soloLectura?: boolean;
 }
 
 const clp = (n?: number) =>
@@ -62,6 +65,7 @@ export default function FixedServicesBySection({
   onServicesChanged,
   usedCodes,
   fixedCosts,
+  soloLectura = false,
 }: Props) {
   const queryClient = useQueryClient();
   const sectionsQuery = useQuery({
@@ -205,7 +209,7 @@ export default function FixedServicesBySection({
     return (
       <div
         key={s.id}
-        draggable
+        draggable={!soloLectura}
         onDragStart={() => {
           dragService.current = s.id;
           dragFrom.current = sectionId;
@@ -220,10 +224,12 @@ export default function FixedServicesBySection({
         }`}
       >
         <div className="flex items-center space-x-3 min-w-0">
-          <GripVertical
-            size={16}
-            className="text-gray-400 cursor-grab flex-shrink-0"
-          />
+          {!soloLectura && (
+            <GripVertical
+              size={16}
+              className="text-gray-400 cursor-grab flex-shrink-0"
+            />
+          )}
           <span className="text-sm text-gray-900 truncate" title={s.name}>
             {s.name}
           </span>
@@ -273,7 +279,7 @@ export default function FixedServicesBySection({
           })()}
         </div>
         <div className="flex items-center space-x-2 flex-shrink-0">
-          {sections.length > 0 && (
+          {!soloLectura && sections.length > 0 && (
             <SectionChipSelect
               value={(() => {
                 for (const [k, ids] of Object.entries(localOrder)) {
@@ -287,14 +293,16 @@ export default function FixedServicesBySection({
               ariaLabel={`Sección de ${s.name}`}
             />
           )}
-          <button
-            type="button"
-            title={inactive ? "Activar" : "Desactivar"}
-            onClick={() => onToggleActive(s)}
-            className="text-gray-400 hover:text-gray-700"
-          >
-            {inactive ? <EyeOff size={16} /> : <Eye size={16} />}
-          </button>
+          {!soloLectura && (
+            <button
+              type="button"
+              title={inactive ? "Activar" : "Desactivar"}
+              onClick={() => onToggleActive(s)}
+              className="text-gray-400 hover:text-gray-700"
+            >
+              {inactive ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          )}
           <button
             type="button"
             title="Costos"
@@ -305,13 +313,13 @@ export default function FixedServicesBySection({
           </button>
           <button
             type="button"
-            title="Editar"
+            title={soloLectura ? "Ver" : "Editar"}
             onClick={() => onEdit(s)}
             className="text-blue-600 hover:text-blue-800"
           >
             <Edit size={16} />
           </button>
-          {servicioEnUso(usedCodes, s) ? (
+          {soloLectura ? null : servicioEnUso(usedCodes, s) ? (
             <span className="text-gray-300 cursor-not-allowed">
               <Trash2 size={16} />
             </span>
@@ -379,17 +387,19 @@ export default function FixedServicesBySection({
           <span className="text-sm text-gray-500 whitespace-nowrap">
             {totalServicios} servicio{totalServicios === 1 ? "" : "s"}
           </span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen((v) => !v);
-            }}
-            className="p-1 rounded hover:bg-gray-100 text-gray-500"
-            aria-label="Menú de servicios fijos"
-          >
-            <MoreVertical size={18} />
-          </button>
+          {!soloLectura && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen((v) => !v);
+              }}
+              className="p-1 rounded hover:bg-gray-100 text-gray-500"
+              aria-label="Menú de servicios fijos"
+            >
+              <MoreVertical size={18} />
+            </button>
+          )}
           {menuOpen && (
             <>
               <div
