@@ -13,7 +13,7 @@ import { aprobadasDe, seccionDeLecciones } from './lecciones';
 //    que antes repetía cada IA);
 //  - empresas/<carpeta>/EL_COMPLEJO.md: lo propio de una empresa;
 //  - empresas/<carpeta>/COMO_SE_ARMA.md y COMO_SE_ESCRIBE.md: las dos guías
-//    de trabajo, con sus lecciones.
+//    de trabajo, con sus lecciones; COMO_SE_POSTULA.md, la de Oportunidades.
 //
 // Cada IA lee lo que le toca: BelIA, todo; «✨ Crear con IA», lo común y
 // cómo se arma; «✉ Generar seguimiento», lo común y cómo se escribe. Las
@@ -75,6 +75,12 @@ export function cerebroPara(
     }
     if (tarea === 'escribir' || tarea === 'conversar') {
       partes.push(leer(`empresas/${carpeta}/COMO_SE_ESCRIBE.md`));
+    }
+    // Las directrices de Felipe para postular (01-12-2026): los datos de la
+    // empresa siempre, criterio para lo menor y [COMPLETAR] solo para lo que
+    // de verdad decide él.
+    if (tarea === 'postular') {
+      partes.push(leer(`empresas/${carpeta}/COMO_SE_POSTULA.md`));
     }
   }
   const guia = companyId ? seccionDeLaGuia(guiaDe(companyId), tarea) : null;

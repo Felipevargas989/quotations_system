@@ -63,4 +63,22 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
       '# Cómo se escribe un correo de seguimiento en Valle del Sol',
     );
   });
+
+  it('lee las directrices de Felipe para postular (01-12): datos siempre, criterio y [COMPLETAR] solo para decidir', () => {
+    const t = cerebroPara(VALLE_DEL_SOL, 'postular');
+    expect(t).toContain('# Cómo se postula (Valle del Sol)');
+    expect(t).toContain('contacto@valledelsolquillon.cl');
+    expect(t).toContain('30 días hábiles');
+    expect(t).toContain('[COMPLETAR: propongo X, porque …]');
+    expect(t).toContain('nunca son una');
+  });
+
+  it('las directrices de postular no van a cotizar, a los correos ni a otra empresa', () => {
+    for (const tarea of ['armar', 'escribir', 'conversar'] as const) {
+      expect(cerebroPara(VALLE_DEL_SOL, tarea)).not.toContain(
+        '# Cómo se postula',
+      );
+    }
+    expect(cerebroPara(51, 'postular')).not.toContain('# Cómo se postula');
+  });
 });
