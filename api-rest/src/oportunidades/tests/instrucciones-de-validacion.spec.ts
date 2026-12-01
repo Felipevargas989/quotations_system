@@ -253,12 +253,14 @@ describe('lo que lee la IA para validar', () => {
     // Felipe: "mientras el representante legal y el coordinador del evento
     // estén, el papel es válido".
     expect(t).toContain(
-      'vale si la firman el representante legal (Hernán Felipe Vargas Droguett) y el coordinador del servicio (Camila Carvajal)',
+      'vale si la firma gente de la empresa: el representante legal (Hernán Felipe Vargas Droguett), el coordinador del servicio (Camila Carvajal) o cualquier trabajador',
     );
-    // Decisión 105: la firma que falta cuesta puntaje, no deja fuera.
+    // Decisión 148: ninguna persona en particular; sin firmas, menor.
     expect(t).toContain(
-      'No pidas fecha ni las firmas del resto del personal. Si falta la firma de uno de los dos, es "menor"',
+      'No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal',
     );
+    expect(t).toContain('Solo si no trae ninguna firma es "menor"');
+    expect(t).not.toContain('Si falta la firma de uno de los dos');
   });
 
   it('decisión 105: rojo solo lo que puede dejar fuera la oferta; lo que cuesta puntaje, amarillo', () => {

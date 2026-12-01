@@ -30,6 +30,7 @@ import { UpdateServiceCategoryDto } from './dto/update-service-category.dto';
 import { UpdateVariableServiceDto } from './dto/update-variable-service.dto';
 import { FixedService, VariableService } from './entities/service.entity';
 import { ServicesService } from './services.service';
+import { exigirProductosOSoloSinCosto } from './solo-sin-costo';
 
 @Controller('services')
 export class ServicesController {
@@ -41,7 +42,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Post('bulk')
   createServicesBulk(
     @Body() createServicesBulkDto: CreateServicesBulkDto,
@@ -74,7 +75,7 @@ export class ServicesController {
   // Códigos de servicio EN USO en cotizaciones (migración 54): la
   // pantalla apaga el basurero para ellos.
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos', 'catalogo')
   @Get('used-codes')
   usedServiceCodes(@CurrentUser() user: User) {
     return this.servicesService.usedServiceCodes(user.company_id);
@@ -90,7 +91,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Post('fixed-sections/new')
   createFixedSection(
     @Body() dto: CreateFixedSectionDto,
@@ -103,7 +104,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('fixed-sections/reorder')
   reorderFixedSections(
     @Body() dto: ReorderFixedSectionsDto,
@@ -116,7 +117,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('fixed-sections/:id')
   updateFixedSection(
     @Param('id') id: string,
@@ -131,14 +132,14 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Delete('fixed-sections/:id')
   deleteFixedSection(@Param('id') id: string, @CurrentUser() user: User) {
     return this.servicesService.deleteFixedSectionById(user.company_id, +id);
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('fixed/reorder')
   reorderFixedServices(
     @Body() dto: ReorderFixedServicesDto,
@@ -152,7 +153,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('categories')
   updateServiceCategory(
     @Body() updateServiceCategoryDto: UpdateServiceCategoryDto,
@@ -170,7 +171,7 @@ export class ServicesController {
   // ---- Multi-category endpoints (declared before variable/:id) ----
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('reorder-services')
   reorderServicesInCategory(
     @Body() dto: ReorderServicesInCategoryDto,
@@ -184,7 +185,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('reorder-categories')
   reorderCategories(
     @Body() dto: ReorderCategoriesDto,
@@ -197,7 +198,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Post('categories/new')
   createCategory(@Body() dto: CreateCategoryDto, @CurrentUser() user: User) {
     return this.servicesService.createCategoryForCompany(
@@ -207,7 +208,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('categories/:id')
   updateCategoryById(
     @Param('id') id: string,
@@ -222,14 +223,14 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Delete('categories/:id')
   deleteCategoryById(@Param('id') id: string, @CurrentUser() user: User) {
     return this.servicesService.deleteCategoryForCompany(user.company_id, +id);
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Patch('variable/:id/categories')
   setServiceCategories(
     @Param('id') id: VariableService['id'],
@@ -243,8 +244,10 @@ export class ServicesController {
     );
   }
 
+  // Con solo «recetas y costos» se puede marcar «sin costo» y nada más
+  // (doc 22 §10): el nombre y el precio son de «productos y precios».
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos', 'catalogo')
   @Patch('variable/:id')
   updateVariableService(
     @Param('id') id: VariableService['id'],
@@ -254,6 +257,7 @@ export class ServicesController {
     this.logger.info(
       `updateVariableService with id ${id} and updateVariableServiceDto ${JSON.stringify(updateVariableServiceDto)}`,
     );
+    exigirProductosOSoloSinCosto(user, updateVariableServiceDto);
     return this.servicesService.updateVariableService(
       id,
       updateVariableServiceDto,
@@ -261,8 +265,10 @@ export class ServicesController {
     );
   }
 
+  // Con solo «recetas y costos» se puede marcar «sin costo» y nada más
+  // (doc 22 §10): el nombre y el precio son de «productos y precios».
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos', 'catalogo')
   @Patch('fixed/:id')
   updateFixedService(
     @Param('id') id: FixedService['id'],
@@ -272,6 +278,7 @@ export class ServicesController {
     this.logger.info(
       `updateFixedService with id ${id} and updateFixedServiceDto ${JSON.stringify(updateFixedServiceDto)}`,
     );
+    exigirProductosOSoloSinCosto(user, updateFixedServiceDto);
     return this.servicesService.updateFixedService(
       id,
       updateFixedServiceDto,
@@ -280,7 +287,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Post('variable')
   createVariableService(
     @Body()
@@ -297,7 +304,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Post('fixed')
   createFixedService(
     @Body()
@@ -318,7 +325,7 @@ export class ServicesController {
   // empresa— podía borrar un servicio ajeno por su número. Mismo tipo
   // de hoyo que el GET /quotations/:id que sigue congelado.
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Delete('variable/:id')
   removeVariableService(
     @Param('id') id: VariableService['id'],
@@ -329,7 +336,7 @@ export class ServicesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @Permiso('catalogo')
+  @Permiso('catalogo_productos')
   @Delete('fixed/:id')
   removeFixedService(
     @Param('id') id: FixedService['id'],

@@ -9,6 +9,7 @@ import {
   type DatosDeLaCotizacionDetallada,
   type DiaDeLaCotizacion,
   diasDeLaCotizacion,
+  EN_LA_FECHA_DE_LA_OC,
   esLaCotizacionDetallada,
   laCotizacionQueFalta,
   loQueIncluye,
@@ -643,5 +644,29 @@ describe('el reparto del precio', () => {
     expect(
       repartoGuardado([{ titulo: 'Día 1', subtotal: 1, lineas: [{}] }]),
     ).toBeNull();
+  });
+});
+
+describe('«Incluye» sin día conocido (01-12, 3904-1131-COT26)', () => {
+  it('dice «Incluye, en la fecha que indique la orden de compra: …»', () => {
+    const t = loQueIncluye([
+      {
+        titulo: EN_LA_FECHA_DE_LA_OC.replace(/^./, (c) => c.toUpperCase()),
+        subtotal: 1,
+        lineas: [
+          {
+            servicio: 'Almuerzo',
+            detalle: 'Ensaladas grandes',
+            cantidad: '35 personas',
+            unidades: 35,
+            unitario: 1,
+            total: 35,
+          },
+        ],
+      },
+    ]);
+    expect(t).toBe(
+      'Incluye, en la fecha que indique la orden de compra: Almuerzo para 35 personas (Ensaladas grandes).',
+    );
   });
 });
