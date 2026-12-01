@@ -979,6 +979,11 @@ Las tres rondas de la prueba de la lectura corta (12-11; la vara: 0 «no es para
 | v3 | Haiku | 81 | 40 de 57 (13 «dudoso», 1 «sí») | 0 | 1 (el catamarán) | US$ 0,23 |
 | v3 | Sonnet | 24 positivos | — | 0 | 0 (el catamarán, «dudoso») | US$ 1,35 |
 
+137. **El validador marca «grave» solo lo objetivo** (01-12, directriz de Felipe, con el plazo de 30 días hábiles en rojo en la 4364-621-COT26). Cambia la regla de las decisiones 85 y 105 («grave si puede dejar fuera la oferta», que incluía «algo que no cubre lo que piden las bases» y dejaba entrar opiniones).
+    - Grave, solo: un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó, o datos de otra empresa o de otra licitación.
+    - Las decisiones de la empresa (plazo, precio, alcance) nunca son graves: si parecen discutibles van como «menor» con el porqué; solo son graves si las bases fijan un valor exacto o un máximo y el documento lo incumple, con la página.
+    - En `instruccionesDeValidacion` (`analisis/validacion.service.ts`). Lo fija `instrucciones-de-validacion.spec.ts`.
+
 **El cerebro común de la IA de Eventia, también al postular** (sin número de este documento: es la mejora 6 del doc 20 §17, la etapa 3 de «una sola IA»; 04-11, en producción esa noche, Felipe: *"conéctalo tú y a producción"*). El análisis de bases, «¿Puedo cumplir?», «Pregúntale a la IA», «Validar todo», los anexos y la propuesta técnica leen, después de sus instrucciones, lo que sabe de la empresa toda la IA de Eventia: las reglas de la casa (`LA_CASA.md`), su complejo (`EL_COMPLEJO.md`) y las lecciones aprobadas para «todas» (`cerebroPara(empresa, 'postular')`, sin las guías de armar ni de escribir).
     - Va con la frase «al postular, lo que piden las bases manda sobre esto»: lo de la casa sirve para saber qué ofrece y cómo trabaja la empresa, nunca para pasar por encima de las bases (la regla de la decisión 60).
     - En el análisis y las preguntas va dentro de `instruccionesComunes`, antes de la marca de caché: siguen mandando el mismo comienzo (decisión 115). Una lección aprobada cambia ese comienzo: la caché de las bases se escribe de nuevo una vez.

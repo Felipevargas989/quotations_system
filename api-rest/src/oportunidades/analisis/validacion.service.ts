@@ -222,8 +222,12 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // formulario es grave". Decisión 105 (28-10), con la firma de la
     // coordinadora en rojo: "rojo es algo que puedan dejarme fuera de la
     // postulación". Lo que solo cuesta puntaje pasa a amarillo.
-    'En "gravedad", para cada requisito que no cumple: "grave" solo si puede dejar la oferta fuera de bases o anularla (un formulario o un documento obligatorio que falta, un formulario sin firma, un dato obligatorio en blanco, algo que no cubre lo que piden las bases, un documento vencido o que no acredita lo pedido); "menor" si solo le cuesta puntaje, aunque después no se pueda corregir, o si es de forma (redacción, ortografía, sugerencias). A los que cumplen, "menor".',
-    'Lo que no es de un requisito va en "otros_graves" si es grave, con la misma regla (un RUT o una razón social de otra empresa, no otra forma de escribir la misma; montos que no calzan con la oferta, fechas que no son las de las bases, anexos de otra licitación, un documento en una carpeta del ZIP que no es la que piden las bases), y en "otros_problemas" si es menor.',
+    // 01-12 (directriz de Felipe, con el plazo de 30 días hábiles en rojo en
+    // la 4364-621-COT26): grave es solo lo objetivo; lo que decidió la
+    // empresa nunca.
+    'En "gravedad", para cada requisito que no cumple: "grave" SOLO si es objetivo: un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó, o datos de otra empresa o de otra licitación. Todo lo demás es "menor": lo que solo cuesta puntaje, la forma (redacción, ortografía), las sugerencias y tu opinión sobre si algo cubre bien lo que piden las bases. A los que cumplen, "menor".',
+    'LAS DECISIONES DE LA EMPRESA NUNCA SON GRAVES: el plazo de entrega, el precio y el alcance que eligió la empresa son suyos. Si te parecen discutibles (por ejemplo, un plazo de 30 días hábiles con fechas fijas), dilo como "menor" y explica por qué; solo es "grave" si las bases fijan un valor exacto o un máximo y el documento lo incumple, citando la página.',
+    'Lo que no es de un requisito va en "otros_graves" si es grave, con la misma regla objetiva (un RUT o una razón social de otra empresa, no otra forma de escribir la misma; montos que no calzan con la oferta; anexos de otra licitación), y en "otros_problemas" si es menor.',
     // Decisión 87 (27-10): Felipe quedó fuera del Día del Funcionario de
     // Quillón (1532886-5-LE26) porque el Anexo N°5 iba con la columna de
     // precio neto por ítem vacía, y la validación de ese día dijo «cumple».
@@ -248,7 +252,7 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     '- Sin problemas por dentro: deudas en el certificado de la TGR, morosidades o protestos en el DICOM, deudas o multas laborales y previsionales en el F30 o el F30-1, una quiebra o un procedimiento concursal, una sociedad que no aparece vigente.',
     '- Los mismos datos: el RUT, la razón social y el representante calzan entre los documentos y con los datos de la empresa.',
     '- Habilitada para lo que ofrece: si van resoluciones sanitarias, la patente y sus respaldos o el giro del SII, que autoricen cada servicio que se ofrece. Preparar o servir alimentos exige una autorización sanitaria de la SEREMI de Salud para eso (Reglamento Sanitario de los Alimentos); una piscina de uso público, su autorización; el alojamiento, la suya; los guardias, el OS10. Mira a nombre de quién están y si la capacidad autorizada alcanza para lo que se ofrece (personas, usuarios, bañistas, huéspedes).',
-    'Lo que falla es "grave" solo si puede dejar fuera la oferta o anularla; si solo le cuesta puntaje o es de forma, "menor". Va en el requisito que corresponda, o en "otros_graves" u "otros_problemas", diciendo qué documento es y qué hacer. Es un aviso para la empresa, no para el comprador: di qué tiene que hacer, sin sugerir explicarlo en la postulación ni subir documentos que muestren lo que falta.',
+    'Lo que falla es "grave" solo con la regla objetiva de arriba; lo demás, "menor". Va en el requisito que corresponda, o en "otros_graves" u "otros_problemas", diciendo qué documento es y qué hacer. Es un aviso para la empresa, no para el comprador: di qué tiene que hacer, sin sugerir explicarlo en la postulación ni subir documentos que muestren lo que falta.',
     // Decisión 102 (28-10). Felipe, con el registro de difusión del
     // programa de integridad de la 5040-14-LE26 en rojo por no tener fecha
     // ni las firmas de todo el personal: "el personal del servicio no es
