@@ -167,6 +167,14 @@ export function notasDeLaPostulacion(
   const validadaEl = momento(validacion?.creado_en);
   const alDia = (a: AdjuntoDeOportunidad) =>
     !(momento(a.editado_en ?? a.creado_en) > validadaEl);
+  // Decisión 154 (01-12). Felipe, con la 1532886-7: «sigue inchando por
+  // respaldos que ya tenemos». Las notas que dejó la IA al armar o al
+  // firmar son recordatorios de ese momento; si después hubo una
+  // validación que leyó el documento tal como está, manda la validación.
+  const laValidacionEsPosterior = (g: {
+    creado_en: string;
+    terminado_en?: string | null;
+  }) => Boolean(r) && validadaEl > momento(g.terminado_en ?? g.creado_en);
 
   // 1. Lo que la IA dejó por completar al llenarlo. Si después se editó,
   //    ya no se sabe qué quedó: lo dice la próxima validación (y si ya se
@@ -187,6 +195,7 @@ export function notasDeLaPostulacion(
         }
         continue;
       }
+      if (laValidacionEsPosterior(g) && alDia(a)) continue;
       for (const p of pendientes) anotar(a.id, p, "completar");
     }
   }
@@ -199,7 +208,9 @@ export function notasDeLaPostulacion(
     );
     for (const p of firma.resultado.pendientes) {
       for (const a of conElNumero(numeroDelFormulario(p))) {
-        if (deEsaFirma.has(a.id)) anotar(a.id, p, "revisar");
+        if (!deEsaFirma.has(a.id)) continue;
+        if (laValidacionEsPosterior(firma) && alDia(a)) continue;
+        anotar(a.id, p, "revisar");
       }
     }
   }
