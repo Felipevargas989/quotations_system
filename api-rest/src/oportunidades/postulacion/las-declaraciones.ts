@@ -84,7 +84,8 @@ export const datosDeLaEmpresa = (
     comuna: t(o?.comuna),
     telefono: t(o?.telefono),
     correo: t(o?.correo),
-    sitioWeb: t(empresa?.sitio_web) || t(o?.sitio_web),
+    // Si está en los dos lugares, manda la ficha del oferente (01-12).
+    sitioWeb: t(o?.sitio_web) || t(empresa?.sitio_web),
     representante: {
       nombre: t(o?.representante_nombre),
       rut: t(o?.representante_rut),

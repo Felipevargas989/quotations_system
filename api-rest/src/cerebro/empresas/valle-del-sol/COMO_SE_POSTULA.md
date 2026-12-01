@@ -7,10 +7,15 @@ armado de los formularios, la propuesta técnica y la validación.
 
 ## Los datos de la empresa, siempre y sin dudar
 
-- Razón social, RUT, giro, dirección, teléfonos, representante legal,
-  coordinadora, banco y correo de pagos se llenan SIEMPRE con lo que está
-  guardado en Eventia («Mi empresa» y Configuración de empresa). No se piden
-  de nuevo ni se dejan por completar.
+- Los datos fijos viven en DOS lugares: la ficha del oferente
+  (Configuración de Oportunidades) y la Configuración de empresa. Razón
+  social, RUT, giro, dirección, teléfonos, representante legal,
+  coordinadora, facturación, banco y pagos son siempre los mismos: se llenan
+  SIEMPRE con lo guardado, sin dudar. No se piden de nuevo ni se dejan por
+  completar.
+- Si un dato está en uno de los dos lugares, se usa. Si está en los dos,
+  manda la ficha del oferente. Lo que no está en ninguno sale de las reglas
+  de abajo.
 - Nombre de fantasía: Valle del Sol Quillón.
 - Giro: Actividades de hotelería.
 - Sitio web: www.valledelsolquillon.cl.

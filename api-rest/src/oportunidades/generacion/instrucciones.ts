@@ -210,9 +210,11 @@ const DATOS: ReadonlyArray<[CampoDelOferente, string]> = [
 const laEmpresa = (c: ContextoDeGeneracion): string[] => {
   const o = c.oferente;
   const b = c.empresa?.bank_details;
-  // La página web vive en Configuración de empresa (decisión 47); la de
-  // «Mi empresa» quedó de antes y solo sirve si Configuración no tiene.
-  const web = c.empresa?.sitio_web?.trim() || o.sitio_web?.trim();
+  // Los datos fijos viven en dos lugares: la ficha del oferente
+  // (Configuración de Oportunidades) y Configuración de empresa. Si un dato
+  // está en los dos, manda la ficha del oferente (Felipe, 01-12; antes, en
+  // la página web, mandaba Configuración: decisión 47).
+  const web = o.sitio_web?.trim() || c.empresa?.sitio_web?.trim();
   const banco = b
     ? [
         b.banco && `banco ${b.banco}`,

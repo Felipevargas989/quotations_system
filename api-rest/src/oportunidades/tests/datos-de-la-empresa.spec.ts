@@ -57,7 +57,7 @@ describe('Los datos de la empresa en los anexos', () => {
       expect(sistema).not.toContain('Celular de la empresa:');
     }));
 
-  it('la página web sale de Configuración, aunque «Mi empresa» tenga otra', () =>
+  it('si la web está en los dos lugares, manda la ficha del oferente (Felipe, 01-12; antes mandaba Configuración)', () =>
     entorno(async () => {
       const { oferente, servicio, ejecutar } = armar();
       oferente.empresa.mockResolvedValue({
@@ -73,8 +73,8 @@ describe('Los datos de la empresa en los anexos', () => {
       });
       await servicio.generarAnexos(1, CUENTA, 40, { monto_total: 11_900_000 });
       const sistema = planDe(ejecutar).sistema;
-      expect(sistema).toContain('- Página web: www.valledelsolquillon.cl');
-      expect(sistema).not.toContain('www.vieja.cl');
+      expect(sistema).toContain('- Página web: www.vieja.cl');
+      expect(sistema).not.toContain('- Página web: www.valledelsolquillon.cl');
     }));
 
   it('si Configuración no tiene, usa la que quedó en «Mi empresa»; sin ninguna, no inventa una', () =>
