@@ -44,7 +44,19 @@ const hiloEn = (buzon: string) => (b: string) =>
       : [],
   );
 const ENSAYO = 'felipe@valledelsolquillon.cl';
-const usuario = { id: 'u1', company_id: 7, full_name: 'Felipe' } as User;
+// Quien pide es Camila: felipe@ no es su buzón.
+const usuario = {
+  id: 'u1',
+  company_id: 7,
+  full_name: 'Camila',
+  email: 'camila@valledelsolquillon.cl',
+} as User;
+const felipe = {
+  id: 'u2',
+  company_id: 7,
+  full_name: 'Felipe',
+  email: 'felipe@valledelsolquillon.cl',
+} as User;
 const PDF = {
   name: 'F386_Santo Tomás_481.pdf',
   contentType: 'application/pdf',
@@ -255,14 +267,35 @@ describe('el correo a pedido: preparar', () => {
       en_hilo: true,
       solo_borrador: true,
     });
+    // Con la firma de Felipe (§24).
     expect(outlook.borradorDeSeguimiento).toHaveBeenCalledWith(
       FELIPE,
       'm1',
       expect.any(String),
       'ana@santotomas.cl',
       [],
+      expect.objectContaining({ html: expect.stringContaining('Con afecto') }),
     );
     expect(outlook.borradorParaEnviar).not.toHaveBeenCalled();
+  });
+
+  it('si lo pide el dueño del buzón personal, sale desde ahí y listo para enviar, con su firma (§24)', async () => {
+    const { s, outlook } = armar();
+    outlook.buscar.mockImplementation(hiloEn(FELIPE));
+    const r = (await s.preparar(
+      'q481',
+      felipe,
+      'hola',
+      null,
+    )) as EnvioPreparado;
+    expect(r).toMatchObject({ buzon: FELIPE, en_hilo: true });
+    expect(r.solo_borrador).toBeUndefined();
+    const [p] = outlook.borradorParaEnviar.mock.calls[0] as [
+      { buzon: string; firma: { html: string } },
+    ];
+    expect(p.buzon).toBe(FELIPE);
+    expect(p.firma.html).toContain('Con afecto');
+    expect(outlook.borradorDeSeguimiento).not.toHaveBeenCalled();
   });
 
   it('en el laboratorio va al buzón de ensayo, nunca al cliente', async () => {
@@ -329,10 +362,16 @@ describe('el correo a pedido: el «Sí, enviar»', () => {
     );
   });
 
-  it('aunque la propuesta guardada no lo diga, desde felipe@ tampoco envía', async () => {
+  it('aunque la propuesta guardada no lo diga, otra persona no envía desde felipe@', async () => {
     const { s, outlook } = armar();
     await s.enviar(preparado({ buzon: FELIPE }), usuario, []);
     expect(outlook.enviar).not.toHaveBeenCalled();
+  });
+
+  it('el dueño sí envía desde su buzón (§24)', async () => {
+    const { s, outlook } = armar();
+    await s.enviar(preparado({ buzon: FELIPE }), felipe, [PDF]);
+    expect(outlook.enviar).toHaveBeenCalledWith(FELIPE, 'inm1');
   });
 
   it('si un adjunto no se puede colgar, el correo no sale', async () => {

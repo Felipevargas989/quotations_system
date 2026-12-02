@@ -376,6 +376,9 @@ export class OutlookDeLaCasa {
     html: string,
     para: string,
     cc: string[],
+    // La firma del dueño del buzón (doc 20 §24): un borrador por API no la
+    // recibe sola. Sin ella, como el botón de siempre.
+    firma?: { html: string; imagenes: AdjuntoDeOutlook[] },
   ): Promise<BorradorCreado> {
     [para, ...cc].forEach((d) => this.destinatarioValido(d));
     const b = this.buzon(buzon);
@@ -395,10 +398,14 @@ export class OutlookDeLaCasa {
           content:
             avisoDelBorrador(this.o.empresa) +
             formatear(html) +
+            (firma?.html ?? '') +
             (borrador.body?.content ?? ''),
         },
       },
     );
+    for (const imagen of firma?.imagenes ?? []) {
+      await this.adjuntar(buzon, listo.id, imagen);
+    }
     return aBorrador(listo);
   }
 

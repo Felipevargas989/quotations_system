@@ -19,7 +19,13 @@ jest.mock('../../../seguimiento/preguntar', () => ({
 
 const CONTACTO = 'contacto@valledelsolquillon.cl';
 const ENSAYO = 'felipe@valledelsolquillon.cl';
-const usuario = { id: 'u1', company_id: 7, full_name: 'Felipe' } as User;
+// Quien pide es Camila: felipe@ no es su buzón.
+const usuario = {
+  id: 'u1',
+  company_id: 7,
+  full_name: 'Camila',
+  email: 'camila@valledelsolquillon.cl',
+} as User;
 
 const nota = (tipo: string, proximo: string | null, creada = '2026-11-01') => ({
   created_at: `${creada}T12:00:00Z`,

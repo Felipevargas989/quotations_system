@@ -46,8 +46,8 @@ import { correosDeLaCotizacion } from '../seguimiento/ultimo-correo';
 import {
   avisoDeBuzonPersonal,
   buzonCorto,
-  esBuzonQueEnvia,
   firmaDe,
+  puedeEnviarDesde,
 } from './buzones';
 import {
   BUZON_DEL_ENVIO,
@@ -331,7 +331,9 @@ export class SeguimientoConBeliaService {
     // Un buzón personal no envía (§23): queda el borrador de siempre, con
     // el aviso ámbar, para su dueño.
     const soloBorrador =
-      !ensayo && decision.modo !== 'nuevo' && !esBuzonQueEnvia(buzon);
+      !ensayo &&
+      decision.modo !== 'nuevo' &&
+      !puedeEnviarDesde(buzon, user.email);
     let borrador: { id: string; enlace: string | null; hilo: string | null };
     try {
       const creado =
@@ -342,6 +344,7 @@ export class SeguimientoConBeliaService {
               html,
               para,
               cc,
+              firmaDe(buzon),
             )
           : await outlook.borradorParaEnviar({
               buzon,
@@ -413,7 +416,10 @@ export class SeguimientoConBeliaService {
       }
       // Un buzón que no es de los compartidos nunca envía, diga lo que
       // diga la propuesta guardada (§23).
-      if (!e.solo_borrador && (e.para_real || esBuzonQueEnvia(e.buzon))) {
+      if (
+        !e.solo_borrador &&
+        (e.para_real || puedeEnviarDesde(e.buzon, user.email))
+      ) {
         await outlook.enviar(e.buzon, e.borrador_id);
       } else {
         return await this.dejarComoBorrador(e, user, q.quotation_number);

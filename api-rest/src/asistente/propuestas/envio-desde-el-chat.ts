@@ -123,7 +123,7 @@ export class EnvioDesdeElChat {
     }
     if (r.sin_pdf.length > 0) {
       throw new ErrorDeHerramienta(
-        `La factura N° ${r.sin_pdf.map((f) => f ?? 's/n').join(', ')} de la N° ${q.quotation_number} todavía no tiene su PDF guardado en Eventia: no puedo enviarla. Descárgala una vez desde Facturación (ahí se guarda) y pídemelo de nuevo, o pídeme solo el borrador.`,
+        `La factura N° ${r.sin_pdf.map((f) => f ?? 's/n').join(', ')} de la N° ${q.quotation_number} no tiene PDF: se lo pedí a facturacion.cl y todavía no lo entrega. Pídemelo de nuevo en unos minutos, o pídeme solo el borrador y la adjuntas a mano.`,
       );
     }
     return r;
