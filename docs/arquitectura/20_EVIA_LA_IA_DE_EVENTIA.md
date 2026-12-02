@@ -1018,7 +1018,7 @@ el borrador para revisarlo en Outlook. El laboratorio nunca le escribe a un
 cliente (buzón de ensayo, igual que §19). `outlook.spec.ts` cuida que solo
 estos dos servicios envíen.
 
-## 21. BelIA lee las facturas de un evento y las adjunta a un correo (01-12-2026, en el laboratorio)
+## 21. BelIA lee las facturas de un evento y las adjunta a un correo (01-12-2026; en producción desde el 01-12-2026, PR #456)
 
 **El pedido.** Felipe le pidió a BelIA un correo para Santo Tomás (evento
 N° 481) con sus facturas. Ella contestó que no ve facturas, ni su número ni
@@ -1069,7 +1069,7 @@ empresa no ve nada, sin permiso no ve nada, la anulada sale como anulada y
 no se adjunta, el «Sí» revisa el permiso de nuevo).
 
 
-## 22. BelIA envía un correo a pedido, con las facturas (01-12-2026, en el laboratorio)
+## 22. BelIA envía un correo a pedido, con las facturas (01-12-2026; en producción desde el 01-12-2026, PR #456)
 
 **El pedido.** Con §21 en el laboratorio, Felipe preguntó por qué BelIA no
 podía enviar ese correo. Se le explicó que la lista de «nunca» solo dejaba
