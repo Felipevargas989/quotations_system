@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
+import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
 import {
   devolverAPorFacturar,
@@ -148,6 +149,12 @@ const coincide = (e: EventoPorFacturar, texto: string): boolean =>
 
 export default function PorFacturar() {
   const queryClient = useQueryClient();
+  // §9.65 (Felipe, 02-12-2026): «Ya está facturado» saca un evento de la
+  // lista sin emitir nada; va reservado al súper administrador
+  // (`facturacion_ya_facturado`, doc 22 §10). Sin el permiso, el botón no
+  // aparece y la columna queda en su lugar (la tabla es de ancho fijo).
+  const { permisos } = useAuth();
+  const puedeSacar = permisos.includes("facturacion_ya_facturado");
   const lista = usePorFacturar();
   const [buscar, setBuscar] = useState("");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
@@ -404,7 +411,7 @@ export default function PorFacturar() {
                     {clp(e.queda)}
                   </td>
                   <td className="py-1.5 text-right">
-                    {preguntando === e.id ? (
+                    {!puedeSacar ? null : preguntando === e.id ? (
                       <ConfirmInline
                         question="¿Sacarlo?"
                         yesLabel="Sí"

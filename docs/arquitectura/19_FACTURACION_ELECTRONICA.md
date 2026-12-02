@@ -4096,3 +4096,34 @@ debían aparecer. Felipe eligió mostrarlas siempre («Sí, en el lab»).
 - El reporte CSV va en el mismo orden que la lista (ya no las deja al
   final). El resumen no cambia: ya las contaba.
 - Solo pantalla; el motor no cambia.
+
+### 9.65 «Ya está facturado», solo para el súper administrador (02-12)
+
+Felipe, 02-12, después de encontrar la #711 y la #712 de Joker ($8.000.000
+cada una) fuera de «Por facturar» sin haberlas facturado (las marcó «Ya está
+facturado» la sesión de Felipe el 08-11 a las 14:05, y ese mismo día se
+devolvieron con «Devolver», con respaldo en
+`02_RESPALDOS/cambios_de_datos/respaldo_joker_711_712_facturado_fuera_2026-12-02.json`):
+*"el botón que ya está facturado, ¿puedes dejarlo como un botón que le
+aparezca solo al superadministrador?"*.
+
+- **Un permiso nuevo, reservado** (doc 22 §10): «Marcar «Ya está
+  facturado»» (`facturacion_ya_facturado`), en el área Facturación; de
+  fábrica, el administrador. Con súper administrador en la empresa
+  (Valle del Sol: Felipe), solo él lo tiene. Sin súper administrador, es
+  del administrador, como cualquier permiso por cargo.
+- **La puerta** `POST /facturacion/por-facturar/:id/facturado-fuera` pide
+  ese permiso y `ADMIN_ONLY` (antes, «Facturar eventos» y operaciones).
+- **La pantalla**: sin el permiso, la fila de «Por facturar» no muestra el
+  botón; la columna queda en su lugar (la tabla es de ancho fijo, §9.31).
+- **«Devolver»** sigue con «Facturar eventos»: devolver a la lista no
+  esconde nada.
+- **Lo que cubren las pruebas:** `permisos.service.spec.ts` (con súper
+  administrador, solo él lo tiene; la administradora sigue facturando) y
+  `permisos-de-fabrica.spec.ts` (la puerta da exactamente su `@Roles`); en
+  la vitrina, `PorFacturar.test.tsx` (sin el permiso, el botón no aparece).
+  Sin migración.
+- **El orden al publicar: motor primero y después la vitrina**, como el
+  Catálogo (doc 22 §10.4): una vitrina nueva con un motor viejo no vería el
+  permiso en el perfil y escondería el botón también al súper
+  administrador.
