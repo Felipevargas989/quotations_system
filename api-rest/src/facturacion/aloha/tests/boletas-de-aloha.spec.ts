@@ -112,23 +112,78 @@ describe('cuándo se vio el pago', () => {
 });
 
 describe('qué aparece en «Por boletear»', () => {
-  it("lo abonado aparece al pagar, aunque falte para la llegada (A2, A4')", () => {
-    const [f] = filasPorBoletear(
-      [reserva({ estado: 'confirmed', llegada: '2027-01-05' })],
-      new Map(),
-      HOY,
-    );
-    expect(f).toMatchObject({ pagado: 100, boleteado: 0, por_boletear: 100 });
-  });
-
-  it('una reserva sin nada pagado no aparece', () => {
+  // Doc 26 §5.6 (Felipe, 02-12-2026): «el momento de hacer la boleta o
+  // factura es cuando el cliente hace check-in».
+  it('pagada y sin check-in, antes de su llegada, no aparece', () => {
     expect(
       filasPorBoletear(
-        [reserva({ pagado: 0, estado: 'confirmed' })],
+        [reserva({ estado: 'confirmed', llegada: '2027-01-05' })],
         new Map(),
         HOY,
       ),
     ).toEqual([]);
+    // El mismo día de la llegada sigue esperando el check-in.
+    expect(
+      filasPorBoletear(
+        [reserva({ estado: 'confirmed', llegada: HOY })],
+        new Map(),
+        HOY,
+      ),
+    ).toEqual([]);
+  });
+
+  it('aparece apenas Aloha marca el check-in (A2)', () => {
+    const [f] = filasPorBoletear([reserva()], new Map(), HOY);
+    expect(f).toMatchObject({
+      pagado: 100,
+      boleteado: 0,
+      por_boletear: 100,
+      motivo: 'check_in',
+    });
+    const [salio] = filasPorBoletear(
+      [reserva({ estado: 'checked_out' })],
+      new Map(),
+      HOY,
+    );
+    expect(salio.motivo).toBe('check_in');
+  });
+
+  it('el que no llegó (o sin check-in marcado) aparece al día siguiente de su llegada', () => {
+    for (const estado of ['confirmed', 'no_show', 'cancelled']) {
+      const [f] = filasPorBoletear(
+        [reserva({ estado, llegada: '2026-12-18' })],
+        new Map(),
+        HOY,
+      );
+      expect(f).toMatchObject({
+        motivo: 'sin_check_in',
+        por_boletear: 100,
+        atrasada: true,
+      });
+    }
+  });
+
+  it('lo boleteado antes del check-in no se duplica', () => {
+    // Boleteado mientras aparecía «al pagar»: con el check-in no queda nada.
+    expect(filasPorBoletear([reserva()], boleteado(100), HOY)).toEqual([]);
+    expect(
+      filasPorBoletear([reserva({ boleteado_fuera: 100 })], new Map(), HOY),
+    ).toEqual([]);
+  });
+
+  it('con un documento en camino se ve aunque no haya llegado', () => {
+    const [f] = filasPorBoletear(
+      [reserva({ estado: 'confirmed', llegada: '2027-01-05' })],
+      boleteado(100, true),
+      HOY,
+    );
+    expect(f).toMatchObject({ en_camino: true, motivo: null });
+  });
+
+  it('una reserva sin nada pagado no aparece', () => {
+    expect(filasPorBoletear([reserva({ pagado: 0 })], new Map(), HOY)).toEqual(
+      [],
+    );
   });
 
   it('boleteados los 100, paga los 200 restantes: aparece solo la diferencia', () => {
@@ -141,17 +196,17 @@ describe('qué aparece en «Por boletear»', () => {
     expect(f.por_boletear).toBe(200);
   });
 
-  it('al día siguiente del pago, sin boletear, va en ámbar (A5)', () => {
+  it('al día siguiente de la llegada, sin boletear, va en ámbar (A5)', () => {
     expect(filasPorBoletear([reserva()], new Map(), HOY)[0].atrasada).toBe(
       false,
     );
     expect(
       filasPorBoletear([reserva()], new Map(), '2026-12-20')[0].atrasada,
     ).toBe(true);
-    // Sin marca del pago, cuenta el día en que se leyó.
+    // Sin fecha de llegada, cuenta el día en que se vio el pago.
     expect(
       filasPorBoletear(
-        [reserva({ pago_visto_en: null })],
+        [reserva({ llegada: null, pago_visto_en: null })],
         new Map(),
         '2026-12-20',
       )[0].atrasada,

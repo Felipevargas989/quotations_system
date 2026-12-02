@@ -1,5 +1,8 @@
 # 26 · Aloha y las boletas de las cabañas
 
+> **Estado (02-12-2026):** §5.6, «Cabañas» aparece al check-in y no al
+> pagar (rama `cabanas-checkin`, en el laboratorio).
+>
 > **Estado (30-11-2026):** en la rama `feature/aloha-avisos`. Paso 1: la
 > puerta que recibe y guarda los avisos de Aloha (migración 220), probada
 > con avisos reales firmados. Paso 2: la pestaña «Cabañas» de Facturación,
@@ -175,7 +178,7 @@ algo en Eventia para bloquear cabañas"*.
 
 | # | Pregunta | Propuesta |
 |---|---|---|
-| A4' | ¿Cuándo aparece en «Cabañas»? | **Al registrarse el pago en Aloha**, aunque falte para la llegada (reemplaza a A4: ya no espera el check-in). Coincide con la ley: en los servicios, el IVA se devenga cuando se percibe el pago (DL 825, art. 9 letra b), así que la boleta corresponde al recibir la plata. Si paga más después, aparece solo la diferencia, como hoy. |
+| A4' | ¿Cuándo aparece en «Cabañas»? | ~~**Al registrarse el pago en Aloha**~~ (reemplazada por A4'' el 02-12-2026, §5.6), aunque falte para la llegada (reemplaza a A4: ya no espera el check-in). Coincide con la ley: en los servicios, el IVA se devenga cuando se percibe el pago (DL 825, art. 9 letra b), así que la boleta corresponde al recibir la plata. Si paga más después, aparece solo la diferencia, como hoy. |
 | A7 | ¿Por cuánto va la boleta de una reserva de agencia? | **Por el precio que pagó el huésped por la cabaña, sin descontar la comisión.** La base del IVA es el valor de la operación y no admite descontar comisiones; la comisión de Booking/Airbnb/Expedia es un gasto aparte, respaldado con la factura de la agencia (servicio del extranjero, con su propio IVA). **Por confirmar con el contador**: (a) Expedia o Booking en modalidad «cobra la agencia», donde la agencia le paga al hotel el neto; (b) turistas extranjeros que pagan en dólares (exentos, art. 12 letra E N.º 17). |
 | A8 | ¿Qué ve recepción en una reserva de agencia? | ~~El canal y la comisión aparte~~: **no se puede**. Medido el 30-11 con la llave: `GET /bookings/:id` no trae el canal ni las notas (donde Aloha anota la comisión). Queda para cuando Aloha los agregue a la API. |
 
@@ -249,3 +252,44 @@ algo en Eventia para bloquear cabañas"*.
 - **Pendiente:** liberar solas al anular la cotización o al cambiar sus
   fechas (hoy se hace a mano con «Liberar cabañas»), y cambiar las fechas
   dentro del modal (el motor ya tiene `GET /aloha/cierres/libres`).
+
+### 5.6 Aparece al check-in, no al pagar (Felipe, 02-12-2026)
+
+Felipe, 02-12-2026: *"las cabañas que me deberían llegar acá para facturar
+son las que se le hace check-in, no la gente que ya reservó y pagó. El
+momento de hacer la boleta o factura es cuando el cliente hace check-in.
+Eso debería gatillar y que me aparezca acá disponible para la boleta"*.
+Sobre el que paga y no llega: *"ok, me parece bien, vamos con tu
+recomendación"*.
+
+| # | Pregunta | Decisión |
+|---|---|---|
+| A4'' | ¿Cuándo aparece en «Cabañas»? | **Cuando Aloha marca el check-in** (`checked_in` o `checked_out`) y tiene algo pagado sin boletear. Reemplaza a A4' (§5.1, «al pagar») y vuelve a la A4 del 30-11. Si paga más después, aparece solo la diferencia, como antes. |
+| A9 | ¿Y la pagada cuyo huésped no llega (o recepción no marca el check-in en Aloha)? | **Aparece sola al día siguiente de su llegada**, con el chip «Sin check-in», en cualquier estado (también cancelada o no-show que se quedó con la plata). Aloha no le avisa a Eventia el no-show: el webhook solo escucha check-in, pago, reverso y reembolso. |
+
+- **Cómo se entera Eventia:** el aviso `booking.checked_in` (el webhook ya
+  lo escuchaba desde el §3) hace releer la reserva y guardar su `estado`.
+  Medido en producción el 02-12: 2 avisos de check-in y 29 de pago, todos
+  con firma válida. No se guarda la hora del check-in, solo el estado:
+  **sin migración**.
+- **Lo que cambia** (`motivoDeLaFila` en `por-boletear.ts`): una reserva
+  sin check-in no está en la lista hasta el día siguiente de su llegada
+  (la fecha de Aloha, sin convertir; el mismo día espera). Cada fila trae
+  `motivo` («check_in» o «sin_check_in») y la pantalla lo muestra como
+  chip bajo las noches, en verde o naranja; salió «Llega en N días».
+- **Ámbar (A5)** al día siguiente de la llegada sin boletear (antes, al
+  día siguiente del pago). Toda «Sin check-in» va en ámbar.
+- **Lo ya boleteado no se duplica:** se descuenta lo emitido y lo marcado
+  «Ya está boleteada», como siempre. Una reserva con un documento en
+  camino o boleteada de más se sigue viendo aunque no haya llegado
+  (`motivo` vacío), para no esconder lo ya pedido.
+- **«Al pagar» se reemplaza, no convive.** Nunca emitió nada solo: solo
+  hacía aparecer la fila. `pago_visto_en` (migración 223) queda en la
+  base y solo cuenta para el ámbar de una reserva sin fecha de llegada.
+- **El IVA:** el §5.1 dejó escrito que en los servicios el IVA se
+  devenga al percibir el pago (DL 825, art. 9 letra b). Boletear al
+  check-in fue decisión de Felipe; queda por comentar con el contador.
+- **Lo medido en producción el 02-12 (12:00):** 7 reservas en la lista,
+  $900.666. Con la regla nueva quedan 2 con check-in ($118.466:
+  VDSQ-000673 y 678) y salen hasta su check-in 5 ($782.200: VDSQ-000674,
+  675, 676, 677 y 679, que llegan entre el 07-12 y el 31-12).
