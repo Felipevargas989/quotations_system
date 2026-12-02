@@ -157,6 +157,33 @@ describe('el correo a pedido: preparar', () => {
     expect(outlook.enviar).not.toHaveBeenCalled();
   });
 
+  it('sin el hilo propio de la cotización va como correo nuevo, nunca en otro hilo del cliente', async () => {
+    const { s, outlook } = armar();
+    outlook.buscar.mockResolvedValue([
+      {
+        id: 'm1',
+        hilo: 'h-otro',
+        de: 'ana@santotomas.cl',
+        para: [CONTACTO],
+        cc: [],
+        asunto: 'Consulta por las cabañas',
+        fecha: '2026-11-20T12:00:00Z',
+        adelanto: 'Hola',
+        borrador: false,
+      },
+    ]);
+    const r = (await s.preparar(
+      'q481',
+      usuario,
+      'hola',
+      null,
+    )) as EnvioPreparado;
+    expect(r.en_hilo).toBe(false);
+    expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+      expect.objectContaining({ idMensaje: null, para: 'ana@santotomas.cl' }),
+    );
+  });
+
   it('en el laboratorio va al buzón de ensayo, nunca al cliente', async () => {
     const { s, outlook } = armar({ ensayo: true });
     const r = (await s.preparar(
