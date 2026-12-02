@@ -9,7 +9,7 @@ import {
 import { CurrentUser } from 'src/auth';
 import { Derecho } from 'src/auth/derecho.decorator';
 import { Permiso } from 'src/auth/permiso.decorator';
-import { OPERATIONS_AND_UP, Roles } from 'src/auth/roles.decorator';
+import { ADMIN_ONLY, OPERATIONS_AND_UP, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { FacturasAprobadasService } from '../aprobadas/facturas-aprobadas.service';
 import { PorFacturarService } from './por-facturar.service';
@@ -52,9 +52,11 @@ export class PorFacturarController {
     return this.facturas.leerOrdenesPendientes(user);
   }
 
-  @Permiso('facturacion_eventos')
+  /** «Ya está facturado» (§9.65): reservado al súper administrador de la
+   *  empresa (`facturacion_ya_facturado`, doc 22 §10). */
+  @Permiso('facturacion_ya_facturado')
   @Post(':quotationId/facturado-fuera')
-  @Roles(...OPERATIONS_AND_UP)
+  @Roles(...ADMIN_ONLY)
   marcarFacturadoFuera(
     @Param('quotationId', ParseUUIDPipe) quotationId: string,
     @CurrentUser() user: User,

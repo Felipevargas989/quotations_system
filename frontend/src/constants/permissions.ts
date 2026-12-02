@@ -161,6 +161,8 @@ export type Permiso =
   | "catalogo"
   // Productos, nombres y precios del Catálogo (doc 22 §10, 01-12-2026).
   | "catalogo_productos"
+  // «Ya está facturado» en «Por facturar» (doc 19 §9.65, 02-12-2026).
+  | "facturacion_ya_facturado"
   | "personal"
   | "marketing"
   | "oportunidades"
@@ -251,6 +253,8 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
     "proveedores",
     "boletas",
     "facturacion_eventos",
+    // «Ya está facturado», reservado al súper administrador (doc 19 §9.65).
+    "facturacion_ya_facturado",
     "facturacion_documentos",
     "facturacion_notas",
     "facturacion_ajustes",
