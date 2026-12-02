@@ -1130,7 +1130,7 @@ desde uno personal queda como borrador.
 el motor y después la vitrina. Pruebas: `respuesta-con-belia.spec.ts` y
 `asistente/tests/facturas.spec.ts`.
 
-## 23. De qué buzón salen los correos de BelIA (01-12-2026, en el laboratorio)
+## 23. De qué buzón salen los correos de BelIA (01-12-2026; en producción desde el 01-12-2026, PR #459)
 
 **El pedido.** Con §22 en producción (PR #456), Felipe: *"que salga del
 buzón donde está el hilo, yo creo"*. Se le planteó el riesgo de que alguien
