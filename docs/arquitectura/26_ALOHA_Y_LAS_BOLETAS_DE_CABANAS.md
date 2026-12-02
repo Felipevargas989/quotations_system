@@ -1,7 +1,9 @@
 # 26 · Aloha y las boletas de las cabañas
 
 > **Estado (02-12-2026):** §5.6, «Cabañas» aparece al check-in y no al
-> pagar (rama `cabanas-checkin`, en el laboratorio).
+> pagar: **en producción desde el 02-12-2026** (rama
+> `feature/cabanas-al-check-in`, sin migración). El §5.5 (cabañas a mano,
+> liberar solas y «no se boletea $1») sigue solo en el laboratorio.
 >
 > **Estado (30-11-2026):** en la rama `feature/aloha-avisos`. Paso 1: la
 > puerta que recibe y guarda los avisos de Aloha (migración 220), probada
