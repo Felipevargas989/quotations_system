@@ -19,6 +19,9 @@ import { FacturasTraidasController } from './facturas-traidas/facturas-traidas.c
 import { FacturasTraidasRepository } from './facturas-traidas/facturas-traidas.repository';
 import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.service';
 import { ConexionConFacturacionCl } from './facturas/conexion';
+import { CopiasEnElEventoCronService } from './facturas/copias-en-el-evento-cron.service';
+import { CopiasEnElEventoRepository } from './facturas/copias-en-el-evento.repository';
+import { CopiasEnElEventoService } from './facturas/copias-en-el-evento.service';
 import { DocumentosTributariosRepository } from './facturas/documentos-tributarios.repository';
 import { FacturaSinEventoController } from './facturas/factura-sin-evento.controller';
 import { FacturasDelEventoService } from './facturas/facturas-del-evento.service';
@@ -107,6 +110,10 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     NominaSiiRepository,
     RecibidosService,
     RecibidosRepository,
+    // Toda factura de un evento queda en el evento (doc 19 §9.64).
+    CopiasEnElEventoService,
+    CopiasEnElEventoRepository,
+    CopiasEnElEventoCronService,
   ],
   exports: [OrdenesDeCompraService, FacturasDelEventoService],
 })

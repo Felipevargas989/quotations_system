@@ -9,7 +9,11 @@ import type { User } from 'src/users/entities/user.entity';
 import type { AmbienteDeFacturacion } from '../facturacion-cl/facturacion-cl';
 import { ConexionConFacturacionCl } from '../facturas/conexion';
 import { DocumentosTributariosRepository } from '../facturas/documentos-tributarios.repository';
-import { nombreDelPdf, nombreParaElBalde } from '../facturas/nombre-del-pdf';
+import {
+  nombreDelPdf,
+  nombreEnElEvento,
+  nombreParaElBalde,
+} from '../facturas/nombre-del-pdf';
 import { NominaSiiRepository } from '../nomina-sii/nomina-sii.repository';
 import { NOMBRE_LARGO, QUE_HACE } from '../notas/cadena';
 import { FacturasTraidasRepository } from './facturas-traidas.repository';
@@ -142,6 +146,9 @@ export class FacturasTraidasService {
       oc && !nota
         ? await this.repo.pdfSubidoAlEvento(oc.quotation_id, folio)
         : null;
+    // El PDF ya subido a Documentos del evento ya se ve ahí; uno nuevo hay
+    // que anotarlo (doc 19 §9.64).
+    const yaEstabaEnElEvento = !!pdfPath;
     if (!pdfPath) {
       const archivo = nombreParaElBalde(
         nombreDelPdf({
@@ -192,6 +199,24 @@ export class FacturasTraidasService {
         ...(nota ? { codigo_por_los_montos: true } : {}),
       },
     });
+    // §9.64 (Felipe, 02-12: *"todas las facturas que se emiten a partir de
+    // un evento deben quedar guardadas en el evento"*): la traída de un
+    // evento queda en sus Documentos → Facturas, como la que emite Eventia.
+    // Antes se guardaba el PDF en su carpeta, pero no se anotaba, y no se
+    // veía (las 377 y 378 y las NC 113 y 114 de la #481).
+    if (quotationId && !yaEstabaEnElEvento)
+      await this.documentos.agregarAlEvento(
+        quotationId,
+        nombreEnElEvento({
+          tipo,
+          folio,
+          total: f.total,
+          referencias: nota
+            ? [{ ...nota.referencia, codigo: nota.codigo }]
+            : f.referencias,
+        }),
+        pdfPath,
+      );
     this.logger.info(
       `${nombre} N° ${folio} traída de facturacion.cl (empresa ${companyId}, documento ${guardada.id})`,
     );

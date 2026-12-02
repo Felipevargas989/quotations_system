@@ -4096,3 +4096,49 @@ debían aparecer. Felipe eligió mostrarlas siempre («Sí, en el lab»).
 - El reporte CSV va en el mismo orden que la lista (ya no las deja al
   final). El resumen no cambia: ya las contaba.
 - Solo pantalla; el motor no cambia.
+
+### 9.64 Toda factura de un evento queda en el evento (02-12)
+
+Felipe, 02-12, al no encontrar las facturas de la #407 (CCU, July Díaz):
+*"todas las facturas que se emiten a partir de un evento deben quedar
+guardadas en el evento en sí como un documento, como factura finalmente"*.
+
+**Lo medido en producción ese día:** de 43 documentos emitidos desde
+eventos, 11 no estaban en los Documentos de su evento.
+
+| Por qué | Documentos |
+|---|---|
+| facturacion.cl no entregó el PDF en los 9 minutos de reintentos (§9.33) y nadie apretó «Ver» después: la copia en el evento solo se hace cuando llega el PDF | facturas 398 a 401 (#407) · NC 119 (#478) · NC 120 (#564) |
+| Traídas de facturacion.cl (§9.36): el PDF se guardaba en la carpeta del evento, pero no se anotaba en sus Documentos | facturas 377 y 378 · NC 113 y 114 (#481) |
+| El archivo se había borrado del balde al quitarla de Documentos | factura 394 (#478); y la 391 (#616) estaba anotada, pero sin archivo |
+
+**Completado ese mismo día en producción, con el OK de Felipe** («sí,
+hazlo»): los PDF que faltaban se trajeron con «Ver» de la lista de
+Facturación; las traídas se anotaron; a la 394 y la 391 se les trajo de
+nuevo el PDF. Quedaron 43 de 43 en su evento y ninguno sin archivo.
+Respaldo en `02_RESPALDOS/cambios_de_datos/respaldo_facturas_al_evento_2026-12-02.json`.
+
+**Lo que cambia en el motor:**
+- **El repaso de cada hora** (`CopiasEnElEventoService`, con su reloj
+  `CopiasEnElEventoCronService` a los 25 minutos; como todos los relojes,
+  solo en producción). Mira lo emitido de un evento en los últimos 60 días
+  (`DIAS_DEL_REPASO`): si no tiene PDF, se lo pide a facturacion.cl y lo
+  deja en Documentos → Facturas; si tiene PDF pero no está en el evento, lo
+  anota (si el archivo sigue) o lo trae de nuevo (si no). Es lo mismo que
+  hace «Ver» en la lista, pero solo. Nada se borra: solo se agrega lo que
+  falta. Un documento que se quite a mano de Documentos vuelve en la hora
+  siguiente: la regla de Felipe es que todas queden.
+- **Las traídas quedan en el evento** (`FacturasTraidasService.traer`): si
+  el PDF no estaba ya subido a sus Documentos, se anota con el mismo nombre
+  que la emitida («Factura N° 374 · $2.619.929», «Nota de crédito N° 113 ·
+  $… · anula la 374»).
+- Las consultas del repaso viven en `CopiasEnElEventoRepository`, aparte de
+  `DocumentosTributariosRepository`, que está en el tope de 800 líneas.
+
+**Lo que cubren las pruebas:** `copias-en-el-evento.spec.ts` (sin PDF lo
+trae y lo anota; los 60 días; con PDF fuera del evento solo lo anota; sin
+archivo lo olvida y lo trae; si facturacion.cl no lo tiene, nada y a la
+hora siguiente; un tropiezo no frena a los demás; sin conexión del
+ambiente, nada) y `facturas-traidas.spec.ts` (la traída queda en el
+evento; la que ya estaba subida no se repite). Sin migración. En el
+laboratorio el reloj no corre: se prueba con las pruebas.
