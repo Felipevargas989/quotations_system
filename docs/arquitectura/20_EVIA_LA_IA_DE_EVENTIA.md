@@ -1090,8 +1090,10 @@ contacto@**, hasta que él decida otra cosa.
    doc 22 §9). Lleva `instruccion` (lo que quiere decirle) y, si se piden,
    `adjuntar_facturas`.
 2. `RespuestaConBeliaService.preparar` (`quotations/envio-belia/`): el hilo
-   SOLO en contacto@ (`decidirRespuesta`: el de la cotización o el último
-   correo del cliente; si no hay, correo nuevo desde contacto@); la IA escribe
+   SOLO en contacto@ y solo el de la cotización (`hiloDeLaCotizacion`); si
+   no hay, correo nuevo desde contacto@, nunca otro hilo del cliente (en la
+   prueba del laboratorio, el «último correo del cliente» era un aviso
+   automático de Eventia y la IA se negó, con razón); la IA escribe
    lo pedido con las reglas de la casa (`instrucciones-de-la-respuesta.ts`:
    no es un seguimiento, no insiste en vender) y queda listo con la firma de
    contacto@, sin aviso ámbar.

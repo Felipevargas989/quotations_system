@@ -17,7 +17,7 @@ import { fechaLegible } from '../generar/fechas';
 import { costoEnDolares, MODELO_POR_DEFECTO } from '../generar/generar.service';
 import { mensajeDelSeguimiento } from '../seguimiento/contexto';
 import { fechaEnChile } from '../seguimiento/elegibles';
-import { copiasDelHilo, decidirRespuesta } from '../seguimiento/hilo';
+import { copiasDelHilo, hiloDeLaCotizacion } from '../seguimiento/hilo';
 import {
   aTexto,
   ErrorDeOutlook,
@@ -50,7 +50,8 @@ import {
 // Igual que el envío de las solicitadas (§19) y de los seguimientos (§20),
 // con el correo de «Respóndele a este cliente» (§18, sprint 3):
 // 1. `preparar`: busca el hilo del cliente SOLO en contacto@ (la decisión
-//    del 28-11: «siempre desde contacto@»), la IA escribe lo que la persona
+//    del 28-11: «siempre desde contacto@») y solo el de la cotización (si no
+//    hay, correo nuevo), la IA escribe lo que la persona
 //    pidió con las reglas de la casa y queda listo para salir, con la firma
 //    de contacto@. Vale para cualquier estado: lo pidió una persona que ve
 //    la cotización.
@@ -136,24 +137,31 @@ export class RespuestaConBeliaService {
     const outlook = this.outlook();
     const esDeLaCasa = (c: string) => outlook.esDeLaCasa(c);
 
-    let decision: ReturnType<typeof decidirRespuesta>;
+    // Responde SOLO en el hilo propio de la cotización. Si no existe, va
+    // como correo nuevo: nunca en otro hilo del cliente (un correo que sale
+    // sin que nadie lo retoque no puede colgarse de una conversación ajena;
+    // en el laboratorio, el «último correo del cliente» era un aviso
+    // automático de Eventia).
+    let mensajeDelHilo: MensajeDelBuzon | null = null;
     let delHilo: Array<MensajeDelBuzon & { texto: string }> = [];
     try {
       const mensajes = (
         await Promise.all(correos.map((c) => outlook.buscar(buzon, c)))
       ).flat();
       const unicos = [...new Map(mensajes.map((m) => [m.id, m])).values()];
-      decision = decidirRespuesta({
-        encontrados: [{ buzon, mensajes: unicos }],
-        esDeLaCasa,
-        esDeEventia: (c) => outlook.esDeEventia(c),
-        buzonParaNuevo: buzon,
+      const hilo = hiloDeLaCotizacion({
+        mensajes: unicos,
         numero: q.quotation_number,
         creada: q.created_at,
+        esDeEventia: (c) => outlook.esDeEventia(c),
       });
-      if (decision.modo === 'responder') {
+      if (hilo?.some((m) => m.borrador)) {
+        return saltada(`ya hay un borrador en el hilo de ${buzon}.`);
+      }
+      if (hilo?.length) {
+        mensajeDelHilo = hilo[0];
         delHilo = await Promise.all(
-          decision.hilo
+          hilo
             .filter((m) => !m.borrador)
             .slice(0, CORREOS_A_LEER)
             .map(async (m) => ({
@@ -165,9 +173,6 @@ export class RespuestaConBeliaService {
     } catch (e) {
       throw this.errorDeOutlook(e, q.quotation_number);
     }
-    if (decision.modo === 'saltar') return saltada(decision.motivo);
-    const mensajeDelHilo =
-      decision.modo === 'responder' ? decision.mensaje : null;
 
     const hoy = fechaEnChile();
     const fecha = q.event_date ? q.event_date.slice(0, 10) : null;
