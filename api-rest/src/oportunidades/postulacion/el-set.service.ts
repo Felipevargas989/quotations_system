@@ -12,6 +12,7 @@ import { textoDeDocx } from '../analisis/docx';
 import { OferenteRepository } from '../oferente/oferente.repository';
 import { respaldosDePostVenta } from '../oferente/respaldos-de-post-venta';
 import {
+  archivosEnElZip,
   armarElSet,
   type Carpeta,
   type DatosDelSet,
@@ -47,6 +48,8 @@ export type PiezaParaMostrar = {
 
 export type SetParaMostrar = {
   piezas: PiezaParaMostrar[];
+  /** Cuántos archivos lleva el ZIP (02-12): «15 documentos». */
+  archivos: number;
   faltan: string[];
   bytes: number;
 };
@@ -88,6 +91,7 @@ export class ElSetService {
         que_es: p.que_es,
         aviso: p.aviso,
       })),
+      archivos: archivosEnElZip(set.piezas),
       faltan: set.faltan,
       bytes: pesoDe(set.piezas),
     };

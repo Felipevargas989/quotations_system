@@ -1,221 +1,120 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
 import { toast } from "../../components/toast/Toast";
 import {
   getAdjuntos,
   getAnalisis,
-  getOferente,
-  getValidacion,
   pedirValidacion,
 } from "../../services/oportunidades.service";
+import {
+  getVeredicto,
+  type EstadoDeLaFila,
+  type FilaDelVeredicto,
+  type VeredictoDeLaValidacion,
+} from "../../services/veredicto.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
-import type { FilaDelChecklist } from "./checklistDeDocumentos";
-import { cumplidoPorLaValidacion } from "./cumplidoPorLaValidacion";
-import { sinLosWordYaFirmados } from "./firmarTodos";
-import {
-  notaGrave,
-  notasDeLaPostulacion,
-  pendientesPorDocumento,
-} from "./notasDeLaPostulacion";
-import {
-  contarPorEstadoDeValidacion,
-  LISTO_PARA_POSTULAR,
-  textoDeCosto,
-} from "./oportunidades.utils";
-import { mismoRequisito } from "./mismoRequisito";
-import { useChecklistDeDocumentos } from "./useChecklistDeDocumentos";
-import { claveDeLaPostulacion, useGeneraciones } from "./useGeneraciones";
+import { textoDeCosto } from "./oportunidades.utils";
+import { claveDeLaPostulacion } from "./useGeneraciones";
 
-// VALIDAR DOCUMENTOS (doc 17, sprint 3, paso 3; migración 127). Felipe,
-// 17-10: "y lo más importante validar documentos". Opus 5.5 toma el
-// checklist del último análisis de las bases y revisa, requisito por
-// requisito, lo que vas a presentar ("Mi postulación"), tu carpeta de
-// documentos (con su vencimiento) y tus datos de "Mi empresa". Corre por
-// detrás y la pantalla pregunta cada 5 segundos.
+// «VALIDAR TODO» (doc 17: sprint 3, paso 3; decisiones 79 y 83). La IA lee
+// cada archivo del ZIP y lo revisa contra lo que piden las bases.
 //
-// Desde el 17-10 aquí solo va lo que hay que arreglar: el estado de cada
-// requisito, también los listos, sale al lado de "Lo que hay que
-// presentar", en «Bases y criterios» (una sola lista, no dos).
-//
-// Desde el 26-10 (decisión 79) es «Validar todo», en el paso 3 («Subir a
-// Mercado Público»): una línea con la última validación y, debajo, solo lo
-// que no es de ningún documento (el plazo de ejecución, un certificado de
-// la carpeta). Lo de cada formulario va bajo él, en «Tus documentos»
-// (notasDeLaPostulacion.ts). Felipe: "hay demasiadas partes en donde tengo
-// comentarios de cosas que faltan".
-//
-// Desde el 26-10 en la noche (decisión 84) aquí va TODO lo pendiente: lo de
-// cada documento (lo que dejó la IA al llenarlo, lo que anotó al firmar, lo
-// de la última validación y la firma que falta), agrupado bajo su nombre, y
-// después lo que no es de ningún documento. Felipe: "estas salvedades y
-// todas saquémoslas de acá y coloquémoslas siempre en el punto 3".
-//
-// Y desde la decisión 85, cada cosa en rojo «Grave» o en amarillo «Menor»,
-// lo grave primero. Felipe: "no distingue una falta menor en amarillo de una
-// grave en rojo; que falte un formulario es grave". Arriba de todo, lo que
-// falta en el ZIP según las bases (un formulario que no está, un documento
-// que falta o venció): sale sin validar, y con eso la oferta todavía no
-// está lista.
+// Desde la decisión 159 (02-12) esta pantalla SOLO PINTA. Felipe, después
+// de cuatro parches sobre el aviso falso del OS10 de la 1532886-7:
+// "¿podemos dejar de hacer parche sobre parche sobre parche?". Lo que se ve
+// lo calcula el motor en un solo lugar (`el-veredicto.ts`): una fila por
+// requisito con un solo estado, los hechos exactos (la firma que falta, lo
+// vencido de «Mi empresa») en la misma fila, y el cartel de arriba de esos
+// estados y de nada más. Salieron de aquí la lista de las bases que
+// buscaba por el nombre del archivo, las notas del armado y de la firma, y
+// las reglas que las cruzaban (decisiones 151, 153, 154 y 158).
 
-const GRAVE = { label: "Grave", clases: "bg-red-50 text-red-700" };
-const MENOR = { label: "Menor", clases: "bg-amber-100 text-amber-800" };
-
-/** Lo que dice cada documento que falta en el ZIP. */
-const QUE_LE_PASA: Partial<Record<FilaDelChecklist["estado"], string>> = {
-  lo_arma_la_ia: "No está en tus documentos: vuelve a armar la postulación.",
-  falta: "No está en tu carpeta ni en tu postulación.",
+/** Cada estado, en una palabra y con su color (lo rojo deja fuera). */
+const SELLO: Record<EstadoDeLaFila, { label: string; clases: string }> = {
+  falta: { label: "Falta", clases: "bg-red-50 text-red-700" },
+  vencido: { label: "Vencido", clases: "bg-red-50 text-red-700" },
+  firmar: { label: "Firmar", clases: "bg-red-50 text-red-700" },
+  corregir: { label: "Corregir", clases: "bg-red-50 text-red-700" },
+  revisar: { label: "Revisar", clases: "bg-amber-100 text-amber-800" },
+  listo: { label: "Listo", clases: "bg-green-50 text-green-700" },
+  pendiente: { label: "Pendiente", clases: "bg-gray-100 text-gray-600" },
 };
 
-/** Lo que piden las bases con la oferta y todavía no va en el ZIP. */
-// Solo lo obligatorio: lo demás lo ve la validación al leer el ZIP. En la
-// 5040-14-LE26 «la certificación de que el personal conoce el programa»
-// salía en rojo, y va dentro del mismo programa (su registro de difusión).
-const faltaEnElZip = (f: FilaDelChecklist) =>
-  f.cuando === "con_la_oferta" &&
-  f.obligatorio &&
-  (f.estado === "falta" ||
-    f.estado === "vencido" ||
-    f.estado === "lo_arma_la_ia");
+/** El cartel de arriba, uno por cada estado del veredicto. */
+const CARTEL: Record<
+  VeredictoDeLaValidacion["cartel"],
+  { titulo: string; clases: string } | null
+> = {
+  validando: null,
+  sin_validar: null,
+  no: {
+    titulo: "Todavía no: falta algo obligatorio",
+    clases: "bg-red-50 border-red-200 text-red-800",
+  },
+  vieja: {
+    titulo: "Cambió algo desde la última validación: vuelve a validar",
+    clases: "bg-blue-50 border-blue-200 text-blue-800",
+  },
+  avisos: {
+    titulo: "Lista para postular",
+    clases: "bg-green-50 border-green-200 text-green-800",
+  },
+  listo: {
+    titulo: "Lista para postular",
+    clases: "bg-green-50 border-green-200 text-green-800",
+  },
+};
+
+const claveDelVeredicto = (oportunidadId: number) => [
+  "oportunidades",
+  "validacion",
+  oportunidadId,
+  "veredicto",
+];
 
 export default function ValidacionDeDocumentos({
   oportunidadId,
-  cierre = null,
 }: {
   readonly oportunidadId: number;
-  /** El cierre, para saber qué documento de la carpeta vence antes. */
-  readonly cierre?: string | null;
 }) {
   const qc = useQueryClient();
-  const clave = ["oportunidades", "validacion", oportunidadId];
   const { data: analisis } = useQuery({
     queryKey: ["oportunidades", "analisis", oportunidadId],
     queryFn: () => getAnalisis(oportunidadId),
   });
-  const { data: validacion, isPending } = useQuery({
-    queryKey: clave,
-    queryFn: () => getValidacion(oportunidadId),
-    refetchInterval: (q) =>
-      q.state.data?.estado === "procesando" ? 5000 : false,
-  });
-  const { data: generaciones } = useGeneraciones(oportunidadId);
+  // Lo que cambia en «Mi postulación» (subir, firmar, editar) cambia el
+  // veredicto: entra a la clave para que se vuelva a pedir.
   const { data: postulacion = [] } = useQuery({
     queryKey: claveDeLaPostulacion(oportunidadId),
     queryFn: () => getAdjuntos(oportunidadId, "postulacion"),
   });
-  // La misma consulta que usa la lista de las bases (useChecklistDeDocumentos).
-  const { data: vista } = useQuery({
-    queryKey: ["oportunidades", "oferente"],
-    queryFn: getOferente,
+  const marca = postulacion
+    .map((a) => `${a.id}:${a.origen}:${a.editado_en ?? a.creado_en}`)
+    .join("|");
+  const { data: v, isPending } = useQuery({
+    queryKey: [...claveDelVeredicto(oportunidadId), marca],
+    queryFn: () => getVeredicto(oportunidadId),
+    refetchInterval: (q) =>
+      q.state.data?.cartel === "validando" ? 5000 : false,
   });
 
   const pedir = useMutation({
     mutationFn: () => pedirValidacion(oportunidadId),
-    onSuccess: (fila) => qc.setQueryData(clave, fila),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: claveDelVeredicto(oportunidadId) }),
     onError: (e) =>
       toast.error(humanizeApiError(e, "No se pudo pedir la validación.")),
   });
 
   const hayAnalisis = analisis?.estado === "listo";
-  const bases = hayAnalisis ? analisis.resultado : null;
-  // Decisión 158 (02-12): lo que la última validación, al día, ya encontró
-  // en un archivo que sigue ahí no falta, aunque su nombre no lo diga (el
-  // OS10 de la 1532886-7 en «AUTOIZACION RENOVAC. EMPRESA 2024.pdf»), y
-  // aunque lo deje en «revisar»: sus reparos van como su nota, con su
-  // gravedad, y el cartel de arriba sigue esa gravedad. Lo vencido sigue:
-  // lo decide la fecha de la carpeta.
-  const faltantes = useChecklistDeDocumentos(oportunidadId, bases, cierre)
-    .filter(faltaEnElZip)
-    .filter(
-      (f) =>
-        !cumplidoPorLaValidacion(
-          f,
-          validacion,
-          postulacion,
-          vista?.documentos ?? [],
-        ),
-    );
-  const procesando = validacion?.estado === "procesando" || pedir.isPending;
-  const r = validacion?.estado === "listo" ? validacion.resultado : null;
-  const documentos = sinLosWordYaFirmados(postulacion);
-  const { porDocumento, requisitos, otrosGraves, otros } = notasDeLaPostulacion(
-    documentos,
-    generaciones,
-    validacion,
-    (bases?.requisitos ?? []).map((q) => q.obligatorio),
-  );
-  const pendientes = pendientesPorDocumento(documentos, porDocumento);
-  // Lo que la validación ya nombra, aunque sea con otras palabras, no se
-  // repite como falta del ZIP (decisión 151).
-  const delZip = faltantes.filter(
-    (f) => !requisitos.some((q) => mismoRequisito(q.que, f.nombre)),
-  );
-  const cumplen = r ? contarPorEstadoDeValidacion(r.requisitos).cumple : 0;
-  // Decisión 83: desde el 26-10 lee todo lo que va en el ZIP y anota la
-  // carpeta de cada archivo; las de antes leían solo «Mi postulación». Sin
-  // validación el motor responde vacío (""), sin `archivos`.
-  const leyoElZip =
-    validacion?.archivos?.some((a) => Boolean(a.carpeta)) ?? false;
-
-  const filas: Fila[] = [
-    ...delZip.map((f) => ({
-      clave: `zip-${f.nombre}`,
-      grave: true,
-      titulo: f.nombre,
-      detalle: <p>{QUE_LE_PASA[f.estado] ?? f.detalle}</p>,
-    })),
-    ...pendientes.map((p) => ({
-      clave: `doc-${p.adjunto.id}`,
-      grave: p.notas.some(notaGrave),
-      titulo: p.adjunto.nombre,
-      detalle: (
-        <>
-          {p.notas.length > 0 && (
-            <ul className="list-disc pl-4 space-y-0.5">
-              {p.notas.map((n) => (
-                <li
-                  key={n.texto}
-                  className={notaGrave(n) ? "text-red-700" : "text-gray-600"}
-                >
-                  {n.texto}
-                </li>
-              ))}
-            </ul>
-          )}
-          {p.aviso && <p className="italic">{p.aviso}</p>}
-        </>
-      ),
-    })),
-    ...requisitos.map((q, i) => ({
-      clave: `req-${i}-${q.que}`,
-      grave: q.grave,
-      titulo: q.que,
-      detalle: (
-        <p>
-          {q.observacion}
-          {q.donde && ` · ${q.donde}`}
-        </p>
-      ),
-    })),
-    ...otrosGraves.map((o) => ({ clave: `grave-${o}`, grave: true, texto: o })),
-    ...otros.map((o) => ({ clave: `otro-${o}`, grave: false, texto: o })),
-  ];
-  // Lo grave primero; dentro de cada uno, el orden de arriba.
-  const enOrden = [
-    ...filas.filter((f) => f.grave),
-    ...filas.filter((f) => !f.grave),
-  ];
-  // Decisión 153 (01-12). Felipe: "que el validador nos ponga luz verde
-  // cuando esté todo bien". El color lo decide lo que se ve: con algo en
-  // rojo, todavía no; sin nada en rojo, verde, aunque queden avisos en
-  // amarillo (son sugerencias: no dejan fuera la oferta). Si falta algo en
-  // el ZIP, todavía no, diga lo que diga la última validación.
-  const hayGrave = faltantes.length > 0 || filas.some((f) => f.grave);
-  const veredicto =
-    !r && faltantes.length === 0 ? null : hayGrave ? "no" : "si";
-  const conAvisos = veredicto === "si" && filas.length > 0;
-  const listo = veredicto ? LISTO_PARA_POSTULAR[veredicto] : null;
+  const procesando = v?.cartel === "validando" || pedir.isPending;
+  const val = v?.validacion ?? null;
+  const filas = v?.filas ?? [];
+  const pendientes = filas.filter((f) => f.estado !== "listo");
+  const deLaIA = filas.filter((f) => f.de === "ia" && f.que);
+  const cumplen = deLaIA.filter((f) => f.estado === "listo").length;
+  const cartel = v ? CARTEL[v.cartel] : null;
 
   return (
     <div className="space-y-3">
@@ -239,83 +138,83 @@ export default function ValidacionDeDocumentos({
             ? "Cargando…"
             : procesando
               ? "Revisando todo contra las bases… suele tardar entre 1 y 3 minutos."
-              : r && validacion
-                ? `Última: ${formatMomento(validacion.terminado_en ?? validacion.creado_en, "diaHora")} · ${cumplen} de ${r.requisitos.length} requisitos cumplen${leyoElZip ? ` · leyó ${validacion.archivos.length} archivos del ZIP` : ""}${validacion.costo_usd != null ? ` · costó ${textoDeCosto(validacion.costo_usd)}` : ""}`
-                : validacion?.estado === "error"
-                  ? `Intentado el ${formatMomento(validacion.terminado_en ?? validacion.creado_en, "diaHora")}`
+              : val?.estado === "listo"
+                ? `Última: ${formatMomento(val.terminado_en ?? val.creado_en, "diaHora")} · ${cumplen} de ${deLaIA.length} requisitos cumplen${val.archivos_leidos > 0 ? ` · leyó ${val.archivos_leidos} archivos` : ""}${val.costo_usd != null ? ` · costó ${textoDeCosto(val.costo_usd)}` : ""}`
+                : val?.estado === "error"
+                  ? `Intentado el ${formatMomento(val.terminado_en ?? val.creado_en, "diaHora")}`
                   : hayAnalisis
-                    ? "La IA lee todo lo que va en el ZIP y lo revisa contra lo que piden las bases. La decisión de subir es tuya."
+                    ? "La IA lee todo lo que va en el ZIP y lo revisa contra lo que piden las bases. Si nada cambió, repite el mismo veredicto sin costo. La decisión de subir es tuya."
                     : "Primero analiza las bases: la validación revisa su checklist."}
         </span>
       </div>
 
-      {!procesando && validacion?.estado === "error" && (
-        <p className="text-sm text-red-600">{validacion.error}</p>
+      {!procesando && val?.estado === "error" && (
+        <p className="text-sm text-red-600">{val.error}</p>
       )}
-      {!procesando && (
+      {!procesando && v && (
         <div className="space-y-2">
-          {listo && (
+          {cartel && (
             <p
-              className={`inline-block rounded border px-2 py-1 text-sm font-semibold ${listo.clases}`}
+              className={`inline-block rounded border px-2 py-1 text-sm font-semibold ${cartel.clases}`}
             >
-              {listo.titulo}
+              {cartel.titulo}
             </p>
           )}
-          {conAvisos && (
+          {v.cartel === "vieja" && v.cambios.length > 0 && (
+            <p className="text-xs text-gray-600">{v.cambios.join(" ")}</p>
+          )}
+          {v.cartel === "avisos" && (
             <p className="text-xs text-gray-500">
-              Lo de abajo, en amarillo, son sugerencias: no impiden postular.
+              Lo amarillo son avisos: no impiden postular.
             </p>
           )}
-          {enOrden.length > 0 && (
+          {pendientes.length > 0 && (
             <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
-              {enOrden.map((f) => (
-                <FilaPendiente key={f.clave} fila={f} />
+              {pendientes.map((f, i) => (
+                <FilaDelPaso3
+                  key={`${i}-${f.que}-${f.detalle[0] ?? ""}`}
+                  fila={f}
+                />
               ))}
             </ul>
           )}
-          {r && (
-            <p className="text-xs text-gray-500">
-              El estado de cada requisito, también los que cumplen, está en
-              «Bases y criterios».
-            </p>
-          )}
         </div>
       )}
-      {!procesando && validacion && validacion.no_leidos.length > 0 && (
+      {!procesando && val && val.no_leidos.length > 0 && (
         <p className="text-xs text-amber-700">
-          No leyó: {validacion.no_leidos.map((n) => n.nombre).join(", ")}
+          No leyó: {val.no_leidos.map((n) => n.nombre).join(", ")}
         </p>
       )}
     </div>
   );
 }
 
-/** Una línea de lo pendiente: con título y detalle (un documento, un
- *  requisito, algo que falta en el ZIP) o solo un texto. */
-type Fila = { clave: string; grave: boolean } & (
-  | { titulo: string; detalle: ReactNode }
-  | { texto: string }
-);
-
-function FilaPendiente({ fila }: { readonly fila: Fila }) {
-  const sello = fila.grave ? GRAVE : MENOR;
+/** Una fila: el sello del estado siempre en el mismo lugar, el requisito
+ *  (o el archivo), lo que hay que hacer y dónde lo encontró la IA. */
+function FilaDelPaso3({ fila }: { readonly fila: FilaDelVeredicto }) {
+  const sello = SELLO[fila.estado];
+  const [primero, ...resto] = fila.detalle;
+  const titulo = fila.que || primero || "";
+  const detalle = fila.que ? fila.detalle : resto;
+  const conDonde = Boolean(fila.donde) && fila.de === "ia";
   return (
     <li className="flex gap-3 px-3 py-2">
       <span
-        className={`mt-0.5 h-fit shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${sello.clases}`}
+        className={`mt-0.5 h-fit w-20 shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-center text-xs font-semibold ${sello.clases}`}
       >
         {sello.label}
       </span>
-      {"texto" in fila ? (
-        <p className="min-w-0 text-sm text-gray-700">{fila.texto}</p>
-      ) : (
-        <div className="min-w-0">
-          <p className="text-sm text-gray-900">{fila.titulo}</p>
-          <div className="text-xs text-gray-500 space-y-0.5">
-            {fila.detalle}
+      <div className="min-w-0">
+        <p className="text-sm text-gray-900">{titulo}</p>
+        {(detalle.length > 0 || conDonde) && (
+          <div className="space-y-0.5 text-xs text-gray-500">
+            {detalle.map((d) => (
+              <p key={d}>{d}</p>
+            ))}
+            {conDonde && <p className="text-gray-400">En «{fila.donde}»</p>}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </li>
   );
 }

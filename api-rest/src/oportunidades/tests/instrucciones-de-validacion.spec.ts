@@ -26,6 +26,26 @@ const REQUISITOS = [
 ];
 
 describe('lo que lee la IA para validar', () => {
+  it('01-12: grave solo lo objetivo; el plazo, el precio y el alcance de la empresa nunca (4364-621-COT26)', () => {
+    const t = instruccionesDeValidacion({
+      codigo: '4364-621-COT26',
+      nombre: 'Alimentación HPV 2026',
+      organismo: null,
+      fecha_cierre: null,
+      hoy: '2026-12-01',
+      oferente: null,
+      carpeta: [],
+      requisitos: REQUISITOS,
+      criterios: [],
+    });
+    expect(t).toContain(
+      'un formulario o documento obligatorio que falta o está vencido, una firma que falta, un monto o precio en blanco o que no cuadra, un [COMPLETAR] o [ILEGIBLE] que quedó',
+    );
+    expect(t).toContain('LAS DECISIONES DE LA EMPRESA NUNCA SON GRAVES');
+    expect(t).toContain('un plazo de 30 días hábiles con fechas fijas');
+    expect(t).not.toContain('algo que no cubre lo que piden las bases');
+  });
+
   it('decisión 85: la respuesta trae la gravedad de cada requisito y los otros problemas graves aparte', () => {
     expect(ESQUEMA_DE_VALIDACION.required).toContain('otros_graves');
     expect(
@@ -74,9 +94,7 @@ describe('lo que lee la IA para validar', () => {
     expect(t).toContain('Certificado F30: F30 octubre.pdf (no vence)');
     // Decisión 85: cada hallazgo, grave o menor; desde la 105, grave solo
     // lo que puede dejar fuera la oferta.
-    expect(t).toContain(
-      '"grave" solo si puede dejar la oferta fuera de bases o anularla',
-    );
+    expect(t).toContain('"grave" SOLO si es objetivo');
     expect(t).toContain('va en "otros_graves" si es grave');
     expect(t).toContain('Precio (30%)');
     expect(t).toContain('"vencido"');
@@ -167,7 +185,7 @@ describe('lo que lee la IA para validar', () => {
     // neto por ítem vacía.
     expect(t).toContain('LOS PRECIOS, SIEMPRE');
     expect(t).toContain(
-      'Una celda de precio en blanco, un precio que no está en neto',
+      'Una celda de precio en blanco (también la que dice «Incluido», «Incluido en…» o un guion en vez de un monto), un precio que no está en neto',
     );
     expect(t).toContain('la oferta económica no se corrige después del cierre');
     expect(t).toContain(
@@ -235,15 +253,33 @@ describe('lo que lee la IA para validar', () => {
     // Felipe: "mientras el representante legal y el coordinador del evento
     // estén, el papel es válido".
     expect(t).toContain(
-      'vale si la firman el representante legal (Hernán Felipe Vargas Droguett) y el coordinador del servicio (Camila Carvajal)',
+      'vale si la firma gente de la empresa: el representante legal (Hernán Felipe Vargas Droguett), el coordinador del servicio (Camila Carvajal) o cualquier trabajador',
     );
-    // Decisión 105: la firma que falta cuesta puntaje, no deja fuera.
+    // Decisión 148: ninguna persona en particular; sin firmas, menor.
     expect(t).toContain(
-      'No pidas fecha ni las firmas del resto del personal. Si falta la firma de uno de los dos, es "menor"',
+      'No pidas la firma de una persona en particular, ni fecha, ni las firmas de todo el personal',
+    );
+    expect(t).toContain('Solo si no trae ninguna firma es "menor"');
+    expect(t).not.toContain('Si falta la firma de uno de los dos');
+    // Decisión 155: el estado de la OC lo pone el comprador; nunca grave.
+    expect(t).toContain(
+      'una orden de compra presentada como respaldo cuenta como respaldo presentado',
+    );
+    expect(t).toContain(
+      'el requisito "cumple" (es un tema de puntaje: dilo en la observación), nunca "grave" ni un aviso',
+    );
+    // El rojo se explica siempre igual; ante la duda, menor.
+    expect(t).toContain(
+      'PARA MARCAR "grave" TIENES QUE PODER DECIR POR QUÉ DEJA FUERA LA OFERTA',
+    );
+    expect(t).toContain('Ante la duda entre "grave" y "menor", es "menor".');
+    // Lo que las bases no piden: solo un problema de fondo.
+    expect(t).toContain(
+      'La vigencia o la antigüedad de lo que va en el ZIP sin que las bases lo pidan',
     );
   });
 
-  it('decisión 105: rojo solo lo que puede dejar fuera la oferta; lo que cuesta puntaje, amarillo', () => {
+  it('decisiones 105 y 156: rojo solo lo que puede dejar fuera; amarillo lo que está mal; el puntaje no es un aviso', () => {
     const t = instruccionesDeValidacion({
       codigo: '5040-14-LE26',
       nombre: 'Día de Campo del Dirigente Social 2026',
@@ -256,12 +292,57 @@ describe('lo que lee la IA para validar', () => {
       criterios: [],
     });
     // Felipe: "rojo es algo que puedan dejarme fuera de la postulación".
+    // Desde el 01-12 (directriz de Felipe): grave solo lo objetivo.
+    expect(t).toContain('Lo demás que esté MAL y se pueda corregir es "menor"');
+    // Decisión 156. Felipe: "lo que quiero ver es solamente señales de que
+    // algo está mal. No cuánto vale... eso lo tengo en bases y criterios".
     expect(t).toContain(
-      '"menor" si solo le cuesta puntaje, aunque después no se pueda corregir',
+      'SOLO AVISAS LO QUE ESTÁ MAL, NO CÓMO SACAR MÁS PUNTAJE',
     );
     expect(t).toContain(
-      'Lo que falla es "grave" solo si puede dejar fuera la oferta o anularla; si solo le cuesta puntaje o es de forma, "menor".',
+      'Ese requisito va "cumple" y en "observacion" dices, en una frase, cómo está frente al criterio',
+    );
+    expect(t).not.toContain('lo que solo cuesta puntaje, la forma');
+    expect(t).toContain(
+      'Lo que falla es "grave" solo con la regla objetiva de arriba; lo demás, "menor".',
     );
     expect(t).not.toContain('costarle puntaje');
+  });
+
+  it('decisión 159: con una validación anterior, la ve con lo que cambió y se le pide el mismo veredicto (la 1532886-7, 49 y 50)', () => {
+    const contexto = {
+      codigo: '1532886-7-LE26',
+      nombre: 'Día del Funcionario',
+      organismo: null,
+      fecha_cierre: null,
+      hoy: '2026-12-02',
+      oferente: null,
+      carpeta: [],
+      requisitos: REQUISITOS,
+      criterios: [],
+    };
+    expect(instruccionesDeValidacion(contexto)).not.toContain(
+      'TU VALIDACIÓN ANTERIOR',
+    );
+    const t = instruccionesDeValidacion({
+      ...contexto,
+      anterior: {
+        requisitos: [
+          {
+            que: 'Registro de empresa de guardias ante OS10',
+            estado: 'cumple',
+            gravedad: 'menor',
+            donde: 'AUTOIZACION RENOVAC. EMPRESA 2024.pdf',
+            observacion: 'Es la autorización OS10 de la empresa externa.',
+          },
+        ],
+        cambios: ['Cambió «Anexo 1.docx».'],
+      },
+    });
+    expect(t).toContain(
+      '- Registro de empresa de guardias ante OS10: cumple (menor) en «AUTOIZACION RENOVAC. EMPRESA 2024.pdf». Es la autorización OS10 de la empresa externa.',
+    );
+    expect(t).toContain('DESDE ENTONCES CAMBIÓ: Cambió «Anexo 1.docx».');
+    expect(t).toContain('repite el mismo estado, la misma gravedad');
   });
 });

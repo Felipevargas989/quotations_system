@@ -382,17 +382,6 @@ export const ESTADOS_DE_VALIDACION: ReadonlyArray<{
   },
 ];
 
-/** Cuántos requisitos hay en cada estado. */
-export const contarPorEstadoDeValidacion = (
-  requisitos: Array<{ estado: string }>,
-): Record<"cumple" | "falta" | "vencido" | "revisar", number> => {
-  const conteo = { cumple: 0, falta: 0, vencido: 0, revisar: 0 };
-  for (const r of requisitos) {
-    if (r.estado in conteo) conteo[r.estado as keyof typeof conteo] += 1;
-  }
-  return conteo;
-};
-
 /** LA FICHA ORDENADA (Felipe, 17-10: "quedó muy desordenado... difícil
  *  de leer"). Arriba solo lo que deja fuera (máximo 5); lo demás, plegado.
  *  Un análisis anterior al 17-10 trae todo junto en `alertas`: se muestra
@@ -409,25 +398,6 @@ export const alertasDelAnalisis = (r: {
         separadas: true,
       }
     : { dejanFuera: [], condiciones: r.alertas ?? [], separadas: false };
-
-/** El veredicto de arriba: ¿se puede subir así? */
-export const LISTO_PARA_POSTULAR: Record<
-  "si" | "casi" | "no",
-  { titulo: string; clases: string }
-> = {
-  si: {
-    titulo: "Lista para postular",
-    clases: "bg-green-50 border-green-200 text-green-800",
-  },
-  casi: {
-    titulo: "Casi lista: faltan detalles",
-    clases: "bg-amber-50 border-amber-200 text-amber-900",
-  },
-  no: {
-    titulo: "Todavía no: falta algo obligatorio",
-    clases: "bg-red-50 border-red-200 text-red-800",
-  },
-};
 
 /** La carpeta de documentos de la empresa (doc 17 §5.5): lo que suelen
  *  pedir las bases. Mismos valores que `TIPOS_DE_DOCUMENTO` del motor. */
