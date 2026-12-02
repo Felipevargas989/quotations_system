@@ -4,6 +4,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  FileText,
+  FolderPlus,
   Pencil,
   Sparkles,
 } from "lucide-react";
@@ -13,7 +15,9 @@ import { marcaDelAmbiente } from "../../constants/facturacion";
 import {
   emitirDte,
   guardarAprobada,
+  guardarProFormaDelDte,
   prepararDte,
+  proFormaDelDte,
   revisarDte,
   type DocumentoTributario,
   type DtePedido,
@@ -208,6 +212,8 @@ export default function RevisionDeLaFacturacion({
   // Lo que se está corrigiendo, con su revisión del motor.
   const [enCurso, setEnCurso] = useState<EnCorreccion | null>(null);
   const [emitiendo, setEmitiendo] = useState(false);
+  // §9.63: la pro forma que se está armando («bajar» o «guardar»).
+  const [proForma, setProForma] = useState<"bajar" | "guardar" | null>(null);
   const [resultados, setResultados] = useState<Record<string, Resultado>>({});
 
   const dteDe = (j: number): RevisadoParaLaMasiva | undefined =>
@@ -491,6 +497,89 @@ export default function RevisionDeLaFacturacion({
     </span>
   );
 
+  // CADA BOTÓN, SIEMPRE EN SU LUGAR (Felipe, 01-12: *"el botón listo y
+  // aprobar (…) como que se mueven"*). Antes «Aprobar» iba al medio en el
+  // documento y a la derecha al corregir, justo donde después queda
+  // «Facturar»: un segundo clic podía caer en el botón equivocado. Ahora
+  // «Facturar» está siempre a la derecha (apagado mientras se corrige) con
+  // un ancho que no cambia con el monto, y «Aprobar» siempre a su izquierda.
+  const facturar = (corrigiendoAhora: boolean) => (
+    <button
+      type="button"
+      onClick={() => void emitir()}
+      disabled={corrigiendoAhora || emitiendo || porEmitir.length === 0}
+      title={
+        corrigiendoAhora ? "Termina la corrección para facturar" : undefined
+      }
+      className={`${corrigiendoAhora ? "hidden sm:inline-block" : ""} whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:min-w-[19rem]`}
+    >
+      {emitiendo
+        ? "Emitiendo…"
+        : porEmitir.length === 0
+          ? "Facturar las 0 aprobadas"
+          : `${porEmitir.length === 1 ? "Facturar la aprobada" : `Facturar las ${porEmitir.length} aprobadas`} · ${clp(total)}`}
+    </button>
+  );
+  const anchoAprobar = "min-w-[6.75rem] justify-center";
+
+  // LA PRO FORMA (doc 19 §9.63; Felipe, 02-12: muchos clientes piden ver la
+  // factura antes de que se emita, para aprobarla o sacar la OC). Sale de lo
+  // que se está mirando: lo corregido si se está corrigiendo, y si no, lo
+  // revisado. El motor la arma con la MISMA revisión: no emite ni guarda
+  // nada en lo tributario. Va a la IZQUIERDA del pie: «Corregir», «Aprobar»
+  // y «Facturar» siguen exactamente donde estaban (PR #458 y #461).
+  const pedidaActual =
+    (corrigiendo ? enCurso?.dte.pedida : null) ?? dte?.pedida;
+  const conProForma = async (como: "bajar" | "guardar") => {
+    if (!pedidaActual) return;
+    setProForma(como);
+    try {
+      const pedida = conSuLinea(pedidaActual, item);
+      if (como === "guardar") {
+        const doc = await guardarProFormaDelDte(evento.id, pedida);
+        toast.success(`Quedó en Documentos → Otros: «${doc.file_name}»`);
+      } else {
+        const { pdf, archivo } = await proFormaDelDte(evento.id, pedida);
+        const url = URL.createObjectURL(pdf);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = archivo;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+    } catch (e) {
+      toast.error(humanizeApiError(e, "No se pudo armar la pro forma."));
+    } finally {
+      setProForma(null);
+    }
+  };
+  const botonesDeLaProForma = termino ? null : (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => void conProForma("bajar")}
+        disabled={!pedidaActual || proForma !== null || emitiendo}
+        title="Baja un PDF con cómo va a quedar, para mandárselo al cliente. No emite nada."
+        className={claseBoton}
+      >
+        <FileText size={14} /> {proForma === "bajar" ? "Armando…" : "Pro forma"}
+      </button>
+      <button
+        type="button"
+        onClick={() => void conProForma("guardar")}
+        disabled={!pedidaActual || proForma !== null || emitiendo}
+        title="Deja la pro forma en Documentos → Otros del evento, para adjuntarla a un correo"
+        aria-label="Dejar la pro forma en Documentos del evento"
+        className={`${claseBoton} px-2.5`}
+      >
+        <FolderPlus size={14} />
+        <span className="hidden lg:inline">
+          {proForma === "guardar" ? "Guardando…" : "A Documentos"}
+        </span>
+      </button>
+    </div>
+  );
+
   const pie = termino ? (
     <button
       type="button"
@@ -528,10 +617,11 @@ export default function RevisionDeLaFacturacion({
             ? (loQueLeFalta(enCurso.dte.vista) ?? "Revisando…")
             : undefined
         }
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 ${anchoAprobar}`}
       >
         <Check size={14} /> Aprobar
       </button>
+      {facturar(true)}
     </>
   ) : (
     <>
@@ -550,26 +640,25 @@ export default function RevisionDeLaFacturacion({
             onClick={() => aprobar()}
             disabled={emitiendo || aprobado || !dte?.vista.ok}
             title={falta ?? undefined}
-            className={`${claseBoton} ${aprobado ? "border-emerald-300 text-emerald-700" : ""}`}
+            className={`${claseBoton} ${anchoAprobar} ${aprobado ? "border-emerald-300 text-emerald-700" : ""}`}
           >
             <Check size={14} /> {aprobado ? "Aprobada" : "Aprobar"}
           </button>
         </>
       )}
-      <button
-        type="button"
-        onClick={() => void emitir()}
-        disabled={emitiendo || porEmitir.length === 0}
-        className="whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-      >
-        {emitiendo
-          ? "Emitiendo…"
-          : porEmitir.length === 0
-            ? "Facturar las 0 aprobadas"
-            : `${porEmitir.length === 1 ? "Facturar la aprobada" : `Facturar las ${porEmitir.length} aprobadas`} · ${clp(total)}`}
-      </button>
+      {facturar(false)}
     </>
   );
+
+  // POR QUÉ «APROBAR» ESTÁ APAGADO, A LA VISTA (Felipe, 01-12, evento #481:
+  // *"no hay nada que me deje aprobar"*): antes el motivo solo salía al
+  // pasar el mouse por el botón mientras se corrige. Va en su propia
+  // línea, arriba de los botones, para que ellos no se muevan.
+  // Solo al corregir: en el documento ya lo dice «Lo del evento».
+  const porQueNo =
+    !termino && corrigiendo && enCurso && !enCurso.listo
+      ? loQueLeFalta(enCurso.dte.vista)
+      : null;
 
   return (
     <Modal
@@ -582,7 +671,24 @@ export default function RevisionDeLaFacturacion({
       onCerrar={() => {
         if (!emitiendo) onCerrar();
       }}
-      pie={pie}
+      pie={
+        <div className="flex w-full flex-col items-end gap-2">
+          {porQueNo && (
+            <p
+              role="alert"
+              className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+            >
+              No se puede aprobar: {porQueNo}
+            </p>
+          )}
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            {botonesDeLaProForma ?? <span />}
+            <div className="ml-auto flex items-center justify-end gap-2">
+              {pie}
+            </div>
+          </div>
+        </div>
+      }
     >
       {termino ? (
         <table className="w-full text-sm">

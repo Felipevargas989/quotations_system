@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { api, apiRequest } from "./api";
 import type { MedioDePago } from "../constants/facturacion";
 
 // El DTE del evento (doc 19 §9.2 y §9.20): la factura o la boleta. Al abrir
@@ -264,6 +264,47 @@ export const emitirDte = async (
     "POST",
     pedida,
   )) as DocumentoTributario;
+
+/** §9.63: la pro forma en PDF, de lo mismo que se revisa (lo corregido
+ *  incluido). No emite ni guarda nada. Si el motor dice que no, su mensaje
+ *  viene dentro de un Blob: se lee para que humanizeApiError lo encuentre. */
+export const proFormaDelDte = async (
+  quotationId: string,
+  pedida: DtePedido,
+): Promise<{ pdf: Blob; archivo: string }> => {
+  try {
+    const r = await api.post<Blob>(`${ruta(quotationId)}/pro-forma`, pedida, {
+      responseType: "blob",
+    });
+    const disposicion = String(r.headers["content-disposition"] ?? "");
+    const enUtf8 = /filename\*=UTF-8''([^;]+)/.exec(disposicion)?.[1];
+    return {
+      pdf: r.data,
+      archivo: enUtf8 ? decodeURIComponent(enUtf8) : "Pro forma.pdf",
+    };
+  } catch (e) {
+    const respuesta = (e as { response?: { data?: unknown } }).response;
+    if (respuesta?.data instanceof Blob) {
+      try {
+        respuesta.data = JSON.parse(await respuesta.data.text());
+      } catch {
+        // No era JSON: queda como vino.
+      }
+    }
+    throw e;
+  }
+};
+
+/** §9.63: la misma pro forma, en Documentos → «Otros» del evento. */
+export const guardarProFormaDelDte = async (
+  quotationId: string,
+  pedida: DtePedido,
+) =>
+  (await apiRequest(
+    `${ruta(quotationId)}/pro-forma/guardar`,
+    "POST",
+    pedida,
+  )) as { id: number; file_name: string; category: string };
 
 /** §9.48: «Aprobar» guarda el documento tal como se revisó; el motor lo
  *  revisa de nuevo y no guarda lo que no está listo. */
