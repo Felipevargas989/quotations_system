@@ -5,12 +5,14 @@ import { toast } from "../../components/toast/Toast";
 import {
   getAdjuntos,
   getAnalisis,
+  getOferente,
   getValidacion,
   pedirValidacion,
 } from "../../services/oportunidades.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
 import type { FilaDelChecklist } from "./checklistDeDocumentos";
+import { cumplidoPorLaValidacion } from "./cumplidoPorLaValidacion";
 import { sinLosWordYaFirmados } from "./firmarTodos";
 import {
   notaGrave,
@@ -102,6 +104,11 @@ export default function ValidacionDeDocumentos({
     queryKey: claveDeLaPostulacion(oportunidadId),
     queryFn: () => getAdjuntos(oportunidadId, "postulacion"),
   });
+  // La misma consulta que usa la lista de las bases (useChecklistDeDocumentos).
+  const { data: vista } = useQuery({
+    queryKey: ["oportunidades", "oferente"],
+    queryFn: getOferente,
+  });
 
   const pedir = useMutation({
     mutationFn: () => pedirValidacion(oportunidadId),
@@ -112,11 +119,21 @@ export default function ValidacionDeDocumentos({
 
   const hayAnalisis = analisis?.estado === "listo";
   const bases = hayAnalisis ? analisis.resultado : null;
-  const faltantes = useChecklistDeDocumentos(
-    oportunidadId,
-    bases,
-    cierre,
-  ).filter(faltaEnElZip);
+  // Decisión 158 (02-12): lo que la última validación, al día, ya dio por
+  // cumplido en un archivo que sigue ahí no falta, aunque su nombre no lo
+  // diga (el OS10 de la 1532886-7 en «AUTOIZACION RENOVAC. EMPRESA
+  // 2024.pdf»). Lo vencido sigue: lo decide la fecha de la carpeta.
+  const faltantes = useChecklistDeDocumentos(oportunidadId, bases, cierre)
+    .filter(faltaEnElZip)
+    .filter(
+      (f) =>
+        !cumplidoPorLaValidacion(
+          f,
+          validacion,
+          postulacion,
+          vista?.documentos ?? [],
+        ),
+    );
   const procesando = validacion?.estado === "procesando" || pedir.isPending;
   const r = validacion?.estado === "listo" ? validacion.resultado : null;
   const documentos = sinLosWordYaFirmados(postulacion);
