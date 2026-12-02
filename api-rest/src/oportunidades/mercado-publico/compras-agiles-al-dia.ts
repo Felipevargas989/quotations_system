@@ -15,6 +15,13 @@ import type { CompraAgilListada } from './tipos';
 
 type Conocido = { fecha_cierre: string | null; estado: string | null };
 
+/** Una compra que ya terminó: su cierre no se mueve. Mercado Público sigue
+ *  anotando la fecha de un posible segundo llamado en una cancelada, y el
+ *  02-12 la Navidad del Hospital de Bulnes (1057706-6-COT26) quedó
+ *  «Cancelada» con el cierre en el 3-12, como si siguiera abierta. */
+export const TERMINADA =
+  /cancelad|desiert|seleccionad|adjudicad|revocad|cerrad|emitida|suspendid|recepci/i;
+
 const texto = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() ? v.trim() : null;
 
@@ -25,9 +32,14 @@ export const loQueDiceHoy = (
 ): { estado: string | null; fecha_cierre: string | null } => {
   const estado = (d?.estado ?? null) as { glosa?: unknown } | null;
   const fechas = (d?.fechas ?? null) as Record<string, unknown> | null;
+  const glosa = texto(estado?.glosa);
   return {
-    estado: texto(estado?.glosa),
-    fecha_cierre: fechaChileAIso(texto(fechas?.fecha_cierre)),
+    estado: glosa,
+    // Terminada, el cierre queda como estaba.
+    fecha_cierre:
+      glosa && TERMINADA.test(glosa)
+        ? null
+        : fechaChileAIso(texto(fechas?.fecha_cierre)),
   };
 };
 
@@ -56,7 +68,9 @@ export const puestasAlDia = (
     const guardado = codigo ? conocidos.get(codigo) : undefined;
     if (!codigo || !guardado) continue;
     const hoy = loQueDiceHoy(item);
+    const terminada = TERMINADA.test(hoy.estado ?? guardado.estado ?? '');
     const cierreMovido =
+      !terminada &&
       hoy.fecha_cierre !== null &&
       cierreCambio(guardado.fecha_cierre, hoy.fecha_cierre);
     const otroEstado = hoy.estado !== null && hoy.estado !== guardado.estado;
