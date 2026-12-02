@@ -13,6 +13,7 @@ import { trabajaElTipo } from 'src/auth/permisos';
 import { OPERATIONS_AND_UP } from 'src/auth/roles.decorator';
 import { cerebroPara } from 'src/cerebro/cerebro';
 import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
+import { FacturasDelEventoService } from 'src/facturacion/facturas/facturas-del-evento.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { LogisticsService } from 'src/logistics/logistics.service';
 import {
@@ -265,6 +266,8 @@ export class AsistenteService {
     @Optional() private readonly seguimiento?: SeguimientoConIAService,
     // «Envía las solicitadas» (doc 20 §19).
     @Optional() private readonly envios?: EnvioDesdeElChat,
+    // Las facturas de un evento (doc 20 §21).
+    @Optional() private readonly facturas?: FacturasDelEventoService,
   ) {
     this.logger.setContext(AsistenteService.name);
   }
@@ -354,6 +357,7 @@ export class AsistenteService {
       alcance: this.alcance,
       seguimiento: this.seguimiento,
       envios: this.envios,
+      facturas: this.facturas,
     };
     const sistema: Anthropic.TextBlockParam[] = [
       {

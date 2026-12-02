@@ -13,6 +13,7 @@ import { UsersModule } from 'src/users/users.module';
 import { ChoquesRepository } from './choques/choques.repository';
 import { ChoquesDeFechaService } from './choques/choques.service';
 import { EnvioConBeliaService } from './envio-belia/envio-con-belia.service';
+import { RespuestaConBeliaService } from './envio-belia/respuesta-con-belia.service';
 import { SeguimientoConBeliaService } from './envio-belia/seguimiento-con-belia.service';
 import { EnvioCotizacionService } from './envio-cotizacion.service';
 import {
@@ -68,6 +69,7 @@ import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
     // El envío de las solicitadas con BelIA (doc 20 §19).
     EnvioConBeliaService,
     SeguimientoConBeliaService,
+    RespuestaConBeliaService,
     ChoquesDeFechaService,
     ChoquesRepository,
     QuotationsRepository,
@@ -89,6 +91,7 @@ import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
     // El envío de las solicitadas con BelIA (doc 20 §19).
     EnvioConBeliaService,
     SeguimientoConBeliaService,
+    RespuestaConBeliaService,
   ],
 })
 export class QuotationsModule {}

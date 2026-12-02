@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CerebroModule } from 'src/cerebro/cerebro.module';
 import { ClientsModule } from 'src/clients/clients.module';
+import { FacturacionModule } from 'src/facturacion/facturacion.module';
 import { LogisticsModule } from 'src/logistics/logistics.module';
 import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-followups.module';
 import { QuotationsModule } from 'src/quotations/quotations.module';
@@ -32,6 +33,8 @@ import { SeguimientoDesdeElChat } from './propuestas/seguimiento-desde-el-chat';
     ClientsModule,
     // Lo que aprendió BelIA: las lecciones de cada empresa (doc 20 §17).
     CerebroModule,
+    // Las facturas de un evento (doc 20 §21): solo lectura.
+    FacturacionModule,
   ],
   controllers: [AsistenteController],
   providers: [

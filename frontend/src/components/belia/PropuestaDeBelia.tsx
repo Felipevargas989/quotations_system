@@ -58,6 +58,9 @@ export default function PropuestaDeBelia({
   const esEnvio = p.tipo === "envio";
   // El seguimiento que envía BelIA (doc 20 §20): la misma tarjeta, sin PDF.
   const envioDeSeguimiento = esEnvio && p.envio?.clase === "seguimiento";
+  // El correo a pedido (doc 20 §22): lo que la persona pidió decirle, con
+  // sus facturas adjuntas si las lleva.
+  const envioDeRespuesta = esEnvio && p.envio?.clase === "respuesta";
   const [correoCompleto, setCorreoCompleto] = useState(false);
   const Icono = esEnvio
     ? Send
@@ -93,6 +96,8 @@ export default function PropuestaDeBelia({
                   ? "Seguimiento por correo"
                   : envioDeSeguimiento
                     ? "Envío del seguimiento"
+                    : envioDeRespuesta
+                      ? "Envío de un correo"
                     : esEnvio
                       ? "Envío de la cotización"
                       : esCliente
@@ -143,15 +148,28 @@ export default function PropuestaDeBelia({
               </dd>
               <dt className="text-slate-500">Asunto</dt>
               <dd className="text-slate-800">{p.envio.asunto}</dd>
-              <dt className="text-slate-500">Total</dt>
-              <dd className="font-semibold text-slate-900">
-                {p.envio.total}
-                <span className="ml-1.5 font-normal text-slate-500">
-                  {envioDeSeguimiento
-                    ? "· sin adjunto (la cotización ya salió)"
-                    : "· con el PDF adjunto"}
-                </span>
-              </dd>
+              {envioDeRespuesta ? (
+                <>
+                  <dt className="text-slate-500">Adjunto</dt>
+                  <dd className="font-semibold text-slate-900">
+                    {p.envio.adjuntos?.length
+                      ? p.envio.adjuntos.join(" · ")
+                      : "Sin adjuntos"}
+                  </dd>
+                </>
+              ) : (
+                <>
+                  <dt className="text-slate-500">Total</dt>
+                  <dd className="font-semibold text-slate-900">
+                    {p.envio.total}
+                    <span className="ml-1.5 font-normal text-slate-500">
+                      {envioDeSeguimiento
+                        ? "· sin adjunto (la cotización ya salió)"
+                        : "· con el PDF adjunto"}
+                    </span>
+                  </dd>
+                </>
+              )}
             </dl>
             <div
               className={`whitespace-pre-wrap rounded-lg border-l-4 border-emerald-700/40 bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-800 ring-1 ring-slate-200 ${
