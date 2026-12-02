@@ -4164,27 +4164,41 @@ Facturación; las traídas se anotaron; a la 394 y la 391 se les trajo de
 nuevo el PDF. Quedaron 43 de 43 en su evento y ninguno sin archivo.
 Respaldo en `02_RESPALDOS/cambios_de_datos/respaldo_facturas_al_evento_2026-12-02.json`.
 
-**Lo que cambia en el motor:**
-- **El repaso de cada hora** (`CopiasEnElEventoService`, con su reloj
-  `CopiasEnElEventoCronService` a los 25 minutos; como todos los relojes,
-  solo en producción). Mira lo emitido de un evento en los últimos 60 días
-  (`DIAS_DEL_REPASO`): si no tiene PDF, se lo pide a facturacion.cl y lo
-  deja en Documentos → Facturas; si tiene PDF pero no está en el evento, lo
-  anota (si el archivo sigue) o lo trae de nuevo (si no). Es lo mismo que
-  hace «Ver» en la lista, pero solo. Nada se borra: solo se agrega lo que
-  falta. Un documento que se quite a mano de Documentos vuelve en la hora
-  siguiente: la regla de Felipe es que todas queden.
+**Lo que cambia en el motor** (Felipe, 02-12, al ver la primera versión,
+un repaso de cada hora sobre 60 días: *"me parece demasiado trabajo para
+algo que es mucho más chico (…) que siga un paso lógico, que cuando el
+sistema recibe la factura de facturación se gatille algo y que ese algo
+la lleve al evento"*):
+- **La factura insiste sola por su PDF.** Al emitir, como siempre, queda
+  marcada con su evento y pide su PDF. Si facturacion.cl todavía no lo
+  tiene, lo vuelve a pedir a los 5, 10, 20 y 40 segundos, a los 100
+  segundos y a los 3,7 minutos (lo de antes), y desde ahora también a los
+  5, 15 y 30 minutos, a la hora y a las 12, 24 y 36 horas de emitida
+  (`REINTENTOS_DEL_PDF_MS`; Felipe: *"pide los 5, 15, 30, cada una hora,
+  cada 12 horas, cada 24 horas, 36 horas"*). Antes se rendía a los 9
+  minutos. Cuando llega, queda en Documentos → Facturas de su evento
+  (`guardarCopiaDelPdf`, sin cambios). facturacion.cl no avisa cuando lo
+  tiene: hay que preguntarle.
+- **Al encender el motor se retoma.** Los intentos viven en la memoria del
+  motor y se perdían en cada reinicio (cada mejora que se sube). Al
+  encender, una sola consulta busca lo emitido en las últimas 36 horas que
+  sigue sin PDF (`CopiasEnElEventoRepository.esperandoPdf`) y le retoma los
+  intentos desde donde iban: uno al tiro y los que faltan a su hora
+  (`RetomarPdfsAlEncender`, `intentosQueQuedan`). No hay reloj que revise
+  todo cada hora: el repaso de la primera versión salió.
 - **Las traídas quedan en el evento** (`FacturasTraidasService.traer`): si
   el PDF no estaba ya subido a sus Documentos, se anota con el mismo nombre
   que la emitida («Factura N° 374 · $2.619.929», «Nota de crédito N° 113 ·
   $… · anula la 374»).
-- Las consultas del repaso viven en `CopiasEnElEventoRepository`, aparte de
-  `DocumentosTributariosRepository`, que está en el tope de 800 líneas.
+- Pasadas las 36 horas, «Ver» de la lista de Facturación lo sigue trayendo
+  en un clic (§9.33). Una factura quitada a mano de Documentos no vuelve
+  sola.
 
-**Lo que cubren las pruebas:** `copias-en-el-evento.spec.ts` (sin PDF lo
-trae y lo anota; los 60 días; con PDF fuera del evento solo lo anota; sin
-archivo lo olvida y lo trae; si facturacion.cl no lo tiene, nada y a la
-hora siguiente; un tropiezo no frena a los demás; sin conexión del
-ambiente, nada) y `facturas-traidas.spec.ts` (la traída queda en el
-evento; la que ya estaba subida no se repite). Sin migración. En el
-laboratorio el reloj no corre: se prueba con las pruebas.
+**Lo que cubren las pruebas:** `retomar-pdfs-al-encender.spec.ts` (los
+intentos a los 5, 15 y 30 minutos, a la hora y a las 12, 24 y 36 horas;
+al encender, uno al tiro y los que faltan; pasadas las 36 horas, nada;
+solo lo de las últimas 36 horas sin PDF; cuando llega, queda en su evento;
+si no está, vuelve a pedirlo a las 12 horas; sin conexión del ambiente,
+nada), `copia-del-pdf.spec.ts` (los reintentos al emitir, con la lista
+nueva) y `facturas-traidas.spec.ts` (la traída queda en el evento; la que
+ya estaba subida no se repite). Sin migración.
