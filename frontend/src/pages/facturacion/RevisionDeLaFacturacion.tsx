@@ -543,7 +543,9 @@ export default function RevisionDeLaFacturacion({
         const url = URL.createObjectURL(pdf);
         const a = document.createElement("a");
         a.href = url;
-        a.download = archivo;
+        a.download =
+          archivo ??
+          `Pro forma ${evento.numero}${item.ocNumero ? ` OC ${item.ocNumero}` : ""}.pdf`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       }

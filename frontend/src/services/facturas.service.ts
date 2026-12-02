@@ -271,7 +271,7 @@ export const emitirDte = async (
 export const proFormaDelDte = async (
   quotationId: string,
   pedida: DtePedido,
-): Promise<{ pdf: Blob; archivo: string }> => {
+): Promise<{ pdf: Blob; archivo: string | null }> => {
   try {
     const r = await api.post<Blob>(`${ruta(quotationId)}/pro-forma`, pedida, {
       responseType: "blob",
@@ -280,7 +280,9 @@ export const proFormaDelDte = async (
     const enUtf8 = /filename\*=UTF-8''([^;]+)/.exec(disposicion)?.[1];
     return {
       pdf: r.data,
-      archivo: enUtf8 ? decodeURIComponent(enUtf8) : "Pro forma.pdf",
+      // El navegador solo deja leer el nombre si el motor lo expone (CORS);
+      // si no, la pantalla arma el suyo.
+      archivo: enUtf8 ? decodeURIComponent(enUtf8) : null,
     };
   } catch (e) {
     const respuesta = (e as { response?: { data?: unknown } }).response;
