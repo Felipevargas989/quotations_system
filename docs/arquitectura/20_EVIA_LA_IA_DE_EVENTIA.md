@@ -1171,7 +1171,7 @@ Sin migración. Pruebas: `respuesta-con-belia.spec.ts` y
 `seguimiento-con-belia.spec.ts` (compartido envía, personal deja borrador y
 nunca envía, sin hilo desde contacto@).
 
-## 24. El PDF que falta, las firmas personales y el dueño que envía (02-12-2026, en el laboratorio)
+## 24. El PDF que falta, las firmas personales y el dueño que envía (02-12-2026; en producción desde el 02-12-2026, PR #462)
 
 **El pedido.** Con §23 en producción (PR #459) se le propusieron tres
 mejoras y Felipe dijo *"me gustan los 3"*.
