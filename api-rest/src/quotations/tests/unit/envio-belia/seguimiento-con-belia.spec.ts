@@ -305,7 +305,12 @@ describe('SeguimientoConBeliaService.enviar', () => {
     expect(lecturas.registrarBorrador).toHaveBeenCalledWith(
       expect.objectContaining({ buzon: FELIPE, borrador_id: 'inm1' }),
     );
-    expect(filaAnotada(bitacora).note).toMatch(/buzón personal/);
+    expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
+      usuario,
+      expect.objectContaining({
+        note: expect.stringMatching(/buzón personal/),
+      }),
+    );
   });
 
   it('no envía si el borrador ya no está en Outlook', async () => {
