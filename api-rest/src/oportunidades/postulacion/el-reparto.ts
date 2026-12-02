@@ -188,7 +188,7 @@ export const elPrecioPorItem = (dias: DiaDeLaCotizacion[]): string[] => {
     ...(enNeto
       ? []
       : [
-          'El neto por ítem no da exacto en pesos enteros: si el formulario lo pide, déjalo en blanco y anótalo en pendientes.',
+          'El neto por ítem no da exacto en pesos enteros por persona: si el formulario lo pide en neto, reparte el neto de la oferta entre los ítems con la regla del desglose (cada ítem con su total; el unitario, solo si da entero).',
         ]),
   ];
 };
