@@ -14,6 +14,17 @@ import { mismoRequisito } from "./mismoRequisito";
 // diciendo en rojo «No está en tu carpeta ni en tu postulación» y «Todavía
 // no: falta algo obligatorio».
 //
+//
+// Desde el 02-12 en la noche (validación 50, la misma 1532886-7): basta con
+// que la validación al día haya ENCONTRADO el documento, sea cual sea su
+// estado. Con los mismos archivos dio el OS10 por «cumple» a las 18:57 y por
+// «revisar» (menor: es de la empresa de guardias que se subcontrata) a las
+// 20:18, y la pantalla volvió a decir «Grave · No está en tu carpeta ni en
+// tu postulación» de un archivo que la propia validación nombraba. Si la IA
+// lo encontró con reparos, lo que se ve es su nota con su gravedad, bajo el
+// documento; el rojo «falta» queda solo si la IA dice que falta o no dice
+// dónde está.
+//
 // Manda la validación solo si leyó lo que hay hoy: si después se subió,
 // editó o quitó algo, está vieja y el aviso sigue. Y solo para lo que
 // «falta»: lo vencido lo decide la fecha de la carpeta, no la IA.
@@ -48,9 +59,9 @@ export const laValidacionEstaAlDia = (
 };
 
 /** ¿Una falta de la lista de las bases ya la resolvió la validación? Sí, si
- *  la validación está al día y dio por cumplido el mismo requisito (con
- *  otras palabras, decisión 151), diciendo en qué archivo, y ese archivo
- *  sigue ahí. */
+ *  la validación está al día y encontró el mismo requisito (con otras
+ *  palabras, decisión 151) en un archivo que sigue ahí, aunque lo deje en
+ *  «revisar»: sus reparos salen como su nota, no como «falta». */
 export const cumplidoPorLaValidacion = (
   fila: Pick<FilaDelChecklist, "nombre" | "estado">,
   validacion: ValidacionDeDocumentos | null | undefined,
@@ -65,7 +76,7 @@ export const cumplidoPorLaValidacion = (
   ];
   return (validacion?.resultado?.requisitos ?? []).some(
     (q) =>
-      q.estado === "cumple" &&
+      q.estado !== "falta" &&
       Boolean(q.donde?.trim()) &&
       nombres.some((n) => q.donde.includes(n)) &&
       mismoRequisito(q.que, fila.nombre),

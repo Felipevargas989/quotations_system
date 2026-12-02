@@ -68,7 +68,7 @@ const VALIDACION_49 = {
 
 const FALTA = { nombre: OS10_DE_LAS_BASES, estado: "falta" as const };
 
-describe("decisión 158: lo que la validación ya dio por cumplido no falta", () => {
+describe("decisión 158: lo que la validación al día ya encontró no falta", () => {
   it("el caso real: el OS10 cumple en «AUTOIZACION RENOVAC. EMPRESA 2024.pdf»", () => {
     expect(laValidacionEstaAlDia(VALIDACION_49, POSTULACION, CARPETA)).toBe(
       true,
@@ -121,7 +121,31 @@ describe("decisión 158: lo que la validación ya dio por cumplido no falta", ()
     ).toBe(false);
   });
 
-  it("si la validación no dice dónde, o no cumple, o es de otro requisito, sigue faltando", () => {
+  it("la validación 50: el OS10 en «revisar» (es de la empresa subcontratada) también lo encontró", () => {
+    const v50 = {
+      ...VALIDACION_49,
+      id: 50,
+      creado_en: "2026-12-02T23:18:01.056Z",
+      resultado: {
+        ...VALIDACION_49.resultado,
+        listo: "casi",
+        requisitos: [
+          {
+            ...VALIDACION_49.resultado!.requisitos[0],
+            estado: "revisar",
+            gravedad: "menor",
+            observacion:
+              "La autorización OS10 está vigente hasta noviembre de 2027, pero es de Seguridad VIP Pablo Mondaca y Nicole Acuña SpA (RUT 76.944.489-0), no de Valle del Sol.",
+          },
+        ],
+      },
+    } as unknown as ValidacionDeDocumentos;
+    expect(cumplidoPorLaValidacion(FALTA, v50, POSTULACION, CARPETA)).toBe(
+      true,
+    );
+  });
+
+  it("si la validación no dice dónde, o dice que falta, o es de otro requisito, sigue faltando", () => {
     const con = (q: Record<string, string>) =>
       ({
         ...VALIDACION_49,
@@ -132,7 +156,7 @@ describe("decisión 158: lo que la validación ya dio por cumplido no falta", ()
       }) as ValidacionDeDocumentos;
     for (const v of [
       con({ donde: "" }),
-      con({ estado: "revisar" }),
+      con({ estado: "falta" }),
       con({ que: "Boleta de garantía de seriedad de la oferta" }),
     ]) {
       expect(cumplidoPorLaValidacion(FALTA, v, POSTULACION, CARPETA)).toBe(

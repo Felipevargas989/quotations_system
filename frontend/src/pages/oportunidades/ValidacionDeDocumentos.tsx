@@ -119,10 +119,12 @@ export default function ValidacionDeDocumentos({
 
   const hayAnalisis = analisis?.estado === "listo";
   const bases = hayAnalisis ? analisis.resultado : null;
-  // Decisión 158 (02-12): lo que la última validación, al día, ya dio por
-  // cumplido en un archivo que sigue ahí no falta, aunque su nombre no lo
-  // diga (el OS10 de la 1532886-7 en «AUTOIZACION RENOVAC. EMPRESA
-  // 2024.pdf»). Lo vencido sigue: lo decide la fecha de la carpeta.
+  // Decisión 158 (02-12): lo que la última validación, al día, ya encontró
+  // en un archivo que sigue ahí no falta, aunque su nombre no lo diga (el
+  // OS10 de la 1532886-7 en «AUTOIZACION RENOVAC. EMPRESA 2024.pdf»), y
+  // aunque lo deje en «revisar»: sus reparos van como su nota, con su
+  // gravedad, y el cartel de arriba sigue esa gravedad. Lo vencido sigue:
+  // lo decide la fecha de la carpeta.
   const faltantes = useChecklistDeDocumentos(oportunidadId, bases, cierre)
     .filter(faltaEnElZip)
     .filter(

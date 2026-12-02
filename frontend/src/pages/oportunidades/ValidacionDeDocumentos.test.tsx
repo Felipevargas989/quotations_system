@@ -402,7 +402,7 @@ describe("Validar todo (decisión 79)", () => {
     ).toBeInTheDocument();
   });
 
-  it("decisión 158: lo que la validación al día ya dio por cumplido no sale como falta del ZIP (la 1532886-7, el OS10)", async () => {
+  it("decisión 158: lo que la validación al día ya encontró no sale como falta del ZIP, aunque quede en «revisar» (la 1532886-7, el OS10, validaciones 49 y 50)", async () => {
     const os10 = "AUTOIZACION RENOVAC. EMPRESA 2024.pdf";
     const deLasBases = (nombre: string, carpeta: string) => ({
       nombre,
@@ -504,6 +504,51 @@ describe("Validar todo (decisión 79)", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText("Todavía no: falta algo obligatorio"),
+    ).toBeInTheDocument();
+    cleanup();
+
+    // 4. La validación 50 (20:18, los mismos archivos): el OS10 en «revisar»,
+    // menor. Lo encontró: sale solo su nota en amarillo, sin «falta» y sin
+    // «Todavía no».
+    const conElOs10 = (q: Record<string, string>) => {
+      const v = validacion("2026-12-02T23:18:01.056Z");
+      const [os, ...resto] = v.resultado.requisitos;
+      return {
+        ...v,
+        resultado: {
+          ...v.resultado,
+          listo: "casi",
+          requisitos: [{ ...os, ...q }, ...resto],
+        },
+      };
+    };
+    const REPARO =
+      "La autorización OS10 está vigente hasta noviembre de 2027, pero es de la empresa de guardias que se subcontrata.";
+    pintar(
+      <ValidacionDeDocumentos oportunidadId={23433} />,
+      analisis([deLasBases(OS10_DE_LAS_BASES, "otro")]),
+      postulacion,
+      undefined,
+      conElOs10({ estado: "revisar", gravedad: "menor", observacion: REPARO }),
+    );
+    expect(await screen.findByText(REPARO)).toBeInTheDocument();
+    expect(screen.queryByText(OS10_DE_LAS_BASES)).toBeNull();
+    expect(
+      screen.queryByText("No está en tu carpeta ni en tu postulación."),
+    ).toBeNull();
+    expect(screen.queryByText("Todavía no: falta algo obligatorio")).toBeNull();
+    cleanup();
+
+    // 5. Si la IA dice que falta, el rojo sigue.
+    pintar(
+      <ValidacionDeDocumentos oportunidadId={23433} />,
+      analisis([deLasBases(OS10_DE_LAS_BASES, "otro")]),
+      postulacion,
+      undefined,
+      conElOs10({ estado: "falta", gravedad: "grave", observacion: REPARO }),
+    );
+    expect(
+      await screen.findByText("Todavía no: falta algo obligatorio"),
     ).toBeInTheDocument();
   });
 
