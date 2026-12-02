@@ -61,6 +61,9 @@ export default function PropuestaDeBelia({
   // El correo a pedido (doc 20 §22): lo que la persona pidió decirle, con
   // sus facturas adjuntas si las lleva.
   const envioDeRespuesta = esEnvio && p.envio?.clase === "respuesta";
+  // El hilo está en un buzón personal (doc 20 §23): el «Sí» deja el
+  // borrador en ese buzón y lo envía su dueño.
+  const soloBorrador = esEnvio && p.envio?.solo_borrador === true;
   const [correoCompleto, setCorreoCompleto] = useState(false);
   const Icono = esEnvio
     ? Send
@@ -98,15 +101,15 @@ export default function PropuestaDeBelia({
                     ? "Envío del seguimiento"
                     : envioDeRespuesta
                       ? "Envío de un correo"
-                    : esEnvio
-                      ? "Envío de la cotización"
-                      : esCliente
-                        ? "Corregir el cliente"
-                        : esNueva
-                          ? p.nueva?.es === "requerimiento"
-                            ? "Requerimiento nuevo"
-                            : "Cotización nueva"
-                          : "Propuesta"}
+                      : esEnvio
+                        ? "Envío de la cotización"
+                        : esCliente
+                          ? "Corregir el cliente"
+                          : esNueva
+                            ? p.nueva?.es === "requerimiento"
+                              ? "Requerimiento nuevo"
+                              : "Cotización nueva"
+                            : "Propuesta"}
           {p.enlace && p.numero != null && (
             <>
               {" · "}
@@ -143,8 +146,11 @@ export default function PropuestaDeBelia({
               )}
               <dt className="text-slate-500">Desde</dt>
               <dd className="text-slate-800">
-                {p.envio.desde}
+                <span className="font-semibold">{p.envio.desde}</span>
                 {p.envio.en_hilo ? " · en su hilo" : " · correo nuevo"}
+                {soloBorrador && (
+                  <span className="text-amber-700"> · queda como borrador</span>
+                )}
               </dd>
               <dt className="text-slate-500">Asunto</dt>
               <dd className="text-slate-800">{p.envio.asunto}</dd>
@@ -386,21 +392,25 @@ export default function PropuestaDeBelia({
                 ? esSeguimiento
                   ? "Escribiendo el borrador…"
                   : esEnvio
-                    ? "Enviando…"
+                    ? soloBorrador
+                      ? "Dejando el borrador…"
+                      : "Enviando…"
                     : "Aplicando…"
-                : esEnvio
-                  ? "Sí, enviar"
-                  : esNota || esLeccion
-                    ? "Sí, anotar"
-                    : esDecision
-                      ? siDeLaDecision
-                      : esSeguimiento
-                        ? "Sí, dejar el borrador"
-                        : esCliente
-                          ? "Sí, cambiar"
-                          : esNueva
-                            ? "Sí, crear"
-                            : "Sí, aplicar"}
+                : soloBorrador
+                  ? "Sí, dejar el borrador"
+                  : esEnvio
+                    ? "Sí, enviar"
+                    : esNota || esLeccion
+                      ? "Sí, anotar"
+                      : esDecision
+                        ? siDeLaDecision
+                        : esSeguimiento
+                          ? "Sí, dejar el borrador"
+                          : esCliente
+                            ? "Sí, cambiar"
+                            : esNueva
+                              ? "Sí, crear"
+                              : "Sí, aplicar"}
             </button>
             <button
               type="button"
