@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { FacturasDelEventoService } from 'src/facturacion/facturas/facturas-del-evento.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import {
@@ -7,10 +8,15 @@ import {
   type EnvioPreparado,
   type EnvioSaltado,
 } from 'src/quotations/envio-belia/envio-con-belia.service';
+import {
+  RespuestaConBeliaService,
+  type FacturasDelCorreo,
+} from 'src/quotations/envio-belia/respuesta-con-belia.service';
 import { SeguimientoConBeliaService } from 'src/quotations/envio-belia/seguimiento-con-belia.service';
 import { fechaEnChile } from 'src/quotations/seguimiento/elegibles';
 import type { User } from 'src/users/entities/user.entity';
-import { enlaceDe, ErrorDeHerramienta } from '../herramientas/comun';
+import { enlaceDe, ErrorDeHerramienta, pesos } from '../herramientas/comun';
+import { puedeVerFacturas } from '../herramientas/facturas';
 import {
   semaforo,
   type InfoDeBitacora,
@@ -32,9 +38,21 @@ import { huellaDe, type CotizacionParaCambiar } from './reglas';
 // prepáralo», «siempre desde contacto@»): la misma tarjeta, con
 // `clase: 'seguimiento'` dentro de la propuesta (tipo `envio`, sin
 // migración), preparada por `SeguimientoConBeliaService`.
+//
+// Desde el 01-12-2026, el CORREO A PEDIDO (doc 20 §22; Felipe: «que BelIA
+// sea capaz de enviar ese correo, una vez que yo le confirme»): lo que la
+// persona quiere decirle al cliente, con las facturas vigentes del evento
+// adjuntas si las pide y su cargo ve la facturación (§21). La misma
+// tarjeta, con `clase: 'respuesta'`, preparada por `RespuestaConBeliaService`.
 
 /** Qué se envía: la cotización en Solicitada o el seguimiento. */
 export type ClaseDeEnvio = 'cotizacion' | 'seguimiento';
+
+const SIN_PERMISO =
+  'Su cargo no tiene permiso para ver la facturación: no puede adjuntar facturas.';
+
+const dia = (ymd: string | null): string =>
+  ymd ? `, del ${ymd.split('-').reverse().join('-')}` : '';
 
 /** Tope por pedido: el tiempo de la IA y las tarjetas de un turno. */
 export const TOPE_DE_ENVIOS = 20;
@@ -77,8 +95,78 @@ export class EnvioDesdeElChat {
     private readonly seguimientos: SeguimientoConBeliaService,
     private readonly bitacora: QuotationFollowupsService,
     private readonly logger: PinoLogger,
+    // El correo a pedido y sus facturas (doc 20 §21 y §22).
+    @Optional() private readonly respuestas?: RespuestaConBeliaService,
+    @Optional() private readonly facturas?: FacturasDelEventoService,
   ) {
     this.logger.setContext(EnvioDesdeElChat.name);
+  }
+
+  /** Las facturas vigentes del evento con su PDF, para quien las puede
+   *  ver. Todas tienen que tener su PDF: el correo dice que van adjuntas. */
+  private async facturasDe(usuario: User, q: CotizacionParaCambiar) {
+    if (!this.facturas) {
+      throw new ErrorDeHerramienta(
+        'La facturación no está disponible en este motor.',
+      );
+    }
+    if (!puedeVerFacturas(usuario)) throw new ErrorDeHerramienta(SIN_PERMISO);
+    const r = await this.facturas.pdfsDeLasVigentes(usuario.company_id, q.id, {
+      cliente: q.clients?.name ?? null,
+      cotizacion: q.quotation_number,
+    });
+    if (r.vigentes.length === 0) {
+      throw new ErrorDeHerramienta(
+        `La N° ${q.quotation_number} no tiene facturas vigentes emitidas en Eventia: no hay nada que adjuntar.`,
+      );
+    }
+    if (r.sin_pdf.length > 0) {
+      throw new ErrorDeHerramienta(
+        `La factura N° ${r.sin_pdf.map((f) => f ?? 's/n').join(', ')} de la N° ${q.quotation_number} todavía no tiene su PDF guardado en Eventia: no puedo enviarla. Descárgala una vez desde Facturación (ahí se guarda) y pídemelo de nuevo, o pídeme solo el borrador.`,
+      );
+    }
+    return r;
+  }
+
+  /** «Mándale las facturas a…», «escríbele que… y envíalo» (doc 20 §22):
+   *  el correo a pedido, listo para salir, con su tarjeta. */
+  async proponerRespuesta(
+    usuario: User,
+    por: { numero: number } | { id: string },
+    instruccion: string,
+    adjuntarFacturas: boolean,
+  ): Promise<TarjetaDePropuesta | EnvioSaltado> {
+    if (!this.respuestas) {
+      throw new ErrorDeHerramienta(
+        'El envío con BelIA no está disponible en este motor.',
+      );
+    }
+    const q = await this.guardadas.cotizacionParaCambiar(
+      usuario.company_id,
+      por,
+    );
+    if (!q) {
+      throw new ErrorDeHerramienta(
+        'numero' in por
+          ? `No hay ninguna cotización N° ${por.numero} en esta empresa.`
+          : 'No encontré la cotización abierta.',
+      );
+    }
+    let facturas: FacturasDelCorreo | null = null;
+    if (adjuntarFacturas) {
+      const { vigentes } = await this.facturasDe(usuario, q);
+      facturas = {
+        lineas: vigentes.map(
+          (d) =>
+            `Factura N° ${d.folio ?? 's/n'}${dia(d.fecha)}, por ${pesos(d.total)}${d.estado === 'Rebajada' ? ` (rebajada con nota de crédito: vale ${pesos(d.vale)})` : ''}${d.oc ? `, orden de compra ${d.oc}` : ''}`,
+        ),
+        rotulos: vigentes.map(
+          (d) => `Factura N° ${d.folio ?? 's/n'} (${pesos(d.total)})`,
+        ),
+        folios: vigentes.map((d) => d.folio),
+      };
+    }
+    return this.prepararUna(usuario, q.id, null, { instruccion, facturas });
   }
 
   /** Prepara las solicitadas (o los seguimientos) que la persona ve
@@ -178,6 +266,8 @@ export class EnvioDesdeElChat {
     quotationId: string,
     // Con esto, un seguimiento (doc 20 §20); sin esto, la cotización.
     deSeguimiento: { aPedido: boolean } | null,
+    // Con esto, el correo a pedido (doc 20 §22).
+    aPedido?: { instruccion: string; facturas: FacturasDelCorreo | null },
   ): Promise<TarjetaDePropuesta | EnvioSaltado> {
     const empresa = usuario.company_id;
     // Lo que esperaba de antes se reemplaza: su borrador se bota primero,
@@ -191,13 +281,20 @@ export class EnvioDesdeElChat {
     }
     await this.guardadas.descartarPendientes(empresa, quotationId, usuario.id);
 
-    const listo = deSeguimiento
-      ? await this.seguimientos.preparar(
+    const listo = aPedido
+      ? await this.respuestas!.preparar(
           quotationId,
           usuario,
-          deSeguimiento.aPedido,
+          aPedido.instruccion,
+          aPedido.facturas,
         )
-      : await this.envio.preparar(quotationId, usuario);
+      : deSeguimiento
+        ? await this.seguimientos.preparar(
+            quotationId,
+            usuario,
+            deSeguimiento.aPedido,
+          )
+        : await this.envio.preparar(quotationId, usuario);
     if (!esPreparado(listo)) return listo;
     const q = await this.guardadas.cotizacionParaCambiar(empresa, {
       id: quotationId,
@@ -211,9 +308,11 @@ export class EnvioDesdeElChat {
       tipo: 'envio',
       resumen:
         listo.resumen ||
-        (deSeguimiento
-          ? `Enviarle el seguimiento a ${listo.para}`
-          : `Enviarle la cotización a ${listo.para}`),
+        (aPedido
+          ? `Enviarle el correo a ${listo.para}`
+          : deSeguimiento
+            ? `Enviarle el seguimiento a ${listo.para}`
+            : `Enviarle la cotización a ${listo.para}`),
       antes: {},
       despues: listo as unknown as Record<string, unknown>,
       huella_antes: huellaDe(q),
@@ -238,6 +337,7 @@ export class EnvioDesdeElChat {
       lineas: [],
       envio: {
         clase: e.clase ?? 'cotizacion',
+        ...(e.clase === 'respuesta' ? { adjuntos: e.adjuntos ?? [] } : {}),
         para: e.para,
         cc: e.cc,
         desde: e.buzon,
@@ -272,15 +372,48 @@ export class EnvioDesdeElChat {
       throw new ErrorDeHerramienta('A esa propuesta le falta el correo.');
     }
     const r =
-      p.despues.clase === 'seguimiento'
-        ? await this.seguimientos.enviar(p.despues, usuario)
-        : await this.envio.enviar(p.despues, usuario);
+      p.despues.clase === 'respuesta'
+        ? await this.enviarRespuesta(usuario, p.despues, q)
+        : p.despues.clase === 'seguimiento'
+          ? await this.seguimientos.enviar(p.despues, usuario)
+          : await this.envio.enviar(p.despues, usuario);
     return {
       estado: 'aplicada',
       numero: q.quotation_number,
       enlace: enlaceDe(q, usuario.role, true),
       aviso: r.aviso,
     };
+  }
+
+  /** El «Sí» del correo a pedido: las facturas se leen de nuevo, con el
+   *  permiso de ahora, y tienen que ser las mismas que mostró la tarjeta. */
+  private async enviarRespuesta(
+    usuario: User,
+    e: EnvioPreparado,
+    q: CotizacionParaCambiar,
+  ) {
+    if (!this.respuestas) {
+      throw new ErrorDeHerramienta(
+        'El envío con BelIA no está disponible en este motor.',
+      );
+    }
+    if (!e.folios?.length) return this.respuestas.enviar(e, usuario, []);
+    const { pdfs } = await this.facturasDe(usuario, q);
+    const ahora = pdfs.map((x) => x.folio);
+    if (ahora.join() !== e.folios.join()) {
+      throw new ErrorDeHerramienta(
+        `Las facturas vigentes de la N° ${q.quotation_number} cambiaron desde que preparé el correo: no lo envié. Pídemelo de nuevo.`,
+      );
+    }
+    return this.respuestas.enviar(
+      e,
+      usuario,
+      pdfs.map((x) => ({
+        name: x.nombre,
+        contentType: 'application/pdf',
+        contentBytes: x.pdf.toString('base64'),
+      })),
+    );
   }
 
   /** El «No»: el borrador que dejó BelIA se bota. */

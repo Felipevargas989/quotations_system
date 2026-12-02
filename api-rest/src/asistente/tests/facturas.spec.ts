@@ -15,7 +15,12 @@ import {
   type ContextoDeHerramienta,
 } from '../herramientas/comun';
 import { facturasDelEvento, puedeVerFacturas } from '../herramientas/facturas';
-import type { PropuestasRepository } from '../propuestas/propuestas.repository';
+import { EnvioDesdeElChat } from '../propuestas/envio-desde-el-chat';
+import type {
+  Propuesta,
+  PropuestasRepository,
+} from '../propuestas/propuestas.repository';
+import { huellaDe } from '../propuestas/reglas';
 import { SeguimientoDesdeElChat } from '../propuestas/seguimiento-desde-el-chat';
 import { cotizacion } from './datos-de-prueba';
 
@@ -415,5 +420,158 @@ describe('el correo al cliente con sus facturas adjuntas', () => {
     });
     expect(m).toContain('LAS FACTURAS DEL EVENTO');
     expect(m).toContain('- Factura N° 386, del 08-11-2026, por $2.805.800');
+  });
+});
+
+describe('el correo a pedido que BelIA envía, con las facturas (doc 20 §22)', () => {
+  const q = cotizacion({
+    id: 'q481',
+    quotation_number: 481,
+    quotation_status: QuotationStatus.REALIZADA,
+    clients: { name: 'Santo Tomás', client_type: 'empresa' },
+  });
+  const listo = {
+    clase: 'respuesta',
+    quotation_id: 'q481',
+    numero: 481,
+    cliente: 'Santo Tomás',
+    para: 'ana@santotomas.cl',
+    cc: [],
+    para_real: null,
+    buzon: 'contacto@valledelsolquillon.cl',
+    en_hilo: false,
+    asunto: 'Sus facturas',
+    borrador_id: 'inm1',
+    enlace: null,
+    texto: 'Le enviamos…',
+    resumen: 'le manda la factura N° 386',
+    nota: '',
+    total: '$5.611.600',
+    costo_usd: 0.03,
+  };
+  const armar = () => {
+    const guardadas = {
+      cotizacionParaCambiar: jest.fn().mockResolvedValue(q),
+      enviosPendientes: jest.fn().mockResolvedValue([]),
+      descartarPendientes: jest.fn().mockResolvedValue(undefined),
+      crearPropuesta: jest
+        .fn()
+        .mockImplementation((f: object) =>
+          Promise.resolve({ ...f, id: 'p-1', vence_at: '2026-12-02' }),
+        ),
+    };
+    const respuestas = {
+      preparar: jest.fn(
+        (
+          _id: string,
+          _u: User,
+          _i: string,
+          f: { rotulos: string[]; folios: number[] } | null,
+        ) =>
+          Promise.resolve({
+            ...listo,
+            adjuntos: f?.rotulos ?? [],
+            folios: f?.folios ?? [],
+          }),
+      ),
+      enviar: jest.fn().mockResolvedValue({ enviado_a: 'x', aviso: 'ok' }),
+    };
+    const { servicio, archivos } = armarServicio();
+    const chat = new EnvioDesdeElChat(
+      guardadas as unknown as PropuestasRepository,
+      { botar: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      { setContext: jest.fn(), warn: jest.fn() } as never,
+      respuestas as never,
+      servicio,
+    );
+    return { chat, guardadas, respuestas, archivos };
+  };
+  const propuesta = (folios: number[]) =>
+    ({
+      id: 'p-1',
+      huella_antes: huellaDe(q),
+      despues: { ...listo, adjuntos: [], folios },
+    }) as unknown as Propuesta;
+
+  it('la tarjeta lleva el correo y la factura vigente como adjunto; la anulada no', async () => {
+    const { chat, respuestas } = armar();
+    const t = await chat.proponerRespuesta(
+      quien(),
+      { numero: 481 },
+      'que van sus facturas',
+      true,
+    );
+    expect(respuestas.preparar).toHaveBeenCalledWith(
+      'q481',
+      expect.anything(),
+      'que van sus facturas',
+      {
+        lineas: [
+          'Factura N° 386, del 08-11-2026, por $2.805.800, orden de compra 4500123',
+        ],
+        rotulos: ['Factura N° 386 ($2.805.800)'],
+        folios: [386],
+      },
+    );
+    expect(t).toMatchObject({
+      tipo: 'envio',
+      envio: { clase: 'respuesta', adjuntos: ['Factura N° 386 ($2.805.800)'] },
+    });
+  });
+
+  it('quien vende manda un correo sin facturas, pero no puede adjuntarlas', async () => {
+    const { chat, respuestas } = armar();
+    const vendedor = quien(UserRole.VENDEDOR);
+    await expect(
+      chat.proponerRespuesta(vendedor, { numero: 481 }, 'x', true),
+    ).rejects.toThrow(/no tiene permiso/);
+    expect(respuestas.preparar).not.toHaveBeenCalled();
+    await chat.proponerRespuesta(vendedor, { numero: 481 }, 'x', false);
+    expect(respuestas.preparar).toHaveBeenCalledWith(
+      'q481',
+      vendedor,
+      'x',
+      null,
+    );
+  });
+
+  it('el «Sí» revisa el permiso de nuevo y envía con el PDF de la factura', async () => {
+    const { chat, respuestas } = armar();
+    await expect(
+      chat.enviar(quien(UserRole.VENDEDOR), propuesta([386]), q),
+    ).rejects.toThrow(/no tiene permiso/);
+    expect(respuestas.enviar).not.toHaveBeenCalled();
+
+    await chat.enviar(quien(), propuesta([386]), q);
+    const [, , adjuntos] = respuestas.enviar.mock.calls[0] as unknown as [
+      unknown,
+      unknown,
+      { name: string; contentType: string }[],
+    ];
+    expect(adjuntos).toEqual([
+      expect.objectContaining({
+        name: 'F386_Santo Tomás_481_4500123.pdf',
+        contentType: 'application/pdf',
+      }),
+    ]);
+  });
+
+  it('si las facturas vigentes cambiaron desde la tarjeta, no envía', async () => {
+    const { chat, respuestas } = armar();
+    await expect(chat.enviar(quien(), propuesta([377]), q)).rejects.toThrow(
+      /cambiaron/,
+    );
+    expect(respuestas.enviar).not.toHaveBeenCalled();
+  });
+
+  it('una factura sin su PDF guardado no se envía: lo dice', async () => {
+    const { chat, respuestas, archivos } = armar();
+    archivos.descargar.mockRejectedValue(new Error('no está'));
+    await expect(
+      chat.proponerRespuesta(quien(), { numero: 481 }, 'x', true),
+    ).rejects.toThrow(/todavía no tiene su PDF/);
+    expect(respuestas.preparar).not.toHaveBeenCalled();
   });
 });

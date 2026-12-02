@@ -73,7 +73,9 @@ export type TarjetaDePropuesta = {
    *  el texto completo, para leerlo antes del «Sí, enviar». */
   envio?: {
     /** La cotización en Solicitada (§19) o un seguimiento (§20). */
-    clase: 'cotizacion' | 'seguimiento';
+    clase: 'cotizacion' | 'seguimiento' | 'respuesta';
+    /** El correo a pedido (§22): lo que lleva adjunto, uno por línea. */
+    adjuntos?: string[];
     para: string;
     cc: string[];
     desde: string;

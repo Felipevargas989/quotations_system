@@ -10,6 +10,7 @@ import { loQueHayQueComprar } from './compras';
 import type { Herramienta } from './comun';
 import {
   proponerEnvioDeCotizaciones,
+  proponerEnvioDeRespuesta,
   proponerEnvioDeSeguimientos,
 } from './envio';
 import { facturasDelEvento } from './facturas';
@@ -71,6 +72,8 @@ export const HERRAMIENTAS: readonly Herramienta[] = [
   proponerEnvioDeSeguimientos,
   // Doc 20 §21: las facturas de un evento, solo lectura.
   facturasDelEvento,
+  // Doc 20 §22: un correo a pedido, con sus facturas, que sale con el «Sí».
+  proponerEnvioDeRespuesta,
 ];
 
 /** Las que puede usar esta persona: su cargo las ve en pantalla (con los

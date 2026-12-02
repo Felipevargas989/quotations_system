@@ -242,8 +242,11 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
       });
     // El envío de las solicitadas (doc 20 §19) y el seguimiento que envía
     // BelIA (§20, 28-11-2026): los dos, con el «Sí, enviar» de la persona.
+    // Y el correo a pedido (§22, 01-12-2026; Felipe: «que BelIA sea capaz
+    // de enviar ese correo, una vez que yo le confirme»).
     expect(quienes.sort()).toEqual([
       'quotations/envio-belia/envio-con-belia.service.ts',
+      'quotations/envio-belia/respuesta-con-belia.service.ts',
       'quotations/envio-belia/seguimiento-con-belia.service.ts',
     ]);
   });
