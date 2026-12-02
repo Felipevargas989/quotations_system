@@ -185,7 +185,7 @@ describe('lo que lee la IA para validar', () => {
     // neto por ítem vacía.
     expect(t).toContain('LOS PRECIOS, SIEMPRE');
     expect(t).toContain(
-      'Una celda de precio en blanco, un precio que no está en neto',
+      'Una celda de precio en blanco (también la que dice «Incluido», «Incluido en…» o un guion en vez de un monto), un precio que no está en neto',
     );
     expect(t).toContain('la oferta económica no se corrige después del cierre');
     expect(t).toContain(

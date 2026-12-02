@@ -80,7 +80,8 @@ describe('El precio por ítem en los formularios', () => {
       await servicio.generarAnexos(1, CUENTA, 40, { monto_total: 500_000 });
       expect(planDe(ejecutar).sistema).not.toContain('EL PRECIO POR ÍTEM');
       expect(planDe(ejecutar).sistema).toContain(
-        'Si pide un desglose que no está aquí',
+        // Decisión 157: sin reparto de la cotización, se reparte el neto.
+        'Reparte el neto de la oferta (o el total con IVA, si el formulario lo pide con IVA) entre todos los ítems del formulario',
       );
     }));
 });
