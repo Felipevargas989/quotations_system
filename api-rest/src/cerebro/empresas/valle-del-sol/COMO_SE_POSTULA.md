@@ -79,7 +79,8 @@ sabe de tu empresa». Si un dato cambia, se cambia allá, no aquí.
 ## La experiencia
 
 - Sale de los respaldos de la carpeta y de los eventos de Eventia. Elige los
-  que calzan con el rubro de la licitación. El monto va en miles de pesos
+  que calzan con el rubro de la licitación: todos los que sirven, no solo
+  los justos para el puntaje máximo. Si faltan, se piden más respaldos. El monto va en miles de pesos
   (M$) neto o con IVA, según pida el formulario.
 - Los formularios de otras empresas (la competencia) nunca se copian: ni
   sus datos ni su experiencia.

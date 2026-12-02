@@ -122,7 +122,7 @@ export type ExperienciaConfirmada = { confirmada: true; filas: Candidata[] };
 export const MAX_SIN_RESPALDO = 40;
 
 /** Cuántas puede elegir la IA, como mucho. */
-export const MAX_ELEGIDAS = 10;
+export const MAX_ELEGIDAS = 15;
 
 const anioDe = (fecha: string | null): number | null => {
   const a = Number((fecha ?? '').slice(0, 4));
@@ -318,7 +318,13 @@ export const instruccionesDeLaExperiencia = (): string =>
     '2. Solo contratos PARECIDOS a lo que se licita. Mira qué fue cada uno (el tipo, cuántas personas, lo que se sirvió): un hospedaje para trabajadores no se parece a un día de campo; un paseo de fin de año con almuerzo para 300 personas sí se parece a una jornada recreativa con almuerzo para 550. Si no se parece, no va, aunque sea grande.',
     '3. Primero las de «Mi empresa», que son órdenes de compra de Mercado Público: públicas y fáciles de acreditar. Si ahí no está la mejor experiencia, completa o mejora con las de Eventia.',
     '4. Entre las que se parecen y caen en el período, de mayor a menor monto ("siempre coloque lo mejor que tengamos en $$$ de mayor a menor hasta cumplir con lo que piden las bases").',
-    '5. Elige las que dan el puntaje máximo, más DOS de reserva si hay (si el comprador rechaza una, no se pierde el puntaje). Si las bases no dicen cuántas, elige las mejores, hasta 8.',
+    // Decisión 156 (01-12). Felipe, cuando el validador le aconsejó sumar
+    // más órdenes al formulario que armó la misma IA: "lo que tiene que
+    // hacer es ver cómo hacer el formulario para sacar el máximo puntaje,
+    // sumar la mayor cantidad de experiencia y si no pedirme más". Antes:
+    // las justas para el máximo más dos de reserva.
+    '5. Elige TODAS las parecidas que caen en el período, hasta 15, no solo las justas para el puntaje máximo: el comprador puede no contar alguna como similar, y con más contratos el puntaje no se pierde. Primero van las que más se parecen a lo que se licita.',
+    '5b. Si las parecidas con respaldo no llegan a las que dan el puntaje máximo más dos de holgura, PIDE MÁS: dilo en nota (cuántas hay, cuántas faltan y qué tipo de contrato conviene respaldar) y pon en faltan las que están sin factura.',
     '6. Solo puedes elegir experiencias CON respaldo. Las que dicen SIN FACTURA SUBIDA no van al formulario: si alguna sería mejor que las elegidas (más parecida o más grande), ponla en faltan, para que la empresa suba su factura y vuelva a pedir la propuesta.',
     '7. Nunca cuentes dos veces el mismo contrato: una orden de compra de «Mi empresa» y un evento de Eventia del mismo mandante, por el mismo servicio y en fechas parecidas, son uno solo. Usa la orden de compra y no pidas la factura de ese evento.',
     '',
