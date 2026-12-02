@@ -101,7 +101,8 @@ export class ReservasDeAlohaRepository {
   }
 
   /** Las reservas que salen desde `desde` (o más adelante), en cualquier
-   *  estado: las candidatas a «Por boletear» (doc 26 §5, A4'). Con lo
+   *  estado: las candidatas a «Por boletear». Cuáles aparecen (check-in o
+   *  llegada pasada) lo decide `filasPorBoletear` (doc 26 §5.6). Con lo
    *  pagado en $0 también, para ver en rojo un pago revertido después de
    *  boletear. */
   async candidatas(

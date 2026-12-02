@@ -18,11 +18,14 @@ import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 
 // «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4 y §5; Felipe, 30-11-2026).
-// Cada reserva con algo pagado en Aloha sin boletear, apenas se registra el
-// pago (aunque falte para la llegada), por cualquier canal. El monto es lo pagado en Aloha menos lo boleteado: no se
-// escribe. Recepción elige el medio de pago y el correo y manda la
-// solicitud (doc 19 §9.45); los demás cargos emiten directo. Al día
-// siguiente del pago, sin boletear, la fila va en ámbar; un pago
+// Cada reserva con algo pagado en Aloha sin boletear, cuando el huésped hace
+// check-in en Aloha (doc 26 §5.6; Felipe, 02-12-2026), por cualquier canal.
+// La pagada sin check-in (no llegó, o no se marcó en Aloha) aparece sola al
+// día siguiente de su llegada, con «Sin check-in». El monto es lo pagado en
+// Aloha menos lo boleteado: no se escribe. Recepción elige el medio de pago
+// y el correo y manda la solicitud (doc 19 §9.45); los demás cargos emiten
+// directo. Al día siguiente de la llegada, sin boletear, la fila va en
+// ámbar; un pago
 // revertido después de boletear, en rojo, para revisarlo con nota de
 // crédito.
 // «Emitir DTE» (doc 26 §4.1; Felipe, 01-12-2026): boleta o factura. La
@@ -34,21 +37,21 @@ import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 const diaMes = (f: string | null) =>
   f ? `${f.slice(8, 10)}-${f.slice(5, 7)}` : "";
 
-/** «Llega en 18 días», «Llega mañana», «Llega hoy» o nada si ya llegó. */
-const cuandoLlega = (llegada: string | null) => {
-  if (!llegada) return null;
-  const hoy = new Date().toLocaleDateString("en-CA", {
-    timeZone: "America/Santiago",
-  });
-  const dias = Math.round(
-    (Date.parse(`${llegada}T00:00:00Z`) - Date.parse(`${hoy}T00:00:00Z`)) /
-      86_400_000,
-  );
-  if (dias < 0) return null;
-  if (dias === 0) return "Llega hoy";
-  if (dias === 1) return "Llega mañana";
-  return `Llega en ${dias} días`;
-};
+/** El chip de por qué está en la lista (doc 26 §5.6): una palabra, con su
+ *  color; el detalle va en el `title`. */
+const CHIP_DEL_MOTIVO = {
+  check_in: {
+    texto: "Check-in",
+    clase: "bg-emerald-100 text-emerald-800",
+    detalle: "El huésped hizo check-in en Aloha.",
+  },
+  sin_check_in: {
+    texto: "Sin check-in",
+    clase: "bg-orange-100 text-orange-800",
+    detalle:
+      "Pasó el día de llegada y Aloha no marca el check-in: no llegó, o falta marcarlo en Aloha.",
+  },
+} as const;
 
 const cabanaDe = (r: ReservaPorBoletear) =>
   r.numero ? `Cabaña ${r.numero}` : (r.cabana ?? "Cabaña");
@@ -150,8 +153,15 @@ function Fila({
           {r.noches != null && (
             <div className="text-xs text-gray-500">
               {r.noches} {r.noches === 1 ? "noche" : "noches"}
-              {cuandoLlega(r.llegada) ? ` · ${cuandoLlega(r.llegada)}` : ""}
             </div>
+          )}
+          {r.motivo && (
+            <span
+              title={CHIP_DEL_MOTIVO[r.motivo].detalle}
+              className={`mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${CHIP_DEL_MOTIVO[r.motivo].clase}`}
+            >
+              {CHIP_DEL_MOTIVO[r.motivo].texto}
+            </span>
           )}
         </td>
         <td className="whitespace-nowrap px-3 py-2 text-right text-gray-700">
@@ -339,8 +349,8 @@ export default function CabanasPorBoletear({
       )}
       {reservas.length === 0 ? (
         <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-center text-sm text-gray-500">
-          No hay cabañas por boletear. Aparecen solas apenas se registra un pago
-          de una reserva en Aloha.
+          No hay cabañas por boletear. Aparecen solas cuando el huésped hace
+          check-in en Aloha (o al día siguiente de su llegada, si no lo hizo).
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
