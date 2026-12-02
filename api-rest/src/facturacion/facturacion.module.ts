@@ -19,6 +19,7 @@ import { FacturasTraidasController } from './facturas-traidas/facturas-traidas.c
 import { FacturasTraidasRepository } from './facturas-traidas/facturas-traidas.repository';
 import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.service';
 import { ConexionConFacturacionCl } from './facturas/conexion';
+import { CopiasEnElEventoRepository } from './facturas/copias-en-el-evento.repository';
 import { DocumentosTributariosRepository } from './facturas/documentos-tributarios.repository';
 import { FacturaSinEventoController } from './facturas/factura-sin-evento.controller';
 import { FacturasDelEventoService } from './facturas/facturas-del-evento.service';
@@ -26,6 +27,7 @@ import { FacturasController } from './facturas/facturas.controller';
 import { FacturasService } from './facturas/facturas.service';
 import { PorFacturarController } from './facturas/por-facturar.controller';
 import { PorFacturarService } from './facturas/por-facturar.service';
+import { RetomarPdfsAlEncender } from './facturas/retomar-pdfs-al-encender';
 import { NominaSiiController } from './nomina-sii/nomina-sii.controller';
 import { NominaSiiRepository } from './nomina-sii/nomina-sii.repository';
 import { NominaSiiService } from './nomina-sii/nomina-sii.service';
@@ -114,6 +116,10 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     ProFormaService,
     ProFormaRepository,
     ImpresoraDeProFormas,
+    // Al encender, las facturas que esperan su PDF siguen esperando
+    // (doc 19 §9.64).
+    RetomarPdfsAlEncender,
+    CopiasEnElEventoRepository,
   ],
   exports: [OrdenesDeCompraService, FacturasDelEventoService],
 })

@@ -71,12 +71,75 @@ export async function guardarCopiaDelPdf(
  * documento al SII. Medido el 08-11: la factura N° 381 no lo tenía al
  * emitirse y sí dos minutos después; Felipe: *"me da la sensación que si
  * le das unos segundos ya lo trae solo, prueba con 5 a 10 segundos"*. Se
- * pide a los 5 y a los 10 segundos, y después más espaciado, hasta unos
- * 9 minutos.
+ * pide a los 5 y a los 10 segundos, y después más espaciado, hasta las
+ * 36 horas (§9.64). Cuando llega, la copia queda en Documentos → Facturas
+ * del evento (`guardarCopiaDelPdf`).
  */
+const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
 export const REINTENTOS_DEL_PDF_MS = [
-  5_000, 5_000, 10_000, 20_000, 60_000, 120_000, 300_000,
+  // Los primeros segundos (08-11): casi siempre llega aquí.
+  5_000,
+  5_000,
+  10_000,
+  20_000,
+  MINUTO,
+  2 * MINUTO,
+  // §9.64 (Felipe, 02-12: *"pide los 5, 15, 30, cada una hora, cada 12
+  // horas, cada 24 horas, 36 horas"*): a los 5, 15 y 30 minutos, a la hora,
+  // y a las 12, 24 y 36 horas de emitida. Antes se rendía a los 9 minutos
+  // y las 398 a 401 de la #407 quedaron sin PDF ni lugar en su evento.
+  80_000,
+  10 * MINUTO,
+  15 * MINUTO,
+  30 * MINUTO,
+  11 * HORA,
+  12 * HORA,
+  12 * HORA,
 ];
+
+/** Lo que queda de los intentos para un documento emitido hace
+ *  `transcurrido` ms (al encender el motor, §9.64): uno al tiro, por si se
+ *  perdió alguno mientras el motor estaba apagado, y después los que
+ *  faltan, a su hora. Vacío si ya pasaron todos. */
+export function intentosQueQuedan(
+  transcurrido: number,
+  esperas: readonly number[] = REINTENTOS_DEL_PDF_MS,
+): number[] {
+  let acumulado = 0;
+  for (let i = 0; i < esperas.length; i++) {
+    acumulado += esperas[i];
+    if (acumulado > transcurrido)
+      return [0, acumulado - transcurrido, ...esperas.slice(i + 1)];
+  }
+  return [];
+}
+
+/** Al encender el motor (§9.64): retoma los intentos de un documento que
+ *  sigue esperando su PDF. Los intentos viven en la memoria del motor, y
+ *  cada vez que se sube una mejora el motor se reinicia y los perdía. */
+export function retomarElPdf(
+  repo: DocumentosTributariosRepository,
+  conexion: FacturacionCl,
+  doc: DocumentoTributario,
+  companyId: number,
+  registro: Registro,
+  ahora = Date.now(),
+): boolean {
+  const quedan = intentosQueQuedan(ahora - new Date(doc.created_at).getTime());
+  if (!quedan.length || doc.folio == null) return false;
+  reintentarElPdf(
+    repo,
+    conexion,
+    doc,
+    companyId,
+    doc.quotation_id,
+    registro,
+    quedan,
+    0,
+  );
+  return true;
+}
 
 interface Registro {
   info(texto: string): void;

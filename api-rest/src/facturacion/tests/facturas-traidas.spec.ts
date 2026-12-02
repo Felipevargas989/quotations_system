@@ -317,7 +317,10 @@ describe('Traerla a Eventia (§9.36)', () => {
           Promise.resolve({ id: 90, ...f }),
         ),
     };
-    const documentos = { guardarPdf: jest.fn().mockResolvedValue(undefined) };
+    const documentos = {
+      guardarPdf: jest.fn().mockResolvedValue(undefined),
+      agregarAlEvento: jest.fn().mockResolvedValue(undefined),
+    };
     const nomina = {
       contribuyente: jest
         .fn()
@@ -351,6 +354,8 @@ describe('Traerla a Eventia (§9.36)', () => {
     const { servicio, repo, documentos } = armar({ subido });
     await servicio.traer(USUARIO, 374, true);
     expect(documentos.guardarPdf).not.toHaveBeenCalled();
+    // Ya estaba en Documentos del evento: no se repite (§9.64).
+    expect(documentos.agregarAlEvento).not.toHaveBeenCalled();
     expect(repo.guardar).toHaveBeenCalledWith(
       expect.objectContaining({
         company_id: 1,
@@ -391,6 +396,12 @@ describe('Traerla a Eventia (§9.36)', () => {
     );
     expect(repo.guardar).toHaveBeenCalledWith(
       expect.objectContaining({ pdf_path: ruta }),
+    );
+    // §9.64: y queda en Documentos → Facturas del evento, como la emitida.
+    expect(documentos.agregarAlEvento).toHaveBeenCalledWith(
+      'ev-481',
+      'Factura N° 374 · $2.619.929',
+      ruta,
     );
   });
 
@@ -482,6 +493,13 @@ describe('Traerla a Eventia (§9.36)', () => {
       expect.any(Buffer),
     );
     expect(repo.pdfSubidoAlEvento).not.toHaveBeenCalled();
+    expect(documentos.agregarAlEvento).toHaveBeenCalledWith(
+      'ev-481',
+      expect.stringMatching(
+        /^Nota de crédito N° 113 · \$[\d.]+ · anula la 374$/,
+      ),
+      ruta,
+    );
     expect(repo.guardar).toHaveBeenCalledWith(
       expect.objectContaining({
         tipo: 61,
