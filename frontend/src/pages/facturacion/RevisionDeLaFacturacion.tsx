@@ -491,6 +491,31 @@ export default function RevisionDeLaFacturacion({
     </span>
   );
 
+  // CADA BOTÓN, SIEMPRE EN SU LUGAR (Felipe, 01-12: *"el botón listo y
+  // aprobar (…) como que se mueven"*). Antes «Aprobar» iba al medio en el
+  // documento y a la derecha al corregir, justo donde después queda
+  // «Facturar»: un segundo clic podía caer en el botón equivocado. Ahora
+  // «Facturar» está siempre a la derecha (apagado mientras se corrige) con
+  // un ancho que no cambia con el monto, y «Aprobar» siempre a su izquierda.
+  const facturar = (corrigiendoAhora: boolean) => (
+    <button
+      type="button"
+      onClick={() => void emitir()}
+      disabled={corrigiendoAhora || emitiendo || porEmitir.length === 0}
+      title={
+        corrigiendoAhora ? "Termina la corrección para facturar" : undefined
+      }
+      className={`${corrigiendoAhora ? "hidden sm:inline-block" : ""} whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:min-w-[19rem]`}
+    >
+      {emitiendo
+        ? "Emitiendo…"
+        : porEmitir.length === 0
+          ? "Facturar las 0 aprobadas"
+          : `${porEmitir.length === 1 ? "Facturar la aprobada" : `Facturar las ${porEmitir.length} aprobadas`} · ${clp(total)}`}
+    </button>
+  );
+  const anchoAprobar = "min-w-[6.75rem] justify-center";
+
   const pie = termino ? (
     <button
       type="button"
@@ -528,10 +553,11 @@ export default function RevisionDeLaFacturacion({
             ? (loQueLeFalta(enCurso.dte.vista) ?? "Revisando…")
             : undefined
         }
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 ${anchoAprobar}`}
       >
         <Check size={14} /> Aprobar
       </button>
+      {facturar(true)}
     </>
   ) : (
     <>
@@ -550,24 +576,13 @@ export default function RevisionDeLaFacturacion({
             onClick={() => aprobar()}
             disabled={emitiendo || aprobado || !dte?.vista.ok}
             title={falta ?? undefined}
-            className={`${claseBoton} ${aprobado ? "border-emerald-300 text-emerald-700" : ""}`}
+            className={`${claseBoton} ${anchoAprobar} ${aprobado ? "border-emerald-300 text-emerald-700" : ""}`}
           >
             <Check size={14} /> {aprobado ? "Aprobada" : "Aprobar"}
           </button>
         </>
       )}
-      <button
-        type="button"
-        onClick={() => void emitir()}
-        disabled={emitiendo || porEmitir.length === 0}
-        className="whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-      >
-        {emitiendo
-          ? "Emitiendo…"
-          : porEmitir.length === 0
-            ? "Facturar las 0 aprobadas"
-            : `${porEmitir.length === 1 ? "Facturar la aprobada" : `Facturar las ${porEmitir.length} aprobadas`} · ${clp(total)}`}
-      </button>
+      {facturar(false)}
     </>
   );
 
