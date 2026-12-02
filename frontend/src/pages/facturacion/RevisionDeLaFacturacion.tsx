@@ -4,6 +4,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  FileText,
+  FolderPlus,
   Pencil,
   Sparkles,
 } from "lucide-react";
@@ -13,7 +15,9 @@ import { marcaDelAmbiente } from "../../constants/facturacion";
 import {
   emitirDte,
   guardarAprobada,
+  guardarProFormaDelDte,
   prepararDte,
+  proFormaDelDte,
   revisarDte,
   type DocumentoTributario,
   type DtePedido,
@@ -208,6 +212,8 @@ export default function RevisionDeLaFacturacion({
   // Lo que se está corrigiendo, con su revisión del motor.
   const [enCurso, setEnCurso] = useState<EnCorreccion | null>(null);
   const [emitiendo, setEmitiendo] = useState(false);
+  // §9.63: la pro forma que se está armando («bajar» o «guardar»).
+  const [proForma, setProForma] = useState<"bajar" | "guardar" | null>(null);
   const [resultados, setResultados] = useState<Record<string, Resultado>>({});
 
   const dteDe = (j: number): RevisadoParaLaMasiva | undefined =>
@@ -516,6 +522,64 @@ export default function RevisionDeLaFacturacion({
   );
   const anchoAprobar = "min-w-[6.75rem] justify-center";
 
+  // LA PRO FORMA (doc 19 §9.63; Felipe, 02-12: muchos clientes piden ver la
+  // factura antes de que se emita, para aprobarla o sacar la OC). Sale de lo
+  // que se está mirando: lo corregido si se está corrigiendo, y si no, lo
+  // revisado. El motor la arma con la MISMA revisión: no emite ni guarda
+  // nada en lo tributario. Va a la IZQUIERDA del pie: «Corregir», «Aprobar»
+  // y «Facturar» siguen exactamente donde estaban (PR #458 y #461).
+  const pedidaActual =
+    (corrigiendo ? enCurso?.dte.pedida : null) ?? dte?.pedida;
+  const conProForma = async (como: "bajar" | "guardar") => {
+    if (!pedidaActual) return;
+    setProForma(como);
+    try {
+      const pedida = conSuLinea(pedidaActual, item);
+      if (como === "guardar") {
+        const doc = await guardarProFormaDelDte(evento.id, pedida);
+        toast.success(`Quedó en Documentos → Otros: «${doc.file_name}»`);
+      } else {
+        const { pdf, archivo } = await proFormaDelDte(evento.id, pedida);
+        const url = URL.createObjectURL(pdf);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = archivo;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+    } catch (e) {
+      toast.error(humanizeApiError(e, "No se pudo armar la pro forma."));
+    } finally {
+      setProForma(null);
+    }
+  };
+  const botonesDeLaProForma = termino ? null : (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => void conProForma("bajar")}
+        disabled={!pedidaActual || proForma !== null || emitiendo}
+        title="Baja un PDF con cómo va a quedar, para mandárselo al cliente. No emite nada."
+        className={claseBoton}
+      >
+        <FileText size={14} /> {proForma === "bajar" ? "Armando…" : "Pro forma"}
+      </button>
+      <button
+        type="button"
+        onClick={() => void conProForma("guardar")}
+        disabled={!pedidaActual || proForma !== null || emitiendo}
+        title="Deja la pro forma en Documentos → Otros del evento, para adjuntarla a un correo"
+        aria-label="Dejar la pro forma en Documentos del evento"
+        className={`${claseBoton} px-2.5`}
+      >
+        <FolderPlus size={14} />
+        <span className="hidden lg:inline">
+          {proForma === "guardar" ? "Guardando…" : "A Documentos"}
+        </span>
+      </button>
+    </div>
+  );
+
   const pie = termino ? (
     <button
       type="button"
@@ -617,7 +681,12 @@ export default function RevisionDeLaFacturacion({
               No se puede aprobar: {porQueNo}
             </p>
           )}
-          <div className="flex items-center justify-end gap-2">{pie}</div>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            {botonesDeLaProForma ?? <span />}
+            <div className="ml-auto flex items-center justify-end gap-2">
+              {pie}
+            </div>
+          </div>
         </div>
       }
     >
