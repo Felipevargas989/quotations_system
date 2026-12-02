@@ -29,7 +29,10 @@ export interface ReservaPorBoletear {
   por_boletear: number;
   /** Hay una solicitud por aprobar o una boleta enviándose. */
   en_camino: boolean;
-  /** Pasó el día del pago y sigue sin boletear (ámbar). */
+  /** Doc 26 §5.6: hizo check-in en Aloha, o pasó su llegada sin
+   *  check-in. Nada: aún no llega (solo con un documento en camino). */
+  motivo: "check_in" | "sin_check_in" | null;
+  /** Pasó el día de la llegada y sigue sin boletear (ámbar). */
   atrasada: boolean;
   /** Boleteado de más: un pago revertido después de boletear (rojo). */
   revisar: boolean;

@@ -10,12 +10,14 @@ import type { MedioDePago } from '../facturas/pago-de-la-factura';
  *
  * - A2: se boletea lo pagado en Aloha, no el total de la reserva.
  * - A3: todos los canales.
- * - A4' (doc 26 §5, Felipe 30-11-2026): aparece apenas Aloha registra el
- *   pago, aunque falten días para la llegada (el IVA del servicio se
- *   devenga al percibir el pago); si se paga más después, aparece solo la
- *   diferencia. Cualquier estado, también una cancelada que se quedó con
- *   la plata.
- * - A5: si no se boletea, al día siguiente del pago se pone en ámbar.
+ * - A4'' (doc 26 §5.6, Felipe 02-12-2026; reemplaza a A4' «al pagar»):
+ *   aparece cuando Aloha marca el check-in (`checked_in` o `checked_out`)
+ *   y tiene algo pagado; si se paga más después, aparece solo la
+ *   diferencia. La pagada que no hizo check-in (no llegó, o recepción no
+ *   lo marcó en Aloha) aparece sola al día siguiente de su llegada, con
+ *   «Sin check-in», en cualquier estado: también una cancelada o un
+ *   no-show que se quedó con la plata.
+ * - A5: si no se boletea, al día siguiente de la llegada se pone en ámbar.
  * - Si lo boleteado pasa lo pagado (un pago revertido o reembolsado después
  *   de boletear), sale en rojo para revisar: eso se arregla con una nota de
  *   crédito, a mano, nunca solo.
@@ -45,7 +47,11 @@ export interface FilaPorBoletear {
   boleteado: number;
   por_boletear: number;
   en_camino: boolean;
-  /** A5: pasó el día del pago y sigue sin boletear. */
+  /** Por qué está en la lista: hizo check-in, o pasó su llegada sin
+   *  check-in (doc 26 §5.6). Nada: aún no llega (solo se ve si tiene un
+   *  documento en camino o boleteado de más). */
+  motivo: MotivoDeLaFila | null;
+  /** A5: pasó el día de la llegada y sigue sin boletear. */
   atrasada: boolean;
   /** Boleteado de más: revisar con nota de crédito. */
   revisar: boolean;
@@ -135,10 +141,31 @@ export const conLoDeFuera = (
   enCamino: b?.enCamino ?? false,
 });
 
-/** El día (en Chile) en que Eventia vio el pago; sin marca, el de la
- *  lectura. */
-const diaDelPago = (r: Pick<ReservaDeAloha, 'pago_visto_en' | 'leida_en'>) =>
-  hoyEnChile(new Date(r.pago_visto_en ?? r.leida_en));
+/** Los estados de Aloha que dicen que el huésped llegó. */
+const CON_CHECK_IN = new Set(['checked_in', 'checked_out']);
+
+export type MotivoDeLaFila = 'check_in' | 'sin_check_in';
+
+/**
+ * Doc 26 §5.6 (Felipe, 02-12-2026): «el momento de hacer la boleta o
+ * factura es cuando el cliente hace check-in». Sin check-in, la reserva
+ * espera hasta el día siguiente de su llegada (la fecha de Aloha, sin
+ * convertir); antes de eso no está en la lista.
+ */
+export const motivoDeLaFila = (
+  r: Pick<ReservaDeAloha, 'estado' | 'llegada'>,
+  hoy: string,
+): MotivoDeLaFila | null => {
+  if (r.estado && CON_CHECK_IN.has(r.estado)) return 'check_in';
+  if (r.llegada && r.llegada < hoy) return 'sin_check_in';
+  return null;
+};
+
+/** El día desde el que se cuenta el atraso: la llegada; sin fecha, el día
+ *  en que Eventia vio el pago (o la lectura). */
+const diaDeReferencia = (
+  r: Pick<ReservaDeAloha, 'llegada' | 'pago_visto_en' | 'leida_en'>,
+) => r.llegada ?? hoyEnChile(new Date(r.pago_visto_en ?? r.leida_en));
 
 export const filasPorBoletear = (
   reservas: ReservaDeAloha[],
@@ -147,6 +174,7 @@ export const filasPorBoletear = (
 ): FilaPorBoletear[] =>
   reservas
     .map((r) => {
+      const motivo = motivoDeLaFila(r, hoy);
       const b = conLoDeFuera(r, boleteado.get(r.reserva_id));
       const porBoletear = porBoletearDe(r.pagado, b.monto);
       // Boleteado de más, sin contar el $1 del redondeo de una factura.
@@ -168,12 +196,18 @@ export const filasPorBoletear = (
         boleteado: b.monto,
         por_boletear: porBoletear,
         en_camino: b.enCamino,
-        atrasada: porBoletear > 0 && diaDelPago(r) < hoy,
+        motivo,
+        atrasada: porBoletear > 0 && diaDeReferencia(r) < hoy,
         revisar,
       };
     })
     // Lo pagado de $1 o menos no se boletea (Felipe, 01-12-2026: «no se
     // boletea 1 peso»): son las cabañas de un grupo cobradas en el evento.
+    // Lo que espera el check-in no aparece; lo boleteado de más o en camino
+    // se ve siempre, para no esconder un documento ya pedido.
     .filter(
-      (f) => (f.por_boletear > 0 && f.pagado > 1) || f.revisar || f.en_camino,
+      (f) =>
+        (f.por_boletear > 0 && f.pagado > 1 && f.motivo !== null) ||
+        f.revisar ||
+        f.en_camino,
     );

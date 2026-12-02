@@ -8,7 +8,8 @@ import type { ReservaPorBoletear } from "../../services/aloha.service";
 import CabanasPorBoletear from "./CabanasPorBoletear";
 
 // «CABAÑAS» (doc 26 §4): lo pagado en Aloha por boletear. El monto no se
-// escribe; recepción elige el medio y el correo y manda la solicitud.
+// escribe; recepción elige el medio y el correo y manda la solicitud. Desde
+// el 02-12-2026 (§5.6) aparece al check-in, con su chip.
 
 vi.mock("../../services/aloha.service", () => ({
   getPorBoletearAloha: vi.fn(),
@@ -40,6 +41,7 @@ const reserva = (r: Partial<ReservaPorBoletear>): ReservaPorBoletear => ({
   boleteado: 0,
   por_boletear: 100000,
   en_camino: false,
+  motivo: "check_in",
   atrasada: false,
   revisar: false,
   ...r,
@@ -61,6 +63,8 @@ beforeEach(() => {
         reserva_id: "otra",
         codigo: "VDSQ-000700",
         numero: "8",
+        estado: "confirmed",
+        motivo: "sin_check_in",
         atrasada: true,
       }),
       reserva({
@@ -86,6 +90,15 @@ describe("Cabañas por boletear", () => {
     expect(screen.getAllByText("Cabaña 4").length).toBeGreaterThan(0);
     expect(screen.getAllByText("18-12 al 20-12").length).toBe(3);
     expect(screen.getAllByText("$100.000").length).toBeGreaterThan(0);
+  });
+
+  it("cada fila dice si hizo check-in o si pasó su llegada sin check-in", async () => {
+    pintar();
+    await screen.findByText("VDSQ-000623");
+    expect(screen.getAllByText("Check-in").length).toBe(2);
+    const sin = screen.getByText("Sin check-in");
+    expect(sin.closest("tr")).toHaveTextContent("VDSQ-000700");
+    expect(sin).toHaveAttribute("title", expect.stringMatching(/Aloha/));
   });
 
   it("la atrasada va en ámbar y la boleteada de más en rojo, sin botón", async () => {
