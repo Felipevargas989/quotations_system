@@ -27,7 +27,16 @@ import { humanizeApiError } from "../../utils/apiErrors";
 // Desde la decisión 118 (07-11), una compra ágil va en una sola carpeta,
 // «Compra ágil», con lo que piden las bases y nada más: la ley no pide
 // adjuntar nada y lo general de «Mi empresa» ya no va. Las carpetas las
-// manda el motor; aquí solo cambia la línea que lo explica.
+// manda el motor.
+//
+// 02-12 (Felipe): "en vez de que diga una carpeta ordenada, porque
+// finalmente a nadie le importa cómo se van a descargar (…) poner 15
+// documentos y al lado el botón ver qué lleva y luego el botón ocultar qué
+// lleva y que se oculte". Al lado del botón, cuántos archivos lleva el ZIP
+// (la cuenta la hace el motor con las mismas rutas del ZIP: los respaldos
+// van dentro del PDF de su anexo), y «Ocultar qué lleva» cierra la lista:
+// antes la lista seguía a la vista porque se pintaba con lo guardado, sin
+// mirar si estaba abierta.
 
 const QUE_ES: Record<PiezaDelSet["que_es"], string> = {
   formulario: "Anexo",
@@ -47,11 +56,9 @@ type Fila = PiezaDelSet & { subcarpeta: string };
 export default function SetParaMercadoPublico({
   oportunidadId,
   codigo,
-  compraAgil = false,
 }: {
   readonly oportunidadId: number;
   readonly codigo: string;
-  readonly compraAgil?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
   const {
@@ -62,7 +69,6 @@ export default function SetParaMercadoPublico({
   } = useQuery({
     queryKey: ["oportunidades", "set", oportunidadId],
     queryFn: () => getSetParaMercadoPublico(oportunidadId),
-    enabled: abierto,
     staleTime: 0,
     retry: false,
   });
@@ -79,6 +85,9 @@ export default function SetParaMercadoPublico({
     onError: (e) =>
       toast.error(humanizeApiError(e, "No se pudo armar el ZIP.")),
   });
+
+  // Los archivos del ZIP, con la cuenta del motor (la misma del ZIP).
+  const cuantos = set?.archivos ?? null;
 
   // Por carpeta del ZIP; un anexo que va en dos partes sale en las dos.
   const porCarpeta = new Map<string, Fila[]>();
@@ -109,10 +118,12 @@ export default function SetParaMercadoPublico({
           )}
           {descargar.isPending ? "Armando el ZIP…" : "Descargar el ZIP"}
         </button>
-        <span className="text-xs text-gray-500">
-          {compraAgil
-            ? "Una sola carpeta, «Compra ágil», con lo que piden las bases, lista para subir."
-            : "Una carpeta por cada parte del portal (administrativa, técnica, económica y «4. Otros»), lista para subir."}{" "}
+        <span className="whitespace-nowrap text-xs text-gray-500">
+          {cuantos !== null && (
+            <span className="font-semibold text-gray-700">
+              {cuantos} {cuantos === 1 ? "documento" : "documentos"} ·
+            </span>
+          )}{" "}
           <button
             type="button"
             onClick={() => setAbierto((v) => !v)}
@@ -129,13 +140,13 @@ export default function SetParaMercadoPublico({
           <Loader2 size={14} className="animate-spin" /> Revisando lo que va…
         </p>
       )}
-      {error && (
+      {abierto && error && (
         <p className="text-sm text-red-700">
           {humanizeApiError(error, "No se pudo revisar qué va.")}
         </p>
       )}
 
-      {set && (
+      {abierto && set && (
         <div className="space-y-4">
           {set.faltan.length > 0 && (
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-1">
@@ -188,8 +199,6 @@ export default function SetParaMercadoPublico({
             </p>
           ) : (
             <p className="text-xs text-gray-500">
-              {set.piezas.length}{" "}
-              {set.piezas.length === 1 ? "archivo" : "archivos"} ·{" "}
               {megas(set.bytes)} ·{" "}
               <button
                 type="button"

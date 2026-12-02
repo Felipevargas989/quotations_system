@@ -14,7 +14,8 @@ import SetParaMercadoPublico from "./SetParaMercadoPublico";
 
 // «Descargar para Mercado Público» (decisión 34, sprint I, 19-10). Desde la
 // decisión 79 (26-10), al final del paso 3: «Descargar el ZIP» baja de una y
-// «Ver qué lleva» muestra lo que falta y cada archivo en su carpeta.
+// «Ver qué lleva» muestra lo que falta y cada archivo en su carpeta. Desde
+// el 02-12, al lado, cuántos documentos lleva, y «Ocultar qué lleva» cierra.
 
 vi.mock("../../services/postulacion.service", () => ({
   getSetParaMercadoPublico: vi.fn(),
@@ -31,14 +32,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const pintar = (compraAgil = false) =>
+const pintar = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SetParaMercadoPublico
-        oportunidadId={40}
-        codigo="1532886-5-LE26"
-        compraAgil={compraAgil}
-      />
+      <SetParaMercadoPublico oportunidadId={40} codigo="1532886-5-LE26" />
     </QueryClientProvider>,
   );
 
@@ -67,15 +64,37 @@ const SET = {
     "«Certificado F30» venció el 01-10-2026: súbelo renovado en «Mi empresa».",
   ],
   bytes: 3 * 1024 * 1024,
+  archivos: 4,
 };
 
 describe("El set para Mercado Público", () => {
-  it("no revisa nada hasta que se pide, y el ZIP se puede bajar de una", () => {
+  it("02-12: al lado del ZIP dice cuántos documentos lleva (la cuenta del motor), sin la explicación de las carpetas", async () => {
+    s.getSetParaMercadoPublico.mockResolvedValue(SET);
     pintar();
-    expect(s.getSetParaMercadoPublico).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Descargar el ZIP" }),
     ).toBeEnabled();
+    expect(await screen.findByText("4 documentos ·")).toBeInTheDocument();
+    expect(screen.queryByText(/Una carpeta por cada parte/)).toBeNull();
+    // La lista no se ve hasta abrirla.
+    expect(screen.queryByText("Antes de subir (1)")).toBeNull();
+    s.getSetParaMercadoPublico.mockResolvedValue({ ...SET, archivos: 1 });
+    cleanup();
+    pintar();
+    expect(await screen.findByText("1 documento ·")).toBeInTheDocument();
+  });
+
+  it("02-12: «Ver qué lleva» abre la lista y «Ocultar qué lleva» la cierra (antes no cerraba)", async () => {
+    s.getSetParaMercadoPublico.mockResolvedValue(SET);
+    pintar();
+    fireEvent.click(screen.getByRole("button", { name: "Ver qué lleva" }));
+    expect(await screen.findByText("Antes de subir (1)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar qué lleva" }));
+    expect(screen.queryByText("Antes de subir (1)")).toBeNull();
+    expect(screen.queryByText("1. Administrativa")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Ver qué lleva" }),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   it("muestra lo que falta y cada archivo en su carpeta, como queda en el ZIP", async () => {
@@ -97,10 +116,10 @@ describe("El set para Mercado Público", () => {
     ).toHaveLength(2);
     expect(screen.getByText("Respaldos de experiencia/")).toBeInTheDocument();
     expect(screen.getByText("vencido el 01-10-2026")).toBeInTheDocument();
-    expect(screen.getByText(/3 archivos · 3 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/3 MB/)).toBeInTheDocument();
   });
 
-  it("en una compra ágil dice que va una sola carpeta, «Compra ágil» (decisión 118)", async () => {
+  it("en una compra ágil la lista muestra su única carpeta, «Compra ágil» (decisión 118)", async () => {
     s.getSetParaMercadoPublico.mockResolvedValue({
       piezas: [
         {
@@ -112,13 +131,9 @@ describe("El set para Mercado Público", () => {
       ],
       faltan: [],
       bytes: 62 * 1024,
+      archivos: 1,
     });
-    pintar(true);
-    expect(
-      screen.getByText(
-        /Una sola carpeta, «Compra ágil», con lo que piden las bases/,
-      ),
-    ).toBeInTheDocument();
+    pintar();
     expect(screen.queryByText(/4\. Otros/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver qué lleva" }));
     expect(await screen.findByText("Compra ágil")).toBeInTheDocument();
@@ -140,8 +155,7 @@ describe("El set para Mercado Público", () => {
     pintar();
     fireEvent.click(screen.getByRole("button", { name: "Descargar el ZIP" }));
     await waitFor(() => expect(clic).toHaveBeenCalled());
-    // Sin revisar antes: el motor arma el ZIP con lo que hay.
-    expect(s.getSetParaMercadoPublico).not.toHaveBeenCalled();
+    // El motor arma el ZIP con lo que hay, sin esperar la lista.
     expect(s.descargarSetParaMercadoPublico).toHaveBeenCalledWith(40);
     expect(soltar).toHaveBeenCalledWith("blob:zip");
   });
