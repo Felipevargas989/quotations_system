@@ -31,12 +31,17 @@ import { SeguimientoRepository } from '../seguimiento/seguimiento.repository';
 import { SeguimientoConIAService } from '../seguimiento/seguimiento.service';
 import { correosDeLaCotizacion } from '../seguimiento/ultimo-correo';
 import {
+  avisoDeBuzonPersonal,
+  buzonCorto,
+  esBuzonQueEnvia,
+  firmaDe,
+} from './buzones';
+import {
   BUZON_DEL_ENVIO,
   EnvioConBeliaService,
   type EnvioPreparado,
   type EnvioSaltado,
 } from './envio-con-belia.service';
-import { FIRMA_DE_CONTACTO } from './firma-de-contacto';
 import { instruccionesDeLaRespuestaParaEnviar } from './instrucciones-de-la-respuesta';
 import {
   ESQUEMA_DEL_SEGUIMIENTO_PARA_ENVIAR,
@@ -133,8 +138,9 @@ export class RespuestaConBeliaService {
       return saltada('el cliente no tiene un correo útil.');
     }
     const notas = await this.lecturas.bitacora(q.id, companyId);
-    const { buzon, ensayo } = this.envio.buzon();
+    const { buzon: buzonDeContacto, ensayo } = this.envio.buzon();
     const outlook = this.outlook();
+    let buzon = buzonDeContacto;
     const esDeLaCasa = (c: string) => outlook.esDeLaCasa(c);
 
     // Responde SOLO en el hilo propio de la cotización. Si no existe, va
@@ -145,16 +151,25 @@ export class RespuestaConBeliaService {
     let mensajeDelHilo: MensajeDelBuzon | null = null;
     let delHilo: Array<MensajeDelBuzon & { texto: string }> = [];
     try {
-      const mensajes = (
-        await Promise.all(correos.map((c) => outlook.buscar(buzon, c)))
-      ).flat();
-      const unicos = [...new Map(mensajes.map((m) => [m.id, m])).values()];
-      const hilo = hiloDeLaCotizacion({
-        mensajes: unicos,
-        numero: q.quotation_number,
-        creada: q.created_at,
-        esDeEventia: (c) => outlook.esDeEventia(c),
-      });
+      // Los buzones de la casa en orden (§23): el primero que tenga el hilo
+      // de la cotización. En el laboratorio solo existe el de ensayo.
+      let hilo: MensajeDelBuzon[] | null = null;
+      for (const b of ensayo ? [buzonDeContacto] : outlook.buzones) {
+        const mensajes = (
+          await Promise.all(correos.map((c) => outlook.buscar(b, c)))
+        ).flat();
+        const unicos = [...new Map(mensajes.map((m) => [m.id, m])).values()];
+        hilo = hiloDeLaCotizacion({
+          mensajes: unicos,
+          numero: q.quotation_number,
+          creada: q.created_at,
+          esDeEventia: (c) => outlook.esDeEventia(c),
+        });
+        if (hilo?.length) {
+          buzon = b;
+          break;
+        }
+      }
       if (hilo?.some((m) => m.borrador)) {
         return saltada(`ya hay un borrador en el hilo de ${buzon}.`);
       }
@@ -209,8 +224,9 @@ export class RespuestaConBeliaService {
         notas,
         hoy,
         modo: mensajeDelHilo ? 'responder' : 'nuevo',
-        // La voz es la de contacto@ también en el laboratorio.
-        buzon: BUZON_DEL_ENVIO,
+        // La voz es la del buzón de donde sale; en el laboratorio, la de
+        // contacto@.
+        buzon: ensayo ? BUZON_DEL_ENVIO : buzon,
         hilo: delHilo,
         instruccion,
         facturas: facturas?.lineas,
@@ -248,18 +264,31 @@ export class RespuestaConBeliaService {
       r.asunto.trim() ||
       `Evento N° ${q.quotation_number}${fecha ? `: ${fechaLegible(fecha)}` : ''}`;
     const para = ensayo ? buzon : correos[0];
+    // Un buzón personal no envía (§23): queda el borrador, con el aviso
+    // ámbar, para su dueño.
+    const soloBorrador =
+      !ensayo && Boolean(mensajeDelHilo) && !esBuzonQueEnvia(buzon);
     let borrador: { id: string; enlace: string | null };
     try {
-      const creado = await outlook.borradorParaEnviar({
-        buzon,
-        idMensaje: mensajeDelHilo?.id ?? null,
-        html,
-        para,
-        cc,
-        asunto,
-        firma: FIRMA_DE_CONTACTO,
-        ensayo,
-      });
+      const creado =
+        soloBorrador && mensajeDelHilo
+          ? await outlook.borradorDeSeguimiento(
+              buzon,
+              mensajeDelHilo.id,
+              html,
+              para,
+              cc,
+            )
+          : await outlook.borradorParaEnviar({
+              buzon,
+              idMensaje: mensajeDelHilo?.id ?? null,
+              html,
+              para,
+              cc,
+              asunto,
+              firma: firmaDe(buzon),
+              ensayo,
+            });
       const inmutable = await outlook.idInmutable(buzon, creado.id);
       borrador = { id: inmutable.id, enlace: creado.enlace };
     } catch (e) {
@@ -270,6 +299,7 @@ export class RespuestaConBeliaService {
     );
     return {
       clase: 'respuesta',
+      ...(soloBorrador ? { solo_borrador: true } : {}),
       adjuntos: facturas?.rotulos ?? [],
       folios: facturas?.folios ?? [],
       quotation_id: q.id,
@@ -302,6 +332,7 @@ export class RespuestaConBeliaService {
     const q = await this.lecturas.cotizacion(e.quotation_id, user.company_id);
     if (!q) throw new NotFoundException('La cotización ya no existe.');
     const outlook = this.outlook();
+    let dejado = false;
     try {
       const estado = await outlook.estadoDelBorrador(e.buzon, e.borrador_id);
       if (estado.estado !== 'borrador') {
@@ -312,16 +343,38 @@ export class RespuestaConBeliaService {
       for (const a of adjuntos) {
         await outlook.adjuntar(e.buzon, e.borrador_id, a);
       }
-      await outlook.enviar(e.buzon, e.borrador_id);
+      // Un buzón que no es de los compartidos nunca envía, diga lo que
+      // diga la propuesta guardada (§23).
+      if (!e.solo_borrador && (e.para_real || esBuzonQueEnvia(e.buzon))) {
+        await outlook.enviar(e.buzon, e.borrador_id);
+      } else {
+        dejado = true;
+      }
     } catch (error) {
       throw this.errorDeOutlook(error, q.quotation_number);
     }
 
-    // Ya salió: lo que sigue no lo rompe.
-    const desde = `${e.buzon.split('@')[0]}@`;
+    const desde = buzonCorto(e.buzon);
     const conAdjuntos = e.adjuntos?.length
       ? `, con ${e.adjuntos.join(', ')} en PDF`
       : '';
+    if (dejado) {
+      await this.bitacora
+        .crearComoBeliaAPedidoDe(user, {
+          quotation_id: q.id,
+          tipo: 'correo',
+          next_contact_date: null,
+          note: `Borrador de correo con IA listo en el hilo de ${e.buzon}${conAdjuntos}${e.resumen ? `: ${e.resumen}` : ''}. Es un buzón personal: lo revisa y lo envía su dueño desde Outlook.`,
+        })
+        .catch((err: unknown) =>
+          this.logger.warn(`no pude anotar el borrador: ${mensajeDe(err)}`),
+        );
+      return {
+        enviado_a: e.para,
+        aviso: `No lo envié: ${avisoDeBuzonPersonal(e.buzon)} Ya está en ${desde}${conAdjuntos}.`,
+      };
+    }
+    // Ya salió: lo que sigue no lo rompe.
     await this.bitacora
       .crearComoBeliaAPedidoDe(user, {
         quotation_id: q.id,

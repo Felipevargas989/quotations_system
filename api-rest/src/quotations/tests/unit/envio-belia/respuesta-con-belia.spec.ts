@@ -15,6 +15,34 @@ jest.mock('../../../seguimiento/preguntar', () => ({
 }));
 
 const CONTACTO = 'contacto@valledelsolquillon.cl';
+const FELIPE = 'felipe@valledelsolquillon.cl';
+const RESERVAS = 'reservas@valledelsolquillon.cl';
+const BUZONES = [
+  CONTACTO,
+  FELIPE,
+  'camila@valledelsolquillon.cl',
+  RESERVAS,
+  'recepcion@valledelsolquillon.cl',
+];
+/** El hilo de la 481 en un buzón: el asunto nombra su N°. */
+const hiloEn = (buzon: string) => (b: string) =>
+  Promise.resolve(
+    b === buzon
+      ? [
+          {
+            id: 'm1',
+            hilo: 'h481',
+            de: 'ana@santotomas.cl',
+            para: [buzon],
+            cc: [],
+            asunto: 'Cotización N° 481',
+            fecha: '2026-11-20T12:00:00Z',
+            adelanto: 'Hola',
+            borrador: false,
+          },
+        ]
+      : [],
+  );
 const ENSAYO = 'felipe@valledelsolquillon.cl';
 const usuario = { id: 'u1', company_id: 7, full_name: 'Felipe' } as User;
 const PDF = {
@@ -25,6 +53,7 @@ const PDF = {
 
 const armar = (o: { ensayo?: boolean; borrador?: string } = {}) => {
   const outlook = {
+    buzones: BUZONES,
     esDeLaCasa: (c: string) => c.endsWith('@valledelsolquillon.cl'),
     esDeEventia: (c: string) => c.endsWith('@eventi-app.com'),
     buscar: jest.fn().mockResolvedValue([]),
@@ -32,6 +61,9 @@ const armar = (o: { ensayo?: boolean; borrador?: string } = {}) => {
     borradorParaEnviar: jest
       .fn()
       .mockResolvedValue({ id: 'b1', enlace: 'https://x' }),
+    borradorDeSeguimiento: jest
+      .fn()
+      .mockResolvedValue({ id: 'b2', enlace: 'https://y' }),
     idInmutable: jest.fn().mockResolvedValue({ id: 'inm1', hilo: null }),
     estadoDelBorrador: jest
       .fn()
@@ -127,15 +159,15 @@ describe('el correo a pedido: preparar', () => {
     });
   });
 
-  it('entra un evento realizado, busca el hilo solo en contacto@ y le pasa a la IA el pedido y los folios', async () => {
+  it('entra un evento realizado, sin hilo va desde contacto@, y le pasa a la IA el pedido y los folios', async () => {
     const { s, outlook } = armar();
     const r = (await s.preparar('q481', usuario, 'que van sus facturas', {
       lineas: ['Factura N° 386, del 08-11-2026, por $2.805.800'],
       rotulos: ['Factura N° 386 ($2.805.800)'],
       folios: [386],
     })) as EnvioPreparado;
-    expect(outlook.buscar).toHaveBeenCalledTimes(1);
-    expect(outlook.buscar).toHaveBeenCalledWith(CONTACTO, 'ana@santotomas.cl');
+    // Busca el hilo en los cinco buzones; sin hilo, sale de contacto@.
+    expect(outlook.buscar).toHaveBeenCalledTimes(5);
     const [, , , mensaje] = (preguntarALaIA as jest.Mock).mock.calls[0] as [
       unknown,
       unknown,
@@ -184,6 +216,55 @@ describe('el correo a pedido: preparar', () => {
     );
   });
 
+  it('con el hilo en reservas@ (compartido) sale desde ahí, en el hilo y con su firma', async () => {
+    const { s, outlook } = armar();
+    outlook.buscar.mockImplementation(hiloEn(RESERVAS));
+    const r = (await s.preparar(
+      'q481',
+      usuario,
+      'hola',
+      null,
+    )) as EnvioPreparado;
+    expect(r).toMatchObject({ buzon: RESERVAS, en_hilo: true });
+    expect(r.solo_borrador).toBeUndefined();
+    const [p] = outlook.borradorParaEnviar.mock.calls[0] as [
+      { buzon: string; idMensaje: string; firma: { html: string } },
+    ];
+    expect(p).toMatchObject({ buzon: RESERVAS, idMensaje: 'm1' });
+    expect(p.firma.html).toContain('Afectuosamente');
+    const [, , , mensaje] = (preguntarALaIA as jest.Mock).mock.calls[0] as [
+      unknown,
+      unknown,
+      unknown,
+      string,
+    ];
+    expect(mensaje).toContain(`Buzón: ${RESERVAS}`);
+  });
+
+  it('con el hilo en felipe@ (personal) queda como borrador con el aviso ámbar, y no para enviar', async () => {
+    const { s, outlook } = armar();
+    outlook.buscar.mockImplementation(hiloEn(FELIPE));
+    const r = (await s.preparar(
+      'q481',
+      usuario,
+      'hola',
+      null,
+    )) as EnvioPreparado;
+    expect(r).toMatchObject({
+      buzon: FELIPE,
+      en_hilo: true,
+      solo_borrador: true,
+    });
+    expect(outlook.borradorDeSeguimiento).toHaveBeenCalledWith(
+      FELIPE,
+      'm1',
+      expect.any(String),
+      'ana@santotomas.cl',
+      [],
+    );
+    expect(outlook.borradorParaEnviar).not.toHaveBeenCalled();
+  });
+
   it('en el laboratorio va al buzón de ensayo, nunca al cliente', async () => {
     const { s, outlook } = armar({ ensayo: true });
     const r = (await s.preparar(
@@ -226,6 +307,32 @@ describe('el correo a pedido: el «Sí, enviar»', () => {
         next_contact_date: null,
       }),
     );
+  });
+
+  it('un buzón personal nunca envía: el «Sí» deja el borrador con los PDF y lo anota', async () => {
+    const { s, outlook, bitacora } = armar();
+    const r = await s.enviar(
+      preparado({ buzon: FELIPE, solo_borrador: true, en_hilo: true }),
+      usuario,
+      [PDF],
+    );
+    expect(outlook.adjuntar).toHaveBeenCalledWith(FELIPE, 'inm1', PDF);
+    expect(outlook.enviar).not.toHaveBeenCalled();
+    expect(r.aviso).toMatch(/No lo envié/);
+    expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
+      usuario,
+      expect.objectContaining({
+        note: expect.stringMatching(
+          /Borrador de correo con IA listo en el hilo de felipe@/,
+        ),
+      }),
+    );
+  });
+
+  it('aunque la propuesta guardada no lo diga, desde felipe@ tampoco envía', async () => {
+    const { s, outlook } = armar();
+    await s.enviar(preparado({ buzon: FELIPE }), usuario, []);
+    expect(outlook.enviar).not.toHaveBeenCalled();
   });
 
   it('si un adjunto no se puede colgar, el correo no sale', async () => {
