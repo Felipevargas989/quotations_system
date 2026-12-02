@@ -75,7 +75,9 @@ export type TarjetaDePropuesta = {
   /** El correo que BelIA va a enviar (doc 20 §19). */
   envio?: {
     /** La cotización en Solicitada (§19) o un seguimiento (§20). */
-    clase?: "cotizacion" | "seguimiento";
+    clase?: "cotizacion" | "seguimiento" | "respuesta";
+    /** El correo a pedido (doc 20 §22): lo que lleva adjunto. */
+    adjuntos?: string[];
     para: string;
     cc: string[];
     desde: string;
