@@ -4096,3 +4096,72 @@ debían aparecer. Felipe eligió mostrarlas siempre («Sí, en el lab»).
 - El reporte CSV va en el mismo orden que la lista (ya no las deja al
   final). El resumen no cambia: ya las contaba.
 - Solo pantalla; el motor no cambia.
+
+### 9.63 La factura pro forma (02-12)
+
+**En el laboratorio desde el 02-12-2026** (rama `feature/factura-proforma`;
+no en producción). Felipe, 02-12: poder mandarle al cliente cómo va a
+quedar la factura **antes de emitirla y firmarla**, porque muchos clientes
+la piden para aprobarla o para sacar la orden de compra. No existía nada de
+pro forma.
+
+**Lo que es.** Un PDF de una página con el aspecto de una factura: el
+emisor con los datos de «Mi empresa» (`oportunidades_oferente`: razón
+social, RUT, giro, domicilio) y el logo y los contactos de Configuración de
+empresa; la fecha de emisión prevista, la condición de pago y la
+cotización; el destinatario; los ítems con su precio y total con IVA (la
+regla de la casa, como en la pantalla); las referencias (la OC); las
+observaciones; y el neto, el IVA y el total. Dice, bien visible arriba y
+abajo, **«PRO FORMA · documento sin validez tributaria · no es una
+factura»**, lleva una marca de agua ámbar y un recuadro «PRO FORMA · sin
+folio · sin timbre del SII» donde la factura lleva el recuadro del SII.
+
+**De dónde sale (la decisión).** De los MISMOS datos de la vista previa, sin
+un segundo cálculo: recibe lo mismo que «revisar» (lo corregido en pantalla
+incluido) y pasa por la misma `revisarDte` (`FacturasService.revisadaSinFolio`).
+La única diferencia es que no pide folio, así que **no le pregunta nada a
+facturacion.cl** (en producción, la vista previa sí le pide el folio que
+sigue), y **no guarda nada en `documentos_tributarios`**. La fecha, el
+neto, el IVA y el total son los de la revisión; el total de cada línea, el
+mismo `valorDeLaLinea` del archivo. Para eso, `conLaFecha`,
+`revisadaConLaFecha` y `paraLaPantalla` salieron de `facturas.service.ts` a
+`facturas/revision-para-la-pantalla.ts` (el servicio estaba a 4 líneas del
+tope de 800 del portero); la vista previa y la emisión las siguen usando
+igual.
+
+**El motor** (`api-rest/src/facturacion/pro-forma/`):
+- `POST /quotations/:id/facturas/pro-forma` (`DtePedidoDto`) devuelve el PDF
+  (`application/pdf`, «Pro forma 423 OC ….pdf»).
+- Con el mismo candado que «revisar»: el módulo propio
+  `facturacion` (`@Derecho`), `OPERATIONS_AND_UP` y el permiso por cargo
+  «Facturar eventos» (`facturacion_eventos`, doc 22); la empresa sale de la
+  sesión y un evento de otra empresa no existe. Solo de un evento aceptado
+  o realizado, como la factura. Sin montos (una línea que no sirve) no se
+  arma.
+- La hoja se arma en el motor (`hojaDeLaProForma`, todo escapado) y la
+  imprime el mismo navegador invisible de las cotizaciones y del convenio
+  (`ImpresoraDeProFormas`: `puppeteer-core` + `@sparticuz/chromium`, sin
+  JavaScript, un PDF a la vez). El logo va adentro (`data:`).
+
+**No se guarda (Felipe, 02-12, al verla en el laboratorio: *"no es
+necesario que se guarde, solamente es para verla"*).** La primera versión
+traía «A Documentos», que la dejaba en Documentos → «Otros» del evento; se
+sacó el mismo día, con su ruta. La pro forma se arma cada vez que se pide y
+no queda en ninguna parte.
+
+**La pantalla.** En la ventana de revisión de «Por facturar», a la
+**izquierda** del pie, «Pro forma»: abre el PDF en su visor sobre la
+revisión (`VisorDeLaProForma`, el visor del navegador como «Ver»), con
+«Descargar» arriba por si se la quieren mandar al cliente. Escape cierra
+solo la pro forma. «Corregir», «Aprobar» y «Facturar» quedan exactamente
+donde estaban (PR #458 y #461): siguen solos en su grupo a la derecha.
+Mientras se corrige, sale con lo corregido; no aprueba ni emite.
+
+**Lo que cubren las pruebas:** en el motor, `pro-forma.spec.ts` (dice «PRO
+FORMA» y sus montos son los de `revisar`; con lo corregido, otro total; no
+pide folio ni llama a facturacion.cl ni toca `documentos_tributarios`;
+sin montos no se arma; un evento no aceptado, no; y la puerta con el
+permiso de «revisar»); en la vitrina, `ProFormaEnLaRevision.test.tsx` (abre
+lo que se revisa en su visor con «Descargar», sin botón para guardarla, y
+Escape cierra solo la pro forma; sale con lo corregido; y no está en el
+grupo de «Corregir», «Aprobar» y «Facturar»). Sin migración.
