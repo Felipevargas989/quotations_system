@@ -23,11 +23,11 @@ describe('las compras ágiles conocidas, al día (decisión 150)', () => {
   it('lee el estado y el cierre (hora de Chile) del detalle', () => {
     expect(
       loQueDiceHoy({
-        estado: { glosa: 'Cancelada', codigo: 'cancelada' },
+        estado: { glosa: 'Publicada', codigo: 'publicada' },
         fechas: { fecha_cierre: '2026-11-30 11:00' },
       }),
     ).toEqual({
-      estado: 'Cancelada',
+      estado: 'Publicada',
       fecha_cierre: '2026-11-30T14:00:00.000Z',
     });
     expect(loQueDiceHoy(null)).toEqual({ estado: null, fecha_cierre: null });
@@ -82,5 +82,27 @@ describe('las compras ágiles conocidas, al día (decisión 150)', () => {
         despues: { estado: 'Cancelada' },
       },
     ]);
+  });
+
+  it('una compra que terminó no mueve su cierre (02-12, la Navidad de Bulnes cancelada)', () => {
+    expect(
+      loQueDiceHoy({
+        estado: { glosa: 'Cancelada' },
+        fechas: { fecha_cierre: '2026-12-03 13:36' },
+      }),
+    ).toEqual({ estado: 'Cancelada', fecha_cierre: null });
+    const conocidos = new Map([
+      [
+        '1057706-6-COT26',
+        { fecha_cierre: '2026-11-30T17:00:00.000Z', estado: 'Publicada' },
+      ],
+    ]);
+    const [a] = puestasAlDia(
+      [item('1057706-6-COT26', 'Cancelada', '2026-12-03 13:36')],
+      conocidos,
+    );
+    expect(a.estado).toBe('Cancelada');
+    expect(a.fecha_cierre).toBe('2026-11-30T17:00:00.000Z');
+    expect(a.cambios.map((c) => c.tipo)).toEqual(['estado']);
   });
 });
