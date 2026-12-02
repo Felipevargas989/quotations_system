@@ -1017,3 +1017,115 @@ El botón «✉ Generar seguimiento» y `proponer_seguimiento` siguen igual: dej
 el borrador para revisarlo en Outlook. El laboratorio nunca le escribe a un
 cliente (buzón de ensayo, igual que §19). `outlook.spec.ts` cuida que solo
 estos dos servicios envíen.
+
+## 21. BelIA lee las facturas de un evento y las adjunta a un correo (01-12-2026; en producción desde el 01-12-2026, PR #456)
+
+**El pedido.** Felipe le pidió a BelIA un correo para Santo Tomás (evento
+N° 481) con sus facturas. Ella contestó que no ve facturas, ni su número ni
+el PDF, y que las adjuntara a mano en Outlook. Felipe: es demasiado limitada.
+Era cierto: ninguna herramienta leía la facturación (doc 19).
+
+**Cómo queda.**
+1. «¿Qué facturas tiene el evento 481?» → `facturas_del_evento`
+   (`herramientas/facturas.ts`). Solo lee. Trae cada factura, boleta y nota
+   de crédito o de débito del evento con su N°, fecha, total, la orden de
+   compra y su estado en la cadena de anulaciones (`notas/cadena.ts`, la
+   misma de «Por facturar»): vigente, rebajada, o anulada y por cuál nota.
+   También lo facturado y lo que queda por facturar. Lo rechazado y los
+   borradores no salen. En producción lee solo lo emitido de verdad; en
+   el laboratorio, lo de ensayo (simulado o de prueba), y lo dice.
+2. **Quién.** De operaciones para arriba, con «Facturar eventos» o
+   «Documentos y reporte» prendido (doc 22 §7) y el derecho `facturacion`
+   del plan: los mismos que ven esos documentos en la sección Facturación.
+   El vendedor y recepción no la tienen. La herramienta revisa el permiso de
+   nuevo al correr, y lee siempre con la empresa de la sesión
+   (`FacturasDelEventoService`, `facturacion/facturas/`). Con un tipo de
+   cliente apagado (doc 22 §9), tampoco.
+3. **El correo con las facturas.** No es un envío nuevo: es «Respóndele a
+   este cliente» (§18, sprint 3) con `adjuntar_facturas` en
+   `proponer_seguimiento`. La tarjeta dice qué facturas van adjuntas; con el
+   «Sí, dejar el borrador» la IA del correo recibe la lista (N°, fecha,
+   monto, OC) para nombrarlas tal cual, y el motor cuelga del borrador el PDF
+   de cada factura **vigente** (`adjuntos-del-borrador.ts`). Una anulada por
+   su nota de crédito no va; una rebajada va, con lo que vale hoy.
+4. **De dónde sale el PDF.** De la copia propia que Eventia guarda al emitir
+   (`pdf_path`, balde privado, doc 19 L10): no se le pide nada a
+   facturacion.cl. Si una factura todavía no tiene su copia, la tarjeta lo
+   avisa, el correo la nombra igual y la persona la adjunta a mano. Nunca se
+   inventa un PDF. Tope: 3 MB por archivo.
+5. **Por este camino es un borrador.** Queda en Outlook con el aviso ámbar
+   y lo envía una persona. Para que lo envíe BelIA con el «Sí, enviar», es
+   el correo a pedido de §22.
+6. El permiso se revisa dos veces: al armar la tarjeta y en el «Sí» (las
+   facturas se leen de nuevo ahí: van las vigentes de ese momento).
+
+**Lo que no hace.** Emitir, anular o rebajar: eso sigue en la sección
+Facturación. Tampoco adjunta el XML ni la nota de crédito, ni facturas de un
+evento a un correo de otro evento.
+
+**Sin migración y sin cambios en la pantalla** (la tarjeta `seguimiento` ya
+muestra los avisos). Pruebas: `asistente/tests/facturas.spec.ts` (otra
+empresa no ve nada, sin permiso no ve nada, la anulada sale como anulada y
+no se adjunta, el «Sí» revisa el permiso de nuevo).
+
+
+## 22. BelIA envía un correo a pedido, con las facturas (01-12-2026; en producción desde el 01-12-2026, PR #456)
+
+**El pedido.** Con §21 en el laboratorio, Felipe preguntó por qué BelIA no
+podía enviar ese correo. Se le explicó que la lista de «nunca» solo dejaba
+salir las solicitadas y los seguimientos. Felipe (01-12): *"lo que necesito
+es que BelIA sea capaz de hacer esas gestiones [...] que me proponga todos
+los correos que va a enviar, le digo ok, y se envíen [...] una vez que yo le
+confirme y ponga enviar, o enviar todos, para que no me haga pinchar uno por
+uno"*. Del buzón dijo *"desde el buzón que corresponde [...] o deja todo por
+contacto, no sé"*: se mantiene lo decidido el 28-11 (§20), **siempre desde
+contacto@**, hasta que él decida otra cosa.
+
+**Cómo queda.**
+1. «Mándale las facturas a Santo Tomás», «escríbele que… y envíalo» →
+   `proponer_envio_de_respuesta` (`herramientas/envio.ts`): vendedor para
+   arriba, sección Cotizaciones, derecho `seguimiento_con_ia`, los mismos de
+   §19 y §20. Una cotización o evento por llamada, **en cualquier estado**
+   (lo pide una persona que la ve; se respeta el tipo de cliente de su cargo,
+   doc 22 §9). Lleva `instruccion` (lo que quiere decirle) y, si se piden,
+   `adjuntar_facturas`.
+2. `RespuestaConBeliaService.preparar` (`quotations/envio-belia/`): el hilo
+   SOLO en contacto@ y solo el de la cotización (`hiloDeLaCotizacion`); si
+   no hay, correo nuevo desde contacto@, nunca otro hilo del cliente (en la
+   prueba del laboratorio, el «último correo del cliente» era un aviso
+   automático de Eventia y la IA se negó, con razón); la IA escribe
+   lo pedido con las reglas de la casa (`instrucciones-de-la-respuesta.ts`:
+   no es un seguimiento, no insiste en vender) y queda listo con la firma de
+   contacto@, sin aviso ámbar.
+3. **Las facturas.** Solo si el cargo ve la facturación (el mismo permiso de
+   §21; quien vende puede enviar el correo, pero no adjuntarlas). Van las
+   vigentes; la IA recibe la lista para nombrarlas tal cual. Si una vigente
+   no tiene su PDF guardado, **no se prepara** y se dice cuál: el correo
+   diría «adjunta» sin el archivo.
+4. La misma tarjeta `envio` de §19, con `clase: 'respuesta'` (sin
+   migración): «Envío de un correo», para, desde, asunto, **Adjunto**
+   («Factura N° 386 ($2.805.800)» o «Sin adjuntos») y el correo completo.
+   «Sí, enviar» una por una o «Enviar todas (N)».
+5. Con el «Sí»: la cotización sin cambios (la huella) y el borrador todavía
+   en Outlook; el permiso de facturación se revisa de nuevo y las facturas
+   vigentes tienen que ser las mismas de la tarjeta (si cambiaron, no sale y
+   se pide de nuevo). Se cuelgan los PDF y se envía; si un PDF no se puede
+   colgar, el correo no sale. La bitácora anota, firmado por BelIA a pedido
+   de quien aprobó: a quién, desde dónde, qué facturas y qué se le dijo. Sin
+   próximo contacto y sin cambiar el estado.
+6. Con el «No», el borrador se bota.
+
+**El laboratorio nunca le escribe a un cliente**: va al buzón de ensayo
+(felipe@) y la tarjeta dice a quién habría ido, igual que §19.
+
+**Lo que cambia en las reglas.** Los correos que pueden salir son tres: las
+solicitadas (§19), los seguimientos (§20) y este. `outlook.spec.ts` cuida que
+solo esos tres servicios envíen. `proponer_seguimiento` sigue dejando el
+borrador en Outlook para quien prefiera revisarlo allá (§21).
+
+**Pendiente de decidir (Felipe):** si el correo debe salir desde el buzón
+donde está el hilo (felipe@, reservas@…) en vez de siempre desde contacto@.
+
+**Cambia la pantalla** (la tarjeta, `PropuestaDeBelia.tsx`): a producción va
+el motor y después la vitrina. Pruebas: `respuesta-con-belia.spec.ts` y
+`asistente/tests/facturas.spec.ts`.

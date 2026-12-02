@@ -1,10 +1,11 @@
 import { SALES_AND_UP } from 'src/auth/roles.decorator';
+import { textoDeNoLoTrabaja } from 'src/clients/alcance-de-recepcion';
 import { RequestType } from 'src/quotations/constants/constants';
 import { TOPE_DE_ENVIOS } from '../propuestas/envio-desde-el-chat';
 import { laVeElCargo } from './buscar-cotizaciones';
-import { entero, ErrorDeHerramienta, type Herramienta } from './comun';
+import { entero, ErrorDeHerramienta, texto, type Herramienta } from './comun';
 import { mostrar } from './proponer';
-import { tiposPara } from './recepcion';
+import { loTrabaja, tiposPara } from './recepcion';
 
 // «ENVÍA LAS SOLICITADAS» (doc 20 §19; Felipe, 27-11-2026). La única
 // herramienta que termina en un correo al cliente, y aun así no envía: deja
@@ -150,6 +151,98 @@ export const proponerEnvioDeSeguimientos: Herramienta = {
       quedan_sin_preparar: r.quedan,
       importante:
         'NADA se ha enviado todavía. La persona ve una tarjeta por cotización con el seguimiento completo y aprueba con «Sí, enviar» o con «Enviar todas». Dile cuántos quedaron listos, cuáles no y por qué (en una línea cada uno: las de llamada o WhatsApp, que las haga por ese medio), y que revise y apruebe en las tarjetas. Si quedan sin preparar, que te lo pida de nuevo después de enviar estos.',
+    };
+  },
+};
+
+/** «Mándale las facturas a Santo Tomás», «escríbele que… y envíalo» (doc 20
+ *  §22; Felipe, 01-12-2026: «que BelIA sea capaz de enviar ese correo, una
+ *  vez que yo le confirme y ponga enviar, o enviar todos»). Un correo a
+ *  pedido, de cualquier estado, con las facturas vigentes adjuntas si se
+ *  piden: prepara, muestra y sale recién con el «Sí, enviar». */
+export const proponerEnvioDeRespuesta: Herramienta = {
+  nombre: 'proponer_envio_de_respuesta',
+  descripcion:
+    'Prepara el ENVÍO de un correo al cliente de una cotización o evento, en cualquier estado, ' +
+    'con lo que la persona quiere decirle (`instruccion`): la IA de Eventia lo escribe con las ' +
+    'reglas de la casa, en el hilo del cliente en contacto@ (o como correo nuevo desde contacto@) ' +
+    'y con su firma. Con `adjuntar_facturas`, nombra las facturas vigentes del evento por su N° y ' +
+    'monto y lleva sus PDF adjuntos (solo si el cargo de la persona ve la facturación; mira antes ' +
+    'facturas_del_evento). Una cotización por llamada: para varias, llámala una vez por cada una ' +
+    'en la misma vuelta. Tarda cerca de medio minuto. NO envía nada: la persona ve una tarjeta con ' +
+    'el correo completo y aprueba con «Sí, enviar» (o «Enviar todas»). Úsala cuando la persona ' +
+    'pida ENVIAR o mandar un correo o las facturas; si solo quiere el borrador para revisarlo en ' +
+    'Outlook, es proponer_seguimiento. Sin `numero`, la cotización abierta.',
+  esquema: {
+    type: 'object',
+    properties: {
+      numero: { type: 'integer', description: 'El N° de la cotización.' },
+      instruccion: {
+        type: 'string',
+        description:
+          'Lo que la persona quiere decirle al cliente, en sus palabras.',
+      },
+      adjuntar_facturas: {
+        type: 'boolean',
+        description:
+          'El correo lleva adjunto el PDF de las facturas vigentes del evento.',
+      },
+    },
+    required: ['instruccion'],
+  },
+  cargos: SALES_AND_UP,
+  dentroDe: ['cotizaciones'],
+  derecho: 'seguimiento_con_ia',
+  async ejecutar(entrada, ctx) {
+    if (!ctx.envios) {
+      throw new ErrorDeHerramienta(
+        'El envío con BelIA no está disponible en este motor.',
+      );
+    }
+    const instruccion = texto(entrada.instruccion, 1500);
+    if (!instruccion) {
+      throw new ErrorDeHerramienta(
+        'Falta `instruccion`: lo que la persona quiere decirle al cliente.',
+      );
+    }
+    const numero = entero(entrada.numero, 1, 100_000_000);
+    const empresa = ctx.usuario.company_id;
+    const q = numero
+      ? await ctx.repositorio.cotizacionPorNumero(empresa, numero)
+      : ctx.cotizacionAbierta
+        ? await ctx.repositorio.cotizacionVista(empresa, ctx.cotizacionAbierta)
+        : null;
+    if (!q) {
+      throw new ErrorDeHerramienta(
+        numero
+          ? `No hay ninguna cotización N° ${numero} en esta empresa.`
+          : 'Falta el N°: la persona no tiene ninguna cotización abierta.',
+      );
+    }
+    // Solo a clientes de los tipos que su cargo trabaja (doc 22 §9).
+    if (loTrabaja(await tiposPara(ctx), q.clients?.client_type) === false) {
+      throw new ErrorDeHerramienta(textoDeNoLoTrabaja(q.clients?.client_type));
+    }
+    const r = await ctx.envios.proponerRespuesta(
+      ctx.usuario,
+      { id: q.id },
+      instruccion,
+      entrada.adjuntar_facturas === true,
+    );
+    if ('motivo' in r) {
+      return { no_preparado: { numero: r.numero, por_que: r.motivo } };
+    }
+    mostrar(ctx, r);
+    return {
+      listo: {
+        numero: r.numero,
+        cliente: r.cliente,
+        para: r.envio?.para,
+        lo_que_le_dice: r.resumen,
+        adjuntos: r.envio?.adjuntos,
+      },
+      importante:
+        'NADA se ha enviado todavía. La persona ve una tarjeta con el correo completo y lo que lleva adjunto, y aprueba con «Sí, enviar» (o «Enviar todas» si hay varias). Dile en una o dos líneas qué quedó listo y que lo revise y apruebe en la tarjeta.',
     };
   },
 };

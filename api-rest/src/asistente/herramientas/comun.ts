@@ -3,6 +3,7 @@ import type { Derecho } from 'src/auth/derechos';
 import type { Permiso } from 'src/auth/permisos';
 import { OPERATIONS_AND_UP } from 'src/auth/roles.decorator';
 import type { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
+import type { FacturasDelEventoService } from 'src/facturacion/facturas/facturas-del-evento.service';
 import type { LogisticsService } from 'src/logistics/logistics.service';
 import type { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import type { ChoquesDeFechaService } from 'src/quotations/choques/choques.service';
@@ -54,7 +55,10 @@ export type ContextoDeHerramienta = {
   seguimiento?: Pick<SeguimientoConIAService, 'ultimoCorreo'>;
   /** «Envía las solicitadas» (doc 20 §19): prepara cada correo y su
    *  tarjeta. Sin la pieza, la herramienta lo dice. */
-  envios?: Pick<EnvioDesdeElChat, 'proponer'>;
+  envios?: Pick<EnvioDesdeElChat, 'proponer' | 'proponerRespuesta'>;
+  /** Lo facturado de un evento (doc 20 §21): solo lee. Sin la pieza, la
+   *  herramienta lo dice. */
+  facturas?: Pick<FacturasDelEventoService, 'delEvento'>;
 };
 
 export type Herramienta = {

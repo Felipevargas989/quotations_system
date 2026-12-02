@@ -1,0 +1,246 @@
+import { ConflictException } from '@nestjs/common';
+import type { User } from 'src/users/entities/user.entity';
+import type { EnvioPreparado } from '../../../envio-belia/envio-con-belia.service';
+import { RespuestaConBeliaService } from '../../../envio-belia/respuesta-con-belia.service';
+import { preguntarALaIA } from '../../../seguimiento/preguntar';
+
+// El correo a pedido que envía BelIA (doc 20 §22; Felipe, 01-12-2026: «que
+// BelIA sea capaz de enviar ese correo, una vez que yo le confirme»): vale
+// para un evento ya realizado, el hilo se busca SOLO en contacto@, el
+// laboratorio nunca le escribe a un cliente, y si un adjunto no se puede
+// colgar el correo no sale.
+
+jest.mock('../../../seguimiento/preguntar', () => ({
+  preguntarALaIA: jest.fn(),
+}));
+
+const CONTACTO = 'contacto@valledelsolquillon.cl';
+const ENSAYO = 'felipe@valledelsolquillon.cl';
+const usuario = { id: 'u1', company_id: 7, full_name: 'Felipe' } as User;
+const PDF = {
+  name: 'F386_Santo Tomás_481.pdf',
+  contentType: 'application/pdf',
+  contentBytes: 'JVBERg==',
+};
+
+const armar = (o: { ensayo?: boolean; borrador?: string } = {}) => {
+  const outlook = {
+    esDeLaCasa: (c: string) => c.endsWith('@valledelsolquillon.cl'),
+    esDeEventia: (c: string) => c.endsWith('@eventi-app.com'),
+    buscar: jest.fn().mockResolvedValue([]),
+    leerTexto: jest.fn().mockResolvedValue('texto'),
+    borradorParaEnviar: jest
+      .fn()
+      .mockResolvedValue({ id: 'b1', enlace: 'https://x' }),
+    idInmutable: jest.fn().mockResolvedValue({ id: 'inm1', hilo: null }),
+    estadoDelBorrador: jest
+      .fn()
+      .mockResolvedValue({ estado: o.borrador ?? 'borrador' }),
+    adjuntar: jest.fn().mockResolvedValue(undefined),
+    enviar: jest.fn().mockResolvedValue(undefined),
+  };
+  const q = {
+    id: 'q481',
+    quotation_number: 481,
+    quotation_status: 'realizada',
+    event_type: 'Seminario',
+    event_date: '2026-11-05',
+    event_end_date: null,
+    people_count: 80,
+    children_count: 0,
+    total_amount: 5_611_600,
+    sent_at: null,
+    created_at: '2026-10-05T12:00:00Z',
+    contact_name: 'Ana',
+    client_contact_id: null,
+    observations: null,
+    comentario_interno: null,
+    clients: {
+      name: 'Santo Tomás',
+      client_type: 'empresa',
+      email: 'ana@santotomas.cl',
+      client_contacts: [],
+    },
+  };
+  const lecturas = {
+    cotizacion: jest.fn((_id: string, empresa: number) =>
+      Promise.resolve(empresa === 7 ? q : null),
+    ),
+    bitacora: jest.fn().mockResolvedValue([]),
+  };
+  const bitacora = { crearComoBeliaAPedidoDe: jest.fn().mockResolvedValue({}) };
+  const s = new RespuestaConBeliaService(
+    lecturas as never,
+    { llaveDeOutlook: () => outlook } as never,
+    {
+      buzon: () =>
+        o.ensayo
+          ? { buzon: ENSAYO, ensayo: true }
+          : { buzon: CONTACTO, ensayo: false },
+    } as never,
+    bitacora as never,
+    {
+      setContext: jest.fn(),
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+    } as never,
+  );
+  return { s, outlook, bitacora };
+};
+
+const preparado = (o: Partial<EnvioPreparado> = {}): EnvioPreparado => ({
+  clase: 'respuesta',
+  adjuntos: ['Factura N° 386 ($2.805.800)'],
+  folios: [386],
+  quotation_id: 'q481',
+  numero: 481,
+  cliente: 'Santo Tomás',
+  para: 'ana@santotomas.cl',
+  cc: [],
+  para_real: null,
+  buzon: CONTACTO,
+  en_hilo: false,
+  asunto: 'Sus facturas',
+  borrador_id: 'inm1',
+  enlace: null,
+  texto: 'Le enviamos…',
+  resumen: 'le manda la factura N° 386',
+  nota: 'Se le mandó la factura N° 386.',
+  total: '$5.611.600',
+  costo_usd: 0.03,
+  ...o,
+});
+
+describe('el correo a pedido: preparar', () => {
+  beforeAll(() => {
+    process.env.ANTHROPIC_API_KEY = 'x';
+  });
+  beforeEach(() => {
+    (preguntarALaIA as jest.Mock).mockReset().mockResolvedValue({
+      accion: 'borrador',
+      motivo: '',
+      asunto: 'Facturas de su evento',
+      cuerpo_html: '<p>Le enviamos la factura N° 386.</p>',
+      angulo: 'le manda la factura N° 386',
+      nota: 'Se le mandó la factura N° 386.',
+    });
+  });
+
+  it('entra un evento realizado, busca el hilo solo en contacto@ y le pasa a la IA el pedido y los folios', async () => {
+    const { s, outlook } = armar();
+    const r = (await s.preparar('q481', usuario, 'que van sus facturas', {
+      lineas: ['Factura N° 386, del 08-11-2026, por $2.805.800'],
+      rotulos: ['Factura N° 386 ($2.805.800)'],
+      folios: [386],
+    })) as EnvioPreparado;
+    expect(outlook.buscar).toHaveBeenCalledTimes(1);
+    expect(outlook.buscar).toHaveBeenCalledWith(CONTACTO, 'ana@santotomas.cl');
+    const [, , , mensaje] = (preguntarALaIA as jest.Mock).mock.calls[0] as [
+      unknown,
+      unknown,
+      unknown,
+      string,
+    ];
+    expect(mensaje).toContain('que van sus facturas');
+    expect(mensaje).toContain('- Factura N° 386, del 08-11-2026');
+    expect(r).toMatchObject({
+      clase: 'respuesta',
+      para: 'ana@santotomas.cl',
+      buzon: CONTACTO,
+      adjuntos: ['Factura N° 386 ($2.805.800)'],
+      folios: [386],
+      borrador_id: 'inm1',
+    });
+    // Todavía nada sale ni lleva adjuntos: eso es del «Sí».
+    expect(outlook.adjuntar).not.toHaveBeenCalled();
+    expect(outlook.enviar).not.toHaveBeenCalled();
+  });
+
+  it('sin el hilo propio de la cotización va como correo nuevo, nunca en otro hilo del cliente', async () => {
+    const { s, outlook } = armar();
+    outlook.buscar.mockResolvedValue([
+      {
+        id: 'm1',
+        hilo: 'h-otro',
+        de: 'ana@santotomas.cl',
+        para: [CONTACTO],
+        cc: [],
+        asunto: 'Consulta por las cabañas',
+        fecha: '2026-11-20T12:00:00Z',
+        adelanto: 'Hola',
+        borrador: false,
+      },
+    ]);
+    const r = (await s.preparar(
+      'q481',
+      usuario,
+      'hola',
+      null,
+    )) as EnvioPreparado;
+    expect(r.en_hilo).toBe(false);
+    expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+      expect.objectContaining({ idMensaje: null, para: 'ana@santotomas.cl' }),
+    );
+  });
+
+  it('en el laboratorio va al buzón de ensayo, nunca al cliente', async () => {
+    const { s, outlook } = armar({ ensayo: true });
+    const r = (await s.preparar(
+      'q481',
+      usuario,
+      'hola',
+      null,
+    )) as EnvioPreparado;
+    expect(r).toMatchObject({
+      para: ENSAYO,
+      para_real: 'ana@santotomas.cl',
+      cc: [],
+    });
+    expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+      expect.objectContaining({ para: ENSAYO, ensayo: true, cc: [] }),
+    );
+  });
+
+  it('otra empresa no encuentra la cotización', async () => {
+    const { s } = armar();
+    await expect(
+      s.preparar('q481', { ...usuario, company_id: 8 } as User, 'x', null),
+    ).rejects.toThrow(/no encontrada/);
+  });
+});
+
+describe('el correo a pedido: el «Sí, enviar»', () => {
+  it('cuelga los PDF, envía y lo anota en la bitácora sin próximo contacto', async () => {
+    const { s, outlook, bitacora } = armar();
+    const r = await s.enviar(preparado(), usuario, [PDF]);
+    expect(outlook.adjuntar).toHaveBeenCalledWith(CONTACTO, 'inm1', PDF);
+    expect(outlook.enviar).toHaveBeenCalledWith(CONTACTO, 'inm1');
+    expect(r.aviso).toMatch(/enviado a ana@santotomas\.cl desde contacto@/);
+    expect(r.aviso).toMatch(/Factura N° 386/);
+    expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
+      usuario,
+      expect.objectContaining({
+        quotation_id: 'q481',
+        tipo: 'correo',
+        next_contact_date: null,
+      }),
+    );
+  });
+
+  it('si un adjunto no se puede colgar, el correo no sale', async () => {
+    const { s, outlook, bitacora } = armar();
+    outlook.adjuntar.mockRejectedValue(new Error('413'));
+    await expect(s.enviar(preparado(), usuario, [PDF])).rejects.toThrow('413');
+    expect(outlook.enviar).not.toHaveBeenCalled();
+    expect(bitacora.crearComoBeliaAPedidoDe).not.toHaveBeenCalled();
+  });
+
+  it('si el borrador ya no está, no envía', async () => {
+    const { s, outlook } = armar({ borrador: 'enviado' });
+    await expect(s.enviar(preparado(), usuario, [PDF])).rejects.toThrow(
+      ConflictException,
+    );
+    expect(outlook.enviar).not.toHaveBeenCalled();
+  });
+});

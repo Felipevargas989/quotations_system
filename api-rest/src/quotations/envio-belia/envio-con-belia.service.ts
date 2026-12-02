@@ -84,7 +84,12 @@ const CORREOS_A_LEER = 4;
 export type EnvioPreparado = {
   /** Qué correo es: la cotización (§19) o un seguimiento (§20). Sin esto,
    *  la cotización (las propuestas guardadas antes del 28-11). */
-  clase?: 'cotizacion' | 'seguimiento';
+  clase?: 'cotizacion' | 'seguimiento' | 'respuesta';
+  /** Solo el correo a pedido (§22): lo que lleva adjunto, como lo ve la
+   *  persona («Factura N° 386 ($2.805.800)»), y los folios de esas
+   *  facturas, para revisar en el «Sí» que sigan siendo las mismas. */
+  adjuntos?: string[];
+  folios?: (number | null)[];
   /** Solo el seguimiento: los seguimientos sin respuesta que ya había en
    *  el hilo antes de este, para el próximo contacto. */
   sin_respuesta?: number;
