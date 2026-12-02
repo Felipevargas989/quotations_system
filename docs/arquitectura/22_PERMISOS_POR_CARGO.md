@@ -673,8 +673,11 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
   cargo: el súper administrador lo tiene porque además es administrador.
 - **Sin súper administrador, nada cambia**: lo reservado es un permiso por
   cargo como los demás. Las otras empresas quedan como estaban.
-- **Hoy hay uno reservado**: «Catálogo: productos y precios»
-  (`catalogo_productos`).
+- **Hoy hay dos reservados**: «Catálogo: productos y precios»
+  (`catalogo_productos`) y, desde el 02-12-2026, «Marcar «Ya está
+  facturado»» de Facturación (`facturacion_ya_facturado`, doc 19 §9.65; de
+  fábrica, el administrador; la puerta pasó a `ADMIN_ONLY`). Con dos, la
+  columna «Súper adm.» sigue sin hacer: las dos filas salen con candado.
 - **Sin columna en la pantalla, por ahora.** La fila sale con candado y la
   etiqueta «Solo súper administradores», sin el nombre (Felipe, 01-12); el motor rechaza moverla.
   Si se reserva una segunda cosa, se evalúa la columna «Súper adm.».

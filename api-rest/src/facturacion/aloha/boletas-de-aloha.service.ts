@@ -34,7 +34,8 @@ const DIA = 24 * 60 * 60 * 1000;
 
 /**
  * «POR BOLETEAR» DESDE ALOHA (doc 26 §4 y §5). Lo pagado en Aloha menos
- * lo boleteado, apenas se registra el pago. Recepción manda la solicitud
+ * lo boleteado, cuando el huésped hace check-in en Aloha (o al día
+ * siguiente de su llegada si no lo hizo, doc 26 §5.6). Recepción manda la solicitud
  * (doc 19 §9.45); los demás cargos emiten directo. El monto nunca lo
  * escribe nadie: sale de Aloha, leído de nuevo justo antes de boletear.
  */

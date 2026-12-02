@@ -144,12 +144,16 @@ describe('PermisosService', () => {
       const deCamila = await service.delUsuario(EMPRESA, A, 'auth-camila');
       expect(deFelipe).toContain('catalogo_productos');
       expect(deCamila).not.toContain('catalogo_productos');
-      // Las recetas y los costos siguen siendo de la administradora.
+      // «Ya está facturado» (doc 19 §9.65, 02-12): también solo de él.
+      expect(deFelipe).toContain('facturacion_ya_facturado');
+      expect(deCamila).not.toContain('facturacion_ya_facturado');
+      // Las recetas y los costos siguen siendo de la administradora, y
+      // facturar eventos también.
       expect(deCamila).toContain('catalogo');
+      expect(deCamila).toContain('facturacion_eventos');
       // Y nada más cambia.
-      expect(deCamila).toEqual(
-        deFelipe.filter((p) => p !== 'catalogo_productos'),
-      );
+      const reservados = ['catalogo_productos', 'facturacion_ya_facturado'];
+      expect(deCamila).toEqual(deFelipe.filter((p) => !reservados.includes(p)));
     });
 
     it('la pantalla lo muestra con candado y con su nombre', async () => {

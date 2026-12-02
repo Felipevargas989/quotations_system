@@ -19,6 +19,7 @@ import { FacturasTraidasController } from './facturas-traidas/facturas-traidas.c
 import { FacturasTraidasRepository } from './facturas-traidas/facturas-traidas.repository';
 import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.service';
 import { ConexionConFacturacionCl } from './facturas/conexion';
+import { CopiasEnElEventoRepository } from './facturas/copias-en-el-evento.repository';
 import { DocumentosTributariosRepository } from './facturas/documentos-tributarios.repository';
 import { FacturaSinEventoController } from './facturas/factura-sin-evento.controller';
 import { FacturasDelEventoService } from './facturas/facturas-del-evento.service';
@@ -26,6 +27,7 @@ import { FacturasController } from './facturas/facturas.controller';
 import { FacturasService } from './facturas/facturas.service';
 import { PorFacturarController } from './facturas/por-facturar.controller';
 import { PorFacturarService } from './facturas/por-facturar.service';
+import { RetomarPdfsAlEncender } from './facturas/retomar-pdfs-al-encender';
 import { NominaSiiController } from './nomina-sii/nomina-sii.controller';
 import { NominaSiiRepository } from './nomina-sii/nomina-sii.repository';
 import { NominaSiiService } from './nomina-sii/nomina-sii.service';
@@ -35,6 +37,9 @@ import { LeerOrdenDeCompraService } from './ordenes-de-compra/leer-orden-de-comp
 import { OrdenesDeCompraController } from './ordenes-de-compra/ordenes-de-compra.controller';
 import { OrdenesDeCompraRepository } from './ordenes-de-compra/ordenes-de-compra.repository';
 import { OrdenesDeCompraService } from './ordenes-de-compra/ordenes-de-compra.service';
+import { ImpresoraDeProFormas } from './pro-forma/impresora-de-pro-formas';
+import { ProFormaRepository } from './pro-forma/pro-forma.repository';
+import { ProFormaService } from './pro-forma/pro-forma.service';
 import { PulserasController } from './pulseras/pulseras.controller';
 import { PulserasRepository } from './pulseras/pulseras.repository';
 import { PulserasService } from './pulseras/pulseras.service';
@@ -107,6 +112,14 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     NominaSiiRepository,
     RecibidosService,
     RecibidosRepository,
+    // La factura pro forma (doc 19 §9.63).
+    ProFormaService,
+    ProFormaRepository,
+    ImpresoraDeProFormas,
+    // Al encender, las facturas que esperan su PDF siguen esperando
+    // (doc 19 §9.64).
+    RetomarPdfsAlEncender,
+    CopiasEnElEventoRepository,
   ],
   exports: [OrdenesDeCompraService, FacturasDelEventoService],
 })

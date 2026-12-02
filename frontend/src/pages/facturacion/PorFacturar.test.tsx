@@ -21,6 +21,12 @@ let eventos: unknown[] = [];
 let fuera: unknown[] = [];
 let facturados: unknown[] = [];
 let aprobadas: unknown[] = [];
+// §9.65: «Ya está facturado» es del súper administrador; de partida, lo
+// tiene quien prueba.
+let permisos: string[] = ["facturacion_eventos", "facturacion_ya_facturado"];
+vi.mock("../../contexts/AuthContext", () => ({
+  useAuth: () => ({ permisos }),
+}));
 vi.mock("./consultas", () => ({
   LLAVE_POR_FACTURAR: ["facturacion", "por-facturar"],
   usePorFacturar: () => ({
@@ -290,6 +296,17 @@ describe("Por facturar", () => {
     await waitFor(() =>
       expect(marcarFacturadoFuera).toHaveBeenCalledWith("ev-473"),
     );
+  });
+
+  it("sin el permiso reservado del súper administrador, «Ya está facturado» no aparece (§9.65)", () => {
+    eventos = [EVENTO];
+    permisos = ["facturacion_eventos"];
+    abrir();
+    expect(screen.getByText("#473")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ya está facturado" }),
+    ).not.toBeInTheDocument();
+    permisos = ["facturacion_eventos", "facturacion_ya_facturado"];
   });
 
   it("el buscador encuentra por contacto, RUT, N° de cotización y OC (§9.31)", () => {

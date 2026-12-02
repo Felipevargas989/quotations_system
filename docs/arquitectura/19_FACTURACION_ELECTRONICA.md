@@ -4096,3 +4096,161 @@ debían aparecer. Felipe eligió mostrarlas siempre («Sí, en el lab»).
 - El reporte CSV va en el mismo orden que la lista (ya no las deja al
   final). El resumen no cambia: ya las contaba.
 - Solo pantalla; el motor no cambia.
+
+### 9.63 La factura pro forma (02-12)
+
+**En el laboratorio desde el 02-12-2026** (rama `feature/factura-proforma`;
+no en producción). Felipe, 02-12: poder mandarle al cliente cómo va a
+quedar la factura **antes de emitirla y firmarla**, porque muchos clientes
+la piden para aprobarla o para sacar la orden de compra. No existía nada de
+pro forma.
+
+**Lo que es.** Un PDF de una página con el aspecto de una factura: el
+emisor con los datos de «Mi empresa» (`oportunidades_oferente`: razón
+social, RUT, giro, domicilio) y el logo y los contactos de Configuración de
+empresa; la fecha de emisión prevista, la condición de pago y la
+cotización; el destinatario; los ítems con su precio y total con IVA (la
+regla de la casa, como en la pantalla); las referencias (la OC); las
+observaciones; y el neto, el IVA y el total. Dice, bien visible arriba y
+abajo, **«PRO FORMA · documento sin validez tributaria · no es una
+factura»**, lleva una marca de agua ámbar y un recuadro «PRO FORMA · sin
+folio · sin timbre del SII» donde la factura lleva el recuadro del SII.
+
+**De dónde sale (la decisión).** De los MISMOS datos de la vista previa, sin
+un segundo cálculo: recibe lo mismo que «revisar» (lo corregido en pantalla
+incluido) y pasa por la misma `revisarDte` (`FacturasService.revisadaSinFolio`).
+La única diferencia es que no pide folio, así que **no le pregunta nada a
+facturacion.cl** (en producción, la vista previa sí le pide el folio que
+sigue), y **no guarda nada en `documentos_tributarios`**. La fecha, el
+neto, el IVA y el total son los de la revisión; el total de cada línea, el
+mismo `valorDeLaLinea` del archivo. Para eso, `conLaFecha`,
+`revisadaConLaFecha` y `paraLaPantalla` salieron de `facturas.service.ts` a
+`facturas/revision-para-la-pantalla.ts` (el servicio estaba a 4 líneas del
+tope de 800 del portero); la vista previa y la emisión las siguen usando
+igual.
+
+**El motor** (`api-rest/src/facturacion/pro-forma/`):
+- `POST /quotations/:id/facturas/pro-forma` (`DtePedidoDto`) devuelve el PDF
+  (`application/pdf`, «Pro forma 423 OC ….pdf»).
+- Con el mismo candado que «revisar»: el módulo propio
+  `facturacion` (`@Derecho`), `OPERATIONS_AND_UP` y el permiso por cargo
+  «Facturar eventos» (`facturacion_eventos`, doc 22); la empresa sale de la
+  sesión y un evento de otra empresa no existe. Solo de un evento aceptado
+  o realizado, como la factura. Sin montos (una línea que no sirve) no se
+  arma.
+- La hoja se arma en el motor (`hojaDeLaProForma`, todo escapado) y la
+  imprime el mismo navegador invisible de las cotizaciones y del convenio
+  (`ImpresoraDeProFormas`: `puppeteer-core` + `@sparticuz/chromium`, sin
+  JavaScript, un PDF a la vez). El logo va adentro (`data:`).
+
+**No se guarda (Felipe, 02-12, al verla en el laboratorio: *"no es
+necesario que se guarde, solamente es para verla"*).** La primera versión
+traía «A Documentos», que la dejaba en Documentos → «Otros» del evento; se
+sacó el mismo día, con su ruta. La pro forma se arma cada vez que se pide y
+no queda en ninguna parte.
+
+**La pantalla.** En la ventana de revisión de «Por facturar», a la
+**izquierda** del pie, «Pro forma»: abre el PDF en su visor sobre la
+revisión (`VisorDeLaProForma`, el visor del navegador como «Ver»), con
+«Descargar» arriba por si se la quieren mandar al cliente. Escape cierra
+solo la pro forma. «Corregir», «Aprobar» y «Facturar» quedan exactamente
+donde estaban (PR #458 y #461): siguen solos en su grupo a la derecha.
+Mientras se corrige, sale con lo corregido; no aprueba ni emite.
+
+**Lo que cubren las pruebas:** en el motor, `pro-forma.spec.ts` (dice «PRO
+FORMA» y sus montos son los de `revisar`; con lo corregido, otro total; no
+pide folio ni llama a facturacion.cl ni toca `documentos_tributarios`;
+sin montos no se arma; un evento no aceptado, no; y la puerta con el
+permiso de «revisar»); en la vitrina, `ProFormaEnLaRevision.test.tsx` (abre
+lo que se revisa en su visor con «Descargar», sin botón para guardarla, y
+Escape cierra solo la pro forma; sale con lo corregido; y no está en el
+grupo de «Corregir», «Aprobar» y «Facturar»). Sin migración.
+### 9.64 Toda factura de un evento queda en el evento (02-12)
+
+Felipe, 02-12, al no encontrar las facturas de la #407 (CCU, July Díaz):
+*"todas las facturas que se emiten a partir de un evento deben quedar
+guardadas en el evento en sí como un documento, como factura finalmente"*.
+
+**Lo medido en producción ese día:** de 43 documentos emitidos desde
+eventos, 11 no estaban en los Documentos de su evento.
+
+| Por qué | Documentos |
+|---|---|
+| facturacion.cl no entregó el PDF en los 9 minutos de reintentos (§9.33) y nadie apretó «Ver» después: la copia en el evento solo se hace cuando llega el PDF | facturas 398 a 401 (#407) · NC 119 (#478) · NC 120 (#564) |
+| Traídas de facturacion.cl (§9.36): el PDF se guardaba en la carpeta del evento, pero no se anotaba en sus Documentos | facturas 377 y 378 · NC 113 y 114 (#481) |
+| El archivo se había borrado del balde al quitarla de Documentos | factura 394 (#478); y la 391 (#616) estaba anotada, pero sin archivo |
+
+**Completado ese mismo día en producción, con el OK de Felipe** («sí,
+hazlo»): los PDF que faltaban se trajeron con «Ver» de la lista de
+Facturación; las traídas se anotaron; a la 394 y la 391 se les trajo de
+nuevo el PDF. Quedaron 43 de 43 en su evento y ninguno sin archivo.
+Respaldo en `02_RESPALDOS/cambios_de_datos/respaldo_facturas_al_evento_2026-12-02.json`.
+
+**Lo que cambia en el motor** (Felipe, 02-12, al ver la primera versión,
+un repaso de cada hora sobre 60 días: *"me parece demasiado trabajo para
+algo que es mucho más chico (…) que siga un paso lógico, que cuando el
+sistema recibe la factura de facturación se gatille algo y que ese algo
+la lleve al evento"*):
+- **La factura insiste sola por su PDF.** Al emitir, como siempre, queda
+  marcada con su evento y pide su PDF. Si facturacion.cl todavía no lo
+  tiene, lo vuelve a pedir a los 5, 10, 20 y 40 segundos, a los 100
+  segundos y a los 3,7 minutos (lo de antes), y desde ahora también a los
+  5, 15 y 30 minutos, a la hora y a las 12, 24 y 36 horas de emitida
+  (`REINTENTOS_DEL_PDF_MS`; Felipe: *"pide los 5, 15, 30, cada una hora,
+  cada 12 horas, cada 24 horas, 36 horas"*). Antes se rendía a los 9
+  minutos. Cuando llega, queda en Documentos → Facturas de su evento
+  (`guardarCopiaDelPdf`, sin cambios). facturacion.cl no avisa cuando lo
+  tiene: hay que preguntarle.
+- **Al encender el motor se retoma.** Los intentos viven en la memoria del
+  motor y se perdían en cada reinicio (cada mejora que se sube). Al
+  encender, una sola consulta busca lo emitido en las últimas 36 horas que
+  sigue sin PDF (`CopiasEnElEventoRepository.esperandoPdf`) y le retoma los
+  intentos desde donde iban: uno al tiro y los que faltan a su hora
+  (`RetomarPdfsAlEncender`, `intentosQueQuedan`). No hay reloj que revise
+  todo cada hora: el repaso de la primera versión salió.
+- **Las traídas quedan en el evento** (`FacturasTraidasService.traer`): si
+  el PDF no estaba ya subido a sus Documentos, se anota con el mismo nombre
+  que la emitida («Factura N° 374 · $2.619.929», «Nota de crédito N° 113 ·
+  $… · anula la 374»).
+- Pasadas las 36 horas, «Ver» de la lista de Facturación lo sigue trayendo
+  en un clic (§9.33). Una factura quitada a mano de Documentos no vuelve
+  sola.
+
+**Lo que cubren las pruebas:** `retomar-pdfs-al-encender.spec.ts` (los
+intentos a los 5, 15 y 30 minutos, a la hora y a las 12, 24 y 36 horas;
+al encender, uno al tiro y los que faltan; pasadas las 36 horas, nada;
+solo lo de las últimas 36 horas sin PDF; cuando llega, queda en su evento;
+si no está, vuelve a pedirlo a las 12 horas; sin conexión del ambiente,
+nada), `copia-del-pdf.spec.ts` (los reintentos al emitir, con la lista
+nueva) y `facturas-traidas.spec.ts` (la traída queda en el evento; la que
+ya estaba subida no se repite). Sin migración.
+### 9.65 «Ya está facturado», solo para el súper administrador (02-12)
+
+Felipe, 02-12, después de encontrar la #711 y la #712 de Joker ($8.000.000
+cada una) fuera de «Por facturar» sin haberlas facturado (las marcó «Ya está
+facturado» la sesión de Felipe el 08-11 a las 14:05, y ese mismo día se
+devolvieron con «Devolver», con respaldo en
+`02_RESPALDOS/cambios_de_datos/respaldo_joker_711_712_facturado_fuera_2026-12-02.json`):
+*"el botón que ya está facturado, ¿puedes dejarlo como un botón que le
+aparezca solo al superadministrador?"*.
+
+- **Un permiso nuevo, reservado** (doc 22 §10): «Marcar «Ya está
+  facturado»» (`facturacion_ya_facturado`), en el área Facturación; de
+  fábrica, el administrador. Con súper administrador en la empresa
+  (Valle del Sol: Felipe), solo él lo tiene. Sin súper administrador, es
+  del administrador, como cualquier permiso por cargo.
+- **La puerta** `POST /facturacion/por-facturar/:id/facturado-fuera` pide
+  ese permiso y `ADMIN_ONLY` (antes, «Facturar eventos» y operaciones).
+- **La pantalla**: sin el permiso, la fila de «Por facturar» no muestra el
+  botón; la columna queda en su lugar (la tabla es de ancho fijo, §9.31).
+- **«Devolver»** sigue con «Facturar eventos»: devolver a la lista no
+  esconde nada.
+- **Lo que cubren las pruebas:** `permisos.service.spec.ts` (con súper
+  administrador, solo él lo tiene; la administradora sigue facturando) y
+  `permisos-de-fabrica.spec.ts` (la puerta da exactamente su `@Roles`); en
+  la vitrina, `PorFacturar.test.tsx` (sin el permiso, el botón no aparece).
+  Sin migración.
+- **El orden al publicar: motor primero y después la vitrina**, como el
+  Catálogo (doc 22 §10.4): una vitrina nueva con un motor viejo no vería el
+  permiso en el perfil y escondería el botón también al súper
+  administrador.
