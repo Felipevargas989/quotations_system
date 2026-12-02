@@ -17,24 +17,16 @@ import { ProFormaRepository } from './pro-forma.repository';
  * por la MISMA revisión de la vista previa (`FacturasService.revisadaSinFolio`
  * → `revisarDte`): los montos de la pro forma son los de la pantalla. Lo
  * único distinto es que no lleva folio, así que no le pregunta nada a
- * facturacion.cl, y que no guarda nada en `documentos_tributarios`. Solo si
- * se pide, el PDF queda en Documentos → «Otros» del evento, para
- * adjuntarlo a un correo.
+ * facturacion.cl, y que no guarda nada en ninguna parte (Felipe, 02-12:
+ * *"no es necesario que se guarde, solamente es para verla"*).
  */
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
-const fechaCorta = (f: string) => {
-  const [a, m, d] = f.slice(0, 10).split('-');
-  return `${d}-${m}-${a}`;
-};
 
 export interface ProFormaArmada {
   pdf: Buffer;
   /** Para bajarla: «Pro forma 423.pdf». */
   archivo: string;
-  /** En Documentos: «Pro forma · Factura · $2.480.000 · 02-12-2026». */
-  nombre: string;
-  numero: number;
 }
 
 @Injectable()
@@ -73,24 +65,9 @@ export class ProFormaService {
       `pro forma de la cotización ${r.evento.numero} por ${pesos(r.vista.montos.total)}`,
     );
     const pdf = await this.impresora.imprimir(html);
-    const tipo = r.pedida.tipo === 33 ? 'Factura' : 'Boleta';
     return {
       pdf,
       archivo: `Pro forma ${r.evento.numero}${r.oc ? ` OC ${r.oc.numero}` : ''}.pdf`,
-      nombre: `Pro forma · ${tipo} · ${pesos(r.vista.montos.total)} · ${fechaCorta(hoy)}`,
-      numero: r.evento.numero,
     };
-  }
-
-  /** La deja en Documentos → «Otros» del evento (nunca como factura). */
-  async guardar(quotationId: string, companyId: number, dto: DtePedido) {
-    const armada = await this.armar(quotationId, companyId, dto);
-    const ruta = `c${companyId}/event-documents/${quotationId}/otros/pro-forma_${armada.numero}_${Date.now()}.pdf`;
-    return this.repo.guardarEnElEvento(
-      quotationId,
-      ruta,
-      armada.nombre,
-      armada.pdf,
-    );
   }
 }

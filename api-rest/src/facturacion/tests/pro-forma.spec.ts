@@ -39,9 +39,6 @@ const armarProForma = () => {
   const repo = {
     emisor: jest.fn().mockResolvedValue(EMISOR),
     logoComoDato: jest.fn().mockResolvedValue('data:image/png;base64,AAAA'),
-    guardarEnElEvento: jest
-      .fn()
-      .mockResolvedValue({ id: 99, file_name: 'x', category: 'otros' }),
   };
   let html = '';
   const impresora = {
@@ -96,7 +93,6 @@ describe('La pro forma', () => {
     expect(hoja).toContain('ILUSTRE MUNICIPALIDAD DE QUILLON');
     expect(hoja).toContain('N° 1213301-49-AG26');
     expect(hoja).toContain('data:image/png;base64,AAAA');
-    expect(r.nombre).toMatch(/^Pro forma · Factura · \$2\.480\.000 · /);
     expect(r.archivo).toBe('Pro forma 423 OC 1213301-49-AG26.pdf');
   });
 
@@ -111,7 +107,7 @@ describe('La pro forma', () => {
     expect(html()).not.toContain('$2.480.000');
   });
 
-  it('no emite nada: ni folio, ni facturacion.cl, ni documento tributario', async () => {
+  it('no emite ni guarda nada: ni folio, ni facturacion.cl, ni documento tributario', async () => {
     const pf = armarProForma();
     await pf.servicio.armar('ev-423', 1, PEDIDA);
     expect(pf.folio).not.toHaveBeenCalled();
@@ -121,20 +117,6 @@ describe('La pro forma', () => {
     expect(pf.tributarios.actualizar).not.toHaveBeenCalled();
     expect(pf.tributarios.guardarPdf).not.toHaveBeenCalled();
     expect(pf.tributarios.agregarAlEvento).not.toHaveBeenCalled();
-    expect(pf.repo.guardarEnElEvento).not.toHaveBeenCalled();
-  });
-
-  it('guardarla la deja en Documentos → «Otros» del evento, nunca como factura', async () => {
-    const pf = armarProForma();
-    await pf.servicio.guardar('ev-423', 1, PEDIDA);
-    expect(pf.repo.guardarEnElEvento).toHaveBeenCalledWith(
-      'ev-423',
-      expect.stringMatching(
-        /^c1\/event-documents\/ev-423\/otros\/pro-forma_423_\d+\.pdf$/,
-      ),
-      expect.stringMatching(/^Pro forma · Factura · \$2\.480\.000/),
-      expect.any(Buffer),
-    );
   });
 
   it('sin montos (una línea que no sirve), no la arma', async () => {
@@ -169,7 +151,7 @@ describe('La pro forma', () => {
 });
 
 describe('La puerta de la pro forma', () => {
-  it.each(['proFormaEnPdf', 'guardarProForma'])(
+  it.each(['proFormaEnPdf'])(
     '%s: solo «Facturar eventos», operaciones y el administrador, como «revisar»',
     (metodo) => {
       const h = (

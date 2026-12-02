@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  FolderPlus,
   Pencil,
   Sparkles,
 } from "lucide-react";
@@ -15,7 +14,6 @@ import { marcaDelAmbiente } from "../../constants/facturacion";
 import {
   emitirDte,
   guardarAprobada,
-  guardarProFormaDelDte,
   prepararDte,
   proFormaDelDte,
   revisarDte,
@@ -32,6 +30,7 @@ import CorregirDte, { type EnCorreccion } from "./CorregirDte";
 import DocumentoDelDte from "./DocumentoDelDte";
 import type { FilaDeLaOc } from "./FacturasDeLaOc";
 import LoDelEvento from "./LoDelEvento";
+import VisorDeLaProForma from "./VisorDeLaProForma";
 import {
   nombreDeLaLinea,
   porClave,
@@ -213,7 +212,11 @@ export default function RevisionDeLaFacturacion({
   const [enCurso, setEnCurso] = useState<EnCorreccion | null>(null);
   const [emitiendo, setEmitiendo] = useState(false);
   // §9.63: la pro forma que se está armando («bajar» o «guardar»).
-  const [proForma, setProForma] = useState<"bajar" | "guardar" | null>(null);
+  const [armandoProForma, setArmandoProForma] = useState(false);
+  const [proForma, setProForma] = useState<{
+    pdf: Blob;
+    archivo: string;
+  } | null>(null);
   const [resultados, setResultados] = useState<Record<string, Resultado>>({});
 
   const dteDe = (j: number): RevisadoParaLaMasiva | undefined =>
@@ -526,60 +529,41 @@ export default function RevisionDeLaFacturacion({
   // factura antes de que se emita, para aprobarla o sacar la OC). Sale de lo
   // que se está mirando: lo corregido si se está corrigiendo, y si no, lo
   // revisado. El motor la arma con la MISMA revisión: no emite ni guarda
-  // nada en lo tributario. Va a la IZQUIERDA del pie: «Corregir», «Aprobar»
+  // nada (Felipe, 02-12: *"solamente es para verla"*): se abre en su visor.
+  // Va a la IZQUIERDA del pie: «Corregir», «Aprobar»
   // y «Facturar» siguen exactamente donde estaban (PR #458 y #461).
   const pedidaActual =
     (corrigiendo ? enCurso?.dte.pedida : null) ?? dte?.pedida;
-  const conProForma = async (como: "bajar" | "guardar") => {
+  const verProForma = async () => {
     if (!pedidaActual) return;
-    setProForma(como);
+    setArmandoProForma(true);
     try {
-      const pedida = conSuLinea(pedidaActual, item);
-      if (como === "guardar") {
-        const doc = await guardarProFormaDelDte(evento.id, pedida);
-        toast.success(`Quedó en Documentos → Otros: «${doc.file_name}»`);
-      } else {
-        const { pdf, archivo } = await proFormaDelDte(evento.id, pedida);
-        const url = URL.createObjectURL(pdf);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download =
+      const { pdf, archivo } = await proFormaDelDte(
+        evento.id,
+        conSuLinea(pedidaActual, item),
+      );
+      setProForma({
+        pdf,
+        archivo:
           archivo ??
-          `Pro forma ${evento.numero}${item.ocNumero ? ` OC ${item.ocNumero}` : ""}.pdf`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      }
+          `Pro forma ${evento.numero}${item.ocNumero ? ` OC ${item.ocNumero}` : ""}.pdf`,
+      });
     } catch (e) {
       toast.error(humanizeApiError(e, "No se pudo armar la pro forma."));
     } finally {
-      setProForma(null);
+      setArmandoProForma(false);
     }
   };
-  const botonesDeLaProForma = termino ? null : (
-    <div className="flex items-center gap-1.5">
-      <button
-        type="button"
-        onClick={() => void conProForma("bajar")}
-        disabled={!pedidaActual || proForma !== null || emitiendo}
-        title="Baja un PDF con cómo va a quedar, para mandárselo al cliente. No emite nada."
-        className={claseBoton}
-      >
-        <FileText size={14} /> {proForma === "bajar" ? "Armando…" : "Pro forma"}
-      </button>
-      <button
-        type="button"
-        onClick={() => void conProForma("guardar")}
-        disabled={!pedidaActual || proForma !== null || emitiendo}
-        title="Deja la pro forma en Documentos → Otros del evento, para adjuntarla a un correo"
-        aria-label="Dejar la pro forma en Documentos del evento"
-        className={`${claseBoton} px-2.5`}
-      >
-        <FolderPlus size={14} />
-        <span className="hidden lg:inline">
-          {proForma === "guardar" ? "Guardando…" : "A Documentos"}
-        </span>
-      </button>
-    </div>
+  const botonDeLaProForma = termino ? null : (
+    <button
+      type="button"
+      onClick={() => void verProForma()}
+      disabled={!pedidaActual || armandoProForma || emitiendo}
+      title="Muestra cómo va a quedar la factura. No emite ni guarda nada."
+      className={claseBoton}
+    >
+      <FileText size={14} /> {armandoProForma ? "Armando…" : "Pro forma"}
+    </button>
   );
 
   const pie = termino ? (
@@ -669,7 +653,8 @@ export default function RevisionDeLaFacturacion({
       ancho="max-w-5xl"
       // Emitiendo, una tecla no cierra la ventana. Lo aprobado ya quedó
       // guardado (§9.48): cerrar no se lo lleva.
-      bloquearEscape={emitiendo}
+      // Con la pro forma abierta, Escape cierra solo la pro forma.
+      bloquearEscape={emitiendo || proForma !== null}
       onCerrar={() => {
         if (!emitiendo) onCerrar();
       }}
@@ -684,7 +669,7 @@ export default function RevisionDeLaFacturacion({
             </p>
           )}
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            {botonesDeLaProForma ?? <span />}
+            {botonDeLaProForma ?? <span />}
             <div className="ml-auto flex items-center justify-end gap-2">
               {pie}
             </div>
@@ -776,6 +761,13 @@ export default function RevisionDeLaFacturacion({
             </p>
           )}
         </div>
+      )}
+      {proForma && (
+        <VisorDeLaProForma
+          pdf={proForma.pdf}
+          archivo={proForma.archivo}
+          onCerrar={() => setProForma(null)}
+        />
       )}
     </Modal>
   );

@@ -1,24 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { BUCKET_PRIVADO } from 'src/storage/storage.service';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import type { EmisorDeLaProForma } from './hoja-de-la-pro-forma';
 
 /**
- * LO QUE LA PRO FORMA LEE Y DEJA (doc 19 §9.63). Lee los datos del emisor
+ * LO QUE LA PRO FORMA LEE (doc 19 §9.63). Lee los datos del emisor
  * —los de «Mi empresa» (`oportunidades_oferente`: razón social, RUT, giro,
  * domicilio), con el nombre, el logo y los contactos de Configuración de
- * empresa (`companies`)— y, si se pide, deja el PDF en Documentos → «Otros»
- * del evento. NUNCA escribe en `documentos_tributarios`: una pro forma no es
- * un documento tributario.
- *
- * Por qué «Otros» y no «Facturas»: lo que está en Facturas lo leen otras
- * partes como factura —el aviso «Tiene factura en Documentos» de «Por
- * facturar», la factura traída por su folio (que busca el número en el
- * nombre, y el monto de la pro forma lo tiene) y los respaldos de
- * experiencia de las licitaciones—. En «Otros» no la lee nadie más.
+ * empresa (`companies`). NO escribe nada: la pro forma es solo para verla
+ * (Felipe, 02-12) y nunca va a `documentos_tributarios`.
  */
-export const CATEGORIA_DE_LA_PRO_FORMA = 'otros';
 
 @Injectable()
 export class ProFormaRepository {
@@ -77,31 +68,5 @@ export class ProFormaRepository {
       this.logger.warn('pro forma: no se pudo traer el logo');
       return null;
     }
-  }
-
-  /** El PDF en el balde privado y en Documentos → «Otros» del evento. */
-  async guardarEnElEvento(
-    quotationId: string,
-    ruta: string,
-    nombre: string,
-    pdf: Buffer,
-  ) {
-    this.logger.info(`pro forma de ${quotationId} en Documentos`);
-    const { error: alSubir } = await this.supabase.client.storage
-      .from(BUCKET_PRIVADO)
-      .upload(ruta, pdf, { contentType: 'application/pdf', upsert: true });
-    if (alSubir) throw alSubir;
-    const { data, error } = await this.supabase.client
-      .from('event_documents')
-      .insert({
-        quotation_id: quotationId,
-        category: CATEGORIA_DE_LA_PRO_FORMA,
-        file_name: nombre,
-        file_url: ruta,
-      })
-      .select('id, file_name, category')
-      .single();
-    if (error) throw error;
-    return data as { id: number; file_name: string; category: string };
   }
 }
