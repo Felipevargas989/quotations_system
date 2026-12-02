@@ -393,3 +393,23 @@ describe("decisión 85: grave o menor", () => {
     );
   });
 });
+
+describe("decisión 154: una validación posterior manda sobre las notas del armado y de la firma", () => {
+  it("la nota de la firma no se repite si después se validó el documento tal como está", () => {
+    const N4antes = { ...N4, creado_en: "2026-10-26T02:00:00Z" };
+    const firmaAntes = {
+      ...FIRMA,
+      creado_en: "2026-10-26T01:50:00Z",
+      terminado_en: "2026-10-26T02:00:00Z",
+    };
+    const { porDocumento } = notasDeLaPostulacion(
+      [N1, N3, N4antes, N5],
+      { anexos: ANEXOS, firma: firmaAntes, propuesta: null },
+      VALIDACION,
+    );
+    const notas = porDocumento.get(216)?.notas.map((n) => n.texto) ?? [];
+    expect(notas).not.toContain(
+      "Falta confirmar si la licitación exige timbre en el Formulario N°4.",
+    );
+  });
+});

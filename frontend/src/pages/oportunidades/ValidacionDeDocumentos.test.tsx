@@ -277,8 +277,9 @@ describe("Validar todo (decisión 79)", () => {
         },
       },
     );
+    // Decisión 153: con algo en rojo, todavía no.
     expect(
-      await screen.findByText("Casi lista: faltan detalles"),
+      await screen.findByText("Todavía no: falta algo obligatorio"),
     ).toBeInTheDocument();
     const sellos = within(vista.container.querySelector("ul")!)
       .getAllByText(/^(Grave|Menor)$/)
@@ -316,14 +317,51 @@ describe("Validar todo (decisión 79)", () => {
       undefined,
       { ...VALIDACION, resultado: { ...VALIDACION.resultado, listo: "casi" } },
     );
+    // La boleta de garantía que falta sigue en rojo (decisión 153).
     expect(
-      await screen.findByText("Casi lista: faltan detalles"),
+      await screen.findByText("Todavía no: falta algo obligatorio"),
     ).toBeInTheDocument();
     expect(
       screen.queryByText(
         "Certificación de que el personal conoce el programa de integridad",
       ),
     ).toBeNull();
+  });
+
+  it("decisión 153: sin nada en rojo, luz verde, aunque queden avisos en amarillo", async () => {
+    pintar(
+      <ValidacionDeDocumentos oportunidadId={40} />,
+      {
+        ...ANALISIS,
+        resultado: { ...RESULTADO, documentos: [], requisitos: [] },
+      },
+      POSTULACION,
+      undefined,
+      {
+        ...VALIDACION,
+        resultado: {
+          ...VALIDACION.resultado,
+          listo: "casi",
+          requisitos: [
+            {
+              que: "Experiencia con órdenes de compra",
+              estado: "revisar",
+              donde: "Formulario N°3.pdf",
+              observacion: "Las OC dicen «Aceptada».",
+              gravedad: "menor",
+            },
+          ],
+          otros_problemas: ["El certificado de vigencia es de octubre."],
+        },
+      },
+    );
+    expect(await screen.findByText("Lista para postular")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Lo de abajo, en amarillo, son sugerencias: no impiden postular.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Casi lista: faltan detalles")).toBeNull();
   });
 
   it("decisión 85: un formulario que falta en el ZIP es grave y la oferta no está lista", async () => {
@@ -359,6 +397,111 @@ describe("Validar todo (decisión 79)", () => {
       ),
     ).toBeInTheDocument();
     // Aunque la última validación dijera que sí, falta algo en el ZIP.
+    expect(
+      screen.getByText("Todavía no: falta algo obligatorio"),
+    ).toBeInTheDocument();
+  });
+
+  it("decisión 158: lo que la validación al día ya dio por cumplido no sale como falta del ZIP (la 1532886-7, el OS10)", async () => {
+    const os10 = "AUTOIZACION RENOVAC. EMPRESA 2024.pdf";
+    const deLasBases = (nombre: string, carpeta: string) => ({
+      nombre,
+      parte: "administrativa",
+      cuando: "con_la_oferta",
+      obligatorio: true,
+      condicion: "",
+      carpeta,
+      pagina: 7,
+    });
+    const validacion = (creado_en: string) => ({
+      ...VALIDACION,
+      creado_en,
+      archivos: [{ nombre: os10, carpeta: "1. Administrativa" }],
+      resultado: {
+        resumen: "Todo en orden.",
+        listo: "si",
+        requisitos: [
+          {
+            que: "Registro de empresa de guardias o de guardias de seguridad ante OS10 de Carabineros de Chile, vigente",
+            estado: "cumple",
+            donde: os10,
+            gravedad: "menor",
+            observacion: "Autorización OS10 vigente hasta noviembre de 2027.",
+          },
+          {
+            que: "Certificado de inicio de actividades",
+            estado: "cumple",
+            donde: "Inicio actividades.pdf",
+            gravedad: "menor",
+            observacion: "Está.",
+          },
+        ],
+        otros_problemas: [],
+      },
+    });
+    const analisis = (documentos: unknown[]) => ({
+      ...ANALISIS,
+      resultado: { ...RESULTADO, requisitos: [], documentos },
+    });
+    const postulacion = [
+      {
+        id: 1052,
+        nombre: os10,
+        origen: "subido",
+        creado_en: "2026-12-02T21:57:29.169Z",
+      },
+    ];
+    const OS10_DE_LAS_BASES =
+      "Registro de empresa de guardias o guardias de seguridad ante OS10 de Carabineros";
+
+    // 1. El caso real: la validación 49 empezó 3 segundos después de subirlo.
+    pintar(
+      <ValidacionDeDocumentos oportunidadId={23433} />,
+      analisis([deLasBases(OS10_DE_LAS_BASES, "otro")]),
+      postulacion,
+      undefined,
+      validacion("2026-12-02T21:57:32.857Z"),
+    );
+    expect(await screen.findByText("Lista para postular")).toBeInTheDocument();
+    expect(screen.queryByText(OS10_DE_LAS_BASES)).toBeNull();
+    expect(
+      screen.queryByText("No está en tu carpeta ni en tu postulación."),
+    ).toBeNull();
+    cleanup();
+
+    // 2. Validación vieja: lo subieron después de validar, el aviso sigue.
+    pintar(
+      <ValidacionDeDocumentos oportunidadId={23433} />,
+      analisis([deLasBases(OS10_DE_LAS_BASES, "otro")]),
+      postulacion,
+      undefined,
+      validacion("2026-12-02T15:10:41.682Z"),
+    );
+    expect(await screen.findByText(OS10_DE_LAS_BASES)).toBeInTheDocument();
+    expect(
+      screen.getByText("Todavía no: falta algo obligatorio"),
+    ).toBeInTheDocument();
+    cleanup();
+
+    // 3. Vencido en la carpeta: aunque la IA diga «cumple», el aviso sigue.
+    pintar(
+      <ValidacionDeDocumentos
+        oportunidadId={23433}
+        cierre="2026-12-10T12:00:00Z"
+      />,
+      analisis([
+        deLasBases(
+          "Certificado de inicio de actividades",
+          "inicio_actividades",
+        ),
+      ]),
+      postulacion,
+      undefined,
+      validacion("2026-12-02T21:57:32.857Z"),
+    );
+    expect(
+      await screen.findByText("Certificado de inicio de actividades"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Todavía no: falta algo obligatorio"),
     ).toBeInTheDocument();

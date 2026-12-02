@@ -5,13 +5,14 @@ import { toast } from "../../components/toast/Toast";
 import {
   getAdjuntos,
   getAnalisis,
+  getOferente,
   getValidacion,
   pedirValidacion,
 } from "../../services/oportunidades.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
-import { normalizeText } from "../../utils/searchMatch";
 import type { FilaDelChecklist } from "./checklistDeDocumentos";
+import { cumplidoPorLaValidacion } from "./cumplidoPorLaValidacion";
 import { sinLosWordYaFirmados } from "./firmarTodos";
 import {
   notaGrave,
@@ -23,6 +24,7 @@ import {
   LISTO_PARA_POSTULAR,
   textoDeCosto,
 } from "./oportunidades.utils";
+import { mismoRequisito } from "./mismoRequisito";
 import { useChecklistDeDocumentos } from "./useChecklistDeDocumentos";
 import { claveDeLaPostulacion, useGeneraciones } from "./useGeneraciones";
 
@@ -102,6 +104,11 @@ export default function ValidacionDeDocumentos({
     queryKey: claveDeLaPostulacion(oportunidadId),
     queryFn: () => getAdjuntos(oportunidadId, "postulacion"),
   });
+  // La misma consulta que usa la lista de las bases (useChecklistDeDocumentos).
+  const { data: vista } = useQuery({
+    queryKey: ["oportunidades", "oferente"],
+    queryFn: getOferente,
+  });
 
   const pedir = useMutation({
     mutationFn: () => pedirValidacion(oportunidadId),
@@ -112,11 +119,21 @@ export default function ValidacionDeDocumentos({
 
   const hayAnalisis = analisis?.estado === "listo";
   const bases = hayAnalisis ? analisis.resultado : null;
-  const faltantes = useChecklistDeDocumentos(
-    oportunidadId,
-    bases,
-    cierre,
-  ).filter(faltaEnElZip);
+  // Decisión 158 (02-12): lo que la última validación, al día, ya dio por
+  // cumplido en un archivo que sigue ahí no falta, aunque su nombre no lo
+  // diga (el OS10 de la 1532886-7 en «AUTOIZACION RENOVAC. EMPRESA
+  // 2024.pdf»). Lo vencido sigue: lo decide la fecha de la carpeta.
+  const faltantes = useChecklistDeDocumentos(oportunidadId, bases, cierre)
+    .filter(faltaEnElZip)
+    .filter(
+      (f) =>
+        !cumplidoPorLaValidacion(
+          f,
+          validacion,
+          postulacion,
+          vista?.documentos ?? [],
+        ),
+    );
   const procesando = validacion?.estado === "procesando" || pedir.isPending;
   const r = validacion?.estado === "listo" ? validacion.resultado : null;
   const documentos = sinLosWordYaFirmados(postulacion);
@@ -127,10 +144,10 @@ export default function ValidacionDeDocumentos({
     (bases?.requisitos ?? []).map((q) => q.obligatorio),
   );
   const pendientes = pendientesPorDocumento(documentos, porDocumento);
-  // Lo que la validación ya nombra igual no se repite como falta del ZIP.
-  const nombrados = new Set(requisitos.map((q) => normalizeText(q.que)));
+  // Lo que la validación ya nombra, aunque sea con otras palabras, no se
+  // repite como falta del ZIP (decisión 151).
   const delZip = faltantes.filter(
-    (f) => !nombrados.has(normalizeText(f.nombre)),
+    (f) => !requisitos.some((q) => mismoRequisito(q.que, f.nombre)),
   );
   const cumplen = r ? contarPorEstadoDeValidacion(r.requisitos).cumple : 0;
   // Decisión 83: desde el 26-10 lee todo lo que va en el ZIP y anota la
@@ -138,9 +155,6 @@ export default function ValidacionDeDocumentos({
   // validación el motor responde vacío (""), sin `archivos`.
   const leyoElZip =
     validacion?.archivos?.some((a) => Boolean(a.carpeta)) ?? false;
-  // Si falta algo en el ZIP, todavía no está lista, diga lo que diga la
-  // última validación.
-  const veredicto = faltantes.length > 0 ? "no" : (r?.listo ?? null);
 
   const filas: Fila[] = [
     ...delZip.map((f) => ({
@@ -190,6 +204,15 @@ export default function ValidacionDeDocumentos({
     ...filas.filter((f) => f.grave),
     ...filas.filter((f) => !f.grave),
   ];
+  // Decisión 153 (01-12). Felipe: "que el validador nos ponga luz verde
+  // cuando esté todo bien". El color lo decide lo que se ve: con algo en
+  // rojo, todavía no; sin nada en rojo, verde, aunque queden avisos en
+  // amarillo (son sugerencias: no dejan fuera la oferta). Si falta algo en
+  // el ZIP, todavía no, diga lo que diga la última validación.
+  const hayGrave = faltantes.length > 0 || filas.some((f) => f.grave);
+  const veredicto =
+    !r && faltantes.length === 0 ? null : hayGrave ? "no" : "si";
+  const conAvisos = veredicto === "si" && filas.length > 0;
   const listo = veredicto ? LISTO_PARA_POSTULAR[veredicto] : null;
 
   return (
@@ -234,6 +257,11 @@ export default function ValidacionDeDocumentos({
               className={`inline-block rounded border px-2 py-1 text-sm font-semibold ${listo.clases}`}
             >
               {listo.titulo}
+            </p>
+          )}
+          {conAvisos && (
+            <p className="text-xs text-gray-500">
+              Lo de abajo, en amarillo, son sugerencias: no impiden postular.
             </p>
           )}
           {enOrden.length > 0 && (

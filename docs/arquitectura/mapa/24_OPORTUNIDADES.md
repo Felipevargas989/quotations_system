@@ -291,6 +291,8 @@ La 122 también agrega `'oportunidades'` a `companies.modulos_propios` de la emp
 - **El bot de GitHub**: comparte el ticket de Mercado Público (10.000 consultas al día) mientras convivan.
 - **El cerebro común de la IA de Eventia (mapa 25; doc 20 §17, mejora 6, 04-11)**: el análisis, «¿Puedo cumplir?», «Pregúntale a la IA», «Validar todo», los anexos y la propuesta técnica suman `loQueSabeLaCasa(empresa)` (`analisis/comun.ts`) a sus instrucciones: las reglas de la casa, el complejo y las lecciones de «todas», con la frase «al postular, lo que piden las bases manda sobre esto». En el análisis y las preguntas va en `instruccionesComunes` (el contexto lleva `empresa`), antes de la marca de caché.
 
+**Lo cumplido no falta (decisión 158, 02-12):** en «Validar todo», una falta de la lista de las bases sale si la última validación, al día (nada subido, editado ni quitado después), dio el mismo requisito por «cumple» en un archivo que sigue ahí (`cumplidoPorLaValidacion.ts`); lo vencido sigue en rojo. El OS10 de la 1532886-7 en «AUTOIZACION RENOVAC. EMPRESA 2024.pdf».
+
 ## 8. Zonas de riesgo: si tocas esto, cuidado con aquello
 
 1. **El respaldo diario de Eventia (mapa 16) arma un solo archivo en memoria con TODAS las tablas.** `mp_procesos` crece con todo Chile (unas 500 licitaciones nuevas por día, con su detalle crudo) y habría terminado botando el respaldo de todo Eventia. **Desde el 17-10 queda fuera** (`FUERA_DEL_RESPALDO` en `backup-cron.service.ts`, decisión 13 del doc 17; prueba `backup/tests/fuera-del-respaldo.spec.ts`). Una tabla pública nueva que crezca así va a esa misma lista.
