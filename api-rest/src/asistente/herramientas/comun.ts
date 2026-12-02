@@ -55,7 +55,7 @@ export type ContextoDeHerramienta = {
   seguimiento?: Pick<SeguimientoConIAService, 'ultimoCorreo'>;
   /** «Envía las solicitadas» (doc 20 §19): prepara cada correo y su
    *  tarjeta. Sin la pieza, la herramienta lo dice. */
-  envios?: Pick<EnvioDesdeElChat, 'proponer'>;
+  envios?: Pick<EnvioDesdeElChat, 'proponer' | 'proponerRespuesta'>;
   /** Lo facturado de un evento (doc 20 §21): solo lee. Sin la pieza, la
    *  herramienta lo dice. */
   facturas?: Pick<FacturasDelEventoService, 'delEvento'>;
