@@ -178,6 +178,81 @@ describe('lo facturado de un evento, con la cadena', () => {
     expect(lo.documentos.map((d) => d.folio)).toEqual([12]);
   });
 
+  it('la factura vigente sin su copia se le pide a facturacion.cl y se adjunta (§24)', async () => {
+    const sinCopia = DOCUMENTOS.map((d) =>
+      d.id === 3 ? { ...d, pdf_path: null } : d,
+    );
+    const repo = {
+      deCotizacion: jest.fn().mockResolvedValue(sinCopia),
+      ordenesDelEvento: jest
+        .fn()
+        .mockResolvedValue([{ id: 9, numero: '4500123' }]),
+      documento: jest.fn((id: number, empresa: number) =>
+        Promise.resolve(
+          empresa === 1 ? { ...sinCopia.find((d) => d.id === id) } : null,
+        ),
+      ),
+      datosDelNombreDelPdf: jest.fn().mockResolvedValue(null),
+      guardarPdf: jest.fn().mockResolvedValue(undefined),
+      actualizar: jest.fn((id: number, _e: number, c: { pdf_path: string }) =>
+        Promise.resolve({ ...sinCopia.find((d) => d.id === id), ...c }),
+      ),
+      agregarAlEvento: jest.fn().mockResolvedValue(undefined),
+    };
+    const obtenerPdf = jest.fn().mockResolvedValue(Buffer.from('%PDF nuevo'));
+    const archivos = {
+      descargar: jest.fn().mockResolvedValue(Buffer.from('%PDF nuevo')),
+    };
+    const servicio = new Servicio(
+      repo as never,
+      { de: () => ({ ambiente: 'produccion', obtenerPdf }) } as never,
+      archivos as never,
+      { setContext: jest.fn(), warn: jest.fn() } as never,
+    );
+    const r = await servicio.pdfsDeLasVigentes(1, 'q481', {
+      cliente: 'Santo Tomás',
+      cotizacion: 481,
+    });
+    expect(obtenerPdf).toHaveBeenCalledWith(33, 386);
+    expect(repo.guardarPdf).toHaveBeenCalledWith(
+      expect.stringMatching(/^c1\/event-documents\/q481\/facturas\//),
+      expect.any(Buffer),
+    );
+    expect(r.pdfs.map((p) => p.folio)).toEqual([386]);
+    expect(r.sin_pdf).toEqual([]);
+  });
+
+  it('si facturacion.cl todavía no lo tiene, vuelve sin PDF y no se inventa', async () => {
+    const sinCopia = DOCUMENTOS.map((d) =>
+      d.id === 3 ? { ...d, pdf_path: null } : d,
+    );
+    const repo = {
+      deCotizacion: jest.fn().mockResolvedValue(sinCopia),
+      ordenesDelEvento: jest.fn().mockResolvedValue([]),
+      documento: jest.fn((id: number) =>
+        Promise.resolve({ ...sinCopia.find((d) => d.id === id) }),
+      ),
+    };
+    const archivos = { descargar: jest.fn() };
+    const servicio = new Servicio(
+      repo as never,
+      {
+        de: () => ({
+          ambiente: 'produccion',
+          obtenerPdf: jest.fn().mockResolvedValue(null),
+        }),
+      } as never,
+      archivos as never,
+      { setContext: jest.fn(), warn: jest.fn() } as never,
+    );
+    const r = await servicio.pdfsDeLasVigentes(1, 'q481', {
+      cliente: null,
+      cotizacion: 481,
+    });
+    expect(r).toMatchObject({ pdfs: [], sin_pdf: [386] });
+    expect(archivos.descargar).not.toHaveBeenCalled();
+  });
+
   it('otra empresa no ve nada de ese evento', async () => {
     const { servicio } = armarServicio();
     const lo = await servicio.delEvento(2, 'q481');
@@ -571,7 +646,7 @@ describe('el correo a pedido que BelIA envía, con las facturas (doc 20 §22)', 
     archivos.descargar.mockRejectedValue(new Error('no está'));
     await expect(
       chat.proponerRespuesta(quien(), { numero: 481 }, 'x', true),
-    ).rejects.toThrow(/todavía no tiene su PDF/);
+    ).rejects.toThrow(/no tiene PDF/);
     expect(respuestas.preparar).not.toHaveBeenCalled();
   });
 });

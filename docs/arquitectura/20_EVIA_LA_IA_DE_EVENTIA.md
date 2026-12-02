@@ -1171,3 +1171,33 @@ Sin migración. Pruebas: `respuesta-con-belia.spec.ts` y
 `seguimiento-con-belia.spec.ts` (compartido envía, personal deja borrador y
 nunca envía, sin hilo desde contacto@).
 
+## 24. El PDF que falta, las firmas personales y el dueño que envía (02-12-2026, en el laboratorio)
+
+**El pedido.** Con §23 en producción (PR #459) se le propusieron tres
+mejoras y Felipe dijo *"me gustan los 3"*.
+
+1. **El PDF que falta se pide solo.** Si una factura vigente todavía no
+   tiene su copia en Eventia, BelIA se la pide a facturacion.cl en ese
+   momento, igual que «Pedir PDF» de la lista de Facturación
+   (`NotasService.pedirPdf`), y queda guardada en el balde y en Documentos
+   del evento (`guardarCopiaDelPdf`). Si facturacion.cl todavía no la tiene,
+   no se prepara el correo y BelIA dice cuál falta: nunca se inventa
+   (`FacturasDelEventoService.pedirLaCopia`).
+2. **Los borradores de los buzones personales llevan la firma de su
+   dueño.** felipe@ y camila@ se copiaron de «Borradores de
+   correo/herramientas/firmas» (`firma-de-felipe.ts`, `firma-de-camila.ts`;
+   el logo de Camila venía de 1732 px y se muestra a 168: se achicó a 336 px,
+   de 1,6 MB a 130 KB). `OutlookDeLaCasa.borradorDeSeguimiento` recibe la
+   firma opcional; el botón «✉ Generar seguimiento» sigue sin ella.
+3. **El dueño de un buzón personal envía desde el suyo.** Es dueño quien
+   entra a Eventia con ese mismo correo (felipe@ y camila@ entran así), sin
+   otra configuración (`puedeEnviarDesde`). Si Felipe pide un correo cuyo
+   hilo está en felipe@, la tarjeta dice «Sí, enviar» y sale desde ahí con su
+   firma; si lo pide Camila, queda como borrador para Felipe, como en §23. El
+   «Sí» lo revisa de nuevo con el correo de quien aprueba.
+
+Sin migración y sin cambios en la pantalla. Pruebas:
+`asistente/tests/facturas.spec.ts` (el PDF pedido a facturacion.cl, y el que
+no llega), `respuesta-con-belia.spec.ts` (la firma en el borrador, el dueño
+que envía, otra persona que no).
+

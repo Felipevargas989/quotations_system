@@ -11,6 +11,7 @@ import {
 } from '../notas/cadena';
 import { OrdenesDeCompraRepository } from '../ordenes-de-compra/ordenes-de-compra.repository';
 import { ConexionConFacturacionCl } from './conexion';
+import { guardarCopiaDelPdf } from './copia-del-pdf';
 import {
   DocumentosTributariosRepository,
   type DocumentoTributario,
@@ -178,9 +179,34 @@ export class FacturasDelEventoService {
     };
   }
 
+  /** La copia del PDF que no alcanzó a llegar al emitir: se le pide a
+   *  facturacion.cl, como «Pedir PDF» de la lista de Facturación
+   *  (`NotasService.pedirPdf`), y queda guardada (doc 20 §24). Devuelve su
+   *  ruta, o null si facturacion.cl todavía no lo tiene. */
+  private async pedirLaCopia(
+    companyId: number,
+    quotationId: string,
+    id: number,
+  ): Promise<string | null> {
+    const doc = await this.repo.documento(id, companyId);
+    if (!doc || doc.estado !== 'emitido') return null;
+    if (doc.pdf_path) return doc.pdf_path;
+    const conexion = this.conexion.de(companyId, doc.ambiente);
+    if (!conexion) return null;
+    const conPdf = await guardarCopiaDelPdf(
+      this.repo,
+      conexion,
+      doc,
+      companyId,
+      doc.quotation_id ?? quotationId,
+    );
+    return conPdf.pdf_path;
+  }
+
   /** Los PDF de las facturas vigentes del evento, desde el balde privado.
-   *  La que todavía no tiene su copia, o pesa más de lo que admite el
-   *  correo, vuelve en `sin_pdf` con su folio: nunca se inventa. */
+   *  La que todavía no tiene su copia se le pide a facturacion.cl (§24); si
+   *  igual no llega, o pesa más de lo que admite el correo, vuelve en
+   *  `sin_pdf` con su folio: nunca se inventa. */
   async pdfsDeLasVigentes(
     companyId: number,
     quotationId: string,
@@ -195,13 +221,15 @@ export class FacturasDelEventoService {
     const pdfs: PdfDeFactura[] = [];
     const sin_pdf: (number | null)[] = [];
     for (const d of vigentes) {
-      // La ruta sale de la fila de ESTA empresa y vive bajo su carpeta.
-      if (!d.pdf_path || !d.pdf_path.startsWith(`c${companyId}/`)) {
-        sin_pdf.push(d.folio);
-        continue;
-      }
       try {
-        const pdf = await this.archivos.descargar(d.pdf_path);
+        const ruta =
+          d.pdf_path ?? (await this.pedirLaCopia(companyId, quotationId, d.id));
+        // La ruta sale de la fila de ESTA empresa y vive bajo su carpeta.
+        if (!ruta || !ruta.startsWith(`c${companyId}/`)) {
+          sin_pdf.push(d.folio);
+          continue;
+        }
+        const pdf = await this.archivos.descargar(ruta);
         if (pdf.length === 0 || pdf.length > TOPE_DEL_ADJUNTO) {
           sin_pdf.push(d.folio);
           continue;

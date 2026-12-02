@@ -20,7 +20,7 @@ QUÉ DEVUELVES
 - accion: «borrador» si escribes; «saltar» si no.
 - motivo: si saltas, por qué, en una línea para el equipo. Vacío si escribes.
 - asunto: solo si el correo es NUEVO (no hay hilo); vacío si va dentro de un hilo.
-- cuerpo_html: el correo en párrafos <p>, terminado en una línea cálida de cierre, sin fórmula de despedida ni firma (la firma ya empieza con «Afectuosamente,»). Vacío si saltas.
+- cuerpo_html: el correo en párrafos <p>, terminado en una línea cálida de cierre, sin fórmula de despedida ni firma (la firma del buzón ya trae su despedida: «Afectuosamente,», «Con afecto,» o «Saludos cordiales,»). Vacío si saltas.
 - angulo: en una línea, para la persona que aprueba, qué le dice al cliente («le manda la factura N° 386 por $2.805.800 y le recuerda el vencimiento»). Vacío si saltas.
 - nota: en una frase, para la bitácora, qué se le dijo al cliente en este correo. Vacío si saltas.
 

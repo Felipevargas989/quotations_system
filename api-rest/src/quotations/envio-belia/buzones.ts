@@ -1,5 +1,7 @@
 import type { AdjuntoDeOutlook } from '../seguimiento/outlook';
+import { FIRMA_DE_CAMILA } from './firma-de-camila';
 import { FIRMA_DE_CONTACTO } from './firma-de-contacto';
+import { FIRMA_DE_FELIPE } from './firma-de-felipe';
 import { FIRMA_DE_RECEPCION } from './firma-de-recepcion';
 import { FIRMA_DE_RESERVAS } from './firma-de-reservas';
 
@@ -16,6 +18,11 @@ import { FIRMA_DE_RESERVAS } from './firma-de-reservas';
 // - No hay hilo: correo nuevo desde contacto@.
 //
 // Las solicitadas (§19) siguen siempre desde contacto@.
+//
+// Desde el 02-12-2026 (§24; Felipe: «me gustan los 3»): el dueño de un
+// buzón personal SÍ envía desde el suyo. Es dueño quien entra a Eventia con
+// ese mismo correo (felipe@ y camila@ entran así), sin otra configuración.
+// Y los borradores de los buzones personales llevan la firma de su dueño.
 
 export const BUZON_DE_CONTACTO = 'contacto@valledelsolquillon.cl';
 
@@ -27,8 +34,15 @@ const FIRMAS: Record<string, Firma> = {
   'recepcion@valledelsolquillon.cl': FIRMA_DE_RECEPCION,
 };
 
-/** Los compartidos: los únicos desde donde BelIA envía. Un buzón que no
- *  está acá es personal, también uno que se agregue mañana. */
+/** Las firmas de los buzones personales (§24). */
+const FIRMAS_PERSONALES: Record<string, Firma> = {
+  'felipe@valledelsolquillon.cl': FIRMA_DE_FELIPE,
+  'camila@valledelsolquillon.cl': FIRMA_DE_CAMILA,
+};
+
+/** Los compartidos: desde donde BelIA envía con el «Sí» de cualquiera con
+ *  permiso. Un buzón que no está acá es personal, también uno que se
+ *  agregue mañana. */
 export const BUZONES_QUE_ENVIAN: readonly string[] = Object.keys(FIRMAS);
 
 const limpio = (buzon: string) => buzon.trim().toLowerCase();
@@ -36,13 +50,26 @@ const limpio = (buzon: string) => buzon.trim().toLowerCase();
 export const esBuzonQueEnvia = (buzon: string): boolean =>
   BUZONES_QUE_ENVIAN.includes(limpio(buzon));
 
-/** La firma del buzón compartido; la de contacto@ si no tiene una. */
+/** ¿Puede enviar desde este buzón quien aprueba? Un compartido, cualquiera;
+ *  uno personal, solo su dueño: quien entra a Eventia con ese correo (§24). */
+export const puedeEnviarDesde = (
+  buzon: string,
+  correoDeQuienAprueba: string | null | undefined,
+): boolean =>
+  esBuzonQueEnvia(buzon) ||
+  (Boolean(correoDeQuienAprueba) &&
+    limpio(correoDeQuienAprueba ?? '') === limpio(buzon));
+
+/** La firma del buzón (compartido o personal); la de contacto@ si no tiene
+ *  una guardada. */
 export const firmaDe = (buzon: string): Firma =>
-  FIRMAS[limpio(buzon)] ?? FIRMA_DE_CONTACTO;
+  FIRMAS[limpio(buzon)] ??
+  FIRMAS_PERSONALES[limpio(buzon)] ??
+  FIRMA_DE_CONTACTO;
 
 /** «felipe@». */
 export const buzonCorto = (buzon: string): string => `${buzon.split('@')[0]}@`;
 
 /** Lo que dice la tarjeta cuando el correo queda como borrador. */
 export const avisoDeBuzonPersonal = (buzon: string): string =>
-  `El hilo con el cliente está en ${buzonCorto(buzon)}, un buzón personal: queda como borrador ahí, dentro del hilo, y lo envía su dueño desde Outlook.`;
+  `El hilo con el cliente está en ${buzonCorto(buzon)}, un buzón personal: queda como borrador ahí, dentro del hilo y con su firma, y lo envía su dueño desde Outlook.`;
