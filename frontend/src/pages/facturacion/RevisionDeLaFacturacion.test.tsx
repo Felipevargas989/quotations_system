@@ -44,21 +44,39 @@ vi.mock("./CorregirDte", () => ({
       listo: boolean;
     }) => void;
   }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onCambio({
-          dte: {
-            tipo: 33,
-            pedida: { ...pedida("CORREGIDA SPA"), tipo: 33 },
-            vista: { ...vista(true), montos: MONTOS_CORREGIDOS },
-          },
-          listo: true,
-        })
-      }
-    >
-      corregir {quotationId}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          onCambio({
+            dte: {
+              tipo: 33,
+              pedida: { ...pedida("CORREGIDA SPA"), tipo: 33 },
+              vista: { ...vista(true), montos: MONTOS_CORREGIDOS },
+            },
+            listo: true,
+          })
+        }
+      >
+        corregir {quotationId}
+      </button>
+      {/* Y uno que lo deja sin poder aprobarse (le falta el giro). */}
+      <button
+        type="button"
+        onClick={() =>
+          onCambio({
+            dte: {
+              tipo: 33,
+              pedida: { ...pedida("CORREGIDA SPA"), tipo: 33 },
+              vista: vista(false),
+            },
+            listo: false,
+          })
+        }
+      >
+        dejar sin giro {quotationId}
+      </button>
+    </>
   ),
 }));
 const f = vi.mocked(facturas);
@@ -252,6 +270,25 @@ describe("Facturar seleccionados: la revisión una por una", () => {
     expect(
       screen.getByRole("button", { name: "Facturar las 0 aprobadas" }),
     ).toBeDisabled();
+  });
+
+  it("al corregir, si no se puede aprobar lo dice a la vista, sobre los botones (Felipe, 01-12)", async () => {
+    r.revisarUnoParaLaMasiva.mockResolvedValue({
+      tipo: 33,
+      pedida: pedida("CLIENTE SPA"),
+      vista: vista(true),
+    });
+    abrir([evento(501)]);
+    expect(await screen.findByText("CLIENTE SPA")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Corregir/ }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "dejar sin giro ev-501" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No se puede aprobar: Falta el giro",
+    );
+    expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
   });
 
   it("«Corregir» abre el documento con casillas; lo corregido es lo que se aprueba y se emite (§9.32)", async () => {
