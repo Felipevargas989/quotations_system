@@ -1123,9 +1123,51 @@ solicitadas (§19), los seguimientos (§20) y este. `outlook.spec.ts` cuida que
 solo esos tres servicios envíen. `proponer_seguimiento` sigue dejando el
 borrador en Outlook para quien prefiera revisarlo allá (§21).
 
-**Pendiente de decidir (Felipe):** si el correo debe salir desde el buzón
-donde está el hilo (felipe@, reservas@…) en vez de siempre desde contacto@.
+**Decidido después (§23):** el correo sale del buzón donde está el hilo, y
+desde uno personal queda como borrador.
 
 **Cambia la pantalla** (la tarjeta, `PropuestaDeBelia.tsx`): a producción va
 el motor y después la vitrina. Pruebas: `respuesta-con-belia.spec.ts` y
 `asistente/tests/facturas.spec.ts`.
+
+## 23. De qué buzón salen los correos de BelIA (01-12-2026; en producción desde el 01-12-2026, PR #459)
+
+**El pedido.** Con §22 en producción (PR #456), Felipe: *"que salga del
+buzón donde está el hilo, yo creo"*. Se le planteó el riesgo de que alguien
+enviara a nombre de otro (Camila desde felipe@). Felipe: *"tal vez lo mejor
+es que si es del buzón personal de alguien, lo deje en borrador y si es de
+contacto se envíe"*, y con reservas@ y recepcion@ como compartidos y la
+regla para el correo a pedido y los seguimientos: *"me parece bien, vamos"*.
+Esto reemplaza el «siempre desde contacto@» del 28-11 (§20) para esos dos.
+
+**La regla** (`quotations/envio-belia/buzones.ts`):
+
+| Dónde está el hilo de la cotización | Qué hace el «Sí» |
+|---|---|
+| contacto@, reservas@ o recepcion@ (compartidos) | Lo envía desde ese buzón, en el hilo, con su firma |
+| felipe@ o camila@ (personales) | Lo deja como borrador ahí, en el hilo, con el aviso ámbar; lo envía su dueño desde Outlook |
+| No hay hilo | Lo envía desde contacto@, como correo nuevo |
+
+- El hilo se busca en los cinco buzones de la casa, en su orden de siempre
+  (`BUZONES_DE_LA_CASA`), y se queda con el primero que tenga el de la
+  cotización (`hiloDeLaCotizacion`), como «✉ Generar seguimiento».
+- Un buzón que no está entre los compartidos es personal, también uno que se
+  agregue mañana: nunca envía. El «Sí» lo revisa de nuevo con el buzón, no
+  solo con lo que diga la propuesta guardada.
+- La tarjeta dice «Desde» en negrita, «· queda como borrador» en ámbar, el
+  aviso y el botón «Sí, dejar el borrador». «Enviar todas» envía las de los
+  compartidos y deja como borrador las de los personales.
+- La IA escribe con la voz del buzón (felipe@ en primera persona; los
+  compartidos en plural). Las firmas de reservas@ y recepcion@ se copiaron de
+  «Borradores de correo/herramientas/firmas» (`firma-de-reservas.ts`,
+  `firma-de-recepcion.ts`).
+- El seguimiento que queda como borrador se registra como los del botón: al
+  salir, Eventia anota el envío y el próximo contacto (doc 18 §9). El correo
+  a pedido que queda como borrador se anota en la bitácora al dejarlo.
+- Las solicitadas (§19) siguen siempre desde contacto@.
+- En el laboratorio todo va al buzón de ensayo y se envía, como antes.
+
+Sin migración. Pruebas: `respuesta-con-belia.spec.ts` y
+`seguimiento-con-belia.spec.ts` (compartido envía, personal deja borrador y
+nunca envía, sin hilo desde contacto@).
+

@@ -90,6 +90,13 @@ export type EnvioPreparado = {
    *  facturas, para revisar en el «Sí» que sigan siendo las mismas. */
   adjuntos?: string[];
   folios?: (number | null)[];
+  /** El hilo está en un buzón personal (§23): con el «Sí» no se envía,
+   *  queda como borrador en ese buzón y lo envía su dueño. */
+  solo_borrador?: boolean;
+  /** Solo el seguimiento que queda como borrador: cómo se escribió, para
+   *  anotarlo solo cuando su dueño lo envíe (doc 18 §9). */
+  modo?: 'seguimiento' | 'responder' | 'nuevo';
+  hilo_id?: string | null;
   /** Solo el seguimiento: los seguimientos sin respuesta que ya había en
    *  el hilo antes de este, para el próximo contacto. */
   sin_respuesta?: number;

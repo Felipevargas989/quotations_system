@@ -76,6 +76,9 @@ export type TarjetaDePropuesta = {
     clase: 'cotizacion' | 'seguimiento' | 'respuesta';
     /** El correo a pedido (§22): lo que lleva adjunto, uno por línea. */
     adjuntos?: string[];
+    /** El hilo está en un buzón personal (§23): el «Sí» deja el borrador
+     *  ahí y no envía. */
+    solo_borrador?: boolean;
     para: string;
     cc: string[];
     desde: string;
