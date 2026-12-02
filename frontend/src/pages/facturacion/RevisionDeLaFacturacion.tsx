@@ -586,6 +586,16 @@ export default function RevisionDeLaFacturacion({
     </>
   );
 
+  // POR QUÉ «APROBAR» ESTÁ APAGADO, A LA VISTA (Felipe, 01-12, evento #481:
+  // *"no hay nada que me deje aprobar"*): antes el motivo solo salía al
+  // pasar el mouse por el botón mientras se corrige. Va en su propia
+  // línea, arriba de los botones, para que ellos no se muevan.
+  // Solo al corregir: en el documento ya lo dice «Lo del evento».
+  const porQueNo =
+    !termino && corrigiendo && enCurso && !enCurso.listo
+      ? loQueLeFalta(enCurso.dte.vista)
+      : null;
+
   return (
     <Modal
       titulo={titulo}
@@ -597,7 +607,19 @@ export default function RevisionDeLaFacturacion({
       onCerrar={() => {
         if (!emitiendo) onCerrar();
       }}
-      pie={pie}
+      pie={
+        <div className="flex w-full flex-col items-end gap-2">
+          {porQueNo && (
+            <p
+              role="alert"
+              className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+            >
+              No se puede aprobar: {porQueNo}
+            </p>
+          )}
+          <div className="flex items-center justify-end gap-2">{pie}</div>
+        </div>
+      }
     >
       {termino ? (
         <table className="w-full text-sm">
