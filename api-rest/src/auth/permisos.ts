@@ -35,6 +35,8 @@ export type Permiso =
   // `facturacion`. «Facturar eventos», desde el 07-11 (doc 19 §9.23).
   | 'boletas'
   | 'facturacion_eventos'
+  // «Ya está facturado» en «Por facturar» (doc 19 §9.65, 02-12-2026).
+  | 'facturacion_ya_facturado'
   | 'facturacion_documentos'
   | 'facturacion_notas'
   | 'facturacion_ajustes'
@@ -175,6 +177,19 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     nombre: 'Facturar eventos',
     fabrica: [O, A],
     derecho: 'facturacion',
+  },
+  // Felipe, 02-12-2026 (doc 19 §9.65), después de encontrar la #711 y la
+  // #712 de Joker fuera de «Por facturar» sin haberlas facturado: «Ya está
+  // facturado» saca un evento de la lista sin emitir nada, así que va
+  // reservado al súper administrador (doc 22 §10). «Devolver» sigue con
+  // «Facturar eventos».
+  {
+    clave: 'facturacion_ya_facturado',
+    area: 'facturacion',
+    nombre: 'Marcar «Ya está facturado»',
+    fabrica: [A],
+    derecho: 'facturacion',
+    reservado: true,
   },
   {
     clave: 'facturacion_documentos',
