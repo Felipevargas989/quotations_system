@@ -18,6 +18,7 @@ import {
   type OfertaParaDocumentos,
 } from '../postulacion/la-oferta-en-texto';
 import { type Aclaracion, textoDeLoAclarado } from '../preguntas/lo-aclarado';
+import { elDesgloseDelFormulario } from './el-desglose-del-formulario';
 import { type DocumentoDeLaCarpeta, textoDeLaCarpeta } from './la-carpeta';
 import {
   laEmpresa,
@@ -530,12 +531,14 @@ export const instruccionesDeAnexos = (
             ? [
                 '- Usa exactamente estas cifras donde el formulario pida el total, el neto o el IVA.',
                 '- Si pide el precio por ítem, por persona o unitario, usa EL PRECIO POR ÍTEM (abajo) tal cual: con IVA o en neto, según lo que pida el formulario. No recalcules ni redondees ninguna cifra: así suman justo el total.',
-                '- Si el formulario agrupa los servicios de otra forma (un ítem que junta varias líneas), el total de ese ítem es la suma de los totales de sus líneas. Un precio unitario que no esté en EL PRECIO POR ÍTEM no lo calcules: déjalo en blanco y anótalo en pendientes.',
+                '- Si el formulario agrupa los servicios de otra forma (un ítem que junta varias líneas), el total de ese ítem es la suma de los totales de sus líneas.',
+                ...elDesgloseDelFormulario('las_lineas'),
                 '',
                 ...elPrecioPorItem(reparto),
               ]
             : [
-                '- Usa exactamente estas cifras donde el formulario pida el total, el neto o el IVA. Si pide un desglose que no está aquí (por ítem, por persona, precio unitario), no lo calcules: déjalo en blanco y anótalo en pendientes.',
+                '- Usa exactamente estas cifras donde el formulario pida el total, el neto o el IVA.',
+                ...elDesgloseDelFormulario('el_total'),
               ]),
         ]
       : [

@@ -50,6 +50,10 @@ sabe de tu empresa». Si un dato cambia, se cambia allá, no aquí.
 - El salón va por día y por unidad; la comida, por persona y por día.
 - Nunca se inventa un precio: sale del monto o de la cotización de la
   empresa.
+- Si el formulario pide un precio por cada ítem y trae más ítems que la
+  cotización, el precio se reparte entre todos, en pesos enteros y sumando
+  exacto. Ninguna casilla de precio queda en blanco ni dice «Incluido»:
+  eso deja la oferta fuera de bases.
 
 ## El detalle técnico
 
