@@ -38,6 +38,9 @@ import { LeerOrdenDeCompraService } from './ordenes-de-compra/leer-orden-de-comp
 import { OrdenesDeCompraController } from './ordenes-de-compra/ordenes-de-compra.controller';
 import { OrdenesDeCompraRepository } from './ordenes-de-compra/ordenes-de-compra.repository';
 import { OrdenesDeCompraService } from './ordenes-de-compra/ordenes-de-compra.service';
+import { ImpresoraDeProFormas } from './pro-forma/impresora-de-pro-formas';
+import { ProFormaRepository } from './pro-forma/pro-forma.repository';
+import { ProFormaService } from './pro-forma/pro-forma.service';
 import { PulserasController } from './pulseras/pulseras.controller';
 import { PulserasRepository } from './pulseras/pulseras.repository';
 import { PulserasService } from './pulseras/pulseras.service';
@@ -113,6 +116,10 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     FacturasTraidasRepository,
     RecibidosService,
     RecibidosRepository,
+    // La factura pro forma (doc 19 §9.63).
+    ProFormaService,
+    ProFormaRepository,
+    ImpresoraDeProFormas,
   ],
   exports: [OrdenesDeCompraService, FacturasDelEventoService],
 })

@@ -11,7 +11,6 @@ import { RazonesSocialesService } from 'src/clients/razones-sociales/razones-soc
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import { UserRole, type User } from 'src/users/entities/user.entity';
-import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import { normalizarRut } from '../../people/utils/rut';
 import { textoLimpio } from '../archivo/texto';
 import { BoletasService } from '../boletas/boletas.service';
@@ -57,9 +56,13 @@ import { guardarCopiaDelPdfAlEmitir } from './copia-del-pdf';
 import { conElTarifario, usaElTarifario } from './del-tarifario';
 import { DocumentosTributariosRepository } from './documentos-tributarios.repository';
 import { mandarConFolio } from './emision';
-import { fechaDeEmision } from './fecha-de-emision';
 import { lineaSolaDeLaOC, lineasPorFacturarDeLaOC } from './lineas-de-la-oc';
 import { normalizada } from './normalizada';
+import {
+  conLaFecha,
+  paraLaPantalla,
+  revisadaConLaFecha,
+} from './revision-para-la-pantalla';
 
 /**
  * EL DTE DEL EVENTO (doc 19 §9.2, §9.10 y §9.20): la factura o la boleta.
@@ -101,36 +104,6 @@ const porcentajeDe = (total: number, ctx: ContextoDeLaFactura) => {
   const pct = base > 0 ? Math.round((total / base) * 10000) / 100 : 0;
   return pct > 0 && pct <= 100 ? pct : null;
 };
-
-/** La revisión para la pantalla: sin el archivo. */
-/** §9.32: la fecha con que sale la factura (la elegida o la de hoy), y si
- *  cae fuera de lo que se puede, la revisión no queda lista. La boleta va
- *  con la del día. */
-const conLaFecha = (pedida: DtePedido) =>
-  fechaDeEmision(
-    pedida.tipo === BOLETA ? null : pedida.fecha_emision,
-    hoyEnChile(),
-  );
-
-const revisadaConLaFecha = (
-  revision: Revision,
-  problema: string | null,
-): Revision =>
-  problema
-    ? { ...revision, ok: false, problemas: [problema, ...revision.problemas] }
-    : revision;
-
-const paraLaPantalla = (r: Revision) => ({
-  ok: r.ok,
-  montos: r.montos,
-  lineas: r.lineas,
-  observaciones: r.observaciones,
-  avisos: r.avisos,
-  problemas: r.problemas,
-  // §9.22: contado o crédito con su vencimiento, como va en la factura.
-  pago: r.pago,
-  faltan: r.faltan,
-});
 
 @Injectable()
 export class FacturasService {
@@ -331,6 +304,33 @@ export class FacturasService {
       pedida.orden_de_compra_id,
     );
     return this.vistaPrevia(pedida, ctx, companyId);
+  }
+
+  /** §9.63: la pro forma. La MISMA revisión de la vista previa, con lo
+   *  corregido, pero sin folio: no le pregunta nada a facturacion.cl. */
+  async revisadaSinFolio(
+    quotationId: string,
+    companyId: number,
+    dto: DtePedido,
+  ) {
+    const pedida = normalizada(dto);
+    const ctx = await this.contexto(
+      quotationId,
+      companyId,
+      pedida.orden_de_compra_id,
+    );
+    const { fecha, problema } = conLaFecha(pedida);
+    const revision = revisadaConLaFecha(
+      revisarDte(pedida, ctx, 0, fecha),
+      problema,
+    );
+    return {
+      pedida,
+      evento: ctx.evento,
+      oc: ctx.oc,
+      fecha,
+      vista: paraLaPantalla(revision),
+    };
   }
 
   async emitir(quotationId: string, user: User, dto: DtePedido) {
