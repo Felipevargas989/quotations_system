@@ -16,9 +16,19 @@ export type FilaDeAnalisis = {
   resultado: Record<string, unknown> | null;
   /** Lo que leyó. La validación anota la carpeta del ZIP en vez del id
    *  (decisión 83): lee también lo de «Mi empresa». */
-  archivos: Array<{ id?: number; nombre: string; carpeta?: string }>;
+  archivos: Array<{
+    id?: number;
+    nombre: string;
+    carpeta?: string;
+    /** Solo la validación, desde la decisión 159: qué archivo era. */
+    ruta?: string;
+    bytes?: number;
+  }>;
   no_leidos: Array<{ nombre: string; motivo: string }>;
   modelo: string | null;
+  /** Solo la validación (decisión 159, migración 229): la huella de lo que
+   *  leyó. Las de antes, null. */
+  huella?: string | null;
   tokens_entrada: number | null;
   tokens_salida: number | null;
   costo_usd: number | null;
@@ -35,9 +45,17 @@ export type AnalisisNuevo = {
   modelo: string;
   /** Lo que leyó. La validación anota la carpeta del ZIP en vez del id
    *  (decisión 83): lee también lo de «Mi empresa». */
-  archivos: Array<{ id?: number; nombre: string; carpeta?: string }>;
+  archivos: Array<{
+    id?: number;
+    nombre: string;
+    carpeta?: string;
+    ruta?: string;
+    bytes?: number;
+  }>;
   no_leidos: Array<{ nombre: string; motivo: string }>;
   pedido_por: string | null;
+  /** Solo la validación (decisión 159, migración 229). */
+  huella?: string;
 };
 
 /** Lo último de un trabajo, sin el resultado: el avance de "Mis
@@ -260,6 +278,8 @@ export class AnalisisRepository extends TrabajosDeIARepository {
 @Injectable()
 export class ValidacionRepository extends TrabajosDeIARepository {
   protected readonly tabla = 'oportunidad_validacion';
+  // Decisión 159 (migración 229): la huella de lo que leyó.
+  protected readonly columnas = `${COLUMNAS_DE_TRABAJO}, huella`;
   protected readonly columnasLivianas =
     'oportunidad_id, estado, creado_en, listo:resultado->>listo';
 

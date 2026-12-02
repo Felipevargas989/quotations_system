@@ -742,6 +742,14 @@ export function armarElSet(d: DatosDelSet): ElSet {
 
 /** Dónde va cada pieza dentro del ZIP (una ruta por carpeta), sin nombres
  *  repetidos en una misma carpeta. */
+/** Cuántos archivos lleva el ZIP, como los sube la empresa al portal
+ *  (02-12, Felipe: "poner 15 documentos"): los respaldos van dentro del PDF
+ *  de su anexo y no se cuentan aparte; un anexo que va en dos carpetas, dos
+ *  veces. Es la misma cuenta de `rutasEnElZip`, una ruta por archivo. */
+export const archivosEnElZip = (
+  piezas: ReadonlyArray<Pick<PiezaDelSet, 'carpetas'>>,
+): number => piezas.reduce((n, p) => n + p.carpetas.length, 0);
+
 export function rutasEnElZip(piezas: PiezaDelSet[]): string[][] {
   const usadas = new Set<string>();
   return piezas.map((p) =>

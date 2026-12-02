@@ -40,6 +40,14 @@ import {
 } from './comun';
 import { criteriosDeEvaluacion } from './criterios-de-evaluacion';
 import {
+  archivosDeLaHuella,
+  cambiosEnElZip,
+  elVeredicto,
+  huellaDe,
+  type ResultadoDeLaIA,
+  type Veredicto,
+} from './el-veredicto';
+import {
   type ArchivoParaValidar,
   loQueCabe,
   loQueVaEnElZip,
@@ -132,6 +140,12 @@ export type ContextoDeValidacion = {
   /** Una compra ágil (decisión 91): el precio y el plazo de entrega se
    *  declaran en el formulario de Mercado Público. */
   compra_agil?: boolean;
+  /** Decisión 159: lo que dijo la validación anterior y lo que cambió
+   *  desde entonces, para que no cambie de opinión sin motivo. */
+  anterior?: {
+    requisitos: ResultadoDeLaIA['requisitos'];
+    cambios: string[];
+  };
 };
 
 const DATOS_DEL_OFERENTE: ReadonlyArray<[CampoDelOferente, string]> = [
@@ -303,6 +317,22 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     // En la prueba de la 89 avisó que la vigencia y la quiebra «están en
     // orden»: eso no es algo que hacer.
     '- Lo que está en orden: avisa solo lo que hay que hacer o revisar.',
+    // Decisión 159 (02-12). Con los mismos 25 archivos de la 1532886-7, la
+    // validación 49 dio el OS10 por «cumple» y la 50 por «revisar»: la IA
+    // no responde igual dos veces si nada la ancla. Si nada cambió, ni se
+    // le pregunta (la huella); si algo cambió, ve lo que dijo antes.
+    ...(c.anterior && c.anterior.requisitos.length > 0
+      ? [
+          'TU VALIDACIÓN ANTERIOR DE ESTA MISMA POSTULACIÓN (lo que dijiste de cada requisito):',
+          ...c.anterior.requisitos.map(
+            (q) =>
+              `- ${q.que}: ${q.estado}${q.gravedad ? ` (${q.gravedad})` : ''}${q.donde ? ` en «${q.donde}»` : ''}. ${q.observacion}`,
+          ),
+          `DESDE ENTONCES CAMBIÓ: ${c.anterior.cambios.length > 0 ? c.anterior.cambios.join(' ') : 'los datos de la empresa, la carpeta, lo aclarado o las bases (no los archivos del ZIP).'}`,
+          'Para cada requisito cuyo documento no cambió, repite el mismo estado, la misma gravedad y el mismo "donde", salvo que veas un error claro en lo que dijiste; si lo cambias, empieza la observación con «Antes dije …, pero …». La empresa necesita que la misma postulación reciba el mismo veredicto.',
+          '',
+        ]
+      : []),
     'En "listo": "si" si se puede subir así; "casi" si faltan detalles menores; "no" si falta algo obligatorio.',
     'En "resumen", 1 a 3 frases. Responde en español de Chile, claro y sin jerga. No inventes.',
   ].join('\n');
@@ -338,6 +368,19 @@ export const loQueNoLeiste = (noLeidos: NoLeido[]): string =>
     ...noLeidos.map((n) => `- ${n.nombre}${n.motivo ? ` (${n.motivo})` : ''}`),
     'Si uno de ellos es lo que piden las bases (por ejemplo, una foto cuando piden fotografías del local), ese requisito está presentado: márcalo "revisar" como "menor", diciendo que no lo pudiste abrir y que la empresa lo revise.',
   ].join('\n');
+
+/** Lo de la última validación que se muestra junto al veredicto. */
+export type FilaDeValidacionLiviana = {
+  id: number;
+  estado: FilaDeAnalisis['estado'];
+  creado_en: string;
+  terminado_en: string | null;
+  costo_usd: number | null;
+  error: string | null;
+  resumen: string | null;
+  archivos_leidos: number;
+  no_leidos: Array<{ nombre: string; motivo: string }>;
+};
 
 @Injectable()
 export class ValidacionService {
@@ -397,14 +440,31 @@ export class ValidacionService {
       );
     }
 
-    const [piezas, oferente, carpeta, aclarado] = await Promise.all([
-      this.elSet.piezas(companyId, oportunidadId),
-      this.oferente.oferente(companyId),
-      this.oferente.documentos(companyId),
-      memoriaDeLaLicitacion(this.preguntas, companyId, oportunidadId, (m) =>
-        this.logger.warn(m),
-      ),
-    ]);
+    const hoy = await this.loQueHayHoy(
+      companyId,
+      oportunidadId,
+      analisis.id,
+      ficha.proceso.fecha_cierre,
+    );
+    const { piezas, oferente, carpeta, aclarado, huella } = hoy;
+
+    // Decisión 159: si nada cambió desde la última validación, el veredicto
+    // es el mismo y no se le vuelve a preguntar a la IA (ni cambia de
+    // opinión ni cuesta).
+    await this.repo.abandonarAntesDe(companyId, oportunidadId, ENCENDIDO);
+    const ultima = await this.repo.ultimo(companyId, oportunidadId);
+    if (ultima?.estado === 'procesando') return ultima;
+    if (ultima?.estado === 'listo' && ultima.huella === huella) {
+      this.logger.info(
+        `validación de la oportunidad ${oportunidadId}: nada cambió desde la ${ultima.id}, no se vuelve a pedir`,
+      );
+      return ultima;
+    }
+    const anteriorDeLaIA =
+      ultima?.estado === 'listo'
+        ? (ultima.resultado as unknown as ResultadoDeLaIA | null)
+        : null;
+
     // Solo lo que va en el ZIP (decisión 90; Felipe: "debe leer solo el
     // zip y el zip se debe armar en función de lo que piden las bases").
     const enElZip = loQueVaEnElZip(piezas);
@@ -417,15 +477,20 @@ export class ValidacionService {
       );
     }
 
-    await this.repo.abandonarAntesDe(companyId, oportunidadId, ENCENDIDO);
     const fila = await this.repo.crear({
       company_id: companyId,
       oportunidad_id: oportunidadId,
       analisis_id: analisis.id,
       modelo: MODELO_OPUS,
-      archivos: leibles.map((a) => ({ nombre: a.nombre, carpeta: a.donde })),
+      archivos: leibles.map((a) => ({
+        nombre: a.nombre,
+        carpeta: a.donde,
+        ruta: a.ruta,
+        bytes: a.bytes,
+      })),
       no_leidos: noLeidos,
       pedido_por: await this.adjuntos.perfilDe(companyId, cuentaId),
+      huella,
     });
     if (!fila) {
       const enCurso = await this.repo.ultimo(companyId, oportunidadId);
@@ -456,8 +521,119 @@ export class ValidacionService {
       // Decisión 95: en una compra ágil sin criterios, el de la ley.
       criterios: criteriosDeEvaluacion(criterios, ficha.proceso.tipo),
       aclarado,
+      ...(anteriorDeLaIA?.requisitos?.length
+        ? {
+            anterior: {
+              requisitos: anteriorDeLaIA.requisitos,
+              cambios: cambiosEnElZip(
+                ultima?.archivos ?? [],
+                archivosDeLaHuella(piezas),
+              ),
+            },
+          }
+        : {}),
     });
     return fila;
+  }
+
+  /** Lo que hay hoy para validar, y su huella (decisión 159). */
+  private async loQueHayHoy(
+    companyId: number,
+    oportunidadId: number,
+    analisisId: number | null,
+    fechaCierre: string | null,
+  ) {
+    const [piezas, oferente, carpeta, aclarado] = await Promise.all([
+      this.elSet.piezas(companyId, oportunidadId),
+      this.oferente.oferente(companyId),
+      this.oferente.documentos(companyId),
+      memoriaDeLaLicitacion(this.preguntas, companyId, oportunidadId, (m) =>
+        this.logger.warn(m),
+      ),
+    ]);
+    const huella = huellaDe({
+      analisis_id: analisisId,
+      fecha_cierre: fechaCierre,
+      piezas,
+      carpeta: carpeta.map((d) => ({
+        tipo: d.tipo,
+        nombre: d.nombre,
+        vence: d.vence,
+      })),
+      oferente: oferente as unknown as Record<string, unknown> | null,
+      aclarado,
+    });
+    return { piezas, oferente, carpeta, aclarado, huella };
+  }
+
+  /** «Validar todo» como se ve (decisión 159): una fila por requisito con
+   *  un solo estado, los hechos exactos de hoy en la misma fila, y el
+   *  cartel. La pantalla solo lo pinta. */
+  async veredicto(
+    companyId: number,
+    oportunidadId: number,
+  ): Promise<Veredicto & { validacion: FilaDeValidacionLiviana | null }> {
+    await this.repo.abandonarAntesDe(companyId, oportunidadId, ENCENDIDO);
+    const [ficha, analisis, ultima] = await Promise.all([
+      this.oportunidades.ficha(companyId, oportunidadId),
+      this.analisis.ultimo(companyId, oportunidadId),
+      this.repo.ultimo(companyId, oportunidadId),
+    ]);
+    if (!ficha) throw new NotFoundException('No encontramos esa oportunidad.');
+    const hoy = await this.loQueHayHoy(
+      companyId,
+      oportunidadId,
+      analisis?.estado === 'listo' ? analisis.id : null,
+      ficha.proceso.fecha_cierre,
+    );
+    const listo = ultima?.estado === 'listo' ? ultima : null;
+    const enElZip = archivosDeLaHuella(hoy.piezas);
+    const cambios = listo ? cambiosEnElZip(listo.archivos ?? [], enElZip) : [];
+    // Las validaciones de antes de la 159 no tienen huella: están al día si
+    // cada archivo que leyó sigue en el ZIP y nada de «Mi postulación» se
+    // subió ni se editó después de que empezó a leer.
+    let vigente = false;
+    if (listo?.huella) vigente = listo.huella === hoy.huella;
+    else if (listo) {
+      const nombres = new Set(enElZip.map((a) => a.nombre));
+      const subidos = await this.adjuntos.listar(
+        companyId,
+        oportunidadId,
+        'postulacion',
+      );
+      const desde = Date.parse(listo.creado_en);
+      vigente =
+        (listo.archivos ?? []).every((a) => nombres.has(a.nombre)) &&
+        !subidos.some((a) => Date.parse(a.editado_en ?? a.creado_en) > desde);
+    }
+    const v = elVeredicto({
+      estado: ultima?.estado ?? null,
+      resultado: (listo?.resultado as unknown as ResultadoDeLaIA) ?? null,
+      vigente,
+      cambios:
+        cambios.length > 0
+          ? cambios
+          : ['Cambiaron las bases, la carpeta o los datos de la empresa.'],
+      piezas: hoy.piezas,
+    });
+    return {
+      ...v,
+      validacion: ultima
+        ? {
+            id: ultima.id,
+            estado: ultima.estado,
+            creado_en: ultima.creado_en,
+            terminado_en: ultima.terminado_en,
+            costo_usd: ultima.costo_usd,
+            error: ultima.error,
+            resumen:
+              (listo?.resultado as { resumen?: string } | null)?.resumen ??
+              null,
+            archivos_leidos: ultima.archivos?.length ?? 0,
+            no_leidos: ultima.no_leidos ?? [],
+          }
+        : null,
+    };
   }
 
   /** Por detrás: baja lo que va en el ZIP, llama a Opus y guarda. Nunca

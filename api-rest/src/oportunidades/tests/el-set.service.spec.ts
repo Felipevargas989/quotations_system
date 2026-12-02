@@ -131,6 +131,9 @@ describe('ElSetService', () => {
       // nombran (decisión 38, 19-10).
     ]);
     expect(set.bytes).toBe(ANEXOS.length * 2 + 3000);
+    // 02-12, «N documentos»: el anexo va en dos carpetas (dos archivos) y
+    // el respaldo suelto en una; los mismos que baja el ZIP.
+    expect(set.archivos).toBe(3);
   });
 
   it('revisar: una compra ágil va en una sola carpeta, «Compra ágil», y sin lo general de «Mi empresa» (decisión 118)', async () => {

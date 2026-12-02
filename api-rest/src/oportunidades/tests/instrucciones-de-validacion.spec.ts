@@ -308,4 +308,41 @@ describe('lo que lee la IA para validar', () => {
     );
     expect(t).not.toContain('costarle puntaje');
   });
+
+  it('decisión 159: con una validación anterior, la ve con lo que cambió y se le pide el mismo veredicto (la 1532886-7, 49 y 50)', () => {
+    const contexto = {
+      codigo: '1532886-7-LE26',
+      nombre: 'Día del Funcionario',
+      organismo: null,
+      fecha_cierre: null,
+      hoy: '2026-12-02',
+      oferente: null,
+      carpeta: [],
+      requisitos: REQUISITOS,
+      criterios: [],
+    };
+    expect(instruccionesDeValidacion(contexto)).not.toContain(
+      'TU VALIDACIÓN ANTERIOR',
+    );
+    const t = instruccionesDeValidacion({
+      ...contexto,
+      anterior: {
+        requisitos: [
+          {
+            que: 'Registro de empresa de guardias ante OS10',
+            estado: 'cumple',
+            gravedad: 'menor',
+            donde: 'AUTOIZACION RENOVAC. EMPRESA 2024.pdf',
+            observacion: 'Es la autorización OS10 de la empresa externa.',
+          },
+        ],
+        cambios: ['Cambió «Anexo 1.docx».'],
+      },
+    });
+    expect(t).toContain(
+      '- Registro de empresa de guardias ante OS10: cumple (menor) en «AUTOIZACION RENOVAC. EMPRESA 2024.pdf». Es la autorización OS10 de la empresa externa.',
+    );
+    expect(t).toContain('DESDE ENTONCES CAMBIÓ: Cambió «Anexo 1.docx».');
+    expect(t).toContain('repite el mismo estado, la misma gravedad');
+  });
 });

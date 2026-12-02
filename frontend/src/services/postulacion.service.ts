@@ -199,6 +199,9 @@ export interface PiezaDelSet {
 
 export interface SetParaMercadoPublico {
   piezas: PiezaDelSet[];
+  /** Cuántos archivos lleva el ZIP (02-12): «15 documentos». Un motor de
+   *  antes no lo trae. */
+  archivos?: number;
   /** Lo que falta o hay que revisar antes de subir. */
   faltan: string[];
   bytes: number;

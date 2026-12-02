@@ -452,6 +452,16 @@ export class OportunidadesController {
     return this.validacion.ultima(user.company_id, id);
   }
 
+  /** «Validar todo» como se ve (decisión 159): una fila por requisito con
+   *  un solo estado y el cartel, calculados aquí; la pantalla solo pinta. */
+  @Get(':id/validacion/veredicto')
+  veredictoDeLaValidacion(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.validacion.veredicto(user.company_id, id);
+  }
+
   /** Pide que Opus revise lo que se va a presentar contra el checklist de
    *  las bases: responde al tiro; la pantalla pregunta hasta que termine. */
   @Post(':id/validacion')
