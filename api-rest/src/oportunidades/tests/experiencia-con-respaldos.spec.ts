@@ -238,7 +238,11 @@ describe('La experiencia en los anexos', () => {
       expect(sistema).toContain(
         'Tómalos EN ESE ORDEN, los de más monto primero',
       );
-      expect(sistema).toContain('más DOS de reserva');
+      // Decisión 156: toda la experiencia que sirve, no solo la justa.
+      expect(sistema).toContain(
+        'pon TODOS los que cumplen las condiciones de las bases, hasta 15',
+      );
+      expect(sistema).not.toContain('más DOS de reserva');
       expect(sistema).not.toContain('LOS DE SIEMPRE');
     }));
 
