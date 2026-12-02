@@ -4110,9 +4110,7 @@ igual.
 **El motor** (`api-rest/src/facturacion/pro-forma/`):
 - `POST /quotations/:id/facturas/pro-forma` (`DtePedidoDto`) devuelve el PDF
   (`application/pdf`, «Pro forma 423 OC ….pdf»).
-- `POST /quotations/:id/facturas/pro-forma/guardar` la deja en Documentos
-  del evento y devuelve el documento.
-- Las dos con el mismo candado que «revisar»: el módulo propio
+- Con el mismo candado que «revisar»: el módulo propio
   `facturacion` (`@Derecho`), `OPERATIONS_AND_UP` y el permiso por cargo
   «Facturar eventos» (`facturacion_eventos`, doc 22); la empresa sale de la
   sesión y un evento de otra empresa no existe. Solo de un evento aceptado
@@ -4123,26 +4121,25 @@ igual.
   (`ImpresoraDeProFormas`: `puppeteer-core` + `@sparticuz/chromium`, sin
   JavaScript, un PDF a la vez). El logo va adentro (`data:`).
 
-**Dónde queda en Documentos: «Otros», no «Facturas».** Lo que está en
-Documentos → Facturas lo leen otras partes como factura: el aviso «Tiene
-factura en Documentos» de «Por facturar» (§9.24), la factura traída que se
-busca por su folio en el nombre (§9.36; el monto de la pro forma tiene
-números que podían calzar) y los respaldos de experiencia de las
-licitaciones (doc 17). En «Otros» no la lee nadie más. Va como «Pro forma ·
-Factura · $2.480.000 · 02-12-2026», en
-`c<empresa>/event-documents/<evento>/otros/`.
+**No se guarda (Felipe, 02-12, al verla en el laboratorio: *"no es
+necesario que se guarde, solamente es para verla"*).** La primera versión
+traía «A Documentos», que la dejaba en Documentos → «Otros» del evento; se
+sacó el mismo día, con su ruta. La pro forma se arma cada vez que se pide y
+no queda en ninguna parte.
 
 **La pantalla.** En la ventana de revisión de «Por facturar», a la
-**izquierda** del pie: «Pro forma» (baja el PDF) y, al lado, «A Documentos»
-(la deja en el evento). «Corregir», «Aprobar» y «Facturar» quedan
-exactamente donde estaban (PR #458 y #461): siguen solos en su grupo a la
-derecha. Mientras se corrige, sale con lo corregido; no aprueba ni emite.
+**izquierda** del pie, «Pro forma»: abre el PDF en su visor sobre la
+revisión (`VisorDeLaProForma`, el visor del navegador como «Ver»), con
+«Descargar» arriba por si se la quieren mandar al cliente. Escape cierra
+solo la pro forma. «Corregir», «Aprobar» y «Facturar» quedan exactamente
+donde estaban (PR #458 y #461): siguen solos en su grupo a la derecha.
+Mientras se corrige, sale con lo corregido; no aprueba ni emite.
 
 **Lo que cubren las pruebas:** en el motor, `pro-forma.spec.ts` (dice «PRO
 FORMA» y sus montos son los de `revisar`; con lo corregido, otro total; no
 pide folio ni llama a facturacion.cl ni toca `documentos_tributarios`;
-guardarla va a «Otros»; sin montos no se arma; un evento no aceptado, no; y
-las dos puertas con el permiso de «revisar»); en la vitrina,
-`ProFormaEnLaRevision.test.tsx` (baja lo que se revisa, sale con lo
-corregido, «A Documentos», y no está en el grupo de «Corregir», «Aprobar» y
-«Facturar»). Sin migración.
+sin montos no se arma; un evento no aceptado, no; y la puerta con el
+permiso de «revisar»); en la vitrina, `ProFormaEnLaRevision.test.tsx` (abre
+lo que se revisa en su visor con «Descargar», sin botón para guardarla, y
+Escape cierra solo la pro forma; sale con lo corregido; y no está en el
+grupo de «Corregir», «Aprobar» y «Facturar»). Sin migración.

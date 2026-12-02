@@ -98,7 +98,7 @@ export class FacturasController {
 
   /** §9.63: la pro forma en PDF, de lo mismo que «revisar» (lo corregido
    *  incluido). No emite, no lleva folio, no le pregunta nada a
-   *  facturacion.cl y no guarda nada. */
+   *  facturacion.cl y no guarda nada: es solo para verla. */
   @Roles(...OPERATIONS_AND_UP)
   @Permiso('facturacion_eventos')
   @Post('pro-forma')
@@ -122,26 +122,6 @@ export class FacturasController {
       disposition: `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(archivo)}`,
       length: pdf.length,
     });
-  }
-
-  /** §9.63: la misma pro forma, dejada en Documentos → «Otros» del evento
-   *  para adjuntarla a un correo. Nunca en `documentos_tributarios`. */
-  @Roles(...OPERATIONS_AND_UP)
-  @Permiso('facturacion_eventos')
-  @Post('pro-forma/guardar')
-  guardarProForma(
-    @Param('quotationId', ParseUUIDPipe) quotationId: string,
-    @Body() dto: DtePedidoDto,
-    @CurrentUser() user: User,
-  ) {
-    this.logger.info(
-      `POST /quotations/${quotationId}/facturas/pro-forma/guardar`,
-    );
-    return this.proForma.guardar(
-      quotationId,
-      user.company_id,
-      dto as DtePedido,
-    );
   }
 
   @Roles(...OPERATIONS_AND_UP)

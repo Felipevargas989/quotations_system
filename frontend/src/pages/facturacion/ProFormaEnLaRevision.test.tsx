@@ -24,7 +24,6 @@ vi.mock("../../services/facturas.service", () => ({
   quitarAprobada: vi.fn().mockResolvedValue(undefined),
   revisarDte: vi.fn(),
   proFormaDelDte: vi.fn(),
-  guardarProFormaDelDte: vi.fn(),
 }));
 vi.mock("./revisarUnoParaLaMasiva", async (original) => ({
   ...(await original<typeof revisar>()),
@@ -55,9 +54,6 @@ vi.mock("./CorregirDte", () => ({
     </button>
   ),
 }));
-// La descarga, sin navegar (jsdom no navega).
-HTMLAnchorElement.prototype.click = vi.fn();
-
 const f = vi.mocked(facturas);
 const r = vi.mocked(revisar);
 
@@ -136,7 +132,7 @@ const abrir = () => {
 };
 
 describe("La pro forma en la revisión", () => {
-  it("baja el PDF de lo que se está revisando, sin emitir nada", async () => {
+  it("abre el PDF de lo que se está revisando en su visor, sin emitir ni guardar nada", async () => {
     f.proFormaDelDte.mockResolvedValue({
       pdf: new Blob(["%PDF"]),
       archivo: "Pro forma 501.pdf",
@@ -152,8 +148,28 @@ describe("La pro forma en la revisión", () => {
         pedida("CLIENTE SPA"),
       ),
     );
+    // Se ve en su visor, con «Descargar» por si se quiere mandar.
+    expect(await screen.findByTitle("Pro forma")).toHaveAttribute(
+      "src",
+      "blob:pro-forma",
+    );
+    expect(screen.getByText("Pro forma 501.pdf")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Descargar/ })).toHaveAttribute(
+      "download",
+      "Pro forma 501.pdf",
+    );
     expect(f.emitirDte).not.toHaveBeenCalled();
     expect(f.guardarAprobada).not.toHaveBeenCalled();
+    // No hay botón para guardarla (Felipe, 02-12: *"solamente es para verla"*).
+    expect(
+      screen.queryByRole("button", { name: /Documentos/ }),
+    ).not.toBeInTheDocument();
+    // Escape cierra solo la pro forma: la revisión sigue abierta.
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByTitle("Pro forma")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("CLIENTE SPA")).toBeInTheDocument();
   });
 
   it("mientras se corrige, sale con lo corregido", async () => {
@@ -176,27 +192,6 @@ describe("La pro forma en la revisión", () => {
         expect.objectContaining({
           receptor: expect.objectContaining({ razon_social: "CORREGIDA SPA" }),
         }),
-      ),
-    );
-  });
-
-  it("«A Documentos» la deja en el evento y lo dice", async () => {
-    f.guardarProFormaDelDte.mockResolvedValue({
-      id: 9,
-      file_name: "Pro forma · Factura · $595.000 · 02-12-2026",
-      category: "otros",
-    });
-    abrir();
-    await screen.findByText("CLIENTE SPA");
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Dejar la pro forma en Documentos del evento",
-      }),
-    );
-    await waitFor(() =>
-      expect(f.guardarProFormaDelDte).toHaveBeenCalledWith(
-        "ev-501",
-        pedida("CLIENTE SPA"),
       ),
     );
   });

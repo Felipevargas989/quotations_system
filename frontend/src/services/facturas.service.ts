@@ -266,7 +266,7 @@ export const emitirDte = async (
   )) as DocumentoTributario;
 
 /** §9.63: la pro forma en PDF, de lo mismo que se revisa (lo corregido
- *  incluido). No emite ni guarda nada. Si el motor dice que no, su mensaje
+ *  incluido), para verla. No emite ni guarda nada. Si el motor dice que no, su mensaje
  *  viene dentro de un Blob: se lee para que humanizeApiError lo encuentre. */
 export const proFormaDelDte = async (
   quotationId: string,
@@ -296,17 +296,6 @@ export const proFormaDelDte = async (
     throw e;
   }
 };
-
-/** §9.63: la misma pro forma, en Documentos → «Otros» del evento. */
-export const guardarProFormaDelDte = async (
-  quotationId: string,
-  pedida: DtePedido,
-) =>
-  (await apiRequest(
-    `${ruta(quotationId)}/pro-forma/guardar`,
-    "POST",
-    pedida,
-  )) as { id: number; file_name: string; category: string };
 
 /** §9.48: «Aprobar» guarda el documento tal como se revisó; el motor lo
  *  revisa de nuevo y no guarda lo que no está listo. */
