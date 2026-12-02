@@ -128,7 +128,8 @@ describe('Las compras ágiles cerradas de la empresa', () => {
         estado: { codigo: 'oc_emitida', glosa: 'OC emitida' },
       },
       // Decisión 150: el estado y el cierre de hoy quedan al día.
-      { estado: 'OC emitida', fecha_cierre: '2026-10-23T16:00:00.000Z' },
+      // Terminada (OC emitida): el cierre no se mueve (02-12).
+      { estado: 'OC emitida', fecha_cierre: null },
     );
     expect(repo.guardarOfertas).toHaveBeenCalledTimes(1);
     expect(repo.guardarOfertas).toHaveBeenCalledWith(PROCESO.codigo, [
