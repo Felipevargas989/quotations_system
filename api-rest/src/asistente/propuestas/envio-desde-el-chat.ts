@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { FacturasDelEventoService } from 'src/facturacion/facturas/facturas-del-evento.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
+import { avisoDeBuzonPersonal } from 'src/quotations/envio-belia/buzones';
 import {
   EnvioConBeliaService,
   type EnvioPreparado,
@@ -338,6 +339,7 @@ export class EnvioDesdeElChat {
       envio: {
         clase: e.clase ?? 'cotizacion',
         ...(e.clase === 'respuesta' ? { adjuntos: e.adjuntos ?? [] } : {}),
+        ...(e.solo_borrador ? { solo_borrador: true } : {}),
         para: e.para,
         cc: e.cc,
         desde: e.buzon,
@@ -347,11 +349,14 @@ export class EnvioDesdeElChat {
         total: e.total,
         para_real: e.para_real,
       },
-      avisos: e.para_real
-        ? [
-            `Laboratorio: va a ${e.para} en vez de ${e.para_real}. Ningún cliente recibe nada.`,
-          ]
-        : [],
+      avisos: [
+        ...(e.para_real
+          ? [
+              `Laboratorio: va a ${e.para} en vez de ${e.para_real}. Ningún cliente recibe nada.`,
+            ]
+          : []),
+        ...(e.solo_borrador ? [avisoDeBuzonPersonal(e.buzon)] : []),
+      ],
       se_puede_deshacer: false,
       vence_at: fila.vence_at,
     };

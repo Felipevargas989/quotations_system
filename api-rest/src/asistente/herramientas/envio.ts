@@ -88,9 +88,10 @@ export const proponerEnvioDeSeguimientos: Herramienta = {
   nombre: 'proponer_envio_de_seguimientos',
   descripcion:
     'Prepara el envío por correo de los seguimientos de cotizaciones enviadas o en negociación: ' +
-    'por cada una, la IA de Eventia lee el hilo del cliente en contacto@ (si la conversación estaba ' +
-    'en otro buzón, va como correo nuevo desde contacto@), escribe el seguimiento con las reglas de ' +
-    'la casa y lo deja listo con la firma de contacto@. Sin `numeros`, todas las que «Requieren ' +
+    'por cada una, la IA de Eventia busca el hilo del cliente en los buzones de la casa, escribe el ' +
+    'seguimiento con las reglas de la casa y lo deja listo en ese buzón, con su firma (sin hilo, ' +
+    'correo nuevo desde contacto@). Si el hilo está en un buzón personal (felipe@, camila@), con el ' +
+    '«Sí» NO se envía: queda como borrador ahí para su dueño. Sin `numeros`, todas las que «Requieren ' +
     `seguimiento» y la persona ve (hasta ${TOPE_DE_ENVIOS} por pedido, las más urgentes primero); las ` +
     'que tienen el próximo contacto por llamada o WhatsApp no se preparan y vuelven con su porqué. ' +
     'Con `numeros`, esas, aunque su próximo contacto no haya vencido. Tarda cerca de un minuto por ' +
@@ -165,8 +166,9 @@ export const proponerEnvioDeRespuesta: Herramienta = {
   descripcion:
     'Prepara el ENVÍO de un correo al cliente de una cotización o evento, en cualquier estado, ' +
     'con lo que la persona quiere decirle (`instruccion`): la IA de Eventia lo escribe con las ' +
-    'reglas de la casa, en el hilo del cliente en contacto@ (o como correo nuevo desde contacto@) ' +
-    'y con su firma. Con `adjuntar_facturas`, nombra las facturas vigentes del evento por su N° y ' +
+    'reglas de la casa, en el hilo de la cotización del buzón de la casa donde esté, con su firma (sin ' +
+    'hilo, correo nuevo desde contacto@). Si el hilo está en un buzón personal (felipe@, camila@), con ' +
+    'el «Sí» NO se envía: queda como borrador ahí para su dueño. Con `adjuntar_facturas`, nombra las facturas vigentes del evento por su N° y ' +
     'monto y lleva sus PDF adjuntos (solo si el cargo de la persona ve la facturación; mira antes ' +
     'facturas_del_evento). Una cotización por llamada: para varias, llámala una vez por cada una ' +
     'en la misma vuelta. Tarda cerca de medio minuto. NO envía nada: la persona ve una tarjeta con ' +
