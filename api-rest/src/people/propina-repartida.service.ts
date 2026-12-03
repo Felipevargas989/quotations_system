@@ -134,7 +134,11 @@ export class PropinaRepartidaService {
    *  el pozo para no leerlo dos veces. */
   async exigirPozoAbierto(poolId: number, companyId: number) {
     const pozo = await this.people.findPool(poolId, companyId);
-    await this.candado.exigirAbiertos(companyId, [grupoDe(pozo)]);
+    // Mira solo lo pagado (§19): cambiar el pozo de un día liquidado lo
+    // devuelve a «sin repartir» (§14), igual que antes.
+    await this.candado.exigirAbiertos(companyId, [grupoDe(pozo)], {
+      soloLoPagado: true,
+    });
     return pozo;
   }
 
