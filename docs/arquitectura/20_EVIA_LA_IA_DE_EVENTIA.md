@@ -1201,7 +1201,7 @@ Sin migración y sin cambios en la pantalla. Pruebas:
 no llega), `respuesta-con-belia.spec.ts` (la firma en el borrador, el dueño
 que envía, otra persona que no).
 
-## 25. La firma nueva del complejo en los tres buzones compartidos (02-12-2026; en el laboratorio)
+## 25. La firma nueva del complejo en los tres buzones compartidos (02-12-2026; en producción desde el 02-12-2026, PR #468; reemplazada por la de Outlook en el §25.1)
 
 **El pedido.** El 02-12-2026 Felipe envió con BelIA la factura N° 412 desde
 contacto@ y pidió que la firma del complejo mantenga sus datos pero con el
@@ -1245,3 +1245,26 @@ Sin migración y sin cambios en la pantalla. Prueba:
 `quotations/tests/unit/envio-belia/firma-del-complejo.spec.ts` (los tres
 buzones con «Complejo Turístico Valle del Sol», «CONTACTO», el teléfono y
 las 7 imágenes, cada `cid:` con la suya).
+
+### 25.1 La firma, igual a la de Outlook (03-12-2026; en el laboratorio)
+
+Con el §25 en producción, Felipe mostró la firma que contacto@ tiene en
+Outlook y no calzaba con la que se copió de `contacto.json`: Outlook dice
+«EVENTOS | ALOJAMIENTOS | PASEOS», «Valle del Sol Quillón» y el
++56 9 4058 8585; el archivo decía «CONTACTO» y el +56 9 7670 5424. Felipe:
+*"igualala a mi outlook"*.
+
+- `firma-del-complejo.ts` ahora es la firma de Outlook, copiada tal cual de
+  un correo que contacto@ envió a mano desde Outlook (17-11-2026, el bloque
+  `ms-outlook-mobile-signature`), con su despedida «Con afecto,» y sus 7
+  imágenes en línea (unos 95 KB en base64). Sigue siendo una sola para
+  contacto@, reservas@ y recepcion@.
+- Microsoft Graph no deja leer ni cambiar la firma guardada en Outlook: si
+  cambia ahí, se vuelve a copiar de un correo enviado desde contacto@.
+- `contacto.json` de la carpeta de borradores sigue con la versión
+  «CONTACTO» (la usa `graph_borrador.py`); no se tocó.
+
+Sin migración y sin cambios en la pantalla. Pruebas:
+`firma-del-complejo.spec.ts` (los textos de Outlook, el teléfono
++56 9 4058 8585, ninguno con el 7670 5424 y las 7 imágenes) y
+`respuesta-con-belia.spec.ts`.

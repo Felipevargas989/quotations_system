@@ -243,7 +243,7 @@ describe('el correo a pedido: preparar', () => {
       { buzon: string; idMensaje: string; firma: { html: string } },
     ];
     expect(p).toMatchObject({ buzon: RESERVAS, idMensaje: 'm1' });
-    expect(p.firma.html).toContain('Afectuosamente');
+    expect(p.firma.html).toContain('ALOJAMIENTOS');
     const [, , , mensaje] = (preguntarALaIA as jest.Mock).mock.calls[0] as [
       unknown,
       unknown,
