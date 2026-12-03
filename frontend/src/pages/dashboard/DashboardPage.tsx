@@ -405,7 +405,6 @@ export default function DashboardPage() {
   });
   const comprobantesPortal = (receiptsQuery.data ?? []).length;
 
-
   // Tablas de análisis (ex-Analytics) bajo el MISMO período (Fase 2).
   const statsQuery = useQuery({
     queryKey: [
@@ -907,7 +906,8 @@ export default function DashboardPage() {
       const quien = { cliente: ev.client_name, cot: ev.quotation_number };
       const delMes = enDesglose(key);
       delMes.ventas.push({ ...quien, monto: saleWithoutTip(ev) });
-      if (proveedores) delMes.proveedores.push({ ...quien, monto: proveedores });
+      if (proveedores)
+        delMes.proveedores.push({ ...quien, monto: proveedores });
       if (personal) delMes.personal.push({ ...quien, monto: personal });
 
       const realizado = ev.quotation_status === "realizada";
@@ -916,10 +916,7 @@ export default function DashboardPage() {
           ? new Date(ev.provisioned_at)
           : new Date(ev.event_date || 0);
         const mesDeSalida = `${cuando.getUTCFullYear()}-${cuando.getUTCMonth()}`;
-        salidas.set(
-          mesDeSalida,
-          (salidas.get(mesDeSalida) || 0) + proveedores,
-        );
+        salidas.set(mesDeSalida, (salidas.get(mesDeSalida) || 0) + proveedores);
         if (proveedores)
           enDesglose(mesDeSalida).pagadoProv.push({
             ...quien,
@@ -1144,6 +1141,10 @@ export default function DashboardPage() {
   if (loading && !dashboardQuery.data) {
     return (
       <div className="space-y-6 animate-pulse">
+        {/* Con la misma cabecera y el mismo bloque «Para actuar hoy» que
+            la página, para que al llegar los datos nada se corra. */}
+        <div className="h-[34px]" />
+        <EsperandoHoy />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-28 bg-gray-200 rounded-xl"></div>
@@ -1185,6 +1186,10 @@ export default function DashboardPage() {
       {/* ================= FILA "HOY" (Fase 5, 23-07) =================
           Dónde actuar al abrir el sistema. Independiente del período;
           cada tarjeta navega a su módulo. */}
+      {/* Mientras carga, el bloque guarda su lugar (03-12-2026, Felipe: «pega
+          unos saltos»): antes aparecía después del resto y empujaba la
+          página 237 px hacia abajo. */}
+      {!hoy && hoyQuery.isPending && <EsperandoHoy />}
       {hoy && (
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-gray-400 mb-2">
@@ -2235,7 +2240,11 @@ export default function DashboardPage() {
           { key: "aceptada", label: "Aceptada", zone: "ganada" },
           { key: "realizada", label: "Realizada", zone: "ganada" },
           { key: "rechazada", label: "Rechazada", zone: "perdida" },
-          { key: "cancelada", label: etiquetaEstado("cancelada"), zone: "perdida" },
+          {
+            key: "cancelada",
+            label: etiquetaEstado("cancelada"),
+            zone: "perdida",
+          },
         ] as const;
         const by = new Map(data.salesPipeline.map((i) => [i.status, i]));
         const item = (k: string) =>
@@ -2618,9 +2627,9 @@ export default function DashboardPage() {
                 </table>
                 <p className="mt-2 text-[11px] text-gray-400">
                   Compra estimada: recetas de los eventos concretados del
-                  período (merma incluida en el costo). Recetas mide en
-                  cuántas preparaciones participa cada proveedor — pocos
-                  puntos de contacto = candidato a consolidar.
+                  período (merma incluida en el costo). Recetas mide en cuántas
+                  preparaciones participa cada proveedor — pocos puntos de
+                  contacto = candidato a consolidar.
                 </p>
               </div>
 
@@ -2790,6 +2799,27 @@ export default function DashboardPage() {
             )}
           </div>
         ))}
+    </div>
+  );
+}
+
+/** El lugar del bloque «Para actuar hoy» mientras llegan sus datos: el
+ *  mismo título y la misma grilla, con tarjetas grises del alto de las
+ *  de verdad. */
+function EsperandoHoy() {
+  return (
+    <div aria-hidden="true">
+      <p className="text-[11px] font-extrabold uppercase tracking-widest text-gray-400 mb-2">
+        Para actuar hoy
+      </p>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="h-[100px] rounded-lg bg-gray-100 animate-pulse"
+          />
+        ))}
+      </div>
     </div>
   );
 }

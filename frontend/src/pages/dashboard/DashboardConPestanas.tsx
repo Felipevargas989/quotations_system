@@ -33,7 +33,10 @@ export default function DashboardConPestanas() {
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-6 border-b border-gray-200">
+      {/* La fila guarda su alto aunque las pestañas lleguen después que
+          la página (los permisos del perfil llegan un poco más tarde):
+          así no empuja el Dashboard hacia abajo (03-12-2026). */}
+      <div className="flex min-h-[38px] gap-6 border-b border-gray-200">
         {pestanas.map((p) => (
           <button
             key={p.clave}
