@@ -555,7 +555,7 @@ amarrada a él en Eventia.
 | Corregir un texto (el giro, la dirección) | Nota de crédito | 2: corrige texto | $0 |
 | Anular una nota de crédito | Nota de débito (56) | 1: anula | El de la nota de crédito |
 | Anular una nota de débito | Nota de crédito | 1: anula | El de la nota de débito |
-| Devolver una boleta | Nota de crédito que referencia la boleta (39) | 1 o 3 | Lo devuelto (se prueba en el paso 0, L21) |
+| Devolver una boleta | Nota de crédito que referencia la boleta (39) | 1: anula, entera (el SII no deja rebajar una boleta; §9.66) | El total de la boleta, con IVA (MntBruto) |
 
 **Los plazos del SII**
 - Para anular un error propio: el mismo mes o el siguiente (Res. Ex. 45 de
@@ -603,7 +603,7 @@ amarrada a él en Eventia.
 | L18 | El SII eliminó el resumen diario de boletas desde el 01-08-2022 (Res. Ex. 53 de 2022). | No hay nada que mandar; el cierre del día es solo control interno. |
 | L19 | La IA puede leer mal un N° o un monto de una OC escaneada. | Nunca emite sola. Cada dato muestra su origen, y los montos tienen que cuadrar con los totales de la misma OC. |
 | L20 | Los plazos del SII para anular y rebajar (§9.5). | Eventia muestra el plazo y avisa antes. |
-| L21 | No se sabe si facturacion.cl acepta por el TXT la nota de crédito de una boleta, ni la nota de débito que anula una nota de crédito. | Se prueba en el paso 0, antes de construir esas pantallas. |
+| L21 | No se sabe si facturacion.cl acepta por el TXT la nota de crédito de una boleta, ni la nota de débito que anula una nota de crédito. | **Resuelta.** La ND que anula una NC, aceptada el 06-11 (§9.18). La NC que anula una boleta, aceptada el 03-12-2026 en el ambiente de prueba (NC N° 9.999.975.055 de la boleta N° 9.300.014.175, §9.66): solo anula, con las líneas con IVA y a nombre del cliente con RUT o, si no, de la empresa. |
 | L22 | En la boleta, el manual pide el neto y el IVA solo cuando las líneas van en neto. Las de la casa van con IVA (IndMntNeto 0). | El armador los deja vacíos y la vista previa muestra el desglose. Se confirma en el paso 0. |
 | L23 | Las páginas del manual vienen en latin-1 aunque dicen UTF-8: el archivo seguramente también va en latin-1 (L9). | El armador entrega el texto; la codificación la pone la conexión y se prueba en el paso 0 con «Cabaña» y «Quillón». **05-11:** el manual del XML pide ISO-8859-1 (latin-1); la conexión manda el TXT igual, y lo que no cabe en latin-1 (un emoji, otro alfabeto) se quita con aviso en la vista previa. Se confirma en el paso 0. |
 | L24 | El manual no dice si el código de la línea puede ir vacío. | Sin código va «SERV». Se confirma en el paso 0. |
@@ -960,7 +960,7 @@ que falta. Cada nota con su PDF en Documentos → Facturas y la nota de BelIA
 en la bitácora. El reporte (CSV) sale con BOM y `;`; desde ese día la NC
 resta también en el neto y el IVA, para que las columnas sumen en Excel.
 
-**Lo que queda para el paso 0 (L21 sigue abierta):** que facturacion.cl
+**Lo que queda para el paso 0 (L21 resuelta el 03-12, §9.66):** que facturacion.cl
 acepte por el TXT la nota de débito que anula una nota de crédito (en el
 simulado ya se arma y se emite), la nota de crédito de una boleta (no se
 ofrece todavía) e `IndNoRebaja` (L26, nueva: el manual del TXT no lo
@@ -1119,7 +1119,7 @@ Sol: es así en ese ambiente.
 | La cabaña en la boleta | Iba en «Observación» y facturacion.cl la aceptaba, pero **el PDF de la boleta no la imprime** (el de la factura sí trae el cuadro «Observaciones»). Felipe: *"si ponlo en la descripción"*: ahora va al comienzo de cada línea («Cabaña 4 · Cabaña 4 personas…»), como en «Por boletear» |
 | La forma de pago | El PDF de la factura dice «CREDITO» |
 | El folio 0 en una factura (L2) | No se probó: con el folio de `ConsultarCAF` no hace falta |
-| La NC de una boleta (L21) | No se probó: Eventia todavía no la ofrece |
+| La NC de una boleta (L21) | **03-12: facturacion.cl la acepta.** Boleta N° 9.300.014.175 ($25.000) y su NC N° 9.999.975.055, código 1, con MntBruto (neto $21.008 + IVA $3.992), a nombre de la empresa. Ver §9.66 |
 | `IndNoRebaja` (L26) | No se puede probar todavía: pide una nota más de 6 meses después de su factura |
 
 Lo arreglado en el laboratorio ese día (`pruebas` c22e8097, c4bc8189 y
@@ -4254,3 +4254,45 @@ aparezca solo al superadministrador?"*.
   Catálogo (doc 22 §10.4): una vitrina nueva con un motor viejo no vería el
   permiso en el perfil y escondería el botón también al súper
   administrador.
+
+### 9.66 La nota de crédito de una boleta (03-12, L21 resuelta)
+
+**Lo que manda el SII.** Su guía «Anular una boleta electrónica» dice que
+una boleta no se modifica: si el monto estaba mal, se anula con una nota de
+crédito y se emite otra con el correcto. Por eso de una boleta Eventia
+ofrece solo **«Anular…»** (código 1, la boleta entera); rebajar y corregir
+se rechazan en el motor (`SOLO_SE_ANULA_LA_BOLETA`). En el portal del SII
+esa nota sale a nombre de la propia empresa; el formato de la boleta (v4.2)
+deja el RUT 66.666.666-6 solo para la boleta.
+
+**Cómo se arma** (`notas/nota-de-boleta.ts`):
+- el receptor: el cliente de la boleta si trae un RUT válido distinto de
+  66.666.666-6 y su razón social; si no, la empresa que vende (RUT y nombre
+  de «Mi empresa»). Sin correo, para que no le llegue nada al huésped. Sin
+  el RUT de la empresa, se rechaza con aviso;
+- las líneas van con IVA como en la boleta: `->Totales<-` con `MntBruto` = 1
+  en la décima posición, y el neto y el IVA desglosados del total
+  (`montosBrutos` en `armarFactura`, solo para notas);
+- una sola referencia, tipo 39, con el N° y la fecha de la boleta;
+- la nota sale en el ambiente de la boleta: la de otro ambiente se rechaza.
+
+**La misma cadena que una factura.** La boleta queda tachada «Anulada · Por
+NC N°», deja de sumar en lo facturado del mes, la NC resta y se puede anular
+con una ND. Al quedar emitida la NC se desamarra la boleta de su cobro
+(`desamarrarDeLaBoleta`; si falla, solo se anota). La lista y la cadena
+traen las boletas (`cadenaDeLaEmpresa` con el tipo 39), y la nota dice
+«anula la Boleta N°» con «Boleta» en cliente. El permiso es el de las notas
+(`facturacion_notas`). La vista previa titula «Precio» y «Total» (con IVA),
+no «Precio neto».
+
+**La prueba (03-12, laboratorio, ambiente de prueba de facturacion.cl).**
+Boleta N° 9.300.014.175, $25.000, emitida con su PDF. Su NC N° 9.999.975.055,
+código 1, a nombre de Valle del Sol Quillón SpA (77.701.305-K), neto $21.008
++ IVA $3.992 = $25.000: **aceptada**, con su PDF. En la lista, la boleta
+«Anulada · Por NC 9999975055», el mes en $0 y la NC −$25.000 «Vigente»;
+anularla otra vez o rebajarla responde «ya está anulada».
+
+**Lo que no se probó:** la NC a nombre de un cliente con RUT (el armador lo
+cubre con pruebas) y la de una boleta amarrada a un evento. **Lo que queda
+fuera:** lo boleteado de Aloha (doc 26) sigue contando la boleta anulada,
+así que la reserva no vuelve sola a «Cabañas». Sin migración.
