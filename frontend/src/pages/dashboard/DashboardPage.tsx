@@ -107,6 +107,7 @@ ChartJS.register(
 import { useAuth } from "../../contexts/AuthContext";
 import { getDashboardStats } from "../../services/analytics.service";
 import NewAccount from "./components/NewAccount";
+import EsperandoHoy from "./components/EsperandoHoy";
 import { UserRole } from "../../constants/users";
 import { subMonths, subYears } from "date-fns";
 import { MONTHS } from "../../constants/dates";
@@ -1135,14 +1136,11 @@ export default function DashboardPage() {
     return `${monthName} ${year}`;
   };
 
-  // Helper function to determine if a month is in the future
   // Esqueleto SOLO en la primera visita de la sesión (sin datos aún);
   // después, la pantalla nunca se borra: muestra lo último y refresca.
   if (loading && !dashboardQuery.data) {
     return (
       <div className="space-y-6 animate-pulse">
-        {/* Con la misma cabecera y el mismo bloque «Para actuar hoy» que
-            la página, para que al llegar los datos nada se corra. */}
         <div className="h-[34px]" />
         <EsperandoHoy />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -1164,10 +1162,8 @@ export default function DashboardPage() {
       {/* New Account Setup Component */}
       {userRole === UserRole.ADMINISTRADOR && <NewAccount />}
 
-      <div className="flex items-center justify-between">
-        {/* El título lo pone la pestaña «Dashboard financiero»
-            (DashboardConPestanas, 30-11-2026). */}
-        <span />
+      {/* El título lo pone la pestaña «Dashboard financiero» (30-11-2026). */}
+      <div className="flex items-center justify-end">
         {/* Recarga manual discreta (decisión de Felipe 29-07): el
             Dashboard ya se refresca solo cada 5 min; esto queda para
             el apuro y como reintento si una carga falla. */}
@@ -1186,9 +1182,6 @@ export default function DashboardPage() {
       {/* ================= FILA "HOY" (Fase 5, 23-07) =================
           Dónde actuar al abrir el sistema. Independiente del período;
           cada tarjeta navega a su módulo. */}
-      {/* Mientras carga, el bloque guarda su lugar (03-12-2026, Felipe: «pega
-          unos saltos»): antes aparecía después del resto y empujaba la
-          página 237 px hacia abajo. */}
       {!hoy && hoyQuery.isPending && <EsperandoHoy />}
       {hoy && (
         <div>
@@ -2799,27 +2792,6 @@ export default function DashboardPage() {
             )}
           </div>
         ))}
-    </div>
-  );
-}
-
-/** El lugar del bloque «Para actuar hoy» mientras llegan sus datos: el
- *  mismo título y la misma grilla, con tarjetas grises del alto de las
- *  de verdad. */
-function EsperandoHoy() {
-  return (
-    <div aria-hidden="true">
-      <p className="text-[11px] font-extrabold uppercase tracking-widest text-gray-400 mb-2">
-        Para actuar hoy
-      </p>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="h-[100px] rounded-lg bg-gray-100 animate-pulse"
-          />
-        ))}
-      </div>
     </div>
   );
 }
