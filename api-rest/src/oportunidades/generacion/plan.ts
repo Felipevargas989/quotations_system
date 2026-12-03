@@ -35,6 +35,10 @@ export type Salida = {
   siPasa?: string;
   /** De un PDF, un Word por formulario: `concretarSalidas`. */
   prefijo?: true;
+  /** Decisión 160: el PDF tal cual de un formulario que no tiene dónde
+   *  firmar; cuenta solo si no llegó (o no pasó) `enVezDe`, su firmado. */
+  sinLugarDeFirma?: true;
+  enVezDe?: string;
 };
 
 export type Plan = {
