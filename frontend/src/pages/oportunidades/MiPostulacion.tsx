@@ -197,7 +197,7 @@ export default function MiPostulacion({
             ? "Lo que vas a presentar: los anexos que llena la IA al armar la postulación y lo que subas tú. Lo que falta o hay que revisar de cada uno va en el paso 3."
             : `${
                 sinLugar > 0
-                  ? `${firmados === total ? (total === 1 ? "Listo" : `Los ${total} listos`) : `${firmados} de ${total} listos`}: ${firmados - sinLugar} firmado${firmados - sinLugar === 1 ? "" : "s"} y ${sinLugar} sin firma (el formulario no la pide).`
+                  ? `${firmados === total ? (total === 1 ? "Listo" : `Los ${total} listos`) : `${firmados} de ${total} listos`}: ${firmados > sinLugar ? `${firmados - sinLugar} firmado${firmados - sinLugar === 1 ? "" : "s"} y ` : ""}${sinLugar} sin firma (el formulario no la pide).`
                   : firmados === total
                     ? total === 1
                       ? "Firmado."
