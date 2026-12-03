@@ -185,7 +185,7 @@ export class PostulacionRepository {
     const { data, error } = await this.db
       .from('oportunidad_adjuntos')
       .select(
-        'id, nombre, ruta, bytes, seccion, origen, viene_de, generacion_id, creado_en',
+        'id, nombre, ruta, bytes, seccion, origen, viene_de, generacion_id, creado_en, sin_lugar_de_firma',
       )
       .eq('company_id', companyId)
       .eq('oportunidad_id', oportunidadId)

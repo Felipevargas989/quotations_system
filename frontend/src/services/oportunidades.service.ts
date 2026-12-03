@@ -548,9 +548,8 @@ export const getCompetidor = async (rut: string) =>
     "GET",
   )) as FichaDeCompetidor;
 
-/** Una base o anexo que subió la empresa (migración 124). `ruta` vive en
- *  el balde privado: se ve con el visor de la casa (FileViewLink), que
- *  pide un enlace firmado de pocos minutos. */
+/** Una base o anexo que subió la empresa (migración 124). `ruta` vive en el
+ *  balde privado: se ve con el visor de la casa (FileViewLink). */
 export interface AdjuntoDeOportunidad {
   id: number;
   nombre: string;
@@ -568,6 +567,7 @@ export interface AdjuntoDeOportunidad {
   subido_por: string | null;
   quien: { full_name: string | null } | null;
   editado_en?: string | null; // se editó en Eventia (decisión 78)
+  sin_lugar_de_firma?: boolean; // va sin firma: el formulario no la pide (decisión 160)
 }
 
 export type OrigenDeArchivo = "subido" | "generado" | "firmado";

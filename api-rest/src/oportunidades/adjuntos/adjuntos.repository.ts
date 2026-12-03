@@ -37,6 +37,9 @@ export type Adjunto = {
   quien: { full_name: string | null } | null;
   /** Cuándo se editó en Eventia (decisión 78, migración 165); null = nunca. */
   editado_en?: string | null;
+  /** Decisión 160 (migración 230): un 'firmado' que va SIN firma porque el
+   *  formulario no tiene dónde firmar; es su PDF tal cual. */
+  sin_lugar_de_firma?: boolean;
 };
 
 export type AdjuntoNuevo = {
@@ -56,10 +59,12 @@ export type AdjuntoNuevo = {
   generacion_id?: number | null;
   /** Solo en 'competencia' (migración 153). */
   competidor?: string | null;
+  /** Decisión 160 (migración 230). */
+  sin_lugar_de_firma?: boolean;
 };
 
 const COLUMNAS =
-  'id, nombre, ruta, tipo, bytes, seccion, origen, viene_de, competidor, creado_en, subido_por, quien:user_profiles(full_name), editado_en';
+  'id, nombre, ruta, tipo, bytes, seccion, origen, viene_de, competidor, creado_en, subido_por, quien:user_profiles(full_name), editado_en, sin_lugar_de_firma';
 
 /** Un firmado y el Word del que salió (decisión 58). */
 export type ParDeFirmado = {

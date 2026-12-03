@@ -75,6 +75,8 @@ export type ArchivoDelSet = {
   /** El trabajo de la IA que lo hizo (migración 129). */
   generacion_id: number | null;
   creado_en: string;
+  /** Decisión 160: el PDF sin firma de un formulario que no la pide. */
+  sin_lugar_de_firma?: boolean;
 };
 
 export type FormularioDeLasBases = {
@@ -423,6 +425,12 @@ export function armarElSet(d: DatosDelSet): ElSet {
           : Boolean(inicio && d.ofertaLista && inicio < d.ofertaLista));
       const hechos: HechoDelArmado[] = [];
       if (!firmado) hechos.push({ tipo: 'sin_firma', texto: 'sin firma' });
+      if (firmado?.sin_lugar_de_firma) {
+        hechos.push({
+          tipo: 'no_la_pide',
+          texto: 'sin firma: el formulario no la pide',
+        });
+      }
       if (viejo) {
         hechos.push({
           tipo: 'antes_de_la_oferta',

@@ -15,7 +15,7 @@ import { getOfertaDeLaPostulacion } from "../../services/postulacion.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
 import AdjuntosDeLaOportunidad from "./AdjuntosDeLaOportunidad";
-import { sinFirmarDeLaUltimaVuelta, sinLosWordYaFirmados } from "./firmarTodos";
+import { losPorFirmar, sinLosWordYaFirmados } from "./firmarTodos";
 import {
   cuantosFirmados,
   enOrden,
@@ -63,6 +63,8 @@ const ESTADOS: Record<
   { readonly label: string; readonly clases: string }
 > = {
   firmado: { label: "firmado", clases: "bg-green-100 text-green-800" },
+  // Decisión 160: listo para subir, en PDF tal cual.
+  sin_firma: { label: "sin firma", clases: "bg-green-50 text-green-700" },
   por_completar: {
     label: "por completar",
     clases: "bg-amber-100 text-amber-800",
@@ -139,14 +141,14 @@ export default function MiPostulacion({
     queryKey: claveDeLaOferta(oportunidadId),
     queryFn: () => getOfertaDeLaPostulacion(oportunidadId),
   });
-  const sinFirma = sinFirmarDeLaUltimaVuelta(generaciones, postulacion);
+  const sinFirma = losPorFirmar(postulacion);
   const aLaVista = enOrden(sinLosWordYaFirmados(postulacion));
   const { porDocumento } = notasDeLaPostulacion(
     aLaVista,
     generaciones,
     validacion,
   );
-  const { firmados, total } = cuantosFirmados(aLaVista);
+  const { firmados, total, sinLugar } = cuantosFirmados(aLaVista);
   const hayPendientes =
     pendientesPorDocumento(aLaVista, porDocumento).length > 0;
   const sinPropuesta =
@@ -194,11 +196,13 @@ export default function MiPostulacion({
           total === 0
             ? "Lo que vas a presentar: los anexos que llena la IA al armar la postulación y lo que subas tú. Lo que falta o hay que revisar de cada uno va en el paso 3."
             : `${
-                firmados === total
-                  ? total === 1
-                    ? "Firmado."
-                    : `Los ${total} firmados.`
-                  : `${firmados} de ${total} firmados.`
+                sinLugar > 0
+                  ? `${firmados === total ? (total === 1 ? "Listo" : `Los ${total} listos`) : `${firmados} de ${total} listos`}: ${firmados - sinLugar} firmado${firmados - sinLugar === 1 ? "" : "s"} y ${sinLugar} sin firma (el formulario no la pide).`
+                  : firmados === total
+                    ? total === 1
+                      ? "Firmado."
+                      : `Los ${total} firmados.`
+                    : `${firmados} de ${total} firmados.`
               }${hayPendientes ? " Lo que falta o hay que revisar de cada uno está en el paso 3, «Validar todo»." : ""}${sinPropuesta ? " La propuesta técnica no va aparte: el detalle va en el anexo de calidad de la oferta." : ""}`
         }
         filtrar={(todosLosArchivos) =>
@@ -207,13 +211,20 @@ export default function MiPostulacion({
         estadoDeFila={(a) =>
           ESTADOS[porDocumento.get(a.id)?.estado ?? "subido"]
         }
+        detalleDeFila={(a) =>
+          a.origen === "firmado" && a.sin_lugar_de_firma ? (
+            <p className="text-xs text-gray-500">
+              El formulario no tiene dónde firmar: va en PDF tal cual.
+            </p>
+          ) : null
+        }
         abrirAqui={(a) =>
           !congelada && sePuedeFirmar(a) ? () => setEditando(a) : undefined
         }
         accionesDeFila={(a) =>
           !sePuedeFirmar(a) ? null : porFirmar === a.id ? (
             <ConfirmInline
-              question="¿Ya lo revisaste? Se le pone la foto de la firma, queda en PDF y el Word se borra."
+              question="¿Ya lo revisaste? Se le pone la foto de la firma (si no tiene dónde, va sin firma), queda en PDF y el Word se borra."
               yesLabel="Sí, firmar"
               onYes={() => firmar.mutate([a.id])}
               onNo={() => setPorFirmar(null)}

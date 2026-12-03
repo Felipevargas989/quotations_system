@@ -65,7 +65,9 @@ export const loQueVaEnElZip = (piezas: PiezaDelSet[]): ArchivoParaValidar[] => {
         bytes: p.bytes,
         donde,
         que_es: p.que_es,
-        titulo: `${donde} / ${p.nombre}`,
+        // Decisión 160: que la IA sepa que va sin firma a propósito (si las
+        // bases piden firmarlo todo, igual lo dice).
+        titulo: `${donde} / ${p.nombre}${p.hechos?.some((h) => h.tipo === 'no_la_pide') ? ' (el formulario no tiene dónde firmar: va sin firma)' : ''}`,
       });
     for (const a of p.adjuntos ?? []) {
       sumar({
