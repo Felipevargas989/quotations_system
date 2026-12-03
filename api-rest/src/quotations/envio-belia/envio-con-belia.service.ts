@@ -48,7 +48,7 @@ import {
   buzonesDelEntorno,
   SeguimientoConIAService,
 } from '../seguimiento/seguimiento.service';
-import { FIRMA_DE_CONTACTO } from './firma-de-contacto';
+import { FIRMA_DEL_COMPLEJO } from './firma-del-complejo';
 import {
   ESQUEMA_DEL_ENVIO,
   instruccionesDelEnvio,
@@ -317,7 +317,7 @@ export class EnvioConBeliaService {
         para,
         cc: ensayo ? [] : cc,
         asunto,
-        firma: FIRMA_DE_CONTACTO,
+        firma: FIRMA_DEL_COMPLEJO,
         ensayo,
       });
       const inmutable = await outlook.idInmutable(buzon, creado.id);

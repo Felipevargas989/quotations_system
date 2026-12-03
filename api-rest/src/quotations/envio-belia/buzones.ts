@@ -1,9 +1,7 @@
 import type { AdjuntoDeOutlook } from '../seguimiento/outlook';
 import { FIRMA_DE_CAMILA } from './firma-de-camila';
-import { FIRMA_DE_CONTACTO } from './firma-de-contacto';
 import { FIRMA_DE_FELIPE } from './firma-de-felipe';
-import { FIRMA_DE_RECEPCION } from './firma-de-recepcion';
-import { FIRMA_DE_RESERVAS } from './firma-de-reservas';
+import { FIRMA_DEL_COMPLEJO } from './firma-del-complejo';
 
 // DE QUÉ BUZÓN SALE UN CORREO DE BELIA (doc 20 §23; Felipe, 01-12-2026:
 // «que salga del buzón donde está el hilo» y, por los buzones personales:
@@ -28,10 +26,12 @@ export const BUZON_DE_CONTACTO = 'contacto@valledelsolquillon.cl';
 
 type Firma = { html: string; imagenes: AdjuntoDeOutlook[] };
 
+// Los tres compartidos llevan la misma firma del complejo (§25, 02-12-2026),
+// de un solo archivo.
 const FIRMAS: Record<string, Firma> = {
-  [BUZON_DE_CONTACTO]: FIRMA_DE_CONTACTO,
-  'reservas@valledelsolquillon.cl': FIRMA_DE_RESERVAS,
-  'recepcion@valledelsolquillon.cl': FIRMA_DE_RECEPCION,
+  [BUZON_DE_CONTACTO]: FIRMA_DEL_COMPLEJO,
+  'reservas@valledelsolquillon.cl': FIRMA_DEL_COMPLEJO,
+  'recepcion@valledelsolquillon.cl': FIRMA_DEL_COMPLEJO,
 };
 
 /** Las firmas de los buzones personales (§24). */
@@ -60,12 +60,12 @@ export const puedeEnviarDesde = (
   (Boolean(correoDeQuienAprueba) &&
     limpio(correoDeQuienAprueba ?? '') === limpio(buzon));
 
-/** La firma del buzón (compartido o personal); la de contacto@ si no tiene
+/** La firma del buzón (compartido o personal); la del complejo si no tiene
  *  una guardada. */
 export const firmaDe = (buzon: string): Firma =>
   FIRMAS[limpio(buzon)] ??
   FIRMAS_PERSONALES[limpio(buzon)] ??
-  FIRMA_DE_CONTACTO;
+  FIRMA_DEL_COMPLEJO;
 
 /** «felipe@». */
 export const buzonCorto = (buzon: string): string => `${buzon.split('@')[0]}@`;
