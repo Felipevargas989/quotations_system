@@ -36,6 +36,7 @@ const SELLO: Record<EstadoDeLaFila, { label: string; clases: string }> = {
   vencido: { label: "Vencido", clases: "bg-red-50 text-red-700" },
   firmar: { label: "Firmar", clases: "bg-red-50 text-red-700" },
   corregir: { label: "Corregir", clases: "bg-red-50 text-red-700" },
+  sin_leer: { label: "Sin leer", clases: "bg-orange-100 text-orange-800" },
   revisar: { label: "Revisar", clases: "bg-amber-100 text-amber-800" },
   listo: { label: "Listo", clases: "bg-green-50 text-green-700" },
   pendiente: { label: "Pendiente", clases: "bg-gray-100 text-gray-600" },
@@ -51,6 +52,10 @@ const CARTEL: Record<
   no: {
     titulo: "Todavía no: falta algo obligatorio",
     clases: "bg-red-50 border-red-200 text-red-800",
+  },
+  sin_leer: {
+    titulo: "Todavía no: la IA no pudo leer todo el ZIP",
+    clases: "bg-orange-50 border-orange-200 text-orange-800",
   },
   vieja: {
     titulo: "Cambió algo desde la última validación: vuelve a validar",
@@ -139,7 +144,7 @@ export default function ValidacionDeDocumentos({
             : procesando
               ? "Revisando todo contra las bases… suele tardar entre 1 y 3 minutos."
               : val?.estado === "listo"
-                ? `Última: ${formatMomento(val.terminado_en ?? val.creado_en, "diaHora")} · ${cumplen} de ${deLaIA.length} requisitos cumplen${val.archivos_leidos > 0 ? ` · leyó ${val.archivos_leidos} archivos` : ""}${val.costo_usd != null ? ` · costó ${textoDeCosto(val.costo_usd)}` : ""}`
+                ? `Última: ${formatMomento(val.terminado_en ?? val.creado_en, "diaHora")} · ${cumplen} de ${deLaIA.length} requisitos cumplen${v?.lectura ? ` · leyó ${v.lectura.leidos} de ${v.lectura.de} ${v.lectura.de === 1 ? "documento" : "documentos"} del ZIP` : ""}${val.costo_usd != null ? ` · costó ${textoDeCosto(val.costo_usd)}` : ""}`
                 : val?.estado === "error"
                   ? `Intentado el ${formatMomento(val.terminado_en ?? val.creado_en, "diaHora")}`
                   : hayAnalisis
@@ -180,11 +185,17 @@ export default function ValidacionDeDocumentos({
           )}
         </div>
       )}
-      {!procesando && val && val.no_leidos.length > 0 && (
-        <p className="text-xs text-amber-700">
-          No leyó: {val.no_leidos.map((n) => n.nombre).join(", ")}
-        </p>
-      )}
+      {/* Decisión 159.2: lo leído tiene que calzar con lo que va en el ZIP;
+          si no, se ve. Lo que no abrió sale en su fila como «Sin leer». */}
+      {!procesando &&
+        v?.lectura &&
+        val?.estado === "listo" &&
+        v.lectura.leidos < v.lectura.de && (
+          <p className="text-xs font-semibold text-orange-700">
+            La IA leyó {v.lectura.leidos} de {v.lectura.de} documentos del ZIP:
+            lo que no pudo abrir sale como «Sin leer».
+          </p>
+        )}
     </div>
   );
 }

@@ -84,6 +84,26 @@ const LEIBLES = new Set(['pdf', 'docx', 'xlsx', 'txt', 'csv']);
 export const esLeible = (nombre: string): boolean =>
   LEIBLES.has(extensionDe(nombre));
 
+/** Las fotos que la IA mira (decisión 159.2, 02-12): solo las lee quien las
+ *  pide («Validar todo», que lee todo el ZIP). Felipe: "el validador tiene
+ *  que validar el ZIP, por lo que yo voy a subir"; en la 3904-1133-COT26
+ *  juzgaba las fotos del recinto por sus nombres. HEIC no lo abre la IA. */
+export const TIPO_DE_IMAGEN: Readonly<Record<string, string>> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
+export const esImagen = (nombre: string): boolean =>
+  extensionDe(nombre) in TIPO_DE_IMAGEN;
+
+/** El tope de Anthropic por imagen. Una foto de la carpeta pesa 0,1 a
+ *  0,8 MB; la IA cobra a lo más ~1.600 tokens por foto (la achica a 1.568
+ *  px por lado). */
+export const MAX_BYTES_DE_IMAGEN = 5 * 1024 * 1024;
+
 /** Cuándo encendió este motor: un trabajo "procesando" de antes murió con
  *  el proceso anterior (un despliegue a la mitad). */
 export const ENCENDIDO = new Date().toISOString();
@@ -355,6 +375,44 @@ export const armarContenido = async (
       title: a.titulo ?? a.nombre,
       source: { type: 'text', media_type: 'text/plain', data: texto },
     });
+  }
+  return { bloques, sinAbrir };
+};
+
+/** Las fotos como las mira Claude (decisión 159.2, solo «Validar todo»):
+ *  cada una con su título delante, para que la IA sepa de qué archivo del
+ *  ZIP habla. La que pasa de 5 MB queda en `sinAbrir`. */
+export const armarFotos = async (
+  fotos: ReadonlyArray<{ nombre: string; ruta: string; titulo?: string }>,
+  descargar: (ruta: string) => Promise<Buffer>,
+) => {
+  const bloques: Array<Anthropic.TextBlockParam | Anthropic.ImageBlockParam> =
+    [];
+  const sinAbrir: NoLeido[] = [];
+  for (const f of fotos) {
+    const datos = await descargar(f.ruta);
+    if (datos.length > MAX_BYTES_DE_IMAGEN) {
+      sinAbrir.push({
+        nombre: f.nombre,
+        motivo: 'la foto pesa más de 5 MB: súbela más liviana',
+      });
+      continue;
+    }
+    bloques.push(
+      { type: 'text', text: `Foto: ${f.titulo ?? f.nombre}` },
+      {
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: TIPO_DE_IMAGEN[extensionDe(f.nombre)] as
+            | 'image/jpeg'
+            | 'image/png'
+            | 'image/webp'
+            | 'image/gif',
+          data: datos.toString('base64'),
+        },
+      },
+    );
   }
   return { bloques, sinAbrir };
 };

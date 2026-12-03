@@ -16,6 +16,7 @@ import {
   OferenteRepository,
 } from '../oferente/oferente.repository';
 import { OportunidadesRepository } from '../oportunidades.repository';
+import type { PiezaDelSet } from '../postulacion/el-set';
 import { ElSetService } from '../postulacion/el-set.service';
 import {
   type Aclaracion,
@@ -30,9 +31,11 @@ import {
 } from './analisis.repository';
 import {
   armarContenido,
+  armarFotos,
   costoEnDolares,
   ENCENDIDO,
   errorDeIA,
+  esImagen,
   hoyEnChile,
   loQueSabeLaCasa,
   MODELO_OPUS,
@@ -210,7 +213,7 @@ export const instruccionesDeValidacion = (c: ContextoDeValidacion): string => {
     ...((c.zip ?? []).length > 0
       ? (c.zip ?? []).map(
           (a) =>
-            `- ${a.donde}: ${a.nombre}${a.leido ? '' : ' (no se pudo leer: revísalo solo por su nombre)'}`,
+            `- ${a.donde}: ${a.nombre}${a.leido ? '' : ' (NO SE PUDO LEER: no opines de su contenido)'}`,
         )
       : ['(todavía nada)']),
     '',
@@ -359,15 +362,32 @@ const delAnalisis = (
   };
 };
 
-/** Lo que va en el ZIP y la IA no pudo abrir (fotos, un archivo muy
- *  pesado): cuenta como presente (01-12, 3904-1131-COT26: «Fotografías del
- *  local» salió grave, «no está», y la foto de la piscina estaba subida). */
+/** Lo que va en el ZIP y la IA no pudo abrir (una foto HEIC, un archivo
+ *  muy pesado). Hasta el 02-12 se le pedía revisarlo por su nombre, y en la
+ *  3904-1133-COT26 dio por buenas las fotos de montajes por cómo se
+ *  llamaban los archivos. Desde la decisión 159.2: no opina de lo que no
+ *  abrió; el motor lo marca «Sin leer» en la fila. */
 export const loQueNoLeiste = (noLeidos: NoLeido[]): string =>
   [
-    'TAMBIÉN VAN EN EL ZIP, AUNQUE NO LOS PUDISTE ABRIR (cuentan como presentes: nunca digas que faltan):',
+    'VAN EN EL ZIP, PERO NO LOS PUDISTE ABRIR:',
     ...noLeidos.map((n) => `- ${n.nombre}${n.motivo ? ` (${n.motivo})` : ''}`),
-    'Si uno de ellos es lo que piden las bases (por ejemplo, una foto cuando piden fotografías del local), ese requisito está presentado: márcalo "revisar" como "menor", diciendo que no lo pudiste abrir y que la empresa lo revise.',
+    'No digas que faltan, y no opines de su contenido: ni por su nombre ni suponiendo qué traen. Si un requisito depende de uno de ellos, ponlo en "donde", marca el requisito "revisar" como "menor" y en "observacion" escribe solo «No se pudo leer».',
   ].join('\n');
+
+/** Lo que la validación no pudo abrir y hoy sí se lee (decisión 159.2):
+ *  las fotos de las validaciones de antes del 02-12. */
+export const ahoraSeLeen = (
+  validacion: Pick<FilaDeAnalisis, 'no_leidos'>,
+  piezas: PiezaDelSet[],
+): string[] => {
+  const siguenSinLeer = new Set(
+    loQueCabe(loQueVaEnElZip(piezas)).noLeidos.map((n) => n.nombre),
+  );
+  const enElZip = new Set(loQueVaEnElZip(piezas).map((a) => a.nombre));
+  return (validacion.no_leidos ?? [])
+    .map((n) => n.nombre)
+    .filter((n) => enElZip.has(n) && !siguenSinLeer.has(n));
+};
 
 /** Lo de la última validación que se muestra junto al veredicto. */
 export type FilaDeValidacionLiviana = {
@@ -454,7 +474,11 @@ export class ValidacionService {
     await this.repo.abandonarAntesDe(companyId, oportunidadId, ENCENDIDO);
     const ultima = await this.repo.ultimo(companyId, oportunidadId);
     if (ultima?.estado === 'procesando') return ultima;
-    if (ultima?.estado === 'listo' && ultima.huella === huella) {
+    if (
+      ultima?.estado === 'listo' &&
+      ultima.huella === huella &&
+      ahoraSeLeen(ultima, piezas).length === 0
+    ) {
       this.logger.info(
         `validación de la oportunidad ${oportunidadId}: nada cambió desde la ${ultima.id}, no se vuelve a pedir`,
       );
@@ -592,8 +616,12 @@ export class ValidacionService {
     // Las validaciones de antes de la 159 no tienen huella: están al día si
     // cada archivo que leyó sigue en el ZIP y nada de «Mi postulación» se
     // subió ni se editó después de que empezó a leer.
+    // Decisión 159.2: si algo que la última no pudo abrir ahora sí se lee
+    // (las fotos, desde el 02-12), está vieja aunque nada haya cambiado.
+    const ahora = listo ? ahoraSeLeen(listo, hoy.piezas) : [];
     let vigente = false;
-    if (listo?.huella) vigente = listo.huella === hoy.huella;
+    if (ahora.length > 0) vigente = false;
+    else if (listo?.huella) vigente = listo.huella === hoy.huella;
     else if (listo) {
       const nombres = new Set(enElZip.map((a) => a.nombre));
       const subidos = await this.adjuntos.listar(
@@ -611,10 +639,17 @@ export class ValidacionService {
       resultado: (listo?.resultado as unknown as ResultadoDeLaIA) ?? null,
       vigente,
       cambios:
-        cambios.length > 0
-          ? cambios
-          : ['Cambiaron las bases, la carpeta o los datos de la empresa.'],
+        ahora.length > 0
+          ? [
+              `La última validación no pudo abrir ${ahora.length === 1 ? `«${ahora[0]}»` : `${ahora.length} archivos (${ahora.slice(0, 3).join(', ')}${ahora.length > 3 ? '…' : ''})`}; ahora sí se leen.`,
+              ...cambios,
+            ]
+          : cambios.length > 0
+            ? cambios
+            : ['Cambiaron las bases, la carpeta o los datos de la empresa.'],
       piezas: hoy.piezas,
+      leidos: (listo?.archivos ?? []).map((a) => a.nombre),
+      noLeidos: listo?.no_leidos ?? [],
     });
     return {
       ...v,
@@ -646,9 +681,19 @@ export class ValidacionService {
     contexto: ContextoDeValidacion,
   ): Promise<void> {
     try {
-      const { bloques, sinAbrir } = await armarContenido(leibles, (ruta) =>
-        this.repo.descargar(ruta),
+      // Las fotos se miran como imágenes (decisión 159.2); lo demás, como
+      // siempre.
+      const descargar = (ruta: string) => this.repo.descargar(ruta);
+      const documentos = await armarContenido(
+        leibles.filter((a) => !esImagen(a.nombre)),
+        descargar,
       );
+      const fotos = await armarFotos(
+        leibles.filter((a) => esImagen(a.nombre)),
+        descargar,
+      );
+      const bloques = [...documentos.bloques, ...fotos.bloques];
+      const sinAbrir = [...documentos.sinAbrir, ...fotos.sinAbrir];
       const noLeidosFinal = [...noLeidos, ...sinAbrir];
       const respuesta = await this.cliente().messages.parse({
         model: MODELO_OPUS,

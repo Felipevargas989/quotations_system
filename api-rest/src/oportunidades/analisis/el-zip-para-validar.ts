@@ -1,6 +1,12 @@
 import { extensionDe } from '../adjuntos/adjuntos.service';
 import { CARPETAS, type PiezaDelSet } from '../postulacion/el-set';
-import { esLeible, MAX_BYTES_DE_PDF, type NoLeido } from './comun';
+import {
+  esImagen,
+  esLeible,
+  MAX_BYTES_DE_IMAGEN,
+  MAX_BYTES_DE_PDF,
+  type NoLeido,
+} from './comun';
 
 // LO QUE LEE «VALIDAR TODO» (decisión 83 del doc 17, 26-10). Felipe:
 // "validar todo debe validar todo lo que está en el ZIP contra las bases, o
@@ -86,18 +92,29 @@ export const loQueCabe = (
     (a, b) => PRIORIDAD[a.que_es] - PRIORIDAD[b.que_es],
   );
   for (const a of porPrioridad) {
-    if (!esLeible(a.nombre)) {
+    // Las fotos se miran (decisión 159.2): las del recinto que van en un
+    // PDF al bajar el ZIP y las subidas sueltas.
+    const foto = esImagen(a.nombre);
+    if (!foto && !esLeible(a.nombre)) {
       fuera.set(
         a,
-        /\.(jpe?g|png|webp|heic|gif)$/i.test(a.nombre)
-          ? 'es una imagen: va en el ZIP, pero la IA no la abre (en PDF sí la revisa)'
-          : 'la IA lee PDF, Word y Excel: súbelo en PDF para que lo revise',
+        /\.(heic|heif)$/i.test(a.nombre)
+          ? 'es una foto HEIC: la IA no la abre; súbela en JPG'
+          : 'la IA lee PDF, Word, Excel y fotos: súbelo en PDF para que lo revise',
       );
       continue;
     }
-    if (extensionDe(a.nombre) !== 'pdf') continue;
+    if (foto && a.bytes > MAX_BYTES_DE_IMAGEN) {
+      fuera.set(a, 'la foto pesa más de 5 MB: súbela más liviana');
+      continue;
+    }
+    if (!foto && extensionDe(a.nombre) !== 'pdf') continue;
+    // Los PDF y las fotos van dentro del pedido: comparten el tope.
     if (peso + a.bytes > MAX_BYTES_DE_PDF) {
-      fuera.set(a, 'no cupo: los PDF del ZIP pasan de 22 MB juntos');
+      fuera.set(
+        a,
+        'no cupo: los PDF y las fotos del ZIP pasan de 22 MB juntos',
+      );
       continue;
     }
     peso += a.bytes;
