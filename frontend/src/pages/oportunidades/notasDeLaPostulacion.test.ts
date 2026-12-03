@@ -195,7 +195,11 @@ describe("el N° de un formulario", () => {
     );
     const lista = enOrden([N5, subido, N3, N1]);
     expect(lista.map((a) => a.id)).toEqual([192, 201, 217, 300]);
-    expect(cuantosFirmados(lista)).toEqual({ firmados: 2, total: 3 });
+    expect(cuantosFirmados(lista)).toEqual({
+      firmados: 2,
+      total: 3,
+      sinLugar: 0,
+    });
   });
 });
 

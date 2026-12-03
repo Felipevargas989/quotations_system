@@ -28,7 +28,7 @@ describe('lo que entrega la IA', () => {
         wordCon(['Firma: ________', 'Felipe Vargas'], 1),
         ANTES,
       ),
-    ).toBe('no trae la firma');
+    ).toBe('la IA no le puso la imagen de la firma: vuelve a firmarlo');
     expect(
       problemaDelDocumento(
         wordCon(['Firma: ________', 'Felipe Vargas P.'], 2),

@@ -267,6 +267,16 @@ describe('Firmar', () => {
           viene_de: 12,
           siPasa: 'firmado_12.docx',
         },
+        // Decisión 160: si no tiene dónde firmar, su PDF tal cual.
+        {
+          enElTaller: 'sinfirma_12.pdf',
+          nombre: 'Formularios_Anexos - sin firma.pdf',
+          origen: 'firmado',
+          viene_de: 12,
+          comparaCon: 'documento_12.docx',
+          sinLugarDeFirma: true,
+          enVezDe: 'firmado_12.docx',
+        },
       ]);
       expect(plan.sistema).toContain('Firma: Felipe Vargas (Gerente)');
       expect(plan.sistema).toContain('NO cambies nada más');
@@ -650,12 +660,13 @@ describe('Por detrás: el taller y «Mi postulación»', () => {
       9,
       expect.objectContaining({
         estado: 'error',
-        error: expect.stringContaining('no pasó la revisión') as unknown,
+        error:
+          '«Formularios_Anexos»: la IA cambió el texto además de firmar: se descartó.',
         resultado: expect.objectContaining({
           resumen: 'Firmé.',
           descartados: [
             {
-              nombre: 'Formularios_Anexos - firmado.docx',
+              nombre: 'Formularios_Anexos',
               motivo: expect.stringContaining('cambió el texto') as unknown,
             },
           ],
@@ -729,13 +740,10 @@ describe('Por detrás: el taller y «Mi postulación»', () => {
         estado: 'listo',
         resultado: expect.objectContaining({
           descartados: [
+            // El PDF de un Word que no pasó no se anota aparte.
             {
-              nombre: 'Formulario N°2 - firmado.docx',
+              nombre: 'Formulario N°2',
               motivo: expect.stringContaining('cambió el texto') as unknown,
-            },
-            {
-              nombre: 'Formulario N°2 - firmado.pdf',
-              motivo: 'su Word firmado no pasó la revisión: se descartó',
             },
           ],
         }) as unknown,

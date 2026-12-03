@@ -145,6 +145,7 @@ export const LO_QUE_DICE_EL_HECHO: Readonly<
     hacer: 'Se hizo antes de la última oferta: vuelve a generarlo.',
   },
   respaldos_adentro: null,
+  no_la_pide: null,
 };
 
 /** El nombre con que la IA lo puede nombrar: el archivo, o el Word del que

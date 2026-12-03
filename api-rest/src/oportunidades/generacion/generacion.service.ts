@@ -84,7 +84,7 @@ import { recortarPdf } from './recortar-pdf';
 import {
   esPdf,
   porQueNoEntrego,
-  problemaDeLaSalida,
+  revisarLasSalidas,
   salidasDeLaFirma,
 } from './revision';
 import { limpiarDespues, textosDeLoFirmado } from './solo-el-pdf';
@@ -572,26 +572,13 @@ export class GeneracionService {
         que_se_hizo: string;
         pendientes: string[];
       }> = [];
-      const descartados: Array<{ nombre: string; motivo: string }> = [];
-      const noEntregados: string[] = [];
-      const pasaron = new Set<string>();
-      for (const s of salidas) {
-        const hecho = taller.archivos.find((a) => a.nombre === s.enElTaller);
-        if (!hecho) {
-          noEntregados.push(s.nombre);
-          continue;
-        }
-        const problema = problemaDeLaSalida(
-          s,
-          hecho.datos,
-          s.comparaCon ? bajados.get(s.comparaCon) : undefined,
-          pasaron,
-        );
-        if (problema) {
-          descartados.push({ nombre: s.nombre, motivo: problema });
-          continue;
-        }
-        pasaron.add(s.enElTaller);
+      // Decisión 160: la revisión de cada salida, aparte (revision.ts).
+      const { pasan, descartados, noEntregados } = revisarLasSalidas(
+        salidas,
+        taller.archivos,
+        bajados,
+      );
+      for (const { salida: s, datos } of pasan) {
         if (s.soloRevisar) continue;
         try {
           const adjunto = await this.guardarEnLaPostulacion(
@@ -599,7 +586,7 @@ export class GeneracionService {
             generacionId,
             plan,
             s,
-            hecho.datos,
+            datos,
           );
           const nota = informe?.documentos.find(
             (d) => d.archivo === s.enElTaller,
@@ -638,7 +625,7 @@ export class GeneracionService {
           estado: 'error',
           resultado,
           ...tokens,
-          error: porQueNoEntrego(taller.motivo, descartados.length),
+          error: porQueNoEntrego(taller.motivo, descartados, noEntregados),
         });
         return;
       }
@@ -790,6 +777,7 @@ export class GeneracionService {
         origen: salida.origen,
         viene_de: salida.viene_de,
         generacion_id: generacionId,
+        ...(salida.sinLugarDeFirma ? { sin_lugar_de_firma: true } : {}),
       });
     } catch (error) {
       // Sin su fila nadie lo vería: que no quede un archivo huérfano.

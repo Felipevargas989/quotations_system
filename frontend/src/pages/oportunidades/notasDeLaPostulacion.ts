@@ -47,6 +47,9 @@ export const esGrave = (
 
 export type EstadoDelDocumento =
   | "firmado"
+  /** Decisión 160: listo en PDF tal cual; el formulario no tiene dónde
+   *  firmar. */
+  | "sin_firma"
   | "por_completar"
   | "por_revisar"
   | "por_firmar"
@@ -100,9 +103,13 @@ export const cuantosFirmados = (documentos: AdjuntoDeOportunidad[]) => {
   const seFirman = documentos.filter(
     (a) => a.origen === "firmado" || sePuedeFirmar(a),
   );
+  const listos = seFirman.filter((a) => a.origen === "firmado");
   return {
-    firmados: seFirman.filter((a) => a.origen === "firmado").length,
+    firmados: listos.length,
     total: seFirman.length,
+    /** Decisión 160: de los listos, los que van sin firma porque el
+     *  formulario no la pide. */
+    sinLugar: listos.filter((a) => a.sin_lugar_de_firma).length,
   };
 };
 
@@ -275,7 +282,9 @@ export function notasDeLaPostulacion(
     const lista = (notas.get(a.id) ?? []).sort((x, y) => rango(x) - rango(y));
     const estado: EstadoDelDocumento =
       a.origen === "firmado"
-        ? "firmado"
+        ? a.sin_lugar_de_firma
+          ? "sin_firma"
+          : "firmado"
         : !sePuedeFirmar(a)
           ? "subido"
           : lista.some((n) => n.tono === "completar")

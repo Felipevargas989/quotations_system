@@ -15,7 +15,11 @@ export type HechoDelArmado = {
     | 'otro_precio'
     | 'antes_de_la_oferta'
     /** Información, no un problema: nunca cambia el veredicto. */
-    | 'respaldos_adentro';
+    | 'respaldos_adentro'
+    /** Decisión 160: va sin firma porque el formulario no tiene dónde
+     *  firmar. Información: si las bases piden firmarlo todo, lo dice la
+     *  IA al leerlo, no este hecho. */
+    | 'no_la_pide';
   texto: string;
 };
 
