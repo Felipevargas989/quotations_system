@@ -68,6 +68,9 @@ export const TIPOS_DE_DOCUMENTO = [
   // El contrato de arriendo o comodato de una patente de otro, y lo que lo
   // valida: va siempre en el set detrás de la patente (decisión 61).
   'respaldo_patente',
+  // Las fotos del recinto (decisión 143): van al ZIP cuando las bases
+  // piden fotos.
+  'fotos_recinto',
   'otro',
 ] as const;
 
@@ -124,6 +127,15 @@ const CAMPOS: ReadonlyArray<keyof Oferente> = [
   'coordinador_correo',
   'coordinador_telefono',
   'sitio_web',
+  'nombre_fantasia',
+  'coordinador_rut',
+  'facturacion_nombre',
+  'facturacion_cargo',
+  'facturacion_correo',
+  'facturacion_telefono',
+  'pagos_celular',
+  'vigencia_oferta',
+  'plazo_entrega',
   'experiencia',
   'instalaciones',
 ];
@@ -150,6 +162,15 @@ export const OFERENTE_VACIO: Oferente = {
   coordinador_correo: null,
   coordinador_telefono: null,
   sitio_web: null,
+  nombre_fantasia: null,
+  coordinador_rut: null,
+  facturacion_nombre: null,
+  facturacion_cargo: null,
+  facturacion_correo: null,
+  facturacion_telefono: null,
+  pagos_celular: null,
+  vigencia_oferta: null,
+  plazo_entrega: null,
   experiencia: null,
   instalaciones: null,
   firma_ruta: null,

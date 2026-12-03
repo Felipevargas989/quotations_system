@@ -10,7 +10,8 @@ import {
   type PedidoDeLaCarpeta,
   pedidosDeLaSeccion4,
 } from './la-seccion-4';
-import { papelesSinFormato } from './los-papeles';
+import { lasFotosDelRecinto } from './las-fotos';
+import { papelesSinFormato, sonFotos } from './los-papeles';
 import {
   carpetaDeLaDeclaracion,
   cubierto,
@@ -148,6 +149,9 @@ export type PiezaDelSet = {
   /** Los respaldos que van DENTRO de este PDF, detrás del anexo (19-10;
    *  Felipe: "un solo PDF, un solo documento con los respaldos"). */
   adjuntos?: Array<{ nombre: string; ruta: string; bytes: number }>;
+  /** Decisión 152: la carpeta de lo que no se pudo pegar (por omisión,
+   *  «Respaldos de experiencia»). Sin `ruta`, el PDF parte en blanco. */
+  aparteEn?: string;
 };
 
 export type ElSet = { piezas: PiezaDelSet[]; faltan: string[] };
@@ -304,11 +308,26 @@ const masNuevo = <T extends { creado_en: string }>(xs: T[]): T | undefined =>
  *  más nueva de cada número, aunque vengan de corridas distintas («Volver a
  *  armar», decisión 49: lo firmado no se rehace). Un Word lleno entero (de
  *  antes, sin número) vale solo si es más nuevo que todos los separados. */
-const vigentesDelArchivo = (grupo: ArchivoDelSet[]): ArchivoDelSet[] => {
+const vigentesDelArchivo = (
+  grupo: ArchivoDelSet[],
+  formularios: readonly FormularioDeLasBases[] = [],
+): ArchivoDelSet[] => {
   const porNumero = new Map<string, ArchivoDelSet>();
   const enteros: ArchivoDelSet[] = [];
   for (const g of grupo) {
-    const n = numeroDe(g.nombre);
+    // Sin número en el nombre («Formulario Técnico», «Formulario Oferta
+    // Económica»), cada uno se reconoce por su formulario de las bases; un
+    // firmado que no calza con ninguno va igual, por su nombre. Antes se
+    // tomaban por un Word lleno entero y quedaba solo el más nuevo (01-12,
+    // 4364-621-COT26: el ZIP dejó fuera el Técnico y la Oferta Económica
+    // firmados). Lo firmado nunca se bota.
+    const suFormulario = formularios.find((f) =>
+      mismoFormulario(f.nombre, g.nombre),
+    );
+    const n =
+      numeroDe(g.nombre) ??
+      (suFormulario ? `formulario ${nucleo(suFormulario.nombre)}` : null) ??
+      (g.origen === 'firmado' ? `firmado ${nucleo(g.nombre)}` : null);
     if (!n) {
       enteros.push(g);
       continue;
@@ -321,7 +340,7 @@ const vigentesDelArchivo = (grupo: ArchivoDelSet[]): ArchivoDelSet[] => {
   );
   const entero = masNuevo(enteros);
   if (entero && separados.every((s) => s.creado_en < entero.creado_en)) {
-    return [entero];
+    return [entero, ...separados.filter((s) => s.origen === 'firmado')];
   }
   return separados.length > 0 ? separados : entero ? [entero] : [];
 };
@@ -374,6 +393,9 @@ export function armarElSet(d: DatosDelSet): ElSet {
     documentos: d.documentos ?? [],
     formularios: d.formularios,
   });
+  // La propuesta técnica propia va siempre que exista, también junto al
+  // formulario técnico del comprador: nunca se descarta ninguna de las dos
+  // (01-12, Felipe, tras la 4364-621-COT26).
   for (const [clave, grupo] of grupos) {
     const ultimo = masNuevo(grupo) as ArchivoDelSet;
     const delMotor = clave === 'cotizacion' || clave.startsWith('declaracion-');
@@ -383,7 +405,7 @@ export function armarElSet(d: DatosDelSet): ElSet {
       clave.startsWith('solo-') ||
       ultimo.generacion_id === null
         ? [ultimo]
-        : vigentesDelArchivo(grupo);
+        : vigentesDelArchivo(grupo, formularios);
     for (const g of vigentes) {
       const firmado = g.origen === 'firmado' ? g : firmadoDe(g.id);
       const usado = firmado ?? g;
@@ -538,11 +560,20 @@ export function armarElSet(d: DatosDelSet): ElSet {
     });
   }
 
+  // Las fotos del recinto de «Mi empresa», si las bases piden fotos
+  // (decisión 143).
+  const fotos = lasFotosDelRecinto({ ...d, subidos });
+  piezas.push(...fotos);
+
   // Lo que las bases piden sin formato (decisión 119, parte 3b): lo cubre
   // la pieza que lo hace (la cotización, la propuesta o la declaración); lo
   // del portal y lo que no aplica no se sube.
   const papelesQueFaltan = sinFormato.filter(
-    (p) => p.quien && p.obligatorio && !cubierto(p, piezas),
+    (p) =>
+      p.quien &&
+      p.obligatorio &&
+      !cubierto(p, piezas) &&
+      !(fotos.length > 0 && sonFotos(p.nombre)),
   );
   for (const f of formularios) {
     if (cubiertos.has(f)) continue;

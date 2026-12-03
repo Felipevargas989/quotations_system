@@ -10,6 +10,13 @@ const CARTA: [number, number] = [612, 792];
 
 export type ParaUnir = { nombre: string; datos: Buffer };
 
+/** Un PDF sin páginas, para armar uno solo con fotos (decisión 152). */
+export async function pdfEnBlanco(): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  // Sin la página en blanco que pdf-lib agrega a un PDF vacío.
+  return Buffer.from(await doc.save({ addDefaultPage: false }));
+}
+
 /** null si el principal no se puede abrir (va como estaba). Lo que no se
  *  puede pegar (un Word, un PDF cifrado o roto) queda en `saltados`, para
  *  que vaya aparte. */

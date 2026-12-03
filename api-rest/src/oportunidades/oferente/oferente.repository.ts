@@ -32,11 +32,20 @@ export type Oferente = {
   coordinador_cargo: string | null;
   coordinador_correo: string | null;
   coordinador_telefono: string | null;
-  /** En desuso desde el 19-10 (decisión 47): la página web vive en
-   *  Configuración de empresa (`companies.sitio_web`). Queda para no
-   *  romper una pantalla abierta de antes; la IA la usa solo si
-   *  Configuración no tiene. */
+  /** La página web. Desde la decisión 139 (01-12) manda sobre la de
+   *  Configuración de empresa cuando las dos tienen una. */
   sitio_web: string | null;
+  /** Los datos fijos que la IA usa siempre igual (migración 225, decisión
+   *  141): a la vista y editables en la ficha, no en archivos de código. */
+  nombre_fantasia: string | null;
+  coordinador_rut: string | null;
+  facturacion_nombre: string | null;
+  facturacion_cargo: string | null;
+  facturacion_correo: string | null;
+  facturacion_telefono: string | null;
+  pagos_celular: string | null;
+  vigencia_oferta: string | null;
+  plazo_entrega: string | null;
   experiencia: string | null;
   instalaciones: string | null;
   firma_ruta: string | null;
@@ -105,7 +114,7 @@ export type EmpresaDeConfiguracion = {
 };
 
 const COLUMNAS_OFERENTE =
-  'razon_social, rut, giro, direccion, comuna, region, telefono, correo, representante_nombre, representante_rut, representante_cargo, representante_nacionalidad, representante_profesion, representante_correo, representante_telefono, representante_direccion, coordinador_nombre, coordinador_cargo, coordinador_correo, coordinador_telefono, sitio_web, experiencia, instalaciones, firma_ruta, firma_subida_en, clientes_que_se_muestran';
+  'razon_social, rut, giro, direccion, comuna, region, telefono, correo, representante_nombre, representante_rut, representante_cargo, representante_nacionalidad, representante_profesion, representante_correo, representante_telefono, representante_direccion, coordinador_nombre, coordinador_cargo, coordinador_correo, coordinador_telefono, sitio_web, nombre_fantasia, coordinador_rut, facturacion_nombre, facturacion_cargo, facturacion_correo, facturacion_telefono, pagos_celular, vigencia_oferta, plazo_entrega, experiencia, instalaciones, firma_ruta, firma_subida_en, clientes_que_se_muestran';
 
 const COLUMNAS_DOCUMENTO =
   'id, tipo, nombre, ruta, tipo_archivo, bytes, vence, datos, creado_en, quien:user_profiles(full_name)';

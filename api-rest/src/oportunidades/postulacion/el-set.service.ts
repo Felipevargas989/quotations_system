@@ -26,8 +26,9 @@ import {
   conLaPropuestaQueNombran,
   conLosRespaldos,
 } from './los-respaldos-del-set';
+import { conNombresDelPortal } from './nombres-del-portal';
 import { PostulacionRepository } from './postulacion.repository';
-import { type ParaUnir, unirPdf } from './unir-pdf';
+import { type ParaUnir, pdfEnBlanco, unirPdf } from './unir-pdf';
 import { type ArchivoParaElZip, armarZip } from './zip';
 
 // «DESCARGAR PARA MERCADO PÚBLICO» (decisión 34 del doc 17, sprint I,
@@ -116,19 +117,24 @@ export class ElSetService {
     const archivos: ArchivoParaElZip[] = [];
     const sinBajar: string[] = [];
     for (const [i, p] of set.piezas.entries()) {
-      const datos = bajados.get(p.ruta) ?? (await this.bajar(p.ruta));
+      // Decisión 152: sin ruta, el PDF parte en blanco (las fotos).
+      const datos = p.ruta
+        ? (bajados.get(p.ruta) ?? (await this.bajar(p.ruta)))
+        : await pdfEnBlanco();
       if (!datos) {
         sinBajar.push(p.nombre);
         continue;
       }
       const { unido, aparte } = await this.conSusAdjuntos(p, datos, sinBajar);
+      // Un PDF de fotos sin ninguna pegada no va vacío (decisión 152).
+      const vacio = !p.ruta && aparte.length >= (p.adjuntos?.length ?? 0);
       for (const nombre of rutas[i]) {
-        archivos.push({ nombre, datos: unido });
+        if (!vacio) archivos.push({ nombre, datos: unido });
         // Lo que no se pudo pegar va aparte, en la misma carpeta.
         const carpeta = nombre.slice(0, nombre.lastIndexOf('/'));
         for (const a of aparte) {
           archivos.push({
-            nombre: `${carpeta}/Respaldos de experiencia/${a.nombre}`,
+            nombre: `${carpeta}/${p.aparteEn ?? 'Respaldos de experiencia'}/${a.nombre}`,
             datos: a.datos,
           });
         }
@@ -146,7 +152,10 @@ export class ElSetService {
     this.logger.info(
       `set de la oportunidad ${oportunidadId} (empresa ${companyId}): ${archivos.length} archivos${sinBajar.length > 0 ? `, ${sinBajar.length} sin bajar` : ''}`,
     );
-    return { nombre: `Postulación ${codigo}.zip`, datos: armarZip(archivos) };
+    return {
+      nombre: `Postulación ${codigo}.zip`,
+      datos: armarZip(conNombresDelPortal(archivos)),
+    };
   }
 
   /** Lo que la empresa va a presentar, con su ruta: la comparación de
