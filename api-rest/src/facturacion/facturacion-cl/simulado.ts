@@ -145,6 +145,21 @@ export const revisarArchivo = (
     Number(totales[i]),
   );
   const suma = detalle.reduce((s, f) => s + entero(f[10]), 0);
+  // MntBruto (posición 10): las líneas traen el IVA y suman el total; el
+  // neto es el total sin IVA, al peso (la nota que anula una boleta, L21).
+  if (totales[9] === '1') {
+    if (total !== suma)
+      return { error: `El total ${total} no es la suma del detalle (${suma})` };
+    if (neto !== Math.round(total / (1 + tasa / 100)) || neto + iva !== total)
+      return {
+        error: `El neto ${neto} y el IVA ${iva} no salen del total ${total}`,
+      };
+    if ((tipo === 56 || tipo === 61) && de('->Referencia<-').length === 0)
+      return {
+        error: 'Una nota lleva la referencia al documento que modifica',
+      };
+    return { tipo, folio, fecha };
+  }
   if (neto !== suma)
     return { error: `El neto ${neto} no es la suma del detalle (${suma})` };
   if (iva !== Math.round((neto * tasa) / 100))
