@@ -23,6 +23,12 @@ export class CreateEventStaffDto {
   @IsUUID()
   quotation_id?: string | null;
 
+  /** Agregar a un evento REALIZADO pide confirmarlo en la pantalla
+   *  («¿agregar igual?», doc 10 §19). Sin esto, el motor lo rechaza. */
+  @IsOptional()
+  @IsBoolean()
+  confirmar_realizado?: boolean;
+
   /** Sin persona = SILLA VACÍA: cupo planificado sin nombre (migración
    *  84). Cuenta para el costo del evento, jamás para la nómina. */
   @IsOptional()

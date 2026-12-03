@@ -152,6 +152,9 @@ export const addStaff = async (fila: {
   kind?: string;
   status?: string;
   amount?: number | null;
+  /** Un evento REALIZADO pide confirmarlo en la pantalla antes de
+   *  agregar («¿agregar igual?», doc 10 §19). */
+  confirmar_realizado?: boolean;
 }) => (await apiRequest(API_ROUTES.PEOPLE_STAFF, "POST", fila)) as Asignacion;
 
 /** La sábana lo llama UNA vez al abrirse: deja el año de toda la planta
@@ -224,6 +227,20 @@ export const getStaffSemana = async (desde: string, hasta: string) =>
     `${API_ROUTES.PEOPLE_STAFF}?desde=${desde}&hasta=${hasta}`,
     "GET",
   )) as Asignacion[];
+
+/** LO CERRADO DE LA SÁBANA (doc 10 §19): los eventos y días de staff de
+ *  esas fechas ya liquidados o pagados, dicho por el candado del motor.
+ *  La pantalla solo los achura; no decide nada. */
+export interface CerradosDeLaSabana {
+  eventos: { quotation_id: string; motivo: "liquidado" | "pagado" }[];
+  dias: { day: string; motivo: "liquidado" | "pagado" }[];
+}
+
+export const getCerrados = async (desde: string, hasta: string) =>
+  (await apiRequest(
+    `${API_ROUTES.PEOPLE_STAFF}/cerrados?desde=${desde}&hasta=${hasta}`,
+    "GET",
+  )) as CerradosDeLaSabana;
 
 export const staffQueryOptions = (quotationId: string) => ({
   queryKey: ["people", "staff", quotationId] as const,

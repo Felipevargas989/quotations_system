@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Loader2, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Trash2,
+  X,
+} from "lucide-react";
 import AgregadorDeItems from "../../components/selects/AgregadorDeItems";
 import NumberInput from "../../components/inputs/NumberInput";
 import {
@@ -14,12 +23,15 @@ import GrillaDeDias, {
   type SeccionGrillaDias,
 } from "../../components/grilla/GrillaDeDias";
 import Modal from "../../components/Modal";
+import ConfirmInline from "../../components/ConfirmInline";
 import ResumenDelDia from "./ResumenDelDia";
 import MiniCalendario from "./MiniCalendario";
 import AdvertenciaHorasSemana from "./AdvertenciaHorasSemana";
 import PreguntaDiaExtra, { esDiaExtra } from "./PreguntaDiaExtra";
 import type { EleccionDiaExtra } from "./PreguntaDiaExtra";
-import PreguntaDelEvento, { type EventoDeLaPregunta } from "./PreguntaDelEvento";
+import PreguntaDelEvento, {
+  type EventoDeLaPregunta,
+} from "./PreguntaDelEvento";
 import { ElegirCargoDelEvento, SelectorDeCargo } from "./SelectorDeCargo";
 import { colorDelEvento, type ColorDeEvento } from "./coloresDeEvento";
 import { barraDelEvento } from "./barraDelEvento";
@@ -39,13 +51,11 @@ import { toast } from "../../components/toast/Toast";
 import { useAuth } from "../../contexts/AuthContext";
 import { getQuotations } from "../../services/quotations.service";
 import { QuotationStatus } from "../../types/quotations.types";
-import {
-  getManagementResources,
-} from "../../services/logistics.service";
+import { getManagementResources } from "../../services/logistics.service";
 import {
   addStaff,
   proyectarPlanta,
-  getPayrolls,
+  getCerrados,
   getStaffSemana,
   peopleQueryOptions,
   removeStaff,
@@ -54,8 +64,10 @@ import {
 import type { Asignacion, Persona } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { hoyEnChile } from "../../utils/dates";
-import { esEventoCongelado } from "../../utils/eventoCongelado";
-import { chipTipoPersona, etiquetaTipoPersona } from "../../utils/estadoPersona";
+import {
+  chipTipoPersona,
+  etiquetaTipoPersona,
+} from "../../utils/estadoPersona";
 import { esPlanificacion } from "./estadoDelPago";
 import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
 
@@ -72,7 +84,7 @@ import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
 // Ver docs/arquitectura/10_MODULO_DE_PERSONAS.md
 
 const DIA_MS = 86_400_000;
-/** Las rayas de una casilla cerrada (evento realizado, 30-11-2026). */
+/** Las rayas de una casilla cerrada (liquidada o pagada, doc 10 §19). */
 const ACHURADO =
   "repeating-linear-gradient(135deg, #f3f4f6 0 4px, #ffffff 4px 9px)";
 
@@ -90,13 +102,18 @@ const domingoDe = (isoDia: string) => {
 const rotulo = (isoDia: string) => {
   const d = new Date(`${isoDia}T12:00:00Z`);
   return {
-    dia: d.toLocaleDateString("es-CL", { weekday: "short", timeZone: "UTC" }).replace(".", ""),
+    dia: d
+      .toLocaleDateString("es-CL", { weekday: "short", timeZone: "UTC" })
+      .replace(".", ""),
     num: d.getUTCDate(),
-    mes: d.toLocaleDateString("es-CL", { month: "short", timeZone: "UTC" }).replace(".", ""),
+    mes: d
+      .toLocaleDateString("es-CL", { month: "short", timeZone: "UTC" })
+      .replace(".", ""),
   };
 };
 
-const iso = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : null);
+const iso = (v: string | null | undefined) =>
+  v ? String(v).slice(0, 10) : null;
 
 /** El rótulo de un evento CON SU FECHA: "#400 · Municipalidad de
  *  Quillón · sáb 22 ago". Sin la fecha no se sabe cuándo es, que era
@@ -125,7 +142,10 @@ const claveDeFila = (f: FilaSemana) =>
 // LAS TRES SECCIONES DE LA SÁBANA (Felipe, 09-11-2026: "agreguemos
 // separaciones visuales entre eventos / planta / Staff"), con los colores
 // de sus celdas: verde los eventos, azul la planta y lila el staff.
-const SECCION_EVENTOS: SeccionGrillaDias = { titulo: "Eventos", color: "verde" };
+const SECCION_EVENTOS: SeccionGrillaDias = {
+  titulo: "Eventos",
+  color: "verde",
+};
 const SECCION_PLANTA: SeccionGrillaDias = {
   titulo: "Personal de planta",
   color: "azul",
@@ -186,11 +206,16 @@ export default function SemanaTab({
   // Lo mismo para los eventos (09-11-2026): los cargos que se le sumaron
   // a un evento con su «+ cargo» se ven aunque no tengan a nadie, hasta
   // salir de la pantalla. Evento → cargos.
-  const [cargosDeEvento, setCargosDeEvento] = useState<Record<string, number[]>>({});
+  const [cargosDeEvento, setCargosDeEvento] = useState<
+    Record<string, number[]>
+  >({});
   const sumarCargoAlEvento = (quotationId: string, cargoId: number) =>
     setCargosDeEvento((c) => ({
       ...c,
-      [quotationId]: [...(c[quotationId] ?? []).filter((x) => x !== cargoId), cargoId],
+      [quotationId]: [
+        ...(c[quotationId] ?? []).filter((x) => x !== cargoId),
+        cargoId,
+      ],
     }));
   // El «+» de un evento que todavía no tiene cargos: primero se elige el
   // cargo y después se abre la casilla de ese día.
@@ -254,9 +279,10 @@ export default function SemanaTab({
           observaciones: (q.observations as string) || null,
           contacto: nombreContacto,
           telefono: suyo ?? cliente?.phone ?? null,
-          // EL EVENTO REALIZADO NO SE CARGA (Felipe, 30-11-2026): sus
-          // casillas se achuran y no se abren. El motor lo rechaza igual.
-          realizado: esEventoCongelado(q.quotation_status as string),
+          // REALIZADO NO CIERRA EL PERSONAL (doc 10 §19, 03-12-2026): lo
+          // cierra la liquidación. Acá solo sirve para preguntar «¿agregar
+          // igual?» y para no contarlo en «Faltan».
+          realizado: q.quotation_status === QuotationStatus.REALIZADA,
         };
       });
     },
@@ -268,6 +294,11 @@ export default function SemanaTab({
   );
   const esRealizado = (f: Pick<FilaSemana, "quotationId">) =>
     f.quotationId !== null && realizados.has(f.quotationId);
+  // Los realizados que ya se confirmaron en esta visita: «Este evento ya
+  // se realizó: ¿agregar igual?» se pregunta una vez por evento.
+  const [confirmados, setConfirmados] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const { data: catalogo = [] } = useQuery({
     queryKey: ["people", "catalogo-recursos"],
@@ -280,35 +311,35 @@ export default function SemanaTab({
   // La sábana es PLANIFICACIÓN: la planta que la ficha de liquidación
   // trae a un evento no entra acá (Felipe, 18-08). Ver esPlanificacion.
   const staff = useMemo(() => staffCrudo.filter(esPlanificacion), [staffCrudo]);
-  // DÍAS DE PLANTA Y STAFF YA PAGADOS (Felipe, 30-11-2026: «¿se
-  // deberían achurar?»). La misma regla del candado del motor (doc 10
-  // §15): un día sin evento con algo en una nómina queda congelado
-  // entero. El anticipo no cuenta: congela solo su jornada (§18).
-  const { data: nominas = [] } = useQuery({
-    queryKey: ["people", "payrolls"],
-    queryFn: getPayrolls,
+  // TODO SE ACHURA CUANDO SE LIQUIDA (Felipe, 03-12-2026, doc 10 §19):
+  // un evento, un día de staff o de planta liquidado (o ya pagado) no se
+  // abre. Quién está cerrado lo dice el candado del motor; acá solo se
+  // pinta. El anticipo no cierra nada: congela solo su jornada (§18).
+  const { data: cerrados } = useQuery({
+    queryKey: ["people", "staff-cerrados", domingo, RANGO_DATOS],
+    queryFn: () => getCerrados(domingo, hastaDatos),
   });
-  const diasPagados = useMemo(() => {
-    const anticipos = new Set(
-      nominas.filter((n) => n.tipo === "anticipo").map((n) => n.id),
-    );
-    const s = new Set<string>();
-    for (const a of staffCrudo) {
-      if (a.quotation_id !== null) continue;
-      const enNomina =
-        (a.payroll_id != null && !anticipos.has(a.payroll_id)) ||
-        a.tip_payroll_id != null;
-      if (enNomina) s.add(iso(a.day) ?? "");
-    }
-    return s;
-  }, [staffCrudo, nominas]);
+  const diasCerrados = useMemo(
+    () =>
+      new Map((cerrados?.dias ?? []).map((d) => [iso(d.day) ?? "", d.motivo])),
+    [cerrados],
+  );
+  const eventosCerrados = useMemo(
+    () =>
+      new Map((cerrados?.eventos ?? []).map((e) => [e.quotation_id, e.motivo])),
+    [cerrados],
+  );
+  const esCerrado = (f: Pick<FilaSemana, "quotationId">) =>
+    f.quotationId !== null && eventosCerrados.has(f.quotationId);
   const { data: personas = [] } = useQuery(peopleQueryOptions);
 
   // Poner o sacar gente NO cambia las necesidades (esas viven en
   // Recursos): se refresca solo el staff de ESTA semana — una consulta,
   // no el catálogo entero de todos los eventos.
   const refrescar = () => {
-    qc.invalidateQueries({ queryKey: ["people", "staff-semana", domingo, RANGO_DATOS] });
+    qc.invalidateQueries({
+      queryKey: ["people", "staff-semana", domingo, RANGO_DATOS],
+    });
   };
 
   const poner = useMutation({
@@ -351,6 +382,11 @@ export default function SemanaTab({
         day: p.dia,
         // El restaurante no impone cargo: queda el habitual de la persona.
         role_id: p.fila.cargoId || undefined,
+        // Solo después de «¿agregar igual?» (doc 10 §19): sin esto el
+        // motor rechaza agregar a un evento realizado.
+        ...(p.fila.quotationId !== null && confirmados.has(p.fila.quotationId)
+          ? { confirmar_realizado: true }
+          : {}),
         // LA PREGUNTA DEL DÍA EXTRA (Felipe, 04-09, capítulo 11): si el
         // día no le correspondía, el tipo lo eligió el usuario en la
         // ventana y viaja explícito — planta sin monto y pegado con
@@ -393,7 +429,8 @@ export default function SemanaTab({
             (p.fila.quotationId !== null
               ? "freelance"
               : (persona?.default_kind ?? "freelance")),
-          status: p.eleccion?.kind === "planta" ? "confirmado" : "por_confirmar",
+          status:
+            p.eleccion?.kind === "planta" ? "confirmado" : "por_confirmar",
           amount: null,
           starts_at: null,
           ends_at: null,
@@ -425,26 +462,29 @@ export default function SemanaTab({
           // recargar, y el día mostraba 2/4 en vez de 2/2.
           .filter((a) => a.id !== real.id || a.id === ctx?.idOptimista)
           .map((a) =>
-          a.id === ctx?.idOptimista
-            ? ({
-                ...real,
-                people:
-                  real.people ??
-                  (persona
-                    ? {
-                        id: persona.id,
-                        name: persona.name,
-                        rut: persona.rut ?? null,
-                      }
-                    : null),
-              } as Asignacion)
-            : a,
-        ),
+            a.id === ctx?.idOptimista
+              ? ({
+                  ...real,
+                  people:
+                    real.people ??
+                    (persona
+                      ? {
+                          id: persona.id,
+                          name: persona.name,
+                          rut: persona.rut ?? null,
+                        }
+                      : null),
+                } as Asignacion)
+              : a,
+          ),
       );
     },
     onError: (e: unknown, _p, ctx) => {
       if (ctx?.antes)
-        qc.setQueryData(["people", "staff-semana", domingo, RANGO_DATOS], ctx.antes);
+        qc.setQueryData(
+          ["people", "staff-semana", domingo, RANGO_DATOS],
+          ctx.antes,
+        );
       toast.error(humanizeApiError(e));
     },
   });
@@ -468,7 +508,14 @@ export default function SemanaTab({
         viejo.flatMap((a) => {
           if (a.id !== id) return [a];
           return a.quotation_id
-            ? [{ ...a, person_id: null, people: null, status: "por_confirmar" } as Asignacion]
+            ? [
+                {
+                  ...a,
+                  person_id: null,
+                  people: null,
+                  status: "por_confirmar",
+                } as Asignacion,
+              ]
             : [];
         }),
       );
@@ -476,7 +523,10 @@ export default function SemanaTab({
     },
     onError: (e: unknown, _id, ctx) => {
       if (ctx?.antes)
-        qc.setQueryData(["people", "staff-semana", domingo, RANGO_DATOS], ctx.antes);
+        qc.setQueryData(
+          ["people", "staff-semana", domingo, RANGO_DATOS],
+          ctx.antes,
+        );
       toast.error(humanizeApiError(e));
     },
     // SIN REFRESCO MASIVO AL SACAR (Felipe, 04-09: "parpadeó un día que
@@ -527,7 +577,10 @@ export default function SemanaTab({
     },
     onError: (e: unknown, _id, ctx) => {
       if (ctx?.antes)
-        qc.setQueryData(["people", "staff-semana", domingo, RANGO_DATOS], ctx.antes);
+        qc.setQueryData(
+          ["people", "staff-semana", domingo, RANGO_DATOS],
+          ctx.antes,
+        );
       toast.error(humanizeApiError(e));
     },
     onSettled: () => refrescar(),
@@ -565,7 +618,10 @@ export default function SemanaTab({
     // lento). Si en ese rato se tocaba el horario o el monto, el PATCH
     // viajaba con el id provisorio y el motor respondía "No existe esa
     // asignación". Sacar ya tenía este freno; editar no.
-    mutationFn: (p: { id: number; cambios: Parameters<typeof updateStaff>[1] }) => {
+    mutationFn: (p: {
+      id: number;
+      cambios: Parameters<typeof updateStaff>[1];
+    }) => {
       if (p.id < 0) {
         throw new Error(
           "Esa fila se está guardando todavía: espera un segundo y vuelve a intentarlo",
@@ -595,7 +651,10 @@ export default function SemanaTab({
     // la foto vieja traía la fila provisoria y borraba la real (16-09).
     onError: (e: unknown, _p, ctx) => {
       if (ctx?.antes)
-        qc.setQueryData(["people", "staff-semana", domingo, RANGO_DATOS], ctx.antes);
+        qc.setQueryData(
+          ["people", "staff-semana", domingo, RANGO_DATOS],
+          ctx.antes,
+        );
       refrescar();
       // Lo que responde el motor (como el candado a lo pagado, doc 10
       // §15) viene en la respuesta; el texto del error de axios no dice
@@ -814,12 +873,16 @@ export default function SemanaTab({
   const seElige = (f: FilaSemana, d: string) =>
     f.quotationId !== null &&
     f.cargoId !== -1 &&
-    !esRealizado(f) &&
+    !esCerrado(f) &&
     (f.diasDelEvento.has(d) ||
       !!f.diasConMas?.has(d) ||
       (f.necesita.get(d) || 0) > 0 ||
       enCasilla(f, d).length > 0);
-  const diasDelArrastre = (a: { fila: FilaSemana; desde: string; hasta: string }) => {
+  const diasDelArrastre = (a: {
+    fila: FilaSemana;
+    desde: string;
+    hasta: string;
+  }) => {
     const [x, y] = a.desde <= a.hasta ? [a.desde, a.hasta] : [a.hasta, a.desde];
     return dias.filter((d) => d >= x && d <= y && seElige(a.fila, d));
   };
@@ -869,12 +932,19 @@ export default function SemanaTab({
     return true;
   };
 
-  // Lo de un evento realizado ya no se consigue: no suma en «Faltan».
+  // Lo de un evento realizado o liquidado ya no se consigue: no suma en
+  // «Faltan».
   const faltan = filas.reduce(
     (s, f) =>
-      esRealizado(f)
+      esRealizado(f) || esCerrado(f)
         ? s
-        : s + dias.reduce((t, d) => t + Math.max(0, (f.necesita.get(d) || 0) - enCasilla(f, d).length), 0),
+        : s +
+          dias.reduce(
+            (t, d) =>
+              t +
+              Math.max(0, (f.necesita.get(d) || 0) - enCasilla(f, d).length),
+            0,
+          ),
     0,
   );
   const sinRepartir = filas.reduce((s, f) => s + f.sinRepartir, 0);
@@ -947,12 +1017,12 @@ export default function SemanaTab({
       {sinRepartir > 0 && (
         <p className="text-xs text-amber-700">
           ⚠ Hay {sinRepartir} {sinRepartir === 1 ? "cupo" : "cupos"} sin día
-          asignado en eventos de este mes: repártelos en la grilla de
-          Personal del evento (Post-Venta → Gestión).
+          asignado en eventos de este mes: repártelos en la grilla de Personal
+          del evento (Post-Venta → Gestión).
         </p>
       )}
 
-      {(
+      {
         <GrillaDeDias
           dias={dias}
           diasFijos={new Set(dias)}
@@ -970,231 +1040,297 @@ export default function SemanaTab({
             setCasilla(null);
             setDiaAbierto(diaAbierto === d ? null : d);
           }}
-          filas={filas.map((f): FilaGrillaDias => ({
-            id: claveDeFila(f),
-            // Tres secciones (09-11-2026): la de Staff lleva su «+ cargo»
-            // en el título; cada evento, el suyo en su banda.
-            seccion:
-              f.quotationId === null
-                ? f.ocasional
-                  ? {
-                      titulo: "Personal Staff",
-                      color: "violeta",
-                      accion: (
-                        // Botoncito lila pegado al título, como el «+ cargo»
-                        // de cada evento (09-11-2026: con el título en
-                        // pestaña, la caja ancha de antes desentonaba).
-                        <div className="inline-flex items-center rounded-md border border-violet-300 bg-white px-2 py-0.5 text-xs font-normal normal-case hover:bg-violet-50">
-                          <SelectorDeCargo
-                            catalogo={catalogo}
-                            yaVisibles={filas
-                              .filter((x) => x.quotationId === null && x.ocasional)
-                              .map((x) => x.cargoId)}
-                            onAgregar={(id) => setCargosPlanta((a) => [...a, id])}
-                            aspecto="texto"
-                            claseTexto="text-violet-800"
-                          />
-                        </div>
-                      ),
-                    }
-                  : SECCION_PLANTA
-                : SECCION_EVENTOS,
-            grupo: f.quotationId === null ? undefined : f.evento,
-            // MÁS COLOR (Felipe, 09-11-2026, maqueta aprobada): cada evento
-            // con su color, su número y una barra sobre sus días.
-            grupoBarra: barraDelEvento(f, colorDeFila(f), puedeVerPostVenta),
-            grupoAccion:
-              f.quotationId !== null && esRealizado(f) ? (
-                <span className="inline-flex items-center rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs font-normal normal-case text-gray-500">
-                  Realizado
-                </span>
-              ) : f.quotationId !== null ? (
-                // El «+ cargo» como botoncito del color de su evento.
-                <div
-                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-normal normal-case ${colorDeFila(f).boton}`}
-                >
-                  <SelectorDeCargo
-                    catalogo={catalogo}
-                    yaVisibles={filas
-                      .filter((x) => x.quotationId === f.quotationId)
-                      .map((x) => x.cargoId)}
-                    onAgregar={(id) => sumarCargoAlEvento(f.quotationId!, id)}
-                    aspecto="texto"
-                    claseTexto={colorDeFila(f).texto}
-                  />
-                </div>
-              ) : undefined,
-            titulo: (
-              <>
-                {f.cargoId === -1 && f.quotationId !== null ? (
-                  <span className="italic text-gray-400">{f.cargo}</span>
-                ) : (
-                  f.cargo
-                )}
-                {/* Un cargo ocasional SIN NADIE se puede sacar de la
+          filas={filas.map(
+            (f): FilaGrillaDias => ({
+              id: claveDeFila(f),
+              // Tres secciones (09-11-2026): la de Staff lleva su «+ cargo»
+              // en el título; cada evento, el suyo en su banda.
+              seccion:
+                f.quotationId === null
+                  ? f.ocasional
+                    ? {
+                        titulo: "Personal Staff",
+                        color: "violeta",
+                        accion: (
+                          // Botoncito lila pegado al título, como el «+ cargo»
+                          // de cada evento (09-11-2026: con el título en
+                          // pestaña, la caja ancha de antes desentonaba).
+                          <div className="inline-flex items-center rounded-md border border-violet-300 bg-white px-2 py-0.5 text-xs font-normal normal-case hover:bg-violet-50">
+                            <SelectorDeCargo
+                              catalogo={catalogo}
+                              yaVisibles={filas
+                                .filter(
+                                  (x) => x.quotationId === null && x.ocasional,
+                                )
+                                .map((x) => x.cargoId)}
+                              onAgregar={(id) =>
+                                setCargosPlanta((a) => [...a, id])
+                              }
+                              aspecto="texto"
+                              claseTexto="text-violet-800"
+                            />
+                          </div>
+                        ),
+                      }
+                    : SECCION_PLANTA
+                  : SECCION_EVENTOS,
+              grupo: f.quotationId === null ? undefined : f.evento,
+              // MÁS COLOR (Felipe, 09-11-2026, maqueta aprobada): cada evento
+              // con su color, su número y una barra sobre sus días.
+              grupoBarra: barraDelEvento(f, colorDeFila(f), puedeVerPostVenta),
+              grupoAccion:
+                f.quotationId !== null && esCerrado(f) ? (
+                  <span className="inline-flex items-center rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs font-normal normal-case text-gray-500">
+                    {eventosCerrados.get(f.quotationId) === "pagado"
+                      ? "Pagado"
+                      : "Liquidado"}
+                  </span>
+                ) : f.quotationId !== null ? (
+                  // El «+ cargo» como botoncito del color de su evento.
+                  <div
+                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-normal normal-case ${colorDeFila(f).boton}`}
+                  >
+                    <SelectorDeCargo
+                      catalogo={catalogo}
+                      yaVisibles={filas
+                        .filter((x) => x.quotationId === f.quotationId)
+                        .map((x) => x.cargoId)}
+                      onAgregar={(id) => sumarCargoAlEvento(f.quotationId!, id)}
+                      aspecto="texto"
+                      claseTexto={colorDeFila(f).texto}
+                    />
+                  </div>
+                ) : undefined,
+              titulo: (
+                <>
+                  {f.cargoId === -1 && f.quotationId !== null ? (
+                    <span className="italic text-gray-400">{f.cargo}</span>
+                  ) : (
+                    f.cargo
+                  )}
+                  {/* Un cargo ocasional SIN NADIE se puede sacar de la
                     vista al toque (Felipe, 15-08). Con gente puesta la
                     ✕ no aparece: primero se saca a la gente. Igual el
                     que se le sumó a un evento con su «+ cargo». */}
-                {((f.ocasional && cargosPlanta.includes(f.cargoId)) ||
-                  (f.quotationId !== null &&
-                    (cargosDeEvento[f.quotationId] ?? []).includes(f.cargoId))) &&
-                  !staff.some((a) => vaEnLaFila(a, f, catalogo)) && (
+                  {((f.ocasional && cargosPlanta.includes(f.cargoId)) ||
+                    (f.quotationId !== null &&
+                      (cargosDeEvento[f.quotationId] ?? []).includes(
+                        f.cargoId,
+                      ))) &&
+                    !staff.some((a) => vaEnLaFila(a, f, catalogo)) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          f.quotationId === null
+                            ? setCargosPlanta((a) =>
+                                a.filter((x) => x !== f.cargoId),
+                              )
+                            : setCargosDeEvento((c) => ({
+                                ...c,
+                                [f.quotationId!]: (
+                                  c[f.quotationId!] ?? []
+                                ).filter((x) => x !== f.cargoId),
+                              }))
+                        }
+                        aria-label={`Quitar el cargo ${f.cargo}`}
+                        title="Quitar este cargo de la vista"
+                        className="ml-1.5 text-gray-300 hover:text-red-600 align-middle"
+                      >
+                        <X className="w-3.5 h-3.5 inline" />
+                      </button>
+                    )}
+                  {f.sinRepartir > 0 && (
+                    <span
+                      className="ml-2 text-[11px] text-amber-700"
+                      title="Cupos sin día asignado: repártelos en la grilla del evento (Post-Venta → Gestión)"
+                    >
+                      +{f.sinRepartir} sin día
+                    </span>
+                  )}
+                </>
+              ),
+              cantidadEn: (d) => f.necesita.get(d) || 0,
+              onCambiar: () => {},
+              // La celda de la sábana: tiene/necesita, ámbar donde falta,
+              // verde donde está cubierto. Pincha y se abre la casilla.
+              renderCelda: (d) => {
+                // La fila vacía de Personal Staff solo sostiene su «+ cargo».
+                if (f.cargoId === -1 && f.quotationId === null)
+                  return <span className="text-gray-200"> </span>;
+                const gente = enCasilla(f, d);
+                const necesita = f.necesita.get(d) || 0;
+                const tiene = gente.length;
+                const abierta =
+                  !!casilla &&
+                  claveDeFila(casilla.fila) === claveDeFila(f) &&
+                  (casilla.dias ? casilla.dias.includes(d) : casilla.dia === d);
+                // Pintada de azul también mientras se arrastra por ella.
+                const marcada = abierta || enArrastre(f, d);
+                // UNA SOLA REGLA (Felipe, 15-08): verde solo si están
+                // TODOS y todos confirmados. Dos nombres puestos que no
+                // han confirmado no son un día resuelto — todavía te
+                // pueden fallar.
+                const porConfirmar = gente.filter(
+                  (a) => a.status !== "confirmado",
+                ).length;
+                const listo =
+                  tiene >= necesita && necesita > 0 && porConfirmar === 0;
+                // Quién está y cómo va, sin abrir la casilla (Felipe, 15-08).
+                const quienes = gente
+                  .map(
+                    (a) =>
+                      `${a.people?.name ?? "—"}${
+                        a.status === "confirmado" ? " ✓" : " · por confirmar"
+                      }`,
+                  )
+                  .join("\n");
+                // DÍA LIQUIDADO O PAGADO (doc 10 §19): achurado, se ve
+                // cuántos hubo y no se abre (el motor igual lo rechaza).
+                if (f.quotationId === null && diasCerrados.has(d)) {
+                  if (tiene === 0) return <span />;
+                  return (
+                    <div
+                      title={[
+                        diasCerrados.get(d) === "pagado"
+                          ? "Día ya pagado en una nómina: no se puede cambiar"
+                          : "Día liquidado: para cambiarlo, devuélvelo a Liquidación",
+                        quienes || null,
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
+                      style={{ backgroundImage: ACHURADO }}
+                      className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
+                    >
+                      {tiene}
+                    </div>
+                  );
+                }
+                // El restaurante no tiene cuota: muestra cuántos van, o un
+                // + para empezar a poner gente.
+                if (f.quotationId === null)
+                  return (
                     <button
                       type="button"
                       onClick={() =>
-                        f.quotationId === null
-                          ? setCargosPlanta((a) => a.filter((x) => x !== f.cargoId))
-                          : setCargosDeEvento((c) => ({
-                              ...c,
-                              [f.quotationId!]: (c[f.quotationId!] ?? []).filter(
-                                (x) => x !== f.cargoId,
-                              ),
-                            }))
+                        setCasilla(abierta ? null : { dia: d, fila: f })
                       }
-                      aria-label={`Quitar el cargo ${f.cargo}`}
-                      title="Quitar este cargo de la vista"
-                      className="ml-1.5 text-gray-300 hover:text-red-600 align-middle"
+                      title={
+                        [
+                          necesita > 0
+                            ? `${String(tiene)} de ${String(necesita)}`
+                            : `${String(tiene)} puestos, sin cupo costeado`,
+                          porConfirmar > 0
+                            ? `${String(porConfirmar)} por confirmar`
+                            : null,
+                          quienes || null,
+                        ]
+                          .filter(Boolean)
+                          .join("\n") || undefined
+                      }
+                      className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors ${
+                        abierta
+                          ? "bg-blue-600 text-white"
+                          : tiene === 0
+                            ? // El «+» vacío en el color de su sección
+                              // (09-11-2026): lila el Staff, azul la planta.
+                              f.ocasional
+                              ? "text-violet-300 hover:bg-violet-50 hover:text-violet-600"
+                              : "text-blue-300 hover:bg-blue-50 hover:text-blue-600"
+                            : // LA MISMA REGLA QUE ARRIBA (Felipe, 17-08):
+                              // ámbar mientras alguien esté por confirmar,
+                              // y recién con todos confirmados el color
+                              // propio — LILA el refuerzo por día, AZUL la
+                              // planta. Antes el Staff no distinguía nada.
+                              porConfirmar > 0
+                              ? "bg-amber-50 text-amber-800 hover:bg-amber-100"
+                              : f.ocasional
+                                ? "bg-violet-50 text-violet-800 hover:bg-violet-100"
+                                : "bg-blue-50 text-blue-800 hover:bg-blue-100"
+                      }`}
                     >
-                      <X className="w-3.5 h-3.5 inline" />
+                      {tiene > 0 ? tiene : "+"}
                     </button>
-                  )}
-                {f.sinRepartir > 0 && (
-                  <span
-                    className="ml-2 text-[11px] text-amber-700"
-                    title="Cupos sin día asignado: repártelos en la grilla del evento (Post-Venta → Gestión)"
-                  >
-                    +{f.sinRepartir} sin día
-                  </span>
-                )}
-              </>
-            ),
-            cantidadEn: (d) => f.necesita.get(d) || 0,
-            onCambiar: () => {},
-            // La celda de la sábana: tiene/necesita, ámbar donde falta,
-            // verde donde está cubierto. Pincha y se abre la casilla.
-            renderCelda: (d) => {
-              // La fila vacía de Personal Staff solo sostiene su «+ cargo».
-              if (f.cargoId === -1 && f.quotationId === null)
-                return <span className="text-gray-200"> </span>;
-              const gente = enCasilla(f, d);
-              const necesita = f.necesita.get(d) || 0;
-              const tiene = gente.length;
-              const abierta =
-                !!casilla &&
-                claveDeFila(casilla.fila) === claveDeFila(f) &&
-                (casilla.dias ? casilla.dias.includes(d) : casilla.dia === d);
-              // Pintada de azul también mientras se arrastra por ella.
-              const marcada = abierta || enArrastre(f, d);
-              // UNA SOLA REGLA (Felipe, 15-08): verde solo si están
-              // TODOS y todos confirmados. Dos nombres puestos que no
-              // han confirmado no son un día resuelto — todavía te
-              // pueden fallar.
-              const porConfirmar = gente.filter(
-                (a) => a.status !== "confirmado",
-              ).length;
-              const listo = tiene >= necesita && necesita > 0 && porConfirmar === 0;
-              // Quién está y cómo va, sin abrir la casilla (Felipe, 15-08).
-              const quienes = gente
-                .map(
-                  (a) =>
-                    `${a.people?.name ?? "—"}${
-                      a.status === "confirmado" ? " ✓" : " · por confirmar"
-                    }`,
-                )
-                .join("\n");
-              // DÍA YA PAGADO: achurado como el evento realizado, se ve
-              // cuántos hubo y no se abre (el motor igual lo rechaza).
-              if (f.quotationId === null && diasPagados.has(d)) {
-                if (tiene === 0) return <span />;
-                return (
-                  <div
-                    title={["Día ya pagado en una nómina: no se puede cambiar", quienes || null]
-                      .filter(Boolean)
-                      .join("\n")}
-                    style={{ backgroundImage: ACHURADO }}
-                    className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
-                  >
-                    {tiene}
-                  </div>
-                );
-              }
-              // El restaurante no tiene cuota: muestra cuántos van, o un
-              // + para empezar a poner gente.
-              if (f.quotationId === null)
-                return (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCasilla(abierta ? null : { dia: d, fila: f })
-                    }
-                    title={
-                    [
-                      necesita > 0
-                        ? `${String(tiene)} de ${String(necesita)}`
-                        : `${String(tiene)} puestos, sin cupo costeado`,
-                      porConfirmar > 0
-                        ? `${String(porConfirmar)} por confirmar`
-                        : null,
-                      quienes || null,
-                    ]
-                      .filter(Boolean)
-                      .join("\n") || undefined
-                  }
-                    className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors ${
-                      abierta
-                        ? "bg-blue-600 text-white"
-                        : tiene === 0
-                          ? // El «+» vacío en el color de su sección
-                            // (09-11-2026): lila el Staff, azul la planta.
-                            f.ocasional
-                            ? "text-violet-300 hover:bg-violet-50 hover:text-violet-600"
-                            : "text-blue-300 hover:bg-blue-50 hover:text-blue-600"
-                          : // LA MISMA REGLA QUE ARRIBA (Felipe, 17-08):
-                            // ámbar mientras alguien esté por confirmar,
-                            // y recién con todos confirmados el color
-                            // propio — LILA el refuerzo por día, AZUL la
-                            // planta. Antes el Staff no distinguía nada.
-                            porConfirmar > 0
-                            ? "bg-amber-50 text-amber-800 hover:bg-amber-100"
-                            : f.ocasional
-                              ? "bg-violet-50 text-violet-800 hover:bg-violet-100"
-                              : "bg-blue-50 text-blue-800 hover:bg-blue-100"
-                    }`}
-                  >
-                    {tiene > 0 ? tiene : "+"}
-                  </button>
-                );
-              // EVENTO REALIZADO (Felipe, 30-11-2026: «que se achuren las
-              // casillas para cargar gente»): se ve lo que hubo, achurado,
-              // y no se abre. Sin nada, en blanco: no hay «+».
-              if (esRealizado(f)) {
-                if (necesita === 0 && tiene === 0) return <span />;
-                return (
-                  <div
-                    title={["Evento realizado: ya no se le carga gente", quienes || null]
-                      .filter(Boolean)
-                      .join("\n")}
-                    style={{ backgroundImage: ACHURADO }}
-                    className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
-                  >
-                    {necesita === 0 ? tiene : `${String(tiene)}/${String(necesita)}`}
-                  </div>
-                );
-              }
-              // UN DÍA DEL EVENTO SIEMPRE SE PUEDE USAR, tenga o no
-              // cupo asignado (Felipe, 15-08: "tampoco puedo agregarle
-              // acá personal"). Antes, si el cupo había quedado "sin
-              // día", la casilla era un punto muerto.
-              const esDelEvento = f.diasDelEvento.has(d);
-              // Y TAMBIÉN ANTES Y DESPUÉS (Felipe, 09-11-2026: "¿no
-              // deberíamos poner más en todas las filas? así si llamé
-              // gente antes vinculada a un evento se puede"): hasta 4
-              // días antes y 4 después, el mismo tope que Gestión. Esa
-              // gente queda en el evento y en su costo.
-              const esDiaDeMas = !esDelEvento && !!f.diasConMas?.has(d);
-              if (necesita === 0 && tiene === 0) {
-                // Fuera del evento, en blanco (09-11-2026: sin puntitos).
-                if (!esDelEvento && !esDiaDeMas) return <span />;
+                  );
+                // EVENTO LIQUIDADO O PAGADO (Felipe, 03-12-2026: «el evento
+                // se liquida y se achura»): se ve lo que hubo, achurado, y no
+                // se abre. Sin nada, en blanco: no hay «+». El realizado sin
+                // liquidar sigue abierto y pregunta al abrir la casilla.
+                if (esCerrado(f)) {
+                  if (necesita === 0 && tiene === 0) return <span />;
+                  return (
+                    <div
+                      title={[
+                        eventosCerrados.get(f.quotationId!) === "pagado"
+                          ? "Evento ya pagado en una nómina: no se puede cambiar"
+                          : "Evento liquidado: para cambiarlo, devuélvelo a Liquidación",
+                        quienes || null,
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
+                      style={{ backgroundImage: ACHURADO }}
+                      className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
+                    >
+                      {necesita === 0
+                        ? tiene
+                        : `${String(tiene)}/${String(necesita)}`}
+                    </div>
+                  );
+                }
+                // UN DÍA DEL EVENTO SIEMPRE SE PUEDE USAR, tenga o no
+                // cupo asignado (Felipe, 15-08: "tampoco puedo agregarle
+                // acá personal"). Antes, si el cupo había quedado "sin
+                // día", la casilla era un punto muerto.
+                const esDelEvento = f.diasDelEvento.has(d);
+                // Y TAMBIÉN ANTES Y DESPUÉS (Felipe, 09-11-2026: "¿no
+                // deberíamos poner más en todas las filas? así si llamé
+                // gente antes vinculada a un evento se puede"): hasta 4
+                // días antes y 4 después, el mismo tope que Gestión. Esa
+                // gente queda en el evento y en su costo.
+                const esDiaDeMas = !esDelEvento && !!f.diasConMas?.has(d);
+                if (necesita === 0 && tiene === 0) {
+                  // Fuera del evento, en blanco (09-11-2026: sin puntitos).
+                  if (!esDelEvento && !esDiaDeMas) return <span />;
+                  return (
+                    <button
+                      type="button"
+                      {...manejoDeArrastre(f, d)}
+                      onClick={() => {
+                        if (fueArrastre()) return;
+                        setDiaAbierto(null);
+                        // Un evento sin cargos pregunta primero cuál.
+                        if (f.cargoId === -1 && f.quotationId !== null) {
+                          setCasilla(null);
+                          setEligiendoCargo({
+                            quotationId: f.quotationId,
+                            dia: d,
+                          });
+                          return;
+                        }
+                        setCasilla(abierta ? null : { dia: d, fila: f });
+                      }}
+                      title={
+                        esDelEvento
+                          ? `Es día del evento — poner gente el ${d}`
+                          : `Antes o después del evento — poner gente el ${d}`
+                      }
+                      // Recuadro ÁMBAR: es el día del evento y no hay
+                      // nadie puesto. Salta a la vista sin leer nada
+                      // (Felipe, 15-08). Un día antes o después lleva un «+»
+                      // callado en el color del evento, y su cajita punteada
+                      // aparece al pasar el mouse (09-11-2026: la hilera de
+                      // cajitas pesaba más que lo importante).
+                      className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm border transition-colors select-none ${
+                        marcada
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : esDelEvento
+                            ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
+                            : `border-dashed ${colorDeFila(f).mas}`
+                      }`}
+                    >
+                      +
+                    </button>
+                  );
+                }
                 return (
                   <button
                     type="button"
@@ -1202,83 +1338,48 @@ export default function SemanaTab({
                     onClick={() => {
                       if (fueArrastre()) return;
                       setDiaAbierto(null);
-                      // Un evento sin cargos pregunta primero cuál.
-                      if (f.cargoId === -1 && f.quotationId !== null) {
-                        setCasilla(null);
-                        setEligiendoCargo({ quotationId: f.quotationId, dia: d });
-                        return;
-                      }
                       setCasilla(abierta ? null : { dia: d, fila: f });
                     }}
                     title={
-                      esDelEvento
-                        ? `Es día del evento — poner gente el ${d}`
-                        : `Antes o después del evento — poner gente el ${d}`
+                      [
+                        necesita > 0
+                          ? `${String(tiene)} de ${String(necesita)}`
+                          : `${String(tiene)} puestos, sin cupo costeado`,
+                        porConfirmar > 0
+                          ? `${String(porConfirmar)} por confirmar`
+                          : null,
+                        quienes || null,
+                      ]
+                        .filter(Boolean)
+                        .join("\n") || undefined
                     }
-                    // Recuadro ÁMBAR: es el día del evento y no hay
-                    // nadie puesto. Salta a la vista sin leer nada
-                    // (Felipe, 15-08). Un día antes o después lleva un «+»
-                    // callado en el color del evento, y su cajita punteada
-                    // aparece al pasar el mouse (09-11-2026: la hilera de
-                    // cajitas pesaba más que lo importante).
-                    className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm border transition-colors select-none ${
+                    // Sin cupos que cubrir no hay contra qué comparar: se
+                    // muestra solo cuánta gente hay, sin el "/0" que
+                    // parecía un error.
+                    className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors border select-none ${
                       marcada
                         ? "bg-blue-600 text-white border-blue-600"
-                        : esDelEvento
-                          ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
-                          : `border-dashed ${colorDeFila(f).mas}`
+                        : listo
+                          ? `bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ${
+                              esDelEvento
+                                ? "border-emerald-300"
+                                : "border-transparent"
+                            }`
+                          : // Todo lo que no está resuelto va ámbar: suave
+                            // por dentro y el borde más fuerte.
+                            "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
                     }`}
                   >
-                    +
+                    {necesita === 0
+                      ? tiene
+                      : `${String(tiene)}/${String(necesita)}`}
                   </button>
                 );
-              }
-              return (
-                <button
-                  type="button"
-                  {...manejoDeArrastre(f, d)}
-                  onClick={() => {
-                    if (fueArrastre()) return;
-                    setDiaAbierto(null);
-                    setCasilla(abierta ? null : { dia: d, fila: f });
-                  }}
-                  title={
-                    [
-                      necesita > 0
-                        ? `${String(tiene)} de ${String(necesita)}`
-                        : `${String(tiene)} puestos, sin cupo costeado`,
-                      porConfirmar > 0
-                        ? `${String(porConfirmar)} por confirmar`
-                        : null,
-                      quienes || null,
-                    ]
-                      .filter(Boolean)
-                      .join("\n") || undefined
-                  }
-                  // Sin cupos que cubrir no hay contra qué comparar: se
-                  // muestra solo cuánta gente hay, sin el "/0" que
-                  // parecía un error.
-                  className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors border select-none ${
-                    marcada
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : listo
-                        ? `bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ${
-                            esDelEvento
-                              ? "border-emerald-300"
-                              : "border-transparent"
-                          }`
-                        : // Todo lo que no está resuelto va ámbar: suave
-                          // por dentro y el borde más fuerte.
-                          "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
-                  }`}
-                >
-                  {necesita === 0 ? tiene : `${String(tiene)}/${String(necesita)}`}
-                </button>
-              );
-            },
-          }))}
+              },
+            }),
+          )}
         />
-      )}
+      }
 
       {diaAbierto && (
         <ResumenDelDia
@@ -1311,7 +1412,9 @@ export default function SemanaTab({
                     quotationId: e.id,
                     evento: rotuloEvento(e),
                     cargoId,
-                    cargo: catalogo.find((r) => r.id === cargoId)?.name ?? "Sin cargo",
+                    cargo:
+                      catalogo.find((r) => r.id === cargoId)?.name ??
+                      "Sin cargo",
                     necesita: new Map(),
                     sinRepartir: 0,
                     diasDelEvento: diasDe(e),
@@ -1349,6 +1452,31 @@ export default function SemanaTab({
                 // Una silla vacía no ocupa a nadie.
                 .filter((id): id is number => id != null),
             );
+          // EL RESGUARDO DE LA #199 (doc 10 §19): un evento realizado y sin
+          // liquidar se sigue corrigiendo, pero antes se pregunta. Con el sí,
+          // la casilla se abre y el alta viaja con `confirmar_realizado`.
+          if (
+            fila.quotationId !== null &&
+            esRealizado(fila) &&
+            !confirmados.has(fila.quotationId)
+          ) {
+            const qid = fila.quotationId;
+            return (
+              <Modal
+                titulo={fila.evento}
+                onCerrar={() => setCasilla(null)}
+                ancho="max-w-md"
+              >
+                <ConfirmInline
+                  question="Este evento ya se realizó: ¿agregar igual?"
+                  yesLabel="Sí, agregar"
+                  tono="normal"
+                  onYes={() => setConfirmados((c) => new Set(c).add(qid))}
+                  onNo={() => setCasilla(null)}
+                />
+              </Modal>
+            );
+          }
           return (
             <CasillaAbierta
               key={`${claveDeFila(fila)}|${casilla.dia}|${(casilla.dias ?? []).join(",")}`}
@@ -1411,7 +1539,8 @@ export default function SemanaTab({
                 const e = eventos.find((x) => x.id === quotationId);
                 if (!e) return;
                 const filaEvento: FilaSemana = filas.find(
-                  (x) => x.quotationId === quotationId && x.cargoId === fila.cargoId,
+                  (x) =>
+                    x.quotationId === quotationId && x.cargoId === fila.cargoId,
                 ) ?? {
                   quotationId,
                   evento: rotuloEvento(e),
@@ -1440,7 +1569,10 @@ function HorarioDelDia({
   onCambiar,
 }: {
   readonly asignacion: Asignacion;
-  readonly onCambiar: (id: number, cambios: Parameters<typeof updateStaff>[1]) => void;
+  readonly onCambiar: (
+    id: number,
+    cambios: Parameters<typeof updateStaff>[1],
+  ) => void;
 }) {
   // SIEMPRE EDITABLE (Felipe, 28-11-2026: «¿se puede dejar siempre
   // como editable, sin la necesidad del lápiz?»). Antes se veía el
@@ -1527,7 +1659,11 @@ function CasillaAbierta({
    *  seguro de Staff (09-11-2026). */
   readonly eventosDelDia: (dia: string) => readonly EventoDeLaPregunta[];
   /** El seguro respondió «Para la #N»: la persona va a ese evento. */
-  readonly onPonerEnEvento: (personId: number, dia: string, quotationId: string) => void;
+  readonly onPonerEnEvento: (
+    personId: number,
+    dia: string,
+    quotationId: string,
+  ) => void;
   /** El rango visible de la sábana, para mover a otro día. */
   readonly dias: readonly string[];
   readonly fila: FilaSemana;
@@ -1536,7 +1672,10 @@ function CasillaAbierta({
   readonly onCerrar: () => void;
   readonly onPoner: (personId: number, eleccion?: EleccionDiaExtra) => void;
   readonly onSacar: (id: number) => void;
-  readonly onCambiar: (id: number, cambios: Parameters<typeof updateStaff>[1]) => void;
+  readonly onCambiar: (
+    id: number,
+    cambios: Parameters<typeof updateStaff>[1],
+  ) => void;
   /** Los días del mes en que esa persona ya viene de planta. */
   /** Quiénes YA tienen jornada ese día en otra parte (su planta, u
    *  otro evento). No se ofrecen: ya están ocupados. */
@@ -1665,8 +1804,7 @@ function CasillaAbierta({
   // en "Personal aseo", donde quedaba con el color de la planta y
   // escondida dentro de su formato, como si fuera su jornada normal.
   // Para traer a alguien está la sección de Personal Staff.
-  const soloPlantaDeEsteCargo =
-    fila.quotationId === null && !fila.ocasional;
+  const soloPlantaDeEsteCargo = fila.quotationId === null && !fila.ocasional;
 
   // LA LISTA ES SOLO DE DISPONIBLES (Felipe, 18-08): "si el de planta
   // tiene turno no debería mostrármelo, y si viene como staff tampoco".
@@ -1784,324 +1922,342 @@ function CasillaAbierta({
       onCerrar={intentarCerrar}
     >
       <div className="space-y-3">
-
-      {/* LA CASILLA NO BAILA (Felipe, 28-11-2026: «como que baila el
+        {/* LA CASILLA NO BAILA (Felipe, 28-11-2026: «como que baila el
           modal, no es solo que se pone gris»). Antes, mientras se
           guardaba, aparecía un aviso arriba, todo quedaba gris y la fila
           nueva nacía chica y después crecía. Ahora la fila nueva nace de
           su tamaño final, con «guardando…» y sus controles quietos hasta
           que el servidor la confirma; lo demás sigue funcionando. */}
-      <div aria-busy={guardando} className="space-y-3">
-
-      {/* QUITAR UN PUESTO (30-11-2026): lo que falta es una silla vacía
+        <div aria-busy={guardando} className="space-y-3">
+          {/* QUITAR UN PUESTO (30-11-2026): lo que falta es una silla vacía
           de Gestión; si al final no se necesita, se quita acá de a una. */}
-      {puestosVacios > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
-          <span className="text-amber-800">
-            {puestosVacios === 1
-              ? "Falta 1 por conseguir"
-              : `Faltan ${String(puestosVacios)} por conseguir`}
-          </span>
-          <button
-            type="button"
-            onClick={onQuitarPuesto}
-            className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-xs text-amber-800 hover:bg-amber-100"
-          >
-            <X className="w-3.5 h-3.5" />
-            Quitar un puesto
-          </button>
-        </div>
-      )}
+          {puestosVacios > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+              <span className="text-amber-800">
+                {puestosVacios === 1
+                  ? "Falta 1 por conseguir"
+                  : `Faltan ${String(puestosVacios)} por conseguir`}
+              </span>
+              <button
+                type="button"
+                onClick={onQuitarPuesto}
+                className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-1 text-xs text-amber-800 hover:bg-amber-100"
+              >
+                <X className="w-3.5 h-3.5" />
+                Quitar un puesto
+              </button>
+            </div>
+          )}
 
-      {enLista.length > 0 && (
-        <ul className="space-y-1.5">
-          {enLista.map((a) => (
-            <li key={a.id} className="bg-white border border-gray-200 rounded-lg px-3 py-2">
-            {/* La fila que se está guardando (id negativo) es la misma
+          {enLista.length > 0 && (
+            <ul className="space-y-1.5">
+              {enLista.map((a) => (
+                <li
+                  key={a.id}
+                  className="bg-white border border-gray-200 rounded-lg px-3 py-2"
+                >
+                  {/* La fila que se está guardando (id negativo) es la misma
                 fila, con sus controles apagados: no hay nada que mandar
                 al servidor hasta que exista. */}
-            {/* La jornada pagada como anticipo queda quieta (doc 10 §18). */}
-            <fieldset disabled={a.id < 0 || a.payroll_id != null} className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-gray-900">{a.people?.name ?? "—"}</span>
-              {a.payroll_id != null && (
-                <span
-                  className="text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-800"
-                  title="Su jornada ya se pagó como anticipo: horario y monto quedan fijos"
-                >
-                  anticipo
-                </span>
-              )}
-              {/* El tipo es una ETIQUETA, no un botón (Felipe, 15-08:
+                  {/* La jornada pagada como anticipo queda quieta (doc 10 §18). */}
+                  <fieldset
+                    disabled={a.id < 0 || a.payroll_id != null}
+                    className="space-y-1.5 min-w-0"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-900">
+                        {a.people?.name ?? "—"}
+                      </span>
+                      {a.payroll_id != null && (
+                        <span
+                          className="text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-800"
+                          title="Su jornada ya se pagó como anticipo: horario y monto quedan fijos"
+                        >
+                          anticipo
+                        </span>
+                      )}
+                      {/* El tipo es una ETIQUETA, no un botón (Felipe, 15-08:
                   "tampoco se nota que se puede cambiar"). Lo que sí se
                   toca es el monto, que ahora está SIEMPRE — así se le
                   puede pagar un día suelto a alguien de planta sin
                   cambiarle el tipo. */}
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full ${chipTipoPersona(a.kind)}`}
-              >
-                {etiquetaTipoPersona(a.kind)}
-              </span>
-              {a.id < 0 && (
-                <span className="inline-flex items-center gap-1 text-xs text-gray-500">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  guardando…
-                </span>
-              )}
-              {variosDias && suyasEnLosDias(a).length < variosDias.length && (
-                <span className="text-xs text-amber-700">
-                  en {suyasEnLosDias(a).length} de {variosDias.length} días
-                </span>
-              )}
-              <span className="flex-1" />
-              {/* LA PLANTA NO LLEVA MONTO EN SU JORNADA (Felipe,
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full ${chipTipoPersona(a.kind)}`}
+                      >
+                        {etiquetaTipoPersona(a.kind)}
+                      </span>
+                      {a.id < 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          guardando…
+                        </span>
+                      )}
+                      {variosDias &&
+                        suyasEnLosDias(a).length < variosDias.length && (
+                          <span className="text-xs text-amber-700">
+                            en {suyasEnLosDias(a).length} de {variosDias.length}{" "}
+                            días
+                          </span>
+                        )}
+                      <span className="flex-1" />
+                      {/* LA PLANTA NO LLEVA MONTO EN SU JORNADA (Felipe,
                   15-08): su sueldo ya la cubre. La caja aparece solo
                   donde el día SÍ se paga —el staff, y el planta que
                   viene a un evento, que ese día entra como freelance. */}
-              {a.kind === "planta" ? (
-                <span className="w-24" />
-              ) : (
-                <div
-                  className={`w-24 relative ${
-                    vibrando && !a.amount ? "animate-vibrar" : ""
-                  }`}
-                >
-                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none">
-                    $
-                  </span>
-                  <NumberInput
-                    value={a.amount ?? undefined}
-                    onChange={(v: number | undefined) =>
-                      cambiarEnLosDias(a.id, { amount: v ?? null })
-                    }
-                    placeholder="0"
-                    aria-label={`Monto del día de ${a.people?.name ?? "la persona"}`}
-                    className={`w-full border rounded-lg pl-5 pr-2 py-1 text-sm text-right ${
-                      !a.amount
-                        ? "border-amber-400 bg-amber-50"
-                        : "border-gray-300"
-                    }`}
-                  />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  // Sin monto no se confirma: el backend lo rechaza
-                  // igual, pero acá se dice antes de intentarlo.
-                  if (
-                    a.status !== "confirmado" &&
-                    a.kind !== "planta" &&
-                    !a.amount
-                  ) {
-                    toast.warn("Ponle el monto del día antes de confirmarla.");
-                    return;
-                  }
-                  cambiarEnLosDias(a.id, {
-                    status:
-                      a.status === "confirmado" ? "por_confirmar" : "confirmado",
-                  });
-                }}
-                className={`text-xs px-2 py-1 rounded ${
-                  a.status === "confirmado"
-                    ? "text-emerald-700 hover:bg-emerald-50"
-                    : "text-amber-700 hover:bg-amber-50"
-                }`}
-              >
-                {a.status === "confirmado" ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" /> confirmada
-                  </span>
-                ) : (
-                  "por confirmar"
-                )}
-              </button>
-              {/* EL MINI CALENDARIO: en la PLANTA se marca y se mueve
+                      {a.kind === "planta" ? (
+                        <span className="w-24" />
+                      ) : (
+                        <div
+                          className={`w-24 relative ${
+                            vibrando && !a.amount ? "animate-vibrar" : ""
+                          }`}
+                        >
+                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none">
+                            $
+                          </span>
+                          <NumberInput
+                            value={a.amount ?? undefined}
+                            onChange={(v: number | undefined) =>
+                              cambiarEnLosDias(a.id, { amount: v ?? null })
+                            }
+                            placeholder="0"
+                            aria-label={`Monto del día de ${a.people?.name ?? "la persona"}`}
+                            className={`w-full border rounded-lg pl-5 pr-2 py-1 text-sm text-right ${
+                              !a.amount
+                                ? "border-amber-400 bg-amber-50"
+                                : "border-gray-300"
+                            }`}
+                          />
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // Sin monto no se confirma: el backend lo rechaza
+                          // igual, pero acá se dice antes de intentarlo.
+                          if (
+                            a.status !== "confirmado" &&
+                            a.kind !== "planta" &&
+                            !a.amount
+                          ) {
+                            toast.warn(
+                              "Ponle el monto del día antes de confirmarla.",
+                            );
+                            return;
+                          }
+                          cambiarEnLosDias(a.id, {
+                            status:
+                              a.status === "confirmado"
+                                ? "por_confirmar"
+                                : "confirmado",
+                          });
+                        }}
+                        className={`text-xs px-2 py-1 rounded ${
+                          a.status === "confirmado"
+                            ? "text-emerald-700 hover:bg-emerald-50"
+                            : "text-amber-700 hover:bg-amber-50"
+                        }`}
+                      >
+                        {a.status === "confirmado" ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" /> confirmada
+                          </span>
+                        ) : (
+                          "por confirmar"
+                        )}
+                      </button>
+                      {/* EL MINI CALENDARIO: en la PLANTA se marca y se mueve
                   (15-08). En un EVENTO se abre de SOLO LECTURA (Felipe,
                   17-08: "tampoco puedo ver su calendario desde la
                   sección eventos") — se ve en qué anda la persona ese
                   mes, pero los días de evento se cambian en la
                   planificación del evento, como se acordó el 15-08. */}
-              {a.person_id != null && (
-                <button
-                  type="button"
-                  onClick={() => setMoviendo(moviendo === a.id ? null : a.id)}
-                  title={
-                    fila.quotationId === null
-                      ? "Marcar en qué días viene"
-                      : "Ver en qué anda ese mes"
-                  }
-                  aria-label={`Días de ${a.people?.name ?? "la persona"}`}
-                  className={`p-1 rounded ${
-                    moviendo === a.id
-                      ? "text-blue-700 bg-blue-50"
-                      : "text-gray-400 hover:text-blue-700 hover:bg-blue-50"
-                  }`}
-                >
-                  <CalendarDays className="w-4 h-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => sacarDeLosDias(a)}
-                aria-label={`Sacar a ${a.people?.name}`}
-                className="p-1 text-gray-300 hover:text-red-600 rounded"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
+                      {a.person_id != null && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMoviendo(moviendo === a.id ? null : a.id)
+                          }
+                          title={
+                            fila.quotationId === null
+                              ? "Marcar en qué días viene"
+                              : "Ver en qué anda ese mes"
+                          }
+                          aria-label={`Días de ${a.people?.name ?? "la persona"}`}
+                          className={`p-1 rounded ${
+                            moviendo === a.id
+                              ? "text-blue-700 bg-blue-50"
+                              : "text-gray-400 hover:text-blue-700 hover:bg-blue-50"
+                          }`}
+                        >
+                          <CalendarDays className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => sacarDeLosDias(a)}
+                        aria-label={`Sacar a ${a.people?.name}`}
+                        className="p-1 text-gray-300 hover:text-red-600 rounded"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
-            {/* MOVER DE DÍA (Felipe, 15-08: "pasa mucho que cambiamos
+                    {/* MOVER DE DÍA (Felipe, 15-08: "pasa mucho que cambiamos
                 días para adecuarnos al trabajo"): se elige el día nuevo
                 del rango visible y la asignación se muda con su horario
                 y todo. Si allá ya estaba, el backend lo dice y no pasa
                 nada. Los libres de la persona salen en ámbar. */}
-            {moviendo === a.id && a.person_id != null && (
-              <MiniCalendario
-                dias={dias}
-                persona={personas.find((p) => p.id === a.person_id) ?? null}
-                diasQueViene={diasDePlanta(a.person_id)}
-                asignaciones={todoElStaff.filter(
-                  (s) => s.person_id === a.person_id,
-                )}
-                jornadasParaHoras={todoElStaffCrudo.filter(
-                  (s) => s.person_id === a.person_id,
-                )}
-                diasEnEvento={diasEnEvento(a.person_id)}
-                soloLectura={fila.quotationId !== null}
-                onMarcar={(d) => intentarPoner(a.person_id!, d)}
-                onDesmarcar={(d) => onSacarDelDia(a.person_id!, d)}
-                onCerrar={() => setMoviendo(null)}
-              />
-            )}
+                    {moviendo === a.id && a.person_id != null && (
+                      <MiniCalendario
+                        dias={dias}
+                        persona={
+                          personas.find((p) => p.id === a.person_id) ?? null
+                        }
+                        diasQueViene={diasDePlanta(a.person_id)}
+                        asignaciones={todoElStaff.filter(
+                          (s) => s.person_id === a.person_id,
+                        )}
+                        jornadasParaHoras={todoElStaffCrudo.filter(
+                          (s) => s.person_id === a.person_id,
+                        )}
+                        diasEnEvento={diasEnEvento(a.person_id)}
+                        soloLectura={fila.quotationId !== null}
+                        onMarcar={(d) => intentarPoner(a.person_id!, d)}
+                        onDesmarcar={(d) => onSacarDelDia(a.person_id!, d)}
+                        onCerrar={() => setMoviendo(null)}
+                      />
+                    )}
 
-            {/* El horario del DÍA (etapa 4): editable para todos — planta
+                    {/* El horario del DÍA (etapa 4): editable para todos — planta
                 y freelance — porque cuando el cliente parte antes, se
                 conversa y se ajusta. La colación se descuenta (30 min o
                 1 h) y las horas se calculan solas. El tope es INFORMATIVO:
                 un freelance de 12 horas está bien pagado; el aviso sirve
                 para pensar si convenían dos turnos. */}
-            <HorarioDelDia asignacion={a} onCambiar={cambiarEnLosDias} />
-            {/* La advertencia de horas, donde se asignan las horas
+                    <HorarioDelDia
+                      asignacion={a}
+                      onCambiar={cambiarEnLosDias}
+                    />
+                    {/* La advertencia de horas, donde se asignan las horas
                 (capítulo 11): solo jornadas de planta — en un evento lo
                 planificado siempre es freelance, así que acá solo puede
                 aparecer en la fila del restaurante. */}
-            {a.kind === "planta" &&
-              a.person_id != null &&
-              (() => {
-                const p = personas.find((x) => x.id === a.person_id);
-                return p ? (
-                  <AdvertenciaHorasSemana
-                    persona={p}
-                    dia={dia}
-                    jornadas={todoElStaffCrudo.filter(
-                      (s) => s.person_id === a.person_id,
-                    )}
-                  />
-                ) : null;
-              })()}
-            </fieldset>
-            </li>
-          ))}
-        </ul>
-      )}
+                    {a.kind === "planta" &&
+                      a.person_id != null &&
+                      (() => {
+                        const p = personas.find((x) => x.id === a.person_id);
+                        return p ? (
+                          <AdvertenciaHorasSemana
+                            persona={p}
+                            dia={dia}
+                            jornadas={todoElStaffCrudo.filter(
+                              (s) => s.person_id === a.person_id,
+                            )}
+                          />
+                        ) : null;
+                      })()}
+                  </fieldset>
+                </li>
+              ))}
+            </ul>
+          )}
 
-      {/* El buscador va ABAJO (Felipe, 15-08): arriba la gente que ya
+          {/* El buscador va ABAJO (Felipe, 15-08): arriba la gente que ya
           está, para que la lista desplegada no la tape. */}
-      <AgregadorDeItems
-        opciones={disponibles}
-        onAgregar={(v) => {
-          const personId = Number(v);
-          if (!variosDias) {
-            intentarPoner(personId, dia);
-            return;
-          }
-          // A cada día elegido que todavía no la tenga.
-          for (const d of variosDias)
-            if (!estaElDia(personId, d)) intentarPoner(personId, d);
-        }}
-        abierto={abierto}
-        onAbiertoChange={setAbierto}
-        placeholder={
-          disponibles.length === 0
-            ? variosDias
-              ? "Nadie libre en todos esos días"
-              : "Nadie disponible ese día"
-            : soloPlantaDeEsteCargo
-              ? `Traer a alguien de planta de ${fila.cargo}…`
-              : "Buscar y poner a alguien…"
-        }
-      />
-      {esEvento && disponibles.length === 0 && (
-        <p className="text-xs text-amber-700">
-          {variosDias
-            ? "Nadie está libre en todos esos días. Elige menos días, o pon a cada uno en su día."
-            : "Todos están ocupados ese día: en el staff, en otro evento o ya en esta casilla. Solo se ofrece gente disponible."}
-        </p>
-      )}
-
-      <p className="text-xs text-gray-500">
-        {soloPlantaDeEsteCargo ? (
-          <>
-            Acá se administra la <strong>jornada de la planta</strong>: su
-            horario y en qué días viene. Para traer a alguien de fuera —o a
-            un planta en otro cargo— está <strong>Personal Staff</strong>.
-          </>
-        ) : (
-          <>
-            El tipo y el monto son{" "}
-            <strong>
+          <AgregadorDeItems
+            opciones={disponibles}
+            onAgregar={(v) => {
+              const personId = Number(v);
+              if (!variosDias) {
+                intentarPoner(personId, dia);
+                return;
+              }
+              // A cada día elegido que todavía no la tenga.
+              for (const d of variosDias)
+                if (!estaElDia(personId, d)) intentarPoner(personId, d);
+            }}
+            abierto={abierto}
+            onAbiertoChange={setAbierto}
+            placeholder={
+              disponibles.length === 0
+                ? variosDias
+                  ? "Nadie libre en todos esos días"
+                  : "Nadie disponible ese día"
+                : soloPlantaDeEsteCargo
+                  ? `Traer a alguien de planta de ${fila.cargo}…`
+                  : "Buscar y poner a alguien…"
+            }
+          />
+          {esEvento && disponibles.length === 0 && (
+            <p className="text-xs text-amber-700">
               {variosDias
-                ? `de estos ${String(variosDias.length)} días`
-                : "de este día"}
-            </strong>
-            : cambiarlos
-            acá no toca la ficha de la persona. Un planta que viene a un
-            evento se marca freelance y esa jornada sí se paga.
-          </>
-        )}
-      </p>
+                ? "Nadie está libre en todos esos días. Elige menos días, o pon a cada uno en su día."
+                : "Todos están ocupados ese día: en el staff, en otro evento o ya en esta casilla. Solo se ofrece gente disponible."}
+            </p>
+          )}
 
-      {pregunta &&
-        (() => {
-          const p = personas.find((x) => x.id === pregunta.personId);
-          if (!p) return null;
-          return (
-            <PreguntaDiaExtra
-              persona={p}
-              dia={pregunta.dia}
-              onCerrar={() => setPregunta(null)}
-              onElegir={(eleccion) => {
-                setPregunta(null);
-                onPonerEnDia(pregunta.personId, pregunta.dia, eleccion);
-              }}
-            />
-          );
-        })()}
+          <p className="text-xs text-gray-500">
+            {soloPlantaDeEsteCargo ? (
+              <>
+                Acá se administra la <strong>jornada de la planta</strong>: su
+                horario y en qué días viene. Para traer a alguien de fuera —o a
+                un planta en otro cargo— está <strong>Personal Staff</strong>.
+              </>
+            ) : (
+              <>
+                El tipo y el monto son{" "}
+                <strong>
+                  {variosDias
+                    ? `de estos ${String(variosDias.length)} días`
+                    : "de este día"}
+                </strong>
+                : cambiarlos acá no toca la ficha de la persona. Un planta que
+                viene a un evento se marca freelance y esa jornada sí se paga.
+              </>
+            )}
+          </p>
 
-      {seguro &&
-        (() => {
-          const p = personas.find((x) => x.id === seguro.personId);
-          if (!p) return null;
-          return (
-            <PreguntaDelEvento
-              persona={p}
-              cargo={fila.cargo}
-              dia={seguro.dia}
-              eventos={eventosDelDia(seguro.dia)}
-              onCerrar={() => setSeguro(null)}
-              onEvento={(quotationId) => {
-                setSeguro(null);
-                onPonerEnEvento(seguro.personId, seguro.dia, quotationId);
-              }}
-              onStaff={() => {
-                setSeguro(null);
-                seguirPoniendo(seguro.personId, seguro.dia);
-              }}
-            />
-          );
-        })()}
-      </div>
+          {pregunta &&
+            (() => {
+              const p = personas.find((x) => x.id === pregunta.personId);
+              if (!p) return null;
+              return (
+                <PreguntaDiaExtra
+                  persona={p}
+                  dia={pregunta.dia}
+                  onCerrar={() => setPregunta(null)}
+                  onElegir={(eleccion) => {
+                    setPregunta(null);
+                    onPonerEnDia(pregunta.personId, pregunta.dia, eleccion);
+                  }}
+                />
+              );
+            })()}
+
+          {seguro &&
+            (() => {
+              const p = personas.find((x) => x.id === seguro.personId);
+              if (!p) return null;
+              return (
+                <PreguntaDelEvento
+                  persona={p}
+                  cargo={fila.cargo}
+                  dia={seguro.dia}
+                  eventos={eventosDelDia(seguro.dia)}
+                  onCerrar={() => setSeguro(null)}
+                  onEvento={(quotationId) => {
+                    setSeguro(null);
+                    onPonerEnEvento(seguro.personId, seguro.dia, quotationId);
+                  }}
+                  onStaff={() => {
+                    setSeguro(null);
+                    seguirPoniendo(seguro.personId, seguro.dia);
+                  }}
+                />
+              );
+            })()}
+        </div>
       </div>
     </Modal>
   );

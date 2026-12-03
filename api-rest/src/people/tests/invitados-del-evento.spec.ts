@@ -82,7 +82,9 @@ describe('repartir un día con invitados del evento', () => {
       descansan: [8],
     });
     await service.repartir(9, { ...PCTS, invitados: [101] }, 1);
-    expect(repo.addStaffEnLote).toHaveBeenCalledWith([]);
+    expect(repo.addStaffEnLote).toHaveBeenCalledWith([], {
+      soloLoPagado: true,
+    });
     // El pozo se reparte igual, entre los que sí vinieron.
     expect(repo.updateStaff).toHaveBeenCalledWith(
       50,
@@ -120,18 +122,21 @@ describe('repartir un día con invitados del evento', () => {
       porId: { 101: filaEvento(101, 8) },
     });
     await service.repartir(9, { ...PCTS, invitados: [101] }, 1);
-    expect(repo.addStaffEnLote).toHaveBeenCalledWith([
-      expect.objectContaining({
-        person_id: 8,
-        quotation_id: null,
-        day: '2026-08-14',
-        solo_propina: true,
-        amount: null,
-        starts_at: '12:00',
-        ends_at: '21:00',
-        role_id: 2,
-      }),
-    ]);
+    expect(repo.addStaffEnLote).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          person_id: 8,
+          quotation_id: null,
+          day: '2026-08-14',
+          solo_propina: true,
+          amount: null,
+          starts_at: '12:00',
+          ends_at: '21:00',
+          role_id: 2,
+        }),
+      ],
+      { soloLoPagado: true },
+    );
   });
 
   it('volver a repartir sin el invitado borra su fila solo-de-propina', async () => {
@@ -159,8 +164,12 @@ describe('repartir un día con invitados del evento', () => {
     };
     const { service, repo } = armar({ delDia: [solo, planta] });
     await service.repartir(9, { ...PCTS, invitados: [] }, 1);
-    expect(repo.removeStaffEnLote).toHaveBeenCalledWith([60], 1);
-    expect(repo.addStaffEnLote).toHaveBeenCalledWith([]);
+    expect(repo.removeStaffEnLote).toHaveBeenCalledWith([60], 1, {
+      soloLoPagado: true,
+    });
+    expect(repo.addStaffEnLote).toHaveBeenCalledWith([], {
+      soloLoPagado: true,
+    });
   });
 
   it('el chip o el extra crean la fila solo-de-propina si no existe', async () => {
@@ -169,15 +178,18 @@ describe('repartir un día con invitados del evento', () => {
       porId: { 101: filaEvento(101, 8) },
     });
     await service.soloPropinaDelDia({ evento_staff_id: 101, no_tip: true }, 1);
-    expect(repo.addStaffEnLote).toHaveBeenCalledWith([
-      expect.objectContaining({
-        person_id: 8,
-        solo_propina: true,
-        no_tip: true,
-        amount: null,
-        starts_at: '12:00',
-      }),
-    ]);
+    expect(repo.addStaffEnLote).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          person_id: 8,
+          solo_propina: true,
+          no_tip: true,
+          amount: null,
+          starts_at: '12:00',
+        }),
+      ],
+      { soloLoPagado: true },
+    );
   });
 
   it('si la fila ya existe, el chip y el extra solo la corrigen', async () => {
@@ -196,7 +208,9 @@ describe('repartir un día con invitados del evento', () => {
       { evento_staff_id: 101, amount: 15_000 },
       1,
     );
-    expect(repo.updateStaff).toHaveBeenCalledWith(60, { amount: 15_000 }, 1);
+    expect(repo.updateStaff).toHaveBeenCalledWith(60, { amount: 15_000 }, 1, {
+      soloLoPagado: true,
+    });
     expect(repo.addStaffEnLote).not.toHaveBeenCalled();
   });
 
@@ -217,7 +231,9 @@ describe('repartir un día con invitados del evento', () => {
       porId: { 101: filaEvento(101, 8) },
     });
     await service.repartir(9, { ...PCTS, invitados: [101] }, 1);
-    expect(repo.addStaffEnLote).toHaveBeenCalledWith([]);
+    expect(repo.addStaffEnLote).toHaveBeenCalledWith([], {
+      soloLoPagado: true,
+    });
   });
 
   it('un invitado de otro día es un error', async () => {

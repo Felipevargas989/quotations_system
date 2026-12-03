@@ -159,11 +159,18 @@ describe('utils: el grupo y el mensaje', () => {
     expect(
       mensajeDelCandado(
         { day: DIA_PAGADO },
-        { payroll_id: 11, label: 'Nómina 10-11-2026' },
+        { motivo: 'pagado', payroll_id: 11, label: 'Nómina 10-11-2026' },
       ),
     ).toBe(MENSAJE);
     expect(
-      mensajeDelCandado({ quotation_id: 'q' }, { payroll_id: 7, label: null }),
+      mensajeDelCandado(
+        { quotation_id: 'q' },
+        {
+          motivo: 'pagado',
+          payroll_id: 7,
+          label: null,
+        },
+      ),
     ).toContain('Este evento ya se pagó en la nómina N° 7');
   });
 });
