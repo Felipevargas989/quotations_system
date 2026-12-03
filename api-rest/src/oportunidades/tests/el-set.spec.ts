@@ -238,6 +238,10 @@ describe('el set para Mercado Público', () => {
       ['Formulario N°1 - firmado.pdf', null],
       ['Formulario N°2 - firmado.pdf', 'firmado con otro precio'],
     ]);
+    expect(
+      set.piezas.find((p) => p.nombre === 'Formulario N°2 - firmado.pdf')
+        ?.hechos,
+    ).toEqual([{ tipo: 'otro_precio', texto: 'firmado con otro precio' }]);
     expect(set.faltan).toContain(
       '«Formulario N°2 - firmado.pdf» está firmado con otro precio: bórralo y vuelve a armar la postulación.',
     );
@@ -288,7 +292,12 @@ describe('el set para Mercado Público', () => {
     });
     expect(
       pieza(set, 'Formulario N°3 - Experiencia - lleno.docx'),
-    ).toMatchObject({ carpetas: ['tecnica'], aviso: 'sin firma' });
+    ).toMatchObject({
+      carpetas: ['tecnica'],
+      aviso: 'sin firma',
+      // 159.1: el aviso viene con su tipo; «Validar todo» lee el tipo.
+      hechos: [{ tipo: 'sin_firma', texto: 'sin firma' }],
+    });
   });
 
   it('se firma y se borra (decisión 58): el PDF firmado solo va a la carpeta de su formulario, y avisa si se firmó con otro precio', () => {
@@ -392,6 +401,7 @@ describe('el set para Mercado Público', () => {
     expect(pieza(set, 'F30 septiembre.pdf')).toMatchObject({
       carpetas: ['administrativa'],
       aviso: 'vencido el 01-10-2026',
+      hechos: [{ tipo: 'vencido', texto: 'vencido el 01-10-2026' }],
     });
     expect(set.faltan).toEqual(
       expect.arrayContaining([
@@ -546,6 +556,8 @@ describe('el set para Mercado Público', () => {
         { nombre: 'OC 4352-103-SE23.pdf', ruta: 'c1/oferente/documentos/5' },
       ],
       aviso: 'con su respaldo adentro',
+      // 159.1: es información, con su tipo; no es un problema.
+      hechos: [{ tipo: 'respaldos_adentro', texto: 'con su respaldo adentro' }],
     });
   });
 

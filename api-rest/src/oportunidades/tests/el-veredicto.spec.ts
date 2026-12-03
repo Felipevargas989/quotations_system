@@ -5,7 +5,11 @@ import {
   huellaDe,
   type ResultadoDeLaIA,
 } from '../analisis/el-veredicto';
-import { archivosEnElZip, type PiezaDelSet } from '../postulacion/el-set';
+import {
+  archivosEnElZip,
+  type HechoDelArmado,
+  type PiezaDelSet,
+} from '../postulacion/el-set';
 
 // DECISIÓN 159 DEL DOC 17 (02-12): una sola regla para «Validar todo». Los
 // resultados son los de producción, medidos el 02-12 (las observaciones,
@@ -199,6 +203,7 @@ describe('decisión 159: el veredicto de «Validar todo»', () => {
     const anexo = pieza('Formulario N°2 - Declaración jurada.docx', {
       que_es: 'formulario',
       aviso: 'sin firma',
+      hechos: [{ tipo: 'sin_firma', texto: 'sin firma' }],
     });
     const v = veredicto(
       {
@@ -226,7 +231,11 @@ describe('decisión 159: el veredicto de «Validar todo»', () => {
 
   it('el hecho que la IA no nombra va en su propia fila; sin validar, el cartel lo dice igual', () => {
     const v = veredicto(null, [
-      pieza('Anexo 1.docx', { que_es: 'formulario', aviso: 'sin firma' }),
+      pieza('Anexo 1.docx', {
+        que_es: 'formulario',
+        aviso: 'sin firma',
+        hechos: [{ tipo: 'sin_firma', texto: 'sin firma' }],
+      }),
     ]);
     expect(v.cartel).toBe('no');
     expect(v.filas).toEqual([
@@ -243,11 +252,13 @@ describe('decisión 159: el veredicto de «Validar todo»', () => {
     const pedido = pieza('Patente 1 SEM 2026.pdf', {
       que_es: 'documento',
       aviso: 'vencido el 31-07-2026',
+      hechos: [{ tipo: 'vencido', texto: 'vencido el 31-07-2026' }],
     });
     const general = pieza('Certificado de vigencia.pdf', {
       que_es: 'documento',
       carpetas: ['otros'],
       aviso: 'vencido el 01-11-2026',
+      hechos: [{ tipo: 'vencido', texto: 'vencido el 01-11-2026' }],
     });
     const v = veredicto(VALIDACION_49, [pedido, general]);
     expect(v.cartel).toBe('no');
@@ -270,10 +281,67 @@ describe('decisión 159: el veredicto de «Validar todo»', () => {
     expect(veredicto(VALIDACION_50, [], false).cartel).toBe('vieja');
     const conHecho = veredicto(
       VALIDACION_49,
-      [pieza('Anexo 1.docx', { aviso: 'sin firma' })],
+      [
+        pieza('Anexo 1.docx', {
+          aviso: 'sin firma',
+          hechos: [{ tipo: 'sin_firma', texto: 'sin firma' }],
+        }),
+      ],
       false,
     );
     expect(conHecho.cartel).toBe('no');
+  });
+
+  it('159.1, la 23433: «con sus 10 respaldos adentro» es información; el Formulario N°3 que la IA dio por cumplido sigue «Listo»', () => {
+    const FORMULARIO_3 =
+      'Formulario N°3 - Experiencia del oferente - firmado.pdf';
+    const conRespaldos = pieza(FORMULARIO_3, {
+      que_es: 'formulario',
+      carpetas: ['tecnica'],
+      aviso: 'con sus 10 respaldos adentro',
+      hechos: [
+        { tipo: 'respaldos_adentro', texto: 'con sus 10 respaldos adentro' },
+      ],
+    });
+    const v = veredicto(
+      {
+        ...VALIDACION_50,
+        requisitos: [
+          ...VALIDACION_50.requisitos.slice(0, 33),
+          req(
+            'Formulario N°3 Experiencia del oferente, con sus respaldos',
+            'cumple',
+            'menor',
+            FORMULARIO_3,
+            'Las 10 órdenes calzan; «Aceptada» en vez de «Recepción conforme» solo influye en el puntaje.',
+          ),
+          VALIDACION_50.requisitos[34],
+        ],
+      },
+      [conRespaldos, pieza(OS10)],
+    );
+    expect(v.cartel).toBe('avisos');
+    expect(v.filas.filter((f) => f.estado === 'listo')).toHaveLength(34);
+    const f3 = v.filas.find((f) => f.donde === FORMULARIO_3);
+    expect(f3?.estado).toBe('listo');
+    expect(f3?.detalle.join(' ')).not.toContain('respaldos adentro');
+    // Sin validar, tampoco arma una fila propia.
+    expect(veredicto(null, [conRespaldos]).filas).toEqual([]);
+  });
+
+  it('159.1: cada tipo de hecho, en una sola tabla; un texto sin tipo no cambia nada', () => {
+    const con = (tipo: HechoDelArmado['tipo']) =>
+      veredicto(null, [pieza('X.pdf', { hechos: [{ tipo, texto: tipo }] })])
+        .filas[0]?.estado ?? null;
+    expect(con('sin_firma')).toBe('firmar');
+    expect(con('vencido')).toBe('vencido');
+    expect(con('otro_precio')).toBe('corregir');
+    expect(con('antes_de_la_oferta')).toBe('corregir');
+    expect(con('respaldos_adentro')).toBeNull();
+    expect(
+      veredicto(VALIDACION_49, [pieza('Y.pdf', { aviso: 'algo nuevo' })])
+        .cartel,
+    ).toBe('listo');
   });
 
   it('validando, mientras la IA lee', () => {
