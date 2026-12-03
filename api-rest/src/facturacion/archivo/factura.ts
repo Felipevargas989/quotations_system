@@ -9,7 +9,7 @@ import {
   rutDelReceptor,
   valorDeLaLinea,
 } from './comun';
-import { TASA_IVA, montosDesdeElNeto } from './montos';
+import { TASA_IVA, desgloseDelTotal, montosDesdeElNeto } from './montos';
 import {
   Avisos,
   SALTO,
@@ -64,6 +64,12 @@ export interface DatosDeFactura {
   totalEsperado?: number | null;
   /** Dónde sale: en el ambiente de prueba, sin correo (L11). */
   ambiente?: AmbienteDeFacturacion;
+  /**
+   * Las líneas van CON IVA (MntBruto = 1, posición 10 de ->Totales<-): la
+   * nota de crédito que anula una boleta copia sus líneas tal cual, como
+   * salieron, y el total calza al peso (doc 19 §9.5, L21). Solo notas.
+   */
+  montosBrutos?: boolean;
 }
 
 const NOMBRE: Record<TipoDeFactura, string> = {
@@ -175,7 +181,10 @@ export const armarFactura = (datos: DatosDeFactura): Armado => {
     };
   }
   const esNota = tipo === 56 || tipo === 61;
+  const brutos = !!datos.montosBrutos;
 
+  if (brutos && !esNota)
+    problemas.push('Solo una nota va con las líneas con IVA (montos brutos)');
   if (!Number.isInteger(datos.folio) || datos.folio < 0)
     problemas.push('Falta el folio del documento');
   if (!esFechaDelArchivo(datos.fecha))
@@ -221,13 +230,13 @@ export const armarFactura = (datos: DatosDeFactura): Armado => {
   );
   if (problemas.length) return { ok: false, problemas };
 
-  // Los montos, desde el neto de cada línea.
+  // Los montos, desde el neto de cada línea; con montos brutos, las
+  // líneas traen el IVA y el total es la suma (como en la boleta).
   const valores = lineas.map(valorDeLaLinea);
-  const montos = montosDesdeElNeto(
-    valores.reduce((s, v) => s + v, 0),
-    0,
-    TASA_IVA,
-  );
+  const suma = valores.reduce((s, v) => s + v, 0);
+  const montos = brutos
+    ? desgloseDelTotal(suma)
+    : montosDesdeElNeto(suma, 0, TASA_IVA);
   if (datos.totalEsperado != null && montos.total !== datos.totalEsperado) {
     const diferencia = montos.total - datos.totalEsperado;
     avisos.agregar(
@@ -286,6 +295,8 @@ export const armarFactura = (datos: DatosDeFactura): Armado => {
       TASA_IVA,
       pesosDelArchivo(montos.iva),
       pesosDelArchivo(montos.total),
+      // MntBruto: las líneas, los descuentos y los recargos van con IVA.
+      ...(brutos ? [1] : []),
     ]),
   );
   archivo.push('->Detalle<-');

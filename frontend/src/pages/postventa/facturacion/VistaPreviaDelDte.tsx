@@ -45,6 +45,7 @@ export default function VistaPreviaDelDte({
   puedeEmitir,
   emitiendo,
   solicita = false,
+  conIva = false,
   onVolver,
   onEmitir,
 }: {
@@ -59,12 +60,15 @@ export default function VistaPreviaDelDte({
   readonly emitiendo: boolean;
   /** §9.45: recepción no emite, manda la solicitud: el botón lo dice. */
   readonly solicita?: boolean;
+  /** La nota que anula una boleta copia sus líneas con IVA (L21). */
+  readonly conIva?: boolean;
   readonly onVolver: () => void;
   readonly onEmitir: () => void;
 }) {
   const r = pedida.receptor;
   const factura = pedida.tipo === 33;
   const boleta = pedida.tipo === 39;
+  const lineasConIva = boleta || conIva;
   const nombre = NOMBRE[pedida.tipo] ?? "documento";
   // La columna del descuento solo si alguna línea lo lleva (§9.22).
   const conDescuento = vista.lineas.some((l) => !!l.descuento);
@@ -144,13 +148,13 @@ export default function VistaPreviaDelDte({
               <th className="py-1 text-left font-medium">Detalle</th>
               <th className="w-14 py-1 pl-3 text-right font-medium">Cant.</th>
               <th className="w-28 py-1 pl-3 text-right font-medium">
-                {boleta ? "Precio" : "Precio neto"}
+                {lineasConIva ? "Precio" : "Precio neto"}
               </th>
               {conDescuento && (
                 <th className="w-16 py-1 pl-3 text-right font-medium">Desc.</th>
               )}
               <th className="w-28 py-1 pl-3 text-right font-medium">
-                {boleta ? "Total" : "Neto"}
+                {lineasConIva ? "Total" : "Neto"}
               </th>
             </tr>
           </thead>

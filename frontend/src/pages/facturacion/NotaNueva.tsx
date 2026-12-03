@@ -33,6 +33,8 @@ import { CabeceraDelDocumento, Seccion } from "./PiezasDelDocumento";
 // - de una factura, la nota de crédito: «Anular completa» (código 1),
 //   «Rebajar un monto» (código 3, nunca más de lo que le queda) o
 //   «Corregir un texto» (código 2, en $0, con lo que debe decir);
+// - de una boleta, solo la nota de crédito que la anula entera: el SII no
+//   deja rebajarla (se anula y se emite otra; L21, 03-12);
 // - de una nota de crédito, la de débito que la anula; de una de débito,
 //   la de crédito que la anula.
 // «Crear documento» la muestra tal como saldrá (la misma revisión que la
@@ -71,11 +73,13 @@ const QUE_HACE: Record<number, string> = {
 };
 const LO_QUE_MODIFICA: Record<string, string> = {
   "33": "la factura electrónica",
+  "39": "la boleta electrónica",
   "56": "la nota de débito electrónica",
   "61": "la nota de crédito electrónica",
 };
 const NOMBRE_DEL_DOCUMENTO: Record<number, string> = {
   33: "La factura",
+  39: "La boleta",
   56: "La nota de débito",
   61: "La nota de crédito",
 };
@@ -135,13 +139,14 @@ export default function NotaNueva({
   const [revisando, setRevisando] = useState(false);
   const [emitiendo, setEmitiendo] = useState(false);
 
-  // Lo que se puede modificar: las facturas y las notas del último año.
+  // Lo que se puede modificar: las facturas, las boletas y las notas del
+  // último año.
   const hoy = hoyEnChile();
   const desde = hoyEnChileMas(-365);
   const lista = useQuery({
     queryKey: ["facturacion", "lista", "para-notas", desde, hoy],
     queryFn: () =>
-      getListaDeFacturacion({ desde, hasta: hoy, tipos: [33, 56, 61] }),
+      getListaDeFacturacion({ desde, hasta: hoy, tipos: [33, 39, 56, 61] }),
     enabled: !doc,
   });
   const q = busqueda.trim();
@@ -248,7 +253,9 @@ export default function NotaNueva({
       {!doc ? (
         <Seccion
           titulo={
-            credito ? "¿Qué factura modifica?" : "¿Qué nota de crédito anula?"
+            credito
+              ? "¿Qué factura o boleta modifica?"
+              : "¿Qué nota de crédito anula?"
           }
         >
           <label className="relative block">
@@ -343,9 +350,11 @@ export default function NotaNueva({
             </div>
           ) : (
             <p className="text-xs text-gray-600">
-              {credito
-                ? "La nota de crédito anula la nota de débito."
-                : "La nota de débito anula la nota de crédito: la factura vuelve a quedar como estaba."}
+              {doc.tipo === 39
+                ? "La nota de crédito anula la boleta entera: el SII no deja rebajarla. Si el monto estaba mal, emite después otra boleta con el correcto."
+                : credito
+                  ? "La nota de crédito anula la nota de débito."
+                  : "La nota de débito anula la nota de crédito: la factura vuelve a quedar como estaba."}
             </p>
           )}
 
@@ -469,6 +478,7 @@ export default function NotaNueva({
               referencias: [],
             }}
             referencia={referenciaDe(vista)}
+            conIva={vista.referencia.tipo === "39"}
             puedeEmitir
             emitiendo={emitiendo}
             onVolver={() => setVista(null)}
