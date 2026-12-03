@@ -950,7 +950,7 @@ con un mini resumen de lo hablado en la bitácora.
    después de la tabla (`instrucciones.ts`: la estructura de la casa más el
    cerebro de «escribir»), Eventia pone la tabla verde con sus cifras
    (`tabla.ts`) y la firma real de contacto@ (`firma-de-contacto.ts`, la de
-   `graph_borrador.py`), y lo deja como borrador listo, sin aviso ámbar, en el
+   `graph_borrador.py`; desde el §25, `firma-del-complejo.ts`), y lo deja como borrador listo, sin aviso ámbar, en el
    hilo o en un correo nuevo. La IA también puede saltarla (pidió algo que
    requiere decisión de Felipe, no calza con el hilo).
 3. Una tarjeta por cotización (propuesta tipo `envio`, migración 217): para,
@@ -1160,7 +1160,7 @@ Esto reemplaza el «siempre desde contacto@» del 28-11 (§20) para esos dos.
 - La IA escribe con la voz del buzón (felipe@ en primera persona; los
   compartidos en plural). Las firmas de reservas@ y recepcion@ se copiaron de
   «Borradores de correo/herramientas/firmas» (`firma-de-reservas.ts`,
-  `firma-de-recepcion.ts`).
+  `firma-de-recepcion.ts`; desde el §25, una sola: `firma-del-complejo.ts`).
 - El seguimiento que queda como borrador se registra como los del botón: al
   salir, Eventia anota el envío y el próximo contacto (doc 18 §9). El correo
   a pedido que queda como borrador se anota en la bitácora al dejarlo.
@@ -1201,3 +1201,47 @@ Sin migración y sin cambios en la pantalla. Pruebas:
 no llega), `respuesta-con-belia.spec.ts` (la firma en el borrador, el dueño
 que envía, otra persona que no).
 
+## 25. La firma nueva del complejo en los tres buzones compartidos (02-12-2026; en el laboratorio)
+
+**El pedido.** El 02-12-2026 Felipe envió con BelIA la factura N° 412 desde
+contacto@ y pidió que la firma del complejo mantenga sus datos pero con el
+diseño de la suya y la de Camila. Aprobó la maqueta en el chat gerente
+(*"Sí, déjala"*): el logo con «Naturaleza, descanso y momentos
+inolvidables», la línea naranja vertical, «Complejo Turístico Valle del
+Sol», «CONTACTO» en naranja, «Complejo turístico · Restaurante · Eventos»,
++56 9 7670 5424, www.valledelsolquillon.cl, la dirección de Los Guindos 467,
+los íconos de Facebook, Instagram y WhatsApp con «Conéctate con nosotros» y
+la despedida «Afectuosamente,».
+
+**Qué cambió.**
+- Una sola firma para contacto@, reservas@ y recepcion@:
+  `envio-belia/firma-del-complejo.ts` (`FIRMA_DEL_COMPLEJO`), copiada tal
+  cual de «Borradores de correo/herramientas/firmas/contacto.json» (reservas y
+  recepcion son idénticos; las de antes quedaron en `firmas_antes_2026-12-02/`).
+  Salen `firma-de-contacto.ts`, `firma-de-reservas.ts` y
+  `firma-de-recepcion.ts`. `buzones.ts` apunta los tres a la misma, y
+  también un buzón sin firma guardada. Las personales (felipe@, camila@) no
+  cambian.
+- 7 imágenes en línea (logo e íconos), cada una con el `contentId` que el
+  html pide como `cid:`; ninguna sobra. Pesa unos 126 KB (antes, 23 KB con
+  una imagen).
+- El envío por Microsoft Graph no cambia: `borradorParaEnviar` y
+  `borradorDeSeguimiento` pegan el html y suben cada imagen con su propio
+  `POST …/attachments` (`isInline` y `contentId`, hasta 3 MB por llamada).
+  Son 7 llamadas en vez de 1. El PDF va en su propia llamada, así que su
+  límite es el mismo de antes.
+
+**Qué correos la llevan.**
+- «Envía las solicitadas» (§19): sí, siempre desde contacto@.
+- «Envía los seguimientos» (§20) y el correo a pedido (§22): sí, cuando el
+  hilo está en un compartido o no hay hilo (sale de contacto@).
+- Los borradores de los buzones personales (§24): no, llevan la de su dueño.
+- El botón «Enviar cotización» (sale de hola@eventi-app.com por Resend) y
+  «✉ Generar seguimiento» (borrador sin firma, la pone Outlook): no.
+- Los borradores de `graph_borrador.py` (fuera de Eventia) ya la usaban
+  desde la carpeta de firmas.
+
+Sin migración y sin cambios en la pantalla. Prueba:
+`quotations/tests/unit/envio-belia/firma-del-complejo.spec.ts` (los tres
+buzones con «Complejo Turístico Valle del Sol», «CONTACTO», el teléfono y
+las 7 imágenes, cada `cid:` con la suya).
