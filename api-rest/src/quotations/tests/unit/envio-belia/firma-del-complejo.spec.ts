@@ -1,8 +1,9 @@
 import { firmaDe } from '../../../envio-belia/buzones';
 import { FIRMA_DEL_COMPLEJO } from '../../../envio-belia/firma-del-complejo';
 
-// La firma del complejo (doc 20 §25, 02-12-2026): la que Felipe aprobó para
-// contacto@, reservas@ y recepcion@, de un solo archivo.
+// La firma del complejo (doc 20 §25 y §25.1): la misma que contacto@ tiene en
+// Outlook (Felipe, 03-12-2026), para contacto@, reservas@ y recepcion@, de un
+// solo archivo.
 const COMPARTIDOS = [
   'contacto@valledelsolquillon.cl',
   'reservas@valledelsolquillon.cl',
@@ -25,10 +26,12 @@ describe('La firma de los buzones compartidos (§25)', () => {
       const f = firmaDe(buzon);
       expect(f).toBe(FIRMA_DEL_COMPLEJO);
       const t = texto(f.html);
-      expect(t).toContain('Afectuosamente,');
-      expect(t).toContain('Complejo Turístico Valle del Sol');
-      expect(t).toContain('CONTACTO');
-      expect(t).toContain('+56 9 7670 5424');
+      expect(t).toContain('Con afecto,');
+      expect(t).toContain('Complejo Turistico Valle del Sol');
+      expect(t).toContain('EVENTOS | ALOJAMIENTOS | PASEOS');
+      expect(t).toContain('Valle del Sol Quillón');
+      expect(t).toContain('+56 9 4058 8585');
+      expect(t).not.toContain('7670 5424');
       expect(t).toContain('www.valledelsolquillon.cl');
     },
   );
