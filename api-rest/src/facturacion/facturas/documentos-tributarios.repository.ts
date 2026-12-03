@@ -348,7 +348,8 @@ export class DocumentosTributariosRepository {
         'id, tipo, ambiente, folio, estado, neto, iva, total, fecha_emision, modifica_id, codigo_referencia, orden_de_compra_id, created_at',
       )
       .eq('company_id', companyId)
-      .in('tipo', [33, 56, 61])
+      // La boleta también: su nota de crédito la anula (L21, 03-12).
+      .in('tipo', [33, 39, 56, 61])
       .in('estado', FACTURADO);
     if (error) throw error;
     // El neto y el IVA, para lo que le queda a la rebajada (§9.42).
