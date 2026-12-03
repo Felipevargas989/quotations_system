@@ -194,14 +194,16 @@ const abrir = (
 };
 
 describe("la nota nueva (§9.22, sprint 3)", () => {
-  it("la de crédito busca entre las facturas y las notas del último año que la admiten", async () => {
+  it("la de crédito busca entre las facturas, las boletas y las notas del último año que la admiten", async () => {
     abrir("nota_credito");
-    expect(screen.getByText("¿Qué factura modifica?")).toBeInTheDocument();
+    expect(
+      screen.getByText("¿Qué factura o boleta modifica?"),
+    ).toBeInTheDocument();
     await screen.findByText("Factura 20");
     expect(d.getListaDeFacturacion).toHaveBeenCalledWith({
       desde: "2025-11-06",
       hasta: "2026-11-06",
-      tipos: [33, 56, 61],
+      tipos: [33, 39, 56, 61],
     });
     // La anulada ya no admite nota; la NC no se modifica con otra NC.
     expect(screen.queryByText("Factura 22")).not.toBeInTheDocument();
@@ -219,6 +221,29 @@ describe("la nota nueva (§9.22, sprint 3)", () => {
     expect(
       screen.getByRole("button", { name: /Rebajar un monto/ }),
     ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("de una boleta, la nota de crédito solo la anula entera (L21)", () => {
+    abrir("nota_credito", {
+      ...FACTURA,
+      tipo: 39,
+      titulo: "Boleta 45014",
+      cliente: "Cabaña 4",
+      saldo: null,
+      acciones: {
+        ...FACTURA.acciones,
+        anular: true,
+        rebajar: false,
+        corregir: false,
+      },
+    });
+    expect(screen.getByText("La boleta")).toBeInTheDocument();
+    expect(
+      screen.getByText(/anula la boleta entera: el SII no deja rebajarla/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Rebajar un monto/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("la de débito anula una nota de crédito", async () => {

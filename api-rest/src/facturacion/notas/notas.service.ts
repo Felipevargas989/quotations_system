@@ -10,7 +10,7 @@ import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
-import { diasEntre, sumarDias } from '../../quotations/generar/fechas';
+import { diasEntre } from '../../quotations/generar/fechas';
 import { armarFactura } from '../archivo/factura';
 import { netoParaElTotal } from '../archivo/montos';
 import {
@@ -47,7 +47,18 @@ import {
   plazoDelSii,
   quedaDe,
 } from './cadena';
+import {
+  BOLETA,
+  SOLO_SE_ANULA_LA_BOLETA,
+  anulaUnaBoleta,
+  receptorDeLaNotaDeBoleta,
+} from './nota-de-boleta';
 import { NotaPedidaDto } from './nota.dto';
+import {
+  periodoDeLaLista,
+  type PeriodoDeLaLista,
+  type SituacionEnLaLista,
+} from './periodo-de-la-lista';
 
 /**
  * LA LISTA DE FACTURACIÓN Y LAS NOTAS (doc 19 §9.5, paso 4; maqueta del
@@ -60,14 +71,18 @@ import { NotaPedidaDto } from './nota.dto';
  *   rebaja (3) una factura, y anula una nota de débito; la de débito (56)
  *   anula una nota de crédito. Cada una referencia UN documento y queda
  *   amarrada a él (`modifica_id`). Nunca pasa del saldo de lo que modifica.
- *   La nota de crédito de una boleta se prueba en el paso 0 (L21).
+ * - La boleta (39) solo se anula entera con una nota de crédito (L21,
+ *   resuelta el 03-12): el SII no deja rebajar ni corregir una boleta; se
+ *   anula y se emite otra con el monto correcto. La nota copia sus líneas
+ *   CON IVA (MntBruto) y, si la boleta no tenía el RUT del cliente, va a
+ *   nombre de la propia empresa, como lo hace la nota del portal del SII.
  * - «Comprobar»: lo que se cortó al mandarlo. Si el folio avanzó en
  *   facturacion.cl, salió; si no, no salió y se puede emitir de nuevo.
  */
 
 const NC = 61;
 const ND = 56;
-const CON_NOTAS = new Set([33, ND, NC]);
+const CON_NOTAS = new Set([33, BOLETA, ND, NC]);
 const EN_PALABRAS: Record<AmbienteDeFacturacion, string> = {
   simulado: 'en el modo simulado',
   prueba: 'en el ambiente de prueba',
@@ -75,77 +90,6 @@ const EN_PALABRAS: Record<AmbienteDeFacturacion, string> = {
 };
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
 const fechaCorta = (f: string) => f.slice(0, 10).split('-').reverse().join('-');
-
-/** El primer y el siguiente día del mes (AAAA-MM-DD). */
-const delMes = (mes: string) => {
-  const [a, m] = mes.split('-').map(Number);
-  const siguiente =
-    m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`;
-  return { desde: `${mes}-01`, hasta: `${siguiente}-01` };
-};
-
-/** Un mes (AAAA-MM) o un rango de fechas con las dos incluidas (§9.22). */
-export type PeriodoDeLaLista =
-  | string
-  | { desde?: string; hasta?: string }
-  | undefined;
-
-/** Hasta un año de documentos por vez: lo que cabe en la pantalla y en el
- *  reporte de una sola pasada. */
-const MAXIMO_DE_DIAS = 366;
-
-/** ¿Es una fecha del calendario? (AAAA-MM-DD; el 31-02 no). */
-const esFecha = (f: string) => {
-  const d = new Date(`${f}T00:00:00Z`);
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(f) &&
-    !Number.isNaN(d.getTime()) &&
-    d.toISOString().slice(0, 10) === f
-  );
-};
-
-/**
- * El período de la lista (doc 19 §9.22, sprint 2): el mes que se pide (el
- * de hoy si no se dice), o el rango «desde»–«hasta» de los filtros, con las
- * dos fechas incluidas. `hastaExcluido` es el día siguiente a «hasta», como
- * lo pide la consulta.
- */
-export const periodoDeLaLista = (periodo: PeriodoDeLaLista, hoy: string) => {
-  if (typeof periodo === 'object') {
-    const { desde, hasta } = periodo;
-    if (!desde || !hasta)
-      throw new BadRequestException('Faltan las dos fechas: desde y hasta');
-    if (!esFecha(desde) || !esFecha(hasta))
-      throw new BadRequestException('Esa fecha no existe en el calendario');
-    if (desde > hasta)
-      throw new BadRequestException('La fecha «desde» va antes que «hasta»');
-    if (diasEntre(desde, hasta) + 1 > MAXIMO_DE_DIAS)
-      throw new BadRequestException(
-        'El rango va hasta un año: acórtalo o bájalo por partes',
-      );
-    return {
-      mes: desde.slice(0, 7),
-      desde,
-      hasta,
-      hastaExcluido: sumarDias(hasta, 1),
-    };
-  }
-  const mes = periodo ?? hoy.slice(0, 7);
-  const { desde, hasta: hastaExcluido } = delMes(mes);
-  return { mes, desde, hasta: sumarDias(hastaExcluido, -1), hastaExcluido };
-};
-
-/**
- * Cómo queda cada documento para el filtro «Estado» de la lista (§9.22):
- * vigente (también la corregida, que vale entera), rebajada, anulada o por
- * confirmar; una nota que no está anulada es solo una nota.
- */
-export type SituacionEnLaLista =
-  | 'vigente'
-  | 'rebajada'
-  | 'anulada'
-  | 'por_confirmar'
-  | 'nota';
 
 @Injectable()
 export class NotasService {
@@ -262,10 +206,14 @@ export class NotasService {
         traida: !!d.traida,
         que_hace: queHace,
         reemplaza: reemplaza ? nombreDe(reemplaza) : null,
+        // La nota de una boleta va a nombre de la empresa (L21): en la
+        // lista se ve como la boleta que anula.
         cliente:
           d.tipo === 39
             ? (detalle[0]?.cabana ?? 'Boleta')
-            : (d.receptor?.razon_social ?? null),
+            : esNota && modifica?.tipo === 39
+              ? 'Boleta'
+              : (d.receptor?.razon_social ?? null),
         // La NC resta: total, neto e IVA en negativo, para que el reporte
         // sume bien en Excel.
         total: signo * total,
@@ -425,6 +373,8 @@ export class NotasService {
       nombre,
     });
     if (enviado.porConfirmar) return enviado.documento;
+    if (anulaUnaBoleta(enviado.documento, original))
+      await this.soltarLaCabana(original.id, companyId);
 
     // §9.33: si el PDF todavía no está, se vuelve a pedir solo por detrás.
     const emitida = await guardarCopiaDelPdfAlEmitir(
@@ -489,6 +439,12 @@ export class NotasService {
         emitido_por: user.id ?? null,
         emitido_en: new Date().toISOString(),
       });
+      const modifica =
+        doc.tipo === NC && doc.modifica_id
+          ? await this.documentos.documento(doc.modifica_id, companyId)
+          : null;
+      if (modifica && anulaUnaBoleta(emitido, modifica))
+        await this.soltarLaCabana(modifica.id, companyId);
       return guardarCopiaDelPdfAlEmitir(
         this.documentos,
         conexion,
@@ -561,6 +517,17 @@ export class NotasService {
     return { nombre: `${nombre}_${doc.folio}.xml`, base64: r.base64 };
   }
 
+  /** La boleta anulada suelta su cabaña de «Por boletear» (L21). */
+  private soltarLaCabana(boletaId: number, companyId: number) {
+    return this.boletas
+      .desamarrarDeLaBoleta(boletaId, companyId)
+      .catch((e: unknown) =>
+        this.logger.warn(
+          `no pude soltar la cabaña de la boleta ${boletaId}: ${mensajeDe(e)}`,
+        ),
+      );
+  }
+
   /** «Probar la conexión» (paso 0): no emite nada. */
   conexionConFacturacionCl(companyId: number) {
     return this.conexion.probar(companyId);
@@ -608,6 +575,9 @@ export class NotasService {
     const cadena = new Cadena(todos);
     if (!cadena.vigente(id))
       throw new ConflictException(`${nombreDe(original)} ya está anulada`);
+    const esBoleta = original.tipo === BOLETA;
+    if (esBoleta && dto.accion !== 'anular')
+      throw new BadRequestException(SOLO_SE_ANULA_LA_BOLETA);
     if (dto.accion !== 'anular' && original.tipo !== 33)
       throw new BadRequestException('A una nota solo se la anula');
     const motivo = textoLimpio(dto.motivo);
@@ -620,7 +590,12 @@ export class NotasService {
     const codigo: 1 | 2 | 3 =
       dto.accion === 'anular' ? 1 : dto.accion === 'corregir' ? 2 : 3;
     const saldo = cadena.saldo(id);
-    let receptor: Receptor = { ...original.receptor };
+    let receptor: Receptor = esBoleta
+      ? receptorDeLaNotaDeBoleta(
+          original.receptor,
+          await this.ordenes.empresaQueVende(companyId),
+        )
+      : { ...original.receptor };
     let lineas: LineaDeDetalle[];
     let totalEsperado: number;
     if (dto.accion === 'anular') {
@@ -699,6 +674,8 @@ export class NotasService {
       referencia,
       totalEsperado,
       ambiente,
+      // La boleta va con IVA en sus líneas: la nota las copia igual.
+      montosBrutos: esBoleta,
     };
     const armado = armarFactura({
       tipo,
@@ -709,6 +686,7 @@ export class NotasService {
       referencias: [referencia],
       totalEsperado,
       ambiente,
+      montosBrutos: esBoleta,
     });
     return {
       ...base,
@@ -780,6 +758,7 @@ export class NotasService {
       };
       totalEsperado: number;
       ambiente: AmbienteDeFacturacion;
+      montosBrutos: boolean;
     },
     folio: number,
   ) {
@@ -792,6 +771,7 @@ export class NotasService {
       referencias: [a.referencia],
       totalEsperado: a.totalEsperado,
       ambiente: a.ambiente,
+      montosBrutos: a.montosBrutos,
     });
     return r.ok ? r.archivo : null;
   }
