@@ -12,7 +12,6 @@ import { textoDeDocx } from '../analisis/docx';
 import { OferenteRepository } from '../oferente/oferente.repository';
 import { respaldosDePostVenta } from '../oferente/respaldos-de-post-venta';
 import {
-  archivosEnElZip,
   armarElSet,
   type Carpeta,
   type DatosDelSet,
@@ -20,6 +19,7 @@ import {
   type PiezaDelSet,
   rutasEnElZip,
 } from './el-set';
+import { archivosEnElZip } from './hechos-del-armado';
 import { enUnaSolaCarpeta } from './la-compra-agil';
 import type { DocumentoDeLaSeccion4 } from './la-seccion-4';
 import {

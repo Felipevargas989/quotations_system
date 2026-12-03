@@ -2,6 +2,7 @@ import type { Origen } from '../adjuntos/adjuntos.repository';
 import { sinExtension } from '../generacion/formularios';
 import { NOMBRES_DE_DOCUMENTO } from '../oferente/nombres-de-documento';
 import type { DocumentoDeEmpresa } from '../oferente/oferente.repository';
+import { avisoDe, type HechoDelArmado } from './hechos-del-armado';
 import { laCotizacionQueFalta } from './la-cotizacion-detallada';
 import {
   type DocumentoDeLaSeccion4,
@@ -120,27 +121,6 @@ export type DatosDelSet = {
    *  de su trabajo, aunque lleven el nombre que les dan las bases. */
   tipoDe?: ReadonlyMap<number, string>;
 };
-
-/** Lo que el armado del ZIP sabe de una pieza sin leerla (decisión 159.1,
- *  02-12): cada aviso con su tipo, para que «Validar todo» no lo adivine
- *  por el texto. «con sus 10 respaldos adentro» es información: en la
- *  23433 salía como «Corregir» y bajaba a rojo el Formulario N°3. */
-export type HechoDelArmado = {
-  tipo:
-    | 'sin_firma'
-    | 'vencido'
-    | 'otro_precio'
-    | 'antes_de_la_oferta'
-    /** Información, no un problema: nunca cambia el veredicto. */
-    | 'respaldos_adentro';
-  texto: string;
-};
-
-/** El `aviso` que se lee en «Ver qué lleva»: los hechos, en una línea. */
-export const avisoDe = (
-  hechos: ReadonlyArray<HechoDelArmado>,
-): string | null =>
-  hechos.length > 0 ? hechos.map((h) => h.texto).join(' · ') : null;
 
 export type PiezaDelSet = {
   nombre: string;
@@ -764,14 +744,6 @@ export function armarElSet(d: DatosDelSet): ElSet {
 
 /** Dónde va cada pieza dentro del ZIP (una ruta por carpeta), sin nombres
  *  repetidos en una misma carpeta. */
-/** Cuántos archivos lleva el ZIP, como los sube la empresa al portal
- *  (02-12, Felipe: "poner 15 documentos"): los respaldos van dentro del PDF
- *  de su anexo y no se cuentan aparte; un anexo que va en dos carpetas, dos
- *  veces. Es la misma cuenta de `rutasEnElZip`, una ruta por archivo. */
-export const archivosEnElZip = (
-  piezas: ReadonlyArray<Pick<PiezaDelSet, 'carpetas'>>,
-): number => piezas.reduce((n, p) => n + p.carpetas.length, 0);
-
 export function rutasEnElZip(piezas: PiezaDelSet[]): string[][] {
   const usadas = new Set<string>();
   return piezas.map((p) =>

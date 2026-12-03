@@ -3,10 +3,10 @@ import {
   type Carpeta,
   type DatosDelSet,
   type ElSet,
-  type HechoDelArmado,
   normalizar,
   type PiezaDelSet,
 } from './el-set';
+import type { HechoDelArmado } from './hechos-del-armado';
 
 // LOS RESPALDOS DE LA EXPERIENCIA Y LA PROPUESTA QUE NOMBRAN LOS ANEXOS
 // (decisión 34 del doc 17 y sprint F). Vivían en `el-set.ts`; se mudaron

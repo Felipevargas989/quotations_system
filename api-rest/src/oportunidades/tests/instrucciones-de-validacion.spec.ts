@@ -84,7 +84,7 @@ describe('lo que lee la IA para validar', () => {
     expect(t).toContain('LO QUE VA EN EL ZIP PARA MERCADO PÚBLICO');
     expect(t).toContain('- 2. Técnica: Formulario N°4.pdf\n');
     expect(t).toContain(
-      '- 1. Administrativa: Patente.jpg (no se pudo leer: revísalo solo por su nombre)',
+      '- 1. Administrativa: Patente.jpg (NO SE PUDO LEER: no opines de su contenido)',
     );
     expect(t).toContain('Lee cada documento por dentro');
     expect(t).toContain(

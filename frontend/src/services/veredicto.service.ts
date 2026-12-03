@@ -9,6 +9,7 @@ export type EstadoDeLaFila =
   | "vencido"
   | "firmar"
   | "corregir"
+  | "sin_leer"
   | "revisar"
   | "listo"
   | "pendiente";
@@ -22,10 +23,20 @@ export interface FilaDelVeredicto {
 }
 
 export interface VeredictoDeLaValidacion {
-  cartel: "validando" | "sin_validar" | "no" | "vieja" | "avisos" | "listo";
+  cartel:
+    | "validando"
+    | "sin_validar"
+    | "no"
+    | "sin_leer"
+    | "vieja"
+    | "avisos"
+    | "listo";
   filas: FilaDelVeredicto[];
   vigente: boolean;
   cambios: string[];
+  /** Documentos del ZIP que la última validación leyó enteros, de cuántos
+   *  lleva (decisión 159.2). Un motor de antes no lo trae. */
+  lectura?: { leidos: number; de: number };
   validacion: {
     id: number;
     estado: "procesando" | "listo" | "error";
