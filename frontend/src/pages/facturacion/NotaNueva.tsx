@@ -478,6 +478,7 @@ export default function NotaNueva({
               referencias: [],
             }}
             referencia={referenciaDe(vista)}
+            conIva={vista.referencia.tipo === "39"}
             puedeEmitir
             emitiendo={emitiendo}
             onVolver={() => setVista(null)}
