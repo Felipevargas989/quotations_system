@@ -3,6 +3,7 @@ import {
   type Carpeta,
   type DatosDelSet,
   type ElSet,
+  type HechoDelArmado,
   normalizar,
   type PiezaDelSet,
 } from './el-set';
@@ -91,10 +92,16 @@ export function conLosRespaldos(
     const suyos = adentro.get(p);
     if (!suyos) continue;
     const nota = `con ${suyos.length === 1 ? 'su respaldo' : `sus ${suyos.length} respaldos`} adentro`;
+    // Información, no un problema (decisión 159.1): va con su tipo.
+    const hechos: HechoDelArmado[] = [
+      ...(p.hechos ?? []),
+      { tipo: 'respaldos_adentro', texto: nota },
+    ];
     piezas[i] = {
       ...p,
       adjuntos: suyos,
       aviso: p.aviso ? `${p.aviso} · ${nota}` : nota,
+      hechos,
     };
   }
   if (pidenExperiencia(d) && encontrados === 0) {

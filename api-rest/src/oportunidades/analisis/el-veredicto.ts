@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { PiezaDelSet } from '../postulacion/el-set';
+import type { HechoDelArmado, PiezaDelSet } from '../postulacion/el-set';
 
 // EL VEREDICTO DE «VALIDAR TODO» (decisión 159 del doc 17, 02-12). Felipe,
 // después de cuatro parches sobre el aviso falso del OS10 de la 1532886-7:
@@ -105,32 +105,34 @@ export const estadoDeLaIA = (
   return 'corregir';
 };
 
-/** Un hecho exacto del armado del ZIP (`aviso` de la pieza), en un estado. */
-export const estadoDelHecho = (aviso: string): EstadoDeLaFila =>
-  /\bvencid/i.test(aviso)
-    ? 'vencido'
-    : /\bsin firma\b/i.test(aviso)
-      ? 'firmar'
-      : 'corregir';
-
-const QUE_HACER: Array<[RegExp, string]> = [
-  [/\bsin firma\b/i, 'Va sin firma: usa «Firmar».'],
-  [/\bvencid/i, 'En «Mi empresa» vence antes del cierre: sube uno vigente.'],
-  [
-    /otro precio/i,
-    'Está firmado con otro precio: bórralo y vuelve a armar la postulación.',
-  ],
-  [
-    /antes de la última oferta/i,
-    'Se hizo antes de la última oferta: vuelve a generarlo.',
-  ],
-];
-
-const queHacer = (aviso: string): string[] =>
-  aviso.split(' · ').map((a) => {
-    const regla = QUE_HACER.find(([re]) => re.test(a));
-    return regla ? regla[1] : a;
-  });
+/** Cada hecho del armado del ZIP, con su estado y lo que hay que hacer
+ *  (decisión 159.1, 02-12): una sola tabla, por el tipo que le pone el
+ *  armado, nunca por el texto. Lo informativo (null) no cambia el estado,
+ *  ni el contador, ni el cartel: en la 23433, «con sus 10 respaldos
+ *  adentro» bajaba a «Corregir» el Formulario N°3 que la IA dio por
+ *  cumplido. */
+export const LO_QUE_DICE_EL_HECHO: Readonly<
+  Record<
+    HechoDelArmado['tipo'],
+    { estado: EstadoDeLaFila; hacer: string } | null
+  >
+> = {
+  sin_firma: { estado: 'firmar', hacer: 'Va sin firma: usa «Firmar».' },
+  vencido: {
+    estado: 'vencido',
+    hacer: 'En «Mi empresa» vence antes del cierre: sube uno vigente.',
+  },
+  otro_precio: {
+    estado: 'corregir',
+    hacer:
+      'Está firmado con otro precio: bórralo y vuelve a armar la postulación.',
+  },
+  antes_de_la_oferta: {
+    estado: 'corregir',
+    hacer: 'Se hizo antes de la última oferta: vuelve a generarlo.',
+  },
+  respaldos_adentro: null,
+};
 
 /** El nombre con que la IA lo puede nombrar: el archivo, o el Word del que
  *  salió el firmado. */
@@ -257,13 +259,20 @@ export const elVeredicto = (e: {
   // Los hechos exactos: en la fila donde la IA nombró ese archivo, si la
   // hay y la validación está al día; si no, en una fila propia.
   for (const p of e.piezas) {
-    if (!p.aviso) continue;
+    const problemas = (p.hechos ?? []).flatMap((h) => {
+      const dice = LO_QUE_DICE_EL_HECHO[h.tipo];
+      return dice ? [dice] : [];
+    });
+    if (problemas.length === 0) continue;
     // Lo general de «4. Otros» va aunque las bases no lo pidan: vencido,
     // es un aviso y no deja fuera la oferta (decisión 155).
     const soloOtros = p.carpetas.every((c) => c === 'otros');
-    const delHecho = estadoDelHecho(p.aviso);
-    const estado = delHecho === 'vencido' && soloOtros ? 'revisar' : delHecho;
-    const detalle = queHacer(p.aviso);
+    const estado = problemas
+      .map((d) =>
+        d.estado === 'vencido' && soloOtros ? ('revisar' as const) : d.estado,
+      )
+      .reduce(peor);
+    const detalle = problemas.map((d) => d.hacer);
     const suya = e.vigente
       ? filas.find(
           (f) =>

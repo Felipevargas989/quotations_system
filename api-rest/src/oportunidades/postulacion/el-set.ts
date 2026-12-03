@@ -121,6 +121,27 @@ export type DatosDelSet = {
   tipoDe?: ReadonlyMap<number, string>;
 };
 
+/** Lo que el armado del ZIP sabe de una pieza sin leerla (decisión 159.1,
+ *  02-12): cada aviso con su tipo, para que «Validar todo» no lo adivine
+ *  por el texto. «con sus 10 respaldos adentro» es información: en la
+ *  23433 salía como «Corregir» y bajaba a rojo el Formulario N°3. */
+export type HechoDelArmado = {
+  tipo:
+    | 'sin_firma'
+    | 'vencido'
+    | 'otro_precio'
+    | 'antes_de_la_oferta'
+    /** Información, no un problema: nunca cambia el veredicto. */
+    | 'respaldos_adentro';
+  texto: string;
+};
+
+/** El `aviso` que se lee en «Ver qué lleva»: los hechos, en una línea. */
+export const avisoDe = (
+  hechos: ReadonlyArray<HechoDelArmado>,
+): string | null =>
+  hechos.length > 0 ? hechos.map((h) => h.texto).join(' · ') : null;
+
 export type PiezaDelSet = {
   nombre: string;
   ruta: string;
@@ -137,7 +158,10 @@ export type PiezaDelSet = {
     | 'subido'
     | 'documento'
     | 'respaldo';
+  /** Para leer («Ver qué lleva»): `avisoDe(hechos)`. «Validar todo» usa
+   *  `hechos`, nunca este texto. */
   aviso: string | null;
+  hechos?: HechoDelArmado[];
   /** El Word del que se lee el texto (los números de los respaldos): el
    *  firmado se sube en PDF, pero dice lo mismo que su Word. */
   texto?: { ruta: string; nombre: string };
@@ -395,10 +419,14 @@ export function armarElSet(d: DatosDelSet): ElSet {
               d.ofertaId && g.generacion_id && g.generacion_id !== d.ofertaId,
             )
           : Boolean(inicio && d.ofertaLista && inicio < d.ofertaLista));
-      const avisos = [
-        firmado ? null : 'sin firma',
-        viejo ? 'se hizo antes de la última oferta' : null,
-      ].filter((x): x is string => Boolean(x));
+      const hechos: HechoDelArmado[] = [];
+      if (!firmado) hechos.push({ tipo: 'sin_firma', texto: 'sin firma' });
+      if (viejo) {
+        hechos.push({
+          tipo: 'antes_de_la_oferta',
+          texto: 'se hizo antes de la última oferta',
+        });
+      }
       if (!firmado) {
         faltan.push(
           `«${g.nombre}» va sin firma: usa «Firmar» si el formulario la pide.`,
@@ -456,7 +484,7 @@ export function armarElSet(d: DatosDelSet): ElSet {
         d.precio &&
         suPrecio !== d.precio
       ) {
-        avisos.push('firmado con otro precio');
+        hechos.push({ tipo: 'otro_precio', texto: 'firmado con otro precio' });
         faltan.push(
           `«${firmado.nombre}» está firmado con otro precio: bórralo y vuelve a armar la postulación.`,
         );
@@ -474,7 +502,8 @@ export function armarElSet(d: DatosDelSet): ElSet {
               : clave.startsWith('declaracion-')
                 ? 'declaracion'
                 : 'formulario',
-        aviso: avisos.length > 0 ? avisos.join(' · ') : null,
+        aviso: avisoDe(hechos),
+        hechos,
         texto: { ruta: g.ruta, nombre: g.nombre },
       });
     }
@@ -614,6 +643,14 @@ export function armarElSet(d: DatosDelSet): ElSet {
       carpetas: [carpeta],
       que_es: 'documento',
       aviso: vencido ? `vencido el ${fechaCorta(doc.vence as string)}` : null,
+      hechos: vencido
+        ? [
+            {
+              tipo: 'vencido',
+              texto: `vencido el ${fechaCorta(doc.vence as string)}`,
+            },
+          ]
+        : [],
     });
   }
 
@@ -656,6 +693,14 @@ export function armarElSet(d: DatosDelSet): ElSet {
       carpetas: ['otros'],
       que_es: 'documento',
       aviso: vencido ? `vencido el ${fechaCorta(doc.vence as string)}` : null,
+      hechos: vencido
+        ? [
+            {
+              tipo: 'vencido',
+              texto: `vencido el ${fechaCorta(doc.vence as string)}`,
+            },
+          ]
+        : [],
     });
   }
   if (sinSubir.length > 0) {
@@ -701,6 +746,14 @@ export function armarElSet(d: DatosDelSet): ElSet {
         carpetas,
         que_es: 'documento',
         aviso: vencido ? `vencido el ${fechaCorta(r.vence as string)}` : null,
+        hechos: vencido
+          ? [
+              {
+                tipo: 'vencido',
+                texto: `vencido el ${fechaCorta(r.vence as string)}`,
+              },
+            ]
+          : [],
       });
     }
     piezas.splice(ultima + 1, 0, ...detras);
