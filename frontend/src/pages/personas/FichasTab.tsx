@@ -1480,8 +1480,8 @@ function DiaRestaurante({
               rehace solo: quien decide es Felipe. */}
           {yaRepartido && (
             <p className="text-xs text-amber-700 mt-2">
-              Este día ya está repartido. Si cambias horas o sacas a alguien,
-              vuelve a repartir para que la plata se recalcule.
+              Este día ya está liquidado: para cambiar horas o sacar a alguien,
+              devuélvelo a Liquidación (Nómina → Liquidaciones por pagar).
             </p>
           )}
         </div>

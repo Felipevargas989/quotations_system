@@ -155,6 +155,24 @@ export class PeopleController {
     throw new BadRequestException('Falta el evento o el rango de fechas');
   }
 
+  /**
+   * LO CERRADO DE LA SÁBANA (doc 10 §19, 03-12-2026): los eventos y días
+   * de staff de esas fechas que ya no se tocan (liquidados o pagados),
+   * dicho por el candado del motor. La pantalla solo los achura.
+   */
+  @Permiso('personal')
+  @Get('staff/cerrados')
+  cerrados(
+    @Query('desde') desde: string,
+    @Query('hasta') hasta: string,
+    @CurrentUser() user: User,
+  ) {
+    const DIA = /^\d{4}-\d{2}-\d{2}$/;
+    if (!DIA.test(desde ?? '') || !DIA.test(hasta ?? ''))
+      throw new BadRequestException('Faltan las fechas desde y hasta');
+    return this.candado.cerradosEnRango(user.company_id, desde, hasta);
+  }
+
   @Roles(...OPERATIONS_AND_UP)
   @Derecho(null)
   @Permiso('postventa', 'personal')

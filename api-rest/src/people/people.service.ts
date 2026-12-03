@@ -32,7 +32,8 @@ import type {
 import { CreatePerson, UpdatePerson } from './interfaces/people.interfaces';
 import { PeopleRepository } from './people.repository';
 import { cambiosParaRevivir, horarioDelDia } from './utils/alta-de-jornada';
-import { noEsEventoRealizado } from './utils/evento-realizado';
+import { PROPINA } from './utils/candado-de-nomina';
+import { exigirConfirmacionSiRealizado } from './utils/evento-realizado';
 import { filaTraidaAlEvento } from './utils/fila-traida-al-evento';
 import { mesesAtras } from './utils/meses-atras';
 import { noEsJornadaDeEvento } from './utils/propina-de-otros-eventos';
@@ -252,7 +253,7 @@ export class PeopleService {
         throw new BadRequestException('Una silla vacía necesita su cargo');
       }
       await this.sonDeLaEmpresa(companyId, dto);
-      await noEsEventoRealizado(this.repo, companyId, dto.quotation_id);
+      await exigirConfirmacionSiRealizado(this.repo, companyId, dto);
       const vacia = await this.repo.addStaff({
         company_id: companyId,
         quotation_id: dto.quotation_id,
@@ -286,7 +287,7 @@ export class PeopleService {
         ? Promise.resolve(null)
         : this.repo.findDormida(companyId, dto.person_id, dto.day),
       this.sonDeLaEmpresa(companyId, dto),
-      noEsEventoRealizado(this.repo, companyId, dto.quotation_id),
+      exigirConfirmacionSiRealizado(this.repo, companyId, dto),
     ]);
 
     // ---- SENTAR EN UNA SILLA (migración 84) ----
@@ -504,7 +505,7 @@ export class PeopleService {
       const solo = (
         await this.repo.findPlantaDelDia(companyId, String(fila.day))
       ).find((f) => f.solo_propina && f.person_id === fila.person_id);
-      if (solo && solo.tip_payroll_id == null) {
+      if (solo && (await this.repo.diaAbierto(companyId, String(fila.day)))) {
         const pozoDelDia = solo.tip_pool_id ?? null;
         const conPropina = Number(solo.tip_amount ?? 0) > 0;
         await this.repo.removeStaff(solo.id, companyId);
@@ -876,26 +877,25 @@ export class PeopleService {
       (f) => f.solo_propina && f.person_id === evento.person_id,
     );
     if (ya) {
-      await this.repo.updateStaff(ya.id, cambios, companyId);
+      await this.repo.updateStaff(ya.id, cambios, companyId, PROPINA);
       return { id: ya.id };
     }
-    await this.repo.addStaffEnLote([
-      {
-        company_id: companyId,
-        quotation_id: null,
-        person_id: evento.person_id,
-        day,
-        kind: 'freelance',
-        role_id: evento.role_id ?? null,
-        starts_at: evento.starts_at,
-        ends_at: evento.ends_at,
-        break_minutes: evento.break_minutes,
-        amount: null,
-        status: 'confirmado',
-        solo_propina: true,
-        ...cambios,
-      },
-    ]);
+    const fila = {
+      company_id: companyId,
+      quotation_id: null,
+      person_id: evento.person_id,
+      day,
+      kind: 'freelance',
+      role_id: evento.role_id ?? null,
+      starts_at: evento.starts_at,
+      ends_at: evento.ends_at,
+      break_minutes: evento.break_minutes,
+      amount: null,
+      status: 'confirmado',
+      solo_propina: true,
+      ...cambios,
+    };
+    await this.repo.addStaffEnLote([fila], PROPINA);
     return { id: null };
   }
 
@@ -973,10 +973,8 @@ export class PeopleService {
         'Hay un invitado con propina ya en nómina: no se puede sacar',
       );
     }
-    await this.repo.removeStaffEnLote(
-      sobran.map((f) => f.id),
-      companyId,
-    );
+    const idsSobran = sobran.map((f) => f.id);
+    await this.repo.removeStaffEnLote(idsSobran, companyId, PROPINA);
 
     const porCrear: Record<string, unknown>[] = [];
     const correcciones: Promise<unknown>[] = [];
@@ -990,7 +988,9 @@ export class PeopleService {
       };
       if (ya) {
         // El horario manda el del evento: es el mismo turno.
-        correcciones.push(this.repo.updateStaff(ya.id, horario, companyId));
+        correcciones.push(
+          this.repo.updateStaff(ya.id, horario, companyId, PROPINA),
+        );
       } else {
         porCrear.push({
           company_id: companyId,
@@ -1006,7 +1006,7 @@ export class PeopleService {
       }
     }
     await Promise.all(correcciones);
-    await this.repo.addStaffEnLote(porCrear);
+    await this.repo.addStaffEnLote(porCrear, PROPINA);
 
     if (sobran.length === 0 && porCrear.length === 0) {
       // Nada nació ni murió: la lista leída sirve, con los horarios de
