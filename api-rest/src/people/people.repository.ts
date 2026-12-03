@@ -19,7 +19,7 @@ import {
   TipPool,
 } from './entities/person.entity';
 import { CreatePerson, UpdatePerson } from './interfaces/people.interfaces';
-import { grupoDe } from './utils/candado-de-nomina';
+import { grupoDe, type OpcionesDelCandado } from './utils/candado-de-nomina';
 import { conFoto } from './utils/foto-de-lo-pagado';
 import {
   pagadoDePersonalPorMes,
@@ -301,9 +301,12 @@ export class PeopleRepository {
   /** Muchas filas en UN viaje. La proyección de planta creaba 262
    *  jornadas de a una —12 segundos al guardar una ficha (Felipe,
    *  18-08). Sin devolver las filas: no hacen falta. */
-  async addStaffEnLote(todas: Record<string, unknown>[]) {
-    // Lo que cae en un día o evento ya pagado no entra (doc 10 §15).
-    const rows = await this.candado.soloAbiertas(todas);
+  async addStaffEnLote(
+    todas: Record<string, unknown>[],
+    opciones: OpcionesDelCandado = {},
+  ) {
+    // Lo que cae en un día o evento cerrado no entra (doc 10 §15 y §19).
+    const rows = await this.candado.soloAbiertas(todas, opciones);
     if (rows.length === 0) return 0;
     this.logger.info(`addStaffEnLote ${rows.length} filas`);
     const { error } = await this.supabase.client
@@ -314,9 +317,13 @@ export class PeopleRepository {
   }
 
   /** Muchas filas fuera en UN viaje, filtrando por empresa. */
-  async removeStaffEnLote(todos: number[], companyId: number) {
-    // Lo de un día o evento ya pagado no se borra (doc 10 §15).
-    const ids = await this.candado.idsAbiertos(companyId, todos);
+  async removeStaffEnLote(
+    todos: number[],
+    companyId: number,
+    opciones: OpcionesDelCandado = {},
+  ) {
+    // Lo de un día o evento cerrado no se borra (doc 10 §15 y §19).
+    const ids = await this.candado.idsAbiertos(companyId, todos, opciones);
     if (ids.length === 0) return 0;
     const { error } = await this.supabase.client
       .from('event_staff')
@@ -329,7 +336,7 @@ export class PeopleRepository {
 
   async addStaff(row: Record<string, unknown>) {
     this.logger.info(`addStaff ${JSON.stringify(row)}`);
-    // A un día o evento ya pagado no se le suma nadie (doc 10 §15).
+    // A un día o evento liquidado o pagado no se le suma nadie (§19).
     await this.candado.exigirAbiertos(Number(row.company_id), [
       grupoDe({
         quotation_id: (row.quotation_id as string | null) ?? null,
@@ -352,6 +359,11 @@ export class PeopleRepository {
     return data as unknown as EventStaff;
   }
 
+  /** ¿El día de staff está abierto (ni liquidado ni pagado)? (§19) */
+  diaAbierto(companyId: number, day: string) {
+    return this.candado.estaAbierto(companyId, { day: day.slice(0, 10) });
+  }
+
   /** Una asignación por su id — para revisar antes de confirmarla. */
   async findStaffPorId(id: number, companyId: number) {
     const { data, error } = await this.supabase.client
@@ -369,13 +381,24 @@ export class PeopleRepository {
     id: number,
     cambios: Record<string, unknown>,
     companyId: number,
+    opciones: OpcionesDelCandado = {},
   ) {
     this.logger.info(`updateStaff ${id}`);
-    // Lo pagado no se cambia, ni se mueve a un día pagado (doc 10 §15).
-    await this.candado.exigirFilasAbiertas(companyId, [id], {
-      quotation_id: cambios.quotation_id as string | null | undefined,
-      day: cambios.day as string | null | undefined,
-    });
+    // Lo liquidado o pagado no se cambia, ni se mueve a un día cerrado
+    // (doc 10 §15 y §19). Solo la propina (volver a repartir) mira nada
+    // más que lo pagado: repartir es parte de liquidar.
+    const soloPropina = Object.keys(cambios).every((k) =>
+      CAMPOS_DE_PROPINA.has(k),
+    );
+    await this.candado.exigirFilasAbiertas(
+      companyId,
+      [id],
+      {
+        quotation_id: cambios.quotation_id as string | null | undefined,
+        day: cambios.day as string | null | undefined,
+      },
+      soloPropina ? { ...opciones, soloLoPagado: true } : opciones,
+    );
     // La jornada de un anticipo queda quieta; su propina, no (doc 10 §18).
     if (Object.keys(cambios).some((k) => !CAMPOS_DE_PROPINA.has(k)))
       await this.candado.exigirJornadasSinSello(companyId, [id]);

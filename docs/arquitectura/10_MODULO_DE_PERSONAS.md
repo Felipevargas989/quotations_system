@@ -1655,16 +1655,11 @@ días que aún no trabajaba y $30.000 de la #199 de 2025).
    gente freelance.»* Cuenta hasta hoy, **con hoy incluido** (ese día ya
    está trabajando; Felipe aprobó la propuesta). Los días que vienen
    siguen en el gráfico del año. Solo pantalla (`PagosDePersona`).
-2. **En un evento realizado no se carga gente.** Gestión ya se cerraba
-   (`congelado` en `GrillaPersonal`), pero la Planificación no: el
-   09-11-2026 se cargó a dos personas en la #199 de 2025 (realizada desde
-   el 21-10-2025), probablemente entrando por «Poner nombres», que abre
-   el mes del evento. Ahora la sábana achura las casillas del evento
-   realizado y no las abre, cambia su «+ cargo» por «Realizado», no lo
-   cuenta en «Faltan» y el seguro de Staff no lo ofrece. El candado de
-   verdad vive en el motor: `addStaff` (la única puerta que crea filas,
-   silla vacía o alta) rechaza un evento realizado. Sacar, cambiar y la
-   liquidación siguen por sus propias puertas.
+2. ~~En un evento realizado no se carga gente~~ — **reemplazada el
+   03-12-2026 por el §19**: el realizado ya no cierra el personal; lo
+   cierra la liquidación, y agregar a un realizado sin liquidar pide
+   confirmar. (La regla del 30-11 nació porque el 09-11-2026 se cargaron
+   dos personas en la #199 de 2025, realizada y nunca liquidada.)
 3. **Quitar un puesto desde la Planificación.** El «0/1» es una silla
    vacía de Gestión. Al abrir la casilla de un día, la caja ámbar «Falta
    N por conseguir» trae «Quitar un puesto», que borra una silla vacía
@@ -1699,3 +1694,80 @@ maqueta el mismo día (*«Sí, prográmalo»*).
 - **Después**: al liquidar, la jornada anticipada ya no está pendiente
   (tiene `payroll_id`), así que la nómina normal lleva solo su propina.
   Nada se paga dos veces.
+
+## 19. TODO SE ACHURA CUANDO SE LIQUIDA (03-12-2026, en el laboratorio; reemplaza el §17.2)
+
+Felipe, 03-12-2026: *«hagamos esa regla, dejemos que en realidad se achure
+cuando estén liquidados. Que cuando un evento se marque realizado siga
+bloqueando como el evento finalmente, las compras, los costos, la cantidad
+de personas, lo del evento. Y la liquidación que se achure cuando se
+liquiden, o sea, el evento se liquida y se achura, el staff se liquida y se
+achura, el personal de planta lo mismo, todo se achura cuando se liquida».*
+
+**La regla, una para todo el personal.** Un evento, un día de staff y un
+día de planta quedan cerrados para el personal (agregar, cambiar, sacar) y
+achurados en Planificación **cuando se liquidan**:
+
+| Qué | «Liquidado» en la base | Se vuelve a abrir con |
+|---|---|---|
+| Evento | su ficha cerrada (`staff_sheets.closed_at`), al apretar «Liquidar este evento» | «Devolver a Liquidación», mientras nada esté pagado |
+| Día de staff y de planta (el mismo grupo: las filas sin evento de ese día) | su propina resuelta (`tip_pools.distributed_at`): repartida o «sin propina» | «Devolver a Liquidación», mientras nada esté pagado |
+
+Son las mismas dos marcas que usa la nómina para saber qué se puede pagar
+(`estaLiquidado`, «Los tres estados»). **Liquidado y «en una nómina» no son
+el mismo momento**: lo liquidado espera en Nómina → «Liquidaciones por
+pagar» hasta que se arma la nómina. Pero lo pagado siempre estuvo liquidado
+antes: medido en producción el 03-12-2026, **ningún** evento ni día está en
+una nómina sin estar liquidado. Por eso «pagado» queda como el caso más
+fuerte del mismo cierre (su mensaje nombra la nómina y no se reabre nunca,
+§15) y «liquidado» es el que manda.
+
+**El realizado sigue cerrando lo del evento** — servicios, montos, compras,
+costos, cantidad de personas, fecha (`QuotationsService.update`, Gestión) —
+pero **ya no cierra el personal**: un evento realizado y sin liquidar se
+corrige en Planificación.
+
+**El resguardo de la #199.** Agregar gente (silla vacía o persona) a un
+evento realizado y sin liquidar pide confirmar: al abrir su casilla, la
+sábana pregunta *«Este evento ya se realizó: ¿agregar igual?»* (una vez por
+evento y visita). El alta viaja con `confirmar_realizado` y el motor la
+rechaza sin eso (`exigirConfirmacionSiRealizado` en `addStaff`). Sacar y
+cambiar no preguntan.
+
+**El anticipo** sigue como el §18: no liquida nada, así que no cierra el
+evento ni el día; congela solo su jornada.
+
+**La propina mira solo lo pagado.** Volver a repartir, cambiar el pozo,
+«sin propina» y los invitados del evento al día son la liquidación misma:
+un día repartido se puede volver a repartir mientras no se pague
+(`soloLoPagado`). Lo que ya no se puede en un día repartido es cambiar
+horas o sacar a alguien: eso pide antes «Devolver a Liquidación» (la ficha
+del día lo dice). Antes de esta regla, la ficha dejaba cambiar horas y
+pedía volver a repartir.
+
+**Una sola fuente.** El candado del motor (`CandadoDeNominaRepository`, con
+las reglas puras en `utils/candado-de-nomina.ts`: `juntarCierres` y el
+mensaje) decide en todas las escrituras de jornadas, y la sábana pinta lo
+que él dice (`GET /people/staff/cerrados` → `cerradosEnRango`). Salieron:
+el uso de `esEventoCongelado` en la sábana, la regla de días pagados que la
+sábana calculaba con las nóminas, y el rechazo por «realizado» en
+`addStaff` (`noEsEventoRealizado`). El mensaje: *«Este evento ya se liquidó:
+no se puede agregar, cambiar ni sacar a nadie. Si hay que corregir algo,
+devuélvelo a Liquidación (Nómina → Liquidaciones por pagar).»* (o «Este
+día…»).
+
+**Lo que cambia, medido en producción el 03-12-2026** (solo lectura,
+empresa 1):
+
+| Qué | Hoy achurado | Con la regla | Cambian |
+|---|---|---|---|
+| Eventos realizados sin liquidar | sí | no (abiertos con confirmación) | **12** (11 con gente; #790 solo con sillas): #500, #754, #715, #711, #787, #536, #392, #493, #384, #543, #790, #564 |
+| Eventos liquidados (20, de ellos 15 ya pagados) | sí, por realizados | sí, por liquidados | 0 |
+| Eventos aceptados liquidados | — | — | 0 (no hay) |
+| Días sin evento liquidados y sin pagar | no | sí | **46** (11 de los últimos 60 días, 2 con staff; 35 más viejos, solo planta) |
+| Días sin evento ya pagados | sí | sí | 0 (53) |
+| Días sin evento sin liquidar | no | no | 0 (14, todos de los últimos 60 días) |
+
+Pruebas: `personal-se-cierra-al-liquidar.spec.ts` y
+`evento-realizado-sin-gente-nueva.spec.ts`. Sin migración.
+

@@ -5,12 +5,17 @@ import {
   claveDe,
   type Grupo,
   grupoDe,
+  juntarCierres,
   mensajeDelCandado,
+  type OpcionesDelCandado,
   type Sello,
 } from './utils/candado-de-nomina';
 
 /**
- * EL CANDADO A LO PAGADO (doc 10 §15): la pieza que lo cumple. La llaman
+ * EL CANDADO DEL PERSONAL (doc 10 §15 y §19): la pieza que lo cumple.
+ * Desde el 03-12-2026 cierra lo LIQUIDADO (ficha del evento cerrada,
+ * propina del día resuelta), no solo lo pagado. Es la única fuente de la
+ * regla: la sábana pinta lo que dice `cerradosEnRango`. La llaman
  * TODAS las escrituras de jornadas de PeopleRepository (agregar, cambiar
  * y borrar, de a una o en lote), así que ninguna puerta ni recálculo
  * pasa por al lado. De a una, rechaza con el mensaje; en lote (la
@@ -31,8 +36,67 @@ export class CandadoDeNominaRepository {
     this.logger.setContext(CandadoDeNominaRepository.name);
   }
 
-  /** clave del grupo → la nómina que lo selló, para los grupos dados. */
+  /** clave del grupo → por qué está cerrado (pagado o liquidado). */
   async sellos(
+    companyId: number,
+    grupos: readonly Grupo[],
+    opciones: OpcionesDelCandado = {},
+  ): Promise<Map<string, Sello>> {
+    const [pagados, liquidados] = await Promise.all([
+      this.pagados(companyId, grupos),
+      opciones.soloLoPagado
+        ? Promise.resolve(new Set<string>())
+        : this.liquidados(companyId, grupos),
+    ]);
+    return juntarCierres(pagados, liquidados, opciones);
+  }
+
+  /** Los grupos liquidados: el evento con su ficha cerrada y el día de
+   *  staff con su propina resuelta (repartida o «sin propina»). Las mismas
+   *  dos marcas que usa la nómina para saber qué se puede pagar
+   *  (`fichasCerradas`, `diasLiquidados`). */
+  private async liquidados(companyId: number, grupos: readonly Grupo[]) {
+    const eventos = [
+      ...new Set(grupos.map((g) => g.quotation_id).filter((q) => !!q)),
+    ] as string[];
+    const dias = [
+      ...new Set(
+        grupos.filter((g) => !g.quotation_id).map((g) => g.day as string),
+      ),
+    ];
+    const out = new Set<string>();
+    await Promise.all([
+      (async () => {
+        if (eventos.length === 0) return;
+        const { data, error } = await this.supabase.client
+          .from('staff_sheets')
+          .select('quotation_id')
+          .eq('company_id', companyId)
+          .in('quotation_id', eventos)
+          .not('closed_at', 'is', null);
+        if (error) throw error;
+        for (const r of (data ?? []) as { quotation_id: string }[])
+          out.add(claveDe({ quotation_id: r.quotation_id }));
+      })(),
+      (async () => {
+        if (dias.length === 0) return;
+        const { data, error } = await this.supabase.client
+          .from('tip_pools')
+          .select('day')
+          .eq('company_id', companyId)
+          .is('quotation_id', null)
+          .in('day', dias)
+          .not('distributed_at', 'is', null);
+        if (error) throw error;
+        for (const r of (data ?? []) as { day: string }[])
+          out.add(claveDe({ day: String(r.day).slice(0, 10) }));
+      })(),
+    ]);
+    return out;
+  }
+
+  /** clave del grupo → la nómina (no de anticipo) que lo selló. */
+  private async pagados(
     companyId: number,
     grupos: readonly Grupo[],
   ): Promise<Map<string, Sello>> {
@@ -106,29 +170,38 @@ export class CandadoDeNominaRepository {
       if (!g) continue;
       const k = claveDe(g);
       if (!out.has(k)) {
-        out.set(k, { payroll_id: s.p, label: etiqueta.get(s.p) ?? null });
+        out.set(k, {
+          motivo: 'pagado',
+          payroll_id: s.p,
+          label: etiqueta.get(s.p) ?? null,
+        });
       }
     }
     return out;
   }
 
-  /** Rechaza si alguno de los grupos ya se pagó, con el mensaje. */
-  async exigirAbiertos(companyId: number, grupos: readonly (Grupo | null)[]) {
+  /** Rechaza si alguno de los grupos está cerrado, con el mensaje. */
+  async exigirAbiertos(
+    companyId: number,
+    grupos: readonly (Grupo | null)[],
+    opciones: OpcionesDelCandado = {},
+  ) {
     const validos = grupos.filter((g): g is Grupo => !!g);
     if (validos.length === 0) return;
-    const sellos = await this.sellos(companyId, validos);
+    const sellos = await this.sellos(companyId, validos, opciones);
     for (const g of validos) {
       const s = sellos.get(claveDe(g));
       if (s) throw new BadRequestException(mensajeDelCandado(g, s));
     }
   }
 
-  /** Rechaza si alguna de esas filas está en un grupo ya pagado. Si el
+  /** Rechaza si alguna de esas filas está en un grupo cerrado. Si el
    *  cambio la mueve a otro día o evento, revisa también el destino. */
   async exigirFilasAbiertas(
     companyId: number,
     ids: readonly number[],
     destino?: { quotation_id?: string | null; day?: string | null },
+    opciones: OpcionesDelCandado = {},
   ) {
     const filas = await this.filas(companyId, ids);
     const grupos = filas.map((f) => grupoDe(f));
@@ -148,7 +221,47 @@ export class CandadoDeNominaRepository {
         );
       }
     }
-    await this.exigirAbiertos(companyId, grupos);
+    await this.exigirAbiertos(companyId, grupos, opciones);
+  }
+
+  /** ¿Ese grupo está abierto? Para saltarse en silencio lo que cae en
+   *  uno cerrado (la fila del invitado al sacarlo de su evento). */
+  async estaAbierto(companyId: number, g: Grupo) {
+    return !(await this.sellos(companyId, [g])).has(claveDe(g));
+  }
+
+  /**
+   * LO CERRADO QUE SE VE EN LA SÁBANA (doc 10 §19): cada evento y cada
+   * día de staff con filas entre esas fechas, con por qué está cerrado.
+   * La pantalla solo lo pinta (achurado, sin abrir): no decide nada.
+   */
+  async cerradosEnRango(companyId: number, desde: string, hasta: string) {
+    const { data, error } = await this.supabase.client
+      .from('event_staff')
+      .select('quotation_id, day')
+      .eq('company_id', companyId)
+      .gte('day', desde)
+      .lte('day', hasta);
+    if (error) throw error;
+    const grupos = new Map<string, Grupo>();
+    for (const f of (data ?? []) as {
+      quotation_id: string | null;
+      day: string | null;
+    }[]) {
+      const g = grupoDe(f);
+      if (g) grupos.set(claveDe(g), g);
+    }
+    const sellos = await this.sellos(companyId, [...grupos.values()]);
+    const eventos: { quotation_id: string; motivo: Sello['motivo'] }[] = [];
+    const dias: { day: string; motivo: Sello['motivo'] }[] = [];
+    for (const [k, s] of sellos) {
+      const g = grupos.get(k);
+      if (!g) continue;
+      if (g.quotation_id)
+        eventos.push({ quotation_id: g.quotation_id, motivo: s.motivo });
+      else dias.push({ day: g.day ?? '', motivo: s.motivo });
+    }
+    return { eventos, dias };
   }
 
   /** Las nóminas de anticipo entre esos ids (migración 219). */
@@ -180,17 +293,20 @@ export class CandadoDeNominaRepository {
   }
 
   /** El día de staff de una jornada de evento: el invitado del evento
-   *  entra al día, así que el que no puede estar pagado es el día. */
+   *  entra al día, así que el que no puede estar pagado es el día. Es
+   *  propina, así que mira solo lo pagado (§19). */
   async exigirDiaDeLaJornadaAbierto(companyId: number, jornadaId: number) {
     const [f] = await this.filas(companyId, [jornadaId]);
     if (f?.day)
-      await this.exigirAbiertos(companyId, [{ day: f.day.slice(0, 10) }]);
+      await this.exigirAbiertos(companyId, [{ day: f.day.slice(0, 10) }], {
+        soloLoPagado: true,
+      });
   }
 
-  /** Las filas por crear que NO caen en un grupo pagado (en lote). */
+  /** Las filas por crear que NO caen en un grupo cerrado (en lote). */
   async soloAbiertas<
     T extends { quotation_id?: unknown; day?: unknown; company_id?: unknown },
-  >(filas: readonly T[]): Promise<T[]> {
+  >(filas: readonly T[], opciones: OpcionesDelCandado = {}): Promise<T[]> {
     if (filas.length === 0) return [];
     const companyId = Number(filas[0].company_id);
     const grupoDeFila = (f: T) =>
@@ -201,6 +317,7 @@ export class CandadoDeNominaRepository {
     const sellos = await this.sellos(
       companyId,
       filas.map(grupoDeFila).filter((g): g is Grupo => !!g),
+      opciones,
     );
     if (sellos.size === 0) return [...filas];
     const quedan = filas.filter((f) => {
@@ -208,18 +325,23 @@ export class CandadoDeNominaRepository {
       return !g || !sellos.has(claveDe(g));
     });
     this.logger.warn(
-      `candado: ${filas.length - quedan.length} filas nuevas no entran a un día o evento ya pagado`,
+      `candado: ${filas.length - quedan.length} filas nuevas no entran a un día o evento cerrado`,
     );
     return quedan;
   }
 
-  /** Los ids por borrar que NO están en un grupo pagado (en lote). */
-  async idsAbiertos(companyId: number, ids: readonly number[]) {
+  /** Los ids por borrar que NO están en un grupo cerrado (en lote). */
+  async idsAbiertos(
+    companyId: number,
+    ids: readonly number[],
+    opciones: OpcionesDelCandado = {},
+  ) {
     if (ids.length === 0) return [];
     const filas = await this.filas(companyId, ids);
     const sellos = await this.sellos(
       companyId,
       filas.map((f) => grupoDe(f)).filter((g): g is Grupo => !!g),
+      opciones,
     );
     const cerrados = new Set(
       filas
@@ -233,7 +355,7 @@ export class CandadoDeNominaRepository {
     );
     if (cerrados.size === 0) return [...ids];
     this.logger.warn(
-      `candado: ${cerrados.size} filas de un día o evento ya pagado no se borran`,
+      `candado: ${cerrados.size} filas de un día o evento cerrado no se borran`,
     );
     return ids.filter((id) => !cerrados.has(id));
   }
