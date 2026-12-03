@@ -84,6 +84,7 @@ describe("Validar todo (decisión 159: la pantalla solo pinta)", () => {
       cartel: "avisos",
       vigente: true,
       cambios: [],
+      lectura: { leidos: 15, de: 15 },
       validacion: VALIDACION,
       filas: [
         {
@@ -103,7 +104,9 @@ describe("Validar todo (decisión 159: la pantalla solo pinta)", () => {
     expect(screen.getAllByText(OS10_DE_LAS_BASES)).toHaveLength(1);
     expect(screen.getByText(`En «${OS10}»`)).toBeInTheDocument();
     expect(screen.getByText(/34 de 35 requisitos cumplen/)).toBeInTheDocument();
-    expect(screen.getByText(/leyó 25 archivos/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/leyó 15 de 15 documentos del ZIP/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Lo amarillo son avisos: no impiden postular."),
     ).toBeInTheDocument();
@@ -215,5 +218,37 @@ describe("Validar todo (decisión 159: la pantalla solo pinta)", () => {
     expect(
       await screen.findByText(/Revisando todo contra las bases/),
     ).toBeInTheDocument();
+  });
+  it("159.2, la 24168: lo que no abrió sale «Sin leer», con su cartel y el contador que no calza a la vista", async () => {
+    pintar({
+      cartel: "sin_leer",
+      vigente: true,
+      cambios: [],
+      lectura: { leidos: 2, de: 3 },
+      validacion: VALIDACION,
+      filas: [
+        {
+          que: "Fotografías reales del local, no referenciales",
+          estado: "sin_leer",
+          detalle: [
+            "No se pudo leer 12 archivos de «Fotos del recinto.pdf»: es una imagen. La IA no opina de lo que no abrió.",
+          ],
+          donde: "Fotos del recinto.pdf",
+          de: "ia",
+        },
+        ...listos(2),
+      ],
+    });
+    expect(
+      await screen.findByText("Todavía no: la IA no pudo leer todo el ZIP"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sin leer")).toHaveClass("bg-orange-100");
+    // En la línea de la última validación y, aparte, el aviso de que no calza.
+    expect(screen.getAllByText(/leyó 2 de 3 documentos del ZIP/)).toHaveLength(
+      2,
+    );
+    expect(
+      screen.getByText(/La IA leyó 2 de 3 documentos del ZIP/),
+    ).toHaveClass("text-orange-700");
   });
 });

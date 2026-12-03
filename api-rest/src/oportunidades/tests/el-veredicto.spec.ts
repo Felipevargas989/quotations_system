@@ -5,11 +5,11 @@ import {
   huellaDe,
   type ResultadoDeLaIA,
 } from '../analisis/el-veredicto';
+import type { PiezaDelSet } from '../postulacion/el-set';
 import {
   archivosEnElZip,
   type HechoDelArmado,
-  type PiezaDelSet,
-} from '../postulacion/el-set';
+} from '../postulacion/hechos-del-armado';
 
 // DECISIÓN 159 DEL DOC 17 (02-12): una sola regla para «Validar todo». Los
 // resultados son los de producción, medidos el 02-12 (las observaciones,
@@ -445,5 +445,159 @@ describe('decisión 159: la huella y lo que cambió', () => {
         pieza('A', { carpetas: ['administrativa', 'tecnica'] }),
       ]),
     ).toBe(2);
+  });
+});
+
+describe('decisión 159.2: el validador lee todo el ZIP, también las fotos', () => {
+  const FOTOS = Array.from({ length: 12 }, (_, i) => ({
+    nombre: `${String(i + 1).padStart(2, '0')} Foto ${i + 1}.jpg`,
+    ruta: `c1/oferente/documentos/foto${i + 1}.jpg`,
+    bytes: 400_000,
+  }));
+  const COTIZACION =
+    'Cotización formal (Word, Excel o PDF) con datos de contacto, datos bancarios y correo 3904-1133-COT26 - firmado.pdf';
+  const ESPECIFICACIONES =
+    'Especificaciones del servicio ofertado (menú, montaje y personal) 3904-1133-COT26 - firmado.pdf';
+  // La 3904-1133-COT26 (oportunidad 24168): tres piezas en «Compra ágil»;
+  // las fotos del recinto, un PDF sin archivo propio que se arma al bajar
+  // el ZIP (decisión 152).
+  const PIEZAS_24168 = [
+    pieza(COTIZACION, { carpetas: ['compra_agil'] }),
+    pieza(ESPECIFICACIONES, { carpetas: ['compra_agil'] }),
+    pieza('Fotos del recinto.pdf', {
+      ruta: '',
+      carpetas: ['compra_agil'],
+      adjuntos: FOTOS,
+    }),
+  ];
+  const FOTOS_REALES =
+    'Fotografías reales del local, no referenciales, con la terraza';
+  const resultado: ResultadoDeLaIA = {
+    listo: 'casi',
+    requisitos: [
+      req(
+        'Cotización formal con datos bancarios',
+        'cumple',
+        'menor',
+        COTIZACION,
+      ),
+      req(
+        FOTOS_REALES,
+        'revisar',
+        'menor',
+        'Fotos del recinto.pdf',
+        'Las fotos van en el ZIP, pero no se pudieron abrir. Por los nombres, ninguna muestra la terraza.',
+      ),
+      req(
+        'Fotografías reales de actividades relacionadas con el requerimiento',
+        'cumple',
+        'menor',
+        'Fotos del recinto.pdf',
+        'Por los nombres, hay fotos de montajes.',
+      ),
+    ],
+    otros_graves: [],
+    otros_problemas: [],
+  };
+
+  it('la validación 52 de la 24168: no abrió las fotos; la IA no opina de ellas, las filas dicen «Sin leer» y el contador 2 de 3', () => {
+    const v = elVeredicto({
+      estado: 'listo',
+      resultado,
+      vigente: true,
+      cambios: [],
+      piezas: PIEZAS_24168,
+      leidos: [COTIZACION, ESPECIFICACIONES],
+      noLeidos: FOTOS.map((f) => ({
+        nombre: f.nombre,
+        motivo:
+          'es una imagen: va en el ZIP, pero la IA no la abre (en PDF sí la revisa)',
+      })),
+    });
+    expect(v.cartel).toBe('sin_leer');
+    expect(v.lectura).toEqual({ leidos: 2, de: 3 });
+    const sinLeer = v.filas.filter((f) => f.estado === 'sin_leer');
+    expect(sinLeer.map((f) => f.que)).toEqual([
+      FOTOS_REALES,
+      'Fotografías reales de actividades relacionadas con el requerimiento',
+    ]);
+    for (const f of sinLeer) {
+      expect(f.detalle).toEqual([
+        'No se pudo leer 12 archivos de «Fotos del recinto.pdf»: es una imagen: va en el ZIP, pero la IA no la abre (en PDF sí la revisa). La IA no opina de lo que no abrió.',
+      ]);
+      expect(f.detalle.join(' ')).not.toMatch(/Por los nombres/);
+    }
+  });
+
+  it('leídas las fotos, el contador calza con los documentos del ZIP y la IA juzga lo que vio', () => {
+    const v = elVeredicto({
+      estado: 'listo',
+      resultado: {
+        ...resultado,
+        requisitos: resultado.requisitos.map((q) => ({
+          ...q,
+          estado: 'cumple' as const,
+          observacion: 'Se ve en las fotos.',
+        })),
+      },
+      vigente: true,
+      cambios: [],
+      piezas: PIEZAS_24168,
+      leidos: [COTIZACION, ESPECIFICACIONES, ...FOTOS.map((f) => f.nombre)],
+      noLeidos: [],
+    });
+    expect(v.lectura).toEqual({ leidos: 3, de: 3 });
+    expect(v.cartel).toBe('listo');
+  });
+
+  it('fotos sueltas subidas a «Mi postulación»: la que no se abre (HEIC) tiene su propia fila «Sin leer»', () => {
+    const suelta = pieza('Terraza.heic', {
+      carpetas: ['compra_agil'],
+      que_es: 'subido',
+    });
+    const leida = pieza('Salón.jpg', {
+      carpetas: ['compra_agil'],
+      que_es: 'subido',
+    });
+    const v = elVeredicto({
+      estado: 'listo',
+      resultado: { ...resultado, requisitos: [resultado.requisitos[0]] },
+      vigente: true,
+      cambios: [],
+      piezas: [PIEZAS_24168[0], leida, suelta],
+      leidos: [COTIZACION, 'Salón.jpg'],
+      noLeidos: [
+        {
+          nombre: 'Terraza.heic',
+          motivo: 'es una foto HEIC: la IA no la abre; súbela en JPG',
+        },
+      ],
+    });
+    expect(v.lectura).toEqual({ leidos: 2, de: 3 });
+    expect(v.filas[0]).toMatchObject({
+      que: 'Terraza.heic',
+      estado: 'sin_leer',
+    });
+    expect(v.cartel).toBe('sin_leer');
+  });
+
+  it('«Sin leer» no le gana a un rojo: con algo que falta, el cartel sigue «Todavía no»', () => {
+    const v = elVeredicto({
+      estado: 'listo',
+      resultado: {
+        ...resultado,
+        requisitos: [
+          ...resultado.requisitos,
+          req('Anexo económico', 'falta', 'grave'),
+        ],
+      },
+      vigente: true,
+      cambios: [],
+      piezas: PIEZAS_24168,
+      leidos: [COTIZACION, ESPECIFICACIONES],
+      noLeidos: FOTOS.map((f) => ({ nombre: f.nombre, motivo: 'x' })),
+    });
+    expect(v.cartel).toBe('no');
+    expect(v.filas[0].estado).toBe('falta');
   });
 });
