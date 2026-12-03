@@ -107,6 +107,7 @@ ChartJS.register(
 import { useAuth } from "../../contexts/AuthContext";
 import { getDashboardStats } from "../../services/analytics.service";
 import NewAccount from "./components/NewAccount";
+import EsperandoHoy from "./components/EsperandoHoy";
 import { UserRole } from "../../constants/users";
 import { subMonths, subYears } from "date-fns";
 import { MONTHS } from "../../constants/dates";
@@ -404,7 +405,6 @@ export default function DashboardPage() {
     queryFn: listPortalReceipts,
   });
   const comprobantesPortal = (receiptsQuery.data ?? []).length;
-
 
   // Tablas de análisis (ex-Analytics) bajo el MISMO período (Fase 2).
   const statsQuery = useQuery({
@@ -907,7 +907,8 @@ export default function DashboardPage() {
       const quien = { cliente: ev.client_name, cot: ev.quotation_number };
       const delMes = enDesglose(key);
       delMes.ventas.push({ ...quien, monto: saleWithoutTip(ev) });
-      if (proveedores) delMes.proveedores.push({ ...quien, monto: proveedores });
+      if (proveedores)
+        delMes.proveedores.push({ ...quien, monto: proveedores });
       if (personal) delMes.personal.push({ ...quien, monto: personal });
 
       const realizado = ev.quotation_status === "realizada";
@@ -916,10 +917,7 @@ export default function DashboardPage() {
           ? new Date(ev.provisioned_at)
           : new Date(ev.event_date || 0);
         const mesDeSalida = `${cuando.getUTCFullYear()}-${cuando.getUTCMonth()}`;
-        salidas.set(
-          mesDeSalida,
-          (salidas.get(mesDeSalida) || 0) + proveedores,
-        );
+        salidas.set(mesDeSalida, (salidas.get(mesDeSalida) || 0) + proveedores);
         if (proveedores)
           enDesglose(mesDeSalida).pagadoProv.push({
             ...quien,
@@ -1138,12 +1136,13 @@ export default function DashboardPage() {
     return `${monthName} ${year}`;
   };
 
-  // Helper function to determine if a month is in the future
   // Esqueleto SOLO en la primera visita de la sesión (sin datos aún);
   // después, la pantalla nunca se borra: muestra lo último y refresca.
   if (loading && !dashboardQuery.data) {
     return (
       <div className="space-y-6 animate-pulse">
+        <div className="h-[34px]" />
+        <EsperandoHoy />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-28 bg-gray-200 rounded-xl"></div>
@@ -1163,10 +1162,8 @@ export default function DashboardPage() {
       {/* New Account Setup Component */}
       {userRole === UserRole.ADMINISTRADOR && <NewAccount />}
 
-      <div className="flex items-center justify-between">
-        {/* El título lo pone la pestaña «Dashboard financiero»
-            (DashboardConPestanas, 30-11-2026). */}
-        <span />
+      {/* El título lo pone la pestaña «Dashboard financiero» (30-11-2026). */}
+      <div className="flex items-center justify-end">
         {/* Recarga manual discreta (decisión de Felipe 29-07): el
             Dashboard ya se refresca solo cada 5 min; esto queda para
             el apuro y como reintento si una carga falla. */}
@@ -1185,6 +1182,7 @@ export default function DashboardPage() {
       {/* ================= FILA "HOY" (Fase 5, 23-07) =================
           Dónde actuar al abrir el sistema. Independiente del período;
           cada tarjeta navega a su módulo. */}
+      {!hoy && hoyQuery.isPending && <EsperandoHoy />}
       {hoy && (
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-widest text-gray-400 mb-2">
@@ -2235,7 +2233,11 @@ export default function DashboardPage() {
           { key: "aceptada", label: "Aceptada", zone: "ganada" },
           { key: "realizada", label: "Realizada", zone: "ganada" },
           { key: "rechazada", label: "Rechazada", zone: "perdida" },
-          { key: "cancelada", label: etiquetaEstado("cancelada"), zone: "perdida" },
+          {
+            key: "cancelada",
+            label: etiquetaEstado("cancelada"),
+            zone: "perdida",
+          },
         ] as const;
         const by = new Map(data.salesPipeline.map((i) => [i.status, i]));
         const item = (k: string) =>
@@ -2618,9 +2620,9 @@ export default function DashboardPage() {
                 </table>
                 <p className="mt-2 text-[11px] text-gray-400">
                   Compra estimada: recetas de los eventos concretados del
-                  período (merma incluida en el costo). Recetas mide en
-                  cuántas preparaciones participa cada proveedor — pocos
-                  puntos de contacto = candidato a consolidar.
+                  período (merma incluida en el costo). Recetas mide en cuántas
+                  preparaciones participa cada proveedor — pocos puntos de
+                  contacto = candidato a consolidar.
                 </p>
               </div>
 
