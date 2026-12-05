@@ -54,7 +54,7 @@ export const aQuienSeleccionar = (
     .map((p) => p.person_id);
 
 /**
- * «Aprobé en el banco»: pasan a pagadas las que estaban seleccionadas,
+ * «Pagos procesados»: pasan a pagadas las que estaban seleccionadas,
  * todas con la misma hora. Una persona que la pantalla mandó pero que
  * ya no está seleccionada (otra pestaña la soltó o ya la pagó) queda
  * fuera: aprobar nunca paga algo que no se seleccionó.

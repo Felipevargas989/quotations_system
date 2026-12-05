@@ -18,7 +18,7 @@ import { baseEnMemoria, type Fila } from './base-en-memoria';
  * El 05-12-2026, en la Nómina 05-12-2026, el banco se cayó a mitad de
  * camino: 7 personas quedaron pagadas en Eventia sin haber recibido nada,
  * porque «Ya la pagué» marcaba pagado al SELECCIONAR en Office Banking.
- * Ahora seleccionar no paga; paga «Aprobé en el banco», y «Se cayó el
+ * Ahora seleccionar no paga; paga «Pagos procesados», y «Se cayó el
  * banco» devuelve todo a pendiente.
  */
 const pago = (
@@ -200,7 +200,7 @@ describe('el recorrido completo con la nómina 17', () => {
     });
   });
 
-  it('«Aprobé en el banco» paga a todas las seleccionadas con la misma hora', async () => {
+  it('«Pagos procesados» paga a todas las seleccionadas con la misma hora', async () => {
     const { banco, de } = armar();
     await banco.seleccionar(17, { person_ids: [1, 2], seleccionada: true }, 1);
     const r = await banco.aprobar(17, { person_ids: [1, 2, 3] }, 1);

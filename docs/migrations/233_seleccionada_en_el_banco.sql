@@ -12,7 +12,7 @@
 --   · pendiente    = sin marcas y sin `selected_at`
 --   · seleccionada = `selected_at` puesto y sin marcas de pagado
 --   · pagada       = `jornada_paid` y `propina_paid` (con `paid_at` =
---                    la hora en que se apretó «Aprobé en el banco»)
+--                    la hora en que se apretó «Pagos procesados»)
 --
 -- Una sola columna nula. El estado de la nómina sigue deducido (no se
 -- agrega nada a `payrolls`): «En el banco» hasta que todas quedan pagadas.

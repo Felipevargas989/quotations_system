@@ -816,8 +816,7 @@ distintas.
 Una persona a la vez, grande, con botón de copiar en cada dato, y barra de
 progreso. «Seleccionada en el banco» la deja seleccionada y pasa a la
 siguiente (antes «Ya la pagué», que la daba por pagada); las flechas la
-saltan y queda pendiente. Las seleccionadas se pagan juntas con «Aprobé en
-el banco» (§22).
+saltan y queda pendiente. Las seleccionadas se pagan juntas con «Pagos procesados» (§22).
 
 ### El detalle para el trabajador
 
@@ -1985,30 +1984,38 @@ antes. Solo se agrega `selected_at timestamptz` (nula) a
 
 **Los botones.**
 
-- **«Seleccionada en el banco»** (pago uno a uno, antes «Ya la pagué»):
-  pone `selected_at` y pasa a la siguiente. El recorrido muestra solo las
+- **«Seleccionada en el banco»** (pago uno a uno, antes «Ya la pagué»;
+  el botón verde de borde, arriba a la derecha del pie): pone
+  `selected_at` y pasa a la siguiente. Sin nadie por seleccionar se
+  apaga. El recorrido muestra solo las
   pendientes. El modal espera a que la nómina se refresque antes de
   soltar el botón, para no seleccionar dos veces a la misma.
 - **El contador «N de 20 seleccionadas»**, en la misma línea del
   subtítulo («X de Y por seleccionar · N de 20 seleccionadas»). En 20 se
   pone ámbar con «tope del banco, aprueba antes de seguir». **Avisa, no
   bloquea**.
-- **«Aprobé en el banco · N»**: pide confirmar en la misma fila
-  (`ConfirmInline` verde, «¿Las N quedaron aprobadas en el banco?»).
+- **«Pagos procesados · N»** (antes «Aprobé en el banco»; Felipe,
+  05-12: *«deja el botón azul de abajo que diga pagos procesados»*): en
+  el pie, el botón azul de abajo, a todo el ancho; sin seleccionadas se
+  apaga, no desaparece. Pide confirmar en su misma fila (`ConfirmInline`
+  verde, «¿Los N pagos quedaron procesados en el banco?», «Sí,
+  procesados»).
   Paga a todas las seleccionadas en **un solo UPDATE**, con la **misma**
   `paid_at`, la hora de la aprobación. Ese `paid_at` es el que decide el
   mes del panel de caja (mapa 08, zona 14). Solo toca las que siguen
   seleccionadas: lo que la pantalla mande de más no se paga.
 - **«Se cayó el banco»**: pide confirmar (`ConfirmInline` rojo) y
   devuelve todas las seleccionadas a pendiente. Las pagadas no se tocan.
-- Los dos últimos aparecen solo si hay seleccionadas, en el pie del pago
-  uno a uno **y** en la cabecera de la nómina abierta (la misma pieza,
-  `BotonesDelBanco`). Así se puede aprobar sin abrir el modal. En el
-  pie del modal van **apilados**: los dos del grupo arriba y
-  «Seleccionada en el banco» abajo, a todo el ancho. Los tres no cabían a
-  lo ancho del modal: el azul se salía de la tarjeta (captura de Felipe
-  en el lab, 05-12). Abajo queda siempre en el mismo lugar mientras se
-  recorre.
+- **El pie del pago uno a uno, apilado** (05-12, dos capturas de Felipe
+  en el lab): arriba, «Se cayó el banco» a la izquierda y el verde
+  «Seleccionada en el banco» a la derecha; abajo, a todo el ancho, el
+  azul «Pagos procesados · N». En una sola fila no cabían: el azul se
+  salía de la tarjeta. **Cada botón queda siempre en su lugar** mientras
+  se recorre; cada pregunta reemplaza solo a la fila de su botón.
+- «Pagos procesados · N» y «Se cayó el banco» están también en la
+  cabecera de la nómina abierta, en una fila y solo con seleccionadas,
+  con el mismo nombre (la misma pieza, `BotonesDelBanco`). Así se puede
+  pagar lo seleccionado sin abrir el modal.
 - **En la tabla de la nómina abierta**, cada persona dice su estado: chip
   verde «✓ pagada» con el día y la hora de la aprobación, chip azul
   «seleccionada» o «pendiente» en gris. A la seleccionada se la puede
@@ -2039,8 +2046,7 @@ congelado en su techo), con sus reglas puras en
 - `PATCH /people/payrolls/:id/seleccion`, con
   `{ person_ids, seleccionada }`: seleccionar, «Quitar» y «Se cayó el
   banco».
-- `POST /people/payrolls/:id/aprobar`, con `{ person_ids }`: «Aprobé en
-  el banco».
+- `POST /people/payrolls/:id/aprobar`, con `{ person_ids }`: «Pagos procesados».
 - `PATCH /people/payrolls/:id/pago`: «Desmarcar» y la marca a mano. Se
   mudó de `PeopleService` a `PagoEnElBancoService`.
 
