@@ -430,11 +430,13 @@ function Bandeja({
       id,
       estado,
       motivo,
+      motivo_detalle,
     }: {
       id: number;
       estado: EstadoOportunidad;
       motivo?: MotivoDelDescarte;
-    }) => actualizarOportunidad(id, { estado, motivo }),
+      motivo_detalle?: string;
+    }) => actualizarOportunidad(id, { estado, motivo, motivo_detalle }),
     onSuccess: (_r, { estado }) => {
       setAbierta(null);
       setPorDescartar(null);
@@ -554,11 +556,12 @@ function Bandeja({
       {porDescartar !== null && (
         <PorQueDescartas
           ocupado={decidir.isPending}
-          onElegir={(motivo) =>
+          onElegir={(motivo, detalle) =>
             decidir.mutate({
               id: porDescartar,
               estado: "descartada",
               motivo: motivo ?? undefined,
+              motivo_detalle: detalle,
             })
           }
           onCancelar={() => setPorDescartar(null)}
