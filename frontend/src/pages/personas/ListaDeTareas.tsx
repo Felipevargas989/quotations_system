@@ -10,36 +10,50 @@ import {
   aLineas,
   aPantalla,
   BALA,
-  desdePantalla,
-  partirLinea,
+  cabe,
+  envolver,
+  leerPantalla,
+  partirTarea,
+  posEnPantalla,
+  SANGRIA,
+  SANGRIA_DURA,
 } from "./tareasEnLineas";
 
 // LAS TAREAS COMO LISTA DE PUNTOS (Felipe, 05-12-2026, doc 10 §21):
 // «si yo aprieto Enter, me debería agregar un punto o algo y agrandar la
-// fila… si en el resto es 11, acá sea 9… dejamos cada línea de esa
-// cantidad de caracteres».
+// fila… si en el resto es 11, acá sea 9…» y «recuerda que el máximo de
+// texto son 2 líneas de 22 caracteres».
 //
-// - Cada tarea es una línea que empieza con «•». Enter abre otra línea con
-//   su punto (no guarda); borrar al lado del punto junta la línea con la de
-//   arriba (y si está vacía, la quita). Se guarda al salir de la casilla.
+// - Cada tarea empieza con «•» y ocupa hasta 2 líneas de 22 (44 en total).
+//   La 2.ª línea sigue la misma tarea, con sangría bajo el texto y sin
+//   punto nuevo; el corte va por palabras. Llena, no entra nada más: se
+//   sigue con Enter, que abre otra tarea con su punto (no guarda).
+// - Borrar al lado del punto junta la tarea con la de arriba (si cabe; y si
+//   está vacía, la quita). Se guarda al salir de la casilla.
 // - Letra 9 (12 px = 9 pt, en pantalla y en papel).
-// - Un tope de caracteres por línea, el mismo en pantalla y en la hoja:
-//   al llegar al tope no se escribe más en esa línea. Lo pegado que se
-//   pasa se parte solo en líneas, por palabras.
+// - Lo pegado que no cabe se parte solo en tareas, por palabras.
 // - La casilla crece con sus líneas, sin barra propia: crece la fila.
 // - En la base se guarda el texto sin los puntos, una tarea por línea.
 
-/** Las tareas escritas, una por línea con su punto (solo lectura y hoja). */
+/** Las tareas escritas, cada una con su punto y su 2.ª línea con sangría,
+ *  cortadas igual que en la casilla (solo lectura y hoja). */
 export function LineasDeTareas({ valor }: { readonly valor: string }) {
-  const lineas = aLineas(valor.trim()).filter((l) => l.trim());
+  const tareas = aLineas(valor.trim())
+    .map((l) => l.trim())
+    .filter(Boolean);
   return (
     <>
-      {lineas.map((l, i) => (
-        <span key={i} className="block">
-          {BALA}
-          {l.trim()}
-        </span>
-      ))}
+      {tareas.flatMap((t, i) =>
+        envolver(t).map((s, k) => (
+          <span
+            key={`${String(i)}-${String(k)}`}
+            className="block whitespace-pre-wrap"
+          >
+            {k === 0 ? BALA : s.dura ? SANGRIA_DURA : SANGRIA}
+            {s.texto}
+          </span>
+        )),
+      )}
     </>
   );
 }
@@ -74,8 +88,10 @@ export function ListaDeTareas({
   const [enfocada, setEnfocada] = useState(false);
   const pegando = useRef(false);
   const [, volverAPintar] = useReducer((n: number) => n + 1, 0);
+  const tareas = aLineas(valor);
   // Vacía y sin foco se ve el texto de ayuda; al entrar aparece el punto.
-  const texto = !enfocada && valor === "" ? "" : aPantalla(valor);
+  const texto = !enfocada && valor === "" ? "" : aPantalla(tareas, tope);
+  const caben = (ts: readonly string[]) => ts.every((t) => cabe(t, tope));
 
   // Crece con sus líneas (sin barra propia) y deja el cursor donde va.
   useLayoutEffect(() => {
@@ -89,29 +105,28 @@ export function ListaDeTareas({
     }
   });
 
-  const poner = (pantalla: string, caret: number | null) => {
-    let v = desdePantalla(pantalla);
-    if (aLineas(v).some((l) => l.length > tope)) {
-      v = aLineas(v)
-        .flatMap((l) => (l.length > tope ? partirLinea(l, tope) : [l]))
-        .join("\n");
-      caret = null;
-    }
+  /** Deja las tareas y el cursor en el carácter `off` de la tarea `i`. */
+  const poner = (ts: string[], i: number | null, off = 0) => {
+    const v = ts.join("\n");
     if (v.length > largoMax) return;
-    cursor.current = caret;
+    cursor.current = i == null ? null : posEnPantalla(ts, i, off, tope);
     alCambiar(v);
+    volverAPintar(); // el cursor se acomoda aunque el texto no cambie
   };
 
-  // Lo que entra sin tecla (autocompletar, dictado) también respeta el
-  // tope: si alarga una línea más allá, no entra (borrar siempre se puede,
-  // aunque una línea vieja venga más larga). Solo lo PEGADO se parte en
-  // líneas, por palabras.
+  // Todo lo escrito pasa por aquí: se lee la casilla en tareas y se vuelve
+  // a cortar. Si una tarea no cabe, no entra (autocompletar, dictado). Solo
+  // lo PEGADO se parte en tareas, por palabras.
   const alCambiarTexto = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const raw = e.target.value;
     const pego = pegando.current;
     pegando.current = false;
-    const pasa = aLineas(desdePantalla(raw)).some((l) => l.length > tope);
-    if (pasa && !pego && raw.length > texto.length) {
+    const leido = leerPantalla(raw, e.target.selectionStart);
+    if (caben(leido.tareas)) {
+      poner(leido.tareas, leido.i, leido.off);
+      return;
+    }
+    if (!pego) {
       cursor.current = Math.max(
         0,
         e.target.selectionStart - (raw.length - texto.length),
@@ -119,7 +134,10 @@ export function ListaDeTareas({
       volverAPintar();
       return;
     }
-    poner(raw, null);
+    poner(
+      leido.tareas.flatMap((t) => (cabe(t, tope) ? [t] : partirTarea(t, tope))),
+      null,
+    );
   };
 
   const linea = (pos: number) => {
@@ -127,11 +145,14 @@ export function ListaDeTareas({
     const fin = texto.indexOf("\n", pos);
     return { inicio, fin: fin === -1 ? texto.length : fin };
   };
+  /** La línea es la 2.ª de una tarea (empieza con sangría, no con «•»). */
+  const esSegunda = (inicio: number) => texto[inicio] === SANGRIA[0];
 
   const alTeclear = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const t = e.currentTarget;
     const pos = t.selectionStart;
-    const junto = pos === t.selectionEnd;
+    const hasta = t.selectionEnd;
+    const junto = pos === hasta;
     const { inicio, fin } = linea(pos);
     const contenido = inicio + BALA.length;
     if (e.key === "Escape") {
@@ -139,38 +160,62 @@ export function ListaDeTareas({
       return;
     }
     if (e.key === "Enter") {
+      // Otra tarea con su punto, desde el cursor.
       e.preventDefault();
-      poner(
-        texto.slice(0, pos) + "\n" + BALA + texto.slice(t.selectionEnd),
-        pos + 1 + BALA.length,
+      const {
+        tareas: ts,
+        i,
+        off,
+      } = leerPantalla(texto.slice(0, pos) + texto.slice(hasta), pos);
+      const actual = ts[i];
+      ts.splice(
+        i,
+        1,
+        actual.slice(0, off).trimEnd(),
+        actual.slice(off).trimStart(),
       );
+      if (caben(ts)) poner(ts, i + 1, 0);
       return;
     }
-    if (e.key === "Backspace" && junto && pos <= contenido && inicio > 0) {
-      // Junto al punto: la línea sube a la de arriba (si cabe).
-      e.preventDefault();
-      const arriba = linea(inicio - 1);
-      const largoArriba = inicio - 1 - (arriba.inicio + BALA.length);
-      if (largoArriba + (fin - contenido) > tope) return;
-      poner(texto.slice(0, inicio - 1) + texto.slice(contenido), inicio - 1);
-      return;
-    }
+    const { tareas: ts, i, off } = leerPantalla(texto, pos);
     if (e.key === "Backspace" && junto && pos <= contenido) {
-      e.preventDefault(); // el punto de la primera línea no se borra
+      e.preventDefault();
+      if (esSegunda(inicio)) {
+        // Al inicio de la 2.ª línea: se borra lo que la separa de la 1.ª.
+        ts[i] = ts[i].slice(0, off - 1) + ts[i].slice(off);
+        if (caben(ts)) poner(ts, i, off - 1);
+        return;
+      }
+      if (i === 0) return; // el punto de la primera tarea no se borra
+      // Junto al punto: la tarea sube a la de arriba (si cabe).
+      const largoArriba = ts[i - 1].length;
+      ts.splice(i - 1, 2, ts[i - 1] + ts[i]);
+      if (caben(ts)) poner(ts, i - 1, largoArriba);
       return;
     }
     if (e.key === "Delete" && junto && pos === fin && fin < texto.length) {
-      // Al final de la línea: la de abajo sube (si cabe).
       e.preventDefault();
-      const abajo = linea(fin + 1);
-      const largoAbajo = abajo.fin - (abajo.inicio + BALA.length);
-      if (fin - contenido + largoAbajo > tope) return;
-      poner(texto.slice(0, fin) + texto.slice(fin + 1 + BALA.length), fin);
+      if (esSegunda(fin + 1)) {
+        // Al final de la 1.ª línea: la 2.ª sube.
+        ts[i] = ts[i].slice(0, off) + ts[i].slice(off + 1);
+      } else {
+        // Al final de la tarea: la de abajo sube (si cabe).
+        ts.splice(i, 2, ts[i] + ts[i + 1]);
+      }
+      if (caben(ts)) poner(ts, i, off);
       return;
     }
-    // El tope: en una línea llena no se escribe más (se sigue con Enter).
+    // El tope: si con la letra la tarea no cabe, no se escribe (se sigue
+    // con Enter en una tarea nueva).
     const escribe = e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey;
-    if (escribe && junto && fin - contenido >= tope) e.preventDefault();
+    if (
+      escribe &&
+      !caben(
+        leerPantalla(texto.slice(0, pos) + e.key + texto.slice(hasta), pos + 1)
+          .tareas,
+      )
+    )
+      e.preventDefault();
   };
 
   return (
