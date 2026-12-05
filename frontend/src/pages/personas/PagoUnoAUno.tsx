@@ -52,6 +52,13 @@ const fichasDe = (lineas: readonly PorPersona[]) =>
  * derecha; abajo, a todo el ancho, el azul «Pagos procesados». Cada uno
  * queda SIEMPRE en su lugar mientras se recorre: sin seleccionadas el
  * azul se apaga, no desaparece ni salta.
+ *
+ * LA PREGUNTA SALE DONDE SE APRETÓ (Felipe, 05-12, en el lab: la de «Se
+ * cayó el banco» le salía arriba del verde, *«¿no podría ser ahí
+ * mismo…?»*). En el pie, la de «Se cayó» ocupa su fila desde la
+ * izquierda, donde estaba el botón rojo; el verde no cabe al lado y
+ * vuelve al contestar. En la cabecera, la pregunta queda a la izquierda,
+ * donde estaban los dos botones, y el botón propio sigue a la derecha.
  */
 export function BotonesDelBanco({
   nominaId,
@@ -138,7 +145,7 @@ export function BotonesDelBanco({
       <div className="flex w-full flex-col gap-2">
         <div className="flex min-h-[2.375rem] items-center justify-between gap-2">
           {pregunta === "cayo" ? (
-            <span className="ml-auto">{confirmar}</span>
+            <span className="pl-2">{confirmar}</span>
           ) : (
             <>
               {botonSeCayo || <span />}
@@ -164,16 +171,12 @@ export function BotonesDelBanco({
     );
   }
 
-  // La cabecera de la nómina: una fila, y la pregunta la reemplaza entera.
-  if (pregunta) {
-    return (
-      <div className="flex w-full items-center justify-end">{confirmar}</div>
-    );
-  }
+  // La cabecera de la nómina: una fila. La pregunta toma el lugar de los
+  // dos botones, a la izquierda, y el botón propio sigue a la derecha.
   return (
     <div className="flex w-full items-center gap-2">
-      {botonSeCayo}
-      {n > 0 && (
+      {pregunta ? confirmar : botonSeCayo}
+      {!pregunta && n > 0 && (
         <button
           type="button"
           onClick={() => setPregunta("aprobar")}

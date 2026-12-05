@@ -2006,6 +2006,12 @@ antes. Solo se agrega `selected_at timestamptz` (nula) a
   seleccionadas: lo que la pantalla mande de más no se paga.
 - **«Se cayó el banco»**: pide confirmar (`ConfirmInline` rojo) y
   devuelve todas las seleccionadas a pendiente. Las pagadas no se tocan.
+  **La pregunta sale donde se apretó** (Felipe, 05-12, en el lab: le
+  salía arriba del verde, *«¿no podría ser ahí mismo…?»*): en el pie
+  ocupa su fila desde la izquierda, donde estaba el botón rojo, y el
+  verde, que no cabe al lado, vuelve al contestar; en la cabecera queda a
+  la izquierda, donde estaban los dos botones, y «Pagar una a una» sigue
+  a la derecha.
 - **El pie del pago uno a uno, apilado** (05-12, dos capturas de Felipe
   en el lab): arriba, «Se cayó el banco» a la izquierda y el verde
   «Seleccionada en el banco» a la derecha; abajo, a todo el ancho, el
