@@ -56,35 +56,82 @@ const pintar = (puedeEditar: boolean) =>
     </QueryClientProvider>,
   );
 
-describe("Tarea AM y PM por persona", () => {
-  it("lee lo guardado y guarda al salir de la casilla, con las dos juntas", async () => {
+const sinGuardado = () =>
+  s.guardarTareasDeLaPersona.mockResolvedValue({
+    person_id: 7,
+    tareas_am: null,
+    tareas_pm: null,
+  });
+
+describe("Tarea AM y PM por persona: la pieza de notas de la ficha de cocina", () => {
+  it("lee lo guardado: una tarea por línea, cada una con su «x»", async () => {
+    s.getTareasDelDia.mockResolvedValue({
+      personas: [
+        {
+          person_id: 7,
+          tareas_am: "Montar salón\nPoner manteles",
+          tareas_pm: null,
+        },
+      ],
+      generales: null,
+    });
+    pintar(true);
+    expect(await screen.findByText("Montar salón")).toBeInTheDocument();
+    expect(screen.getByText("Poner manteles")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Eliminar «Montar salón»"),
+    ).toBeInTheDocument();
+  });
+
+  it("Enter agrega la tarea al final y guarda al tiro, con la otra columna intacta", async () => {
+    s.getTareasDelDia.mockResolvedValue({
+      personas: [
+        { person_id: 7, tareas_am: "Montar salón", tareas_pm: "Lavar" },
+      ],
+      generales: null,
+    });
+    sinGuardado();
+    pintar(true);
+    await screen.findByText("Montar salón");
+    const am = screen.getAllByLabelText("Tarea AM")[0];
+    fireEvent.change(am, { target: { value: "Poner manteles" } });
+    fireEvent.keyDown(am, { key: "Enter" });
+    await waitFor(() =>
+      expect(s.guardarTareasDeLaPersona).toHaveBeenCalledWith(DIA, 7, {
+        tareas_am: "Montar salón\nPoner manteles",
+        tareas_pm: "Lavar",
+      }),
+    );
+    expect(am).toHaveValue("");
+  });
+
+  it("la «x» quita esa tarea; sin ninguna, se manda null", async () => {
     s.getTareasDelDia.mockResolvedValue({
       personas: [{ person_id: 7, tareas_am: "Montar salón", tareas_pm: null }],
       generales: null,
     });
-    s.guardarTareasDeLaPersona.mockResolvedValue({
-      person_id: 7,
-      tareas_am: "Montar salón",
-      tareas_pm: "Lavar loza",
-    });
+    sinGuardado();
     pintar(true);
-    const am = await screen.findByDisplayValue("• Montar salón");
-    expect(am).toBeInTheDocument();
-    const pms = screen.getAllByLabelText("Tarea PM");
-    fireEvent.focus(pms[0]);
-    fireEvent.change(pms[0], { target: { value: "•   Lavar loza " } });
-    // Escribir no guarda: guarda al salir.
-    expect(s.guardarTareasDeLaPersona).not.toHaveBeenCalled();
-    fireEvent.blur(pms[0]);
+    fireEvent.click(await screen.findByLabelText("Eliminar «Montar salón»"));
     await waitFor(() =>
       expect(s.guardarTareasDeLaPersona).toHaveBeenCalledWith(DIA, 7, {
-        tareas_am: "Montar salón",
-        tareas_pm: "Lavar loza",
+        tareas_am: null,
+        tareas_pm: null,
       }),
     );
   });
 
-  it("AM y luego PM de la misma persona se guardan en fila, nunca a la vez", async () => {
+  it("tope de 48 caracteres por tarea: lo que pasa no entra", async () => {
+    s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
+    pintar(true);
+    const am = (await screen.findAllByLabelText("Tarea AM"))[0];
+    expect(am).toHaveAttribute("maxLength", "48");
+    fireEvent.change(am, { target: { value: "x".repeat(48) } });
+    fireEvent.change(am, { target: { value: "x".repeat(49) } });
+    expect(am).toHaveValue("x".repeat(48));
+  });
+
+  it("dos tareas seguidas de la misma persona se guardan en fila, nunca a la vez", async () => {
     s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
     let soltar: () => void = () => {};
     s.guardarTareasDeLaPersona.mockImplementationOnce(
@@ -93,20 +140,14 @@ describe("Tarea AM y PM por persona", () => {
           soltar = () => ok({ person_id: 7, tareas_am: "A", tareas_pm: null });
         }),
     );
-    s.guardarTareasDeLaPersona.mockResolvedValue({
-      person_id: 7,
-      tareas_am: "A",
-      tareas_pm: "B",
-    });
+    sinGuardado();
     pintar(true);
     const [am] = await screen.findAllByLabelText("Tarea AM");
     const [pm] = screen.getAllByLabelText("Tarea PM");
-    fireEvent.focus(am);
     fireEvent.change(am, { target: { value: "A" } });
-    fireEvent.blur(am);
-    fireEvent.focus(pm);
+    fireEvent.keyDown(am, { key: "Enter" });
     fireEvent.change(pm, { target: { value: "B" } });
-    fireEvent.blur(pm);
+    fireEvent.keyDown(pm, { key: "Enter" });
     await waitFor(() =>
       expect(s.guardarTareasDeLaPersona).toHaveBeenCalledTimes(1),
     );
@@ -120,45 +161,50 @@ describe("Tarea AM y PM por persona", () => {
     });
   });
 
-  it("salir sin cambiar nada no llama al motor", async () => {
-    s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
-    pintar(true);
-    const ams = await screen.findAllByLabelText("Tarea AM");
-    fireEvent.focus(ams[1]);
-    fireEvent.blur(ams[1]);
-    expect(s.guardarTareasDeLaPersona).not.toHaveBeenCalled();
-  });
-
-  it("sin el permiso de Personal se ven, sin casillas", async () => {
+  it("sin el permiso de Personal se ven, sin «x» ni casillas", async () => {
     s.getTareasDelDia.mockResolvedValue({
       personas: [{ person_id: 7, tareas_am: "Montar salón", tareas_pm: null }],
-      generales: "Llega el bus a las 11",
+      generales: "Llega el bus",
     });
     pintar(false);
-    const fila = await screen.findByText("• Montar salón", {
-      selector: "span[data-no-imprimir] > span",
-    });
-    expect(fila).toBeInTheDocument();
-    expect(screen.queryByLabelText("Tarea AM")).toBeNull();
-    expect(screen.queryByLabelText("Tareas generales del día")).toBeNull();
-    expect(
-      screen.getByText("• Llega el bus a las 11", { selector: "p > span" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Montar salón")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByLabelText(/Eliminar/)).toBeNull();
   });
 });
 
-describe("Tareas generales del día", () => {
-  it("guarda al salir; vaciarlas manda null", async () => {
+describe("Notas del día: la misma pieza que «Notas del evento»", () => {
+  it("se llama «Notas del día»; Enter o «+ Agregar» agrega y guarda", async () => {
     s.getTareasDelDia.mockResolvedValue({
       personas: [],
       generales: "Sacar mesas",
     });
     s.guardarTareasGenerales.mockResolvedValue({ generales: null });
     pintar(true);
-    const caja = await screen.findByDisplayValue("• Sacar mesas");
-    fireEvent.focus(caja);
-    fireEvent.change(caja, { target: { value: "   " } });
-    fireEvent.blur(caja);
+    expect(await screen.findByText("Notas del día")).toBeInTheDocument();
+    expect(await screen.findByText("Sacar mesas")).toBeInTheDocument();
+    const caja = screen.getByPlaceholderText(
+      /Agregar nota \(ej: revisar baños/,
+    );
+    fireEvent.change(caja, { target: { value: "Llega el hielo" } });
+    fireEvent.click(screen.getByText("+ Agregar"));
+    await waitFor(() =>
+      expect(s.guardarTareasGenerales).toHaveBeenCalledWith(
+        DIA,
+        "Sacar mesas\nLlega el hielo",
+      ),
+    );
+  });
+
+  it("la «x» borra la nota; sin ninguna se manda null", async () => {
+    s.getTareasDelDia.mockResolvedValue({
+      personas: [],
+      generales: "Sacar mesas",
+    });
+    s.guardarTareasGenerales.mockResolvedValue({ generales: null });
+    pintar(true);
+    await screen.findByText("Sacar mesas");
+    fireEvent.click(screen.getByLabelText("Eliminar nota"));
     await waitFor(() =>
       expect(s.guardarTareasGenerales).toHaveBeenCalledWith(DIA, null),
     );
@@ -166,131 +212,34 @@ describe("Tareas generales del día", () => {
 });
 
 describe("La hoja impresa", () => {
-  it("sale lo escrito; lo vacío, en blanco (sin «—» ni casillas)", async () => {
+  it("sale la lista con su cuadradito, sin «x», casillas ni «—»", async () => {
     s.getTareasDelDia.mockResolvedValue({
       personas: [{ person_id: 7, tareas_am: "Montar salón", tareas_pm: null }],
       generales: "Llega el bus a las 11",
     });
     pintar(true);
-    await screen.findByDisplayValue("• Montar salón");
+    await screen.findByText("Montar salón");
     const html = cuerpoDeLaHoja(screen.getByTestId("hoja"));
     expect(html).not.toContain("<input");
     expect(html).not.toContain("<textarea");
+    expect(html).not.toContain("<button");
     expect(html).not.toContain("—");
-    expect(html).not.toContain('Tarea AM"');
-    expect(html).toContain("• Montar salón");
+    expect(html).toContain("Montar salón");
+    expect(html).toContain("■");
     expect(html).toContain("Llega el bus a las 11");
-    expect(html).toContain("Tareas generales del día");
+    expect(html).toContain("Notas del día");
   });
-});
 
-describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
-  const casillaAM = async () => {
+  it("cada tarea con el mismo ancho fijo que en pantalla (150 px)", async () => {
     s.getTareasDelDia.mockResolvedValue({
       personas: [{ person_id: 7, tareas_am: "Montar salón", tareas_pm: null }],
       generales: null,
     });
-    s.guardarTareasDeLaPersona.mockResolvedValue({
-      person_id: 7,
-      tareas_am: null,
-      tareas_pm: null,
-    });
     pintar(true);
-    const am = (await screen.findByDisplayValue(
-      "• Montar salón",
-    )) as HTMLTextAreaElement;
-    fireEvent.focus(am);
-    return am;
-  };
-
-  it("Enter agrega una línea con su punto y no guarda", async () => {
-    const am = await casillaAM();
-    am.setSelectionRange(am.value.length, am.value.length);
-    fireEvent.keyDown(am, { key: "Enter" });
-    expect(am.value).toBe("• Montar salón\n• ");
-    fireEvent.change(am, {
-      target: { value: "• Montar salón\n• Poner manteles" },
-    });
-    expect(s.guardarTareasDeLaPersona).not.toHaveBeenCalled();
-    fireEvent.blur(am);
-    await waitFor(() =>
-      expect(s.guardarTareasDeLaPersona).toHaveBeenCalledWith(DIA, 7, {
-        tareas_am: "Montar salón\nPoner manteles",
-        tareas_pm: null,
-      }),
+    const t = await screen.findByText("Montar salón");
+    expect(t).toHaveStyle({ width: "150px" });
+    expect(cuerpoDeLaHoja(screen.getByTestId("hoja"))).toContain(
+      "width: 150px",
     );
-  });
-
-  it("borrar junto al punto de una línea vacía la quita", async () => {
-    const am = await casillaAM();
-    am.setSelectionRange(am.value.length, am.value.length);
-    fireEvent.keyDown(am, { key: "Enter" });
-    expect(am.value).toBe("• Montar salón\n• ");
-    am.setSelectionRange(am.value.length, am.value.length);
-    fireEvent.keyDown(am, { key: "Backspace" });
-    expect(am.value).toBe("• Montar salón");
-  });
-
-  it("con la línea en el tope (22) no se escribe más en ella", async () => {
-    const am = await casillaAM();
-    const llena = "x".repeat(22);
-    fireEvent.change(am, { target: { value: `• ${llena}` } });
-    expect(am.value).toBe(`• ${llena}`);
-    am.setSelectionRange(am.value.length, am.value.length);
-    // keyDown devuelve false cuando la casilla se niega a escribir.
-    expect(fireEvent.keyDown(am, { key: "y" })).toBe(false);
-    // Y lo que llega sin tecla (autocompletar, dictado) tampoco entra.
-    fireEvent.change(am, { target: { value: `• ${llena}XYZ` } });
-    expect(am.value).toBe(`• ${llena}`);
-  });
-
-  it("lo pegado que pasa del tope se parte en líneas por palabras", async () => {
-    const am = await casillaAM();
-    fireEvent.paste(am);
-    fireEvent.change(am, {
-      target: {
-        value: "• Montar el salón grande con mesas redondas y manteles blancos",
-      },
-    });
-    const lineas = am.value.split("\n");
-    expect(lineas.length).toBeGreaterThan(1);
-    for (const l of lineas) {
-      expect(l.startsWith("• ")).toBe(true);
-      expect(l.length - 2).toBeLessThanOrEqual(22);
-    }
-  });
-
-  it("las generales también: Enter agrega otra tarea", async () => {
-    s.getTareasDelDia.mockResolvedValue({
-      personas: [],
-      generales: "Sacar mesas",
-    });
-    pintar(true);
-    const caja = (await screen.findByDisplayValue(
-      "• Sacar mesas",
-    )) as HTMLTextAreaElement;
-    fireEvent.focus(caja);
-    caja.setSelectionRange(caja.value.length, caja.value.length);
-    fireEvent.keyDown(caja, { key: "Enter" });
-    expect(caja.value).toBe("• Sacar mesas\n• ");
-  });
-
-  it("en la hoja sale una línea con su punto por tarea", async () => {
-    s.getTareasDelDia.mockResolvedValue({
-      personas: [
-        {
-          person_id: 7,
-          tareas_am: "Montar salón\nPoner manteles\nRevisar baños",
-          tareas_pm: null,
-        },
-      ],
-      generales: null,
-    });
-    pintar(true);
-    await screen.findByDisplayValue(/Revisar baños/);
-    const html = cuerpoDeLaHoja(screen.getByTestId("hoja"));
-    expect(html).toContain("• Montar salón");
-    expect(html).toContain("• Poner manteles");
-    expect(html).toContain("• Revisar baños");
   });
 });

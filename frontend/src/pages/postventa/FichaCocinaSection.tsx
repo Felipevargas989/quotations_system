@@ -1,4 +1,5 @@
 import { HoraInput } from "../../components/inputs";
+import ListaDeNotas from "../../components/ListaDeNotas";
 import { cssDelCirculoDeMarca } from "../../utils/circuloDeMarca";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,6 @@ import {
   ChevronDown,
   ChevronRight,
   Printer,
-  X,
 } from "lucide-react";
 import { Quotation } from "../../types/quotations.types";
 import {
@@ -109,7 +109,6 @@ export default function FichaCocinaSection({
   const quotationId = String(quote.id);
   const [times, setTimes] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<KitchenNote[]>([]);
-  const [newNote, setNewNote] = useState("");
   const [saved, setSaved] = useState(false);
 
   // Carga vía React Query (Etapa 5): reabrir la cocina del mismo evento
@@ -269,7 +268,6 @@ export default function FichaCocinaSection({
       return next;
     });
   const [dayPrints, setDayPrints] = useState<Record<number, string>>({});
-  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
 
   const saveTime = async (serviceName: string, value: string) => {
     setTimes((prev) => ({ ...prev, [serviceName]: value }));
@@ -282,15 +280,12 @@ export default function FichaCocinaSection({
     if (!error) flashSaved();
   };
 
-  const addNote = async () => {
-    const text = newNote.trim();
-    if (!text) return;
+  const addNote = async (text: string) => {
     const { error } = await addEventKitchenNote(companyId, quotationId, text);
-    if (!error) {
-      setNewNote("");
-      setNotes(await getEventKitchenNotes(companyId, quotationId));
-      flashSaved();
-    }
+    if (error) return false;
+    setNotes(await getEventKitchenNotes(companyId, quotationId));
+    flashSaved();
+    return true;
   };
 
   const removeNote = async (id: number) => {
@@ -299,20 +294,17 @@ export default function FichaCocinaSection({
   };
 
   // Nota de un día específico (multi-día).
-  const addNoteDay = async (day: number) => {
-    const text = (noteDrafts[day] || "").trim();
-    if (!text) return;
+  const addNoteDay = async (day: number, text: string) => {
     const { error } = await addEventKitchenNote(
       companyId,
       quotationId,
       text,
       day,
     );
-    if (!error) {
-      setNoteDrafts((prev) => ({ ...prev, [day]: "" }));
-      setNotes(await getEventKitchenNotes(companyId, quotationId));
-      flashSaved();
-    }
+    if (error) return false;
+    setNotes(await getEventKitchenNotes(companyId, quotationId));
+    flashSaved();
+    return true;
   };
 
   // ---------- Datos calculados para la ficha ----------
@@ -998,50 +990,14 @@ ${paginas}
           <h5 className="text-xs font-bold uppercase tracking-wider text-gray-600 pt-1">
             Notas del evento
           </h5>
-          <div className="flex items-center gap-2">
-            <input
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") addNote();
-              }}
-              disabled={congelado}
-              placeholder="Agregar nota (ej: 2 alérgicos al maní, carne a punto…)"
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100"
-            />
-            <button
-              type="button"
-              onClick={addNote}
-              disabled={congelado || !newNote.trim()}
-              className="px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-40"
-            >
-              + Agregar
-            </button>
-          </div>
-          {notes.length > 0 && (
-            <ul className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 divide-y divide-amber-100">
-              {notes.map((n) => (
-                <li
-                  key={n.id}
-                  className="flex items-center justify-between gap-2 py-1.5 text-sm text-gray-800"
-                >
-                  <span>
-                    <span className="text-amber-600 mr-1.5">■</span>
-                    {n.note}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeNote(n.id)}
-                    disabled={congelado}
-                    className="text-gray-300 hover:text-red-500 shrink-0 disabled:invisible"
-                    aria-label="Eliminar nota"
-                  >
-                    <X size={14} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ListaDeNotas
+            variante="evento"
+            notas={notes.map((n) => ({ id: n.id, texto: n.note }))}
+            alAgregar={addNote}
+            alQuitar={(id) => void removeNote(Number(id))}
+            deshabilitado={congelado}
+            placeholder="Agregar nota (ej: 2 alérgicos al maní, carne a punto…)"
+          />
         </>
       ) : (
         <>
@@ -1172,55 +1128,17 @@ ${paginas}
                     )}
 
                     {/* Notas del día */}
-                    {notesForDay(n).length > 0 && (
-                      <ul className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-1 divide-y divide-amber-100">
-                        {notesForDay(n).map((x) => (
-                          <li
-                            key={x.id}
-                            className="flex items-center justify-between gap-2 py-1.5 text-sm text-gray-800"
-                          >
-                            <span>
-                              <span className="text-amber-600 mr-1.5">■</span>
-                              {x.note}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => removeNote(x.id)}
-                              disabled={congelado}
-                              className="text-gray-300 hover:text-red-500 shrink-0 disabled:invisible"
-                              aria-label="Eliminar nota"
-                            >
-                              <X size={14} />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <input
-                        value={noteDrafts[n] || ""}
-                        onChange={(e) =>
-                          setNoteDrafts((prev) => ({
-                            ...prev,
-                            [n]: e.target.value,
-                          }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") addNoteDay(n);
-                        }}
-                        disabled={congelado}
-                        placeholder={`Agregar nota del día ${n}…`}
-                        className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm disabled:bg-gray-100"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => addNoteDay(n)}
-                        disabled={congelado || !(noteDrafts[n] || "").trim()}
-                        className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 disabled:opacity-40"
-                      >
-                        + Agregar
-                      </button>
-                    </div>
+                    <ListaDeNotas
+                      variante="dia"
+                      notas={notesForDay(n).map((x) => ({
+                        id: x.id,
+                        texto: x.note,
+                      }))}
+                      alAgregar={(t) => addNoteDay(n, t)}
+                      alQuitar={(id) => void removeNote(Number(id))}
+                      deshabilitado={congelado}
+                      placeholder={`Agregar nota del día ${n}…`}
+                    />
                   </div>
                 )}
               </div>

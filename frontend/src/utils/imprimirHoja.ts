@@ -86,8 +86,9 @@ ${estilos}
   [data-bloque-hoja] { break-inside:avoid; page-break-inside:avoid; }
   /* LA TABLA DE GENTE CON ANCHOS FIJOS (05-12-2026): sin esto el papel
      apretaba las tareas a ~3 cm y cada línea bajaba a dos renglones. Las
-     dos columnas de tarea quedan de 48 mm (en A4: 186 mm útiles), donde
-     caben las 22 letras de cada línea (TOPE_TAREA), también en mayúsculas.
+     dos columnas de tarea quedan de 48 mm (en A4: 186 mm útiles): ahí
+     cabe el texto de cada tarea, que mide 150 px igual que en pantalla
+     (ANCHO_TAREA), con su cuadradito; 2 líneas y 48 letras por tarea.
      El nombre, si es muy largo, baja de renglón: nunca pisa al horario. */
   table[data-tabla-gente] { table-layout:fixed; width:100%; }
   th[data-hoja-col="cargo"] { width:15mm; }
