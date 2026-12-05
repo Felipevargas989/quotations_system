@@ -1041,8 +1041,10 @@ export default function SemanaTab({
           // LOS DÍAS SIEMPRE A LA VISTA (Felipe, 04-12-2026: «puede ser que
           // el scroll sea en los eventos»): la grilla se desplaza por dentro
           // y la fila de los días queda fija arriba, con la barra de semana
-          // encima a la vista.
-          altoMaximo="max-h-[calc(100vh-13rem)]"
+          // encima a la vista. El alto calza con la pantalla bajo la cabecera
+          // y la barra de semana (medido en el lab a 1440×850: la grilla parte
+          // a 301 px); nunca menos de 20rem en una pantalla chica.
+          altoMaximo="max-h-[max(20rem,calc(100vh-21rem))]"
           // Sobre blanco y con el mes una sola vez.
           calendario
           resaltarDia={hoyEnChile()}
