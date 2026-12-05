@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { X } from "lucide-react";
 import QuantitySelector from "../QuantitySelector";
+import Tooltip from "../Tooltip";
 import { type ColorDeSeccion } from "./coloresDeSeccion";
 import TituloDeSeccion from "./TituloDeSeccion";
 
@@ -59,6 +60,9 @@ export interface BarraDeGrupo {
   /** A dónde lleva el número al pincharlo, en pestaña nueva (ej: la
    *  ficha del evento en Post-Venta). Sin esto, el número es solo texto. */
   readonly enlace?: string;
+  /** v2.6 (04-12-2026): lo que dice el globo al pasar el mouse por el
+   *  detalle (en la sábana, la fecha del evento, que salió de la línea). */
+  readonly globo?: string;
   /** Los días que cubre la barra. */
   readonly dias: ReadonlySet<string>;
   readonly color: {
@@ -147,6 +151,7 @@ export default function GrillaDeDias({
   onDiaClick,
   anchoTitulo = "w-56",
   calendario = false,
+  altoMaximo,
 }: {
   readonly dias: readonly string[];
   /** Los días propios del evento: no llevan ✕. */
@@ -178,15 +183,22 @@ export default function GrillaDeDias({
    *  las semanas; Felipe la sacó ese mismo día: "¿por qué hay una raya del
    *  sáb 14 al dom 15?".) */
   readonly calendario?: boolean;
+  /** v2.6 (04-12-2026): la grilla se desplaza por dentro hasta este alto
+   *  (una clase, ej: "max-h-[calc(100vh-13rem)]") y la fila de los días
+   *  queda fija arriba. La sábana lo usa (Felipe: «para alcanzar a ver el
+   *  día, puede ser que el scroll sea en los eventos»); sin esto, la
+   *  grilla crece entera como siempre. El desplazamiento de lado sigue en
+   *  el mismo contenedor. */
+  readonly altoMaximo?: string;
 }) {
   // El mes, solo el primer día y cuando cambia.
   const conMes = (d: string, i: number) =>
     !calendario || i === 0 || d.slice(8, 10) === "01";
   return (
     <div
-      className={`border border-gray-200 rounded-xl overflow-x-auto ${
-        calendario ? "bg-white" : ""
-      }`}
+      className={`border border-gray-200 rounded-xl ${
+        altoMaximo ? `overflow-auto ${altoMaximo}` : "overflow-x-auto"
+      } ${calendario ? "bg-white" : ""}`}
     >
       <table className="w-full text-sm table-fixed min-w-[56rem]">
         <colgroup>
@@ -203,7 +215,15 @@ export default function GrillaDeDias({
             </>
           )}
         </colgroup>
-        <thead>
+        <thead
+          className={
+            altoMaximo
+              ? // Fija arriba al desplazar. En una tabla el borde de la fila
+                // se pierde al quedar pegada: la raya va como sombra.
+                `sticky top-0 z-20 shadow-[0_1px_0_0_#e5e7eb] ${calendario ? "bg-white" : "bg-gray-50"}`
+              : undefined
+          }
+        >
           <tr
             className={`border-b border-gray-200 ${calendario ? "" : "bg-gray-50"}`}
           >
@@ -330,7 +350,24 @@ export default function GrillaDeDias({
                           ) : (
                             <span className="font-semibold">{f.grupoBarra.numero}</span>
                           )}
-                          {f.grupoBarra.detalle ? ` · ${f.grupoBarra.detalle}` : ""}
+                          {f.grupoBarra.detalle &&
+                            (f.grupoBarra.globo ? (
+                              <>
+                                {" · "}
+                                <Tooltip
+                                  flotante
+                                  lado="derecha"
+                                  titulo={f.grupoBarra.globo}
+                                  contenido={f.grupoBarra.globo}
+                                >
+                                  <span className="cursor-default">
+                                    {f.grupoBarra.detalle}
+                                  </span>
+                                </Tooltip>
+                              </>
+                            ) : (
+                              ` · ${f.grupoBarra.detalle}`
+                            ))}
                         </span>
                         {f.grupoAccion && <span className="shrink-0">{f.grupoAccion}</span>}
                       </div>
