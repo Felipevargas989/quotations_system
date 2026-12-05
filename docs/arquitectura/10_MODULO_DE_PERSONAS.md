@@ -1836,8 +1836,32 @@ Tres pedidos de Felipe del 05-12-2026.
      lleva tareas.
    - **«Tareas generales del día»**: un recuadro bajo el «Total del día»,
      uno por empresa y día.
-   - **Se guarda al salir de la casilla** (o con Enter; Escape deshace),
-     sin botón. La casilla tiene ancho fijo y al guardar solo se pone verde
+   - **Cada tarea es una línea con su punto** (Felipe, 05-12-2026: *«si yo
+     aprieto Enter, me debería agregar un punto o algo y agrandar la
+     fila… si en el resto es 11, acá sea 9… dejamos cada línea de esa
+     cantidad de caracteres»*). Tarea AM, Tarea PM y las generales son
+     listas «•»: Enter abre otra línea con su punto (no guarda); borrar al
+     lado del punto junta la línea con la de arriba, y si está vacía la
+     quita. **Letra 9** (12 px = 9 pt, en pantalla y en papel); el resto de
+     la tabla sigue igual. **Tope por línea: 28 caracteres** en las
+     casillas AM y PM, el mismo en pantalla y en la hoja (medido el 05-12:
+     con la columna en 15rem caben 28 hasta en MAYÚSCULAS, ≈7,1 px por
+     letra; la hoja tiene más espacio), y **90** en las generales, que van
+     a todo el ancho. En una línea llena no se escribe más: se sigue con
+     Enter. Lo pegado que se pasa se parte solo en líneas, por palabras.
+     Nada se corta con «…». En la base se guarda el texto sin los puntos,
+     una tarea por línea (`ListaDeTareas.tsx`, `tareasEnLineas.ts`).
+   - **La fila crece con sus líneas:** la casilla no tiene barra propia;
+     crece la fila entera de la persona con su casilla más larga, y todas
+     las celdas van alineadas arriba para leerla en orden.
+   - **Al imprimir, los bloques no se parten** (*«que el personal completo
+     de un evento quede junto, o el personal completo de planta, o el
+     staff… que los bloques se muevan juntos»*): cada evento (su título y
+     su gente), la planta, el staff y las tareas generales llevan
+     `data-bloque-hoja` y saltan enteros a la página siguiente si no
+     caben. Solo un bloque más largo que una hoja completa se parte, con
+     los títulos de columna repetidos arriba. Las filas nunca se parten.
+   - **Se guarda al salir de la casilla** (Escape deshace), sin botón. La casilla tiene ancho fijo y al guardar solo se pone verde
      el borde un momento (roja si falló, con el aviso): nada salta de
      lugar. Vaciar las dos tareas de una persona, o el recuadro, borra su
      fila.
@@ -1867,12 +1891,24 @@ Tres pedidos de Felipe del 05-12-2026.
 3. **En los eventos no se evalúa a la planta** (*«ahora en los eventos no
    es necesario evaluar al personal de planta»*). Al cerrar la ficha de un
    evento (Liquidación → «¿Qué tal trabajó el equipo?»), las estrellas se
-   piden **solo al freelance** con nombre (`aEvaluar.ts`). Quien trabajó un
+   piden **solo al freelance** con nombre (`aEvaluar.ts`).
+   **Y solo a la gente asignada a ESE evento** (Felipe, 05-12-2026: *«que
+   cuando me pida la evaluación solo sea la gente asignada al evento,
+   nadie más»*): una jornada de verdad en esa ficha (`quotation_id` del
+   evento y no `solo_propina`). Quedan fuera la gente que la ficha trae de
+   un día de staff o de otro evento del mismo día para el pozo (filas
+   `solo_propina`, §13), la planta traída, la silla vacía y quien se sacó
+   porque no vino (ya no tiene fila). Medido en el laboratorio antes de
+   cambiarlo: la #413 (16-08-2026) le pedía estrellas a un freelance que
+   ese día era staff sin evento y que la ficha había traído solo para la
+   propina. Quien trabajó un
    día del evento como freelance y otro como planta (cambio de tipo, §12)
    sí se evalúa. Si solo trabajó planta, el modal lo dice y se cierra
    igual. Las evaluaciones ya guardadas no se tocan, y desde la ficha de la
    persona (pestaña Evaluaciones) se puede seguir evaluando a cualquiera.
 
-Pruebas: `tareas-del-dia.spec.ts` (motor), `TareasDelPlan.test.tsx` y
-`aEvaluar.test.ts` (pantalla).
+Pruebas: `tareas-del-dia.spec.ts` (motor), `TareasDelPlan.test.tsx`
+(Enter, el tope, borrar una línea, lo pegado, la hoja con sus puntos),
+`tareasEnLineas.test.ts`, `imprimirHoja.test.ts` (los bloques enteros) y
+`aEvaluar.test.ts` (planta, `solo_propina`, otro evento) (pantalla).
 

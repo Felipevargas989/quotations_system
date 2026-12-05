@@ -68,11 +68,11 @@ describe("Tarea AM y PM por persona", () => {
       tareas_pm: "Lavar loza",
     });
     pintar(true);
-    const am = await screen.findByDisplayValue("Montar salón");
+    const am = await screen.findByDisplayValue("• Montar salón");
     expect(am).toBeInTheDocument();
     const pms = screen.getAllByLabelText("Tarea PM");
     fireEvent.focus(pms[0]);
-    fireEvent.change(pms[0], { target: { value: "  Lavar loza " } });
+    fireEvent.change(pms[0], { target: { value: "•   Lavar loza " } });
     // Escribir no guarda: guarda al salir.
     expect(s.guardarTareasDeLaPersona).not.toHaveBeenCalled();
     fireEvent.blur(pms[0]);
@@ -135,15 +135,14 @@ describe("Tarea AM y PM por persona", () => {
       generales: "Llega el bus a las 11",
     });
     pintar(false);
-    expect(
-      await screen.findByText("Montar salón", {
-        selector: "span[data-no-imprimir]",
-      }),
-    ).toBeInTheDocument();
+    const fila = await screen.findByText("• Montar salón", {
+      selector: "span[data-no-imprimir] > span",
+    });
+    expect(fila).toBeInTheDocument();
     expect(screen.queryByLabelText("Tarea AM")).toBeNull();
     expect(screen.queryByLabelText("Tareas generales del día")).toBeNull();
     expect(
-      screen.getByText("Llega el bus a las 11", { selector: "p" }),
+      screen.getByText("• Llega el bus a las 11", { selector: "p > span" }),
     ).toBeInTheDocument();
   });
 });
@@ -156,7 +155,7 @@ describe("Tareas generales del día", () => {
     });
     s.guardarTareasGenerales.mockResolvedValue({ generales: null });
     pintar(true);
-    const caja = await screen.findByDisplayValue("Sacar mesas");
+    const caja = await screen.findByDisplayValue("• Sacar mesas");
     fireEvent.focus(caja);
     fireEvent.change(caja, { target: { value: "   " } });
     fireEvent.blur(caja);
@@ -173,14 +172,121 @@ describe("La hoja impresa", () => {
       generales: "Llega el bus a las 11",
     });
     pintar(true);
-    await screen.findByDisplayValue("Montar salón");
+    await screen.findByDisplayValue("• Montar salón");
     const html = cuerpoDeLaHoja(screen.getByTestId("hoja"));
     expect(html).not.toContain("<input");
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("—");
     expect(html).not.toContain('Tarea AM"');
-    expect(html).toContain("Montar salón");
+    expect(html).toContain("• Montar salón");
     expect(html).toContain("Llega el bus a las 11");
     expect(html).toContain("Tareas generales del día");
+  });
+});
+
+describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
+  const casillaAM = async () => {
+    s.getTareasDelDia.mockResolvedValue({
+      personas: [{ person_id: 7, tareas_am: "Montar salón", tareas_pm: null }],
+      generales: null,
+    });
+    s.guardarTareasDeLaPersona.mockResolvedValue({
+      person_id: 7,
+      tareas_am: null,
+      tareas_pm: null,
+    });
+    pintar(true);
+    const am = (await screen.findByDisplayValue(
+      "• Montar salón",
+    )) as HTMLTextAreaElement;
+    fireEvent.focus(am);
+    return am;
+  };
+
+  it("Enter agrega una línea con su punto y no guarda", async () => {
+    const am = await casillaAM();
+    am.setSelectionRange(am.value.length, am.value.length);
+    fireEvent.keyDown(am, { key: "Enter" });
+    expect(am.value).toBe("• Montar salón\n• ");
+    fireEvent.change(am, {
+      target: { value: "• Montar salón\n• Poner manteles" },
+    });
+    expect(s.guardarTareasDeLaPersona).not.toHaveBeenCalled();
+    fireEvent.blur(am);
+    await waitFor(() =>
+      expect(s.guardarTareasDeLaPersona).toHaveBeenCalledWith(DIA, 7, {
+        tareas_am: "Montar salón\nPoner manteles",
+        tareas_pm: null,
+      }),
+    );
+  });
+
+  it("borrar junto al punto de una línea vacía la quita", async () => {
+    const am = await casillaAM();
+    am.setSelectionRange(am.value.length, am.value.length);
+    fireEvent.keyDown(am, { key: "Enter" });
+    expect(am.value).toBe("• Montar salón\n• ");
+    am.setSelectionRange(am.value.length, am.value.length);
+    fireEvent.keyDown(am, { key: "Backspace" });
+    expect(am.value).toBe("• Montar salón");
+  });
+
+  it("con la línea en el tope (28) no se escribe más en ella", async () => {
+    const am = await casillaAM();
+    const llena = "x".repeat(28);
+    fireEvent.change(am, { target: { value: `• ${llena}` } });
+    expect(am.value).toBe(`• ${llena}`);
+    am.setSelectionRange(am.value.length, am.value.length);
+    // keyDown devuelve false cuando la casilla se niega a escribir.
+    expect(fireEvent.keyDown(am, { key: "y" })).toBe(false);
+  });
+
+  it("lo pegado que pasa del tope se parte en líneas por palabras", async () => {
+    const am = await casillaAM();
+    fireEvent.change(am, {
+      target: {
+        value: "• Montar el salón grande con mesas redondas y manteles blancos",
+      },
+    });
+    const lineas = am.value.split("\n");
+    expect(lineas.length).toBeGreaterThan(1);
+    for (const l of lineas) {
+      expect(l.startsWith("• ")).toBe(true);
+      expect(l.length - 2).toBeLessThanOrEqual(28);
+    }
+  });
+
+  it("las generales también: Enter agrega otra tarea", async () => {
+    s.getTareasDelDia.mockResolvedValue({
+      personas: [],
+      generales: "Sacar mesas",
+    });
+    pintar(true);
+    const caja = (await screen.findByDisplayValue(
+      "• Sacar mesas",
+    )) as HTMLTextAreaElement;
+    fireEvent.focus(caja);
+    caja.setSelectionRange(caja.value.length, caja.value.length);
+    fireEvent.keyDown(caja, { key: "Enter" });
+    expect(caja.value).toBe("• Sacar mesas\n• ");
+  });
+
+  it("en la hoja sale una línea con su punto por tarea", async () => {
+    s.getTareasDelDia.mockResolvedValue({
+      personas: [
+        {
+          person_id: 7,
+          tareas_am: "Montar salón\nPoner manteles\nRevisar baños",
+          tareas_pm: null,
+        },
+      ],
+      generales: null,
+    });
+    pintar(true);
+    await screen.findByDisplayValue(/Revisar baños/);
+    const html = cuerpoDeLaHoja(screen.getByTestId("hoja"));
+    expect(html).toContain("• Montar salón");
+    expect(html).toContain("• Poner manteles");
+    expect(html).toContain("• Revisar baños");
   });
 });

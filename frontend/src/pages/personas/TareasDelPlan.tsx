@@ -8,6 +8,8 @@ import {
   type TareasDelDia,
 } from "../../services/tareas-del-dia.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import { LineasDeTareas, ListaDeTareas } from "./ListaDeTareas";
+import { TOPE_GENERALES, TOPE_TAREA, tareasLimpias } from "./tareasEnLineas";
 
 // LAS TAREAS DEL PLAN DEL DÍA (Felipe, 05-12-2026, doc 10 §21)
 //
@@ -18,9 +20,11 @@ import { humanizeApiError } from "../../utils/apiErrors";
 //
 // - Tarea AM y Tarea PM por persona y día (dos turnos el mismo día = las
 //   mismas tareas), y el recuadro «Tareas generales del día».
-// - Se guarda al salir de la casilla (o con Enter), sin botón. La casilla
-//   tiene ancho fijo y al guardar solo cambia el color del borde: nada
-//   salta de lugar.
+// - Cada casilla es una lista de puntos (ListaDeTareas): Enter agrega una
+//   tarea, letra 9 y un tope de caracteres por línea; la fila entera crece
+//   con la casilla más larga, todo alineado arriba (Felipe, 05-12-2026).
+// - Se guarda al salir de la casilla, sin botón. La casilla tiene ancho
+//   fijo y al guardar solo cambia el color del borde.
 // - En la hoja impresa sale lo escrito; lo vacío sale en blanco para
 //   escribir a mano, como antes.
 // - Las edita quien tiene el permiso de Personal; el resto las ve.
@@ -43,7 +47,13 @@ function useTareasDelDia(dia: string) {
   });
 }
 
-const limpio = (t: string) => t.trim() || null;
+const limpio = tareasLimpias;
+
+/** Escape: vuelve a lo guardado y sale de la casilla. */
+const deshacer = (poner: (v: string) => void, original: string) => {
+  poner(original);
+  setTimeout(() => (document.activeElement as HTMLElement | null)?.blur());
+};
 
 /** El borde de la casilla: gris; verde un momento al guardar; rojo si falló. */
 type Aviso = "nada" | "guardado" | "error";
@@ -150,42 +160,39 @@ function CeldasDeLaPersona({
     poner: (v: string) => void,
     original: string,
   ) => (
-    <td data-celda-tarea className="py-1 pl-3">
+    <td data-celda-tarea className="py-1 pl-3 align-top">
       {plan.puedeEditar ? (
         // El envoltorio lleva la marca: imprimirHoja cambia el campo por
         // su texto ANTES de quitar lo marcado, y la marca del campo se iría.
         <div data-no-imprimir>
-          <input
-            type="text"
-            value={valor}
-            maxLength={500}
-            aria-label={`Tarea ${turno}`}
+          <ListaDeTareas
+            valor={valor}
+            tope={TOPE_TAREA}
+            largoMax={500}
+            etiqueta={`Tarea ${turno}`}
             placeholder={`Tarea ${turno}`}
-            onFocus={() => setEscribiendo(true)}
-            onChange={(e) => poner(e.target.value)}
-            onBlur={alSalir}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                poner(original);
-                setTimeout(() => (e.target as HTMLInputElement).blur());
-              }
-            }}
-            className={`w-full rounded-md border ${BORDE[aviso]} px-2 py-0.5 text-sm text-gray-900 placeholder:text-gray-300 focus:border-blue-400 focus:outline-none transition-colors`}
+            alEnfocar={() => setEscribiendo(true)}
+            alCambiar={poner}
+            alSalir={alSalir}
+            alEscape={() => deshacer(poner, original)}
+            className={`rounded-md border ${BORDE[aviso]} px-1.5 py-0.5 text-gray-900 placeholder:text-gray-300 focus:border-blue-400 focus:outline-none transition-colors`}
           />
         </div>
       ) : (
         <span
           data-no-imprimir
-          className={`block truncate ${valor ? "text-gray-900" : "text-gray-300"}`}
-          title={valor || undefined}
+          className={`block text-[12px] leading-[1.35] ${valor.trim() ? "text-gray-900" : "text-gray-300"}`}
         >
-          {valor || "—"}
+          {valor.trim() ? <LineasDeTareas valor={valor} /> : "—"}
         </span>
       )}
-      {/* En la hoja, lo escrito; vacío queda en blanco para el lápiz. */}
-      <span data-solo-hoja className="hidden whitespace-pre-wrap text-gray-900">
-        {valor.trim()}
+      {/* En la hoja, lo escrito con sus puntos; vacío queda en blanco
+          para el lápiz. */}
+      <span
+        data-solo-hoja
+        className="hidden text-[12px] leading-[1.35] text-gray-900"
+      >
+        <LineasDeTareas valor={valor} />
       </span>
     </td>
   );
@@ -232,7 +239,7 @@ export function TareasGeneralesDelDia() {
 
   if (!plan) return null;
   return (
-    <section data-tareas-generales>
+    <section data-tareas-generales data-bloque-hoja>
       <h3
         data-titulo-hoja
         className="text-sm font-semibold text-gray-900 mb-1.5"
@@ -241,36 +248,42 @@ export function TareasGeneralesDelDia() {
       </h3>
       {plan.puedeEditar ? (
         <div data-no-imprimir>
-          <textarea
-            value={texto}
-            rows={4}
-            maxLength={4000}
-            aria-label="Tareas generales del día"
+          <ListaDeTareas
+            valor={texto}
+            tope={TOPE_GENERALES}
+            largoMax={4000}
+            filasMinimas={4}
+            etiqueta="Tareas generales del día"
             placeholder="Lo que tiene que hacer el equipo ese día: «sacar las mesas del galpón», «llegan a las 11, el bus atrás»…"
-            onFocus={() => setEscribiendo(true)}
-            onChange={(e) => setTexto(e.target.value)}
-            onBlur={() => {
+            alEnfocar={() => setEscribiendo(true)}
+            alCambiar={setTexto}
+            alSalir={() => {
               setEscribiendo(false);
               const t = limpio(texto);
               if (t !== limpio(guardadas)) guardar.mutate(t);
             }}
-            className={`w-full resize-none rounded-lg border ${BORDE[aviso]} px-3 py-2 text-sm text-gray-900 placeholder:text-gray-300 focus:border-blue-400 focus:outline-none transition-colors`}
+            alEscape={() => deshacer(setTexto, guardadas)}
+            className={`rounded-lg border ${BORDE[aviso]} px-3 py-2 text-gray-900 placeholder:text-gray-300 focus:border-blue-400 focus:outline-none transition-colors`}
           />
         </div>
       ) : (
         <p
           data-no-imprimir
-          className={`min-h-[5.5rem] rounded-lg border border-gray-200 px-3 py-2 text-sm whitespace-pre-wrap ${texto ? "text-gray-900" : "text-gray-400"}`}
+          className={`min-h-[5.5rem] rounded-lg border border-gray-200 px-3 py-2 text-[12px] leading-[1.35] ${texto.trim() ? "text-gray-900" : "text-gray-400"}`}
         >
-          {texto || "Sin tareas generales."}
+          {texto.trim() ? (
+            <LineasDeTareas valor={texto} />
+          ) : (
+            "Sin tareas generales."
+          )}
         </p>
       )}
       {/* En la hoja: lo escrito, o un recuadro en blanco para el lápiz. */}
       <div
         data-solo-hoja
-        className="hidden min-h-[7rem] rounded border border-gray-400 px-3 py-2 text-sm whitespace-pre-wrap text-gray-900"
+        className="hidden min-h-[7rem] rounded border border-gray-400 px-3 py-2 text-[12px] leading-[1.35] text-gray-900"
       >
-        {texto.trim()}
+        <LineasDeTareas valor={texto} />
       </div>
     </section>
   );
