@@ -13,9 +13,15 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>) {
     let op: 'select' | 'insert' | 'update' | 'delete' = 'select';
     let valores: Record<string, unknown> | Record<string, unknown>[] = {};
     let una: 'single' | 'maybe' | null = null;
+    let choque: string[] = [];
     const filas = () => tablas[tabla] ?? (tablas[tabla] = []);
     const correr = () => {
       if (op === 'insert') {
+        const vs = valores as Record<string, unknown>[];
+        if (choque.length)
+          tablas[tabla] = filas().filter(
+            (f) => !vs.some((n) => choque.every((c) => f[c] === n[c])),
+          );
         const nuevas = (valores as Record<string, unknown>[]).map(
           (v) => ({ id: siguienteId++, ...v }) as Fila,
         );
@@ -39,12 +45,15 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>) {
         (valores = v),
         q
       ),
-      // El upsert de las pruebas inserta: basta para `insertPagos`.
-      upsert: (v: Record<string, unknown>[]) => (
-        (op = 'insert'),
-        (valores = v),
-        q
-      ),
+      // El upsert de las pruebas inserta: basta para `insertPagos`. Con
+      // `onConflict` (las tareas del Plan del día), antes quita la fila que
+      // choca en esas columnas, como hace la base.
+      upsert: (v: Record<string, unknown>[], o?: { onConflict?: string }) => {
+        choque = o?.onConflict?.split(',') ?? [];
+        op = 'insert';
+        valores = v;
+        return q;
+      },
       update: (v: Record<string, unknown>) => (
         (op = 'update'),
         (valores = v),

@@ -1,13 +1,18 @@
-import { useMemo, useRef, type ReactNode } from "react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useRef } from "react";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Check, Printer, Search, Users, X } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
-import { HoraInput, formatoHoras, horasTrabajadas } from "../../components/inputs";
 import {
-  TEXTO_DE_SECCION,
-  type ColorDeSeccion,
-} from "../../components/grilla/coloresDeSeccion";
-import TituloDeSeccion from "../../components/grilla/TituloDeSeccion";
+  HoraInput,
+  formatoHoras,
+  horasTrabajadas,
+} from "../../components/inputs";
+import Bloque from "./BloqueDelResumen";
 import {
   getEventServiceTimes,
   setEventServiceTime,
@@ -20,11 +25,13 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { formatPhone } from "../../utils/phone";
 import { imprimirHoja } from "../../utils/imprimirHoja";
 import { cargoCorto, nombreCorto } from "./hojaDelDia";
+import { useAuth } from "../../contexts/AuthContext";
 import {
-  diasDelEvento,
-  numeroDeDia,
-  serviciosDelDia,
-} from "./serviciosDelDia";
+  CeldasDeTareas,
+  PlanDelDiaProvider,
+  TareasGeneralesDelDia,
+} from "./TareasDelPlan";
+import { diasDelEvento, numeroDeDia, serviciosDelDia } from "./serviciosDelDia";
 import { esDePlanta } from "./bandasDelStaff";
 import { costoDeLaGente, pagoDelDia, pesos } from "./eventosDeLaSabana";
 
@@ -60,8 +67,7 @@ import { costoDeLaGente, pagoDelDia, pesos } from "./eventosDeLaSabana";
 // su valor estimado. El recuadro de recados («Qué hay que hacer») salió
 // ese mismo día; lo ya escrito sigue guardado en la base (`day_notes`).
 
-const iso = (v: string | null | undefined) =>
-  v ? String(v).slice(0, 10) : "";
+const iso = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : "");
 
 const rotulo = (isoDia: string) => {
   const d = new Date(`${isoDia}T12:00:00Z`);
@@ -116,6 +122,16 @@ export default function ResumenDelDia({
   readonly onCerrar: () => void;
 }) {
   const r = rotulo(dia);
+  // EL PLAN DEL DÍA (Felipe, 05-12-2026: «plan del día, luego la fecha;
+  // que salga este título en la impresión igual, para ponerle nombre a
+  // esta hoja»). Y las tareas se asignan acá (doc 10 §21): las edita
+  // quien tiene el permiso de Personal; el resto las ve.
+  const titulo = `Plan del día · ${r.dia} ${String(r.num)} de ${r.mes}`;
+  const { permisos } = useAuth();
+  const plan = useMemo(
+    () => ({ dia, puedeEditar: permisos.includes("personal") }),
+    [dia, permisos],
+  );
   // La hoja impresa sale de lo mismo que se ve (Felipe, 23-11-2026: "que
   // el detalle de abajo sea imprimible"), SIN DINERO: lo marcado con
   // `data-dinero` no va ("puede ser sin dinero, me preocupa que alguien
@@ -151,7 +167,9 @@ export default function ResumenDelDia({
   // su tabla, no en la cuenta de personas.
   const conNombre = delDia.filter((a) => a.person_id != null);
   const personasDistintas = new Set(conNombre.map((a) => a.person_id)).size;
-  const porConfirmar = conNombre.filter((a) => a.status !== "confirmado").length;
+  const porConfirmar = conNombre.filter(
+    (a) => a.status !== "confirmado",
+  ).length;
   const horasTotales = conNombre.reduce(
     (t, a) =>
       t +
@@ -176,198 +194,195 @@ export default function ResumenDelDia({
   const costoTotal = costoEventos + costoPlanta + costoStaff;
 
   return (
-    <div ref={hoja} className="border border-gray-200 rounded-xl p-4 bg-white">
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">
-            {r.dia} {r.num} de {r.mes}
-          </h2>
-          <div className="text-sm text-gray-500 mt-0.5">
-            {conNombre.length === 0 ? (
-              "Nadie asignado todavía"
-            ) : (
-              <span className="flex items-center gap-2 flex-wrap">
-                <span>
-                  {personasDistintas}{" "}
-                  {personasDistintas === 1 ? "persona" : "personas"}
+    <PlanDelDiaProvider value={plan}>
+      <div
+        ref={hoja}
+        className="border border-gray-200 rounded-xl p-4 bg-white"
+      >
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">{titulo}</h2>
+            <div className="text-sm text-gray-500 mt-0.5">
+              {conNombre.length === 0 ? (
+                "Nadie asignado todavía"
+              ) : (
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span>
+                    {personasDistintas}{" "}
+                    {personasDistintas === 1 ? "persona" : "personas"}
+                  </span>
+                  <span className="text-gray-300">·</span>
+                  <span>
+                    {conNombre.length}{" "}
+                    {conNombre.length === 1 ? "jornada" : "jornadas"}
+                  </span>
+                  <span className="text-gray-300">·</span>
+                  <span>{formatoHoras(horasTotales)}</span>
+                  {porConfirmar > 0 && (
+                    <>
+                      <span className="text-gray-300">·</span>
+                      <span className="text-amber-700 font-medium">
+                        {porConfirmar} por confirmar
+                      </span>
+                    </>
+                  )}
                 </span>
-                <span className="text-gray-300">·</span>
-                <span>
-                  {conNombre.length}{" "}
-                  {conNombre.length === 1 ? "jornada" : "jornadas"}
-                </span>
-                <span className="text-gray-300">·</span>
-                <span>{formatoHoras(horasTotales)}</span>
-                {porConfirmar > 0 && (
-                  <>
-                    <span className="text-gray-300">·</span>
-                    <span className="text-amber-700 font-medium">
-                      {porConfirmar} por confirmar
-                    </span>
-                  </>
-                )}
-              </span>
-            )}
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1" data-no-imprimir>
+            {/* Como el PDF de la cotización: abre directo el diálogo. */}
+            <button
+              type="button"
+              onClick={() => {
+                if (hoja.current)
+                  imprimirHoja(
+                    hoja.current,
+                    `Plan del día - ${r.dia} ${String(r.num)} de ${r.mes}`,
+                  );
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              <Printer size={15} /> Imprimir
+            </button>
+            <button
+              type="button"
+              onClick={onCerrar}
+              aria-label="Cerrar el resumen"
+              className="p-1 text-gray-400 hover:text-gray-700 rounded"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-1" data-no-imprimir>
-          {/* Como el PDF de la cotización: abre directo el diálogo. */}
-          <button
-            type="button"
-            onClick={() => {
-              if (hoja.current)
-                imprimirHoja(
-                  hoja.current,
-                  `Personal - ${r.dia} ${String(r.num)} de ${r.mes}`,
-                );
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
-          >
-            <Printer size={15} /> Imprimir
-          </button>
-          <button
-            type="button"
-            onClick={onCerrar}
-            aria-label="Cerrar el resumen"
-            className="p-1 text-gray-400 hover:text-gray-700 rounded"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
 
-      <div className="space-y-5">
-        {/* 1. LOS EVENTOS, en corto, con sus horarios de servicio. Las
+        <div className="space-y-5">
+          {/* 1. LOS EVENTOS, en corto, con sus horarios de servicio. Las
             tarjetas no van en la hoja impresa; todo lo demás sí (Felipe,
             25-11-2026: "eso quiero sacar no más"). */}
-        {eventosDelDia.length === 0 ? (
-          <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
-            <strong className="text-gray-700">Sin eventos este día.</strong>
-          </p>
-        ) : (
-          <div className="space-y-2" data-no-imprimir>
-            {eventosDelDia.map((e) => (
-              <CabeceraEvento
-                key={e.id}
-                evento={e}
-                dia={dia}
-                companyId={companyId}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* 2. PERSONAL DE EVENTOS — agrupado por evento si hay más de uno. */}
-        {eventosDelDia.length > 0 && (
-          <Bloque titulo="Personal de eventos" color="verde" costo={costoEventos}>
-            {eventosDelDia.length === 1 ? (
-              <TablaDeGente
-                gente={delDia.filter(
-                  (a) => String(a.quotation_id) === eventosDelDia[0].id,
-                )}
-                cobertura={cobertura}
-                quotationId={eventosDelDia[0].id}
-              />
-            ) : (
-              <div className="space-y-3">
-                {eventosDelDia.map((e) => (
-                  <div key={e.id}>
-                    <p
-                      data-titulo-hoja
-                      className="text-xs font-semibold uppercase text-gray-500 mb-0.5"
-                    >
-                      #{e.numero} · {e.cliente}
-                    </p>
-                    <TablaDeGente
-                      gente={delDia.filter(
-                        (a) => String(a.quotation_id) === e.id,
-                      )}
-                      cobertura={cobertura}
-                      quotationId={e.id}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Bloque>
-        )}
-
-        {huerfanos.length > 0 && (
-          <section className="border border-amber-200 bg-amber-50/50 rounded-lg p-3">
-            <h3 className="text-sm font-semibold text-amber-900 mb-1.5">
-              Puestos en un evento que ya no está en la lista
-            </h3>
-            <p className="text-xs text-amber-800 mb-1.5">
-              El evento se anuló o volvió a pre-venta. Si ya no van, hay que
-              avisarles.
+          {eventosDelDia.length === 0 ? (
+            <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+              <strong className="text-gray-700">Sin eventos este día.</strong>
             </p>
-            <TablaDeGente gente={huerfanos} />
-          </section>
-        )}
+          ) : (
+            <div className="space-y-2" data-no-imprimir>
+              {eventosDelDia.map((e) => (
+                <CabeceraEvento
+                  key={e.id}
+                  evento={e}
+                  dia={dia}
+                  companyId={companyId}
+                />
+              ))}
+            </div>
+          )}
 
-        {/* 3. PERSONAL DE PLANTA — la misma tabla. */}
-        {planta.length > 0 && (
-          <Bloque titulo="Personal de planta" color="azul" costo={costoPlanta}>
-            <TablaDeGente gente={planta} />
-          </Bloque>
-        )}
+          {/* 2. PERSONAL DE EVENTOS — agrupado por evento si hay más de uno. */}
+          {eventosDelDia.length > 0 && (
+            <Bloque
+              titulo="Personal de eventos"
+              color="verde"
+              costo={costoEventos}
+              entero={eventosDelDia.length === 1}
+            >
+              {eventosDelDia.length === 1 ? (
+                <TablaDeGente
+                  gente={delDia.filter(
+                    (a) => String(a.quotation_id) === eventosDelDia[0].id,
+                  )}
+                  cobertura={cobertura}
+                  quotationId={eventosDelDia[0].id}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {eventosDelDia.map((e) => (
+                    // Al imprimir, cada evento salta entero: su título y su
+                    // gente (Felipe, 05-12-2026).
+                    <div key={e.id} data-bloque-hoja>
+                      <p
+                        data-titulo-hoja
+                        className="text-xs font-semibold uppercase text-gray-500 mb-0.5"
+                      >
+                        #{e.numero} · {e.cliente}
+                      </p>
+                      <TablaDeGente
+                        gente={delDia.filter(
+                          (a) => String(a.quotation_id) === e.id,
+                        )}
+                        cobertura={cobertura}
+                        quotationId={e.id}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Bloque>
+          )}
 
-        {/* 4. PERSONAL STAFF — el freelance sin evento, siempre abajo. */}
-        {staffSinEvento.length > 0 && (
-          <Bloque titulo="Personal staff" color="violeta" costo={costoStaff}>
-            <TablaDeGente gente={staffSinEvento} />
-          </Bloque>
-        )}
+          {huerfanos.length > 0 && (
+            <section
+              data-bloque-hoja
+              className="border border-amber-200 bg-amber-50/50 rounded-lg p-3"
+            >
+              <h3 className="text-sm font-semibold text-amber-900 mb-1.5">
+                Puestos en un evento que ya no está en la lista
+              </h3>
+              <p className="text-xs text-amber-800 mb-1.5">
+                El evento se anuló o volvió a pre-venta. Si ya no van, hay que
+                avisarles.
+              </p>
+              <TablaDeGente gente={huerfanos} />
+            </section>
+          )}
 
-        {eventosDelDia.length === 0 && sinEvento.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            Día libre: sin eventos ni gente asignada.
-          </p>
-        ) : (
-          <div
-            data-dinero
-            className="flex items-center justify-between border-t-2 border-gray-300 pt-2 px-3"
-          >
-            <span className="text-sm font-semibold text-gray-900">
-              Total del día
-            </span>
-            <span className="text-base font-semibold tabular-nums text-gray-900">
-              {pesos(costoTotal)}
-            </span>
-          </div>
-        )}
+          {/* 3. PERSONAL DE PLANTA — la misma tabla. */}
+          {planta.length > 0 && (
+            <Bloque
+              titulo="Personal de planta"
+              color="azul"
+              costo={costoPlanta}
+              entero
+            >
+              <TablaDeGente gente={planta} />
+            </Bloque>
+          )}
+
+          {/* 4. PERSONAL STAFF — el freelance sin evento, siempre abajo. */}
+          {staffSinEvento.length > 0 && (
+            <Bloque
+              titulo="Personal staff"
+              color="violeta"
+              costo={costoStaff}
+              entero
+            >
+              <TablaDeGente gente={staffSinEvento} />
+            </Bloque>
+          )}
+
+          {eventosDelDia.length === 0 && sinEvento.length === 0 ? (
+            <p className="text-sm text-gray-500">
+              Día libre: sin eventos ni gente asignada.
+            </p>
+          ) : (
+            <div
+              data-dinero
+              className="flex items-center justify-between border-t-2 border-gray-300 pt-2 px-3"
+            >
+              <span className="text-sm font-semibold text-gray-900">
+                Total del día
+              </span>
+              <span className="text-base font-semibold tabular-nums text-gray-900">
+                {pesos(costoTotal)}
+              </span>
+            </div>
+          )}
+
+          {/* Bajo el Total del día, el recuadro de tareas generales (doc 10
+            §21). En la hoja, lo escrito o en blanco para el lápiz. */}
+          <TareasGeneralesDelDia />
+        </div>
       </div>
-    </div>
-  );
-}
-
-/** Un bloque del resumen con el color de su sección en la sábana y lo que
- *  cuesta ese día a la derecha. */
-function Bloque({
-  titulo,
-  color,
-  costo,
-  children,
-}: {
-  readonly titulo: string;
-  readonly color: ColorDeSeccion;
-  readonly costo: number;
-  readonly children: ReactNode;
-}) {
-  return (
-    <section>
-      <div className="mb-1.5" data-titulo-hoja>
-        <TituloDeSeccion titulo={titulo} color={color} encabezado>
-          <span
-            data-dinero
-            className={`text-sm font-semibold tabular-nums ${TEXTO_DE_SECCION[color]}`}
-          >
-            {costo > 0 ? pesos(costo) : "—"}
-          </span>
-        </TituloDeSeccion>
-      </div>
-      {children}
-    </section>
+    </PlanDelDiaProvider>
   );
 }
 
@@ -428,7 +443,15 @@ function CabeceraEvento({
             evento.ninos > 0,
             sinHorario,
           ),
-    [detalle.data, horas.data, diaN, totalDias, evento, fueraDeRango, sinHorario],
+    [
+      detalle.data,
+      horas.data,
+      diaN,
+      totalDias,
+      evento,
+      fueraDeRango,
+      sinHorario,
+    ],
   );
 
   // LA HORA SE GUARDA DONDE MISMO QUE LA FICHA DE COCINA (Felipe,
@@ -553,29 +576,63 @@ function TablaDeGente({
   }
 
   return (
-    <table className="w-full text-sm">
+    // `data-tabla-gente` y `data-hoja-col`: en la hoja, anchos fijos para
+    // que las tareas tengan su espacio (imprimirHoja, 05-12-2026).
+    <table data-tabla-gente className="w-full text-sm">
       <thead>
         <tr className="text-left text-xs uppercase text-gray-400">
-          <th className="font-medium pb-1 w-40">Cargo</th>
-          <th className="font-medium pb-1">Persona</th>
-          <th className="font-medium pb-1 w-32 text-right">Horario</th>
-          <th data-no-imprimir className="font-medium pb-1 w-16 text-right">Horas</th>
+          <th data-hoja-col="cargo" className="font-medium pb-1 w-40">
+            Cargo
+          </th>
+          <th data-hoja-col="persona" className="font-medium pb-1">
+            Persona
+          </th>
+          <th
+            data-hoja-col="horario"
+            className="font-medium pb-1 w-32 text-right"
+          >
+            Horario
+          </th>
+          <th data-no-imprimir className="font-medium pb-1 w-16 text-right">
+            Horas
+          </th>
           {/* En la hoja, la colación en vez de las horas (Felipe,
               29-11-2026: «las horas están de más»). */}
-          <th data-solo-hoja className="hidden font-medium pb-1 pr-4 w-24 text-right">Colación</th>
+          <th
+            data-solo-hoja
+            data-hoja-col="colacion"
+            className="hidden font-medium pb-1 pr-4 w-24 text-right"
+          >
+            Colación
+          </th>
           {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
-              tareas AM y PM en blanco para escribir a mano y una casilla «Llegó» para marcar con lápiz. En
-              la pantalla siguen el tipo, el estado y el pago. */}
-          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas AM</th>
-          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas PM</th>
-          <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">Tipo</th>
-          <th data-no-imprimir className="font-medium pb-1 w-28 text-right">Estado</th>
+              y una casilla «Llegó» para marcar con lápiz. En la pantalla
+              siguen el tipo, el estado y el pago. */}
+          {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
+          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
+            Tarea AM
+          </th>
+          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
+            Tarea PM
+          </th>
+          <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">
+            Tipo
+          </th>
+          <th data-no-imprimir className="font-medium pb-1 w-28 text-right">
+            Estado
+          </th>
           <th data-dinero className="font-medium pb-1 w-24 text-right">
             Pago
           </th>
           {/* Una sola casilla angosta: se marca si llegó (Felipe,
               29-11-2026). */}
-          <th data-solo-hoja className="hidden font-medium pb-1 w-10 text-center">Llegó</th>
+          <th
+            data-solo-hoja
+            data-hoja-col="llego"
+            className="hidden font-medium pb-1 w-10 text-center"
+          >
+            Llegó
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -606,15 +663,23 @@ function TablaDeGente({
             const pago = pagoDelDia(a);
             const vacia = a.person_id == null;
             return (
-              <tr key={a.id} className="border-t border-gray-100">
+              // La fila crece con su tarea más larga y todo va arriba,
+              // para leerla en orden (Felipe, 05-12-2026).
+              <tr key={a.id} className="border-t border-gray-100 align-top">
                 <td className="py-1 align-top">
                   {/* En la hoja el cargo va en TODAS las filas y abreviado
                       (29-11-2026): la hoja se lee de a una persona. */}
-                  <span data-solo-hoja className="hidden text-gray-600 whitespace-nowrap">
+                  <span
+                    data-solo-hoja
+                    className="hidden text-gray-600 whitespace-nowrap"
+                  >
                     {cargoCorto(cargo)}
                   </span>
                   {i === 0 && (
-                    <span data-no-imprimir className={falta ? "text-amber-700" : "text-gray-600"}>
+                    <span
+                      data-no-imprimir
+                      className={falta ? "text-amber-700" : "text-gray-600"}
+                    >
                       {cargo}
                       {necesita !== undefined && (
                         <span className="text-xs ml-1">
@@ -624,25 +689,30 @@ function TablaDeGente({
                     </span>
                   )}
                 </td>
-                <td className={`py-1 whitespace-nowrap ${vacia ? "text-amber-700" : "text-gray-900"}`}>
+                <td
+                  data-hoja-col="persona"
+                  className={`py-1 whitespace-nowrap ${vacia ? "text-amber-700" : "text-gray-900"}`}
+                >
                   {vacia ? (
                     "Falta por conseguir"
                   ) : (
-                    <>
-                      <span data-no-imprimir>{a.people?.name ?? "—"}</span>
-                      {/* En la hoja, un nombre y un apellido (29-11-2026). */}
-                      <span data-solo-hoja className="hidden">
-                        {nombreCorto(a.people?.name ?? "—")}
-                      </span>
-                    </>
+                    // Un nombre y un apellido, en la hoja (29-11-2026) y
+                    // también en pantalla (05-12-2026): con las tareas al
+                    // lado, el nombre no se aprieta. El completo, al pasar.
+                    <span title={a.people?.name ?? undefined}>
+                      {nombreCorto(a.people?.name ?? "—")}
+                    </span>
                   )}
                 </td>
-                <td className="py-1 text-right tabular-nums text-gray-600">
+                <td className="py-1 text-right tabular-nums text-gray-600 whitespace-nowrap">
                   {a.starts_at && a.ends_at
                     ? `${a.starts_at.slice(0, 5)}–${a.ends_at.slice(0, 5)}`
                     : "—"}
                 </td>
-                <td data-no-imprimir className="py-1 text-right tabular-nums text-gray-600">
+                <td
+                  data-no-imprimir
+                  className="py-1 text-right tabular-nums text-gray-600"
+                >
                   {formatoHoras(
                     horasTrabajadas(
                       a.starts_at?.slice(0, 5) ?? null,
@@ -651,7 +721,10 @@ function TablaDeGente({
                     ),
                   )}
                 </td>
-                <td data-solo-hoja className="hidden py-1 pr-4 text-right tabular-nums text-gray-600 whitespace-nowrap">
+                <td
+                  data-solo-hoja
+                  className="hidden py-1 pr-4 text-right tabular-nums text-gray-600 whitespace-nowrap"
+                >
                   {vacia
                     ? ""
                     : a.break_minutes === 60
@@ -662,16 +735,13 @@ function TablaDeGente({
                           ? `${String(a.break_minutes)} min`
                           : "—"}
                 </td>
-                {/* Las tareas se escriben a mano en el papel (Felipe,
-                    29-11-2026): dos columnas en blanco. */}
-                {["am", "pm"].map((k) => (
-                  <td
-                    key={k}
-                    data-solo-hoja
-                    className="hidden py-1 pl-3 border-l border-dashed border-gray-300"
-                  />
-                ))}
-                <td data-no-imprimir className="py-1 text-gray-500 text-xs pl-3">
+                {/* Tarea AM y PM: se escriben acá y salen en la hoja; vacías,
+                    en blanco para el lápiz (doc 10 §21, 05-12-2026). */}
+                <CeldasDeTareas personId={a.person_id ?? null} />
+                <td
+                  data-no-imprimir
+                  className="py-1 text-gray-500 text-xs pl-3"
+                >
                   {vacia ? "" : a.kind === "planta" ? "planta" : "freelance"}
                 </td>
                 <td data-no-imprimir className="py-1 text-right">
@@ -701,7 +771,10 @@ function TablaDeGente({
                 </td>
                 {/* Dos cuadritos para marcar con lápiz; la silla vacía no
                     tiene a quién marcar. */}
-                <td data-solo-hoja className="hidden py-1 text-center whitespace-nowrap">
+                <td
+                  data-solo-hoja
+                  className="hidden py-1 text-center whitespace-nowrap"
+                >
                   {!vacia && (
                     <span className="inline-block w-3.5 h-3.5 border border-gray-600 align-middle" />
                   )}

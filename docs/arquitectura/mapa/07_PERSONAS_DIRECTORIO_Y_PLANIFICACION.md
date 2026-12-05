@@ -65,6 +65,9 @@ Todas usan `user.company_id`. Cada service de la tabla es `PeopleService.<métod
 | POST `/people/sheets/:quotationId/traer-planta` | `traerPlanta` | `traerPlantaAlEvento` | `traerPlantaAlEvento`: `FichasTab` al abrir una ficha no cerrada | sesión |
 | GET `/people/reviews?persona=` | `findReviews` | `findReviews` | `getReviews`: `PersonasPage`, `PersonaFichaPage`, `EvaluacionesDePersona` | sesión |
 | POST `/people/reviews` | `createReview` | `createReview` (estrellas o nota; persona y evento de la empresa) | `createReview`: `EvaluacionesDePersona`, `FichasTab` (`EvaluacionesModal`) | sesión |
+| GET `/people/plan-del-dia/:fecha/tareas` | `tareasDelDia` (`@Permiso('personal')`) | `TareasDelDiaService.delDia` → `TareasDelDiaRepository` (`tareas_de_la_persona`, `tareas_generales_del_dia`, migración 231) | `getTareasDelDia`: `TareasDelPlan` (`ResumenDelDia`, doc 10 §21) | sesión |
+| PUT `/people/plan-del-dia/:fecha/tareas/:personId` | `guardarTareasDeLaPersona` (`@Permiso('personal')`) | `guardarDeLaPersona`: Tarea AM y PM juntas; las dos vacías borran la fila; persona de la empresa; sin candado de lo liquidado (no tocan plata) | `guardarTareasDeLaPersona`: `CeldasDeTareas`, al salir de la casilla | sesión |
+| PUT `/people/plan-del-dia/:fecha/generales` | `guardarTareasGenerales` (`@Permiso('personal')`) | `guardarGenerales`: una por empresa y día; vacío la borra | `guardarTareasGenerales`: `TareasGeneralesDelDia`, al salir del recuadro | sesión |
 | GET `/people/day-notes?desde=&hasta=` | `findDayNotes` (el controller valida el formato `AAAA-MM-DD`) | `findDayNotes` | nadie desde el 09-11-2026 (salió «Qué hay que hacer»; las notas siguen en `day_notes`) | sesión |
 | POST `/people/day-notes` | `createDayNote` | `createDayNote` (texto no vacío) | nadie desde el 09-11-2026 | sesión |
 | PATCH `/people/day-notes/:id` | `updateDayNote` | `updateDayNote` | nadie desde el 09-11-2026 | sesión |

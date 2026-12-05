@@ -94,4 +94,18 @@ describe("imprimirHoja", () => {
     expect(html).toContain("[data-titulo-hoja] { break-after:avoid");
     expect(html).toContain('<main class="hoja">');
   });
+  it("los bloques saltan enteros a la hoja siguiente (05-12-2026)", () => {
+    let html = "";
+    const abrir = vi.spyOn(window, "open").mockReturnValue({
+      document: {
+        write: (h: string) => {
+          html += h;
+        },
+        close: () => undefined,
+      },
+    } as unknown as Window);
+    imprimirHoja(document.createElement("div"), "Plan del día");
+    abrir.mockRestore();
+    expect(html).toContain("[data-bloque-hoja] { break-inside:avoid");
+  });
 });

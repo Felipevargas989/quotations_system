@@ -15,8 +15,10 @@
 //   trae lo que se tecleó, y la hora del servicio salía vacía.
 // - Los botones que quedan (ej: un nombre que abre algo) van como texto.
 // - Lo marcado con `data-solo-hoja` (escondido con `hidden` en pantalla)
-//   aparece solo en la hoja: las tareas AM/PM, «Llegó / Falló» y el cargo
-//   repetido en cada fila (Felipe, 28-11-2026).
+//   aparece solo en la hoja: lo escrito en las tareas (doc 10 §21), «Llegó»
+//   y el cargo repetido en cada fila (Felipe, 28-11-2026).
+// - Lo marcado con `data-bloque-hoja` salta entero a la hoja siguiente si
+//   no cabe (cada evento con su gente, la planta, el staff; 05-12-2026).
 
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -78,18 +80,50 @@ ${estilos}
   tr { break-inside:avoid; page-break-inside:avoid; }
   thead { display:table-header-group; }
   [data-titulo-hoja] { break-after:avoid; page-break-after:avoid; }
+  /* Los bloques saltan enteros (Felipe, 05-12-2026): cada evento con su
+     gente, la planta, el staff. Solo un bloque más largo que una hoja
+     se parte, con los títulos de columna repetidos arriba. */
+  [data-bloque-hoja] { break-inside:avoid; page-break-inside:avoid; }
+  /* LA TABLA DE GENTE CON ANCHOS FIJOS (05-12-2026): sin esto el papel
+     apretaba las tareas a ~3 cm y cada línea bajaba a dos renglones. Las
+     dos columnas de tarea quedan de 48 mm (en carta: 192 mm útiles), donde
+     caben las 22 letras de cada línea (TOPE_TAREA), también en mayúsculas.
+     El nombre, si es muy largo, baja de renglón: nunca pisa al horario. */
+  table[data-tabla-gente] { table-layout:fixed; width:100%; }
+  th[data-hoja-col="cargo"] { width:15mm; }
+  th[data-hoja-col="horario"] { width:23mm; white-space:nowrap; }
+  th[data-hoja-col="colacion"] { width:15mm; padding-right:1mm; }
+  th[data-hoja-col="tarea"] { width:48mm; }
+  th[data-hoja-col="llego"] { width:11mm; }
+  table[data-tabla-gente] td:nth-child(3) { white-space:nowrap; }
+  td[data-hoja-col="persona"] { white-space:normal; }
+  /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
+  td[data-celda-tarea] { border-left:1px dashed #d1d5db; }
   /* La hoja usa todo el ancho del papel, sin el marco de la pantalla. */
   .hoja > * { border:0 !important; border-radius:0 !important;
     padding:0 !important; width:100% !important; max-width:none !important; }
   @media print {
-    @page { size:A4 portrait; margin:12mm; }
+    /* Hoja carta (Felipe, 05-12-2026: «hoja en carta»). */
+    @page { size:letter portrait; margin:12mm; }
     body { padding:0; }
   }
 </style></head><body>
 <main class="hoja">${cuerpoDeLaHoja(nodo)}</main>
 <script>
+  // Un bloque más alto que una hoja entera no puede saltar entero: ese sí
+  // se parte, empezando donde va, en vez de dejar la hoja anterior en
+  // blanco (05-12-2026). Se mide al ancho útil del papel.
+  function partirLosMuyLargos() {
+    var alto = (279.4 - 24) * 96 / 25.4;
+    var main = document.querySelector("main");
+    main.style.width = "191.9mm";
+    document.querySelectorAll("[data-bloque-hoja]").forEach(function (b) {
+      if (b.getBoundingClientRect().height > alto) b.style.breakInside = "auto";
+    });
+    main.style.width = "";
+  }
   // Cuando cargaron los estilos, el diálogo de imprimir solo, una vez.
-  window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 150); });
+  window.addEventListener("load", function () { setTimeout(function () { partirLosMuyLargos(); window.print(); }, 150); });
 </script>
 </body></html>`;
   const win = window.open("", "_blank");
