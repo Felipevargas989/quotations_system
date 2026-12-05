@@ -129,6 +129,10 @@ describe("Tarea AM y PM por persona: la pieza de notas de la ficha de cocina", (
     fireEvent.change(am, { target: { value: "x".repeat(48) } });
     fireEvent.change(am, { target: { value: "x".repeat(49) } });
     expect(am).toHaveValue("x".repeat(48));
+    // Lo pegado de una vez entra hasta donde cabe.
+    fireEvent.change(am, { target: { value: "" } });
+    fireEvent.change(am, { target: { value: "y".repeat(60) } });
+    expect(am).toHaveValue("y".repeat(48));
   });
 
   it("dos tareas seguidas de la misma persona se guardan en fila, nunca a la vez", async () => {
