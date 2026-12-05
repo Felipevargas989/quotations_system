@@ -86,7 +86,7 @@ ${estilos}
   [data-bloque-hoja] { break-inside:avoid; page-break-inside:avoid; }
   /* LA TABLA DE GENTE CON ANCHOS FIJOS (05-12-2026): sin esto el papel
      apretaba las tareas a ~3 cm y cada línea bajaba a dos renglones. Las
-     dos columnas de tarea quedan de 48 mm (en A4: 186 mm útiles): ahí
+     dos columnas de tarea quedan de 48 mm (en carta: 192 mm útiles): ahí
      cabe el texto de cada tarea, que mide 150 px igual que en pantalla
      (ANCHO_TAREA), con su cuadradito; 2 líneas y 48 letras por tarea.
      El nombre, si es muy largo, baja de renglón: nunca pisa al horario. */
@@ -104,7 +104,8 @@ ${estilos}
   .hoja > * { border:0 !important; border-radius:0 !important;
     padding:0 !important; width:100% !important; max-width:none !important; }
   @media print {
-    @page { size:A4 portrait; margin:12mm; }
+    /* Hoja carta (Felipe, 05-12-2026: «hoja en carta»). */
+    @page { size:letter portrait; margin:12mm; }
     body { padding:0; }
   }
 </style></head><body>
@@ -114,9 +115,9 @@ ${estilos}
   // se parte, empezando donde va, en vez de dejar la hoja anterior en
   // blanco (05-12-2026). Se mide al ancho útil del papel.
   function partirLosMuyLargos() {
-    var alto = (297 - 24) * 96 / 25.4;
+    var alto = (279.4 - 24) * 96 / 25.4;
     var main = document.querySelector("main");
-    main.style.width = "186mm";
+    main.style.width = "191.9mm";
     document.querySelectorAll("[data-bloque-hoja]").forEach(function (b) {
       if (b.getBoundingClientRect().height > alto) b.style.breakInside = "auto";
     });

@@ -4,7 +4,7 @@
 import type { Nota } from "../../components/ListaDeNotas";
 
 /** Ancho fijo del texto de cada tarea AM/PM, en px, igual en pantalla y en
- *  la hoja impresa (la columna de tarea mide 48 mm en la hoja A4). */
+ *  la hoja impresa (la columna de tarea mide 48 mm en la hoja carta). */
 export const ANCHO_TAREA = 150;
 /** Cada tarea ocupa como máximo 2 líneas a ese ancho (regla de Felipe). */
 export const LINEAS_POR_TAREA = 2;

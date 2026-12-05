@@ -1853,7 +1853,7 @@ Tres pedidos de Felipe del 05-12-2026.
      cuadradito y la «x» por tarea, y la casilla debajo. **El texto de cada
      tarea tiene ancho fijo, 150 px, igual en pantalla y en la hoja**
      (`ANCHO_TAREA`): parte sus líneas en el mismo lugar en los dos. En la
-     hoja A4 cada columna de tarea mide 48 mm y ahí cabe con su cuadradito;
+     hoja carta cada columna de tarea mide 48 mm y ahí cabe con su cuadradito;
      en pantalla la columna mide 200 px, con la «x».
    - **Tope por tarea: 2 líneas y 48 caracteres** (regla de Felipe: máximo
      2 líneas por tarea). Medido el 05-12-2026 en Chrome con letra de 12 px
@@ -1883,6 +1883,9 @@ Tres pedidos de Felipe del 05-12-2026.
    - **Se guarda al agregar o borrar**, de a uno por persona (en fila):
      dos cambios seguidos parten siempre del último. Borrar la última tarea
      de una persona, o la última nota del día, borra su fila.
+   - **La hoja se imprime en tamaño carta** (Felipe, 05-12-2026: *«hoja
+     en carta»*), vertical y con márgenes de 12 mm (192 mm útiles de
+     ancho); antes era A4.
    - **En la hoja impresa sale lo escrito**, en lista con su cuadradito y
      sin «x» ni casillas; lo vacío sale en blanco, con su raya, para
      escribir a mano como antes, y sin notas del día sale un cuadro en
