@@ -2024,21 +2024,23 @@ antes. Solo se agrega `selected_at timestamptz` (nula) a
 - **«Se cayó el banco»**: pide confirmar (`ConfirmInline` rojo) y
   devuelve todas las seleccionadas a pendiente. Las pagadas no se tocan.
   **La pregunta sale donde se apretó** (Felipe, 05-12, en el lab: le
-  salía arriba del verde, *«¿no podría ser ahí mismo…?»*): en el pie
-  ocupa su fila desde la izquierda, donde estaba el botón rojo, y el
-  verde, que no cabe al lado, vuelve al contestar; en la cabecera queda a
-  la izquierda, donde estaban los dos botones, y «Pagar una a una» sigue
-  a la derecha.
+  salía arriba del verde, *«¿no podría ser ahí mismo…?»*): ocupa su fila
+  desde la izquierda, donde estaba el botón rojo, y el verde, que no cabe
+  al lado, vuelve al contestar.
 - **El pie del pago uno a uno, apilado** (05-12, dos capturas de Felipe
   en el lab): arriba, «Se cayó el banco» a la izquierda y el verde
   «Seleccionada en el banco» a la derecha; abajo, a todo el ancho, el
   azul «Pagos procesados · N». En una sola fila no cabían: el azul se
   salía de la tarjeta. **Cada botón queda siempre en su lugar** mientras
   se recorre; cada pregunta reemplaza solo a la fila de su botón.
-- «Pagos procesados · N» y «Se cayó el banco» están también en la
-  cabecera de la nómina abierta, en una fila y solo con seleccionadas,
-  con el mismo nombre (la misma pieza, `BotonesDelBanco`). Así se puede
-  pagar lo seleccionado sin abrir el modal.
+- **Solo en el pie del modal.** Estuvieron también en la cabecera de la
+  nómina abierta y salieron el mismo 05-12 (Felipe, en el lab: *«¿por
+  qué aparecen esos botones ahí si finalmente solamente se pueden
+  seleccionar cuando uno pincha pagar una a una?»*). La cabecera queda
+  con el resumen «X pagadas · Y seleccionadas · Z pendientes» y «Pagar
+  una a una», que sigue prendido mientras quede alguien sin pagar,
+  también con todas seleccionadas; el modal no se cierra solo mientras
+  haya seleccionadas.
 - **En la tabla de la nómina abierta**, cada persona dice su estado: chip
   verde «✓ pagada» con el día y la hora de la aprobación, chip azul
   «seleccionada» o «pendiente» en gris. A la seleccionada se la puede
