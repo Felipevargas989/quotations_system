@@ -2016,7 +2016,7 @@ antes. Solo se agrega `selected_at timestamptz` (nula) a
   el pie, el botón azul de abajo, a todo el ancho; sin seleccionadas se
   apaga, no desaparece. Pide confirmar en su misma fila (`ConfirmInline`
   verde, «¿Los N pagos quedaron procesados en el banco?», «Sí,
-  procesados»).
+  procesados»; con uno, en singular).
   Paga a todas las seleccionadas en **un solo UPDATE**, con la **misma**
   `paid_at`, la hora de la aprobación. Ese `paid_at` es el que decide el
   mes del panel de caja (mapa 08, zona 14). Solo toca las que siguen
