@@ -22,7 +22,6 @@ import {
   ClipboardList,
   Calendar,
   BarChart3,
-  Clock,
 } from "lucide-react";
 import {
   Chart as ChartJS,
@@ -36,7 +35,6 @@ import {
 import type { ActiveElement, Chart, ChartEvent } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { getCompleteStats } from "../../services/analytics.service";
 import { getHoyAlerts } from "../../services/hoy.service";
 import {
@@ -107,7 +105,9 @@ ChartJS.register(
 import { useAuth } from "../../contexts/AuthContext";
 import { getDashboardStats } from "../../services/analytics.service";
 import NewAccount from "./components/NewAccount";
-import EsperandoHoy from "./components/EsperandoHoy";
+import FilaHoy from "./components/FilaHoy";
+import BarraPeriodo, { type TimeRangeOption } from "./components/BarraPeriodo";
+import EsqueletoCuerpo from "./components/EsqueletoCuerpo";
 import { UserRole } from "../../constants/users";
 import { subMonths, subYears } from "date-fns";
 import { MONTHS } from "../../constants/dates";
@@ -139,15 +139,8 @@ interface DashboardData {
   }[];
 }
 
-type TimeRangeOption = {
-  label: string;
-  value: string;
-  getDateRange: () => { start_date: string; end_date: string };
-};
-
 export default function DashboardPage() {
   const { user, company, userRole } = useAuth();
-  const navigate = useNavigate();
 
   // EL DASHBOARD EN TRES NIVELES (14-09-2026, paso 3.2 del roadmap).
   // Nivel 1 —la fila HOY y los KPIs del período— va en todos los planes.
@@ -1136,29 +1129,14 @@ export default function DashboardPage() {
     return `${monthName} ${year}`;
   };
 
-  // Esqueleto SOLO en la primera visita de la sesión (sin datos aún);
-  // después, la pantalla nunca se borra: muestra lo último y refresca.
-  if (loading && !dashboardQuery.data) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-[34px]" />
-        <EsperandoHoy />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-28 bg-gray-200 rounded-xl"></div>
-          ))}
-        </div>
-        <div className="h-72 bg-gray-200 rounded-xl"></div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-64 bg-gray-200 rounded-xl"></div>
-          <div className="h-64 bg-gray-200 rounded-xl"></div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
+  // LA CABECERA, LA MISMA EN EL ESQUELETO Y EN LA PÁGINA (05-12-2026).
+  // Felipe: «el Dashboard todavía baila cuando recién entro». El
+  // esqueleto de primera carga dibujaba su propia cabecera, sin la barra
+  // del período, y lo real aparecía más abajo que las cajas grises. Con
+  // la misma cabecera en los dos, lo único que cambia al llegar los
+  // números es lo de abajo de la barra.
+  const cabecera = (
+    <>
       {/* New Account Setup Component */}
       {userRole === UserRole.ADMINISTRADOR && <NewAccount />}
 
@@ -1179,202 +1157,39 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      {/* ================= FILA "HOY" (Fase 5, 23-07) =================
-          Dónde actuar al abrir el sistema. Independiente del período;
-          cada tarjeta navega a su módulo. */}
-      {!hoy && hoyQuery.isPending && <EsperandoHoy />}
-      {hoy && (
-        <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-widest text-gray-400 mb-2">
-            Para actuar hoy
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {comprobantesPortal > 0 && (
-              <button
-                onClick={() => navigate("/post-venta")}
-                className="bg-white p-4 rounded-lg shadow text-left hover:shadow-md transition-shadow border-l-4 border-amber-500"
-                title="Comprobantes subidos por clientes desde el portal, esperando confirmación en Post-Venta"
-              >
-                <p className="text-sm font-medium text-gray-600">
-                  💸 Comprobantes del portal
-                </p>
-                <p className="text-xl font-bold text-gray-900">
-                  {comprobantesPortal}
-                </p>
-                <p className="text-xs mt-0.5 text-amber-700 font-semibold">
-                  por confirmar
-                </p>
-              </button>
-            )}
-            <button
-              // Si hay plata vencida, el clic lleva a Post-Venta CON el
-              // filtro puesto: quien pincha un número rojo quiere ver
-              // esas cuotas, no la lista completa (07-08, Felipe).
-              onClick={() =>
-                navigate(
-                  hoy.porCobrar.vencido > 0
-                    ? "/post-venta?plata=vencido"
-                    : "/post-venta",
-                )
-              }
-              className={`bg-white p-4 rounded-lg shadow text-left hover:shadow-md transition-shadow border-l-4 ${
-                hoy.porCobrar.vencido > 0
-                  ? "border-red-500"
-                  : "border-emerald-400"
-              }`}
-              title={
-                hoy.porCobrar.vencido > 0
-                  ? "Ver en Post-Venta solo las cuotas vencidas"
-                  : "Ir a Post-Venta (cobranza)"
-              }
-            >
-              <p className="text-sm font-medium text-gray-600">Por cobrar</p>
-              <p className="text-xl font-bold text-gray-900">
-                {formatCurrency(
-                  hoy.porCobrar.pendiente + hoy.porCobrar.vencido,
-                  company?.currency || "CLP",
-                )}
-              </p>
-              <p
-                className={`text-xs mt-0.5 ${
-                  hoy.porCobrar.vencido > 0
-                    ? "text-red-600 font-semibold"
-                    : "text-gray-500"
-                }`}
-              >
-                {hoy.porCobrar.vencido > 0
-                  ? `${formatCurrency(hoy.porCobrar.vencido, company?.currency || "CLP")} VENCIDO`
-                  : "Nada vencido"}
-              </p>
-            </button>
+      {/* FILA "HOY" (Fase 5, 23-07): dónde actuar al abrir el sistema. */}
+      <FilaHoy
+        hoy={hoy}
+        esperando={hoyQuery.isPending || receiptsQuery.isPending}
+        comprobantesPortal={comprobantesPortal}
+        moneda={company?.currency || "CLP"}
+      />
 
-            <button
-              onClick={() => navigate("/calendar")}
-              className="bg-white p-4 rounded-lg shadow text-left hover:shadow-md transition-shadow border-l-4 border-blue-400"
-              title="Ir al Calendario"
-            >
-              <p className="text-sm font-medium text-gray-600">
-                Eventos próximos 30 días
-              </p>
-              <p className="text-xl font-bold text-gray-900">
-                {hoy.proximos.count}
-              </p>
-              <p className="text-xs mt-0.5 text-gray-500">
-                {hoy.proximos.primera
-                  ? `El más cercano: ${new Date(hoy.proximos.primera).toLocaleDateString("es-CL", { timeZone: "UTC", day: "numeric", month: "short" })}`
-                  : "Sin eventos agendados"}
-              </p>
-            </button>
+      <BarraPeriodo
+        opciones={timeRangeOptions}
+        seleccion={selectedTimeRange}
+        customRange={customRange}
+        setCustomRange={setCustomRange}
+        alElegir={handleTimeRangeChange}
+        rango={resolveRange()}
+      />
+    </>
+  );
 
-            <button
-              onClick={() => navigate("/requests")}
-              className={`bg-white p-4 rounded-lg shadow text-left hover:shadow-md transition-shadow border-l-4 ${
-                hoy.requerimientos.count > 0
-                  ? "border-amber-400"
-                  : "border-gray-200"
-              }`}
-              title="Ir a Requerimientos"
-            >
-              <p className="text-sm font-medium text-gray-600">
-                Requerimientos sin responder
-              </p>
-              <p className="text-xl font-bold text-gray-900">
-                {hoy.requerimientos.count}
-              </p>
-              <p className="text-xs mt-0.5 text-gray-500">
-                {hoy.requerimientos.count > 0
-                  ? `El más antiguo espera hace ${hoy.requerimientos.oldestDays} día${hoy.requerimientos.oldestDays === 1 ? "" : "s"}`
-                  : "Todo respondido"}
-              </p>
-            </button>
-
-            <button
-              onClick={() => navigate("/quotations")}
-              className={`bg-white p-4 rounded-lg shadow text-left hover:shadow-md transition-shadow border-l-4 ${
-                hoy.enviadas.count > 0 ? "border-amber-400" : "border-gray-200"
-              }`}
-              title="Ir a Cotizaciones"
-            >
-              <p className="text-sm font-medium text-gray-600">
-                Enviadas sin respuesta (+7 días)
-              </p>
-              <p className="text-xl font-bold text-gray-900">
-                {hoy.enviadas.count}
-              </p>
-              <p className="text-xs mt-0.5 text-gray-500">
-                {hoy.enviadas.count > 0
-                  ? `La más fría lleva ${hoy.enviadas.oldestDays} días — llámalos`
-                  : "Ningún lead enfriándose"}
-              </p>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Período: barra delgada (rediseño 23-07). Chips + fechas
-          desde/hasta; editar una fecha activa el modo personalizado
-          (pintado azul) y la × vuelve al preset. */}
-      <div className="bg-white px-4 py-2.5 rounded-lg shadow flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 mr-1">
-          <Clock className="h-4 w-4 text-blue-600" />
-          Período:
-        </span>
-        {timeRangeOptions.map((option) => (
-          <button
-            key={option.value}
-            onClick={() => handleTimeRangeChange(option.value)}
-            className={`px-2.5 py-1 text-xs font-semibold rounded-full border transition-colors ${
-              !customRange && selectedTimeRange === option.value
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-        <span className="mx-1 h-5 border-l border-gray-200 hidden sm:block" />
-        <div
-          className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${
-            customRange
-              ? "border-blue-500 bg-blue-50 text-blue-900"
-              : "border-gray-200 text-gray-500"
-          }`}
-        >
-          <span className="font-medium">desde</span>
-          <input
-            type="date"
-            value={customRange?.start || resolveRange().start_date}
-            onChange={(e) =>
-              setCustomRange({
-                start: e.target.value,
-                end: customRange?.end || resolveRange().end_date,
-              })
-            }
-            className="bg-transparent border-0 p-0 text-xs focus:ring-0 w-[110px]"
-          />
-          <span className="font-medium">hasta</span>
-          <input
-            type="date"
-            value={customRange?.end || resolveRange().end_date}
-            onChange={(e) =>
-              setCustomRange({
-                start: customRange?.start || resolveRange().start_date,
-                end: e.target.value,
-              })
-            }
-            className="bg-transparent border-0 p-0 text-xs focus:ring-0 w-[110px]"
-          />
-          {customRange && (
-            <button
-              onClick={() => setCustomRange(null)}
-              className="ml-0.5 text-blue-700 hover:text-blue-900 font-bold"
-              title="Volver a los presets"
-            >
-              ×
-            </button>
-          )}
-        </div>
+  // Esqueleto SOLO en la primera visita de la sesión (sin datos aún);
+  // después, la pantalla nunca se borra: muestra lo último y refresca.
+  if (loading && !dashboardQuery.data) {
+    return (
+      <div className="space-y-6">
+        {cabecera}
+        <EsqueletoCuerpo conMargen={verMargenes} />
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {cabecera}
 
       {/* KPIs del período (Fase 5): concretado, conversión y ticket.
           "Requerimientos" vive en la fila HOY; "Clientes" era un total
