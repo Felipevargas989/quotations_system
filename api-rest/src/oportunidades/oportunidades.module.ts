@@ -84,6 +84,9 @@ import { RadarMunicipalService } from './radar-municipal/radar-municipal.service
 import { RadarService } from './radar.service';
 import { ResumenDeNegocioService } from './seguimiento/resumen-de-negocio.service';
 import { SeguimientoController } from './seguimiento/seguimiento.controller';
+import { SemaforoController } from './semaforo/semaforo.controller';
+import { SemaforoRepository } from './semaforo/semaforo.repository';
+import { SemaforoService } from './semaforo/semaforo.service';
 
 // El módulo de Oportunidades (doc 17). Sprint 1: el radar; sprint 2: la
 // pantalla (bandeja, ficha y configuración); después, las bases y anexos
@@ -100,6 +103,7 @@ import { SeguimientoController } from './seguimiento/seguimiento.controller';
     PaymentsModule,
   ],
   controllers: [
+    SemaforoController,
     CompetenciaController,
     DatosAbiertosController,
     RadarMunicipalController,
@@ -112,6 +116,8 @@ import { SeguimientoController } from './seguimiento/seguimiento.controller';
     AprendizajesController,
   ],
   providers: [
+    SemaforoRepository,
+    SemaforoService,
     CompetenciaRepository,
     CompetenciaService,
     ActasDeLaZonaService,

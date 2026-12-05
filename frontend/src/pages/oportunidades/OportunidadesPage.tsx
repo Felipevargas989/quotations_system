@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CalendarRange,
   CheckCircle2,
+  Gauge,
   HelpCircle,
   Hourglass,
   Inbox,
@@ -62,6 +63,8 @@ import {
   separarMias,
 } from "./oportunidades.utils";
 import SeVieneOportunidades from "./SeVieneOportunidades";
+import SemaforoOportunidades from "./SemaforoOportunidades";
+import { getElSemaforo } from "../../services/semaforo.service";
 import {
   type ConResultado,
   useAvisoDeResultados,
@@ -92,6 +95,7 @@ type Pestana =
   | "seviene"
   | "competidores"
   | "radar"
+  | "semaforo"
   | "empresa"
   | "configuracion";
 
@@ -133,6 +137,13 @@ export default function OportunidadesPage() {
     separadas.ganadas,
     hoyEnChile(),
   ).length;
+  // Las lecciones del semáforo por decidir, a la vista (decisión 161).
+  const { data: semaforo } = useQuery({
+    queryKey: ["oportunidades", "semaforo"],
+    queryFn: getElSemaforo,
+  });
+  const leccionesPorDecidir =
+    semaforo?.lecciones.filter((l) => l.estado === "propuesta").length ?? 0;
   // El resultado de una compra ágil postulada, avisado al entrar (92).
   useAvisoDeResultados(mias as ConResultado[]);
 
@@ -162,6 +173,7 @@ export default function OportunidadesPage() {
               ["seviene", "Se viene", CalendarClock],
               ["competidores", "Competidores", Users],
               ["radar", "Radar municipal", Landmark],
+              ["semaforo", "Semáforo", Gauge],
               ["empresa", "Mi empresa", Building2],
               ["configuracion", "Configuración", Settings],
             ] as const
@@ -182,6 +194,11 @@ export default function OportunidadesPage() {
                   {pendientes}
                 </span>
               )}
+              {id === "semaforo" && leccionesPorDecidir > 0 && (
+                <span className="px-1.5 py-0.5 text-xs rounded-full bg-amber-100 text-amber-700">
+                  {leccionesPorDecidir}
+                </span>
+              )}
               {id === "ganadas" && porRealizar > 0 && (
                 <span className="px-1.5 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700">
                   {porRealizar}
@@ -199,6 +216,7 @@ export default function OportunidadesPage() {
               <RadarMunicipal />
             </Suspense>
           )}
+          {pestana === "semaforo" && <SemaforoOportunidades />}
           {pestana === "empresa" && <OferenteOportunidades />}
           {pestana === "bandeja" && (
             <Bandeja

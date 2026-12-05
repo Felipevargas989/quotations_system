@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { CerradasSinPostularService } from './decisiones/cerradas-sin-postular.service';
 import { RadarService } from './radar.service';
+import { SemaforoService } from './semaforo/semaforo.service';
 
 // EL RELOJ DEL RADAR (doc 17 §5.1; decisiones 18 y 109): en hora de Chile, a
 // los 7 minutos para no chocar con los relojes de la hora en punto.
@@ -20,6 +21,9 @@ import { RadarService } from './radar.service';
 // (app.module.ts).
 export const HORARIO_DEL_RADAR = '7 8,12,15,18 * * *';
 export const ZONA_DEL_RADAR = 'America/Santiago';
+/** Las lecciones del semáforo (decisión 161): una pasada los lunes, a las
+ *  6:37, antes del radar de las 8. */
+export const HORARIO_DE_LAS_LECCIONES = '37 6 * * 1';
 
 // La palanca del laboratorio, igual que RUN_FOLLOWUPS_ON_BOOT:
 // OPORTUNIDADES_RADAR_AL_ARRANCAR=1 corre el radar una vez, un minuto
@@ -33,6 +37,8 @@ export class OportunidadesCronService implements OnApplicationBootstrap {
     private readonly logger: PinoLogger,
     /** Las cerradas sin postular, a descartadas (decisión 116). */
     @Optional() private readonly cerradas?: CerradasSinPostularService,
+    /** Las lecciones semanales del semáforo (decisión 161). */
+    @Optional() private readonly semaforo?: SemaforoService,
   ) {
     this.logger.setContext(OportunidadesCronService.name);
   }
@@ -43,6 +49,17 @@ export class OportunidadesCronService implements OnApplicationBootstrap {
       await this.radar.correr('reloj');
     } catch (error) {
       this.logger.error(`el reloj del radar falló: ${mensajeDe(error)}`);
+    }
+  }
+
+  @Cron(HORARIO_DE_LAS_LECCIONES, { timeZone: ZONA_DEL_RADAR })
+  async leccionesDelLunes() {
+    try {
+      await this.semaforo?.proponerEnTodas();
+    } catch (error) {
+      this.logger.error(
+        `las lecciones del semáforo fallaron: ${mensajeDe(error)}`,
+      );
     }
   }
 

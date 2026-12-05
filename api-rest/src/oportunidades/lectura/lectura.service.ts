@@ -96,6 +96,8 @@ export type PerfilDeEmpresa = {
   perfil: string | null;
   paquetes: string[];
   fijos: string[];
+  /** Las lecciones del semáforo que aprobó la empresa (decisión 161). */
+  lecciones?: string[];
 };
 
 /** La lectura no puede seguir en esta corrida (llave mala, sin cupo):
@@ -142,7 +144,19 @@ export const instruccionesPara = (empresa: PerfilDeEmpresa): string =>
     '- «Servicio de producción para shows de la Teletón», de una municipalidad: evento público en la comuna → rojo.',
     '- «Jornada de autocuidado, deportiva y recreativa para funcionarios»: jornada de un grupo cerrado, como una celebración → si no dice dónde, "si".',
     '- «Servicio de coffee break para 30 participantes» por $150.000, con el catering POR EVALUAR desde $1.000.000: no llega al monto → la regla de siempre (rojo si se sirve donde el comprador).',
+    ...leccionesDeLaEmpresa(empresa.lecciones),
   ].join('\n');
+
+/** LO QUE APRENDIÓ EL SEMÁFORO (decisión 161): las lecciones que la empresa
+ *  aprobó, al final de las instrucciones. Solo afinan el color. */
+const leccionesDeLaEmpresa = (lecciones: string[] | undefined): string[] =>
+  lecciones && lecciones.length > 0
+    ? [
+        '',
+        'LECCIONES QUE APROBÓ LA EMPRESA (salen de lo que ha hecho con cada color; si chocan con lo de arriba, mandan estas, pero solo cambian el color: nada se deja de mostrar)',
+        ...lecciones.map((l) => `- ${l}`),
+      ]
+    : [];
 
 export const descripcionDe = (p: ProcesoParaLeer): string => {
   const productos = (p.productos ?? [])
