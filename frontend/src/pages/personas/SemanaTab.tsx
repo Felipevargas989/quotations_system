@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -24,6 +24,7 @@ import GrillaDeDias, {
 } from "../../components/grilla/GrillaDeDias";
 import Modal from "../../components/Modal";
 import ConfirmInline from "../../components/ConfirmInline";
+import { ConGlobo } from "./GloboDeLaCasilla";
 import ResumenDelDia from "./ResumenDelDia";
 import MiniCalendario from "./MiniCalendario";
 import AdvertenciaHorasSemana from "./AdvertenciaHorasSemana";
@@ -290,6 +291,11 @@ export default function SemanaTab({
 
   const realizados = useMemo(
     () => new Set(eventos.filter((e) => e.realizado).map((e) => e.id)),
+    [eventos],
+  );
+  // El evento de cada banda: su nombre lleva las personas (04-12-2026).
+  const eventoPorId = useMemo(
+    () => new Map(eventos.map((e) => [e.id, e])),
     [eventos],
   );
   const esRealizado = (f: Pick<FilaSemana, "quotationId">) =>
@@ -1032,6 +1038,11 @@ export default function SemanaTab({
           // en el laboratorio: con 20rem, «#473 · Cliente demo · jue 19 nov»
           // se partía por 2 px al lado de su «+ cargo».
           anchoTitulo="w-[22rem]"
+          // LOS DÍAS SIEMPRE A LA VISTA (Felipe, 04-12-2026: «puede ser que
+          // el scroll sea en los eventos»): la grilla se desplaza por dentro
+          // y la fila de los días queda fija arriba, con la barra de semana
+          // encima a la vista.
+          altoMaximo="max-h-[calc(100vh-13rem)]"
           // Sobre blanco y con el mes una sola vez.
           calendario
           resaltarDia={hoyEnChile()}
@@ -1077,7 +1088,14 @@ export default function SemanaTab({
               grupo: f.quotationId === null ? undefined : f.evento,
               // MÁS COLOR (Felipe, 09-11-2026, maqueta aprobada): cada evento
               // con su color, su número y una barra sobre sus días.
-              grupoBarra: barraDelEvento(f, colorDeFila(f), puedeVerPostVenta),
+              // Sin fecha y con personas (Felipe, 04-12-2026): la fecha
+              // queda en el globo del nombre.
+              grupoBarra: barraDelEvento(
+                f,
+                colorDeFila(f),
+                puedeVerPostVenta,
+                f.quotationId ? eventoPorId.get(f.quotationId) : undefined,
+              ),
               grupoAccion:
                 f.quotationId !== null && esCerrado(f) ? (
                   <span className="inline-flex items-center rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs font-normal normal-case text-gray-500">
@@ -1175,57 +1193,49 @@ export default function SemanaTab({
                 ).length;
                 const listo =
                   tiene >= necesita && necesita > 0 && porConfirmar === 0;
-                // Quién está y cómo va, sin abrir la casilla (Felipe, 15-08).
-                const quienes = gente
-                  .map(
-                    (a) =>
-                      `${a.people?.name ?? "—"}${
-                        a.status === "confirmado" ? " ✓" : " · por confirmar"
-                      }`,
-                  )
-                  .join("\n");
+                // QUIÉN, QUÉ HORARIO Y CUÁNTO, SIN PINCHAR (Felipe,
+                // 04-12-2026): el globo de la casa sobre toda casilla con
+                // gente. Las vacías no llevan globo.
+                const conGlobo = (
+                  nodo: ReactNode,
+                  sillas: number,
+                  aviso?: string,
+                ) => (
+                  <ConGlobo gente={gente} necesita={sillas} aviso={aviso}>
+                    {nodo}
+                  </ConGlobo>
+                );
                 // DÍA LIQUIDADO O PAGADO (doc 10 §19): achurado, se ve
                 // cuántos hubo y no se abre (el motor igual lo rechaza).
                 if (f.quotationId === null && diasCerrados.has(d)) {
                   if (tiene === 0) return <span />;
-                  return (
+                  return conGlobo(
                     <div
-                      title={[
-                        diasCerrados.get(d) === "pagado"
-                          ? "Día ya pagado en una nómina: no se puede cambiar"
-                          : "Día liquidado: para cambiarlo, devuélvelo a Liquidación",
-                        quienes || null,
-                      ]
-                        .filter(Boolean)
-                        .join("\n")}
                       style={{ backgroundImage: ACHURADO }}
                       className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
                     >
                       {tiene}
-                    </div>
+                    </div>,
+                    0,
+                    diasCerrados.get(d) === "pagado"
+                      ? "Día ya pagado en una nómina: no se puede cambiar"
+                      : "Día liquidado: para cambiarlo, devuélvelo a Liquidación",
                   );
                 }
                 // El restaurante no tiene cuota: muestra cuántos van, o un
                 // + para empezar a poner gente.
                 if (f.quotationId === null)
-                  return (
+                  return conGlobo(
                     <button
                       type="button"
                       onClick={() =>
                         setCasilla(abierta ? null : { dia: d, fila: f })
                       }
                       title={
-                        [
-                          necesita > 0
-                            ? `${String(tiene)} de ${String(necesita)}`
-                            : `${String(tiene)} puestos, sin cupo costeado`,
-                          porConfirmar > 0
-                            ? `${String(porConfirmar)} por confirmar`
-                            : null,
-                          quienes || null,
-                        ]
-                          .filter(Boolean)
-                          .join("\n") || undefined
+                        // Con gente, lo dice el globo; vacía, cuántas sillas hay.
+                        tiene === 0 && necesita > 0
+                          ? `0 de ${String(necesita)}`
+                          : undefined
                       }
                       className={`w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums transition-colors ${
                         abierta
@@ -1249,7 +1259,8 @@ export default function SemanaTab({
                       }`}
                     >
                       {tiene > 0 ? tiene : "+"}
-                    </button>
+                    </button>,
+                    necesita,
                   );
                 // EVENTO LIQUIDADO O PAGADO (Felipe, 03-12-2026: «el evento
                 // se liquida y se achura»): se ve lo que hubo, achurado, y no
@@ -1257,23 +1268,22 @@ export default function SemanaTab({
                 // liquidar sigue abierto y pregunta al abrir la casilla.
                 if (esCerrado(f)) {
                   if (necesita === 0 && tiene === 0) return <span />;
-                  return (
+                  const motivo =
+                    eventosCerrados.get(f.quotationId!) === "pagado"
+                      ? "Evento ya pagado en una nómina: no se puede cambiar"
+                      : "Evento liquidado: para cambiarlo, devuélvelo a Liquidación";
+                  return conGlobo(
                     <div
-                      title={[
-                        eventosCerrados.get(f.quotationId!) === "pagado"
-                          ? "Evento ya pagado en una nómina: no se puede cambiar"
-                          : "Evento liquidado: para cambiarlo, devuélvelo a Liquidación",
-                        quienes || null,
-                      ]
-                        .filter(Boolean)
-                        .join("\n")}
+                      title={tiene > 0 ? undefined : motivo}
                       style={{ backgroundImage: ACHURADO }}
                       className="w-full flex items-center justify-center px-2 py-1.5 rounded-md text-sm tabular-nums border border-gray-200 text-gray-500 cursor-not-allowed select-none"
                     >
                       {necesita === 0
                         ? tiene
                         : `${String(tiene)}/${String(necesita)}`}
-                    </div>
+                    </div>,
+                    0,
+                    motivo,
                   );
                 }
                 // UN DÍA DEL EVENTO SIEMPRE SE PUEDE USAR, tenga o no
@@ -1331,7 +1341,7 @@ export default function SemanaTab({
                     </button>
                   );
                 }
-                return (
+                return conGlobo(
                   <button
                     type="button"
                     {...manejoDeArrastre(f, d)}
@@ -1341,17 +1351,10 @@ export default function SemanaTab({
                       setCasilla(abierta ? null : { dia: d, fila: f });
                     }}
                     title={
-                      [
-                        necesita > 0
-                          ? `${String(tiene)} de ${String(necesita)}`
-                          : `${String(tiene)} puestos, sin cupo costeado`,
-                        porConfirmar > 0
-                          ? `${String(porConfirmar)} por confirmar`
-                          : null,
-                        quienes || null,
-                      ]
-                        .filter(Boolean)
-                        .join("\n") || undefined
+                      // Con gente, lo dice el globo; vacía, cuántas sillas hay.
+                      tiene === 0 && necesita > 0
+                        ? `0 de ${String(necesita)}`
+                        : undefined
                     }
                     // Sin cupos que cubrir no hay contra qué comparar: se
                     // muestra solo cuánta gente hay, sin el "/0" que
@@ -1373,7 +1376,9 @@ export default function SemanaTab({
                     {necesita === 0
                       ? tiene
                       : `${String(tiene)}/${String(necesita)}`}
-                  </button>
+                  </button>,
+                  // Lo realizado no cuenta en «Faltan» (doc 10 §19).
+                  esRealizado(f) ? 0 : necesita,
                 );
               },
             }),
