@@ -103,6 +103,9 @@ export default function Tooltip({
 /** Lugar que necesita el globo sobre el disparador para abrirse hacia
  *  arriba; con menos, se abre hacia abajo. */
 const ALTO_PARA_ARRIBA = 160;
+/** La mitad del globo más ancho («amplio», 28rem): más cerca del borde
+ *  que esto, el globo centrado se saldría de la pantalla. */
+const MEDIO_GLOBO = 230;
 
 function Flotante({
   contenido,
@@ -124,6 +127,7 @@ function Flotante({
     x: number;
     y: number;
     arriba: boolean;
+    hacia: "centro" | "izquierda" | "derecha";
   } | null>(null);
 
   // Al desplazar la página o la grilla, el globo quedaría en el aire.
@@ -142,17 +146,29 @@ function Flotante({
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
     const arriba = r.top >= ALTO_PARA_ARRIBA;
+    // Centrado, pero cerca de un borde de la pantalla se apoya en ese
+    // borde para no salirse (las últimas columnas de la sábana).
+    const centro = r.left + r.width / 2;
+    const hacia =
+      lado !== "centro"
+        ? lado
+        : centro > window.innerWidth - MEDIO_GLOBO
+          ? "izquierda"
+          : centro < MEDIO_GLOBO
+            ? "derecha"
+            : "centro";
     const x =
-      lado === "derecha"
-        ? r.left
-        : lado === "izquierda"
-          ? r.right
-          : r.left + r.width / 2;
-    setDonde({ x, y: arriba ? r.top - 6 : r.bottom + 6, arriba });
+      hacia === "derecha" ? r.left : hacia === "izquierda" ? r.right : centro;
+    setDonde({ x, y: arriba ? r.top - 6 : r.bottom + 6, arriba, hacia });
   };
 
-  const corrimientoX =
-    lado === "derecha" ? "0" : lado === "izquierda" ? "-100%" : "-50%";
+  const corrimientoX = !donde
+    ? "-50%"
+    : donde.hacia === "derecha"
+      ? "0"
+      : donde.hacia === "izquierda"
+        ? "-100%"
+        : "-50%";
 
   return (
     <span
