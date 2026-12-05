@@ -14,7 +14,11 @@ describe("estadoDelPago", () => {
 
   it("solo propina, nada marcado: pendiente", () => {
     expect(
-      estadoDelPago({ totalJornada: 0, totalPropina: 12000, pagos: [sinMarca] }),
+      estadoDelPago({
+        totalJornada: 0,
+        totalPropina: 12000,
+        pagos: [sinMarca],
+      }),
     ).toBe("pendiente");
   });
 
@@ -77,15 +81,87 @@ describe("estadoDelPago", () => {
   });
 });
 
+/**
+ * SELECCIONADA EN EL BANCO (doc 10 §22, 05-12-2026). El 05-12 el banco
+ * se cayó a mitad de camino y 7 personas quedaron pagadas en Eventia sin
+ * haber recibido nada: seleccionar en Office Banking no es pagar.
+ */
+describe("estadoDelPago · seleccionada en el banco", () => {
+  const hora = "2026-12-05T15:00:00Z";
+
+  it("seleccionada y sin marcas: seleccionada, NO pagada", () => {
+    expect(
+      estadoDelPago({
+        totalJornada: 30000,
+        totalPropina: 4000,
+        pagos: [
+          { jornada_paid: false, propina_paid: false, selected_at: hora },
+        ],
+      }),
+    ).toBe("seleccionada");
+  });
+
+  it("aprobada en el banco (las dos marcas): pagada, aunque quede la hora", () => {
+    expect(
+      estadoDelPago({
+        totalJornada: 30000,
+        totalPropina: 4000,
+        pagos: [{ jornada_paid: true, propina_paid: true, selected_at: hora }],
+      }),
+    ).toBe("pagada");
+  });
+
+  it("dos fichas con el mismo RUT: seleccionada solo si las dos lo están", () => {
+    expect(
+      estadoDelPago({
+        totalJornada: 30000,
+        totalPropina: 0,
+        pagos: [
+          { jornada_paid: false, propina_paid: false, selected_at: hora },
+          { jornada_paid: false, propina_paid: false, selected_at: null },
+        ],
+      }),
+    ).toBe("pendiente");
+  });
+
+  it("nada que pagar no se puede seleccionar", () => {
+    expect(
+      estadoDelPago({
+        totalJornada: 0,
+        totalPropina: 0,
+        pagos: [
+          { jornada_paid: false, propina_paid: false, selected_at: hora },
+        ],
+      }),
+    ).toBe("pendiente");
+  });
+
+  it("se cayó el banco (selección borrada): vuelve a pendiente", () => {
+    expect(
+      estadoDelPago({
+        totalJornada: 30000,
+        totalPropina: 0,
+        pagos: [
+          { jornada_paid: false, propina_paid: false, selected_at: null },
+        ],
+      }),
+    ).toBe("pendiente");
+  });
+});
+
 describe("esPlanificacion", () => {
   it("en el restaurante, todo es planificación (planta o freelance)", () => {
     expect(esPlanificacion({ quotation_id: null, kind: "planta" })).toBe(true);
-    expect(esPlanificacion({ quotation_id: null, kind: "freelance" })).toBe(true);
+    expect(esPlanificacion({ quotation_id: null, kind: "freelance" })).toBe(
+      true,
+    );
   });
   it("en un evento, la planta viene de la ficha: NO es planificación", () => {
     expect(esPlanificacion({ quotation_id: "q1", kind: "planta" })).toBe(false);
   });
   it("en un evento, lo freelance (silla o persona) sí lo es", () => {
-    expect(esPlanificacion({ quotation_id: "q1", kind: "freelance" })).toBe(true);
+    expect(esPlanificacion({ quotation_id: "q1", kind: "freelance" })).toBe(
+      true,
+    );
   });
 });

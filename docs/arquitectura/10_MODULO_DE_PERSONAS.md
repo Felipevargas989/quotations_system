@@ -583,8 +583,9 @@ contradiga lo anterior.
 - **No se genera archivo para el banco.** Santander lo cobra. Se paga a
   mano, con una pantalla de una persona a la vez.
 - **Siempre se transfiere a la persona, nunca a un tercero.**
-- **La marca de pagado se pone en el momento**, no después. Por eso ahora
-  existe "pendiente".
+- **La marca de pagado se pone cuando el banco aprueba**, no al
+  seleccionar la transferencia (§22, 05-12-2026; antes: «en el momento»).
+  Por eso existen "pendiente" y "seleccionada".
 - **Jornada y propina se pagan por separado.** El Excel ya tiene dos
   columnas de estado justamente por esto: como los eventos cruzan de
   semana y la propina llega al final, los días se pagan antes de que la
@@ -813,8 +814,10 @@ distintas.
 ### El pago
 
 Una persona a la vez, grande, con botón de copiar en cada dato, y barra de
-progreso. "Ya la pagué" pasa a la siguiente; "saltar por ahora" la deja
-pendiente.
+progreso. «Seleccionada en el banco» la deja seleccionada y pasa a la
+siguiente (antes «Ya la pagué», que la daba por pagada); las flechas la
+saltan y queda pendiente. Las seleccionadas se pagan juntas con «Aprobé en
+el banco» (§22).
 
 ### El detalle para el trabajador
 
@@ -1952,3 +1955,105 @@ Notas del día con su «x» y «+ Agregar», la hoja),
 `tareasEnLineas.test.ts`, `imprimirHoja.test.ts` (los bloques enteros) y
 `aEvaluar.test.ts` (planta, `solo_propina`, otro evento) (pantalla).
 
+## 22. EL PAGO SIGUE AL BANCO (05-12-2026, en el laboratorio; migración 233)
+
+**Lo que pasó.** El 05-12-2026, pagando la Nómina 05-12-2026 (payroll 17),
+Santander Office Banking se cayó a mitad de camino: **7 personas quedaron
+pagadas en Eventia sin haber recibido nada**, y se arreglaron por SQL.
+«Ya la pagué» marcaba pagado al SELECCIONAR la transferencia, pero el
+banco paga en dos tiempos:
+
+1. Felipe carga las transferencias en el banco como pendientes.
+2. Recorre «Pagar una a una» y **selecciona** cada una en el banco.
+3. **Aprueba** hasta 20 juntas con Santander Pass.
+
+Entre el 2 y el 3 el banco se puede caer, y lo seleccionado no se pagó.
+
+**La regla.** Tres estados por persona en una nómina:
+
+| Estado | Qué es | En la base (`payroll_people`) |
+|---|---|---|
+| pendiente | no se ha tocado en el banco | sin las dos marcas, `selected_at` nulo |
+| seleccionada | seleccionada en el banco, sin aprobar | `selected_at` con la hora, sin las dos marcas |
+| pagada | el banco la aprobó | `jornada_paid` y `propina_paid` en true, `paid_at` con la hora de la aprobación |
+
+La nómina **sigue «En el banco»** hasta que todas quedan pagadas: una
+seleccionada no cuenta como pagada (`estadoEnElBanco`, que usa
+`findPayrolls`). No hay columna de estado en `payrolls`: se deduce, como
+antes. Solo se agrega `selected_at timestamptz` (nula) a
+`payroll_people`, migración 233.
+
+**Los botones.**
+
+- **«Seleccionada en el banco»** (pago uno a uno, antes «Ya la pagué»):
+  pone `selected_at` y pasa a la siguiente. El recorrido muestra solo las
+  pendientes. El modal espera a que la nómina se refresque antes de
+  soltar el botón, para no seleccionar dos veces a la misma.
+- **El contador «N de 20 seleccionadas»**, en la misma línea del
+  subtítulo («X de Y por seleccionar · N de 20 seleccionadas»). En 20 se
+  pone ámbar con «tope del banco, aprueba antes de seguir». **Avisa, no
+  bloquea**.
+- **«Aprobé en el banco · N»**: pide confirmar en la misma fila
+  (`ConfirmInline` verde, «¿Las N quedaron aprobadas en el banco?»).
+  Paga a todas las seleccionadas en **un solo UPDATE**, con la **misma**
+  `paid_at`, la hora de la aprobación. Ese `paid_at` es el que decide el
+  mes del panel de caja (mapa 08, zona 14). Solo toca las que siguen
+  seleccionadas: lo que la pantalla mande de más no se paga.
+- **«Se cayó el banco»**: pide confirmar (`ConfirmInline` rojo) y
+  devuelve todas las seleccionadas a pendiente. Las pagadas no se tocan.
+- Los dos últimos aparecen solo si hay seleccionadas, en el pie del pago
+  uno a uno **y** en la cabecera de la nómina abierta (la misma pieza,
+  `BotonesDelBanco`). Así se puede aprobar sin abrir el modal.
+- **En la tabla de la nómina abierta**, cada persona dice su estado: chip
+  verde «✓ pagada» con el día y la hora de la aprobación, chip azul
+  «seleccionada» o «pendiente» en gris. A la seleccionada se la puede
+  **«Quitar»** (vuelve a pendiente); a la pagada, **«Desmarcar»**,
+  con confirmación. Desmarcar la deja pendiente con `paid_at` **nulo**,
+  así que sale del panel de caja. Antes se arreglaba solo por SQL.
+- Cabecera: «X pagadas · Y seleccionadas · Z pendientes». La lista de
+  nóminas suma «· N seleccionadas».
+
+Lo descartado en la maqueta (Felipe, 05-12: *«que no se junten tantas
+cajas»*): una banda aparte para el grupo seleccionado. Quedaron el
+contador en una línea y los botones en el pie, y la confirmación
+reemplaza a la fila de botones.
+
+**Desmarcar ya no pisa `paid_at`.** Antes, toda escritura de
+`PATCH payrolls/:id/pago` ponía `paid_at = ahora`, también al desmarcar;
+la fila seguía con fecha aunque no sumara. Ahora (`cambiosDelPago`): si
+alguna marca queda en true, `paid_at` es ahora; si las dos quedan en
+false, `paid_at` es nulo; si viene una sola en false, no se toca. Siempre
+borra `selected_at`.
+
+**Dónde vive.** Motor: `PagoEnElBancoService` y
+`PagoEnElBancoRepository` (aparte porque `people.service.ts` está
+congelado en su techo), con sus reglas puras en
+`utils/seleccion-del-banco.ts`. Rutas, todas con
+`@Permiso('personal')`:
+
+- `PATCH /people/payrolls/:id/seleccion`, con
+  `{ person_ids, seleccionada }`: seleccionar, «Quitar» y «Se cayó el
+  banco».
+- `POST /people/payrolls/:id/aprobar`, con `{ person_ids }`: «Aprobé en
+  el banco».
+- `PATCH /people/payrolls/:id/pago`: «Desmarcar» y la marca a mano. Se
+  mudó de `PeopleService` a `PagoEnElBancoService`.
+
+Cada una pregunta primero si la nómina es de la empresa (`findPayroll`).
+
+Pantalla: `PagoUnoAUno.tsx` (`PagoUnoAUno`, `BotonesDelBanco`,
+`TOPE_DEL_BANCO`), `DesgloseDePago.tsx` (sacado de `NominaTab` tal cual),
+`estadoDelPago.ts` (los tres estados) y `NominaTab.tsx` (`EstadoPago`,
+`AccionDelPago`). `ConfirmInline` ganó el tono `"exito"`, en verde.
+
+**Producción.** La 233 se corre **antes** de subir el motor: sin la
+columna, el motor nuevo falla al leer los pagos.
+
+Pruebas: `seleccion-del-banco.spec.ts` (motor). Cubre los tres estados; a
+quién toca cada botón; `cambiosDelPago`; que seleccionar no paga y la
+nómina sigue en el banco; que aprobar pone la misma hora y no toca a la
+ya pagada; que «Se cayó» devuelve a pendiente sin soltar a la pagada; que
+aprobar sin seleccionadas se rechaza; que con todas pagadas la nómina
+queda «pagada»; que desmarcar deja `paid_at` nulo y fuera de
+`pagadoDePersonalPorMes`; y que la nómina de otra empresa se rechaza.
+En la pantalla, `estadoDelPago.test.ts` («seleccionada en el banco»).
