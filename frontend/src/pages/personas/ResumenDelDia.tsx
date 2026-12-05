@@ -609,18 +609,10 @@ function TablaDeGente({
               y una casilla «Llegó» para marcar con lápiz. En la pantalla
               siguen el tipo, el estado y el pago. */}
           {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
-          {/* Ancho fijo: el texto de cada tarea mide 150 px en pantalla y
-              en la hoja (ListaDeNotas), y aquí cabe con su «x». */}
-          <th
-            data-hoja-col="tarea"
-            className="font-medium pb-1 pl-3 w-[200px] min-w-[200px]"
-          >
+          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
             Tarea AM
           </th>
-          <th
-            data-hoja-col="tarea"
-            className="font-medium pb-1 pl-3 w-[200px] min-w-[200px]"
-          >
+          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
             Tarea PM
           </th>
           <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">
