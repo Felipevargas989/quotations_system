@@ -22,6 +22,7 @@ import CadenaDelEfectivo, { CifrasDeLaCadena } from "./CadenaDelEfectivo";
 import ChipDeApertura from "./ChipDeApertura";
 import ChipDePulseras from "./ChipDePulseras";
 import MovimientosDelCierre from "./MovimientosDelCierre";
+import PagosDeAlohaDelCierre from "./PagosDeAlohaDelCierre";
 import { Seccion } from "./PiezasDelDocumento";
 
 // LOS CIERRES DE LA CAJA DE RECEPCIÓN, PARA REVISARLOS (doc 19 §9.43,
@@ -193,6 +194,15 @@ function Detalle({
                           sencillo + ventas + ingresos − retiros − gastos
                         </span>
                       )}
+                      {/* Doc 26 §6: lo que trae de las cabañas. */}
+                      {l.medio !== "transferencia" &&
+                        (l.medio === "efectivo"
+                          ? (c.cuadre.aloha?.efectivo ?? 0) > 0
+                          : (c.cuadre.aloha?.tarjetas ?? 0) > 0) && (
+                          <span className="block text-xs text-sky-700">
+                            incluye cabañas de Aloha
+                          </span>
+                        )}
                     </td>
                     <td className="py-1.5 text-right">
                       {l.declarado == null ? "—" : clp(l.declarado)}
@@ -256,6 +266,11 @@ function Detalle({
                         ? ` · ${ESTADO_DE_SOLICITUD[d.estado] ?? "solicitud"}`
                         : d.estado !== "emitido" &&
                           ` · ${d.estado.replace("_", " ")}`}
+                      {d.de_aloha && (
+                        <span className="block text-xs text-sky-700">
+                          cabaña: la plata va por el pago de Aloha
+                        </span>
+                      )}
                     </span>
                     <span className="w-40">
                       <SelectWithSearch
@@ -308,6 +323,8 @@ function Detalle({
               </ul>
             )}
           </Seccion>
+
+          <PagosDeAlohaDelCierre cierre={c} />
 
           {c.pulseras && (
             <Seccion titulo="Pulseras">

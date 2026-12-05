@@ -26,6 +26,8 @@ export interface Solicitud {
   motivo_rechazo: string | null;
   error: string | null;
   documento_id: number | null;
+  /** Doc 26 §6: la reserva de Aloha que boletea (migración 221). */
+  aloha_reserva_id?: string | null;
   /** El documento que la emitió (N° y estado), si hay. */
   documento: {
     folio: number | null;
@@ -55,7 +57,7 @@ export type NuevaSolicitud = Pick<
 };
 
 const SOLICITUD =
-  'id, company_id, tipo, estado, pedido, detalle, total, medio_de_pago, correo, imprimir, para, turno_de_caja_id, solicitada_por, solicitada_por_nombre, solicitada_por_cargo, created_at, resuelta_por, resuelta_por_nombre, resuelta_en, motivo_rechazo, error, documento_id, documento:documentos_tributarios(folio, estado, pdf_path)';
+  'id, company_id, tipo, estado, pedido, detalle, total, medio_de_pago, correo, imprimir, para, turno_de_caja_id, solicitada_por, solicitada_por_nombre, solicitada_por_cargo, created_at, resuelta_por, resuelta_por_nombre, resuelta_en, motivo_rechazo, error, documento_id, aloha_reserva_id, documento:documentos_tributarios(folio, estado, pdf_path)';
 
 const conNumeros = (s: Solicitud): Solicitud => ({
   ...s,
@@ -81,6 +83,7 @@ const delTurno = (
   detalle: s.detalle,
   documento_id: s.documento_id,
   documento_estado: s.documento?.estado ?? null,
+  aloha_reserva_id: s.aloha_reserva_id ?? null,
   turno_de_caja_id: s.turno_de_caja_id,
 });
 

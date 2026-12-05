@@ -91,6 +91,17 @@ export interface LineaDelCuadre {
   documentos: number;
 }
 
+/** Doc 26 §6: un pago de cabaña registrado en Aloha con la caja abierta. */
+export interface PagoDeAlohaDelCierre {
+  id: number;
+  codigo: string | null;
+  huesped: string | null;
+  cabana: string | null;
+  monto: number;
+  medio: "efectivo" | "tarjeta";
+  registrado_en: string;
+}
+
 export interface CierreDeCaja
   extends Omit<
     CierreEnLaLista,
@@ -112,6 +123,9 @@ export interface CierreDeCaja
     declarado: number | null;
     diferencia: number | null;
     porConfirmar: number;
+    /** Doc 26 §6: los pagos de cabañas registrados en Aloha (opcional,
+     *  el motor de antes no lo manda). */
+    aloha?: { efectivo: number; tarjetas: number; pagos: number };
     vendidoPorItem: {
       tarifario_id: number | null;
       nombre: string;
@@ -132,7 +146,11 @@ export interface CierreDeCaja
      *  estado es «solicitud_pendiente», «solicitud_rechazada» o
      *  «solicitud_aprobada». */
     solicitud_id: number | null;
+    /** Doc 26 §6: boleta de cabaña; su plata va por el pago de Aloha. */
+    de_aloha?: boolean;
   }[];
+  /** Doc 26 §6: los pagos de cabañas registrados en Aloha en el turno. */
+  pagos_de_aloha?: PagoDeAlohaDelCierre[];
   /** §9.51: opcional, el motor de antes solo manda `retiros`. */
   movimientos?: MovimientoDeCaja[];
   retiros: RetiroDeCaja[];
