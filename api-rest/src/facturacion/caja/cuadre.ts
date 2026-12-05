@@ -22,6 +22,14 @@ import {
  *   entró; solo no va al SII) y la aprobada cuyo documento no salió. La
  *   aprobada con su documento emitido cuenta UNA vez: por el documento
  *   (`conLasSolicitudes`).
+ * - Doc 26 §6 (05-12-2026): la plata de una cabaña la cuenta el pago que se
+ *   registró en Aloha con la caja abierta (`PagoParaCuadrar`), no la boleta:
+ *   la boleta de una reserva de Aloha (`aloha_reserva_id`, también la
+ *   emitida desde su solicitud) entra a lo vendido por ítem pero no a la
+ *   plata, para no contarla dos veces. Aloha no distingue débito de
+ *   crédito: la tarjeta va primero a lo que falta explicar del crédito
+ *   declarado y el resto al débito (`repartirTarjetas`); el total calza
+ *   siempre.
  */
 
 export interface DocumentoDelTurno {
@@ -35,6 +43,9 @@ export interface DocumentoDelTurno {
   /** §9.45: la solicitud de recepción que esta fila representa (su id);
    *  nulo en un documento. */
   solicitud_id?: number | null;
+  /** Doc 26 §6: la reserva de Aloha de esta boleta; su plata la cuenta el
+   *  pago de Aloha, no ella. */
+  aloha_reserva_id?: string | null;
   detalle: {
     descripcion?: string;
     cantidad?: number;
@@ -97,7 +108,37 @@ export interface SolicitudDelTurno {
   documento_id: number | null;
   /** El estado del documento que la emitió, si hay. */
   documento_estado: string | null;
+  /** Doc 26 §6: la reserva de Aloha que boletea, si es de una cabaña. */
+  aloha_reserva_id?: string | null;
 }
+
+/** Doc 26 §6: un pago de cabaña registrado en Aloha con la caja abierta
+ *  (sin los revertidos). */
+export interface PagoParaCuadrar {
+  monto: number;
+  medio: 'efectivo' | 'tarjeta';
+}
+
+/** La boleta de una cabaña de Aloha: su plata va por el pago de Aloha. */
+export const esDeAloha = (d: Pick<DocumentoDelTurno, 'aloha_reserva_id'>) =>
+  !!d.aloha_reserva_id;
+
+/**
+ * Doc 26 §6: las tarjetas de Aloha entre débito y crédito. Aloha solo dice
+ * «tarjeta»: va primero a lo declarado en crédito que Eventia no explica y
+ * el resto al débito. Con la caja abierta (sin declarar), todo al débito.
+ */
+export const repartirTarjetas = (
+  tarjetas: number,
+  creditoDeEventia: number,
+  declaradoCredito: number | null,
+) => {
+  const alCredito =
+    declaradoCredito == null
+      ? 0
+      : Math.min(tarjetas, Math.max(0, declaradoCredito - creditoDeEventia));
+  return { debito: tarjetas - alCredito, credito: alCredito };
+};
 
 /** Lo que cuenta en la caja: lo emitido y las solicitudes (§9.45). */
 export const cuentaEnLaCaja = (d: Pick<DocumentoDelTurno, 'estado'>) =>
@@ -123,8 +164,21 @@ export const conLasSolicitudes = <D extends DocumentoDelTurno>(
   const tapados = new Set(
     cuentan.map((s) => s.documento_id).filter((id): id is number => !!id),
   );
+  // Doc 26 §6: la boleta emitida desde la solicitud de una cabaña no lleva
+  // la marca de la reserva (la lleva su solicitud): se la pone acá.
+  const deAloha = new Map(
+    solicitudes
+      .filter((s) => s.aloha_reserva_id && s.documento_id)
+      .map((s) => [s.documento_id as number, s.aloha_reserva_id as string]),
+  );
   return [
-    ...documentos.filter((d) => !tapados.has(d.id)),
+    ...documentos
+      .filter((d) => !tapados.has(d.id))
+      .map((d) =>
+        deAloha.has(d.id) && !d.aloha_reserva_id
+          ? { ...d, aloha_reserva_id: deAloha.get(d.id) }
+          : d,
+      ),
     ...cuentan.map(
       (s): DocumentoDelTurno => ({
         id: s.id,
@@ -141,6 +195,7 @@ export const conLasSolicitudes = <D extends DocumentoDelTurno>(
         medio_de_pago: s.medio_de_pago,
         emitido_en: s.created_at,
         detalle: s.detalle ?? [],
+        aloha_reserva_id: s.aloha_reserva_id ?? null,
       }),
     ),
   ];
@@ -196,9 +251,32 @@ export const cuadrar = (
   turno: TurnoParaCuadrar,
   documentos: DocumentoDelTurno[],
   movimientos: MovimientoParaCuadrar[],
+  pagosDeAloha: PagoParaCuadrar[] = [],
 ) => {
   // §9.45: lo emitido y las solicitudes del turno (`conLasSolicitudes`).
   const emitidos = documentos.filter(cuentaEnLaCaja);
+  // Doc 26 §6: la plata de las cabañas va por sus pagos de Aloha.
+  const conPlata = emitidos.filter((d) => !esDeAloha(d));
+  const efectivoAloha = pagosDeAloha
+    .filter((p) => p.medio === 'efectivo')
+    .reduce((s, p) => s + Number(p.monto), 0);
+  const tarjetasAloha = pagosDeAloha
+    .filter((p) => p.medio === 'tarjeta')
+    .reduce((s, p) => s + Number(p.monto), 0);
+  const creditoDeEventia = conPlata
+    .filter((d) => d.medio_de_pago === 'credito')
+    .reduce((s, d) => s + Number(d.total), 0);
+  const tarjetas = repartirTarjetas(
+    tarjetasAloha,
+    creditoDeEventia,
+    turno.declarado_credito == null ? null : Number(turno.declarado_credito),
+  );
+  const deAloha: Record<MedioDePago, number> = {
+    efectivo: efectivoAloha,
+    debito: tarjetas.debito,
+    credito: tarjetas.credito,
+    transferencia: 0,
+  };
   const suma = (lista: MovimientoParaCuadrar[]) =>
     lista.reduce((s, m) => s + Number(m.monto), 0);
   const totalIngresos = suma(movimientos.filter(esIngreso));
@@ -213,8 +291,9 @@ export const cuadrar = (
     transferencia: turno.declarado_transferencia,
   };
   const lineas: LineaDelCuadre[] = MEDIOS_DE_PAGO.map((medio) => {
-    const suyos = emitidos.filter((d) => d.medio_de_pago === medio);
-    const vendido = suyos.reduce((s, d) => s + Number(d.total), 0);
+    const suyos = conPlata.filter((d) => d.medio_de_pago === medio);
+    const vendido =
+      suyos.reduce((s, d) => s + Number(d.total), 0) + deAloha[medio];
     const esperado =
       medio === 'efectivo'
         ? Number(turno.sencillo_inicial) +
@@ -241,7 +320,16 @@ export const cuadrar = (
 
   return {
     lineas,
-    vendido: emitidos.reduce((s, d) => s + Number(d.total), 0),
+    vendido:
+      conPlata.reduce((s, d) => s + Number(d.total), 0) +
+      efectivoAloha +
+      tarjetasAloha,
+    // Doc 26 §6: lo que entró por los pagos de cabañas de Aloha.
+    aloha: {
+      efectivo: efectivoAloha,
+      tarjetas: tarjetasAloha,
+      pagos: pagosDeAloha.length,
+    },
     ingresos: totalIngresos,
     retiros: totalRetiros,
     gastos: totalGastos,

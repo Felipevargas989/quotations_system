@@ -57,6 +57,7 @@ const logger = {
 const armar = () => {
   const r = {
     turnoAbierto: jest.fn().mockResolvedValue(ABIERTA),
+    pagosDeAloha: jest.fn().mockResolvedValue([]),
     movimientos: jest.fn().mockResolvedValue([
       {
         id: 1,
@@ -119,6 +120,7 @@ describe('Lo que debería haber en la caja abierta (§9.55)', () => {
     const e = await servicio.esperado(ADMIN);
     expect(e.abierta).toEqual({
       id: 7,
+      aloha: { efectivo: 0, tarjetas: 0, pagos: 0 },
       sencillo_inicial: 26850,
       ingresos: 10000,
       retiros: 3000,
