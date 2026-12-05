@@ -1771,3 +1771,56 @@ empresa 1):
 Pruebas: `personal-se-cierra-al-liquidar.spec.ts` y
 `evento-realizado-sin-gente-nueva.spec.ts`. Sin migración.
 
+
+## 20. LA SÁBANA SE LEE SIN PINCHAR (04-12-2026, en el laboratorio)
+
+Tres pedidos de Felipe del 04-12-2026 en Planificación. Solo pantalla:
+no se pide nada nuevo al motor (todo lo que muestran ya venía en
+`GET /people/staff` y en la lista de eventos) y no hay migración.
+
+1. **El nombre del evento sin fecha y con personas** (*«sí, quita la
+   fecha y suma las personas»*). La banda decía «#771 · Fundación
+   educacional Sagrado Corazón de Jesús · mar 1 dic»; ahora dice «#771 ·
+   Fundación educacional Sagrado Corazón de Jesús · 120 pers.», y con
+   niños «· 443 pers. (120 niños)». Las personas son el total de la
+   cotización (`people_count`, niños incluidos) y los niños van entre
+   paréntesis, como en el resumen del día. La barra de color ya marca los
+   días; la fecha sigue en el globo al pasar el mouse por el nombre. Solo
+   cambia la banda: los diálogos (elegir el cargo, la pregunta del evento,
+   la casilla abierta) siguen nombrando el evento con su fecha.
+   `rotuloDeLaBanda.ts` (`personasDelEvento`, `detalleDeLaBanda`,
+   `fechasDelEvento`) y el cuarto parámetro de `barraDelEvento`.
+2. **Los días siempre a la vista al bajar** (*«para alcanzar a ver el
+   día, puede ser que el scroll sea en los eventos»*). La grilla se
+   desplaza por dentro, con un alto que calza con la pantalla bajo la
+   cabecera y la barra de semana (`max(20rem, 100vh − 21rem)`), y la fila
+   de los días queda pegada arriba. La barra «hoy · 2 semanas · 30 días»
+   queda a la vista porque la página ya no baja. El desplazamiento de lado
+   de la vista de 30 días vive en el mismo contenedor y sigue igual.
+   `altoMaximo` de `GrillaDeDias` (Gestión no lo usa y queda como
+   siempre).
+3. **Quién está, qué horario y cuánto, sin pinchar** (*«cuando paso el
+   hover por el día donde ya hay garzones, puede mostrar quién, qué
+   horario y cash sin pinchar»*). Toda casilla con gente lleva el globo de
+   la casa con cada persona (✓ o «por confirmar»), su horario «18:00–02:00»
+   y su monto (la planta dice «planta»), abajo el **Total del día** de ese
+   cargo y, si faltan sillas, **«Faltan N»** (lo realizado no cuenta en
+   «Faltan», igual que arriba). En las achuradas el globo dice primero
+   «Evento liquidado…» o «Día liquidado…» y no lleva «Faltan». Las vacías
+   no tienen globo. `GloboDeLaCasilla.tsx` (`ConGlobo`) y
+   `resumenDelGlobo.ts`. Reemplaza el `title` nativo con los nombres
+   (15-08).
+
+**El globo flotante de la casa.** El `Tooltip` de la casa se abría con
+CSS dentro de la tabla, y la grilla, que ahora se desplaza por dentro, lo
+cortaba en las filas de arriba y de abajo. Creció con `flotante`: se dibuja
+sobre la página (fuera de la tabla), se abre hacia arriba si hay lugar y
+si no hacia abajo, se apoya en el borde en las últimas columnas, se cierra
+al desplazar y no lleva el `title` del navegador. `bloque` hace que el
+disparador ocupe la casilla entera. Sin `flotante`, el globo es el de
+siempre en sus otras cinco pantallas.
+
+Pruebas: `rotuloDeLaBanda.test.ts`, `GloboDeLaCasilla.test.tsx` y
+`components/grilla/GrillaDeDias.test.tsx`. Revisado en el laboratorio con
+la semana del 29-11 al 12-12 (cinco eventos, «1000 pers. (400 niños)» en
+el #462), a 1440×850 y a 1366×768, en 2 semanas y en 30 días.
