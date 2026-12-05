@@ -246,7 +246,9 @@ export function ListaDeTareas({
       }}
       onPaste={() => (pegando.current = true)}
       onChange={alCambiarTexto}
-      className={`block w-full resize-none overflow-hidden whitespace-pre-wrap text-[12px] leading-[1.35] ${className}`}
+      // Mínimo 180 px: caben las 22 letras de una línea (154 px hasta en
+      // MAYÚSCULAS) más el punto y el borde, y el navegador no la parte.
+      className={`block w-full min-w-[180px] resize-none overflow-hidden whitespace-pre-wrap text-[12px] leading-[1.35] ${className}`}
     />
   );
 }

@@ -191,7 +191,7 @@ function CeldasDeLaPersona({
       ) : (
         <span
           data-no-imprimir
-          className={`block text-[12px] leading-[1.35] ${valor.trim() ? "text-gray-900" : "text-gray-300"}`}
+          className={`block min-w-[180px] text-[12px] leading-[1.35] ${valor.trim() ? "text-gray-900" : "text-gray-300"}`}
         >
           {valor.trim() ? <LineasDeTareas valor={valor} /> : "—"}
         </span>
