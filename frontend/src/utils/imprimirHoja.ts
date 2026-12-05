@@ -84,6 +84,18 @@ ${estilos}
      gente, la planta, el staff. Solo un bloque más largo que una hoja
      se parte, con los títulos de columna repetidos arriba. */
   [data-bloque-hoja] { break-inside:avoid; page-break-inside:avoid; }
+  /* LA TABLA DE GENTE CON ANCHOS FIJOS (05-12-2026): sin esto el papel
+     apretaba las tareas a ~3 cm y cada línea bajaba a dos renglones. Las
+     dos columnas de tarea quedan de 48 mm (en A4: 186 mm útiles), donde
+     caben las 22 letras de cada línea (TOPE_TAREA), también en mayúsculas.
+     El nombre, si es muy largo, baja de renglón: nunca pisa al horario. */
+  table[data-tabla-gente] { table-layout:fixed; width:100%; }
+  th[data-hoja-col="cargo"] { width:15mm; }
+  th[data-hoja-col="horario"] { width:21mm; }
+  th[data-hoja-col="colacion"] { width:16mm; padding-right:2mm; }
+  th[data-hoja-col="tarea"] { width:48mm; }
+  th[data-hoja-col="llego"] { width:10mm; }
+  td[data-hoja-col="persona"] { white-space:normal; }
   /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
   td[data-celda-tarea] { border-left:1px dashed #d1d5db; }
   /* La hoja usa todo el ancho del papel, sin el marco de la pantalla. */
@@ -96,8 +108,20 @@ ${estilos}
 </style></head><body>
 <main class="hoja">${cuerpoDeLaHoja(nodo)}</main>
 <script>
+  // Un bloque más alto que una hoja entera no puede saltar entero: ese sí
+  // se parte, empezando donde va, en vez de dejar la hoja anterior en
+  // blanco (05-12-2026). Se mide al ancho útil del papel.
+  function partirLosMuyLargos() {
+    var alto = (297 - 24) * 96 / 25.4;
+    var main = document.querySelector("main");
+    main.style.width = "186mm";
+    document.querySelectorAll("[data-bloque-hoja]").forEach(function (b) {
+      if (b.getBoundingClientRect().height > alto) b.style.breakInside = "auto";
+    });
+    main.style.width = "";
+  }
   // Cuando cargaron los estilos, el diálogo de imprimir solo, una vez.
-  window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 150); });
+  window.addEventListener("load", function () { setTimeout(function () { partirLosMuyLargos(); window.print(); }, 150); });
 </script>
 </body></html>`;
   const win = window.open("", "_blank");

@@ -231,9 +231,9 @@ describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
     expect(am.value).toBe("• Montar salón");
   });
 
-  it("con la línea en el tope (28) no se escribe más en ella", async () => {
+  it("con la línea en el tope (22) no se escribe más en ella", async () => {
     const am = await casillaAM();
-    const llena = "x".repeat(28);
+    const llena = "x".repeat(22);
     fireEvent.change(am, { target: { value: `• ${llena}` } });
     expect(am.value).toBe(`• ${llena}`);
     am.setSelectionRange(am.value.length, am.value.length);
@@ -256,7 +256,7 @@ describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
     expect(lineas.length).toBeGreaterThan(1);
     for (const l of lineas) {
       expect(l.startsWith("• ")).toBe(true);
-      expect(l.length - 2).toBeLessThanOrEqual(28);
+      expect(l.length - 2).toBeLessThanOrEqual(22);
     }
   });
 
