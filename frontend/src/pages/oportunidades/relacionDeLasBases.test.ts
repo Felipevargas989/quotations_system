@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { FilaDeLaOferta } from "../../services/postulacion.service";
-import type { FilaDelChecklist } from "./checklistDeDocumentos";
+import type {
+  EstadoDeLaFila,
+  FilaDelVeredicto,
+  VeredictoDeLaValidacion,
+} from "../../services/veredicto.service";
 import { claveDeExigencia, type Exigencia } from "./exigencias";
 import {
   comoVasEn,
@@ -107,35 +111,48 @@ const MATRIZ = [
   ),
 ];
 
-const documento = (
-  nombre: string,
-  estado: FilaDelChecklist["estado"],
-  cuando: FilaDelChecklist["cuando"] = "con_la_oferta",
-): FilaDelChecklist => ({
-  nombre,
-  parte: "administrativa",
-  cuando,
-  obligatorio: true,
-  condicion: "",
-  carpeta: "otro",
-  pagina: 8,
+// Las filas de «Validar todo» (decisión 159.3): de ahí salen los sellos.
+const documento = (que: string, estado: EstadoDeLaFila): FilaDelVeredicto => ({
+  que,
   estado,
-  detalle: null,
+  detalle: [],
+  donde: "",
+  de: "ia",
 });
 
 const DOCUMENTOS = [
-  documento("Formulario N°1 Identificación del oferente", "firmado"),
-  documento("Patente municipal", "en_tu_carpeta"),
-  documento("Programa de integridad y ética empresarial", "en_tu_carpeta"),
+  documento("Formulario N°1 Identificación del oferente", "listo"),
+  documento("Patente municipal", "listo"),
+  documento("Programa de integridad y ética empresarial", "listo"),
   documento(
     "Certificación de que el personal conoce el programa de integridad",
     "falta",
   ),
-  documento("Formulario N°3 Experiencia del oferente", "firmado"),
-  documento("Formulario N°4 Calidad de la oferta", "firmado"),
-  documento("Formulario N°5 Oferta económica", "hecho"),
-  documento("Set fotográfico", "falta", "al_pagar"),
+  documento("Formulario N°3 Experiencia del oferente", "listo"),
+  documento("Formulario N°4 Calidad de la oferta", "listo"),
+  documento("Formulario N°5 Oferta económica", "firmar"),
 ];
+
+const veredictoCon = (
+  filas: FilaDelVeredicto[],
+  cartel: VeredictoDeLaValidacion["cartel"] = "no",
+): VeredictoDeLaValidacion => ({
+  cartel,
+  filas,
+  vigente: cartel !== "vieja",
+  cambios: [],
+  validacion: {
+    id: 1,
+    estado: "listo",
+    creado_en: "2026-12-05T12:00:00Z",
+    terminado_en: "2026-12-05T12:02:00Z",
+    costo_usd: null,
+    error: null,
+    resumen: null,
+    archivos_leidos: 7,
+    no_leidos: [],
+  },
+});
 
 describe("cada exigencia con la línea de la oferta que la cubre", () => {
   const cubre = ofertaDeCadaExigencia(EXIGENCIAS, MATRIZ);
@@ -243,8 +260,8 @@ describe("cómo vas en cada criterio", () => {
       pide: 6,
     }),
     exigencias: { tono: "ojo" as const, texto: "1 por subcontratar" },
-    documentos: selloDeLosDocumentos(DOCUMENTOS),
-    integridad: selloDeLaIntegridad(DOCUMENTOS),
+    documentos: selloDeLosDocumentos(veredictoCon(DOCUMENTOS)),
+    integridad: selloDeLaIntegridad(veredictoCon(DOCUMENTOS)),
   };
 
   it("cada criterio de la 5040-14-LE26 con lo que lo mide", () => {
@@ -265,11 +282,11 @@ describe("cómo vas en cada criterio", () => {
       "1 por subcontratar",
       "Calza: 0,3 % bajo el presupuesto",
       "8 contratos: puntaje máximo",
-      "5 de 7 listos",
-      "falta 1 de 2",
+      "2 pendientes",
+      "falta",
       null,
-      "5 de 7 listos",
-      "falta 1 de 2",
+      "2 pendientes",
+      "falta",
       "1 por subcontratar",
     ]);
   });
@@ -335,10 +352,10 @@ describe("lo que te deja fuera, con su estado", () => {
         "No completar en 48 horas los documentos que te pidan por foro inverso.",
       ].map((t) => estadoDeLoQueTeDejaFuera(t, c)),
     ).toEqual([
-      { tono: "ojo", texto: "N°5 falta firmar" },
+      { tono: "mal", texto: "N°5 falta firmar" },
       { tono: "bien", texto: "calza" },
       { tono: "ojo", texto: "1 por subcontratar" },
-      { tono: "bien", texto: "en tu carpeta" },
+      { tono: "bien", texto: "listo" },
       { tono: "bien", texto: "calza" },
       null,
     ]);
@@ -348,7 +365,7 @@ describe("lo que te deja fuera, con su estado", () => {
     const filas = [
       documento("Formulario N°3 Experiencia", "falta"),
       documento("Formulario N°5 Oferta económica", "falta"),
-      documento("Formulario N°4 Calidad", "hecho"),
+      documento("Formulario N°4 Calidad", "firmar"),
     ];
     expect(
       estadoDeLoQueTeDejaFuera("Sin los Formularios N°3, N°4 o N°5.", {
@@ -356,6 +373,53 @@ describe("lo que te deja fuera, con su estado", () => {
         filas,
       }),
     ).toEqual({ tono: "mal", texto: "N°3 y N°5 faltan" });
+  });
+});
+
+describe("los documentos dicen lo mismo que «Validar todo» (decisión 159.3)", () => {
+  it("sin validar no hay rojo inventado: dice «sin validar»", () => {
+    expect(selloDeLosDocumentos(undefined)).toEqual({
+      tono: "neutro",
+      texto: "sin validar",
+    });
+    expect(
+      selloDeLosDocumentos({
+        ...veredictoCon([], "sin_validar"),
+        validacion: null,
+      }),
+    ).toEqual({ tono: "neutro", texto: "sin validar" });
+    expect(selloDeLaIntegridad(undefined)).toEqual({
+      tono: "neutro",
+      texto: "sin validar",
+    });
+  });
+
+  it("el OS10 que la IA leyó dentro de un archivo con otro nombre sale listo", () => {
+    // 1532886-7: el archivo se llama «AUTOIZACION RENOVAC. EMPRESA 2024».
+    const v = veredictoCon(
+      [
+        {
+          que: "Autorización OS10 de la empresa de seguridad",
+          estado: "listo",
+          detalle: [],
+          donde: "AUTOIZACION RENOVAC. EMPRESA 2024.pdf",
+          de: "ia",
+        },
+        documento("Formulario N°1 Identificación del oferente", "listo"),
+      ],
+      "listo",
+    );
+    expect(selloDeLosDocumentos(v)).toEqual({
+      tono: "bien",
+      texto: "documentos listos",
+    });
+  });
+
+  it("si cambió algo desde la validación, pide volver a validar", () => {
+    expect(selloDeLosDocumentos(veredictoCon(DOCUMENTOS, "vieja"))).toEqual({
+      tono: "ojo",
+      texto: "vuelve a validar",
+    });
   });
 });
 

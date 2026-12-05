@@ -2,20 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import {
-  getAdjuntos,
   getAnalisis,
   pedirValidacion,
 } from "../../services/oportunidades.service";
-import {
-  getVeredicto,
-  type EstadoDeLaFila,
-  type FilaDelVeredicto,
-  type VeredictoDeLaValidacion,
-} from "../../services/veredicto.service";
+import type { VeredictoDeLaValidacion } from "../../services/veredicto.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
 import { textoDeCosto } from "./oportunidades.utils";
-import { claveDeLaPostulacion } from "./useGeneraciones";
+import FilaDelVeredicto from "./FilaDelVeredicto";
+import { claveDelVeredicto, useVeredicto } from "./useVeredicto";
 
 // «VALIDAR TODO» (doc 17: sprint 3, paso 3; decisiones 79 y 83). La IA lee
 // cada archivo del ZIP y lo revisa contra lo que piden las bases.
@@ -29,18 +24,6 @@ import { claveDeLaPostulacion } from "./useGeneraciones";
 // estados y de nada más. Salieron de aquí la lista de las bases que
 // buscaba por el nombre del archivo, las notas del armado y de la firma, y
 // las reglas que las cruzaban (decisiones 151, 153, 154 y 158).
-
-/** Cada estado, en una palabra y con su color (lo rojo deja fuera). */
-const SELLO: Record<EstadoDeLaFila, { label: string; clases: string }> = {
-  falta: { label: "Falta", clases: "bg-red-50 text-red-700" },
-  vencido: { label: "Vencido", clases: "bg-red-50 text-red-700" },
-  firmar: { label: "Firmar", clases: "bg-red-50 text-red-700" },
-  corregir: { label: "Corregir", clases: "bg-red-50 text-red-700" },
-  sin_leer: { label: "Sin leer", clases: "bg-orange-100 text-orange-800" },
-  revisar: { label: "Revisar", clases: "bg-amber-100 text-amber-800" },
-  listo: { label: "Listo", clases: "bg-green-50 text-green-700" },
-  pendiente: { label: "Pendiente", clases: "bg-gray-100 text-gray-600" },
-};
 
 /** El cartel de arriba, uno por cada estado del veredicto. */
 const CARTEL: Record<
@@ -71,13 +54,6 @@ const CARTEL: Record<
   },
 };
 
-const claveDelVeredicto = (oportunidadId: number) => [
-  "oportunidades",
-  "validacion",
-  oportunidadId,
-  "veredicto",
-];
-
 export default function ValidacionDeDocumentos({
   oportunidadId,
 }: {
@@ -88,21 +64,7 @@ export default function ValidacionDeDocumentos({
     queryKey: ["oportunidades", "analisis", oportunidadId],
     queryFn: () => getAnalisis(oportunidadId),
   });
-  // Lo que cambia en «Mi postulación» (subir, firmar, editar) cambia el
-  // veredicto: entra a la clave para que se vuelva a pedir.
-  const { data: postulacion = [] } = useQuery({
-    queryKey: claveDeLaPostulacion(oportunidadId),
-    queryFn: () => getAdjuntos(oportunidadId, "postulacion"),
-  });
-  const marca = postulacion
-    .map((a) => `${a.id}:${a.origen}:${a.editado_en ?? a.creado_en}`)
-    .join("|");
-  const { data: v, isPending } = useQuery({
-    queryKey: [...claveDelVeredicto(oportunidadId), marca],
-    queryFn: () => getVeredicto(oportunidadId),
-    refetchInterval: (q) =>
-      q.state.data?.cartel === "validando" ? 5000 : false,
-  });
+  const { data: v, isPending } = useVeredicto(oportunidadId);
 
   const pedir = useMutation({
     mutationFn: () => pedirValidacion(oportunidadId),
@@ -176,7 +138,7 @@ export default function ValidacionDeDocumentos({
           {pendientes.length > 0 && (
             <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
               {pendientes.map((f, i) => (
-                <FilaDelPaso3
+                <FilaDelVeredicto
                   key={`${i}-${f.que}-${f.detalle[0] ?? ""}`}
                   fila={f}
                 />
@@ -197,35 +159,5 @@ export default function ValidacionDeDocumentos({
           </p>
         )}
     </div>
-  );
-}
-
-/** Una fila: el sello del estado siempre en el mismo lugar, el requisito
- *  (o el archivo), lo que hay que hacer y dónde lo encontró la IA. */
-function FilaDelPaso3({ fila }: { readonly fila: FilaDelVeredicto }) {
-  const sello = SELLO[fila.estado];
-  const [primero, ...resto] = fila.detalle;
-  const titulo = fila.que || primero || "";
-  const detalle = fila.que ? fila.detalle : resto;
-  const conDonde = Boolean(fila.donde) && fila.de === "ia";
-  return (
-    <li className="flex gap-3 px-3 py-2">
-      <span
-        className={`mt-0.5 h-fit w-20 shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-center text-xs font-semibold ${sello.clases}`}
-      >
-        {sello.label}
-      </span>
-      <div className="min-w-0">
-        <p className="text-sm text-gray-900">{titulo}</p>
-        {(detalle.length > 0 || conDonde) && (
-          <div className="space-y-0.5 text-xs text-gray-500">
-            {detalle.map((d) => (
-              <p key={d}>{d}</p>
-            ))}
-            {conDonde && <p className="text-gray-400">En «{fila.donde}»</p>}
-          </div>
-        )}
-      </div>
-    </li>
   );
 }

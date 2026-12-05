@@ -15,6 +15,16 @@ import AnalisisDeBases from "./AnalisisDeBases";
 // AnalisisYValidacion.test.tsx está al borde de las 800 líneas. Los
 // servicios van de mentira.
 
+// Decisión 159.3: «Bases y criterios» lee el veredicto de «Validar todo».
+vi.mock("../../services/veredicto.service", () => ({
+  getVeredicto: vi.fn().mockResolvedValue({
+    cartel: "sin_validar",
+    filas: [],
+    vigente: false,
+    cambios: [],
+    validacion: null,
+  }),
+}));
 vi.mock("../../services/preguntas.service", () => ({
   getPreguntas: vi.fn().mockResolvedValue([]),
   preguntar: vi.fn(),
