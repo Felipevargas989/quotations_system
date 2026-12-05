@@ -157,7 +157,9 @@ function Flotante({
   return (
     <span
       ref={ref}
-      className={envoltura}
+      // `relative`: el texto para lectores (sr-only) queda dentro y no
+      // alarga la página (medido en el lab: sumaba 288 px de más).
+      className={`relative ${envoltura}`}
       onMouseEnter={abrir}
       onMouseLeave={() => setDonde(null)}
       onFocus={abrir}
