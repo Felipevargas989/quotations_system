@@ -609,10 +609,18 @@ function TablaDeGente({
               y una casilla «Llegó» para marcar con lápiz. En la pantalla
               siguen el tipo, el estado y el pago. */}
           {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
-          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
+          {/* Ancho fijo: el texto de cada tarea mide 150 px en pantalla y
+              en la hoja (ListaDeNotas), y aquí cabe con su «x». */}
+          <th
+            data-hoja-col="tarea"
+            className="font-medium pb-1 pl-3 w-[200px] min-w-[200px]"
+          >
             Tarea AM
           </th>
-          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
+          <th
+            data-hoja-col="tarea"
+            className="font-medium pb-1 pl-3 w-[200px] min-w-[200px]"
+          >
             Tarea PM
           </th>
           <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">
@@ -696,16 +704,15 @@ function TablaDeGente({
                   {vacia ? (
                     "Falta por conseguir"
                   ) : (
-                    <>
-                      <span data-no-imprimir>{a.people?.name ?? "—"}</span>
-                      {/* En la hoja, un nombre y un apellido (29-11-2026). */}
-                      <span data-solo-hoja className="hidden">
-                        {nombreCorto(a.people?.name ?? "—")}
-                      </span>
-                    </>
+                    // Un nombre y un apellido, en la hoja (29-11-2026) y
+                    // también en pantalla (05-12-2026): con las tareas al
+                    // lado, el nombre no se aprieta. El completo, al pasar.
+                    <span title={a.people?.name ?? undefined}>
+                      {nombreCorto(a.people?.name ?? "—")}
+                    </span>
                   )}
                 </td>
-                <td className="py-1 text-right tabular-nums text-gray-600">
+                <td className="py-1 text-right tabular-nums text-gray-600 whitespace-nowrap">
                   {a.starts_at && a.ends_at
                     ? `${a.starts_at.slice(0, 5)}–${a.ends_at.slice(0, 5)}`
                     : "—"}

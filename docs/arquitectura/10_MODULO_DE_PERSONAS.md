@@ -1851,30 +1851,41 @@ Tres pedidos de Felipe del 05-12-2026.
      dos turnos el mismo día tiene una sola Tarea AM y una sola Tarea PM, y
      lo que se escribe en una fila aparece en la otra. La silla vacía no
      lleva tareas.
-   - **«Tareas generales del día»**: un recuadro bajo el «Total del día»,
-     uno por empresa y día.
-   - **Cada tarea es una línea con su punto** (Felipe, 05-12-2026: *«si yo
-     aprieto Enter, me debería agregar un punto o algo y agrandar la
-     fila… si en el resto es 11, acá sea 9… dejamos cada línea de esa
-     cantidad de caracteres»*). Tarea AM, Tarea PM y las generales son
-     listas «•»: Enter abre otra línea con su punto (no guarda); borrar al
-     lado del punto junta la línea con la de arriba, y si está vacía la
-     quita. **Letra 9** (12 px = 9 pt, en pantalla y en papel); el resto de
-     la tabla sigue igual. **Tope por línea: 22 caracteres** en las
-     casillas AM y PM, el mismo en pantalla y en la hoja. Lo fija el papel
-     (medido el 05-12 con la hoja A4 en Chrome): sin anchos fijos la tabla
-     apretaba las tareas a ~3 cm y cada línea bajaba a dos renglones; ahora
-     la hoja tiene anchos fijos (`data-tabla-gente`, `data-hoja-col`) y
-     cada columna de tarea mide 48 mm, donde caben 22 letras hasta en
-     MAYÚSCULAS (≈7,1 px por letra). En la pantalla la columna tiene 213 px
-     y sobra. Si un nombre es largo, en la hoja baja de renglón; el horario
-     nunca. **90** en las generales, que van a todo el ancho. En una línea llena no se escribe más: se sigue con
-     Enter. Lo pegado que se pasa se parte solo en líneas, por palabras.
-     Nada se corta con «…». En la base se guarda el texto sin los puntos,
-     una tarea por línea (`ListaDeTareas.tsx`, `tareasEnLineas.ts`).
-   - **La fila crece con sus líneas:** la casilla no tiene barra propia;
-     crece la fila entera de la persona con su casilla más larga, y todas
-     las celdas van alineadas arriba para leerla en orden.
+   - **«Notas del día»** (antes «Tareas generales del día»): un recuadro
+     bajo el «Total del día», uno por empresa y día.
+   - **La pieza de notas de la ficha de cocina** (Felipe, 05-12-2026:
+     *«esas notas, así mismo, notas del día, el mismo cuadro, el mismo
+     agregar»*). La lista de «Notas del evento» de la ficha de cocina salió
+     a un componente común, `components/ListaDeNotas.tsx`, y se usa en los
+     cuatro lugares: Notas del evento y las notas de cada día en la ficha
+     (sin cambiar cómo se ven), y en el Plan del día las **Notas del día**
+     y las **Tareas AM y PM**. Cada nota o tarea es una línea con su
+     cuadradito ámbar ■ y su «x» para borrarla; la casilla agrega con Enter
+     (o «+ Agregar») y **guarda al tiro**. Una nota no se edita: se borra y
+     se escribe de nuevo, como en la ficha. Las Notas del día son la pieza
+     tal cual (casilla gris arriba con «+ Agregar», la lista ámbar debajo,
+     ejemplo «revisar baños a las 15:00, llega proveedor de hielo…»).
+   - **Las Tareas AM y PM**, la misma pieza en tamaño de celda: letra de
+     **12 px** (la de los títulos de columna; la tabla sigue en 14 px), el
+     cuadradito y la «x» por tarea, y la casilla debajo. **El texto de cada
+     tarea tiene ancho fijo, 150 px, igual en pantalla y en la hoja**
+     (`ANCHO_TAREA`): parte sus líneas en el mismo lugar en los dos. En la
+     hoja A4 cada columna de tarea mide 48 mm y ahí cabe con su cuadradito;
+     en pantalla la columna mide 200 px, con la «x».
+   - **Tope por tarea: 2 líneas y 48 caracteres** (regla de Felipe: máximo
+     2 líneas por tarea). Medido el 05-12-2026 en Chrome con letra de 12 px
+     a 150 px: caben **25 letras por línea** en texto normal y **49 en dos
+     líneas** cortando por palabras; de ahí el tope de 48
+     (`TOPE_TAREA`). En MAYÚSCULAS caben menos (22 por línea, 38 en dos):
+     ahí la casilla corta antes, al llegar a la tercera línea (mide el
+     texto con la misma letra y el mismo ancho). Al llegar al tope la
+     casilla no deja escribir más: se sigue con Enter en una tarea nueva.
+     Las notas del día, a todo el ancho, hasta 200 letras cada una.
+   - **El nombre y el horario no se aprietan:** en pantalla el nombre va
+     corto (un nombre y un apellido, el completo al pasar el mouse), como
+     ya iba en la hoja, y el horario no se parte.
+   - **La fila crece con su celda más larga** y todas las celdas van
+     alineadas arriba para leerla en orden.
    - **Al imprimir, los bloques no se parten** (*«que el personal completo
      de un evento quede junto, o el personal completo de planta, o el
      staff… que los bloques se muevan juntos»*): cada evento (su título y
@@ -1886,13 +1897,13 @@ Tres pedidos de Felipe del 05-12-2026.
      filas nunca se parten. Probado con PDF de Chrome: un día con 9
      garzones manda el staff y las generales enteros a la página 2; uno
      con 20 parte el evento y repite los títulos.
-   - **Se guarda al salir de la casilla** (Escape deshace), sin botón. La casilla tiene ancho fijo y al guardar solo se pone verde
-     el borde un momento (roja si falló, con el aviso): nada salta de
-     lugar. Vaciar las dos tareas de una persona, o el recuadro, borra su
-     fila.
-   - **En la hoja impresa sale lo escrito**; lo vacío sale en blanco, con su
-     raya, para escribir a mano como antes, y el recuadro de generales sale
-     como un cuadro en blanco.
+   - **Se guarda al agregar o borrar**, de a uno por persona (en fila):
+     dos cambios seguidos parten siempre del último. Borrar la última tarea
+     de una persona, o la última nota del día, borra su fila.
+   - **En la hoja impresa sale lo escrito**, en lista con su cuadradito y
+     sin «x» ni casillas; lo vacío sale en blanco, con su raya, para
+     escribir a mano como antes, y sin notas del día sale un cuadro en
+     blanco.
    - **Quién las edita:** quien tiene el permiso de **Personal** (doc 22),
      que es donde vive Planificación; no hay un interruptor aparte para
      Planificación. Sin ese permiso se ven escritas, sin casillas. El motor
@@ -1910,8 +1921,8 @@ Tres pedidos de Felipe del 05-12-2026.
      `PUT /people/plan-del-dia/:fecha/tareas/:personId` (las dos tareas
      juntas) y `PUT /people/plan-del-dia/:fecha/generales`
      (`TareasDelDiaService`). Pantalla: `TareasDelPlan.tsx`
-     (`CeldasDeTareas`, `TareasGeneralesDelDia`) dentro de `ResumenDelDia`.
-     Largo máximo: 500 letras por tarea, 4.000 el recuadro.
+     (`CeldasDeTareas`, `TareasGeneralesDelDia`, con `components/ListaDeNotas`) dentro de `ResumenDelDia`.
+     Largo máximo en el motor: 500 letras por tarea, 4.000 el recuadro (la pantalla corta antes: 48 por tarea, 200 por nota).
 
 3. **En los eventos no se evalúa a la planta** (*«ahora en los eventos no
    es necesario evaluar al personal de planta»*). Al cerrar la ficha de un
@@ -1933,7 +1944,8 @@ Tres pedidos de Felipe del 05-12-2026.
    persona (pestaña Evaluaciones) se puede seguir evaluando a cualquiera.
 
 Pruebas: `tareas-del-dia.spec.ts` (motor), `TareasDelPlan.test.tsx`
-(Enter, el tope, borrar una línea, lo pegado, la hoja con sus puntos),
+(Enter agrega y guarda, la «x», el tope de 48, en fila, sin permiso, Notas
+del día, la hoja con su cuadradito y el ancho fijo de 150 px),
 `tareasEnLineas.test.ts`, `imprimirHoja.test.ts` (los bloques enteros) y
 `aEvaluar.test.ts` (planta, `solo_propina`, otro evento) (pantalla).
 
