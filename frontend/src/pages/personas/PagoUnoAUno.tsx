@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
@@ -168,8 +168,15 @@ export default function PagoUnoAUno({
     onError: (e: unknown) => toast.error(humanizeApiError(e)),
   });
 
-  // Nada por seleccionar ni por aprobar: no queda nada que hacer acá.
-  if (!p && seleccionadas.length === 0) return null;
+  // Nada por seleccionar ni por aprobar: no queda nada que hacer acá, y
+  // el modal se CIERRA de verdad. Antes solo se escondía y la nómina lo
+  // seguía teniendo abierto: al «Desmarcar» a alguien después de aprobar,
+  // volvía a aparecer solo (probado en el lab el 05-12-2026).
+  const nadaQueHacer = !p && seleccionadas.length === 0;
+  useEffect(() => {
+    if (nadaQueHacer) onCerrar();
+  }, [nadaQueHacer, onCerrar]);
+  if (nadaQueHacer) return null;
   const persona = p?.persona ?? null;
 
   // La pieza de la casa (18-08): alto FIJO y flechas (08-09) — el nombre
