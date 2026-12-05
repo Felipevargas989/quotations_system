@@ -1971,7 +1971,7 @@ Notas del día con su «x» y «+ Agregar», la hoja),
 `tareasEnLineas.test.ts`, `imprimirHoja.test.ts` (los bloques enteros) y
 `aEvaluar.test.ts` (planta, `solo_propina`, otro evento) (pantalla).
 
-## 22. EL PAGO SIGUE AL BANCO (05-12-2026, en el laboratorio; migración 233)
+## 22. EL PAGO SIGUE AL BANCO (05-12-2026; EN PRODUCCIÓN desde el 05-12-2026, PR #479; migración 233)
 
 **Lo que pasó.** El 05-12-2026, pagando la Nómina 05-12-2026 (payroll 17),
 Santander Office Banking se cayó a mitad de camino: **7 personas quedaron
@@ -2083,7 +2083,9 @@ Pantalla: `PagoUnoAUno.tsx` (`PagoUnoAUno`, `BotonesDelBanco`,
 `AccionDelPago`). `ConfirmInline` ganó el tono `"exito"`, en verde.
 
 **Producción.** La 233 se corre **antes** de subir el motor: sin la
-columna, el motor nuevo falla al leer los pagos.
+columna, el motor nuevo falla al leer los pagos. **En producción desde
+el 05-12-2026** (PR #479; la 233 en las dos bases, en Cotizador-dev
+antes de fusionar).
 
 Pruebas: `seleccion-del-banco.spec.ts` (motor). Cubre los tres estados; a
 quién toca cada botón; `cambiosDelPago`; que seleccionar no paga y la
