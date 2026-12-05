@@ -1,116 +1,80 @@
-import {
-  esOpcional,
-  type EstadoDelDocumento,
-  type FilaDelChecklist,
-  resumenDelChecklist,
-} from "./checklistDeDocumentos";
+import type { DocumentoPedido } from "../../services/exigencias.service";
+import type { VeredictoDeLaValidacion } from "../../services/veredicto.service";
+import { esOpcional } from "./checklistDeDocumentos";
+import FilaDelVeredicto from "./FilaDelVeredicto";
 import TituloDeBloque from "./TituloDeBloque";
+import { conteoDelVeredicto, hayVeredicto } from "./relacionDeLasBases";
 
-// LOS DOCUMENTOS A PRESENTAR (19-10). Felipe: "un checklist documental para
-// saber si tengo toda la documentación... un cruce de documentación que ya
-// tengo en el sistema y documentación que debo conseguir". Solo documentos;
-// lo que hay que cumplir u ofrecer va en las exigencias. UNA SOLA LISTA, la
-// de postular (Felipe, 19-10: "así dejamos una sola lista para efectos de
-// la postulación, que es nuestro foco ahora"): lo que piden al adjudicar o
-// para el pago (el DICOM, el F30) va al final como opcional, y la factura
-// del pago no va (`checklistDeDocumentos`).
+// LO QUE TIENES QUE PRESENTAR (bloque 4 de «Bases y criterios», decisión 80).
+// Felipe, 19-10: "un checklist documental para saber si tengo toda la
+// documentación".
 //
-// Desde la decisión 80 (26-10) es el bloque 4 de «Bases y criterios», «Lo
-// que tienes que presentar», agrupado por parte del portal. Los formularios
-// están aquí con su estado: la lista aparte de «Formularios para llenar»
-// se quitó porque los repetía. El cruce lo hace `useChecklistDeDocumentos`,
-// que también usan «Cómo te evalúan» y «Lo que te deja fuera».
+// Desde la decisión 159.3 (05-12) este bloque NO calcula si un documento
+// está: muestra el veredicto de «Validar todo», las mismas filas con los
+// mismos sellos. Antes cruzaba lo que piden las bases con los archivos POR
+// SU NOMBRE y podía decir «Falta» del OS10 que «Validar todo» ya había
+// leído y dado por bueno. Sin validación todavía, muestra lo que piden las
+// bases sin estado y dice que falta validar: nunca un rojo inventado.
 
-const ESTADOS: Record<EstadoDelDocumento, { texto: string; clases: string }> = {
-  firmado: { texto: "Firmado", clases: "bg-green-100 text-green-800" },
-  en_tu_carpeta: {
-    texto: "En tu carpeta",
-    clases: "bg-green-100 text-green-800",
-  },
-  en_tu_postulacion: {
-    texto: "En tu postulación",
-    clases: "bg-green-100 text-green-800",
-  },
-  hecho: { texto: "Falta firmar", clases: "bg-amber-100 text-amber-800" },
-  lo_arma_la_ia: {
-    texto: "Lo arma la IA",
-    clases: "bg-blue-100 text-blue-800",
-  },
-  vencido: { texto: "Vencido", clases: "bg-red-100 text-red-800" },
-  falta: { texto: "Falta", clases: "bg-red-100 text-red-800" },
-  no_aplica: { texto: "No aplica", clases: "bg-gray-100 text-gray-500" },
-  // Decisión 119, parte 3b: se hace en Mercado Público al ofertar.
-  portal: { texto: "Portal", clases: "bg-slate-100 text-slate-700" },
-};
-
-/** Lo que se pide al adjudicar o para el pago no hace falta para postular:
- *  no va en rojo. */
-const OPCIONAL = { texto: "Opcional", clases: "bg-gray-100 text-gray-600" };
-
-const CUANDO_LO_PIDEN: Record<FilaDelChecklist["cuando"], string | null> = {
+const CUANDO_LO_PIDEN: Record<DocumentoPedido["cuando"], string | null> = {
   con_la_oferta: null,
   al_adjudicar: "lo piden al adjudicar",
   al_pagar: "lo piden para el pago",
 };
 
 /** En el orden del portal de Mercado Público. */
-const PARTES: ReadonlyArray<[FilaDelChecklist["parte"], string]> = [
+const PARTES: ReadonlyArray<[DocumentoPedido["parte"], string]> = [
   ["administrativa", "Administrativa"],
   ["tecnica", "Técnica"],
   ["economica", "Económica"],
   ["otra", "Otra"],
 ];
 
-function Fila({ f }: { readonly f: FilaDelChecklist }) {
-  const opcional = esOpcional(f);
-  const estado =
-    f.estado === "falta" && opcional ? OPCIONAL : ESTADOS[f.estado];
+/** Un documento que piden las bases, sin estado (todavía no se valida). */
+function LoQuePiden({ p }: { readonly p: DocumentoPedido }) {
+  const opcional = esOpcional(p);
   const detalle = [
-    opcional ? `opcional: ${CUANDO_LO_PIDEN[f.cuando]}` : null,
-    f.condicion || null,
+    opcional ? `opcional: ${CUANDO_LO_PIDEN[p.cuando]}` : null,
+    p.condicion || null,
   ].filter(Boolean);
   return (
-    <li className="px-3 py-2 flex flex-wrap items-start gap-3">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-sm text-gray-800">
-          {f.nombre}
-          {f.pagina > 0 && (
-            <span className="text-xs text-gray-400"> (pág. {f.pagina})</span>
+    <li className="px-3 py-2 space-y-0.5">
+      <p className="text-sm text-gray-800">
+        {p.nombre}
+        {p.pagina > 0 && (
+          <span className="text-xs text-gray-400"> (pág. {p.pagina})</span>
+        )}
+      </p>
+      {(detalle.length > 0 || (p.obligatorio && !opcional)) && (
+        <p className="text-xs text-gray-500">
+          {detalle.join(" · ")}
+          {p.obligatorio && !opcional && (
+            <span className="text-red-700">
+              {detalle.length > 0 ? " · " : ""}si falta, quedas fuera
+            </span>
           )}
         </p>
-        {(detalle.length > 0 || (f.obligatorio && !opcional)) && (
-          <p className="text-xs text-gray-500">
-            {detalle.join(" · ")}
-            {f.obligatorio && !opcional && (
-              <span className="text-red-700">
-                {detalle.length > 0 ? " · " : ""}si falta, quedas fuera
-              </span>
-            )}
-          </p>
-        )}
-        {f.detalle && (
-          <p className="text-xs text-gray-400 break-all">{f.detalle}</p>
-        )}
-      </div>
-      <span
-        className={`shrink-0 px-2 py-0.5 text-xs font-semibold rounded ${estado.clases}`}
-      >
-        {estado.texto}
-      </span>
+      )}
     </li>
   );
 }
 
 export default function DocumentosAPresentar({
-  filas,
+  pedidos,
+  veredicto,
   sinChecklist,
 }: {
-  readonly filas: FilaDelChecklist[];
-  /** El análisis es de antes del checklist (19-10): falta la vigencia. */
+  /** Lo que piden las bases (`documentosQuePiden`). */
+  readonly pedidos: DocumentoPedido[];
+  /** El veredicto de «Validar todo»; undefined mientras carga. */
+  readonly veredicto: VeredictoDeLaValidacion | undefined;
+  /** El análisis es de antes del checklist (19-10). */
   readonly sinChecklist: boolean;
 }) {
-  if (filas.length === 0) return null;
-  const { listos, faltan, total } = resumenDelChecklist(filas);
+  const validando = veredicto?.cartel === "validando";
+  const validada = hayVeredicto(veredicto);
+  if (!validada && pedidos.length === 0) return null;
+  const conteo = validada ? conteoDelVeredicto(veredicto.filas) : null;
 
   return (
     <section className="bg-white rounded-lg shadow p-5 space-y-3">
@@ -120,41 +84,68 @@ export default function DocumentosAPresentar({
             Lo que tienes que presentar
           </TituloDeBloque>
         </h2>
-        <p className="text-xs text-gray-500">
-          Para postular: {listos} de {total} listos
-          {faltan > 0 && (
-            <span className="font-semibold text-red-700">
-              {" "}
-              · {faltan} {faltan === 1 ? "falta" : "faltan"}
-            </span>
-          )}
-        </p>
+        {conteo && (
+          <p className="text-xs text-gray-500">
+            Según «Validar todo»: {conteo.listos} de {conteo.total} listos
+            {conteo.rojos > 0 && (
+              <span className="font-semibold text-red-700">
+                {" "}
+                · {conteo.rojos}{" "}
+                {conteo.rojos === 1 ? "pendiente" : "pendientes"}
+              </span>
+            )}
+          </p>
+        )}
       </div>
-      {sinChecklist && (
-        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
-          Vuelve a analizar las bases para el checklist completo: incluye la
-          vigencia de cada documento.
-        </p>
-      )}
 
-      {PARTES.map(([parte, nombre]) => {
-        const suyas = filas.filter((f) => f.parte === parte);
-        if (suyas.length === 0) return null;
-        return (
-          <div key={parte} className="space-y-1">
-            <h3 className="text-xs font-semibold text-gray-600">{nombre}</h3>
-            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
-              {suyas.map((f, i) => (
-                <Fila key={`${f.nombre}-${i}`} f={f} />
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-      <p className="text-xs text-gray-400">
-        Cruzado con tu carpeta de «Mi empresa» (con su vencimiento contra el
-        cierre) y con «Mi postulación».
-      </p>
+      {validada ? (
+        <>
+          {veredicto.cartel === "vieja" && (
+            <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded px-2 py-1.5">
+              Cambió algo desde la última validación: vuelve a usar «Validar
+              todo» en «Mi postulación».
+            </p>
+          )}
+          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+            {veredicto.filas.map((f, i) => (
+              <FilaDelVeredicto
+                key={`${i}-${f.que}-${f.detalle[0] ?? ""}`}
+                fila={f}
+              />
+            ))}
+          </ul>
+          <p className="text-xs text-gray-400">
+            Es lo mismo que dice «Validar todo»: la IA leyó cada archivo del ZIP
+            contra estas bases.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+            {validando
+              ? "Validando… cuando termine, aquí sale qué está y qué falta."
+              : "Todavía no se valida: usa «Validar todo» en «Mi postulación» para saber qué está y qué falta."}
+            {sinChecklist &&
+              " Vuelve a analizar las bases para la lista completa de lo que piden."}
+          </p>
+          {PARTES.map(([parte, nombre]) => {
+            const suyas = pedidos.filter((p) => p.parte === parte);
+            if (suyas.length === 0) return null;
+            return (
+              <div key={parte} className="space-y-1">
+                <h3 className="text-xs font-semibold text-gray-600">
+                  {nombre}
+                </h3>
+                <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
+                  {suyas.map((p, i) => (
+                    <LoQuePiden key={`${p.nombre}-${i}`} p={p} />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </>
+      )}
     </section>
   );
 }

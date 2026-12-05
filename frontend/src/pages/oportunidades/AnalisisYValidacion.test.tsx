@@ -15,6 +15,12 @@ import * as exigenciasServicio from "../../services/exigencias.service";
 import * as experienciaServicio from "../../services/experiencia.service";
 import * as postulacionServicio from "../../services/postulacion.service";
 import * as servicio from "../../services/oportunidades.service";
+import * as veredictoServicio from "../../services/veredicto.service";
+import {
+  DOCUMENTOS_QUE_PIDEN,
+  SIN_VALIDAR,
+  validadaCon,
+} from "./veredictoDePrueba";
 import AnalisisDeBases from "./AnalisisDeBases";
 
 // LO QUE PIDEN LAS BASES Y VALIDAR DOCUMENTOS (doc 17, sprint 3, pasos 1 y
@@ -109,6 +115,16 @@ const VALIDACION = {
   },
 };
 
+// Decisión 159.3: «Bases y criterios» lee el veredicto de «Validar todo».
+vi.mock("../../services/veredicto.service", () => ({
+  getVeredicto: vi.fn().mockResolvedValue({
+    cartel: "sin_validar",
+    filas: [],
+    vigente: false,
+    cambios: [],
+    validacion: null,
+  }),
+}));
 vi.mock("../../services/preguntas.service", () => ({
   getPreguntas: vi.fn().mockResolvedValue([]),
   preguntar: vi.fn(),
@@ -140,6 +156,7 @@ const s = vi.mocked(servicio);
 const ex = vi.mocked(exigenciasServicio);
 const po = vi.mocked(postulacionServicio);
 const xp = vi.mocked(experienciaServicio);
+const ve = vi.mocked(veredictoServicio);
 
 /** La carpeta de «Mi empresa»: la patente vigente y el inicio de
  *  actividades vencido antes del cierre. */
@@ -175,6 +192,7 @@ const FICHA = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  ve.getVeredicto.mockResolvedValue(SIN_VALIDAR);
 });
 
 const pintar = (
@@ -213,8 +231,9 @@ describe("Lo que piden las bases", () => {
     pintar(<AnalisisDeBases oportunidadId={40} ficha={FICHA} />);
     const titulo = await screen.findByText("Cómo te evalúan");
     const bloque = titulo.closest("section") as HTMLElement;
-    // Con cómo vas (decisión 80): el programa de integridad está en tu
-    // postulación; el precio y la experiencia, sin armar, no dicen nada.
+    // Con cómo vas (decisión 80): sin «Validar todo» la integridad no
+    // inventa nada (decisión 159.3); el precio y la experiencia, sin armar,
+    // no dicen nada.
     await waitFor(() =>
       expect(
         within(bloque)
@@ -223,7 +242,7 @@ describe("Lo que piden las bases", () => {
       ).toEqual([
         "Oferta económica45%",
         "Experiencia20%",
-        "Integridad5%lo tienes",
+        "Integridad5%sin validar",
       ]),
     );
     expect(screen.queryByText("precio")).toBeNull();
@@ -273,11 +292,17 @@ describe("Lo que piden las bases", () => {
   });
 
   it("arriba lo que te deja fuera, con su estado; las demás condiciones, plegadas", async () => {
+    ve.getVeredicto.mockResolvedValue(
+      validadaCon([
+        ["Boleta de garantía", "falta"],
+        ["Programa de integridad", "listo"],
+      ]),
+    );
     pintar(<AnalisisDeBases oportunidadId={40} ficha={FICHA} />);
     const boleta = (
       await screen.findByText("Sin la boleta de garantía quedas fuera de bases")
     ).closest("li") as HTMLElement;
-    // La boleta está en «Lo que tienes que presentar» y falta.
+    // «Validar todo» dice que la boleta falta.
     expect(await within(boleta).findByText("falta")).toBeInTheDocument();
     expect(screen.queryByText("Multa de 1% por día de atraso")).toBeNull();
     fireEvent.click(screen.getByText(/Otras condiciones \(1\)/));
@@ -286,90 +311,32 @@ describe("Lo que piden las bases", () => {
     ).toBeInTheDocument();
   });
 
-  it("documentos a presentar: cada uno cruzado con tu carpeta y tu postulación", async () => {
-    pintar(<AnalisisDeBases oportunidadId={40} ficha={FICHA} />, {
-      ...ANALISIS,
-      resultado: {
-        ...RESULTADO,
-        documentos: [
-          {
-            nombre: "Formulario Anexo N°1 Identificación",
-            parte: "administrativa",
-            cuando: "con_la_oferta",
-            obligatorio: true,
-            condicion: "",
-            carpeta: "formulario",
-            pagina: 16,
-          },
-          {
-            nombre: "Patente municipal",
-            parte: "administrativa",
-            cuando: "con_la_oferta",
-            obligatorio: true,
-            condicion: "",
-            carpeta: "patente",
-            pagina: 9,
-          },
-          {
-            nombre: "Inicio de actividades",
-            parte: "administrativa",
-            cuando: "con_la_oferta",
-            obligatorio: true,
-            condicion: "",
-            carpeta: "inicio_actividades",
-            pagina: 9,
-          },
-          {
-            nombre: "Programa de integridad",
-            parte: "administrativa",
-            cuando: "con_la_oferta",
-            obligatorio: false,
-            condicion: "",
-            carpeta: "programa_integridad",
-            pagina: 11,
-          },
-          {
-            nombre: "Certificado DICOM",
-            parte: "administrativa",
-            cuando: "al_adjudicar",
-            obligatorio: true,
-            condicion: "emitido hace menos de 15 días",
-            carpeta: "otro",
-            pagina: 20,
-          },
-        ],
-      },
-    });
-    // Espera la carpeta y la postulación, que se piden aparte.
+  const CON_CHECKLIST = {
+    ...ANALISIS,
+    resultado: {
+      ...RESULTADO,
+      documentos: DOCUMENTOS_QUE_PIDEN,
+    },
+  };
+
+  it("sin validar: lo que piden las bases, sin estado, y el aviso de usar «Validar todo» (decisión 159.3)", async () => {
+    pintar(<AnalisisDeBases oportunidadId={40} ficha={FICHA} />, CON_CHECKLIST);
     expect(
-      await screen.findByText("Para postular: 3 de 4 listos"),
+      await screen.findByText(/Todavía no se valida: usa «Validar todo»/),
     ).toBeInTheDocument();
-    const anexo = screen
-      .getByText("Formulario Anexo N°1 Identificación")
-      .closest("li") as HTMLElement;
-    expect(within(anexo).getByText("Firmado")).toBeInTheDocument();
     const patente = screen
       .getByText("Patente municipal")
       .closest("li") as HTMLElement;
-    expect(within(patente).getByText("En tu carpeta")).toBeInTheDocument();
-    const inicio = screen
-      .getByText("Inicio de actividades")
-      .closest("li") as HTMLElement;
-    expect(within(inicio).getByText("Vencido")).toBeInTheDocument();
-    const programa = screen
-      .getByText("Programa de integridad")
-      .closest("li") as HTMLElement;
-    expect(within(programa).getByText("En tu postulación")).toBeInTheDocument();
+    // Nada de «Falta» ni «En tu carpeta» inventados por el nombre.
+    expect(within(patente).queryByText(/Falta|En tu carpeta/)).toBeNull();
     // Una sola lista, la de postular (19-10): el DICOM se pide al adjudicar,
-    // va al final como opcional, con su vigencia, y no en rojo.
+    // va al final como opcional, con su vigencia.
     const dicom = screen
       .getByText("Certificado DICOM")
       .closest("li") as HTMLElement;
-    expect(within(dicom).getByText("Opcional")).toBeInTheDocument();
     expect(
       within(dicom).getByText(/opcional: lo piden al adjudicar/),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Al adjudicar o firmar el contrato")).toBeNull();
     expect(
       screen.getByText(/emitido hace menos de 15 días/),
     ).toBeInTheDocument();
@@ -377,18 +344,39 @@ describe("Lo que piden las bases", () => {
     expect(screen.getByText(/costó US\$0,50/)).toBeInTheDocument();
   });
 
+  it("validada: las mismas filas de «Validar todo», con el OS10 que se llama de otra forma en verde (decisión 159.3)", async () => {
+    ve.getVeredicto.mockResolvedValue(
+      validadaCon([
+        ["Formulario Anexo N°1 Identificación", "firmar"],
+        ["Patente municipal", "listo", "Patente 2026.pdf"],
+        ["Autorización OS10", "listo", "AUTOIZACION RENOVAC. EMPRESA 2024.pdf"],
+      ]),
+    );
+    pintar(<AnalisisDeBases oportunidadId={40} ficha={FICHA} />, CON_CHECKLIST);
+    expect(
+      await screen.findByText(/Según «Validar todo»: 2 de 3 listos/),
+    ).toBeInTheDocument();
+    const os10 = screen
+      .getByText("Autorización OS10")
+      .closest("li") as HTMLElement;
+    expect(within(os10).getByText("Listo")).toBeInTheDocument();
+    expect(
+      within(os10).getByText("En «AUTOIZACION RENOVAC. EMPRESA 2024.pdf»"),
+    ).toBeInTheDocument();
+    const anexo = screen
+      .getByText("Formulario Anexo N°1 Identificación")
+      .closest("li") as HTMLElement;
+    expect(within(anexo).getByText("Firmar")).toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no se valida/)).toBeNull();
+  });
+
   it("un análisis sin checklist arma el de los documentos que nombra y pide volver a analizar", async () => {
     pintar(<AnalisisDeBases oportunidadId={40} ficha={FICHA} />);
-    expect(await screen.findByText("En tu postulación")).toBeInTheDocument();
-    expect(screen.getByText(/Vuelve a analizar las bases/)).toBeInTheDocument();
-    const boleta = screen
-      .getByText("Boleta de garantía")
-      .closest("li") as HTMLElement;
-    expect(within(boleta).getByText("Falta")).toBeInTheDocument();
-    const programa = screen
-      .getByText("Programa de integridad")
-      .closest("li") as HTMLElement;
-    expect(within(programa).getByText("En tu postulación")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Vuelve a analizar las bases/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Boleta de garantía")).toBeInTheDocument();
+    expect(screen.getByText("Programa de integridad")).toBeInTheDocument();
   });
 
   it("«Pregúntale a la IA» es el bloque 5, abierto, con el cuadro para preguntar (decisión 80)", async () => {

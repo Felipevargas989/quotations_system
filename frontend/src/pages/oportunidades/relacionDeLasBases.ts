@@ -4,11 +4,11 @@ import type {
   FilaDeLaOferta,
 } from "../../services/postulacion.service";
 import { normalizeText } from "../../utils/searchMatch";
-import {
-  esOpcional,
-  type FilaDelChecklist,
-  resumenDelChecklist,
-} from "./checklistDeDocumentos";
+import type {
+  EstadoDeLaFila,
+  FilaDelVeredicto,
+  VeredictoDeLaValidacion,
+} from "../../services/veredicto.service";
 import type { Exigencia } from "./exigencias";
 import { numeroDelFormulario } from "./notasDeLaPostulacion";
 
@@ -270,35 +270,71 @@ export function selloDeLaExperiencia(
     : { tono: "ojo", texto: `${contratos} de ${e.pide} para el máximo` };
 }
 
-/** Los documentos para postular: cuántos están listos. */
-export function selloDeLosDocumentos(filas: FilaDelChecklist[]): Sello | null {
-  const { listos, faltan, total } = resumenDelChecklist(filas);
-  if (total === 0) return null;
+// LOS DOCUMENTOS, SEGÚN «VALIDAR TODO» (decisión 159.3, 05-12). Cómo vas
+// en los documentos, en la integridad y en lo que te deja fuera sale de las
+// filas del veredicto del motor (`el-veredicto.ts`), las mismas que pinta
+// «Validar todo». Antes salía de un cruce por el nombre del archivo que
+// podía contradecirlo (el OS10 de Valle del Sol).
+
+/** Lo que deja fuera la oferta (los rojos del motor). */
+const ROJOS: ReadonlySet<EstadoDeLaFila> = new Set([
+  "falta",
+  "vencido",
+  "firmar",
+  "corregir",
+]);
+
+/** ¿Hay una validación terminada que mostrar? */
+export const hayVeredicto = (
+  v: VeredictoDeLaValidacion | null | undefined,
+): v is VeredictoDeLaValidacion =>
+  Boolean(v) &&
+  v?.validacion?.estado === "listo" &&
+  v.cartel !== "validando" &&
+  v.cartel !== "sin_validar";
+
+/** Cuántos requisitos están listos y cuántas filas dejan fuera. */
+export const conteoDelVeredicto = (filas: FilaDelVeredicto[]) => {
+  const requisitos = filas.filter((f) => f.de === "ia" && f.que);
   return {
-    tono: faltan > 0 ? "mal" : listos < total ? "ojo" : "bien",
+    listos: requisitos.filter((f) => f.estado === "listo").length,
+    total: requisitos.length,
+    rojos: filas.filter((f) => ROJOS.has(f.estado)).length,
+  };
+};
+
+const SIN_VALIDAR: Sello = { tono: "neutro", texto: "sin validar" };
+
+/** Los documentos para postular, según «Validar todo». */
+export function selloDeLosDocumentos(
+  v: VeredictoDeLaValidacion | null | undefined,
+): Sello {
+  if (!hayVeredicto(v)) return SIN_VALIDAR;
+  if (v.cartel === "vieja") return { tono: "ojo", texto: "vuelve a validar" };
+  const { listos, total, rojos } = conteoDelVeredicto(v.filas);
+  if (rojos > 0) {
+    return {
+      tono: "mal",
+      texto: rojos === 1 ? "1 pendiente" : `${rojos} pendientes`,
+    };
+  }
+  if (v.cartel === "sin_leer") return { tono: "ojo", texto: "sin leer" };
+  return {
+    tono: "bien",
     texto:
       listos === total ? "documentos listos" : `${listos} de ${total} listos`,
   };
 }
 
-/** El programa de integridad y lo que lo acompaña. */
-export function selloDeLaIntegridad(filas: FilaDelChecklist[]): Sello | null {
-  const suyas = filas.filter(
-    (f) =>
-      !esOpcional(f) &&
-      f.estado !== "no_aplica" &&
-      /integridad|probidad|etica/.test(normalizar(f.nombre)),
-  );
-  if (suyas.length === 0) return null;
-  const faltan = suyas.filter(
-    (f) => f.estado === "falta" || f.estado === "vencido",
-  ).length;
-  if (faltan === 0) return { tono: "bien", texto: "lo tienes" };
-  return {
-    tono: "mal",
-    texto:
-      faltan === suyas.length ? "falta" : `falta ${faltan} de ${suyas.length}`,
-  };
+const ES_DE_INTEGRIDAD = /integridad|probidad|etica/;
+
+/** El programa de integridad y lo que lo acompaña, según «Validar todo». */
+export function selloDeLaIntegridad(
+  v: VeredictoDeLaValidacion | null | undefined,
+): Sello | null {
+  if (!hayVeredicto(v)) return SIN_VALIDAR;
+  const suyas = v.filas.filter((f) => ES_DE_INTEGRIDAD.test(normalizar(f.que)));
+  return suyas.length > 0 ? selloDeLasFilas(suyas) : null;
 }
 
 export interface ComoVas {
@@ -342,53 +378,59 @@ export function numerosDeFormularios(texto: string): number[] {
   return [...numeros];
 }
 
-const TEXTO_DEL_DOCUMENTO: Record<FilaDelChecklist["estado"], string> = {
-  firmado: "firmado",
-  en_tu_carpeta: "en tu carpeta",
-  en_tu_postulacion: "en tu postulación",
-  hecho: "falta firmar",
-  lo_arma_la_ia: "lo arma la IA",
-  vencido: "vencido",
+/** Cada estado del veredicto, en palabras chicas. */
+const TEXTO_DEL_ESTADO: Record<EstadoDeLaFila, string> = {
   falta: "falta",
-  no_aplica: "no aplica",
-  portal: "en el portal",
+  vencido: "vencido",
+  firmar: "falta firmar",
+  corregir: "corregir",
+  sin_leer: "sin leer",
+  revisar: "revisar",
+  listo: "listo",
+  pendiente: "pendiente",
 };
 
 /** «N°3 y N°5», o nada si no son formularios. */
-const cuales = (filas: FilaDelChecklist[]) => {
-  const numeros = filas.map((f) => numeroDelFormulario(f.nombre));
+const cuales = (filas: FilaDelVeredicto[]) => {
+  const numeros = filas.map((f) => numeroDelFormulario(f.que));
   if (numeros.some((n) => n === null)) return "";
   const nombres = numeros.map((n) => `N°${n}`);
   return `${nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ` : ""}${nombres[nombres.length - 1]} `;
 };
 
-/** El estado de unos documentos en un sello: lo peor manda. */
-function selloDeLasFilas(filas: FilaDelChecklist[]): Sello {
-  const con = (...estados: FilaDelChecklist["estado"][]) =>
-    filas.filter((f) => estados.includes(f.estado));
-  const faltan = con("falta", "vencido");
+/** El estado de unas filas del veredicto en un sello: lo peor manda. */
+function selloDeLasFilas(filas: FilaDelVeredicto[]): Sello {
+  const faltan = filas.filter(
+    (f) => f.estado === "falta" || f.estado === "vencido",
+  );
   if (faltan.length > 0) {
     return {
       tono: "mal",
       texto: `${cuales(faltan)}${faltan.every((f) => f.estado === "vencido") ? "vencido" : faltan.length > 1 ? "faltan" : "falta"}`,
     };
   }
-  for (const estado of ["hecho", "lo_arma_la_ia"] as const) {
-    const suyas = con(estado);
+  for (const estado of ["firmar", "corregir"] as const) {
+    const suyas = filas.filter((f) => f.estado === estado);
     if (suyas.length > 0) {
       return {
-        tono: "ojo",
-        texto: `${cuales(suyas)}${TEXTO_DEL_DOCUMENTO[estado]}`,
+        tono: "mal",
+        texto: `${cuales(suyas)}${TEXTO_DEL_ESTADO[estado]}`,
       };
     }
   }
-  if (filas.every((f) => f.estado === "no_aplica")) {
-    return { tono: "neutro", texto: "no aplica" };
+  for (const estado of ["sin_leer", "revisar"] as const) {
+    const suyas = filas.filter((f) => f.estado === estado);
+    if (suyas.length > 0) {
+      return {
+        tono: "ojo",
+        texto: `${cuales(suyas)}${TEXTO_DEL_ESTADO[estado]}`,
+      };
+    }
   }
-  return {
-    tono: "bien",
-    texto: filas.length === 1 ? TEXTO_DEL_DOCUMENTO[filas[0].estado] : "listos",
-  };
+  if (filas.every((f) => f.estado === "pendiente")) {
+    return { tono: "neutro", texto: "pendiente" };
+  }
+  return { tono: "bien", texto: filas.length === 1 ? "listo" : "listos" };
 }
 
 /** El estado de una causa de quedar fuera: los formularios que nombra, el
@@ -397,7 +439,8 @@ function selloDeLasFilas(filas: FilaDelChecklist[]): Sello {
 export function estadoDeLoQueTeDejaFuera(
   texto: string,
   c: {
-    filas: FilaDelChecklist[];
+    /** Las filas de «Validar todo»; vacío si todavía no se valida. */
+    filas: FilaDelVeredicto[];
     precio: Sello | null;
     exigencias: Sello | null;
   },
@@ -405,7 +448,7 @@ export function estadoDeLoQueTeDejaFuera(
   const numeros = numerosDeFormularios(texto);
   if (numeros.length > 0) {
     const suyas = c.filas.filter((f) => {
-      const n = numeroDelFormulario(f.nombre);
+      const n = numeroDelFormulario(f.que);
       return n !== null && numeros.includes(n);
     });
     if (suyas.length > 0) return selloDeLasFilas(suyas);
@@ -430,7 +473,7 @@ export function estadoDeLoQueTeDejaFuera(
   }
   const delTexto = palabras(texto);
   const documento = c.filas.find((f) => {
-    const suyas = palabras(f.nombre);
+    const suyas = palabras(f.que);
     return suyas.size > 0 && parecido(suyas, delTexto) >= 0.75;
   });
   return documento ? selloDeLasFilas([documento]) : null;
