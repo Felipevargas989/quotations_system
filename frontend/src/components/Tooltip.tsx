@@ -69,7 +69,10 @@ export default function Tooltip({
         contenido={contenido}
         titulo={titulo}
         lado={lado}
-        envoltura={envoltura}
+        // En medio de un texto va «inline»: con inline-flex el pedazo
+        // entero saltaba a la línea siguiente (el nombre del evento en la
+        // sábana, 04-12-2026).
+        envoltura={bloque ? envoltura : "inline"}
         globo={globo}
       >
         {children}
