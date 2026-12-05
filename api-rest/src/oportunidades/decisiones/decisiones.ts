@@ -10,7 +10,7 @@
 // `motivo`), elegido en el modal que se abre al descartar.
 
 /** El porqué de un descarte. Desde la decisión 162 (05-12-2026, migración
- *  233), también «no_me_conviene» y «fecha_ocupada». */
+ *  234), también «no_me_conviene» y «fecha_ocupada». */
 export const MOTIVOS_DEL_DESCARTE = [
   'no_es_lo_mio',
   'muy_chica',
