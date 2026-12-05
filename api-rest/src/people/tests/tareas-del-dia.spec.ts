@@ -14,6 +14,7 @@ function armar() {
     people: [
       { id: 7, company_id: 1, name: 'Camila Alvarez' },
       { id: 8, company_id: 1, name: 'Fabiola Aguayo' },
+      { id: 15, company_id: 1, name: 'Soledad Molina' },
       { id: 90, company_id: 2, name: 'De otra empresa' },
     ],
     tareas_de_la_persona: [],
@@ -85,6 +86,21 @@ describe('Tareas del Plan del día', () => {
     await servicio.guardarGenerales(1, DIA, '   ', 'u1');
     expect((await servicio.delDia(1, DIA)).generales).toBeNull();
     expect(tablas.tareas_generales_del_dia).toHaveLength(1);
+  });
+
+  it('dos guardados a la vez de la misma persona no chocan', async () => {
+    const { servicio, tablas } = armar();
+    await Promise.all([
+      servicio.guardarDeLaPersona(1, DIA, 15, { tareas_am: 'A' }, 'u1'),
+      servicio.guardarDeLaPersona(
+        1,
+        DIA,
+        15,
+        { tareas_am: 'A', tareas_pm: 'B' },
+        'u1',
+      ),
+    ]);
+    expect(tablas.tareas_de_la_persona).toHaveLength(1);
   });
 
   it('una persona de otra empresa no existe', async () => {

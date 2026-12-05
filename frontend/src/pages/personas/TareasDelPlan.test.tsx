@@ -84,6 +84,42 @@ describe("Tarea AM y PM por persona", () => {
     );
   });
 
+  it("AM y luego PM de la misma persona se guardan en fila, nunca a la vez", async () => {
+    s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
+    let soltar: () => void = () => {};
+    s.guardarTareasDeLaPersona.mockImplementationOnce(
+      () =>
+        new Promise((ok) => {
+          soltar = () => ok({ person_id: 7, tareas_am: "A", tareas_pm: null });
+        }),
+    );
+    s.guardarTareasDeLaPersona.mockResolvedValue({
+      person_id: 7,
+      tareas_am: "A",
+      tareas_pm: "B",
+    });
+    pintar(true);
+    const [am] = await screen.findAllByLabelText("Tarea AM");
+    const [pm] = screen.getAllByLabelText("Tarea PM");
+    fireEvent.focus(am);
+    fireEvent.change(am, { target: { value: "A" } });
+    fireEvent.blur(am);
+    fireEvent.focus(pm);
+    fireEvent.change(pm, { target: { value: "B" } });
+    fireEvent.blur(pm);
+    await waitFor(() =>
+      expect(s.guardarTareasDeLaPersona).toHaveBeenCalledTimes(1),
+    );
+    soltar();
+    await waitFor(() =>
+      expect(s.guardarTareasDeLaPersona).toHaveBeenCalledTimes(2),
+    );
+    expect(s.guardarTareasDeLaPersona).toHaveBeenLastCalledWith(DIA, 7, {
+      tareas_am: "A",
+      tareas_pm: "B",
+    });
+  });
+
   it("salir sin cambiar nada no llama al motor", async () => {
     s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
     pintar(true);
