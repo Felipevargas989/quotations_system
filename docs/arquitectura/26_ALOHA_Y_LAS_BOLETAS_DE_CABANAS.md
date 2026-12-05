@@ -328,3 +328,40 @@ recomendación"*.
   $900.666. Con la regla nueva quedan 2 con check-in ($118.466:
   VDSQ-000673 y 678) y salen hasta su check-in 5 ($782.200: VDSQ-000674,
   675, 676, 677 y 679, que llegan entre el 07-12 y el 31-12).
+
+## 6. Los pagos de cabañas entran solos a la caja de recepción (Felipe, 05-12-2026)
+
+Felipe, 05-12: *"cuando la gente paga la reserva de las cabañas, se me
+está generando una diferencia de caja porque viene de Aloha"*. El huésped
+paga la cabaña en recepción, el pago se registra en Aloha y la caja de
+Eventia no lo veía: el cierre del 05-12 quedó con +$91.000 en débito y
++$41.000 en crédito (dos cabañas pagadas con tarjeta). Felipe: *"sí,
+prográmalo"*.
+
+| # | Decisión |
+|---|---|
+| C1 | La caja de recepción **suma sola** los pagos de cabañas registrados en Aloha **mientras está abierta**. |
+| C2 | Cuentan solo los de mesón: método `card` (tarjeta) y `cash` (efectivo). `bank_transfer` (la transferencia, la recibe la oficina) y `aloha` (el pago web) no pasan por la caja. |
+| C3 | Cada pago va al turno abierto **al llegar el aviso**. Sin caja abierta, queda guardado sin turno y no cuenta en ninguna. |
+| C4 | Aloha anota «tarjeta» sin decir débito o crédito: las tarjetas llenan **primero el crédito declarado** que Eventia no explica y el resto va a débito. El total siempre calza. |
+| C5 | La boleta de la cabaña (la que sale de una solicitud con `aloha_reserva_id`) **ya no cuenta plata**: su plata va por el pago. Sigue en «Lo vendido» por ítem y en la lista de documentos con la nota «cabaña: la plata va por el pago de Aloha». |
+| C6 | Un aviso `booking.payment_reverted` marca el pago como revertido y deja de contar. |
+
+- **Cómo:** el aviso `booking.payment_registered` trae `data.transaction_id`.
+  El motor ya relee la reserva (`GET /bookings/:id`); busca ese pago en
+  `payments` (o `transactions`) y lo guarda en `pagos_de_aloha`
+  (migración 235): reserva, código, huésped, cabaña, monto, método, medio
+  (efectivo, tarjeta o nulo) y el turno. Un aviso repetido no lo duplica
+  (único por empresa y pago). Código: `aloha/pagos.ts` (puro),
+  `aloha/pagos.repository.ts`, `facturacion/caja/cuadre.ts`
+  (`repartirTarjetas`, `esDeAloha`).
+- **Pantalla:** en el cierre, bajo débito, crédito o efectivo, «incluye
+  cabañas de Aloha»; la sección «Pagos de cabañas (Aloha)» con cada pago
+  (chip del medio, huésped, cabaña, hora y reserva). También cuenta en
+  «Según sistema» de la caja abierta, en el correo del cierre y en la
+  cadena del efectivo.
+- **Sin medir todavía:** la forma exacta de los pagos en la API externa
+  de Aloha (el conector de Aloha los muestra con `id`, `direction`,
+  `amount.amount`, `method`). El lector acepta varias formas; si no
+  encuentra el pago, el motor anota un aviso con los campos que trae la
+  reserva y la caja no lo cuenta. Se confirma con el primer pago real.
