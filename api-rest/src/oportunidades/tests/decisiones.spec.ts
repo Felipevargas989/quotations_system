@@ -51,9 +51,34 @@ describe('El porqué de un descarte (decisión 113)', () => {
     );
     expect(guarda.pasos).toEqual(
       expect.arrayContaining([
-        ['update', { motivo: 'muy_lejos' }],
+        ['update', { motivo: 'muy_lejos', motivo_detalle: null }],
         ['eq', 'id', 41],
         ['eq', 'company_id', 1],
+      ]),
+    );
+  });
+
+  it('la línea escrita va solo con «Otro» (decisión 162)', async () => {
+    const conOtro = armar([{ id: 41 }]);
+    await conOtro.repo.ponerMotivo(
+      1,
+      9,
+      'otro',
+      '  El comprador paga a 90 días ',
+    );
+    expect(conOtro.consultas[1].pasos).toEqual(
+      expect.arrayContaining([
+        [
+          'update',
+          { motivo: 'otro', motivo_detalle: 'El comprador paga a 90 días' },
+        ],
+      ]),
+    );
+    const sinOtro = armar([{ id: 41 }]);
+    await sinOtro.repo.ponerMotivo(1, 9, 'fecha_ocupada', 'se cuela');
+    expect(sinOtro.consultas[1].pasos).toEqual(
+      expect.arrayContaining([
+        ['update', { motivo: 'fecha_ocupada', motivo_detalle: null }],
       ]),
     );
   });

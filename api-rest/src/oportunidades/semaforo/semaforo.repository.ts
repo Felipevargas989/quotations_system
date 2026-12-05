@@ -20,6 +20,7 @@ export type FilaParaLaIA = FilaDeDecision & {
   codigo: string;
   razon: string | null;
   motivo: string | null;
+  motivo_detalle: string | null;
 };
 
 export type Corrida = {
@@ -56,7 +57,7 @@ export class SemaforoRepository {
       const { data, error } = await this.db
         .from(DECISIONES)
         .select(
-          'oportunidad_id, codigo, decision, semaforo, razon, motivo, creado_en',
+          'oportunidad_id, codigo, decision, semaforo, razon, motivo, motivo_detalle, creado_en',
         )
         .eq('company_id', companyId)
         .gte('creado_en', desde)

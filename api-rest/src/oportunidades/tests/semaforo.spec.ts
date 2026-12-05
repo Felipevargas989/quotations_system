@@ -76,6 +76,27 @@ describe('Paso 4: la medición semanal', () => {
       resto.every((s) => s.verdes_tocadas === 0 && s.verdes_descartadas === 0),
     ).toBe(true);
   });
+
+  it('fecha ocupada o no alcanzo: la verde se tocó, pero no cuenta como descartada (decisión 162)', () => {
+    const conPorque = [
+      {
+        ...fila(1, 'descartada', 'verde', '2026-12-01T14:00:00Z'),
+        motivo: 'fecha_ocupada',
+      },
+      {
+        ...fila(2, 'descartada', 'verde', '2026-12-01T15:00:00Z'),
+        motivo: 'no_alcanzo',
+      },
+      {
+        ...fila(3, 'descartada', 'verde', '2026-12-01T16:00:00Z'),
+        motivo: 'no_me_conviene',
+      },
+    ];
+    const [esta] = medirPorSemana(conPorque, hoy, 1);
+    expect(esta.colores.verde.descartadas).toBe(3);
+    expect(esta.verdes_tocadas).toBe(3);
+    expect(esta.verdes_descartadas).toBe(1);
+  });
 });
 
 describe('Paso 3: lo que lee la IA', () => {
@@ -127,6 +148,22 @@ describe('Paso 3: lo que lee la IA', () => {
     expect(pedido).toContain(
       'A-1 | compra ágil | $900.000 | Servicio de Salud, Chillán | «Coffee break en oficinas» | IA: verde — Coffee del rubro | la empresa: estudiada → descartada (no_es_lo_mio)',
     );
+  });
+
+  it('con «Otro», el camino lleva lo que escribió la empresa (decisión 162)', () => {
+    const [caso] = casosDe(
+      [
+        {
+          ...fila(1, 'descartada', 'verde', '2026-12-01T11:00:00Z'),
+          codigo: 'A-1',
+          razon: 'Coffee del rubro',
+          motivo: 'otro',
+          motivo_detalle: 'Paga a 90 días',
+        },
+      ],
+      procesos,
+    );
+    expect(caso.camino).toEqual(['descartada (otro: Paga a 90 días)']);
   });
 
   it('una lección sin casos reales suficientes no va; los códigos inventados se botan', () => {

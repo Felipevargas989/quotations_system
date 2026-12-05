@@ -8,8 +8,7 @@ import type { DatosDeRespaldo } from "./postulacion.service";
 // que el radar trae y la IA lee. Solo administrador, solo empresas con el
 // derecho `oportunidades`.
 
-// La configuración del módulo vive en su propio archivo desde la decisión
-// 111 (29-10); se reexporta para que nada cambie al importarla.
+// La configuración vive aparte desde la decisión 111; se reexporta.
 export * from "./oportunidades-config.service";
 
 export type Semaforo = "verde" | "amarillo" | "rojo";
@@ -226,8 +225,9 @@ export const actualizarOportunidad = async (
     estado?: EstadoOportunidad;
     responsable_id?: string | null;
     notas?: string | null;
-    /** El porqué de un descarte (decisión 113). */
+    /** El porqué de un descarte (113) y la línea de «Otro» (162). */
     motivo?: MotivoDelDescarte;
+    motivo_detalle?: string;
   },
 ) =>
   (await apiRequest(

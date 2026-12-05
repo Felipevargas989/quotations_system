@@ -1,5 +1,6 @@
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import {
+  LARGO_DEL_DETALLE,
   MOTIVOS_DEL_DESCARTE,
   type MotivoDelDescarte,
 } from '../decisiones/decisiones';
@@ -30,4 +31,10 @@ export class ActualizarOportunidadDto {
   @IsOptional()
   @IsIn(MOTIVOS_DEL_DESCARTE)
   motivo?: MotivoDelDescarte;
+
+  /** La línea opcional de «Otro» (decisión 162). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(LARGO_DEL_DETALLE)
+  motivo_detalle?: string;
 }
