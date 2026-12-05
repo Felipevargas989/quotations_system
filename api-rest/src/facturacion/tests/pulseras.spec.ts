@@ -421,6 +421,7 @@ const TURNO: TurnoDeCaja = {
 const armarCaja = (pide: boolean) => {
   const r = {
     turnoAbierto: jest.fn().mockResolvedValue(TURNO),
+    pagosDeAloha: jest.fn().mockResolvedValue([]),
     movimientos: jest.fn().mockResolvedValue([]),
     turnoAnterior: jest.fn().mockResolvedValue(null),
     cerrar: jest

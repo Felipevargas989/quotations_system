@@ -50,6 +50,20 @@ export interface CorreccionDeCaja {
   created_at: string;
 }
 
+/** Doc 26 §6: un pago de cabaña registrado en Aloha con la caja abierta
+ *  (migración 235). */
+export interface PagoDeAlohaDelTurno {
+  id: number;
+  turno_de_caja_id: number;
+  codigo: string | null;
+  huesped: string | null;
+  cabana: string | null;
+  monto: number;
+  metodo: string;
+  medio: 'efectivo' | 'tarjeta';
+  registrado_en: string;
+}
+
 /** Un documento del período, para «Lo vendido» (sprint 3). */
 export interface DocumentoVendido {
   id: number;
@@ -263,7 +277,7 @@ export class CajaRepository {
     const { data, error } = await this.db
       .from('documentos_tributarios')
       .select(
-        'id, tipo, folio, estado, total, medio_de_pago, emitido_en, detalle, turno_de_caja_id',
+        'id, tipo, folio, estado, total, medio_de_pago, emitido_en, detalle, turno_de_caja_id, aloha_reserva_id',
       )
       .eq('company_id', companyId)
       .in('turno_de_caja_id', turnoIds)
@@ -272,6 +286,30 @@ export class CajaRepository {
     return (
       (data ?? []) as (DocumentoDelTurno & { turno_de_caja_id: number })[]
     ).map((d) => ({ ...d, total: Number(d.total), detalle: d.detalle ?? [] }));
+  }
+
+  /** Doc 26 §6: los pagos de cabañas de Aloha de esos turnos que cuentan
+   *  en la caja (efectivo o tarjeta, sin los revertidos). */
+  async pagosDeAloha(
+    companyId: number,
+    turnoIds: number[],
+  ): Promise<PagoDeAlohaDelTurno[]> {
+    if (!turnoIds.length) return [];
+    const { data, error } = await this.db
+      .from('pagos_de_aloha')
+      .select(
+        'id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en',
+      )
+      .eq('company_id', companyId)
+      .in('turno_de_caja_id', turnoIds)
+      .not('medio', 'is', null)
+      .is('revertido_en', null)
+      .order('registrado_en', { ascending: true });
+    if (error) throw error;
+    return ((data ?? []) as PagoDeAlohaDelTurno[]).map((p) => ({
+      ...p,
+      monto: Number(p.monto),
+    }));
   }
 
   /** El medio de pago de un documento del turno, corregido en la revisión. */

@@ -169,11 +169,12 @@ export class CajaService {
     const companyId = user.company_id;
     const turno = await this.repo.turnoAbierto(companyId);
     if (!turno) return { abierta: null };
-    const [documentos, movimientos] = await Promise.all([
+    const [documentos, movimientos, pagos] = await Promise.all([
       this.delTurno(companyId, [turno.id]),
       this.repo.movimientos(companyId, [turno.id]),
+      this.repo.pagosDeAloha(companyId, [turno.id]),
     ]);
-    const c = cuadrar(turno, documentos, movimientos);
+    const c = cuadrar(turno, documentos, movimientos, pagos);
     return {
       abierta: {
         id: turno.id,
@@ -181,6 +182,8 @@ export class CajaService {
         ingresos: c.ingresos,
         retiros: c.retiros,
         gastos: c.gastos,
+        // Doc 26 §6: lo que entró por pagos de cabañas en Aloha.
+        aloha: c.aloha,
         lineas: c.lineas.map((l) => ({
           medio: l.medio,
           vendido: l.vendido,
@@ -287,7 +290,7 @@ export class CajaService {
           cargos.push(cargo);
       const correos = await this.repo.correosDe(companyId, cargos);
       if (!correos.length) return;
-      const [documentos, movimientos, empresa, pulseras, apertura] =
+      const [documentos, movimientos, empresa, pulseras, apertura, pagos] =
         await Promise.all([
           this.delTurno(companyId, [turno.id]),
           this.repo.movimientos(companyId, [turno.id]),
@@ -295,8 +298,9 @@ export class CajaService {
           this.pulserasDelCierre(companyId, turno.id),
           // Si la consulta falla, el correo sale igual, sin la comparación.
           this.aperturaDe(companyId, turno).catch(() => null),
+          this.repo.pagosDeAloha(companyId, [turno.id]),
         ]);
-      const c = cuadrar(turno, documentos, movimientos);
+      const c = cuadrar(turno, documentos, movimientos, pagos);
       await this.email.sendEmail(correos, EmailStructure.CIERRE_DE_CAJA, {
         companyName: empresa,
         quien: turno.cerrada_por_nombre ?? turno.abierta_por_nombre,
@@ -505,9 +509,10 @@ export class CajaService {
       (t) => idsVisibles.has(t.id) || enLaVentana(t),
     );
     const ids = aCuadrar.map((t) => t.id);
-    const [documentos, movimientos] = await Promise.all([
+    const [documentos, movimientos, pagos] = await Promise.all([
       this.delTurno(companyId, ids),
       this.repo.movimientos(companyId, ids),
+      this.repo.pagosDeAloha(companyId, ids),
     ]);
     // §9.58: lo que cada turno abrió de más sobre el cierre anterior se le
     // anota a ESE cierre: su «falta» de efectivo no fue plata perdida.
@@ -527,6 +532,7 @@ export class CajaService {
               (d as { turno_de_caja_id?: number }).turno_de_caja_id === t.id,
           ),
           movimientos.filter((r) => r.turno_id === t.id),
+          pagos.filter((p) => p.turno_de_caja_id === t.id),
         );
         const r = resumen(t);
         return [
@@ -562,15 +568,16 @@ export class CajaService {
     const companyId = user.company_id;
     const turno = await this.repo.turno(companyId, id);
     if (!turno) throw new NotFoundException('Ese cierre no existe');
-    const [documentos, movimientos, correcciones, pulseras, apertura] =
+    const [documentos, movimientos, correcciones, pulseras, apertura, pagos] =
       await Promise.all([
         this.delTurno(companyId, [id]),
         this.repo.movimientos(companyId, [id]),
         this.repo.correcciones(companyId, id),
         this.pulserasDelCierre(companyId, id),
         this.aperturaDe(companyId, turno),
+        this.repo.pagosDeAloha(companyId, [id]),
       ]);
-    const c = cuadrar(turno, documentos, movimientos);
+    const c = cuadrar(turno, documentos, movimientos, pagos);
     return {
       ...resumen(turno),
       comentario: turno.comentario,
@@ -590,6 +597,18 @@ export class CajaService {
         emitido_en: d.emitido_en,
         // §9.45: la solicitud de recepción que esta fila representa.
         solicitud_id: d.solicitud_id ?? null,
+        // Doc 26 §6: boleta de cabaña; su plata va por el pago de Aloha.
+        de_aloha: !!d.aloha_reserva_id,
+      })),
+      // Doc 26 §6: los pagos de cabañas registrados en Aloha en el turno.
+      pagos_de_aloha: pagos.map((p) => ({
+        id: p.id,
+        codigo: p.codigo,
+        huesped: p.huesped,
+        cabana: p.cabana,
+        monto: p.monto,
+        medio: p.medio,
+        registrado_en: p.registrado_en,
       })),
       ...losMovimientos(movimientos),
       correcciones,
