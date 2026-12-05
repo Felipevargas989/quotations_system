@@ -1,4 +1,4 @@
--- 233 · Los motivos del descarte, reformulados (decisión 162 del doc 17,
+-- 234 · Los motivos del descarte, reformulados (decisión 162 del doc 17,
 -- 05-12-2026). Felipe: «los motivos de por qué descarto puede ser fecha no
 -- disponible, (...) que no me es rentable o no lo veo atractivo».
 --

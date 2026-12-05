@@ -11,7 +11,7 @@ export type MotivoDelDescarte =
   | "no_alcanzo"
   | "otro";
 
-// Desde la decisión 162 (05-12-2026, migración 233; Felipe: «puede ser
+// Desde la decisión 162 (05-12-2026, migración 234; Felipe: «puede ser
 // fecha no disponible, (...) que no me es rentable o no lo veo como
 // atractivo»): siete motivos, cada uno con su línea chica. Con «Otro» se
 // puede escribir el porqué (hasta 200 letras).
