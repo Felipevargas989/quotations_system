@@ -239,10 +239,14 @@ describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
     am.setSelectionRange(am.value.length, am.value.length);
     // keyDown devuelve false cuando la casilla se niega a escribir.
     expect(fireEvent.keyDown(am, { key: "y" })).toBe(false);
+    // Y lo que llega sin tecla (autocompletar, dictado) tampoco entra.
+    fireEvent.change(am, { target: { value: `• ${llena}XYZ` } });
+    expect(am.value).toBe(`• ${llena}`);
   });
 
   it("lo pegado que pasa del tope se parte en líneas por palabras", async () => {
     const am = await casillaAM();
+    fireEvent.paste(am);
     fireEvent.change(am, {
       target: {
         value: "• Montar el salón grande con mesas redondas y manteles blancos",

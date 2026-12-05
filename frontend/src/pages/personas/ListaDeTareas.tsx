@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   aLineas,
   aPantalla,
@@ -65,6 +72,8 @@ export function ListaDeTareas({
   const ref = useRef<HTMLTextAreaElement>(null);
   const cursor = useRef<number | null>(null);
   const [enfocada, setEnfocada] = useState(false);
+  const pegando = useRef(false);
+  const [, volverAPintar] = useReducer((n: number) => n + 1, 0);
   // Vacía y sin foco se ve el texto de ayuda; al entrar aparece el punto.
   const texto = !enfocada && valor === "" ? "" : aPantalla(valor);
 
@@ -91,6 +100,26 @@ export function ListaDeTareas({
     if (v.length > largoMax) return;
     cursor.current = caret;
     alCambiar(v);
+  };
+
+  // Lo que entra sin tecla (autocompletar, dictado) también respeta el
+  // tope: si alarga una línea más allá, no entra (borrar siempre se puede,
+  // aunque una línea vieja venga más larga). Solo lo PEGADO se parte en
+  // líneas, por palabras.
+  const alCambiarTexto = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const raw = e.target.value;
+    const pego = pegando.current;
+    pegando.current = false;
+    const pasa = aLineas(desdePantalla(raw)).some((l) => l.length > tope);
+    if (pasa && !pego && raw.length > texto.length) {
+      cursor.current = Math.max(
+        0,
+        e.target.selectionStart - (raw.length - texto.length),
+      );
+      volverAPintar();
+      return;
+    }
+    poner(raw, null);
   };
 
   const linea = (pos: number) => {
@@ -170,7 +199,8 @@ export function ListaDeTareas({
         if (texto && t.selectionStart < inicio + BALA.length)
           t.setSelectionRange(inicio + BALA.length, inicio + BALA.length);
       }}
-      onChange={(e) => poner(e.target.value, null)}
+      onPaste={() => (pegando.current = true)}
+      onChange={alCambiarTexto}
       className={`block w-full resize-none overflow-hidden whitespace-pre-wrap text-[12px] leading-[1.35] ${className}`}
     />
   );
