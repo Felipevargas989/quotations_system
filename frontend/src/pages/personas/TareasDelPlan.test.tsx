@@ -11,6 +11,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as servicio from "../../services/tareas-del-dia.service";
 import { cuerpoDeLaHoja } from "../../utils/imprimirHoja";
+import { SANGRIA } from "./tareasEnLineas";
 import {
   CeldasDeTareas,
   PlanDelDiaProvider,
@@ -193,33 +194,64 @@ describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
     expect(am.value).toBe("• Montar salón");
   });
 
-  it("con la línea en el tope (22) no se escribe más en ella", async () => {
+  it("una tarea de 30 ocupa 2 líneas con un solo punto", async () => {
     const am = await casillaAM();
-    const llena = "x".repeat(22);
+    fireEvent.change(am, {
+      target: { value: "• Montar mesas y sillas del hall" },
+    });
+    expect(am.value).toBe(`• Montar mesas y sillas\n${SANGRIA}del hall`);
+    expect(am.value.match(/•/g)).toHaveLength(1);
+    fireEvent.blur(am);
+    await waitFor(() =>
+      expect(s.guardarTareasDeLaPersona).toHaveBeenCalledWith(DIA, 7, {
+        tareas_am: "Montar mesas y sillas del hall",
+        tareas_pm: null,
+      }),
+    );
+  });
+
+  it("con 44 se llenan las 2 líneas, no entra nada más y Enter abre otra tarea", async () => {
+    const am = await casillaAM();
+    const llena = "Revisar baños y duchas antes de las 15 horas";
     fireEvent.change(am, { target: { value: `• ${llena}` } });
-    expect(am.value).toBe(`• ${llena}`);
+    const dosLineas = `• Revisar baños y duchas\n${SANGRIA}antes de las 15 horas`;
+    expect(am.value).toBe(dosLineas);
     am.setSelectionRange(am.value.length, am.value.length);
     // keyDown devuelve false cuando la casilla se niega a escribir.
     expect(fireEvent.keyDown(am, { key: "y" })).toBe(false);
     // Y lo que llega sin tecla (autocompletar, dictado) tampoco entra.
-    fireEvent.change(am, { target: { value: `• ${llena}XYZ` } });
-    expect(am.value).toBe(`• ${llena}`);
+    fireEvent.change(am, { target: { value: `${dosLineas}XYZ` } });
+    expect(am.value).toBe(dosLineas);
+    // Enter: otra tarea con su punto.
+    am.setSelectionRange(am.value.length, am.value.length);
+    fireEvent.keyDown(am, { key: "Enter" });
+    expect(am.value).toBe(`${dosLineas}\n• `);
   });
 
-  it("lo pegado que pasa del tope se parte en líneas por palabras", async () => {
+  it("borrar al inicio de la 2.ª línea la sube a la 1.ª (sin punto nuevo)", async () => {
+    const am = await casillaAM();
+    fireEvent.change(am, {
+      target: { value: "• Montar mesas y sillas del hall" },
+    });
+    const inicio = am.value.indexOf("del");
+    am.setSelectionRange(inicio, inicio);
+    fireEvent.keyDown(am, { key: "Backspace" });
+    // El espacio del corte se borra: «sillasdel» ya no cabe en la 1.ª.
+    expect(am.value).toBe(`• Montar mesas y\n${SANGRIA}sillasdel hall`);
+  });
+
+  it("lo pegado que no cabe se parte en tareas por palabras", async () => {
     const am = await casillaAM();
     fireEvent.paste(am);
     fireEvent.change(am, {
       target: {
-        value: "• Montar el salón grande con mesas redondas y manteles blancos",
+        value:
+          "• Montar el salón grande con mesas redondas y manteles blancos para la cena",
       },
     });
     const lineas = am.value.split("\n");
-    expect(lineas.length).toBeGreaterThan(1);
-    for (const l of lineas) {
-      expect(l.startsWith("• ")).toBe(true);
-      expect(l.length - 2).toBeLessThanOrEqual(22);
-    }
+    expect(lineas.filter((l) => l.startsWith("• ")).length).toBeGreaterThan(1);
+    for (const l of lineas) expect(l.length - 2).toBeLessThanOrEqual(22);
   });
 
   it("en la hoja sale una línea con su punto por tarea", async () => {
@@ -228,7 +260,7 @@ describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
         {
           person_id: 7,
           tareas_am: "Montar salón\nPoner manteles\nRevisar baños",
-          tareas_pm: null,
+          tareas_pm: "Montar mesas y sillas del hall",
         },
       ],
       generales: null,
@@ -239,6 +271,10 @@ describe("Cada tarea es una línea con su punto (05-12-2026)", () => {
     expect(html).toContain("• Montar salón");
     expect(html).toContain("• Poner manteles");
     expect(html).toContain("• Revisar baños");
+    // La tarea de 2 líneas, cortada igual que en la casilla y con un punto.
+    expect(html).toContain("• Montar mesas y sillas</span>");
+    expect(html).toContain(`>${SANGRIA}del hall</span>`);
+    expect(html).not.toContain("• del hall");
   });
 });
 

@@ -1868,10 +1868,20 @@ Tres pedidos de Felipe del 05-12-2026.
      cada columna de tarea mide 48 mm, donde caben 22 letras hasta en
      MAYÚSCULAS (≈7,1 px por letra). En la pantalla la columna tiene 213 px
      y sobra. Si un nombre es largo, en la hoja baja de renglón; el horario
-     nunca. En una línea llena no se escribe más: se sigue con
-     Enter. Lo pegado que se pasa se parte solo en líneas, por palabras.
-     Nada se corta con «…». En la base se guarda el texto sin los puntos,
-     una tarea por línea (`ListaDeTareas.tsx`, `tareasEnLineas.ts`).
+     nunca. Nada se corta con «…». En la base se guarda el texto sin los
+     puntos, una tarea por línea (`ListaDeTareas.tsx`, `tareasEnLineas.ts`).
+   - **Hasta 2 líneas de 22 por tarea** (Felipe, 05-12-2026: *«recuerda
+     que el máximo de texto son 2 líneas de 22 caracteres»*). Cada tarea
+     ocupa hasta 2 líneas de 22 (44 en total). La 2.ª sigue la misma
+     tarea: sin «•» nuevo y con sangría bajo el texto (un espacio «en» más
+     un espacio: 9,4 px contra 9,0 px del «• », medido en Chrome). El
+     corte va por palabras (`envolver`), el mismo en la casilla, en solo
+     lectura y en la hoja impresa (`LineasDeTareas`), y la fila crece con
+     eso. Una palabra más larga que la línea se parte a la mitad. Al
+     llegar a 44, o cuando por palabras ya no cabe en 2 líneas, no se
+     escribe más: se sigue con Enter, que abre otra tarea con su punto.
+     Borrar al inicio de la 2.ª línea borra lo que la separa de la 1.ª.
+     Lo pegado que no cabe se parte solo en tareas, por palabras.
    - **La fila crece con sus líneas:** la casilla no tiene barra propia;
      crece la fila entera de la persona con su casilla más larga, y todas
      las celdas van alineadas arriba para leerla en orden.
@@ -1954,7 +1964,7 @@ Tres pedidos de Felipe del 05-12-2026.
    persona (pestaña Evaluaciones) se puede seguir evaluando a cualquiera.
 
 Pruebas: `tareas-del-dia.spec.ts` (motor), `TareasDelPlan.test.tsx`
-(Enter, el tope de 22, borrar una línea, lo pegado, en fila, sin permiso,
+(Enter, 2 líneas de 22 por tarea, el tope de 44, borrar una línea, lo pegado, en fila, sin permiso,
 Notas del día con su «x» y «+ Agregar», la hoja),
 `tareasEnLineas.test.ts`, `imprimirHoja.test.ts` (los bloques enteros) y
 `aEvaluar.test.ts` (planta, `solo_propina`, otro evento) (pantalla).
