@@ -587,8 +587,8 @@ function TablaDeGente({
               y una casilla «Llegó» para marcar con lápiz. En la pantalla
               siguen el tipo, el estado y el pago. */}
           {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
-          <th className="font-medium pb-1 pl-3 w-44">Tarea AM</th>
-          <th className="font-medium pb-1 pl-3 w-44">Tarea PM</th>
+          <th className="font-medium pb-1 pl-3 w-56">Tarea AM</th>
+          <th className="font-medium pb-1 pl-3 w-56">Tarea PM</th>
           <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">Tipo</th>
           <th data-no-imprimir className="font-medium pb-1 w-28 text-right">Estado</th>
           <th data-dinero className="font-medium pb-1 w-24 text-right">
