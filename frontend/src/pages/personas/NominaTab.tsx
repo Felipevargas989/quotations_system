@@ -204,6 +204,11 @@ function LiquidacionesPorPagar({
     (l) => marcadas.has(clave(l)) && !l.descalce,
   );
   const totalElegido = elegidas.reduce((t, l) => t + l.total, 0);
+  // «SELECCIONAR TODAS LAS PENDIENTES» (Felipe, 05-12-2026): marca de un
+  // clic todo lo que se puede pagar; lo descalzado no se marca nunca.
+  const pagables = pendientes.filter((l) => !l.descalce);
+  const todasMarcadas =
+    pagables.length > 0 && pagables.every((l) => marcadas.has(clave(l)));
   // EL RUT ES REGLA DE AVANCE (Felipe, 16-08): sin RUT no se puede
   // cargar al banco, así que no se genera la nómina y se dice a quién
   // le falta — por nombre, para poder ir a arreglarlo.
@@ -279,23 +284,40 @@ function LiquidacionesPorPagar({
             pago al banco.
           </p>
         </div>
-        {marcadas.size > 0 && (
-          <button
-            type="button"
-            onClick={() => setRevisando(true)}
-            disabled={generar.isPending || faltanRut.length > 0}
-            title={
-              faltanRut.length > 0
-                ? `Falta el RUT de ${faltanRut.join(", ")}`
-                : undefined
-            }
-            className="px-3 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-black disabled:opacity-50 whitespace-nowrap"
-          >
-            {generar.isPending
-              ? "Generando…"
-              : `Revisar y generar · ${clp(totalElegido)}`}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {pagables.length > 1 && (
+            <button
+              type="button"
+              onClick={() =>
+                setMarcadas(
+                  todasMarcadas ? new Set() : new Set(pagables.map(clave)),
+                )
+              }
+              className="px-3 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 whitespace-nowrap"
+            >
+              {todasMarcadas
+                ? "Quitar todas"
+                : "Seleccionar todas las pendientes"}
+            </button>
+          )}
+          {marcadas.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setRevisando(true)}
+              disabled={generar.isPending || faltanRut.length > 0}
+              title={
+                faltanRut.length > 0
+                  ? `Falta el RUT de ${faltanRut.join(", ")}`
+                  : undefined
+              }
+              className="px-3 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-black disabled:opacity-50 whitespace-nowrap"
+            >
+              {generar.isPending
+                ? "Generando…"
+                : `Revisar y generar · ${clp(totalElegido)}`}
+            </button>
+          )}
+        </div>
       </div>
 
       {faltanRut.length > 0 && (
