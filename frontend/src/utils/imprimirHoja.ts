@@ -91,10 +91,11 @@ ${estilos}
      El nombre, si es muy largo, baja de renglón: nunca pisa al horario. */
   table[data-tabla-gente] { table-layout:fixed; width:100%; }
   th[data-hoja-col="cargo"] { width:15mm; }
-  th[data-hoja-col="horario"] { width:21mm; }
-  th[data-hoja-col="colacion"] { width:16mm; padding-right:2mm; }
+  th[data-hoja-col="horario"] { width:23mm; white-space:nowrap; }
+  th[data-hoja-col="colacion"] { width:15mm; padding-right:1mm; }
   th[data-hoja-col="tarea"] { width:48mm; }
-  th[data-hoja-col="llego"] { width:10mm; }
+  th[data-hoja-col="llego"] { width:11mm; }
+  table[data-tabla-gente] td:nth-child(3) { white-space:nowrap; }
   td[data-hoja-col="persona"] { white-space:normal; }
   /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
   td[data-celda-tarea] { border-left:1px dashed #d1d5db; }

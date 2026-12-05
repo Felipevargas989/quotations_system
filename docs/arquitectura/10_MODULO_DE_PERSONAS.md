@@ -1860,11 +1860,15 @@ Tres pedidos de Felipe del 05-12-2026.
      listas «•»: Enter abre otra línea con su punto (no guarda); borrar al
      lado del punto junta la línea con la de arriba, y si está vacía la
      quita. **Letra 9** (12 px = 9 pt, en pantalla y en papel); el resto de
-     la tabla sigue igual. **Tope por línea: 28 caracteres** en las
-     casillas AM y PM, el mismo en pantalla y en la hoja (medido el 05-12:
-     con la columna en 15rem caben 28 hasta en MAYÚSCULAS, ≈7,1 px por
-     letra; la hoja tiene más espacio), y **90** en las generales, que van
-     a todo el ancho. En una línea llena no se escribe más: se sigue con
+     la tabla sigue igual. **Tope por línea: 22 caracteres** en las
+     casillas AM y PM, el mismo en pantalla y en la hoja. Lo fija el papel
+     (medido el 05-12 con la hoja A4 en Chrome): sin anchos fijos la tabla
+     apretaba las tareas a ~3 cm y cada línea bajaba a dos renglones; ahora
+     la hoja tiene anchos fijos (`data-tabla-gente`, `data-hoja-col`) y
+     cada columna de tarea mide 48 mm, donde caben 22 letras hasta en
+     MAYÚSCULAS (≈7,1 px por letra). En la pantalla la columna tiene 213 px
+     y sobra. Si un nombre es largo, en la hoja baja de renglón; el horario
+     nunca. **90** en las generales, que van a todo el ancho. En una línea llena no se escribe más: se sigue con
      Enter. Lo pegado que se pasa se parte solo en líneas, por palabras.
      Nada se corta con «…». En la base se guarda el texto sin los puntos,
      una tarea por línea (`ListaDeTareas.tsx`, `tareasEnLineas.ts`).
@@ -1877,7 +1881,11 @@ Tres pedidos de Felipe del 05-12-2026.
      su gente), la planta, el staff y las tareas generales llevan
      `data-bloque-hoja` y saltan enteros a la página siguiente si no
      caben. Solo un bloque más largo que una hoja completa se parte, con
-     los títulos de columna repetidos arriba. Las filas nunca se parten.
+     los títulos de columna repetidos arriba, y empieza donde va (la hoja
+     lo mide antes de imprimir: no deja la página anterior en blanco). Las
+     filas nunca se parten. Probado con PDF de Chrome: un día con 9
+     garzones manda el staff y las generales enteros a la página 2; uno
+     con 20 parte el evento y repite los títulos.
    - **Se guarda al salir de la casilla** (Escape deshace), sin botón. La casilla tiene ancho fijo y al guardar solo se pone verde
      el borde un momento (roja si falló, con el aviso): nada salta de
      lugar. Vaciar las dos tareas de una persona, o el recuadro, borra su
