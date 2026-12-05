@@ -35,7 +35,7 @@ export class PagoEnElBancoRepository {
   }
 
   /**
-   * «Aprobé en el banco»: un solo UPDATE, todas con la misma hora.
+   * «Pagos procesados»: un solo UPDATE, todas con la misma hora.
    * Solo toca las que siguen seleccionadas: si otra pestaña soltó a
    * alguien entre medio, ese no se paga.
    */

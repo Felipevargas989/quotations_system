@@ -504,7 +504,7 @@ export const seleccionarEnElBanco = async (
     seleccionada,
   })) as { personas: number };
 
-/** «Aprobé en el banco»: las seleccionadas pasan a pagadas, todas con la
+/** «Pagos procesados»: las seleccionadas pasan a pagadas, todas con la
  *  misma hora (doc 10 §22). */
 export const aprobarEnElBanco = async (id: number, personIds: number[]) =>
   (await apiRequest(`${API_ROUTES.PEOPLE}/payrolls/${id}/aprobar`, "POST", {

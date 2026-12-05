@@ -583,7 +583,7 @@ export class PeopleController {
     return this.pagoEnElBanco.seleccionar(+id, dto, user.company_id);
   }
 
-  /** «Aprobé en el banco»: las seleccionadas pasan a pagadas, todas con
+  /** «Pagos procesados»: las seleccionadas pasan a pagadas, todas con
    *  la misma hora (doc 10 §22). */
   @Permiso('personal')
   @Post('payrolls/:id/aprobar')

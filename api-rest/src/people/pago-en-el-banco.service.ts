@@ -20,7 +20,7 @@ import {
  * «Pagar una a una» seleccionando cada una y aprueba hasta 20 por vez con
  * Santander Pass. Eventia acompaña los dos tiempos:
  *   · «Seleccionada en el banco»: la persona queda seleccionada, NO pagada;
- *   · «Aprobé en el banco»: las seleccionadas pasan a pagadas de una vez,
+ *   · «Pagos procesados»: las seleccionadas pasan a pagadas de una vez,
  *     con `paid_at` = la hora de la aprobación (el mes del panel de caja);
  *   · «Se cayó el banco» y «Quitar»: las seleccionadas vuelven a pendiente;
  *   · «Desmarcar» (a mano, desde la nómina abierta): una pagada vuelve a
