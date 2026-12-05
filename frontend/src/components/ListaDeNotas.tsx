@@ -77,17 +77,25 @@ export default function ListaDeNotas({
   };
 
   // La casilla de una celda es de varias líneas, al mismo ancho que la
-  // nota escrita: lo que no cabe en `maxLineas` no entra.
-  const cambiar = (v: string) => {
-    const sinSaltos = v.replace(/\n/g, " ");
-    if (largoMax && sinSaltos.length > largoMax) return;
-    if (
+  // nota escrita: lo que no cabe en `largoMax` letras ni en `maxLineas`
+  // líneas no entra. Lo pegado o dictado de una vez entra hasta donde cabe.
+  const cabe = (v: string) =>
+    (!largoMax || v.length <= largoMax) &&
+    !(
       celda &&
       maxLineas &&
       anchoTexto &&
-      lineasQueOcupa(sinSaltos, anchoTexto) > maxLineas
-    )
-      return;
+      lineasQueOcupa(v, anchoTexto) > maxLineas
+    );
+  const cambiar = (v: string) => {
+    let sinSaltos = v.replace(/\n/g, " ");
+    if (!cabe(sinSaltos)) {
+      if (sinSaltos.length <= borrador.length) return;
+      if (largoMax) sinSaltos = sinSaltos.slice(0, largoMax);
+      while (sinSaltos.length > borrador.length && !cabe(sinSaltos))
+        sinSaltos = sinSaltos.slice(0, -1);
+      if (!cabe(sinSaltos)) return;
+    }
     setBorrador(sinSaltos);
   };
 
