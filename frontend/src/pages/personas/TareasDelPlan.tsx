@@ -150,7 +150,7 @@ function CeldasDeLaPersona({
     poner: (v: string) => void,
     original: string,
   ) => (
-    <td data-celda-tarea className="py-1 pl-3 align-top">
+    <td data-celda-tarea className="py-1 pl-3">
       {plan.puedeEditar ? (
         // El envoltorio lleva la marca: imprimirHoja cambia el campo por
         // su texto ANTES de quitar lo marcado, y la marca del campo se iría.
