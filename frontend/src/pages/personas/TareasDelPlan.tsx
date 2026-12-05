@@ -111,10 +111,12 @@ function CeldasDeLaPersona({
   }, [am0, pm0, escribiendo]);
 
   const guardar = useMutation({
+    // En fila, de a uno por persona: dos guardados seguidos (AM y luego PM)
+    // nunca llegan al motor al revés (lo pilló la prueba del laboratorio).
+    scope: { id: `tareas-${plan.dia}-${String(personId)}` },
     mutationFn: (t: { tareas_am: string | null; tareas_pm: string | null }) =>
       guardarTareasDeLaPersona(plan.dia, personId, t),
     onMutate: (t) => {
-      const antes = qc.getQueryData<TareasDelDia>(claveDeTareas(plan.dia));
       qc.setQueryData<TareasDelDia>(claveDeTareas(plan.dia), (d) => ({
         generales: d?.generales ?? null,
         personas: [
@@ -124,11 +126,12 @@ function CeldasDeLaPersona({
             : []),
         ],
       }));
-      return { antes };
     },
     onSuccess: () => avisar("guardado"),
-    onError: (e: unknown, _t, ctx) => {
-      if (ctx?.antes) qc.setQueryData(claveDeTareas(plan.dia), ctx.antes);
+    // Si falla, se vuelve a leer lo guardado (no una foto vieja, que
+    // borraría lo que otras filas ya guardaron).
+    onError: (e: unknown) => {
+      void qc.invalidateQueries({ queryKey: claveDeTareas(plan.dia) });
       avisar("error");
       toast.error(`No se guardaron las tareas: ${humanizeApiError(e)}`);
     },
@@ -211,18 +214,17 @@ export function TareasGeneralesDelDia() {
   }, [guardadas, escribiendo]);
 
   const guardar = useMutation({
+    scope: { id: `tareas-generales-${dia}` },
     mutationFn: (t: string | null) => guardarTareasGenerales(dia, t),
     onMutate: (t) => {
-      const antes = qc.getQueryData<TareasDelDia>(claveDeTareas(dia));
       qc.setQueryData<TareasDelDia>(claveDeTareas(dia), (d) => ({
         personas: d?.personas ?? [],
         generales: t,
       }));
-      return { antes };
     },
     onSuccess: () => avisar("guardado"),
-    onError: (e: unknown, _t, ctx) => {
-      if (ctx?.antes) qc.setQueryData(claveDeTareas(dia), ctx.antes);
+    onError: (e: unknown) => {
+      void qc.invalidateQueries({ queryKey: claveDeTareas(dia) });
       avisar("error");
       toast.error(`No se guardaron las tareas: ${humanizeApiError(e)}`);
     },

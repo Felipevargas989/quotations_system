@@ -61,7 +61,9 @@ export class TareasDelDiaRepository {
     return data != null;
   }
 
-  /** Guarda (o borra, si las dos van vacías) las tareas de una persona. */
+  /** Guarda (o borra, si las dos van vacías) las tareas de una persona.
+   *  De una sola vez (upsert): dos guardados seguidos de la misma persona
+   *  no chocan en la llave única (lo pilló la prueba del laboratorio). */
   async guardarDeLaPersona(
     companyId: number,
     fecha: string,
@@ -77,27 +79,20 @@ export class TareasDelDiaRepository {
         .eq('person_id', t.person_id);
       return this.falla('borrar tareas', error);
     }
-    const { data: hay, error: e1 } = await tabla()
-      .select('id')
-      .eq('company_id', companyId)
-      .eq('fecha', fecha)
-      .eq('person_id', t.person_id)
-      .maybeSingle();
-    this.falla('buscar tareas', e1);
-    const valores = {
-      tareas_am: t.tareas_am,
-      tareas_pm: t.tareas_pm,
-      actualizado_por: usuario,
-      actualizado_en: new Date().toISOString(),
-    };
-    const { error } = hay
-      ? await tabla()
-          .update(valores)
-          .eq('company_id', companyId)
-          .eq('id', (hay as { id: number }).id)
-      : await tabla().insert([
-          { company_id: companyId, fecha, person_id: t.person_id, ...valores },
-        ]);
+    const { error } = await tabla().upsert(
+      [
+        {
+          company_id: companyId,
+          fecha,
+          person_id: t.person_id,
+          tareas_am: t.tareas_am,
+          tareas_pm: t.tareas_pm,
+          actualizado_por: usuario,
+          actualizado_en: new Date().toISOString(),
+        },
+      ],
+      { onConflict: 'company_id,fecha,person_id' },
+    );
     this.falla('guardar tareas', error);
   }
 
@@ -109,21 +104,25 @@ export class TareasDelDiaRepository {
     usuario: string | null,
   ) {
     const tabla = () => this.supabase.client.from('tareas_generales_del_dia');
-    const { error: e0 } = await tabla()
-      .delete()
-      .eq('company_id', companyId)
-      .eq('fecha', fecha);
-    this.falla('borrar generales', e0);
-    if (texto === null) return;
-    const { error } = await tabla().insert([
-      {
-        company_id: companyId,
-        fecha,
-        texto,
-        actualizado_por: usuario,
-        actualizado_en: new Date().toISOString(),
-      },
-    ]);
+    if (texto === null) {
+      const { error } = await tabla()
+        .delete()
+        .eq('company_id', companyId)
+        .eq('fecha', fecha);
+      return this.falla('borrar generales', error);
+    }
+    const { error } = await tabla().upsert(
+      [
+        {
+          company_id: companyId,
+          fecha,
+          texto,
+          actualizado_por: usuario,
+          actualizado_en: new Date().toISOString(),
+        },
+      ],
+      { onConflict: 'company_id,fecha' },
+    );
     this.falla('guardar generales', error);
   }
 }
