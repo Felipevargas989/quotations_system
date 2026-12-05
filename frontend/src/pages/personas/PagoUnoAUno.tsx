@@ -42,16 +42,24 @@ const fichasDe = (lineas: readonly PorPersona[]) =>
  * «que no se junten tantas cajas»). Sin seleccionadas no aparecen. La
  * pregunta reemplaza a la fila entera, igual que en la maqueta aprobada.
  * `children` es el botón principal de cada lugar, a la derecha.
+ *
+ * `apilado` (el pie del pago uno a uno, 05-12-2026): los tres botones no
+ * caben a lo ancho del modal y el azul se salía de la tarjeta (captura
+ * de Felipe en el lab). Los dos del grupo van arriba y el botón principal
+ * abajo, a todo el ancho: queda SIEMPRE en el mismo lugar, abajo, y no
+ * salta al aparecer la primera seleccionada mientras se recorre.
  */
 export function BotonesDelBanco({
   nominaId,
   seleccionadas,
   onCambio,
+  apilado = false,
   children,
 }: {
   readonly nominaId: number;
   readonly seleccionadas: readonly PorPersona[];
   readonly onCambio: () => Promise<unknown>;
+  readonly apilado?: boolean;
   readonly children?: ReactNode;
 }) {
   const [pregunta, setPregunta] = useState<"aprobar" | "cayo" | null>(null);
@@ -105,26 +113,41 @@ export function BotonesDelBanco({
     );
   }
 
+  const delGrupo = n > 0 && (
+    <>
+      <button
+        type="button"
+        onClick={() => setPregunta("cayo")}
+        className="whitespace-nowrap px-2 py-2 text-sm font-medium text-red-700 hover:text-red-800"
+      >
+        Se cayó el banco
+      </button>
+      <button
+        type="button"
+        onClick={() => setPregunta("aprobar")}
+        className="whitespace-nowrap rounded-lg border border-emerald-600 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+      >
+        Aprobé en el banco · {n}
+      </button>
+    </>
+  );
+
+  if (apilado) {
+    return (
+      <div className="flex w-full flex-col gap-2">
+        {delGrupo && (
+          <div className="flex items-center justify-between gap-2">
+            {delGrupo}
+          </div>
+        )}
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full items-center gap-2">
-      {n > 0 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setPregunta("cayo")}
-            className="whitespace-nowrap px-2 py-2 text-sm font-medium text-red-700 hover:text-red-800"
-          >
-            Se cayó el banco
-          </button>
-          <button
-            type="button"
-            onClick={() => setPregunta("aprobar")}
-            className="whitespace-nowrap rounded-lg border border-emerald-600 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
-          >
-            Aprobé en el banco · {n}
-          </button>
-        </>
-      )}
+      {delGrupo}
       <span className="flex-1" />
       {children}
     </div>
@@ -255,13 +278,14 @@ export default function PagoUnoAUno({
           nominaId={nomina.id}
           seleccionadas={seleccionadas}
           onCambio={onCambio}
+          apilado
         >
           {p && (
             <button
               type="button"
               onClick={() => seleccionar.mutate()}
               disabled={seleccionar.isPending}
-              className="whitespace-nowrap px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+              className="w-full whitespace-nowrap px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
             >
               {seleccionar.isPending ? "Marcando…" : "Seleccionada en el banco"}
             </button>

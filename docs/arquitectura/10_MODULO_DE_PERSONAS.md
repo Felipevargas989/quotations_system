@@ -2020,7 +2020,12 @@ antes. Solo se agrega `selected_at timestamptz` (nula) a
   devuelve todas las seleccionadas a pendiente. Las pagadas no se tocan.
 - Los dos últimos aparecen solo si hay seleccionadas, en el pie del pago
   uno a uno **y** en la cabecera de la nómina abierta (la misma pieza,
-  `BotonesDelBanco`). Así se puede aprobar sin abrir el modal.
+  `BotonesDelBanco`). Así se puede aprobar sin abrir el modal. En el
+  pie del modal van **apilados**: los dos del grupo arriba y
+  «Seleccionada en el banco» abajo, a todo el ancho. Los tres no cabían a
+  lo ancho del modal: el azul se salía de la tarjeta (captura de Felipe
+  en el lab, 05-12). Abajo queda siempre en el mismo lugar mientras se
+  recorre.
 - **En la tabla de la nómina abierta**, cada persona dice su estado: chip
   verde «✓ pagada» con el día y la hora de la aprobación, chip azul
   «seleccionada» o «pendiente» en gris. A la seleccionada se la puede
