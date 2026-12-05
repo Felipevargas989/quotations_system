@@ -94,7 +94,7 @@ ${estilos}
   th[data-hoja-col="cargo"] { width:15mm; }
   th[data-hoja-col="horario"] { width:23mm; white-space:nowrap; }
   th[data-hoja-col="colacion"] { width:15mm; padding-right:1mm; }
-  th[data-hoja-col="tarea"] { width:48mm; }
+  th[data-hoja-col="tarea"] { width:48mm; min-width:0; }
   th[data-hoja-col="llego"] { width:11mm; }
   table[data-tabla-gente] td:nth-child(3) { white-space:nowrap; }
   td[data-hoja-col="persona"] { white-space:normal; }
