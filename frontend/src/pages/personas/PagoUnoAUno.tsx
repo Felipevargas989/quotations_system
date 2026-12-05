@@ -37,41 +37,42 @@ const fichasDe = (lineas: readonly PorPersona[]) =>
   lineas.flatMap((p) => p.personIds);
 
 /**
- * LOS BOTONES DEL GRUPO SELECCIONADO, la misma pieza en el pie del pago
- * uno a uno y en la cabecera de la nómina abierta (Felipe, 05-12: «que no
- * se junten tantas cajas»). Una sola acción, un solo nombre en los dos
- * lugares: «Pagos procesados · N» paga a todas las seleccionadas y «Se
- * cayó el banco» las devuelve a pendiente. Cada pregunta reemplaza a la
- * fila de su botón. `children` es el botón propio de cada lugar.
+ * LOS BOTONES DEL GRUPO SELECCIONADO, en el pie del pago uno a uno. Un
+ * solo nombre por acción: «Pagos procesados · N» paga a todas las
+ * seleccionadas y «Se cayó el banco» las devuelve a pendiente.
+ * `children` es el verde «Seleccionada en el banco».
  *
- * `apilado` (el pie del pago uno a uno, 05-12-2026). Los tres no cabían
- * a lo ancho del modal (el azul se salía de la tarjeta), y Felipe pidió:
- * *«deja el botón azul de abajo que diga pagos procesados y el verde de
- * arriba para marcar como seleccionado»*. Arriba, «Se cayó el banco» a la
- * izquierda y el verde de `children` (seleccionar y avanzar) a la
- * derecha; abajo, a todo el ancho, el azul «Pagos procesados». Cada uno
- * queda SIEMPRE en su lugar mientras se recorre: sin seleccionadas el
- * azul se apaga, no desaparece ni salta.
+ * Solo aquí (Felipe, 05-12, en el lab): estaban también en la cabecera
+ * de la nómina abierta, *«¿por qué aparecen esos botones ahí si
+ * finalmente solamente se pueden seleccionar cuando uno pincha pagar una
+ * a una?»*. «Pagar una a una» sigue prendido mientras quede alguien sin
+ * pagar, también con todas seleccionadas, y el modal no se cierra solo
+ * mientras haya seleccionadas: nada queda sin camino.
  *
- * LA PREGUNTA SALE DONDE SE APRETÓ (Felipe, 05-12, en el lab: la de «Se
- * cayó el banco» le salía arriba del verde, *«¿no podría ser ahí
- * mismo…?»*). En el pie, la de «Se cayó» ocupa su fila desde la
- * izquierda, donde estaba el botón rojo; el verde no cabe al lado y
- * vuelve al contestar. En la cabecera, la pregunta queda a la izquierda,
- * donde estaban los dos botones, y el botón propio sigue a la derecha.
+ * El pie apilado (05-12-2026): los tres no cabían a lo ancho del modal
+ * (el azul se salía de la tarjeta), y Felipe pidió *«deja el botón azul
+ * de abajo que diga pagos procesados y el verde de arriba para marcar
+ * como seleccionado»*. Arriba, «Se cayó el banco» a la izquierda y el
+ * verde a la derecha; abajo, a todo el ancho, el azul. Cada uno queda
+ * SIEMPRE en su lugar mientras se recorre: sin seleccionadas el azul se
+ * apaga, no desaparece ni salta.
+ *
+ * LA PREGUNTA SALE DONDE SE APRETÓ (Felipe, 05-12: la de «Se cayó» le
+ * salía arriba del verde, *«¿no podría ser ahí mismo…?»*): ocupa su fila
+ * desde la izquierda, donde estaba el botón rojo; el verde no cabe al
+ * lado y vuelve al contestar. La de «Pagos procesados», en la fila del
+ * azul.
  */
-export function BotonesDelBanco({
+function BotonesDelBanco({
   nominaId,
   seleccionadas,
   onCambio,
-  apilado = false,
   children,
 }: {
   readonly nominaId: number;
   readonly seleccionadas: readonly PorPersona[];
   readonly onCambio: () => Promise<unknown>;
-  readonly apilado?: boolean;
-  readonly children?: ReactNode;
+  readonly children: ReactNode;
 }) {
   const [pregunta, setPregunta] = useState<"aprobar" | "cayo" | null>(null);
   const n = seleccionadas.length;
@@ -140,53 +141,32 @@ export function BotonesDelBanco({
     </button>
   );
 
-  if (apilado) {
-    return (
-      <div className="flex w-full flex-col gap-2">
-        <div className="flex min-h-[2.375rem] items-center justify-between gap-2">
-          {pregunta === "cayo" ? (
-            <span className="pl-2">{confirmar}</span>
-          ) : (
-            <>
-              {botonSeCayo || <span />}
-              {children}
-            </>
-          )}
-        </div>
-        {pregunta === "aprobar" ? (
-          <div className="flex min-h-[2.25rem] items-center justify-end">
-            {confirmar}
-          </div>
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <div className="flex min-h-[2.375rem] items-center justify-between gap-2">
+        {pregunta === "cayo" ? (
+          <span className="pl-2">{confirmar}</span>
         ) : (
-          <button
-            type="button"
-            onClick={() => setPregunta("aprobar")}
-            disabled={n === 0}
-            className="w-full whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-blue-600"
-          >
-            Pagos procesados{n > 0 ? ` · ${String(n)}` : ""}
-          </button>
+          <>
+            {botonSeCayo || <span />}
+            {children}
+          </>
         )}
       </div>
-    );
-  }
-
-  // La cabecera de la nómina: una fila. La pregunta toma el lugar de los
-  // dos botones, a la izquierda, y el botón propio sigue a la derecha.
-  return (
-    <div className="flex w-full items-center gap-2">
-      {pregunta ? confirmar : botonSeCayo}
-      {!pregunta && n > 0 && (
+      {pregunta === "aprobar" ? (
+        <div className="flex min-h-[2.25rem] items-center justify-end">
+          {confirmar}
+        </div>
+      ) : (
         <button
           type="button"
           onClick={() => setPregunta("aprobar")}
-          className="whitespace-nowrap rounded-lg border border-emerald-600 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+          disabled={n === 0}
+          className="w-full whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-blue-600"
         >
-          Pagos procesados · {n}
+          Pagos procesados{n > 0 ? ` · ${String(n)}` : ""}
         </button>
       )}
-      <span className="flex-1" />
-      {children}
     </div>
   );
 }
@@ -315,7 +295,6 @@ export default function PagoUnoAUno({
           nominaId={nomina.id}
           seleccionadas={seleccionadas}
           onCambio={onCambio}
-          apilado
         >
           {/* El verde: selecciona y avanza. Siempre en su lugar; sin
               nadie por seleccionar se apaga. */}

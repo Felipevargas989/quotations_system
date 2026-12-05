@@ -8,7 +8,7 @@ import { eventosQueryOptions } from "./FichasTab";
 import Modal from "../../components/Modal";
 import CuerpoDeRevision from "./RevisionDeNomina";
 import DesgloseDePago from "./DesgloseDePago";
-import PagoUnoAUno, { BotonesDelBanco } from "./PagoUnoAUno";
+import PagoUnoAUno from "./PagoUnoAUno";
 import { estadoDelPago } from "./estadoDelPago";
 import {
   reabrirLiquidacion,
@@ -611,24 +611,18 @@ function NominaAbierta({
             {pendientes} pendientes
           </p>
         </div>
-        {/* Los mismos botones del grupo que el pie del pago uno a uno
-            (doc 10 §22), al lado de «Pagar una a una». */}
-        <div className="flex-1">
-          <BotonesDelBanco
-            nominaId={nomina.id}
-            seleccionadas={seleccionadas}
-            onCambio={refrescar}
-          >
-            <button
-              type="button"
-              onClick={() => setPagando(true)}
-              disabled={pagadas.length === porPersona.length}
-              className="whitespace-nowrap px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
-            >
-              Pagar una a una
-            </button>
-          </BotonesDelBanco>
-        </div>
+        {/* Solo «Pagar una a una» (Felipe, 05-12): seleccionar, «Pagos
+            procesados» y «Se cayó el banco» viven en el pie del modal
+            (doc 10 §22). Sigue prendido con todas seleccionadas. */}
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setPagando(true)}
+          disabled={pagadas.length === porPersona.length}
+          className="whitespace-nowrap px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
+        >
+          Pagar una a una
+        </button>
       </div>
 
       {/* EL RESUMEN — una línea por persona: lo que va al banco. */}
