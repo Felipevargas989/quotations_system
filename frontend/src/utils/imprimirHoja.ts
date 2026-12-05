@@ -15,8 +15,8 @@
 //   trae lo que se tecleó, y la hora del servicio salía vacía.
 // - Los botones que quedan (ej: un nombre que abre algo) van como texto.
 // - Lo marcado con `data-solo-hoja` (escondido con `hidden` en pantalla)
-//   aparece solo en la hoja: las tareas AM/PM, «Llegó / Falló» y el cargo
-//   repetido en cada fila (Felipe, 28-11-2026).
+//   aparece solo en la hoja: lo escrito en las tareas (doc 10 §21), «Llegó»
+//   y el cargo repetido en cada fila (Felipe, 28-11-2026).
 
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -78,6 +78,8 @@ ${estilos}
   tr { break-inside:avoid; page-break-inside:avoid; }
   thead { display:table-header-group; }
   [data-titulo-hoja] { break-after:avoid; page-break-after:avoid; }
+  /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
+  td[data-celda-tarea] { border-left:1px dashed #d1d5db; }
   /* La hoja usa todo el ancho del papel, sin el marco de la pantalla. */
   .hoja > * { border:0 !important; border-radius:0 !important;
     padding:0 !important; width:100% !important; max-width:none !important; }
