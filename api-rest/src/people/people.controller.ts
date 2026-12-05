@@ -5,8 +5,10 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -44,10 +46,15 @@ import {
   UpdateEventStaffDto,
 } from './dto/event-staff.dto';
 import { CreateJobRoleDto, UpdateJobRoleDto } from './dto/job-role.dto';
+import {
+  TareasDeLaPersonaDto,
+  TareasGeneralesDto,
+} from './dto/tareas-del-dia.dto';
 import { UpdatePersonDto } from './dto/update-person.dto';
 import { PeopleService } from './people.service';
 import { PropinaDeOtrosEventosService } from './propina-de-otros-eventos.service';
 import { PropinaRepartidaService } from './propina-repartida.service';
+import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaService } from './tipo-de-persona.service';
 
 // Cargo de clase (14-09-2026): todo el módulo es de ADMIN_ONLY; las rutas
@@ -73,6 +80,8 @@ export class PeopleController {
     private readonly candado: CandadoDeNominaRepository,
     // El anticipo: una nómina de una persona (doc 10 §18).
     private readonly anticipo: AnticipoService,
+    // Las tareas del Plan del día (doc 10 §21).
+    private readonly tareas: TareasDelDiaService,
   ) {
     this.logger.setContext(PeopleController.name);
   }
@@ -171,6 +180,52 @@ export class PeopleController {
     if (!DIA.test(desde ?? '') || !DIA.test(hasta ?? ''))
       throw new BadRequestException('Faltan las fechas desde y hasta');
     return this.candado.cerradosEnRango(user.company_id, desde, hasta);
+  }
+
+  /**
+   * LAS TAREAS DEL PLAN DEL DÍA (doc 10 §21, 05-12-2026): Tarea AM y PM
+   * por persona y el recuadro de tareas generales. Las escribe quien tiene
+   * el permiso de Personal (donde vive la Planificación). No pasan por el
+   * candado de lo liquidado: no tocan plata. Antes de las rutas con :id.
+   */
+  @Permiso('personal')
+  @Get('plan-del-dia/:fecha/tareas')
+  tareasDelDia(@Param('fecha') fecha: string, @CurrentUser() user: User) {
+    return this.tareas.delDia(user.company_id, fecha);
+  }
+
+  @Permiso('personal')
+  @Put('plan-del-dia/:fecha/tareas/:personId')
+  guardarTareasDeLaPersona(
+    @Param('fecha') fecha: string,
+    @Param('personId', ParseIntPipe) personId: number,
+    @Body() dto: TareasDeLaPersonaDto,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(`PUT /people/plan-del-dia/${fecha}/tareas/${personId}`);
+    return this.tareas.guardarDeLaPersona(
+      user.company_id,
+      fecha,
+      personId,
+      dto,
+      user.id ?? null,
+    );
+  }
+
+  @Permiso('personal')
+  @Put('plan-del-dia/:fecha/generales')
+  guardarTareasGenerales(
+    @Param('fecha') fecha: string,
+    @Body() dto: TareasGeneralesDto,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(`PUT /people/plan-del-dia/${fecha}/generales`);
+    return this.tareas.guardarGenerales(
+      user.company_id,
+      fecha,
+      dto.texto,
+      user.id ?? null,
+    );
   }
 
   @Roles(...OPERATIONS_AND_UP)

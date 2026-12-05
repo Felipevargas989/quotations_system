@@ -1642,6 +1642,9 @@ mano y listo"*.
   migración 218 con `tareas_am`/`tareas_pm` y se retiró el mismo día por
   decisión de Felipe). La asistencia ya tiene su lugar: en Liquidación, a
   quien no vino se le saca (§8).
+- **Reemplazado en parte por el §21 (05-12-2026):** las tareas ahora se
+  escriben en el Plan del día y salen impresas; vacías, siguen en blanco
+  para el lápiz. Lo de la casilla sigue sin tareas.
 
 ## 17. LO YA TRABAJADO, EL EVENTO REALIZADO Y QUITAR UN PUESTO (30-11-2026, EN PRODUCCIÓN desde el 30-11-2026)
 
@@ -1824,3 +1827,69 @@ Pruebas: `rotuloDeLaBanda.test.ts`, `GloboDeLaCasilla.test.tsx` y
 `components/grilla/GrillaDeDias.test.tsx`. Revisado en el laboratorio con
 la semana del 29-11 al 12-12 (cinco eventos, «1000 pers. (400 niños)» en
 el #462), a 1440×850 y a 1366×768, en 2 semanas y en 30 días.
+
+
+## 21. EL PLAN DEL DÍA: SU NOMBRE, LAS TAREAS Y LAS ESTRELLAS SIN PLANTA (05-12-2026, en el laboratorio; migración 231)
+
+Tres pedidos de Felipe del 05-12-2026.
+
+1. **El nombre de la hoja** (*«vamos con el título, plan del día, luego la
+   fecha; que salga este título en la impresión igual, para ponerle nombre
+   a esta hoja»*). El detalle del día dice **«Plan del día · sábado 5 de
+   diciembre»**, en la pantalla y en la hoja impresa, y el PDF se guarda
+   como «Plan del día - sábado 5 de diciembre» (antes «Personal - …»).
+
+2. **Las tareas, en el Plan del día** (*«lo que me generaba choque era que
+   estuviesen en el lugar donde se confirma el horario de la persona. Es
+   otra etapa del proceso. Una vez que está confirmada toda la gente, abajo
+   se empiezan a asignar las tareas. La mejor parte donde ponerlo es ahí
+   donde aparece el detalle del día»*). NUNCA en la casilla donde se
+   confirma horario y monto (eso se probó el 28/29-11 con la 218 y se
+   retiró).
+   - **Tarea AM y Tarea PM** en la fila de cada persona del día (eventos,
+     planta, staff y los huérfanos). Son **por persona y día**: quien hace
+     dos turnos el mismo día tiene una sola Tarea AM y una sola Tarea PM, y
+     lo que se escribe en una fila aparece en la otra. La silla vacía no
+     lleva tareas.
+   - **«Tareas generales del día»**: un recuadro bajo el «Total del día»,
+     uno por empresa y día.
+   - **Se guarda al salir de la casilla** (o con Enter; Escape deshace),
+     sin botón. La casilla tiene ancho fijo y al guardar solo se pone verde
+     el borde un momento (roja si falló, con el aviso): nada salta de
+     lugar. Vaciar las dos tareas de una persona, o el recuadro, borra su
+     fila.
+   - **En la hoja impresa sale lo escrito**; lo vacío sale en blanco, con su
+     raya, para escribir a mano como antes, y el recuadro de generales sale
+     como un cuadro en blanco.
+   - **Quién las edita:** quien tiene el permiso de **Personal** (doc 22),
+     que es donde vive Planificación; no hay un interruptor aparte para
+     Planificación. Sin ese permiso se ven escritas, sin casillas. El motor
+     lo cumple (`@Permiso('personal')` en las tres rutas).
+   - **Un día liquidado o pagado se sigue pudiendo anotar** (decisión del
+     05-12-2026, como sugirió el chat gerente): las tareas no tocan plata,
+     así que no pasan por el candado del §19. Por eso viven **fuera de
+     `event_staff`**, en sus propias tablas: ninguna escritura de tareas
+     roza una jornada.
+   - **Datos (migración 231):** `tareas_de_la_persona` (empresa, fecha,
+     persona, `tareas_am`, `tareas_pm`; única por empresa, fecha y persona)
+     y `tareas_generales_del_dia` (empresa, fecha, texto). Las columnas
+     `event_staff.tareas_am/pm` que dejó la 218 en el laboratorio no se
+     usan. Rutas: `GET /people/plan-del-dia/:fecha/tareas`,
+     `PUT /people/plan-del-dia/:fecha/tareas/:personId` (las dos tareas
+     juntas) y `PUT /people/plan-del-dia/:fecha/generales`
+     (`TareasDelDiaService`). Pantalla: `TareasDelPlan.tsx`
+     (`CeldasDeTareas`, `TareasGeneralesDelDia`) dentro de `ResumenDelDia`.
+     Largo máximo: 500 letras por tarea, 4.000 el recuadro.
+
+3. **En los eventos no se evalúa a la planta** (*«ahora en los eventos no
+   es necesario evaluar al personal de planta»*). Al cerrar la ficha de un
+   evento (Liquidación → «¿Qué tal trabajó el equipo?»), las estrellas se
+   piden **solo al freelance** con nombre (`aEvaluar.ts`). Quien trabajó un
+   día del evento como freelance y otro como planta (cambio de tipo, §12)
+   sí se evalúa. Si solo trabajó planta, el modal lo dice y se cierra
+   igual. Las evaluaciones ya guardadas no se tocan, y desde la ficha de la
+   persona (pestaña Evaluaciones) se puede seguir evaluando a cualquiera.
+
+Pruebas: `tareas-del-dia.spec.ts` (motor), `TareasDelPlan.test.tsx` y
+`aEvaluar.test.ts` (pantalla).
+

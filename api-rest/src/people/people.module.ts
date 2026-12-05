@@ -9,6 +9,8 @@ import { PropinaDeOtrosEventosRepository } from './propina-de-otros-eventos.repo
 import { PropinaDeOtrosEventosService } from './propina-de-otros-eventos.service';
 import { PropinaRepartidaRepository } from './propina-repartida.repository';
 import { PropinaRepartidaService } from './propina-repartida.service';
+import { TareasDelDiaRepository } from './tareas-del-dia.repository';
+import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaRepository } from './tipo-de-persona.repository';
 import { TipoDePersonaService } from './tipo-de-persona.service';
 
@@ -27,6 +29,8 @@ import { TipoDePersonaService } from './tipo-de-persona.service';
     PropinaRepartidaRepository,
     CandadoDeNominaRepository,
     AnticipoService,
+    TareasDelDiaService,
+    TareasDelDiaRepository,
   ],
   exports: [PeopleService],
 })

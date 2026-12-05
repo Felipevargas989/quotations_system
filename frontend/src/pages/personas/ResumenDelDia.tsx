@@ -20,6 +20,12 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { formatPhone } from "../../utils/phone";
 import { imprimirHoja } from "../../utils/imprimirHoja";
 import { cargoCorto, nombreCorto } from "./hojaDelDia";
+import { useAuth } from "../../contexts/AuthContext";
+import {
+  CeldasDeTareas,
+  PlanDelDiaProvider,
+  TareasGeneralesDelDia,
+} from "./TareasDelPlan";
 import {
   diasDelEvento,
   numeroDeDia,
@@ -116,6 +122,16 @@ export default function ResumenDelDia({
   readonly onCerrar: () => void;
 }) {
   const r = rotulo(dia);
+  // EL PLAN DEL DÍA (Felipe, 05-12-2026: «plan del día, luego la fecha;
+  // que salga este título en la impresión igual, para ponerle nombre a
+  // esta hoja»). Y las tareas se asignan acá (doc 10 §21): las edita
+  // quien tiene el permiso de Personal; el resto las ve.
+  const titulo = `Plan del día · ${r.dia} ${String(r.num)} de ${r.mes}`;
+  const { permisos } = useAuth();
+  const plan = useMemo(
+    () => ({ dia, puedeEditar: permisos.includes("personal") }),
+    [dia, permisos],
+  );
   // La hoja impresa sale de lo mismo que se ve (Felipe, 23-11-2026: "que
   // el detalle de abajo sea imprimible"), SIN DINERO: lo marcado con
   // `data-dinero` no va ("puede ser sin dinero, me preocupa que alguien
@@ -176,12 +192,11 @@ export default function ResumenDelDia({
   const costoTotal = costoEventos + costoPlanta + costoStaff;
 
   return (
+    <PlanDelDiaProvider value={plan}>
     <div ref={hoja} className="border border-gray-200 rounded-xl p-4 bg-white">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">
-            {r.dia} {r.num} de {r.mes}
-          </h2>
+          <h2 className="text-lg font-semibold text-gray-900">{titulo}</h2>
           <div className="text-sm text-gray-500 mt-0.5">
             {conNombre.length === 0 ? (
               "Nadie asignado todavía"
@@ -218,7 +233,7 @@ export default function ResumenDelDia({
               if (hoja.current)
                 imprimirHoja(
                   hoja.current,
-                  `Personal - ${r.dia} ${String(r.num)} de ${r.mes}`,
+                  `Plan del día - ${r.dia} ${String(r.num)} de ${r.mes}`,
                 );
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
@@ -336,8 +351,13 @@ export default function ResumenDelDia({
             </span>
           </div>
         )}
+
+        {/* Bajo el Total del día, el recuadro de tareas generales (doc 10
+            §21). En la hoja, lo escrito o en blanco para el lápiz. */}
+        <TareasGeneralesDelDia />
       </div>
     </div>
+    </PlanDelDiaProvider>
   );
 }
 
@@ -564,10 +584,11 @@ function TablaDeGente({
               29-11-2026: «las horas están de más»). */}
           <th data-solo-hoja className="hidden font-medium pb-1 pr-4 w-24 text-right">Colación</th>
           {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
-              tareas AM y PM en blanco para escribir a mano y una casilla «Llegó» para marcar con lápiz. En
-              la pantalla siguen el tipo, el estado y el pago. */}
-          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas AM</th>
-          <th data-solo-hoja className="hidden font-medium pb-1 pl-3 w-40">Tareas PM</th>
+              y una casilla «Llegó» para marcar con lápiz. En la pantalla
+              siguen el tipo, el estado y el pago. */}
+          {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
+          <th className="font-medium pb-1 pl-3 w-44">Tarea AM</th>
+          <th className="font-medium pb-1 pl-3 w-44">Tarea PM</th>
           <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">Tipo</th>
           <th data-no-imprimir className="font-medium pb-1 w-28 text-right">Estado</th>
           <th data-dinero className="font-medium pb-1 w-24 text-right">
@@ -662,15 +683,9 @@ function TablaDeGente({
                           ? `${String(a.break_minutes)} min`
                           : "—"}
                 </td>
-                {/* Las tareas se escriben a mano en el papel (Felipe,
-                    29-11-2026): dos columnas en blanco. */}
-                {["am", "pm"].map((k) => (
-                  <td
-                    key={k}
-                    data-solo-hoja
-                    className="hidden py-1 pl-3 border-l border-dashed border-gray-300"
-                  />
-                ))}
+                {/* Tarea AM y PM: se escriben acá y salen en la hoja; vacías,
+                    en blanco para el lápiz (doc 10 §21, 05-12-2026). */}
+                <CeldasDeTareas personId={a.person_id ?? null} />
                 <td data-no-imprimir className="py-1 text-gray-500 text-xs pl-3">
                   {vacia ? "" : a.kind === "planta" ? "planta" : "freelance"}
                 </td>

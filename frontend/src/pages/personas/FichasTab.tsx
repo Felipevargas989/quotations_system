@@ -34,6 +34,7 @@ import {
   formatISOUTCDateToString,
   hoyEnChile,
 } from "../../utils/dates";
+import { aEvaluar } from "./aEvaluar";
 
 const sumarDias = (isoDia: string, n: number) =>
   new Date(new Date(`${isoDia}T00:00:00Z`).getTime() + n * 86_400_000)
@@ -873,13 +874,9 @@ function EvaluacionesModal({
   readonly onCerrado: () => void;
   readonly onCancelar: () => void;
 }) {
-  const personas = useMemo(() => {
-    const m = new Map<number, string>();
-    // Solo gente con nombre: una silla vacía no se evalúa.
-    for (const a of staff)
-      if (a.person_id != null) m.set(a.person_id, a.people?.name ?? "—");
-    return [...m.entries()];
-  }, [staff]);
+  // Solo el freelance con nombre: la planta no se evalúa en los eventos
+  // (Felipe, 05-12-2026, doc 10 §21).
+  const personas = useMemo(() => aEvaluar(staff), [staff]);
 
   const [notas, setNotas] = useState<
     Map<number, { stars: number | null; note: string }>
@@ -941,6 +938,9 @@ function EvaluacionesModal({
         </>
       }
     >
+      {personas.length === 0 && (
+        <p className="text-sm text-gray-500">Solo trabajó gente de planta: en los eventos no se evalúa.</p>
+      )}
       <ul className="divide-y divide-gray-100">
         {personas.map(([id, nombre]) => (
           <li key={id} className="py-3 space-y-1.5">
