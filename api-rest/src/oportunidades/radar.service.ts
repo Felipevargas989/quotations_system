@@ -4,7 +4,6 @@ import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { PrepararLaLicitacionService } from './analisis/preparar-la-licitacion.service';
 import { HistoriaService } from './historia/historia.service';
 import {
-  LECTURA_ACTUAL,
   LecturaDetenida,
   LecturaService,
   type Uso,
@@ -33,6 +32,7 @@ import {
   type EmpresaConModulo,
   OportunidadesRepository,
 } from './oportunidades.repository';
+import { leccionesDelSemaforo, lecturaActualDe } from './semaforo/semaforo';
 
 // EL RADAR (doc 17 §5.1 y §5.2).
 //
@@ -599,6 +599,7 @@ export class RadarService {
         const perfil = {
           nombre: empresa.name,
           perfil: config.perfil,
+          lecciones: leccionesDelSemaforo(empresa.id),
           ...(await this.repo.catalogoResumido(empresa.id)),
         };
         for (const { codigo, item } of candidatas) {
@@ -634,7 +635,7 @@ export class RadarService {
               empresa.id,
               codigo,
               final,
-              LECTURA_ACTUAL,
+              lecturaActualDe(empresa.id),
               true,
             );
             r.con_detalle++;
@@ -700,17 +701,17 @@ export class RadarService {
         if (!config || (config.regiones ?? []).length === 0) continue;
         empresasLeidas++;
 
-        const catalogo = await this.repo.catalogoResumido(empresa.id);
         const perfil = {
           nombre: empresa.name,
           perfil: config.perfil,
-          ...catalogo,
+          lecciones: leccionesDelSemaforo(empresa.id),
+          ...(await this.repo.catalogoResumido(empresa.id)),
         };
-        // Lo nuevo y lo leído con reglas viejas que nadie ha tocado
-        // (decisión 19).
+        // Lo nuevo y lo leído con otras reglas o lecciones (decisiones 19 y 161).
+        const leidaCon = lecturaActualDe(empresa.id);
         const { hechas, releer } = await this.repo.lecturasDe(
           empresa.id,
-          LECTURA_ACTUAL,
+          leidaCon,
         );
         // Lo que cierra antes se lee primero: si la corrida se corta, lo
         // urgente ya quedó leído.
@@ -760,7 +761,7 @@ export class RadarService {
               empresa.id,
               proceso.codigo,
               final,
-              LECTURA_ACTUAL,
+              leidaCon,
               relectura,
             );
           } catch (error) {
