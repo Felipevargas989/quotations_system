@@ -175,6 +175,7 @@ const armar = (turnos: TurnoDeCaja[], movimientos: MovimientoDeCaja[]) => {
     turnosDesde: jest.fn().mockResolvedValue([]),
     turnoAnterior: jest.fn().mockResolvedValue(null),
     turnoAbierto: jest.fn().mockResolvedValue(ABIERTO),
+    pagosDeAloha: jest.fn().mockResolvedValue([]),
     movimientos: jest.fn().mockResolvedValue(movimientos),
     documentos: jest.fn().mockResolvedValue([]),
   };

@@ -4,7 +4,12 @@ import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient, esIdDeReserva } from './aloha.client';
 import { AlohaRepository, type FirmaDelAviso } from './aloha.repository';
 import { cabecerasDeHospitality, verificarFirmaAloha } from './firma';
-import { ReservasDeAlohaRepository } from './reservas.repository';
+import { pagoDeLaReserva, transaccionDelAviso } from './pagos';
+import { PagosDeAlohaRepository } from './pagos.repository';
+import {
+  filaDeLaReserva,
+  ReservasDeAlohaRepository,
+} from './reservas.repository';
 
 /** El cuerpo se guarda hasta este largo: un aviso de reserva pesa unos
  *  pocos KB, y la puerta es pública. */
@@ -47,6 +52,8 @@ export class AlohaService {
     // la API de Aloha y se guarda al día (lo pagado, la cabaña, el huésped).
     @Optional() private readonly cliente?: AlohaClient,
     @Optional() private readonly reservas?: ReservasDeAlohaRepository,
+    // Doc 26 §6: el pago avisado entra a la caja de recepción abierta.
+    @Optional() private readonly pagos?: PagosDeAlohaRepository,
   ) {
     this.logger.setContext(AlohaService.name);
   }
@@ -113,6 +120,7 @@ export class AlohaService {
     if (!nuevo) return { estado: 'repetido' };
     this.logger.info(`aviso de Aloha guardado (firma ${firma})`);
     if (firma === 'valida') await this.ponerAlDia(empresa, texto);
+    if (firma === 'valida') await this.revertirPago(empresa, texto);
     return { estado: 'guardado', firma };
   }
 
@@ -123,10 +131,59 @@ export class AlohaService {
     const id = reservaDelAviso(texto);
     if (!id || !this.cliente || !this.reservas) return;
     try {
-      await this.reservas.guardar(empresa, await this.cliente.reserva(id));
+      const reserva = await this.cliente.reserva(id);
+      await this.reservas.guardar(empresa, reserva);
+      await this.guardarPago(empresa, texto, reserva);
     } catch (error) {
       this.logger.warn(
         `no se pudo poner al día la reserva de Aloha ${id}: ${(error as Error)?.message ?? error}`,
+      );
+    }
+  }
+
+  /** Doc 26 §6: un pago registrado se guarda con la caja de recepción
+   *  abierta (si es de mesón). Si la reserva no trae el pago, se avisa en
+   *  el registro y la caja no lo cuenta. */
+  private async guardarPago(
+    empresa: number,
+    texto: string,
+    reserva: Awaited<ReturnType<AlohaClient['reserva']>>,
+  ): Promise<void> {
+    if (!this.pagos || tipoDelEvento(texto) !== 'booking.payment_registered')
+      return;
+    const transaccion = transaccionDelAviso(texto);
+    if (!transaccion) return;
+    const pago = pagoDeLaReserva(reserva, transaccion);
+    if (!pago) {
+      this.logger.warn(
+        `la reserva de Aloha ${reserva.code ?? reserva.id} no trae el pago ${transaccion} (campos: ${Object.keys(reserva).join(', ')})`,
+      );
+      return;
+    }
+    const fila = filaDeLaReserva(reserva);
+    await this.pagos.guardar(
+      empresa,
+      {
+        reserva_id: reserva.id,
+        codigo: fila.codigo,
+        huesped: fila.huesped,
+        cabana: fila.numero ? `Cabaña ${fila.numero}` : fila.cabana,
+      },
+      pago,
+    );
+  }
+
+  /** Doc 26 §6: un pago revertido deja de contar en la caja. */
+  private async revertirPago(empresa: number, texto: string): Promise<void> {
+    if (!this.pagos || tipoDelEvento(texto) !== 'booking.payment_reverted')
+      return;
+    const transaccion = transaccionDelAviso(texto);
+    if (!transaccion) return;
+    try {
+      await this.pagos.revertir(empresa, transaccion);
+    } catch (error) {
+      this.logger.warn(
+        `no se pudo revertir el pago de Aloha ${transaccion}: ${(error as Error)?.message ?? error}`,
       );
     }
   }

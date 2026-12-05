@@ -21,10 +21,17 @@ export default function DesistirDeLaLicitacion({
   const qc = useQueryClient();
   const [desistiendo, setDesistiendo] = useState(false);
   const desistir = useMutation({
-    mutationFn: (motivo: MotivoDelDescarte | null) =>
+    mutationFn: ({
+      motivo,
+      detalle,
+    }: {
+      motivo: MotivoDelDescarte | null;
+      detalle?: string;
+    }) =>
       actualizarOportunidad(oportunidadId, {
         estado: "descartada",
         motivo: motivo ?? undefined,
+        motivo_detalle: detalle,
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: claveDeLaFicha(oportunidadId) });
@@ -49,7 +56,7 @@ export default function DesistirDeLaLicitacion({
           subtitulo="Queda en «Descartadas» y se puede recuperar. Así el semáforo aprende."
           sinMotivo="Desistir sin motivo"
           ocupado={desistir.isPending}
-          onElegir={(motivo) => desistir.mutate(motivo)}
+          onElegir={(motivo, detalle) => desistir.mutate({ motivo, detalle })}
           onCancelar={() => setDesistiendo(false)}
         />
       )}

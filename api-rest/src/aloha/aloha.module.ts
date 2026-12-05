@@ -6,6 +6,7 @@ import { AlohaService } from './aloha.service';
 import { CierresDeCabanasController } from './cierres/cierres.controller';
 import { CierresDeCabanasRepository } from './cierres/cierres.repository';
 import { CierresDeCabanasService } from './cierres/cierres.service';
+import { PagosDeAlohaRepository } from './pagos.repository';
 import { ReservasDeAlohaRepository } from './reservas.repository';
 
 /** Los avisos de Aloha, el sistema de las cabañas, y el cierre de cabañas
@@ -19,6 +20,7 @@ import { ReservasDeAlohaRepository } from './reservas.repository';
     AlohaRepository,
     AlohaClient,
     ReservasDeAlohaRepository,
+    PagosDeAlohaRepository,
   ],
   // Facturación las usa para «Por boletear» (doc 26 §4).
   exports: [AlohaClient, ReservasDeAlohaRepository],

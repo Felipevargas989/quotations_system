@@ -264,6 +264,7 @@ const repo = () => ({
   turnos: jest.fn().mockResolvedValue([TURNO]),
   turno: jest.fn().mockResolvedValue(TURNO),
   turnoAnterior: jest.fn().mockResolvedValue(null),
+  pagosDeAloha: jest.fn().mockResolvedValue([]),
   movimientos: jest.fn().mockResolvedValue([
     {
       id: 1,
