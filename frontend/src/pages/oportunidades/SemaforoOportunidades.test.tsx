@@ -109,7 +109,7 @@ describe("El semáforo que aprende", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Regla aprobada")).toBeInTheDocument();
     expect(
-      screen.getByText(/leyó 21 decisiones · 1 lecciones · US\$0,04/),
+      screen.getByText(/leyó 21 decisiones · 1 lección · US\$0,04/),
     ).toBeInTheDocument();
     expect(screen.getByText("7 de 8")).toBeInTheDocument();
     expect(screen.queryByText("Proponer las de esta semana")).toBeNull();

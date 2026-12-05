@@ -154,7 +154,8 @@ function LineaDeLaPasada({
   return (
     <p className="mt-1 text-xs text-gray-500">
       Última pasada: semana del {diaCorto(c.semana)} · leyó {c.decisiones ?? 0}{" "}
-      decisiones · {c.propuestas ?? 0} lecciones
+      decisiones · {c.propuestas ?? 0}{" "}
+      {c.propuestas === 1 ? "lección" : "lecciones"}
       {costo ? ` · ${textoDeCosto(costo)}` : ""}
     </p>
   );
