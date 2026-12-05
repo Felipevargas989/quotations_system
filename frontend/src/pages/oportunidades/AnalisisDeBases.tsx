@@ -42,11 +42,13 @@ import {
   selloDeLaIntegridad,
   selloDeLasExigencias,
   selloDeLosDocumentos,
+  hayVeredicto,
 } from "./relacionDeLasBases";
 import TituloDeBloque from "./TituloDeBloque";
 import { pedidoDeLosAnexos, precioDeLosAnexos } from "./postuladasDeAntes";
 import { criteriosDeEvaluacion, esDeLaLey } from "./criteriosDeEvaluacion";
-import { useChecklistDeDocumentos } from "./useChecklistDeDocumentos";
+import { documentosQuePiden } from "./checklistDeDocumentos";
+import { useVeredicto } from "./useVeredicto";
 import { useGeneraciones } from "./useGeneraciones";
 import { claveDeLaOferta } from "./vueltaDeLaPostulacion";
 
@@ -240,11 +242,9 @@ function Relacionado({
   /** Hay bases subidas: se le puede preguntar a la IA. */
   readonly conBases: boolean;
 }) {
-  const filas = useChecklistDeDocumentos(
-    oportunidadId,
-    r,
-    ficha.proceso.fecha_cierre ?? null,
-  );
+  // Decisión 159.3: si cada documento está lo dice «Validar todo».
+  const { data: v } = useVeredicto(oportunidadId);
+  const filas = hayVeredicto(v) ? v.filas : [];
   const { data: trabajo } = useQuery({
     queryKey: claveDeLaOferta(oportunidadId),
     queryFn: () => getOfertaDeLaPostulacion(oportunidadId),
@@ -304,8 +304,8 @@ function Relacionado({
         : null,
     ),
     exigencias: selloDeLasExigencias([...estados.values()]),
-    documentos: selloDeLosDocumentos(filas),
-    integridad: selloDeLaIntegridad(filas),
+    documentos: selloDeLosDocumentos(v),
+    integridad: selloDeLaIntegridad(v),
   };
   const { dejanFuera } = alertasDelAnalisis(r);
   // Decisión 117: piden el servicio en otro lugar, no en el complejo de la
@@ -377,7 +377,8 @@ function Relacionado({
       />
 
       <DocumentosAPresentar
-        filas={filas}
+        pedidos={documentosQuePiden(r)}
+        veredicto={v}
         sinChecklist={!r.documentos?.length}
       />
 
