@@ -4,6 +4,7 @@ import {
   type ProcesoParaLeer,
 } from '../lectura/lectura.service';
 import { enParalelo } from '../radar.service';
+import { guardarAprobadasDelSemaforo } from '../semaforo/semaforo';
 import {
   abierto,
   armar,
@@ -383,6 +384,37 @@ describe('RadarService — compras ágiles', () => {
 });
 
 describe('RadarService — la lectura', () => {
+  it('con lecciones del semáforo aprobadas, las lee y relee con otra versión (decisión 161)', async () => {
+    guardarAprobadasDelSemaforo(new Map([[1, [{ id: 3, texto: 'Regla 3' }]]]));
+    try {
+      const { radar, repo, lectura } = armar();
+      repo.procesosAbiertos.mockResolvedValue([abierto('P1')]);
+      lectura.leer.mockResolvedValue({
+        semaforo: 'amarillo',
+        etiquetas: ['evento'],
+        se_hace_en_el_complejo: 'dudoso',
+        razon: 'x',
+      });
+      await radar.correr('reloj');
+      expect(lectura.leer).toHaveBeenCalledWith(
+        expect.objectContaining({ codigo: 'P1' }),
+        expect.objectContaining({ lecciones: ['Regla 3'] }),
+        expect.any(Object),
+      );
+      const version = `${LECTURA_ACTUAL}, lecciones 3`;
+      expect(repo.lecturasDe).toHaveBeenCalledWith(1, version);
+      expect(repo.guardarLectura).toHaveBeenCalledWith(
+        1,
+        'P1',
+        expect.any(Object),
+        version,
+        false,
+      );
+    } finally {
+      guardarAprobadasDelSemaforo(new Map());
+    }
+  });
+
   it('lee una vez por empresa, solo sus regiones, y aplica las reglas', async () => {
     const { radar, repo, lectura, leidas } = armar();
     repo.procesosAbiertos.mockResolvedValue([
@@ -411,6 +443,7 @@ describe('RadarService — la lectura', () => {
         perfil: 'Complejo turístico en Quillón',
         paquetes: ['Evento: matrimonio'],
         fijos: ['Garzón'],
+        lecciones: [],
       },
       expect.any(Object),
     );
