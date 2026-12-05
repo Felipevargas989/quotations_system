@@ -100,10 +100,20 @@ export function BotonesDelBanco({
     <ConfirmInline
       question={
         pregunta === "aprobar"
-          ? `¿Los ${n} pagos quedaron procesados en el banco?`
-          : `¿Devolver las ${n} a pendiente?`
+          ? n === 1
+            ? "¿El pago quedó procesado en el banco?"
+            : `¿Los ${String(n)} pagos quedaron procesados en el banco?`
+          : n === 1
+            ? "¿Devolver la seleccionada a pendiente?"
+            : `¿Devolver las ${String(n)} a pendiente?`
       }
-      yesLabel={pregunta === "aprobar" ? "Sí, procesados" : "Sí, devolver"}
+      yesLabel={
+        pregunta === "aprobar"
+          ? n === 1
+            ? "Sí, procesado"
+            : "Sí, procesados"
+          : "Sí, devolver"
+      }
       tono={pregunta === "aprobar" ? "exito" : "peligro"}
       busy={aprobar.isPending || seCayo.isPending}
       onYes={() =>
