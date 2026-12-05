@@ -17,6 +17,8 @@
 // - Lo marcado con `data-solo-hoja` (escondido con `hidden` en pantalla)
 //   aparece solo en la hoja: lo escrito en las tareas (doc 10 §21), «Llegó»
 //   y el cargo repetido en cada fila (Felipe, 28-11-2026).
+// - Lo marcado con `data-bloque-hoja` salta entero a la hoja siguiente si
+//   no cabe (cada evento con su gente, la planta, el staff; 05-12-2026).
 
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -78,6 +80,10 @@ ${estilos}
   tr { break-inside:avoid; page-break-inside:avoid; }
   thead { display:table-header-group; }
   [data-titulo-hoja] { break-after:avoid; page-break-after:avoid; }
+  /* Los bloques saltan enteros (Felipe, 05-12-2026): cada evento con su
+     gente, la planta, el staff. Solo un bloque más largo que una hoja
+     se parte, con los títulos de columna repetidos arriba. */
+  [data-bloque-hoja] { break-inside:avoid; page-break-inside:avoid; }
   /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
   td[data-celda-tarea] { border-left:1px dashed #d1d5db; }
   /* La hoja usa todo el ancho del papel, sin el marco de la pantalla. */

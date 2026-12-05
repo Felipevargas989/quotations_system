@@ -874,9 +874,8 @@ function EvaluacionesModal({
   readonly onCerrado: () => void;
   readonly onCancelar: () => void;
 }) {
-  // Solo el freelance con nombre: la planta no se evalúa en los eventos
-  // (Felipe, 05-12-2026, doc 10 §21).
-  const personas = useMemo(() => aEvaluar(staff), [staff]);
+  // Solo el freelance con jornada en ESTE evento (doc 10 §21, aEvaluar).
+  const personas = useMemo(() => aEvaluar(staff, evento.id), [staff, evento]);
 
   const [notas, setNotas] = useState<
     Map<number, { stars: number | null; note: string }>
@@ -939,7 +938,7 @@ function EvaluacionesModal({
       }
     >
       {personas.length === 0 && (
-        <p className="text-sm text-gray-500">Solo trabajó gente de planta: en los eventos no se evalúa.</p>
+        <p className="text-sm text-gray-500">Sin freelance en este evento.</p>
       )}
       <ul className="divide-y divide-gray-100">
         {personas.map(([id, nombre]) => (
