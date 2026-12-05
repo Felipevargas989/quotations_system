@@ -576,12 +576,23 @@ function TablaDeGente({
   }
 
   return (
-    <table className="w-full text-sm">
+    // `data-tabla-gente` y `data-hoja-col`: en la hoja, anchos fijos para
+    // que las tareas tengan su espacio (imprimirHoja, 05-12-2026).
+    <table data-tabla-gente className="w-full text-sm">
       <thead>
         <tr className="text-left text-xs uppercase text-gray-400">
-          <th className="font-medium pb-1 w-40">Cargo</th>
-          <th className="font-medium pb-1">Persona</th>
-          <th className="font-medium pb-1 w-32 text-right">Horario</th>
+          <th data-hoja-col="cargo" className="font-medium pb-1 w-40">
+            Cargo
+          </th>
+          <th data-hoja-col="persona" className="font-medium pb-1">
+            Persona
+          </th>
+          <th
+            data-hoja-col="horario"
+            className="font-medium pb-1 w-32 text-right"
+          >
+            Horario
+          </th>
           <th data-no-imprimir className="font-medium pb-1 w-16 text-right">
             Horas
           </th>
@@ -589,6 +600,7 @@ function TablaDeGente({
               29-11-2026: «las horas están de más»). */}
           <th
             data-solo-hoja
+            data-hoja-col="colacion"
             className="hidden font-medium pb-1 pr-4 w-24 text-right"
           >
             Colación
@@ -597,8 +609,12 @@ function TablaDeGente({
               y una casilla «Llegó» para marcar con lápiz. En la pantalla
               siguen el tipo, el estado y el pago. */}
           {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
-          <th className="font-medium pb-1 pl-3 w-60">Tarea AM</th>
-          <th className="font-medium pb-1 pl-3 w-60">Tarea PM</th>
+          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
+            Tarea AM
+          </th>
+          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
+            Tarea PM
+          </th>
           <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">
             Tipo
           </th>
@@ -612,6 +628,7 @@ function TablaDeGente({
               29-11-2026). */}
           <th
             data-solo-hoja
+            data-hoja-col="llego"
             className="hidden font-medium pb-1 w-10 text-center"
           >
             Llegó
@@ -673,6 +690,7 @@ function TablaDeGente({
                   )}
                 </td>
                 <td
+                  data-hoja-col="persona"
                   className={`py-1 whitespace-nowrap ${vacia ? "text-amber-700" : "text-gray-900"}`}
                 >
                   {vacia ? (

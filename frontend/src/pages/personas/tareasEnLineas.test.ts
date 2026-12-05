@@ -8,8 +8,8 @@ import {
 } from "./tareasEnLineas";
 
 describe("tareasEnLineas (doc 10 §21, 05-12-2026)", () => {
-  it("el tope de las casillas AM y PM es 28", () => {
-    expect(TOPE_TAREA).toBe(28);
+  it("el tope de las casillas AM y PM es 22", () => {
+    expect(TOPE_TAREA).toBe(22);
   });
   it("cada línea lleva su punto en pantalla y se guarda sin él", () => {
     expect(aPantalla("Montar\nLavar")).toBe("• Montar\n• Lavar");

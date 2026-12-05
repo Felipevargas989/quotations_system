@@ -1,10 +1,12 @@
 // Las tareas del Plan del día en líneas con su punto (doc 10 §21,
 // 05-12-2026). Lo puro, aparte de la casilla para probarlo.
 
-/** Caracteres por línea en las casillas Tarea AM y Tarea PM. Medido el
- *  05-12-2026 en la columna de 15rem con letra de 12 px: 28 caben hasta en
- *  MAYÚSCULAS (≈7,1 px por letra) y la hoja impresa tiene más espacio. */
-export const TOPE_TAREA = 28;
+/** Caracteres por línea en las casillas Tarea AM y Tarea PM, el mismo en
+ *  pantalla y en la hoja. Medido el 05-12-2026 con letra de 12 px (9 pt):
+ *  manda el papel, donde cada columna de tarea mide 48 mm (≈160 px para
+ *  el texto, después del punto). 22 caben hasta en MAYÚSCULAS (≈7,1 px por
+ *  letra); en la pantalla la columna tiene 213 px y sobra. */
+export const TOPE_TAREA = 22;
 /** En «Tareas generales del día», que van a todo el ancho de la hoja. */
 export const TOPE_GENERALES = 90;
 
