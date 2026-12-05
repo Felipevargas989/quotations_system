@@ -1,31 +1,42 @@
 /**
- * ¿Esa persona está pagada?
+ * ¿En qué está el pago de esa persona?
  *
- * UN SOLO MONTO, DOS ESTADOS (Felipe, 17-08): "como se carga el total,
- * no por separado, hay dos estados: pendiente y pagada, no existe el
- * parcial". Al banco sube UNA transferencia por persona —su total
- * consolidado—, así que no hay pago a medias que mostrar.
+ * UN SOLO MONTO (Felipe, 17-08): "como se carga el total, no por
+ * separado, hay dos estados: pendiente y pagada, no existe el parcial".
+ * Al banco sube UNA transferencia por persona —su total consolidado—,
+ * así que no hay pago a medias que mostrar.
+ *
+ * EL TERCER ESTADO, SELECCIONADA (doc 10 §22, 05-12-2026): en Office
+ * Banking primero se SELECCIONA cada transferencia y después se aprueban
+ * hasta 20 con Santander Pass. Seleccionada no es pagada: si el banco se
+ * cae antes de aprobar, nadie cobró. La Nómina 05-12-2026 dejó 7 personas
+ * pagadas en Eventia sin haber recibido nada por mezclar los dos tiempos.
  *
  * En la base el pago sigue guardándose en dos marcas (jornada y
  * propina) porque así nació; acá se tratan como una sola cosa: pagada
  * cuando TODO lo que se le debe está marcado.
  */
+export type EstadoDelPago = "pagada" | "seleccionada" | "pendiente";
+
 export const estadoDelPago = (p: {
   totalJornada: number;
   totalPropina: number;
   pagos: readonly {
     jornada_paid?: boolean | null;
     propina_paid?: boolean | null;
+    selected_at?: string | null;
   }[];
-}): "pagada" | "pendiente" => {
+}): EstadoDelPago => {
   if (p.pagos.length === 0) return "pendiente";
+  // Nada que pagar tampoco es "pagada": no hubo transferencia.
+  if (p.totalJornada === 0 && p.totalPropina === 0) return "pendiente";
   const jornadaLista =
     p.totalJornada === 0 || p.pagos.every((g) => !!g.jornada_paid);
   const propinaLista =
     p.totalPropina === 0 || p.pagos.every((g) => !!g.propina_paid);
-  // Nada que pagar tampoco es "pagada": no hubo transferencia.
-  if (p.totalJornada === 0 && p.totalPropina === 0) return "pendiente";
-  return jornadaLista && propinaLista ? "pagada" : "pendiente";
+  if (jornadaLista && propinaLista) return "pagada";
+  // Una línea con dos fichas (mismo RUT) se selecciona entera.
+  return p.pagos.every((g) => !!g.selected_at) ? "seleccionada" : "pendiente";
 };
 
 /**

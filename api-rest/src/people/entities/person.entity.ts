@@ -219,6 +219,8 @@ export class PayrollPerson {
   jornada_paid: boolean;
   propina_paid: boolean;
   paid_at: string | null;
+  /** Seleccionada en el banco, sin aprobar (doc 10 §22, migración 233). */
+  selected_at?: string | null;
 }
 
 /** Un recado operativo de un día: lo que el personal tiene que hacer.

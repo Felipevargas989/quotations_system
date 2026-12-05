@@ -492,6 +492,25 @@ export const marcarPago = async (
     pago,
   )) as PagoPersona;
 
+/** «Seleccionada en el banco» (true), o «Quitar» y «Se cayó el banco»
+ *  (false). Seleccionada NO es pagada (doc 10 §22). */
+export const seleccionarEnElBanco = async (
+  id: number,
+  personIds: number[],
+  seleccionada: boolean,
+) =>
+  (await apiRequest(`${API_ROUTES.PEOPLE}/payrolls/${id}/seleccion`, "PATCH", {
+    person_ids: personIds,
+    seleccionada,
+  })) as { personas: number };
+
+/** «Pagos procesados»: las seleccionadas pasan a pagadas, todas con la
+ *  misma hora (doc 10 §22). */
+export const aprobarEnElBanco = async (id: number, personIds: number[]) =>
+  (await apiRequest(`${API_ROUTES.PEOPLE}/payrolls/${id}/aprobar`, "POST", {
+    person_ids: personIds,
+  })) as { pagadas: number; paid_at: string };
+
 /** Todo lo que esa persona ha trabajado: jornadas y propinas, con su
  *  evento y si ya se liquidaron. */
 export const getHistorial = async (personId: number) =>

@@ -263,6 +263,8 @@ export interface Nomina {
   personas?: number;
   /** Cuántas de esas personas ya están pagadas. */
   pagadas?: number;
+  /** Seleccionadas en el banco, todavía sin aprobar (doc 10 §22). */
+  seleccionadas?: number;
   /** Lo que suma la nómina. */
   total?: number;
   /** "banco" = subida, pendiente de pago. "pagada" = no queda nadie. */
@@ -278,6 +280,8 @@ export interface PagoPersona {
   jornada_paid: boolean;
   propina_paid: boolean;
   paid_at: string | null;
+  /** Seleccionada en el banco, sin aprobar (doc 10 §22, migración 233). */
+  selected_at?: string | null;
 }
 
 export interface NominaDetalle extends Nomina {

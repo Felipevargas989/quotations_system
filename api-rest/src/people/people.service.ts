@@ -11,7 +11,6 @@ import {
   CreatePayrollDto,
   CreatePoolDto,
   CreateReviewDto,
-  PagoDto,
   PreviaPreliminarDto,
   ReabrirLiquidacionDto,
   RepartirDto,
@@ -38,6 +37,7 @@ import { filaTraidaAlEvento } from './utils/fila-traida-al-evento';
 import { mesesAtras } from './utils/meses-atras';
 import { noEsJornadaDeEvento } from './utils/propina-de-otros-eventos';
 import { normalizarRut } from './utils/rut';
+import { estadoEnElBanco } from './utils/seleccion-del-banco';
 import { esPlantaDesde, hoyEnChile, leTocaPlanta } from './utils/tipo-vigente';
 import { valorDeLaSillaNueva, valorizarVacias } from './utils/valor-del-cargo';
 
@@ -1490,7 +1490,12 @@ export class PeopleService {
     return nominas.map((n) => {
       const suyos = pagos.filter((p) => p.payroll_id === n.id);
       const pagadas = suyos.filter(
-        (p) => p.jornada_paid && p.propina_paid,
+        (p) => estadoEnElBanco(p) === 'pagada',
+      ).length;
+      // Seleccionadas en el banco, sin aprobar (doc 10 §22): no cambian
+      // el estado, que sigue «En el banco» hasta que todas estén pagadas.
+      const seleccionadas = suyos.filter(
+        (p) => estadoEnElBanco(p) === 'seleccionada',
       ).length;
       const total = montos.reduce(
         (t, f) =>
@@ -1503,6 +1508,7 @@ export class PeopleService {
         ...n,
         personas: suyos.length,
         pagadas,
+        seleccionadas,
         total,
         estado:
           suyos.length > 0 && pagadas === suyos.length ? 'pagada' : 'banco',
@@ -1517,30 +1523,8 @@ export class PeopleService {
     return { ...payroll, jornadas, propinas, pagos };
   }
 
-  /** "Ya la pagué" se marca EN EL MOMENTO, no después — por eso ahora
-   *  existe "pendiente". Jornada y propina por separado. */
-  /**
-   * LA NÓMINA TIENE QUE SER SUYA (revisión del 16-08).
-   *
-   * Marcar un pago tomaba el id de la nómina de la URL y no comprobaba
-   * de quién era. Y como la llave única de payroll_people es
-   * (payroll_id, person_id) —sin la empresa—, el upsert no fallaba: le
-   * cambiaba el dueño a la fila de la otra empresa. Cualquier usuario
-   * con sesión podía marcar como pagada una nómina ajena probando
-   * números en la URL.
-   *
-   * findPayroll ya filtra por empresa y responde "no existe" si no es
-   * suya: preguntarle primero cierra el agujero.
-   */
-  async marcarPago(payrollId: number, dto: PagoDto, companyId: number) {
-    await this.repo.findPayroll(payrollId, companyId);
-    const cambios: Record<string, unknown> = {
-      paid_at: new Date().toISOString(),
-    };
-    if (dto.jornada_paid !== undefined) cambios.jornada_paid = dto.jornada_paid;
-    if (dto.propina_paid !== undefined) cambios.propina_paid = dto.propina_paid;
-    return this.repo.upsertPago(companyId, payrollId, dto.person_id, cambios);
-  }
+  // Marcar, seleccionar y aprobar pagos viven en PagoEnElBancoService
+  // (doc 10 §22): la nómina sigue los dos tiempos del banco.
 
   // ================= LAS NOTAS DEL DÍA =================
 
