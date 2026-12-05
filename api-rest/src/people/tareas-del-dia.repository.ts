@@ -24,7 +24,7 @@ export class TareasDelDiaRepository {
 
   private falla(donde: string, error: { message?: string } | null) {
     if (!error) return;
-    this.logger.error(`${donde}: ${error.message ?? String(error)}`);
+    this.logger.error(`${donde}: ${error.message ?? JSON.stringify(error)}`);
     throw new InternalServerErrorException('No se pudieron guardar las tareas');
   }
 
