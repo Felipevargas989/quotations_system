@@ -13,8 +13,9 @@ export default function ConfirmInline({
   readonly question: string;
   readonly yesLabel?: string;
   // El rojo es para lo que destruye. Una marca que se puede deshacer
-  // (07-08: "ya lo llamé") pide el tono sereno (azul).
-  readonly tono?: "peligro" | "normal";
+  // (07-08: "ya lo llamé") pide el tono sereno (azul). El verde es para
+  // dar algo por hecho (05-12-2026: «Sí, pagadas» al aprobar en el banco).
+  readonly tono?: "peligro" | "normal" | "exito";
   readonly onYes: () => void;
   readonly onNo: () => void;
   readonly busy?: boolean;
@@ -29,7 +30,9 @@ export default function ConfirmInline({
         className={`shrink-0 whitespace-nowrap px-2.5 py-1 text-white rounded-lg font-bold disabled:opacity-50 ${
           tono === "peligro"
             ? "bg-red-600 hover:bg-red-700"
-            : "bg-blue-600 hover:bg-blue-700"
+            : tono === "exito"
+              ? "bg-emerald-600 hover:bg-emerald-700"
+              : "bg-blue-600 hover:bg-blue-700"
         }`}
       >
         {busy ? "…" : yesLabel}

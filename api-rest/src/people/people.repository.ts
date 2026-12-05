@@ -1096,7 +1096,7 @@ export class PeopleRepository {
     if (payrollIds.length === 0) return [];
     const { data, error } = await this.supabase.client
       .from('payroll_people')
-      .select('payroll_id, person_id, jornada_paid, propina_paid')
+      .select('payroll_id, person_id, jornada_paid, propina_paid, selected_at')
       .eq('company_id', companyId)
       .in('payroll_id', payrollIds);
     if (error) throw error;
