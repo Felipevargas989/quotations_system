@@ -12,6 +12,7 @@
 // descartan, se estudian y se postulan. El 29-10, de cada 8 verdes que
 // Felipe tocó, descartó 7.
 
+import { DESCARTES_SIN_CULPA_DEL_COLOR } from '../decisiones/decisiones';
 import { LECTURA_ACTUAL } from '../lectura/lectura.service';
 
 export type Color = 'verde' | 'amarillo' | 'rojo';
@@ -72,6 +73,9 @@ export type FilaDeDecision = {
   decision: string;
   semaforo: string | null;
   creado_en: string;
+  /** El porqué de un descarte; desde la decisión 162, «fecha_ocupada» y
+   *  «no_alcanzo» no cuentan como verde descartada. */
+  motivo?: string | null;
 };
 
 /** Lo que se cuenta por color. «me_interesa» es el estado en_estudio. */
@@ -163,7 +167,11 @@ export const medirPorSemana = (
       const set = tocadas.get(semana.desde) ?? new Set<number>();
       set.add(f.oportunidad_id);
       tocadas.set(semana.desde, set);
-      if (f.decision === 'descartada') {
+      // Fecha ocupada o no se alcanzó: la verde acertó (decisión 162).
+      if (
+        f.decision === 'descartada' &&
+        !DESCARTES_SIN_CULPA_DEL_COLOR.has(f.motivo ?? '')
+      ) {
         const d = verdesDescartadas.get(semana.desde) ?? new Set<number>();
         d.add(f.oportunidad_id);
         verdesDescartadas.set(semana.desde, d);
@@ -200,6 +208,7 @@ export const casosDe = (
       codigo: string;
       razon: string | null;
       motivo: string | null;
+      motivo_detalle?: string | null;
     }
   >,
   procesos: ReadonlyMap<
@@ -229,7 +238,12 @@ export const casosDe = (
       razon: f.razon,
       camino: [],
     };
-    caso.camino.push(f.motivo ? `${f.decision} (${f.motivo})` : f.decision);
+    // Con «Otro», la línea que escribió la empresa (decisión 162).
+    const porque =
+      f.motivo && f.motivo_detalle
+        ? `${f.motivo}: ${recortar(f.motivo_detalle, 120)}`
+        : f.motivo;
+    caso.camino.push(porque ? `${f.decision} (${porque})` : f.decision);
     porCodigo.set(f.codigo, caso);
   }
   return [...porCodigo.values()];
@@ -273,7 +287,8 @@ export const INSTRUCCIONES_DE_LAS_LECCIONES = [
   '- Nada se deja de mostrar: las lecciones solo cambian el color, no esconden nada.',
   '- No repitas una lección ya aprobada, rechazada o propuesta sin decidir (te las paso). Si una aprobada choca con lo que pasó después, puedes proponer otra que la corrija.',
   '- El monto mínimo de la empresa ya pinta rojo lo que pide menos: no propongas otra regla de monto mínimo.',
-  '- «descartada (no_alcanzo)» suele ser una licitación que cerró sin que la empresa alcanzara a postular: no dice que el color estuviera mal.',
+  '- «descartada (no_alcanzo)» (cerró sin que la empresa alcanzara a postular) y «descartada (fecha_ocupada)» (la empresa ya tenía otro evento ese día) NO dicen que el color estuviera mal: la oportunidad calzaba. No propongas lecciones con ellas.',
+  '- «descartada (no_me_conviene)» es que la empresa no la ve rentable o atractiva; «descartada (otro: …)» trae lo que escribió la empresa.',
   '- Escribe en español de Chile, simple, sin jerga.',
 ].join('\n');
 

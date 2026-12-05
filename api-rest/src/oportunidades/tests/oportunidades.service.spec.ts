@@ -469,7 +469,12 @@ describe('OportunidadesService — el porqué de un descarte (decisión 113)', (
     expect(repo.actualizar).toHaveBeenCalledWith(1, 9, {
       estado: 'descartada',
     });
-    expect(decisiones.ponerMotivo).toHaveBeenCalledWith(1, 9, 'muy_lejos');
+    expect(decisiones.ponerMotivo).toHaveBeenCalledWith(
+      1,
+      9,
+      'muy_lejos',
+      undefined,
+    );
   });
 
   it('sin motivo, o con otro estado, no se anota ningún porqué', async () => {

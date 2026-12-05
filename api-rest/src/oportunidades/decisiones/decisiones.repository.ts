@@ -22,6 +22,7 @@ export class DecisionesRepository {
     companyId: number,
     oportunidadId: number,
     motivo: MotivoDelDescarte,
+    detalle?: string | null,
   ): Promise<{ motivo: MotivoDelDescarte } | null> {
     const { data, error } = await this.db
       .from(DECISIONES)
@@ -36,7 +37,11 @@ export class DecisionesRepository {
     if (!ultimo) return null;
     const { error: alGuardar } = await this.db
       .from(DECISIONES)
-      .update({ motivo })
+      // La línea escrita vale solo con «Otro» (decisión 162).
+      .update({
+        motivo,
+        motivo_detalle: motivo === 'otro' ? detalle?.trim() || null : null,
+      })
       .eq('id', ultimo.id)
       .eq('company_id', companyId);
     if (alGuardar) throw alGuardar;

@@ -420,7 +420,12 @@ export class OportunidadesService {
     }
     // Decisión 113: el descarte ya quedó anotado por la base; aquí, su porqué.
     if (cambios.estado === 'descartada' && dto.motivo && this.decisiones) {
-      await this.decisiones.ponerMotivo(companyId, id, dto.motivo);
+      await this.decisiones.ponerMotivo(
+        companyId,
+        id,
+        dto.motivo,
+        dto.motivo_detalle,
+      );
     }
     // Decisión 104 (28-10): ganada a mano, su cotización vinculada queda
     // aceptada con su cuota a 30 días, como cuando el resultado llega solo.

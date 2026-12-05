@@ -177,6 +177,7 @@ function Ficha({ ficha }: { readonly ficha: FichaDeOportunidad }) {
       responsable_id?: string | null;
       notas?: string | null;
       motivo?: MotivoDelDescarte;
+      motivo_detalle?: string;
     }) => actualizarOportunidad(ficha.id, cambios),
     onSuccess: (respuesta) => {
       setDescartando(false);
@@ -210,10 +211,11 @@ function Ficha({ ficha }: { readonly ficha: FichaDeOportunidad }) {
       {descartando && (
         <PorQueDescartas
           ocupado={guardar.isPending}
-          onElegir={(motivo) =>
+          onElegir={(motivo, detalle) =>
             guardar.mutate({
               estado: "descartada",
               motivo: motivo ?? undefined,
+              motivo_detalle: detalle,
             })
           }
           onCancelar={() => setDescartando(false)}
