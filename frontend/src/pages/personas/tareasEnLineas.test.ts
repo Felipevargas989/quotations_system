@@ -1,30 +1,41 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANCHO_TAREA,
+  aPantalla,
+  desdePantalla,
+  partirLinea,
+  tareasLimpias,
+  TOPE_TAREA,
   aNotas,
   conNota,
-  LINEAS_POR_TAREA,
   sinNota,
-  TOPE_TAREA,
 } from "./tareasEnLineas";
 
 describe("tareasEnLineas (doc 10 §21, 05-12-2026)", () => {
-  it("cada tarea: 150 px de ancho, 2 líneas y 48 caracteres", () => {
-    expect(ANCHO_TAREA).toBe(150);
-    expect(LINEAS_POR_TAREA).toBe(2);
-    expect(TOPE_TAREA).toBe(48);
+  it("el tope de las casillas AM y PM es 22", () => {
+    expect(TOPE_TAREA).toBe(22);
   });
-  it("cada línea guardada es una nota; las vacías no cuentan", () => {
-    expect(aNotas(" Montar \n\n Lavar")).toEqual([
-      { id: 0, texto: "Montar" },
-      { id: 1, texto: "Lavar" },
+  it("cada línea lleva su punto en pantalla y se guarda sin él", () => {
+    expect(aPantalla("Montar\nLavar")).toBe("• Montar\n• Lavar");
+    expect(desdePantalla("• Montar\n• Lavar")).toBe("Montar\nLavar");
+  });
+  it("parte por palabras; a la mitad solo una palabra más larga que el tope", () => {
+    expect(partirLinea("uno dos tres cuatro", 8)).toEqual([
+      "uno dos",
+      "tres",
+      "cuatro",
     ]);
-    expect(aNotas(null)).toEqual([]);
+    expect(partirLinea("abcdefghij", 4)).toEqual(["abcd", "efgh", "ij"]);
   });
-  it("agregar va al final; quitar saca esa posición; sin nada es null", () => {
-    expect(conNota("Montar", " Lavar ")).toBe("Montar\nLavar");
-    expect(conNota(null, "Montar")).toBe("Montar");
-    expect(sinNota("Montar\nLavar", 0)).toBe("Lavar");
-    expect(sinNota("Montar", 0)).toBeNull();
+  it("lo que se guarda: sin líneas vacías ni espacios de más; vacío es null", () => {
+    expect(tareasLimpias(" Montar \n\n  Lavar ")).toBe("Montar\nLavar");
+    expect(tareasLimpias(" \n ")).toBeNull();
+  });
+  it("Notas del día: cada línea es una nota; agregar al final, quitar por posición", () => {
+    expect(aNotas(" Sacar \n\n Bus")).toEqual([
+      { id: 0, texto: "Sacar" },
+      { id: 1, texto: "Bus" },
+    ]);
+    expect(conNota("Sacar", " Bus ")).toBe("Sacar\nBus");
+    expect(sinNota("Sacar", 0)).toBeNull();
   });
 });

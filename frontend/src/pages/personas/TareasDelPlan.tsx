@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../../components/toast/Toast";
 import {
@@ -8,15 +8,15 @@ import {
   type TareasDelDia,
 } from "../../services/tareas-del-dia.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import { LineasDeTareas, ListaDeTareas } from "./ListaDeTareas";
 import ListaDeNotas from "../../components/ListaDeNotas";
 import {
-  ANCHO_TAREA,
   aNotas,
   conNota,
-  LINEAS_POR_TAREA,
   sinNota,
   TOPE_NOTA_DEL_DIA,
   TOPE_TAREA,
+  tareasLimpias,
 } from "./tareasEnLineas";
 
 // LAS TAREAS DEL PLAN DEL DÍA (Felipe, 05-12-2026, doc 10 §21)
@@ -27,15 +27,16 @@ import {
 // etapa del proceso (el 28/29-11 se probó ahí y se retiró).
 //
 // - Tarea AM y Tarea PM por persona y día (dos turnos el mismo día = las
-//   mismas tareas), y el recuadro «Notas del día».
-// - Las dos con la pieza de notas de la ficha de cocina (ListaDeNotas):
-//   cada tarea o nota con su cuadradito ■ y su «x»; Enter agrega otra y
-//   guarda al tiro. Letra de 12 px (la de los títulos de columna).
-// - Cada tarea AM/PM: texto de ancho fijo (150 px, igual en pantalla y en
-//   la hoja), máximo 2 líneas y 48 caracteres (doc 10 §21). La fila crece
-//   con la celda más larga, todo alineado arriba.
-// - En la hoja impresa sale lo escrito con su cuadradito; lo vacío sale en
-//   blanco para escribir a mano, como antes.
+//   mismas tareas), y el recuadro «Notas del día»: la pieza de notas de la
+//   ficha de cocina (Felipe, 05-12-2026: solo las notas; las tareas AM/PM
+//   quedan como estaban, con su lista «•»).
+// - Cada casilla es una lista de puntos (ListaDeTareas): Enter agrega una
+//   tarea, letra 9 y un tope de caracteres por línea; la fila entera crece
+//   con la casilla más larga, todo alineado arriba (Felipe, 05-12-2026).
+// - Se guarda al salir de la casilla, sin botón. La casilla tiene ancho
+//   fijo y al guardar solo cambia el color del borde.
+// - En la hoja impresa sale lo escrito; lo vacío sale en blanco para
+//   escribir a mano, como antes.
 // - Las edita quien tiene el permiso de Personal; el resto las ve.
 // - Un día liquidado se sigue pudiendo anotar: las tareas no tocan plata.
 
@@ -56,10 +57,34 @@ function useTareasDelDia(dia: string) {
   });
 }
 
-/** Guardar de a uno por persona (o por las notas del día): dos cambios
- *  seguidos nunca llegan al motor al revés (lo pilló la prueba del lab). */
-const avisoDeError = (e: unknown) =>
-  toast.error(`No se guardaron las tareas: ${humanizeApiError(e)}`);
+const limpio = tareasLimpias;
+
+/** Escape: vuelve a lo guardado y sale de la casilla. */
+const deshacer = (poner: (v: string) => void, original: string) => {
+  poner(original);
+  setTimeout(() => (document.activeElement as HTMLElement | null)?.blur());
+};
+
+/** El borde de la casilla: gris; verde un momento al guardar; rojo si falló. */
+type Aviso = "nada" | "guardado" | "error";
+const BORDE: Record<Aviso, string> = {
+  nada: "border-gray-200",
+  guardado: "border-emerald-400",
+  error: "border-red-400",
+};
+
+function useAviso() {
+  const [aviso, setAviso] = useState<Aviso>("nada");
+  const reloj = useRef<number>();
+  const avisar = (a: Aviso) => {
+    setAviso(a);
+    window.clearTimeout(reloj.current);
+    if (a === "guardado")
+      reloj.current = window.setTimeout(() => setAviso("nada"), 1200);
+  };
+  useEffect(() => () => window.clearTimeout(reloj.current), []);
+  return [aviso, avisar] as const;
+}
 
 /** Las dos celdas de una fila: Tarea AM y Tarea PM de esa persona. La silla
  *  vacía lleva las dos celdas en blanco (no es nadie todavía). */
@@ -89,37 +114,30 @@ function CeldasDeLaPersona({
   const qc = useQueryClient();
   const { data } = useTareasDelDia(plan.dia);
   const guardadas = data?.personas.find((t) => t.person_id === personId);
-  const am = guardadas?.tareas_am ?? null;
-  const pm = guardadas?.tareas_pm ?? null;
+  const am0 = guardadas?.tareas_am ?? "";
+  const pm0 = guardadas?.tareas_pm ?? "";
+  const [am, setAm] = useState(am0);
+  const [pm, setPm] = useState(pm0);
+  const [escribiendo, setEscribiendo] = useState(false);
+  const [aviso, avisar] = useAviso();
+
+  // Lo guardado manda mientras no se esté escribiendo (la misma persona
+  // puede estar en dos filas: lo que se escribe en una aparece en la otra).
+  useEffect(() => {
+    if (!escribiendo) {
+      setAm(am0);
+      setPm(pm0);
+    }
+  }, [am0, pm0, escribiendo]);
 
   const guardar = useMutation({
+    // En fila, de a uno por persona: dos guardados seguidos (AM y luego PM)
+    // nunca llegan al motor al revés (lo pilló la prueba del laboratorio).
     scope: { id: `tareas-${plan.dia}-${String(personId)}` },
     mutationFn: (t: { tareas_am: string | null; tareas_pm: string | null }) =>
       guardarTareasDeLaPersona(plan.dia, personId, t),
-    // Si falla, se vuelve a leer lo guardado (no una foto vieja, que
-    // borraría lo que otras filas ya guardaron).
-    onError: (e: unknown) => {
-      void qc.invalidateQueries({ queryKey: claveDeTareas(plan.dia) });
-      avisoDeError(e);
-    },
-  });
-
-  const casilla = (turno: "AM" | "PM") => {
-    const valor = turno === "AM" ? am : pm;
-    // Lo nuevo se escribe primero en lo leído (al tiro, antes de que
-    // llegue al motor): dos cambios seguidos parten de lo último.
-    const poner = (cambio: (v: string | null) => string | null) => {
-      const d = qc.getQueryData<TareasDelDia>(claveDeTareas(plan.dia));
-      const fila = d?.personas.find((x) => x.person_id === personId);
-      const ahora = {
-        tareas_am: fila?.tareas_am ?? null,
-        tareas_pm: fila?.tareas_pm ?? null,
-      };
-      const t =
-        turno === "AM"
-          ? { ...ahora, tareas_am: cambio(ahora.tareas_am) }
-          : { ...ahora, tareas_pm: cambio(ahora.tareas_pm) };
-      qc.setQueryData<TareasDelDia>(claveDeTareas(plan.dia), {
+    onMutate: (t) => {
+      qc.setQueryData<TareasDelDia>(claveDeTareas(plan.dia), (d) => ({
         generales: d?.generales ?? null,
         personas: [
           ...(d?.personas ?? []).filter((x) => x.person_id !== personId),
@@ -127,36 +145,72 @@ function CeldasDeLaPersona({
             ? [{ person_id: personId, ...t }]
             : []),
         ],
-      });
+      }));
+    },
+    onSuccess: () => avisar("guardado"),
+    // Si falla, se vuelve a leer lo guardado (no una foto vieja, que
+    // borraría lo que otras filas ya guardaron).
+    onError: (e: unknown) => {
+      void qc.invalidateQueries({ queryKey: claveDeTareas(plan.dia) });
+      avisar("error");
+      toast.error(`No se guardaron las tareas: ${humanizeApiError(e)}`);
+    },
+  });
+
+  const alSalir = () => {
+    setEscribiendo(false);
+    const t = { tareas_am: limpio(am), tareas_pm: limpio(pm) };
+    if (t.tareas_am !== limpio(am0) || t.tareas_pm !== limpio(pm0))
       guardar.mutate(t);
-    };
-    return (
-      <td data-celda-tarea className="py-1 pl-3 align-top">
-        <ListaDeNotas
-          variante="celda"
-          soloLectura={!plan.puedeEditar}
-          notas={aNotas(valor)}
-          alAgregar={(t) => (poner((v) => conNota(v, t)), true)}
-          alQuitar={(i) => poner((v) => sinNota(v, Number(i)))}
-          placeholder={`Agregar tarea ${turno}`}
-          etiqueta={`Tarea ${turno}`}
-          largoMax={TOPE_TAREA}
-          maxLineas={LINEAS_POR_TAREA}
-          anchoTexto={ANCHO_TAREA}
-        />
-        {!plan.puedeEditar && !valor && (
-          <span data-no-imprimir className="text-[12px] text-gray-300">
-            —
-          </span>
-        )}
-      </td>
-    );
   };
+
+  const casilla = (
+    turno: "AM" | "PM",
+    valor: string,
+    poner: (v: string) => void,
+    original: string,
+  ) => (
+    <td data-celda-tarea className="py-1 pl-3 align-top">
+      {plan.puedeEditar ? (
+        // El envoltorio lleva la marca: imprimirHoja cambia el campo por
+        // su texto ANTES de quitar lo marcado, y la marca del campo se iría.
+        <div data-no-imprimir>
+          <ListaDeTareas
+            valor={valor}
+            tope={TOPE_TAREA}
+            largoMax={500}
+            etiqueta={`Tarea ${turno}`}
+            placeholder={`Tarea ${turno}`}
+            alEnfocar={() => setEscribiendo(true)}
+            alCambiar={poner}
+            alSalir={alSalir}
+            alEscape={() => deshacer(poner, original)}
+            className={`rounded-md border ${BORDE[aviso]} px-1.5 py-0.5 text-gray-900 placeholder:text-gray-300 focus:border-blue-400 focus:outline-none transition-colors`}
+          />
+        </div>
+      ) : (
+        <span
+          data-no-imprimir
+          className={`block text-[12px] leading-[1.35] ${valor.trim() ? "text-gray-900" : "text-gray-300"}`}
+        >
+          {valor.trim() ? <LineasDeTareas valor={valor} /> : "—"}
+        </span>
+      )}
+      {/* En la hoja, lo escrito con sus puntos; vacío queda en blanco
+          para el lápiz. */}
+      <span
+        data-solo-hoja
+        className="hidden text-[12px] leading-[1.35] text-gray-900"
+      >
+        <LineasDeTareas valor={valor} />
+      </span>
+    </td>
+  );
 
   return (
     <>
-      {casilla("AM")}
-      {casilla("PM")}
+      {casilla("AM", am, setAm, am0)}
+      {casilla("PM", pm, setPm, pm0)}
     </>
   );
 }
@@ -176,7 +230,7 @@ export function TareasGeneralesDelDia() {
     mutationFn: (t: string | null) => guardarTareasGenerales(dia, t),
     onError: (e: unknown) => {
       void qc.invalidateQueries({ queryKey: claveDeTareas(dia) });
-      avisoDeError(e);
+      toast.error(`No se guardaron las notas: ${humanizeApiError(e)}`);
     },
   });
 
@@ -202,6 +256,7 @@ export function TareasGeneralesDelDia() {
       </h5>
       <ListaDeNotas
         variante="evento"
+        compacta
         soloLectura={!plan.puedeEditar}
         notas={aNotas(guardadas)}
         alAgregar={(t) => (poner((v) => conNota(v, t)), true)}
