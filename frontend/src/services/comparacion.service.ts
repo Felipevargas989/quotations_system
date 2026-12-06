@@ -85,7 +85,8 @@ export interface LecturaDeUnaOferta {
   leidos: number;
   total: number;
   sin_leer: Array<{ nombre: string; motivo: string }>;
-  /** Están en Mercado Público, pero no llegaron (los comprimidos). */
+  /** Están en Mercado Público, pero no llegaron: los comprimidos, o lo que
+   *  Mercado Público no entregó ni al reintentar (decisión 163). */
   sin_traer: Array<{ nombre: string; motivo: string }>;
 }
 

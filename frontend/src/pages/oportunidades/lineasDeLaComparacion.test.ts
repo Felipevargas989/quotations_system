@@ -4,6 +4,7 @@ import {
   aLaLetra,
   conLineas,
   enOrden,
+  faltanDeMercadoPublico,
   lineasEnOrden,
   loQueLoDecide,
   montoDe,
@@ -197,5 +198,46 @@ describe("Las líneas de la comparación", () => {
     expect(
       conLineas({ ...deAntes, oferentes: [] } as unknown as typeof CASO).lineas,
     ).toEqual([]);
+  });
+});
+
+describe("Lo que Mercado Público no entregó (decisión 163)", () => {
+  it("cuenta solo lo de los demás que Mercado Público no entregó; los comprimidos no", () => {
+    // En el caso solo faltan dos .rar de BPM: no se traen a propósito.
+    expect(faltanDeMercadoPublico(CASO.lectura)).toEqual({ faltan: 0, de: 42 });
+    const [tuya, , bpm] = CASO.lectura ?? [];
+    expect(
+      faltanDeMercadoPublico([
+        {
+          ...tuya,
+          sin_traer: [
+            { nombre: "x.pdf", motivo: "Mercado Público no lo entregó" },
+          ],
+        },
+        {
+          ...bpm,
+          sin_traer: [
+            ...bpm.sin_traer,
+            { nombre: "Patente.pdf", motivo: "Mercado Público no lo entregó" },
+          ],
+        },
+        {
+          oferta: 5,
+          nombre: "Hacienda del Sol",
+          es_tuya: false,
+          leidos: 0,
+          total: 0,
+          sin_leer: [],
+          sin_traer: [
+            {
+              nombre: "Anexos administrativos",
+              motivo: "Mercado Público no entregó la lista",
+            },
+          ],
+        },
+      ]),
+    ).toEqual({ faltan: 2, de: 17 });
+    // Una comparación de antes no trae `lectura`.
+    expect(faltanDeMercadoPublico(undefined)).toEqual({ faltan: 0, de: 0 });
   });
 });

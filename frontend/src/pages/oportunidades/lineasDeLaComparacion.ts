@@ -214,6 +214,23 @@ export function ofertasEnDetalle(r: ComparacionDeOfertas): OfertaEnDetalle[] {
   ];
 }
 
+/** Lo que Mercado Público no entregó, ni al reintentar (decisión 163): de
+ *  los archivos de la competencia, cuántos faltan. El motor lo anota con un
+ *  motivo que empieza con «Mercado Público»; los comprimidos no cuentan
+ *  (no se traen a propósito). */
+export function faltanDeMercadoPublico(
+  lectura: LecturaDeUnaOferta[] | undefined,
+): { faltan: number; de: number } {
+  const deLosDemas = (lectura ?? []).filter((l) => !l.es_tuya);
+  const faltan = deLosDemas
+    .flatMap((l) => l.sin_traer)
+    .filter((s) => s.motivo.startsWith("Mercado Público")).length;
+  return {
+    faltan,
+    de: deLosDemas.reduce((n, l) => n + l.total, 0) + faltan,
+  };
+}
+
 /** «leyó 13 de 15 archivos · 2 sin traer». */
 export const resumenDeLectura = (l: LecturaDeUnaOferta): string =>
   [
