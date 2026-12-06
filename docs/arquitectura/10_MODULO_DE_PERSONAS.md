@@ -2096,7 +2096,7 @@ queda «pagada»; que desmarcar deja `paid_at` nulo y fuera de
 `pagadoDePersonalPorMes`; y que la nómina de otra empresa se rechaza.
 En la pantalla, `estadoDelPago.test.ts` («seleccionada en el banco»).
 
-## 23. EL PLAN DEL DÍA EN VIVO (06-12-2026, en el laboratorio; migración 236)
+## 23. EL PLAN DEL DÍA EN VIVO (06-12-2026; EN PRODUCCIÓN desde el 06-12-2026, PR #482; migración 236)
 
 Felipe, 06-12-2026: *«cuando estemos trabajando en la planificación del
 día, lo que vaya escribiendo Camila lo puedo ir viendo yo en tiempo real y
@@ -2136,3 +2136,31 @@ instante», eligió **al instante**.
 Pruebas: `TareasDelPlan.test.tsx` («En vivo»: la casilla ocupada con su
 nombre y sin campo, lo tecleado por otro en una casilla libre, y que
 avisa dónde estás, lo que tecleas y que guardaste).
+
+## 24. EL TURNO ROTATIVO (06-12-2026, en el laboratorio; migración 237)
+
+Felipe, 06-12-2026: *«la recepcionista tenemos que revisar porque ahí
+estamos en un turno de 4x4. Entonces como que se va corriendo, no es
+fijo… los recepcionistas van a estar 4x4 hasta febrero»*. Hasta ese día
+la planta solo tenía días fijos de la semana (`days_off`, §2) y Camila
+armaba el 4x4 a mano, día por día, con «trabaja» y «descansa» en el
+calendario de cada persona. Aprobó la maqueta: *«Sí, en el lab»*.
+
+| | Qué hace |
+|---|---|
+| Dónde se anota | En la ficha de la persona de planta, bajo «Días que trabaja y a qué hora»: «Cómo se reparten sus días» con dos botones, **Días fijos de la semana** (lo de siempre) y **Turno rotativo** |
+| El turno | Trabaja N días seguidos y descansa M (1 a 14), desde una fecha (ese día trabaja) hasta otra (vacía = sin fin). Se guarda en `people.turno_rotativo` (jsonb, migración 237, con su revisión de forma en la base) |
+| La regla | Una sola pregunta, «¿ese día es libre?» (`esDiaLibre`): dentro de desde..hasta manda el ciclo contado desde «desde»; fuera, los días fijos. Vive en `api-rest/src/people/utils/dia-libre.ts` y su gemela en `frontend/src/utils/diaLibre.ts` |
+| Quién la usa | La proyección de la planta (`leTocaPlanta`), el día extra (`esJornadaExtra` y `esDiaExtra`: venir en su descanso del turno pregunta planta o freelance), el cambio de tipo (`planDelCambioDeTipo`), la lista de la casilla de la sábana (quién está libre, «libre este día»), el calendario de la persona y el reloj de horas de la semana |
+| Lo cambiado a mano | Sigue mandando: la proyección pasa de largo ante cualquier `ajuste` (§ «El cambio de día de la planta») |
+| Al guardar | Guardar la ficha vuelve a proyectar su año (`proyectarSiCorresponde`): pone los días que ahora le tocan y quita los que la máquina puso y ya no (solo los sin plata, sin propina y sin nómina, `laPuedeQuitarLaProyeccion`) |
+| La vista previa | Las próximas 4 semanas, azul trabaja y gris descansa; con borde punteado los días fuera del turno (rigen los fijos) |
+
+Lo que NO hace: no cambia los días ya pasados (la proyección nunca toca
+el pasado) ni reparte entre dos recepcionistas: cada una lleva su turno
+con su propia fecha de partida.
+
+Pruebas: `api-rest/src/people/tests/dia-libre.spec.ts` (el ciclo, la
+ventana, sin fin, sin turno, y que la proyección y el día extra lo usan)
+y `frontend/src/utils/diaLibre.test.ts` (la gemela y la pregunta del día
+extra).

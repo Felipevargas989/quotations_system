@@ -2,6 +2,7 @@ import { formatoHoras, horasTrabajadas } from "../../components/inputs";
 import { horarioHabitual } from "./MiniCalendario";
 import { esPlanificacion } from "./estadoDelPago";
 import type { Asignacion, Persona } from "../../types/people.types";
+import { esDiaLibre } from "../../utils/diaLibre";
 
 /**
  * LAS HORAS DE LA SEMANA DE PLANTA (Felipe, 04-09, capítulo 11).
@@ -82,7 +83,7 @@ export const resumenSemanaDePlanta = (
   const horas = dePlanta.reduce((t, a) => t + horasDeLaJornada(persona, a), 0);
   const definidas = [0, 1, 2, 3, 4, 5, 6].reduce((t, n) => {
     const d = diaMas(domingo, n);
-    if ((persona.days_off ?? []).includes(n)) return t;
+    if (esDiaLibre(persona, d)) return t;
     return t + horasHabituales(persona, d);
   }, 0);
   return { horas, definidas };
@@ -122,9 +123,7 @@ export const diasConExceso = (
     )} extra sobre las ${formatoHoras(definidas)} de su jornada definida.`;
     for (const a of semanaDePlanta(domingo, jornadas).dePlanta) {
       const d = String(a.day).slice(0, 10);
-      const libre = (persona.days_off ?? []).includes(
-        new Date(`${d}T00:00:00Z`).getUTCDay(),
-      );
+      const libre = esDiaLibre(persona, d);
       const alargado =
         horasDeLaJornada(persona, a) > horasHabituales(persona, d) + 0.001;
       if (libre || alargado) marcas.set(d, aviso);

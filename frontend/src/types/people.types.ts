@@ -1,3 +1,4 @@
+import type { TurnoRotativo } from "../utils/diaLibre";
 import type { TipoCuenta } from "../utils/bancos";
 import type { EstadoPersona, TipoPersona } from "../utils/estadoPersona";
 
@@ -50,6 +51,9 @@ export interface Persona {
   default_break_minutes: number | null;
   /** Días libres semanales (0=domingo..6=sábado). */
   days_off: number[] | null;
+  /** El turno rotativo (doc 10 §24): dentro de su ventana manda el
+   *  ciclo; fuera, los días fijos. null = solo días fijos. */
+  turno_rotativo?: TurnoRotativo | null;
   /** El horario habitual POR DÍA DE LA SEMANA: clave "0".."6". */
   weekly_schedule: HorarioSemanal | null;
 
@@ -124,6 +128,7 @@ export interface PersonaFormData {
   default_ends_at?: string | null;
   default_break_minutes?: number | null;
   days_off?: number[] | null;
+  turno_rotativo?: TurnoRotativo | null;
   weekly_schedule?: HorarioSemanal | null;
   status?: EstadoPersona;
   blocked_reason?: string | null;

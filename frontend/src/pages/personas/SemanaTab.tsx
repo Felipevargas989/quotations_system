@@ -71,6 +71,7 @@ import {
 } from "../../utils/estadoPersona";
 import { esPlanificacion } from "./estadoDelPago";
 import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
+import { esDiaLibre } from "../../utils/diaLibre";
 
 // LA SÁBANA — DONDE LA PLANIFICACIÓN RECIBE NOMBRE Y APELLIDO
 //
@@ -1801,7 +1802,6 @@ function CasillaAbierta({
 
   // Los bloqueados y los no disponibles no se ofrecen — pero no se borran:
   // siguen en la libreta, y en la nómina si se les debe.
-  const diaSemana = new Date(`${dia}T00:00:00Z`).getUTCDay();
   // EN SECCIONES, como los menús variables (Felipe, 15-08): la planta
   // arriba y el staff abajo. Con la sección puesta, repetir "planta" en
   // cada línea sobra — y el RUT acá no ayuda a decidir a quién poner.
@@ -1821,7 +1821,7 @@ function CasillaAbierta({
   // todavía: se mira su semana laboral, no solo las filas que hay.
   const esEvento = fila.quotationId !== null;
   const conTurnoDeRestaurante = (p: Persona) =>
-    p.default_kind === "planta" && !(p.days_off ?? []).includes(diaSemana);
+    p.default_kind === "planta" && !esDiaLibre(p, dia);
   // Con varios días: libre en TODOS ellos (en ninguno ocupada ni con
   // turno de restaurante). La que ya está en algunos de esos días se
   // ofrece igual: al ponerla se completan los que le faltan.
@@ -1839,10 +1839,7 @@ function CasillaAbierta({
       variosDias.every(
         (d) =>
           !ocupadosEn(d).has(p.id) &&
-          !(
-            p.default_kind === "planta" &&
-            !(p.days_off ?? []).includes(new Date(`${d}T00:00:00Z`).getUTCDay())
-          ),
+          !(p.default_kind === "planta" && !esDiaLibre(p, d)),
       )
     );
   };
@@ -1871,7 +1868,7 @@ function CasillaAbierta({
       // a sabiendas (a veces se le paga aparte). En un evento no hace
       // falta el chip: la planta que aparece está libre por definición.
       chip:
-        !esEvento && p.days_off?.includes(diaSemana)
+        !esEvento && esDiaLibre(p, dia)
           ? { texto: "libre este día", clases: "bg-amber-100 text-amber-800" }
           : undefined,
     }))

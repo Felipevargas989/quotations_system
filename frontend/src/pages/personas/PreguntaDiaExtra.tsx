@@ -1,5 +1,6 @@
 import Modal from "../../components/Modal";
 import type { Persona } from "../../types/people.types";
+import { esDiaLibre } from "../../utils/diaLibre";
 
 /**
  * LA PREGUNTA DEL DÍA EXTRA (Felipe, 04-09 — capítulo 11 de la
@@ -50,9 +51,7 @@ export const esDiaExtra = (
   roleId?: number | null,
 ): boolean => {
   if (!persona || persona.default_kind !== "planta") return false;
-  const libre = (persona.days_off ?? []).includes(
-    new Date(`${dia}T00:00:00Z`).getUTCDay(),
-  );
+  const libre = esDiaLibre(persona, dia);
   const cargoAjeno =
     roleId != null &&
     persona.default_role_id != null &&
@@ -79,9 +78,7 @@ export default function PreguntaDiaExtra({
   readonly onElegir: (eleccion: EleccionDiaExtra) => void;
   readonly onCerrar: () => void;
 }) {
-  const libre = (persona.days_off ?? []).includes(
-    new Date(`${dia}T00:00:00Z`).getUTCDay(),
-  );
+  const libre = esDiaLibre(persona, dia);
 
   return (
     <Modal
@@ -92,9 +89,7 @@ export default function PreguntaDiaExtra({
     >
       <div className="space-y-3">
         <p className="text-sm text-gray-700">
-          {libre
-            ? "Es su día libre."
-            : "Viene con un cargo que no es el suyo."}{" "}
+          {libre ? "Es su día libre." : "Viene con un cargo que no es el suyo."}{" "}
           <strong>¿Este día va como planta o como freelance?</strong>
         </p>
 
@@ -107,8 +102,8 @@ export default function PreguntaDiaExtra({
             De planta
           </span>
           <span className="block text-xs text-gray-500">
-            Sin monto: su sueldo cubre el día. Sus horas cuentan en la
-            semana, y las de más se pagan a fin de mes.
+            Sin monto: su sueldo cubre el día. Sus horas cuentan en la semana, y
+            las de más se pagan a fin de mes.
           </span>
         </button>
 
@@ -121,8 +116,8 @@ export default function PreguntaDiaExtra({
             Freelance
           </span>
           <span className="block text-xs text-gray-500">
-            Acuerdo aparte: no toca su semana y el día se paga con su
-            monto — se pone al confirmar la jornada.
+            Acuerdo aparte: no toca su semana y el día se paga con su monto — se
+            pone al confirmar la jornada.
           </span>
         </button>
       </div>
