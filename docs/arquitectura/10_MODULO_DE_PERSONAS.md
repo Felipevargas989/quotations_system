@@ -2076,3 +2076,44 @@ aprobar sin seleccionadas se rechaza; que con todas pagadas la nómina
 queda «pagada»; que desmarcar deja `paid_at` nulo y fuera de
 `pagadoDePersonalPorMes`; y que la nómina de otra empresa se rechaza.
 En la pantalla, `estadoDelPago.test.ts` («seleccionada en el banco»).
+
+## 23. EL PLAN DEL DÍA EN VIVO (06-12-2026, en el laboratorio; migración 236)
+
+Felipe, 06-12-2026: *«cuando estemos trabajando en la planificación del
+día, lo que vaya escribiendo Camila lo puedo ir viendo yo en tiempo real y
+lo que vaya escribiendo yo lo puede ver ella para que no nos pisemos. Algo
+así como funciona el Google Sheet»*. Entre «cada 3 segundos» y «al
+instante», eligió **al instante**.
+
+- **Qué se ve.** Junto al título, «En vivo con Camila» cuando otra persona
+  tiene abierto el mismo día. En la Tarea AM o PM donde otro está
+  escribiendo: su nombre («✎ Camila escribiendo…», ámbar) y su texto
+  **letra por letra**. Esa casilla **queda quieta** para los demás hasta
+  que salga: así nadie se pisa. Al guardar él, los demás releen lo
+  guardado; las Notas del día se releen apenas otro agrega o borra una.
+- **Al salir se guarda solo la casilla que escribiste**; la del lado va con
+  lo último guardado, porque otro pudo cambiarla mientras tanto (antes
+  iban las dos como estaban en tu pantalla y podían borrar lo del otro).
+- **Cómo.** Un canal **privado** de Supabase Realtime por empresa y día,
+  `plan-del-dia:<empresa>:<AAAA-MM-DD>` (`pages/personas/planEnVivo.ts`):
+  *presence* (quién mira y en qué casilla está) y *broadcast* («tecleo»,
+  cada 120 ms como mucho, y «guardado»). **Nada se guarda por el canal**:
+  guardar sigue yendo al motor con `@Permiso('personal')` (§21). Quien se
+  va a medio escribir (cerró la pestaña) se suelta a los 4 segundos y
+  vuelve lo guardado. Sin canal (sin sesión, o si falla), la pantalla
+  funciona igual que antes.
+- **La llave (migración 236).** Políticas en `realtime.messages`: solo
+  entra quien tiene sesión y es de la **misma empresa** que dice el nombre
+  del canal (`public.empresa_de_la_sesion()`, de solo lectura, desde
+  `user_profiles`). **No** se agregó ninguna tabla a la publicación
+  `supabase_realtime` ni se abrió ninguna tabla de `public`. El canal no
+  distingue el permiso de Personal: quien solo mira también ve en vivo,
+  pero no puede escribir (no tiene casillas) ni guardar (el motor lo
+  rechaza).
+- Lo compartido sin conexiones (la clave de la caché y la forma del «en
+  vivo») vive en `planDelDia.ts`; `TareasDelPlan.tsx` recibe `vivo` por el
+  contexto del plan (`PresentesEnVivo` junto al título).
+
+Pruebas: `TareasDelPlan.test.tsx` («En vivo»: la casilla ocupada con su
+nombre y sin campo, lo tecleado por otro en una casilla libre, y que
+avisa dónde estás, lo que tecleas y que guardaste).
