@@ -168,13 +168,56 @@ export const nombreDelArchivo = (disposicion: string | null): string | null => {
   return (utf8.includes('�') ? crudo : utf8).replace(/_/g, ' ');
 };
 
-export const pedirPublico: Pedir = (url, init) =>
+const pedirUnaVez: Pedir = (url, init) =>
   fetch(url, {
     ...init,
     headers: { 'User-Agent': AGENTE, ...(init?.headers ?? {}) },
     redirect: 'follow',
     signal: AbortSignal.timeout(60_000),
   });
+
+// REINTENTAR (decisión 163, 06-12). Mercado Público responde 403 a ratos:
+// «IIS 403.18», un servidor mal configurado de su granja, no un bloqueo a
+// Eventia. Medido el 06-12: 6 de 20 pedidos a la misma ficha, también desde
+// un navegador común. Con la 3567-50-LE26 se perdieron 7 de los 10 archivos
+// de la competencia y la IA dijo que Basilic no presentó un anexo que sí
+// presentó. Cada pedido se repite hasta 4 veces, con 1 a 2 segundos entre
+// medio: con 3 de cada 10 que fallan, queda 1 de cada 100. Lo que no
+// responde en 60 segundos no se repite: sería esperar 4 minutos por uno.
+
+/** Cuántas veces se pide lo mismo, contando la primera. */
+export const INTENTOS = 4;
+const reintentable = (status: number): boolean =>
+  status === 403 || status === 429 || status >= 500;
+const esperaDe = (intento: number): number => Math.min(intento, 2) * 1000;
+const noRespondio = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.name === 'TimeoutError' || error.name === 'AbortError');
+
+/** El mismo `pedir`, pero repite lo que Mercado Público respondió con 403,
+ *  429 o 5xx, o lo que se cortó en el camino. Devuelve la última respuesta
+ *  si ninguna salió bien. `esperar` va aparte para que las pruebas no
+ *  esperen de verdad. */
+export const conReintentos =
+  (
+    pedir: Pedir,
+    esperar: (ms: number) => Promise<void> = (ms) =>
+      new Promise((listo) => setTimeout(listo, ms)),
+  ): Pedir =>
+  async (url, init) => {
+    for (let intento = 1; ; intento++) {
+      try {
+        const r = await pedir(url, init);
+        if (intento >= INTENTOS || !reintentable(r.status)) return r;
+        await r.arrayBuffer().catch(() => undefined);
+      } catch (error) {
+        if (intento >= INTENTOS || noRespondio(error)) throw error;
+      }
+      await esperar(esperaDe(intento));
+    }
+  };
+
+export const pedirPublico: Pedir = conReintentos(pedirUnaVez);
 
 const texto = async (pedir: Pedir, url: string, cuerpo?: URLSearchParams) => {
   const r = await pedir(
@@ -215,12 +258,15 @@ export async function ofertasDeLaLicitacion(
 /** Los archivos de un anexo, uno por uno, página por página. `aceptar`
  *  decide por el nombre y el tamaño de la lista, antes de bajarlo. `seguir`
  *  (decisión 123) se pregunta antes de pasar a la página siguiente: quien
- *  ya llegó a su tope no sigue hojeando. */
+ *  ya llegó a su tope no sigue hojeando. `noLlego` (decisión 163) recibe
+ *  el aceptado que Mercado Público no entregó, aun después de reintentar, y
+ *  se sigue con el próximo. */
 export async function* archivosDelAnexo(
   url: string,
   aceptar: (a: ArchivoDelAnexo) => boolean,
   pedir: Pedir = pedirPublico,
   seguir: () => boolean = () => true,
+  noLlego: (a: ArchivoDelAnexo) => void = () => undefined,
 ): AsyncGenerator<{ nombre: string; contenido: Buffer }> {
   if (!DEL_ANEXO.test(url.replace(BASE, ''))) return;
   let pagina = leerPaginaDelAnexo(await texto(pedir, url));
@@ -232,17 +278,28 @@ export async function* archivosDelAnexo(
       const cuerpo = new URLSearchParams(pagina.ocultos);
       cuerpo.set(`${a.boton}.x`, '5');
       cuerpo.set(`${a.boton}.y`, '5');
-      const r = await pedir(url, {
-        method: 'POST',
-        body: cuerpo,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      });
-      const disposicion = r.headers.get('content-disposition');
-      if (!r.ok || !/attachment/i.test(disposicion ?? '')) continue;
-      yield {
-        nombre: nombreDelArchivo(disposicion) ?? a.nombre,
-        contenido: Buffer.from(await r.arrayBuffer()),
-      };
+      let archivo: { nombre: string; contenido: Buffer } | null = null;
+      try {
+        const r = await pedir(url, {
+          method: 'POST',
+          body: cuerpo,
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        });
+        const disposicion = r.headers.get('content-disposition');
+        if (r.ok && /attachment/i.test(disposicion ?? '')) {
+          archivo = {
+            nombre: nombreDelArchivo(disposicion) ?? a.nombre,
+            contenido: Buffer.from(await r.arrayBuffer()),
+          };
+        }
+      } catch {
+        archivo = null;
+      }
+      if (!archivo) {
+        noLlego(a);
+        continue;
+      }
+      yield archivo;
     }
     const siguiente = pagina.paginas.find((p) => !vistas.has(p));
     if (!siguiente || !seguir()) return;

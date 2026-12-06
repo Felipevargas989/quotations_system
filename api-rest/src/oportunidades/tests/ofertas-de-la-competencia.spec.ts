@@ -431,6 +431,8 @@ describe('«Traer las ofertas», a pedido (decisión 123)', () => {
             },
           ],
           incompleto: false,
+          // Con su total del cuadro, para la comparación (decisión 163).
+          delCuadro: [{ oferente: 'Sol de Quillón', total: 13_352_941 }],
         },
       },
     });
@@ -483,6 +485,7 @@ describe('«Traer las ofertas», a pedido (decisión 123)', () => {
         },
       ],
       incompleto: false,
+      delCuadro: [{ oferente: 'Sol de Quillón', total: 13_352_941 }],
     });
   });
 
@@ -571,6 +574,7 @@ describe('«Traer las ofertas», a pedido (decisión 123)', () => {
         noSeTraen: 0,
         sinTraer: [],
         incompleto: false,
+        delCuadro: [],
       },
     });
 
