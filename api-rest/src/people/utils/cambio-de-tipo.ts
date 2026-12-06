@@ -1,4 +1,5 @@
 import { laPuedeQuitarLaProyeccion } from '../people.service';
+import { esDiaLibre, type ConDiasLibres } from './dia-libre';
 import { tipoALaFecha, type ConHistorial, type Tipo } from './tipo-vigente';
 
 /**
@@ -70,7 +71,7 @@ const A_FREELANCE_CON_MONTO = { kind: 'freelance', ajuste: null };
 export const planDelCambioDeTipo = (args: {
   filas: readonly FilaDeStaff[];
   /** La persona con el historial YA con el cambio nuevo. */
-  persona: ConHistorial & { days_off?: number[] | null };
+  persona: ConHistorial & ConDiasLibres;
   desde: string;
   hoy: string;
   /** Días de staff con la propina ya resuelta (liquidados). */
@@ -79,7 +80,6 @@ export const planDelCambioDeTipo = (args: {
   const { filas, persona, desde, hoy, liquidados } = args;
   const aPlanta: number[] = [];
   const aPlantaEnSuLibre: number[] = [];
-  const libres = persona.days_off ?? [];
   const aFreelanceSin: number[] = [];
   const aFreelanceCon: number[] = [];
   const quitar: number[] = [];
@@ -124,7 +124,7 @@ export const planDelCambioDeTipo = (args: {
 
     if (destino === 'quitar') quitar.push(fila.id);
     else if (destino === 'planta') {
-      const libre = libres.includes(new Date(`${dia}T00:00:00Z`).getUTCDay());
+      const libre = esDiaLibre(persona, dia);
       (libre ? aPlantaEnSuLibre : aPlanta).push(fila.id);
     } else if (Number(fila.amount ?? 0) > 0) aFreelanceCon.push(fila.id);
     else aFreelanceSin.push(fila.id);

@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEmail,
@@ -8,9 +9,12 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   Validate,
   ValidateIf,
+  ValidateNested,
   ValidationArguments,
   ValidatorConstraint,
   ValidatorConstraintInterface,
@@ -27,6 +31,27 @@ export class RutChileno implements ValidatorConstraintInterface {
   defaultMessage(args?: ValidationArguments) {
     return mensajeRut(revisarRut(String(args?.value ?? '')));
   }
+}
+
+/** El turno rotativo de la planta (doc 10 §24). Lo de fondo lo vuelve a
+ *  revisar la base (`people_turno_rotativo_forma`, migración 237). */
+export class TurnoRotativoDto {
+  @IsInt()
+  @Min(1)
+  @Max(14)
+  trabaja: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(14)
+  descansa: number;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  desde: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  hasta?: string | null;
 }
 
 export class CreatePersonDto {
@@ -99,6 +124,14 @@ export class CreatePersonDto {
   @IsArray()
   @IsInt({ each: true })
   days_off?: number[] | null;
+
+  // El turno rotativo (doc 10 §24, 06-12-2026): «4 días sí, 4 no» desde
+  // una fecha. null = sus días fijos de la semana. El turno se ancla en
+  // «desde», que trabaja; fuera de desde..hasta rigen los días fijos.
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TurnoRotativoDto)
+  turno_rotativo?: TurnoRotativoDto | null;
 
   // El horario habitual por día de la semana: { "6": { in, out, break } }.
   // Se valida como objeto y el servicio lo limpia — es una foto chica y
