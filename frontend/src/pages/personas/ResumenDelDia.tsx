@@ -26,9 +26,11 @@ import { formatPhone } from "../../utils/phone";
 import { imprimirHoja } from "../../utils/imprimirHoja";
 import { cargoCorto, nombreCorto } from "./hojaDelDia";
 import { useAuth } from "../../contexts/AuthContext";
+import { usePlanEnVivo } from "./planEnVivo";
 import {
   CeldasDeTareas,
   PlanDelDiaProvider,
+  PresentesEnVivo,
   TareasGeneralesDelDia,
 } from "./TareasDelPlan";
 import { diasDelEvento, numeroDeDia, serviciosDelDia } from "./serviciosDelDia";
@@ -128,9 +130,12 @@ export default function ResumenDelDia({
   // quien tiene el permiso de Personal; el resto las ve.
   const titulo = `Plan del día · ${r.dia} ${String(r.num)} de ${r.mes}`;
   const { permisos } = useAuth();
+  // En vivo (06-12-2026, doc 10 §23): quien más tiene abierto el día y lo
+  // que va escribiendo, al instante.
+  const vivo = usePlanEnVivo(dia);
   const plan = useMemo(
-    () => ({ dia, puedeEditar: permisos.includes("personal") }),
-    [dia, permisos],
+    () => ({ dia, puedeEditar: permisos.includes("personal"), vivo }),
+    [dia, permisos, vivo],
   );
   // La hoja impresa sale de lo mismo que se ve (Felipe, 23-11-2026: "que
   // el detalle de abajo sea imprimible"), SIN DINERO: lo marcado con
@@ -201,7 +206,10 @@ export default function ResumenDelDia({
       >
         <div className="flex items-start justify-between gap-3 mb-3">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">{titulo}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 flex-wrap">
+              {titulo}
+              <PresentesEnVivo />
+            </h2>
             <div className="text-sm text-gray-500 mt-0.5">
               {conNombre.length === 0 ? (
                 "Nadie asignado todavía"

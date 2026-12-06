@@ -17,6 +17,7 @@ import {
   PlanDelDiaProvider,
   TareasGeneralesDelDia,
 } from "./TareasDelPlan";
+import type { EnVivo } from "./planDelDia";
 
 // LAS TAREAS DEL PLAN DEL DÍA (Felipe, 05-12-2026, doc 10 §21).
 
@@ -34,10 +35,10 @@ afterEach(() => {
 
 const DIA = "2026-12-05";
 
-const pintar = (puedeEditar: boolean) =>
+const pintar = (puedeEditar: boolean, vivo?: EnVivo) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PlanDelDiaProvider value={{ dia: DIA, puedeEditar }}>
+      <PlanDelDiaProvider value={{ dia: DIA, puedeEditar, vivo }}>
         <div data-testid="hoja">
           <table>
             <tbody>
@@ -333,5 +334,63 @@ describe("La hoja impresa", () => {
     expect(html).toContain("■");
     expect(html).toContain("Llega el bus a las 11");
     expect(html).toContain("Notas del día");
+  });
+});
+
+describe("En vivo (06-12-2026, doc 10 §23)", () => {
+  const vivoDePrueba = (o: Partial<EnVivo> = {}): EnVivo => ({
+    ocupadas: {},
+    textos: {},
+    presentes: [],
+    enfocar: vi.fn(),
+    teclear: vi.fn(),
+    guardado: vi.fn(),
+    ...o,
+  });
+
+  it("la casilla donde escribe otro muestra su nombre y su texto, y no se puede tocar", async () => {
+    s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
+    pintar(
+      true,
+      vivoDePrueba({
+        ocupadas: { "7:AM": { nombre: "Camila" } },
+        textos: { "7:AM": "Mesa 4" },
+      }),
+    );
+    expect(
+      await screen.findByText("✎ Camila escribiendo…"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Mesa 4/).length).toBeGreaterThan(0);
+    // Solo queda la Tarea AM de la otra persona para escribir.
+    expect(screen.getAllByLabelText("Tarea AM")).toHaveLength(1);
+    expect(screen.getAllByLabelText("Tarea PM")).toHaveLength(2);
+  });
+
+  it("lo que escribe otro se ve en la casilla libre, letra por letra", async () => {
+    s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
+    pintar(true, vivoDePrueba({ textos: { "8:PM": "Lavar loza" } }));
+    expect(await screen.findByDisplayValue("• Lavar loza")).toBeInTheDocument();
+  });
+
+  it("avisa dónde estás, lo que tecleas y que guardaste", async () => {
+    s.getTareasDelDia.mockResolvedValue({ personas: [], generales: null });
+    s.guardarTareasDeLaPersona.mockResolvedValue({
+      person_id: 7,
+      tareas_am: null,
+      tareas_pm: "Hielo",
+    });
+    const vivo = vivoDePrueba();
+    pintar(true, vivo);
+    const [pm] = await screen.findAllByLabelText("Tarea PM");
+    fireEvent.focus(pm);
+    expect(vivo.enfocar).toHaveBeenCalledWith("7:PM");
+    fireEvent.change(pm, { target: { value: "Hielo" } });
+    expect(vivo.teclear).toHaveBeenCalledWith(
+      "7:PM",
+      expect.stringContaining("Hielo"),
+    );
+    fireEvent.blur(pm);
+    expect(vivo.enfocar).toHaveBeenLastCalledWith(null);
+    await waitFor(() => expect(vivo.guardado).toHaveBeenCalledWith("7"));
   });
 });
