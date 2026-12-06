@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
   IsArray,
   IsBoolean,
   IsIn,
@@ -220,6 +222,25 @@ export class PagoDto {
   @IsOptional()
   @IsBoolean()
   propina_paid?: boolean;
+}
+
+/**
+ * A QUIÉNES DE UNA NÓMINA (doc 10 §22): las fichas de las líneas que la
+ * pantalla muestra. Una línea consolidada por RUT trae dos fichas.
+ */
+export class PersonasDeLaNominaDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @IsInt({ each: true })
+  person_ids: number[];
+}
+
+/** «Seleccionada en el banco» (true), o «Quitar» y «Se cayó el banco»
+ *  (false). */
+export class SeleccionEnElBancoDto extends PersonasDeLaNominaDto {
+  @IsBoolean()
+  seleccionada: boolean;
 }
 
 // ---- Las notas del día ----

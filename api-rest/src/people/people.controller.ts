@@ -32,9 +32,11 @@ import {
   CreatePoolDto,
   CreateReviewDto,
   PagoDto,
+  PersonasDeLaNominaDto,
   PreviaPreliminarDto,
   ReabrirLiquidacionDto,
   RepartirDto,
+  SeleccionEnElBancoDto,
   SeleccionPayrollDto,
   SoloPropinaDto,
   UpdateDayNoteDto,
@@ -51,6 +53,7 @@ import {
   TareasGeneralesDto,
 } from './dto/tareas-del-dia.dto';
 import { UpdatePersonDto } from './dto/update-person.dto';
+import { PagoEnElBancoService } from './pago-en-el-banco.service';
 import { PeopleService } from './people.service';
 import { PropinaDeOtrosEventosService } from './propina-de-otros-eventos.service';
 import { PropinaRepartidaService } from './propina-repartida.service';
@@ -82,6 +85,8 @@ export class PeopleController {
     private readonly anticipo: AnticipoService,
     // Las tareas del Plan del día (doc 10 §21).
     private readonly tareas: TareasDelDiaService,
+    // El pago sigue al banco: seleccionar y aprobar (doc 10 §22).
+    private readonly pagoEnElBanco: PagoEnElBancoService,
   ) {
     this.logger.setContext(PeopleController.name);
   }
@@ -560,7 +565,37 @@ export class PeopleController {
     this.logger.info(
       `PATCH /people/payrolls/${id}/pago persona ${dto.person_id}`,
     );
-    return this.peopleService.marcarPago(+id, dto, user.company_id);
+    return this.pagoEnElBanco.marcarPago(+id, dto, user.company_id);
+  }
+
+  /** «Seleccionada en el banco», «Quitar» y «Se cayó el banco» (doc 10
+   *  §22): seleccionada todavía no es pagada. */
+  @Permiso('personal')
+  @Patch('payrolls/:id/seleccion')
+  seleccionEnElBanco(
+    @Param('id') id: string,
+    @Body() dto: SeleccionEnElBancoDto,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(
+      `PATCH /people/payrolls/${id}/seleccion ${dto.seleccionada ? 'sí' : 'no'} ${dto.person_ids.length} fichas`,
+    );
+    return this.pagoEnElBanco.seleccionar(+id, dto, user.company_id);
+  }
+
+  /** «Pagos procesados»: las seleccionadas pasan a pagadas, todas con
+   *  la misma hora (doc 10 §22). */
+  @Permiso('personal')
+  @Post('payrolls/:id/aprobar')
+  aprobarEnElBanco(
+    @Param('id') id: string,
+    @Body() dto: PersonasDeLaNominaDto,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(
+      `POST /people/payrolls/${id}/aprobar ${dto.person_ids.length} fichas`,
+    );
+    return this.pagoEnElBanco.aprobar(+id, dto, user.company_id);
   }
 
   // ---- El historial de una persona (su pestaña de Pagos) ----

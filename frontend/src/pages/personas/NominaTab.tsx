@@ -1,17 +1,14 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-} from "lucide-react";
+import { Check, ChevronLeft, FileText } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
+import ConfirmInline from "../../components/ConfirmInline";
 import ConfirmarReabrir from "./ConfirmarReabrir";
 import { eventosQueryOptions } from "./FichasTab";
 import Modal from "../../components/Modal";
 import CuerpoDeRevision from "./RevisionDeNomina";
+import DesgloseDePago from "./DesgloseDePago";
+import PagoUnoAUno from "./PagoUnoAUno";
 import { estadoDelPago } from "./estadoDelPago";
 import {
   reabrirLiquidacion,
@@ -21,19 +18,11 @@ import {
   getPayroll,
   getPayrolls,
   marcarPago,
+  seleccionarEnElBanco,
 } from "../../services/people.service";
-import type {
-  Asignacion,
-  LiquidacionPendiente,
-  NominaDetalle,
-} from "../../types/people.types";
+import type { LiquidacionPendiente } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
-import { nombreBanco } from "../../utils/bancos";
-import {
-  formatFechaEvento,
-  formatISOUTCDateToString,
-} from "../../utils/dates";
-import { formatearRut } from "../../utils/rut";
+import { formatISOUTCDateToString, formatMomento } from "../../utils/dates";
 
 // LA NÓMINA, EL PAGO Y EL DETALLE (etapa 6)
 //
@@ -44,7 +33,9 @@ import { formatearRut } from "../../utils/rut";
 //
 // El pago es a mano en el portal del banco (Santander cobra el
 // archivo): una persona a la vez, grande, con botón de copiar en cada
-// dato y barra de progreso. La marca de pagado se pone EN EL MOMENTO.
+// dato y barra de progreso. La marca de pagado se pone cuando el banco
+// APRUEBA, no al seleccionar (doc 10 §22, 05-12-2026: el banco se cayó
+// y 7 personas quedaron pagadas sin recibir nada).
 // Jornada y propina por separado: los eventos cruzan de semana.
 
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
@@ -82,9 +73,8 @@ export default function NominaTab() {
           <div>
             <h2 className="font-semibold text-gray-900">Nóminas de pago</h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Nacen arriba, en Liquidaciones por pagar. Lo que no entra
-              queda pendiente para la próxima — no hay que acordarse de
-              nada.
+              Nacen arriba, en Liquidaciones por pagar. Lo que no entra queda
+              pendiente para la próxima — no hay que acordarse de nada.
             </p>
           </div>
           {/* Sin "Armar nómina": las nóminas nacen de las liquidaciones
@@ -124,6 +114,10 @@ export default function NominaTab() {
                       {formatISOUTCDateToString(iso(n.created_at))}
                       {n.personas !== undefined &&
                         ` · ${n.pagadas ?? 0} de ${n.personas} pagadas`}
+                      {/* Seleccionadas en el banco, sin aprobar (doc 10
+                          §22): la nómina sigue «En el banco». */}
+                      {(n.seleccionadas ?? 0) > 0 &&
+                        ` · ${String(n.seleccionadas)} seleccionadas`}
                     </span>
                   </span>
                   {/* COLUMNAS DE ANCHO FIJO (Felipe, 17-08): la plata a la
@@ -151,7 +145,6 @@ export default function NominaTab() {
           </ul>
         )}
       </div>
-
     </div>
   );
 }
@@ -233,7 +226,9 @@ function LiquidacionesPorPagar({
         s2.delete(clave(l));
         return s2;
       });
-      qc.invalidateQueries({ queryKey: ["people", "liquidaciones-pendientes"] });
+      qc.invalidateQueries({
+        queryKey: ["people", "liquidaciones-pendientes"],
+      });
       qc.invalidateQueries({ queryKey: ["people", "sheets"] });
       qc.invalidateQueries({ queryKey: ["people", "pools"] });
       qc.invalidateQueries({ queryKey: ["people", "liquidacion-ventana"] });
@@ -265,7 +260,9 @@ function LiquidacionesPorPagar({
       );
       setMarcadas(new Set());
       setRevisando(false);
-      qc.invalidateQueries({ queryKey: ["people", "liquidaciones-pendientes"] });
+      qc.invalidateQueries({
+        queryKey: ["people", "liquidaciones-pendientes"],
+      });
       onCreada(nomina.id);
     },
     onError: (e: unknown) => toast.error(humanizeApiError(e)),
@@ -279,9 +276,9 @@ function LiquidacionesPorPagar({
             Liquidaciones por pagar
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Lo que ya liquidaste y todavía no se paga. Marca lo que va en
-            esta nómina: el sistema junta por persona para subir un solo
-            pago al banco.
+            Lo que ya liquidaste y todavía no se paga. Marca lo que va en esta
+            nómina: el sistema junta por persona para subir un solo pago al
+            banco.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -599,18 +596,22 @@ function NominaAbierta({
     [nomina],
   );
 
-  const refrescar = () => {
-    void qc.invalidateQueries({ queryKey: ["people", "payroll", id] });
-    // También la LISTA de nóminas (Felipe, 03-09): marcaba los 10 pagos,
-    // volvía, y afuera seguía "0 de 10 · En el banco" — el aviso de
-    // refresco solo le llegaba al detalle.
-    void qc.invalidateQueries({ queryKey: ["people", "payrolls"] });
-  };
+  // Devuelve la promesa: el pago uno a uno espera la nómina nueva antes
+  // de soltar el botón (doc 10 §22).
+  const refrescar = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["people", "payroll", id] }),
+      // También la LISTA de nóminas (Felipe, 03-09): marcaba los 10
+      // pagos, volvía, y afuera seguía "0 de 10 · En el banco" — el
+      // aviso de refresco solo le llegaba al detalle.
+      qc.invalidateQueries({ queryKey: ["people", "payrolls"] }),
+    ]);
 
-  const pagadas = porPersona.filter(
-    (p) =>
-      estadoDelPago(p) === "pagada",
+  const pagadas = porPersona.filter((p) => estadoDelPago(p) === "pagada");
+  const seleccionadas = porPersona.filter(
+    (p) => estadoDelPago(p) === "seleccionada",
   );
+  const pendientes = porPersona.length - pagadas.length - seleccionadas.length;
 
   if (!nomina) return null;
 
@@ -625,17 +626,22 @@ function NominaAbierta({
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
-        <div className="flex-1">
+        <div className="min-w-0">
           <h2 className="font-semibold text-gray-900">{nomina.label}</h2>
-          <p className="text-xs text-gray-500">
-            {pagadas.length} de {porPersona.length} personas pagadas
+          <p className="text-xs text-gray-500 whitespace-nowrap">
+            {pagadas.length} pagadas · {seleccionadas.length} seleccionadas ·{" "}
+            {pendientes} pendientes
           </p>
         </div>
+        {/* Solo «Pagar una a una» (Felipe, 05-12): seleccionar, «Pagos
+            procesados» y «Se cayó el banco» viven en el pie del modal
+            (doc 10 §22). Sigue prendido con todas seleccionadas. */}
+        <span className="flex-1" />
         <button
           type="button"
           onClick={() => setPagando(true)}
           disabled={pagadas.length === porPersona.length}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
+          className="whitespace-nowrap px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
         >
           Pagar una a una
         </button>
@@ -674,11 +680,16 @@ function NominaAbierta({
                 <td className="px-3 py-2 text-center">
                   <EstadoPago p={p} />
                 </td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  <AccionDelPago
+                    nominaId={nomina.id}
+                    p={p}
+                    onCambio={refrescar}
+                  />
                   <button
                     type="button"
                     onClick={() => setDetalleDe(p)}
-                    className="text-xs text-blue-700 hover:underline"
+                    className="ml-3 text-xs text-blue-700 hover:underline"
                   >
                     detalle
                   </button>
@@ -732,242 +743,114 @@ function NominaAbierta({
 }
 
 function EstadoPago({ p }: { readonly p: PorPersona }) {
-  // Dos estados, no tres: al banco sube UN monto por persona.
-  if (estadoDelPago(p) === "pagada")
+  // Un monto por persona, tres momentos (doc 10 §22): pendiente,
+  // seleccionada en el banco y pagada, con la hora de la aprobación.
+  const estado = estadoDelPago(p);
+  if (estado === "pagada") {
+    const paidAt = p.pagos
+      .map((g) => g.paid_at)
+      .filter((f): f is string => !!f)
+      .sort()
+      .pop();
     return (
-      <span className="text-emerald-700 text-xs font-medium">
-        <Check className="w-3.5 h-3.5 inline -mt-0.5" /> pagada
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+          <Check className="w-3.5 h-3.5" /> pagada
+        </span>
+        {paidAt && (
+          <span className="text-[11px] text-gray-500">
+            {formatMomento(paidAt, "diaHora")}
+          </span>
+        )}
+      </span>
+    );
+  }
+  if (estado === "seleccionada")
+    return (
+      <span className="whitespace-nowrap rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800">
+        seleccionada
       </span>
     );
   return <span className="text-gray-400 text-xs">pendiente</span>;
 }
 
 /**
- * EL DESGLOSE DE LO QUE SE LE PAGA A UNA PERSONA (Felipe, 17-08): fecha
- * en largo, evento por cliente o Staff, cargo, jornadas aparte de
- * propinas con su subtotal, y el total. Es UNA pieza para el pago uno a
- * uno y para el "detalle" de la tabla: dos copias se habrían separado.
+ * DESMARCAR Y QUITAR, de a una persona (doc 10 §22). «Desmarcar» saca
+ * una pagada que el banco no pagó (rebote, caída) y la deja pendiente,
+ * fuera del panel de caja; antes solo se arreglaba por SQL. «Quitar»
+ * suelta una seleccionada por error. Solo aquí, en la nómina: el
+ * Histórico no se reabre.
  */
-function DesgloseDePago({
+function AccionDelPago({
+  nominaId,
   p,
-  nombreEvento,
-  etiquetaTotal,
-}: {
-  readonly p: PorPersona;
-  readonly nombreEvento: (qid: string | null) => string;
-  readonly etiquetaTotal: string;
-}) {
-  const fecha = (d: string | null | undefined) => {
-    const dia = iso(d);
-    if (!dia) return "sin fecha";
-    const t = formatFechaEvento(dia, "largo"); // "miércoles 15 de agosto de 2026"
-    return t.charAt(0).toUpperCase() + t.slice(1);
-  };
-  const porFecha = (xs: readonly Asignacion[]) =>
-    xs.slice().sort((a, b) => iso(a.day).localeCompare(iso(b.day)));
-  const fila = (a: Asignacion, monto: number, k: string) => (
-    <li key={k} className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className="min-w-0">
-        <span className="block text-sm text-gray-900">{fecha(a.day)}</span>
-        <span className="block text-xs text-gray-500 truncate">
-          {nombreEvento(a.quotation_id)}
-          {a.management_resources?.name && ` · ${a.management_resources.name}`}
-        </span>
-      </span>
-      <span className="tabular-nums text-sm text-gray-900 whitespace-nowrap">
-        {clp(monto)}
-      </span>
-    </li>
-  );
-  const seccion = (
-    titulo: string,
-    subtotal: number,
-    xs: readonly Asignacion[],
-    monto: (a: Asignacion) => number,
-    prefijo: string,
-  ) => (
-    <section className="mt-4">
-      {/* LA SECCIÓN COMO BANDA (Felipe, 25-08: "es un número quizás muy
-          pequeño y no está marcada bien la sección"): mismo lenguaje que
-          el modal de compras — banda con el subtotal en grande. */}
-      <h4 className="flex items-center justify-between bg-gray-100 rounded-md px-2.5 py-1.5">
-        <span className="text-xs font-bold uppercase tracking-wide text-gray-600">
-          {titulo}
-        </span>
-        <span className="tabular-nums text-sm font-semibold text-gray-900">
-          {clp(subtotal)}
-        </span>
-      </h4>
-      <ul className="divide-y divide-gray-100 mt-1 px-1">
-        {porFecha(xs).map((a) => fila(a, monto(a), `${prefijo}-${String(a.id)}`))}
-      </ul>
-    </section>
-  );
-  const total = p.totalJornada + p.totalPropina;
-  return (
-    <>
-      {p.totalJornada > 0 &&
-        seccion("Jornadas", p.totalJornada, p.jornadas, (a) => Number(a.amount ?? 0), "j")}
-      {p.totalPropina > 0 &&
-        seccion(
-          "Propinas",
-          p.totalPropina,
-          p.propinas,
-          (a) => Number(a.tip_amount ?? 0),
-          "p",
-        )}
-      <div className="mt-4 pt-3 border-t-2 border-gray-300 flex items-center justify-between">
-        <span className="font-bold text-gray-900">{etiquetaTotal}</span>
-        <span className="text-lg font-bold text-gray-900 tabular-nums">
-          {clp(total)}
-        </span>
-      </div>
-    </>
-  );
-}
-
-/** EL PAGO: una persona a la vez, con el DETALLE de qué se le paga
- *  —fecha, evento o staff, jornadas aparte de propinas— y el total,
- *  para aprobar en el banco. "Ya la pagué" marca EN EL MOMENTO y pasa a
- *  la siguiente. */
-function PagoUnoAUno({
-  nomina,
-  porPersona,
-  nombreEvento,
   onCambio,
-  onCerrar,
 }: {
-  readonly nomina: NominaDetalle;
-  readonly porPersona: PorPersona[];
-  readonly nombreEvento: (qid: string | null) => string;
-  readonly onCambio: () => void;
-  readonly onCerrar: () => void;
+  readonly nominaId: number;
+  readonly p: PorPersona;
+  readonly onCambio: () => Promise<unknown>;
 }) {
-  const pendientes = porPersona.filter(
-    (p) =>
-      estadoDelPago(p) !== "pagada",
-  );
-  const [idx, setIdx] = useState(0);
-  const p = pendientes[idx] ?? null;
+  const [preguntando, setPreguntando] = useState(false);
+  const estado = estadoDelPago(p);
 
-  const marcar = useMutation({
-    // Una línea puede venir de dos fichas con el mismo RUT: el pago fue
-    // uno solo, así que se marcan las dos.
+  const desmarcar = useMutation({
     mutationFn: async () => {
-      for (const personId of p!.personIds) {
-        await marcarPago(nomina.id, {
+      // Dos fichas con el mismo RUT: la transferencia fue una sola.
+      for (const personId of p.personIds) {
+        await marcarPago(nominaId, {
           person_id: personId,
-          jornada_paid: true,
-          propina_paid: true,
+          jornada_paid: false,
+          propina_paid: false,
         });
       }
     },
-    onSuccess: () => {
-      onCambio();
-      if (idx >= pendientes.length - 1) onCerrar();
+    onSuccess: async () => {
+      setPreguntando(false);
+      await onCambio();
+      toast.success(`${p.persona?.name ?? "La persona"} volvió a pendiente`);
     },
     onError: (e: unknown) => toast.error(humanizeApiError(e)),
   });
 
-  if (!p) return null;
-  const persona = p.persona;
+  const quitar = useMutation({
+    mutationFn: () => seleccionarEnElBanco(nominaId, p.personIds, false),
+    onSuccess: () => onCambio(),
+    onError: (e: unknown) => toast.error(humanizeApiError(e)),
+  });
 
-  // La pieza de la casa (18-08): un desglose largo hacía crecer este
-  // modal a mano más que la pantalla y se perdía la cabecera. El avance
-  // ("3 de 7 por pagar" y la barra) va como subtítulo; el pie conserva
-  // "Saltar" a la izquierda y "Ya la pagué" a la derecha.
-  // Alto FIJO y flechas (Felipe, 08-09): la ventana saltaba de alto con
-  // cada persona (3 líneas vs 9), y "Saltar" solo iba hacia adelante —
-  // ahora el nombre va centrado entre ‹ › para moverse libre entre las
-  // pendientes (volver a una que se saltó, pagar en cualquier orden).
-  // Las flechas van QUIETAS en los extremos y el nombre en el medio con
-  // "…" si no cabe (Felipe, 08-09): pegadas al nombre bailaban con cada
-  // largo distinto. Y "Saltar por ahora" se fue: con las flechas sobra.
-  const anterior = idx > 0;
-  const siguiente = idx < pendientes.length - 1;
-  const flecha = (
-    activa: boolean,
-    alClic: () => void,
-    Icono: typeof ChevronLeft,
-    rotulo: string,
-  ) => (
-    <button
-      type="button"
-      onClick={alClic}
-      disabled={!activa}
-      aria-label={rotulo}
-      title={rotulo}
-      className="p-1 rounded-full text-gray-500 hover:bg-gray-100 disabled:opacity-25 disabled:hover:bg-transparent"
-    >
-      <Icono className="w-5 h-5" />
-    </button>
-  );
-  return (
-    <Modal
-      altoFijo
-      titulo={
-        <span className="flex items-center gap-2 w-full">
-          <span className="shrink-0">
-            {flecha(anterior, () => setIdx(idx - 1), ChevronLeft, "Anterior")}
-          </span>
-          <span
-            className="flex-1 min-w-0 truncate text-center"
-            title={persona?.name ?? undefined}
-          >
-            {persona?.name ?? "Pago"}
-          </span>
-          <span className="shrink-0">
-            {flecha(siguiente, () => setIdx(idx + 1), ChevronRight, "Siguiente")}
-          </span>
-        </span>
-      }
-      subtitulo={
-        <span className="block text-center">
-          {idx + 1} de {pendientes.length} por pagar
-          <span className="block h-1.5 bg-gray-100 rounded-full mt-1.5">
-            <span
-              className="block h-1.5 bg-blue-600 rounded-full transition-all"
-              style={{ width: `${String((idx / pendientes.length) * 100)}%` }}
-            />
-          </span>
-        </span>
-      }
-      ancho="max-w-md"
-      onCerrar={onCerrar}
-      pie={
-        <>
-          <button
-            type="button"
-            onClick={() => marcar.mutate()}
-            disabled={marcar.isPending}
-            className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {marcar.isPending ? "Marcando…" : "Ya la pagué"}
-          </button>
-        </>
-      }
-    >
-        <div>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {persona?.rut ? formatearRut(persona.rut) : "sin RUT"}
-            {persona?.bank_code && ` · ${nombreBanco(persona.bank_code)}`}
-            {persona?.account_number && ` · ${persona.account_number}`}
-          </p>
-          {!persona?.bank_code || !persona.account_number ? (
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-amber-700">
-              <AlertTriangle className="w-4 h-4" /> Le faltan datos bancarios —
-              se completan en Staff.
-            </p>
-          ) : null}
-
-          <DesgloseDePago
-            p={p}
-            nombreEvento={nombreEvento}
-            etiquetaTotal="Total a transferir"
-          />
-        </div>
-    </Modal>
-  );
+  if (estado === "pagada") {
+    if (preguntando)
+      return (
+        <ConfirmInline
+          question={`¿Desmarcar a ${p.persona?.name ?? "esta persona"}?`}
+          yesLabel="Sí, desmarcar"
+          busy={desmarcar.isPending}
+          onYes={() => desmarcar.mutate()}
+          onNo={() => setPreguntando(false)}
+        />
+      );
+    return (
+      <button
+        type="button"
+        onClick={() => setPreguntando(true)}
+        className="text-xs text-red-700 hover:underline"
+      >
+        Desmarcar
+      </button>
+    );
+  }
+  if (estado === "seleccionada")
+    return (
+      <button
+        type="button"
+        onClick={() => quitar.mutate()}
+        disabled={quitar.isPending}
+        className="text-xs text-gray-500 hover:text-gray-800 hover:underline disabled:opacity-50"
+      >
+        Quitar
+      </button>
+    );
+  return null;
 }
 
 /** EL DETALLE PARA EL TRABAJADOR: qué días, qué propina y por qué.
@@ -985,7 +868,11 @@ function DetalleTrabajador({
 }) {
   return (
     // La pieza de la casa (18-08): mismo motivo que los otros dos.
-    <Modal titulo={p.persona?.name ?? "Detalle"} ancho="max-w-md" onCerrar={onCerrar}>
+    <Modal
+      titulo={p.persona?.name ?? "Detalle"}
+      ancho="max-w-md"
+      onCerrar={onCerrar}
+    >
       {/* El mismo desglose que la pantalla de pago (Felipe, 17-08). */}
       <DesgloseDePago p={p} nombreEvento={nombreEvento} etiquetaTotal="Total" />
     </Modal>
