@@ -110,7 +110,6 @@ export interface Quotation {
   fixed_value: number;
   request_type: QuotationRequestType;
   updated_at: Date;
-  requires_invoice: boolean;
   has_contract: boolean;
   payment_plan_type: PaymentPlanType;
   discount_percentage: number;
@@ -143,7 +142,6 @@ export interface QuotationFormData
     | "items"
   > {
   has_contract?: Quotation["has_contract"];
-  requires_invoice?: Quotation["requires_invoice"];
   // En el formulario las fechas viajan como string yyyy-mm-dd (así las
   // entrega <input type="date">); el backend las convierte a UTC.
   // Antes decía Date y era mentira — Fase 2 Bloque C.
