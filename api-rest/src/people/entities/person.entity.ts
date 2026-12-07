@@ -1,4 +1,5 @@
 import { Company } from 'src/companies/entities/company.entity';
+import type { TurnoRotativo } from '../utils/dia-libre';
 import type { CambioDeTipo } from '../utils/tipo-vigente';
 
 /** Los cuatro tipos de cuenta que existen en Chile.
@@ -40,6 +41,9 @@ export class Person {
   /** Días libres semanales (0=domingo..6=sábado). La carga automática de
    *  planta se los salta. */
   days_off?: number[] | null;
+  /** El turno rotativo (doc 10 §24): dentro de desde..hasta manda el
+   *  ciclo «trabaja N, descansa M»; fuera, los días fijos. */
+  turno_rotativo?: TurnoRotativo | null;
   /** El horario habitual POR DÍA DE LA SEMANA (15-08): el sábado no se
    *  entra a la misma hora que el lunes. Clave "0".."6". Sin entrada
    *  para un día, se usa el horario único de la ficha. */

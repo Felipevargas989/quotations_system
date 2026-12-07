@@ -1,3 +1,4 @@
+import { esDiaLibre, type ConDiasLibres } from './dia-libre';
 /**
  * EL TIPO QUE RIGE UN DÍA (doc 10 §12, 17-11-2026).
  *
@@ -80,19 +81,17 @@ export const esPlantaDesde = (persona: ConHistorial, hoy: string): boolean =>
   );
 
 /** ¿Ese día le toca su jornada de planta? Activa, de planta ESE día y no
- *  en su día libre. El evento lo descuenta quien llama. */
+ *  en su día libre (el fijo de la semana o el del turno rotativo, §24). El evento lo descuenta quien llama. */
 export const leTocaPlanta = (
-  persona: ConHistorial & {
-    status?: string | null;
-    days_off?: number[] | null;
-  },
+  persona: ConHistorial &
+    ConDiasLibres & {
+      status?: string | null;
+    },
   fecha: string,
 ): boolean =>
   persona.status === 'activa' &&
   tipoALaFecha(persona, fecha) === 'planta' &&
-  !(persona.days_off ?? []).includes(
-    new Date(`${dia(fecha)}T00:00:00Z`).getUTCDay(),
-  );
+  !esDiaLibre(persona, dia(fecha));
 
 /** La persona como la lee el resto del motor: con su historial a mano y
  *  `default_kind` = el tipo que rige HOY. Un cambio a futuro que ya llegó

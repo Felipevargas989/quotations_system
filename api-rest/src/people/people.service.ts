@@ -32,6 +32,7 @@ import { CreatePerson, UpdatePerson } from './interfaces/people.interfaces';
 import { PeopleRepository } from './people.repository';
 import { cambiosParaRevivir, horarioDelDia } from './utils/alta-de-jornada';
 import { PROPINA } from './utils/candado-de-nomina';
+import { esDiaLibre, type ConDiasLibres } from './utils/dia-libre';
 import { exigirConfirmacionSiRealizado } from './utils/evento-realizado';
 import { filaTraidaAlEvento } from './utils/fila-traida-al-evento';
 import { mesesAtras } from './utils/meses-atras';
@@ -1590,8 +1591,7 @@ export const esJornadaExtra = (
   persona: {
     default_kind?: string | null;
     default_role_id?: number | null;
-    days_off?: number[] | null;
-  },
+  } & ConDiasLibres,
   jornada: {
     quotation_id?: string | null;
     day?: string | null;
@@ -1600,11 +1600,8 @@ export const esJornadaExtra = (
 ): boolean => {
   if (persona.default_kind !== 'planta') return false;
   if (jornada.quotation_id != null) return true; // evento = día extra
-  const libre =
-    !!jornada.day &&
-    (persona.days_off ?? []).includes(
-      new Date(`${jornada.day}T00:00:00Z`).getUTCDay(),
-    );
+  // Su día libre: el fijo de la semana o el del turno rotativo (§24).
+  const libre = !!jornada.day && esDiaLibre(persona, jornada.day);
   const cargoAjeno =
     jornada.role_id != null &&
     persona.default_role_id != null &&

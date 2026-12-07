@@ -32,6 +32,7 @@ import {
 import { cuentaRutDesde, rutEsValido } from "../../utils/rut";
 import { hoyEnChile } from "../../utils/dates";
 import { proximoCambio, textoDelProximo } from "./tipoVigente";
+import TurnoRotativoCampo from "./TurnoRotativoCampo";
 import {
   PHONE_PLACEHOLDER,
   formatPhone,
@@ -74,6 +75,7 @@ const vacia: PersonaFormData = {
   default_ends_at: null,
   default_break_minutes: null,
   days_off: null,
+  turno_rotativo: null,
   weekly_schedule: null,
   status: "activa",
   blocked_reason: "",
@@ -148,6 +150,7 @@ export default function PersonaForm({
       default_ends_at: persona.default_ends_at?.slice(0, 5) ?? null,
       default_break_minutes: persona.default_break_minutes ?? null,
       days_off: persona.days_off ?? null,
+      turno_rotativo: persona.turno_rotativo ?? null,
       // EL HORARIO SIEMPRE A LA VISTA (15-08): los días que trabaja y
       // no tenían horario propio se rellenan con el que les toca —
       // antes quedaban en blanco y la fila mostraba "—" en las horas,
@@ -650,6 +653,10 @@ export default function PersonaForm({
               Los apagados son sus días libres: la planta no se proyecta esos
               días.
             </p>
+            <TurnoRotativoCampo
+              datos={datos}
+              onCambiar={(turno) => cambiar({ turno_rotativo: turno })}
+            />
           </div>
         )}
         <p className="text-xs text-gray-500 mt-2">
