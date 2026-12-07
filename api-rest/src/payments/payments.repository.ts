@@ -101,7 +101,6 @@ export class PaymentsRepository {
       event_date,
       event_end_date,
       total_amount,
-      requires_invoice,
       has_contract,
       contact_name,
       mandante:client_contacts!quotations_client_contact_id_fkey (
@@ -202,7 +201,6 @@ export class PaymentsRepository {
       event_date,
       event_end_date,
       total_amount,
-      requires_invoice,
       has_contract,
       contact_name,
       mandante:client_contacts!quotations_client_contact_id_fkey (

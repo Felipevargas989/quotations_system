@@ -44,7 +44,6 @@ export interface PaymentWithTransactions {
   quotations: {
     quotation_number: number;
     total_amount: number;
-    requires_invoice: boolean;
     has_contract: boolean;
     // Mandante real de la cotización, con su enlace secreto del
     // portal (migración 48).

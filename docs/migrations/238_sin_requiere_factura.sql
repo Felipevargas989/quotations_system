@@ -1,0 +1,27 @@
+-- 238 · SE RETIRA LA CASILLA «REQUIERE FACTURA» (doc 19 §9.67, 07-12-2026)
+--
+-- Felipe, 06-12-2026, conciliando Clay contra Eventia: la C-470 (Linde,
+-- pagada entera) decía `requires_invoice = false` y no tenía factura;
+-- «debe ser un vestigio de la versión antigua». El 07-12 eligió retirarla.
+--
+-- Medido en producción el 06-12: ninguna pantalla la muestra ni la edita
+-- (solo «Duplicar» la copiaba); 22 eventos con factura emitida decían
+-- false y ninguno facturado decía true; 0 de 59 aceptadas o realizadas de
+-- Valle del Sol desde julio la tenían marcada. «¿Está facturado?» sale de
+-- las facturas reales: Facturación → «Por facturar» (`documentos_tributarios`
+-- con la cadena) y «Ya está facturado» (`eventos_facturados_fuera`).
+--
+-- ORDEN OBLIGADO: esta migración va DESPUÉS de que el motor y la vitrina
+-- que ya no la nombran estén arriba. El motor viejo la pide en el
+-- `select` de pagos (`findAllPaymentsWithTransactions`, `findEventosSinPlan`)
+-- y en la lista de cotizaciones: si la columna se va antes, Post-Venta y
+-- Cotizaciones se caen.
+--
+-- RESPALDO ANTES DE CORRER: las cotizaciones con la casilla marcada, a
+-- 02_RESPALDOS/cambios_de_datos (id, company_id, quotation_number):
+--   select id, company_id, quotation_number from public.quotations
+--   where requires_invoice order by company_id, quotation_number;
+-- Ninguna vista, función, trigger ni política la nombra (medido el 06-12
+-- en las dos bases).
+
+alter table public.quotations drop column if exists requires_invoice;
