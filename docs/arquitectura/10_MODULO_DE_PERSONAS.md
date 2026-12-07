@@ -2137,7 +2137,7 @@ Pruebas: `TareasDelPlan.test.tsx` («En vivo»: la casilla ocupada con su
 nombre y sin campo, lo tecleado por otro en una casilla libre, y que
 avisa dónde estás, lo que tecleas y que guardaste).
 
-## 24. EL TURNO ROTATIVO (06-12-2026, en el laboratorio; migración 237)
+## 24. EL TURNO ROTATIVO (06-12-2026; migración 237) — EN PRODUCCIÓN desde el 07-12-2026, PR #483
 
 Felipe, 06-12-2026: *«la recepcionista tenemos que revisar porque ahí
 estamos en un turno de 4x4. Entonces como que se va corriendo, no es
