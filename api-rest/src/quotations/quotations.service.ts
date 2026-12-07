@@ -245,7 +245,6 @@ export class QuotationsService {
       value_per_person: createQuotationDto.value_per_person || 0,
       fixed_value: createQuotationDto.fixed_value || 0,
       request_type: createQuotationDto.request_type,
-      requires_invoice: createQuotationDto.requires_invoice || false,
       has_contract: createQuotationDto.has_contract || false,
       payment_plan_type: PaymentPlanType.DEFAULT,
       discount_percentage: createQuotationDto.discount_percentage || 0,

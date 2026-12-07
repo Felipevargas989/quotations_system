@@ -316,7 +316,11 @@ export class TipoDePersonaService {
     ]);
     const plan = planDelCambioDeTipo({
       filas,
-      persona: { historial_tipo: historialNuevo, days_off: persona.days_off },
+      persona: {
+        historial_tipo: historialNuevo,
+        days_off: persona.days_off,
+        turno_rotativo: persona.turno_rotativo,
+      },
       desde: cambio.desde,
       hoy,
       liquidados,

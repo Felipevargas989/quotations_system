@@ -52,7 +52,7 @@ export class QuotationsRepository {
       'id, quotation_number, user_id, total_amount, people_count, ' +
       'quotation_status, observations, created_at, client_id, event_type, ' +
       'event_date, value_per_person, fixed_value, request_type, updated_at, ' +
-      'requires_invoice, has_contract, payment_plan_type, ' +
+      'has_contract, payment_plan_type, ' +
       'discount_percentage, subtotal_amount, company_id, discount_amount, ' +
       'provisioned_at, provisioned_cost, provisioned_people, ' +
       'survey_sent_at, event_end_date, children_count, tip_percentage, ' +

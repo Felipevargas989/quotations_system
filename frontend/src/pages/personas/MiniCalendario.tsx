@@ -5,8 +5,11 @@ import {
   horasTrabajadas,
 } from "../../components/inputs";
 import { Clock } from "lucide-react";
-import AdvertenciaHorasSemana, { diasConExceso } from "./AdvertenciaHorasSemana";
+import AdvertenciaHorasSemana, {
+  diasConExceso,
+} from "./AdvertenciaHorasSemana";
 import type { Asignacion, Persona } from "../../types/people.types";
+import { esDiaLibre } from "../../utils/diaLibre";
 
 const rotulo = (isoDia: string) => {
   const d = new Date(`${isoDia}T12:00:00Z`);
@@ -198,9 +201,7 @@ export default function MiniCalendario({
         {semanas.flatMap((semana, fi) =>
           semana.map((d, ci) => {
             const viene = diasQueViene.has(d);
-            const libre = persona?.days_off?.includes(
-              new Date(`${d}T00:00:00Z`).getUTCDay(),
-            );
+            const libre = esDiaLibre(persona, d);
             const r = rotulo(d);
             const a = asignacionDe(d);
             const hab = horarioHabitual(persona, d);
@@ -466,17 +467,17 @@ export default function MiniCalendario({
       <p className="text-[11px] text-gray-500 px-4 py-2 bg-gray-50 border-t border-gray-200">
         {soloLectura ? (
           <>
-            Lila: staff. Verde: evento confirmado. Ámbar: por confirmar.
-            En gris, sus días libres. Se mira desde acá; se cambia en su
-            ficha o en la planificación del evento.
+            Lila: staff. Verde: evento confirmado. Ámbar: por confirmar. En
+            gris, sus días libres. Se mira desde acá; se cambia en su ficha o en
+            la planificación del evento.
           </>
         ) : (
           <>
             Pincha un <strong>día vacío</strong> para agregarlo y la{" "}
-            <strong>cajita</strong> para cambiar solo ese día. Lila:
-            staff. Verde: evento confirmado. Ámbar: por confirmar, o
-            con horario distinto al que le toca. En gris, sus días libres.
-            Los días de evento se cambian en la planificación del evento.
+            <strong>cajita</strong> para cambiar solo ese día. Lila: staff.
+            Verde: evento confirmado. Ámbar: por confirmar, o con horario
+            distinto al que le toca. En gris, sus días libres. Los días de
+            evento se cambian en la planificación del evento.
           </>
         )}
       </p>

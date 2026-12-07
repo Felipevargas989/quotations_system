@@ -575,7 +575,6 @@ export default function QuotationForm() {
             tip_percentage: data.tip_percentage,
             contact_name: data.contact_name,
             has_contract: data.has_contract,
-            requires_invoice: data.requires_invoice,
             payment_plan_type: data.payment_plan_type,
             // Los service boxes se cargan desde la cotización origen:
             __items_source_id: duplicateFrom,

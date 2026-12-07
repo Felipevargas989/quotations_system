@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -114,6 +115,14 @@ export class CreateQuotationDto {
   @IsNotEmpty()
   request_type: RequestType;
 
+  // RETIRADA (doc 19 §9.67, 07-12-2026; migración 238). La casilla «requiere
+  // factura» no decía nada: «¿está facturado?» sale de las facturas reales
+  // («Por facturar»). Se ACEPTA y se BOTA aquí (queda `undefined`, que no
+  // viaja a la base) porque la vitrina vieja la manda al duplicar mientras
+  // el motor nuevo ya está arriba: sacarla del DTO daría 400 en ese rato.
+  // Vale también para el PATCH (UpdateQuotationDto hereda esto) y el
+  // formulario público. Se puede borrar cuando ninguna vitrina la mande.
+  @Transform(() => undefined)
   @IsBoolean()
   @IsOptional()
   requires_invoice?: boolean;
