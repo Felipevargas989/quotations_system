@@ -466,6 +466,43 @@ describe("Comparación de ofertas: el resultado, línea por línea (decisión 12
     ).toBeInTheDocument();
   });
 
+  it("si Mercado Público no entregó algo, avisa en ámbar cuánto falta y que se puede apretar de nuevo (decisión 163)", async () => {
+    const [tuya, bliss, bpm, textum] = CASO.lectura ?? [];
+    pintar({
+      esLicitacion: true,
+      trabajo: trabajoListo({
+        ...CASO,
+        lectura: [
+          tuya,
+          bliss,
+          bpm,
+          {
+            ...textum,
+            leidos: 13,
+            total: 13,
+            sin_traer: [
+              {
+                nombre: "Patente.pdf",
+                motivo: "Mercado Público no lo entregó",
+              },
+              {
+                nombre: "Anexos técnicos",
+                motivo: "Mercado Público no entregó la lista",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    // De los demás: 12 + 15 + 13 guardados y 2 que no llegaron; los .rar
+    // de BPM no cuentan, no se traen a propósito.
+    expect(
+      await screen.findByText(
+        "Faltan 2 de 42 archivos de la competencia: Mercado Público no los entregó. Aprieta «Traer y comparar» de nuevo; lo que ya llegó no se repite.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("una comparación de antes, o una licitación sin líneas: una sola tarjeta, sin «compites»", async () => {
     pintar({
       competencia: [archivo(31, "Oferta.pdf", "SOL DE QUILLON SPA")],

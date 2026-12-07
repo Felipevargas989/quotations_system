@@ -44,6 +44,7 @@ import {
   ESQUEMA_DE_LA_COMPARACION,
   instruccionesDeLaComparacion,
   type LecturaDeUnaOferta,
+  mismoOferente,
 } from './comparacion';
 import {
   comoSeLee,
@@ -125,6 +126,9 @@ const sinCompetencia = (vuelta: UltimaVuelta | null): string => {
   }
   if (r && r.oferentes === 0) {
     return 'Solo tu empresa presentó oferta: no hay con quién comparar.';
+  }
+  if (r?.sinTraer.some((s) => s.motivo.startsWith('Mercado Público'))) {
+    return 'Mercado Público no entregó los archivos de la competencia, ni al reintentar: aprieta «Traer y comparar» de nuevo en un rato.';
   }
   return 'No hay ofertas de otros oferentes para comparar: tráelas o súbelas en «La competencia».';
 };
@@ -324,7 +328,6 @@ export class ComparacionService {
       }
 
       // 2. Leer: las bases, la oferta de la empresa y las de los demás.
-      const sinTraer = vuelta?.resultado?.sinTraer ?? [];
       const porCompetidor = new Map<string, ParaLeer[]>();
       for (const a of competencia) {
         const quien = a.competidor?.trim() || 'Sin nombre';
@@ -339,10 +342,29 @@ export class ComparacionService {
           },
         ]);
       }
-      // Quien solo subió comprimidos no tiene nada guardado, pero existe.
-      for (const s of sinTraer) {
-        if (!porCompetidor.has(s.oferente)) porCompetidor.set(s.oferente, []);
+      // Cada oferente del cuadro entra, con su total, aunque no haya llegado
+      // nada suyo (decisión 163): solo comprimidos, o Mercado Público no lo
+      // entregó. Si se subió a mano con otro nombre, es el mismo.
+      const comoSeLlama = (oferente: string): string => {
+        if (porCompetidor.has(oferente)) return oferente;
+        const igual = [...porCompetidor.keys()].find((k) =>
+          mismoOferente(k, oferente),
+        );
+        if (igual) return igual;
+        porCompetidor.set(oferente, []);
+        return oferente;
+      };
+      const totales = new Map<string, number[]>();
+      for (const o of vuelta?.resultado?.delCuadro ?? []) {
+        const quien = comoSeLlama(o.oferente);
+        if (o.total !== null) {
+          totales.set(quien, [...(totales.get(quien) ?? []), o.total]);
+        }
       }
+      const sinTraer = (vuelta?.resultado?.sinTraer ?? []).map((s) => ({
+        ...s,
+        oferente: comoSeLlama(s.oferente),
+      }));
       const ofertas = [
         { nombre: c.empresa, es_tuya: true, archivos: c.mias },
         ...[...porCompetidor].map(([nombre, archivos]) => ({
@@ -351,7 +373,7 @@ export class ComparacionService {
           archivos,
         })),
       ];
-      const leido = await this.leer(ofertas, bases, sinTraer);
+      const leido = await this.leer(ofertas, bases, sinTraer, totales);
 
       // 3. Comparar. Con `stream`: la respuesta es larga y puede tardar.
       const respuesta = await this.cliente()
@@ -515,6 +537,7 @@ export class ComparacionService {
     ofertas: Array<{ nombre: string; es_tuya: boolean; archivos: ParaLeer[] }>,
     bases: Adjunto[],
     sinTraer: Array<{ oferente: string; nombre: string; motivo: string }>,
+    totales: Map<string, number[]> = new Map(),
   ) {
     let paginas = 0;
     const imagenes: CupoDeImagenes = { cuantas: 0, bytes: 0 };
@@ -588,6 +611,7 @@ export class ComparacionService {
               es_tuya: o.es_tuya,
               leidos: suyos.length,
               conRespaldos: o.es_tuya,
+              totalDelCuadro: o.es_tuya ? undefined : totales.get(o.nombre),
             },
             sinLeer.map((x) => x.nombre),
             noLlegaron.map((x) => x.nombre),

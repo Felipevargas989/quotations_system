@@ -19,7 +19,11 @@ import OfertasDeLaComparacion from "./OfertasDeLaComparacion";
 import Plegable from "./Plegable";
 import PorQuePerdimos from "./PorQuePerdimos";
 import Reclamos from "./Reclamos";
-import { conLineas, lineasEnOrden } from "./lineasDeLaComparacion";
+import {
+  conLineas,
+  faltanDeMercadoPublico,
+  lineasEnOrden,
+} from "./lineasDeLaComparacion";
 import { textoDeCosto } from "./oportunidades.utils";
 import { claveDeLaCompetencia } from "./useTraerOfertas";
 
@@ -128,6 +132,8 @@ export default function ComparacionDeOfertas({
     porCompetidor.set(quien, [...(porCompetidor.get(quien) ?? []), a]);
   }
   const sinQueComparar = !esLicitacion && competencia.length === 0;
+  // Decisión 163: la comparación corrió sin todo lo de los demás.
+  const faltan = faltanDeMercadoPublico(r?.lectura);
 
   return (
     <section className="bg-white rounded-lg shadow p-5 space-y-5">
@@ -174,6 +180,14 @@ export default function ComparacionDeOfertas({
       )}
       {trabajo?.estado === "error" && (
         <p className="text-sm text-red-600">{trabajo.error}</p>
+      )}
+      {faltan.faltan > 0 && (
+        <p className="text-sm text-amber-800">
+          {faltan.faltan === 1 ? "Falta" : "Faltan"} {faltan.faltan} de{" "}
+          {faltan.de} archivos de la competencia: Mercado Público no{" "}
+          {faltan.faltan === 1 ? "lo entregó" : "los entregó"}. Aprieta «Traer y
+          comparar» de nuevo; lo que ya llegó no se repite.
+        </p>
       )}
 
       {r &&

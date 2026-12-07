@@ -372,6 +372,54 @@ export function conLineas(
 /** El encabezado de cada oferta en lo que lee la IA: de quién es, y lo que
  *  no pudo ver (decisión 125), para que no lo dé ni por bueno ni por
  *  faltante. */
+const pesosChilenos = (n: number): string => `$${n.toLocaleString('es-CL')}`;
+
+/** Palabras que no distinguen a un oferente de otro. */
+const RELLENO = new Set([
+  'de',
+  'del',
+  'la',
+  'las',
+  'los',
+  'el',
+  'y',
+  'e',
+  'en',
+  'spa',
+  'ltda',
+  'limitada',
+  'eirl',
+  'sa',
+  's',
+  'a',
+  'cia',
+  'compania',
+  'sociedad',
+  'comercial',
+  'empresa',
+  'empresas',
+  'servicios',
+]);
+const palabrasDe = (nombre: string): string[] =>
+  nombre
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((p) => p && !RELLENO.has(p));
+
+/** ¿Es el mismo oferente? Quien subió la oferta a mano escribe el nombre
+ *  corto («Basilic») y el cuadro de ofertas trae el largo («Basilic
+ *  Banquetería SpA»): es el mismo si todas las palabras del corto están en
+ *  el largo (decisión 163). */
+export const mismoOferente = (a: string, b: string): boolean => {
+  const x = palabrasDe(a);
+  const y = palabrasDe(b);
+  if (x.length === 0 || y.length === 0) return false;
+  const [corto, largo] = x.length <= y.length ? [x, y] : [y, x];
+  return corto.every((p) => largo.includes(p));
+};
+
 export const encabezadoDeLaOferta = (
   n: number,
   o: {
@@ -381,6 +429,9 @@ export const encabezadoDeLaOferta = (
     /** Viene como se sube, con los respaldos de cada formulario aparte
      *  (`laOfertaPropia`). */
     conRespaldos?: boolean;
+    /** Lo que dice el cuadro de ofertas de Mercado Público (decisión 163),
+     *  neto: una por oferta que presentó. */
+    totalDelCuadro?: number[];
   },
   sinLeer: string[] = [],
   sinTraer: string[] = [],
@@ -389,6 +440,9 @@ export const encabezadoDeLaOferta = (
     `=== OFERTA ${n}: ${o.nombre}${o.es_tuya ? ' (TU OFERTA, la de la empresa)' : ' (de la competencia)'} ===`,
     o.conRespaldos
       ? 'Es la oferta como se sube a Mercado Público: lo que dice «va dentro de» es un respaldo que va en el mismo PDF que ese formulario, detrás de él.'
+      : null,
+    o.totalDelCuadro && o.totalDelCuadro.length > 0
+      ? `TOTAL EN EL CUADRO DE OFERTAS de Mercado Público (neto, sin IVA): ${o.totalDelCuadro.map(pesosChilenos).join('; ')}.`
       : null,
     o.leidos === 0 ? 'No se pudo leer ningún archivo de esta oferta.' : null,
     sinLeer.length > 0
@@ -444,12 +498,12 @@ export const instruccionesDeLaComparacion = (c: {
     '- La misma vara para todas, la tuya incluida: revisa cada exigencia oferta por oferta. Que una oferta sea de la competencia no la hace ni mejor ni peor.',
     '- Cita antes de marcar. Antes de decir que una oferta incumple algo, busca esa exigencia en las bases y léela completa, con sus alternativas: «o similar», «o equivalente», «o bien», «a elección». Si lo ofrecido calza con una alternativa, no hay incumplimiento. Si no encuentras la exigencia en las bases, no la marques.',
     '- Los documentos se abren. No des por bueno un documento por su nombre. De la patente mira qué es (una patente pagada y vigente, no una solicitud ni un comprobante de trámite), hasta cuándo vale y a nombre de quién está. Del programa de integridad, de quién es y cómo acredita que el personal lo conoce. De la experiencia, que los respaldos sean los de lo declarado y de las fechas que piden las bases. De los formularios, que vengan firmados si las bases lo exigen. Si algo viene en un formato que las bases no aceptan, dilo.',
-    '- Lo que no viste. El encabezado de cada oferta lista sus archivos SIN LEER (no cupieron) y SIN TRAER (están en Mercado Público pero no llegaron, como los comprimidos). De esos no afirmes ni que cumplen ni que faltan: solo puedes decir que algo falta cuando viste todos los archivos de ese oferente.',
+    '- Lo que no viste. El encabezado de cada oferta lista sus archivos SIN LEER (no cupieron) y SIN TRAER (están en Mercado Público pero no llegaron: los comprimidos, o lo que Mercado Público no entregó). De esos no afirmes ni que cumplen ni que faltan: solo puedes decir que algo falta cuando viste todos los archivos de ese oferente. Una oferta de la que no viste ningún archivo igual va, con lo que se sabe: su total del cuadro de ofertas.',
     '- Ofertas relacionadas: busca datos de una misma persona o empresa en dos ofertas distintas (RUT, cédula, teléfono, correo, dirección, o la misma persona como representante, dueña, socia, encargada del servicio o firmante). No cuentan los datos del comprador ni el contacto de un cliente en la experiencia: un mismo funcionario de un cliente puede salir en dos ofertas sin que sean relacionadas. Si las hay, va en "graves" de cada oferta involucrada, con la prueba de las dos (archivo y página de cada una) y la regla «Ley de Compras, art. 9, y su reglamento, art. 60: de las ofertas de empresas relacionadas se evalúa solo la más conveniente y las demás son inadmisibles».',
     '',
     'QUÉ DEVOLVER',
     '- lineas: una por cada línea de la licitación, en el orden de las bases; sin líneas, una sola con "nombre" vacío. "nombre": como la llaman las bases, corto («Línea 1 · Alimentación»). "tope": el monto disponible de esa línea si las bases lo dicen («$17.200.000»); si no, vacío. "compites": true si LA EMPRESA postuló a esa línea. "que_lo_decide": una frase de hasta 15 palabras con lo que decide esa línea («A Textum le falta el café de la colación»; «El precio: las dos cumplen todo»). "ganador_probable": el "nombre" del que más probablemente se la adjudica.',
-    '- oferentes de cada línea: solo los que postularon a ella; si la empresa postuló, va primero. "oferta": el número de su encabezado («OFERTA 2» → 2). "nombre": el del oferente como aparece en su oferta. "es_tuya": true solo para la de la empresa. "precio": el total que ofertó en esa línea, como lo dice su oferta («$15.900.000 IVA incluido»); si no se ve, «no se ve».',
+    '- oferentes de cada línea: solo los que postularon a ella; si la empresa postuló, va primero. "oferta": el número de su encabezado («OFERTA 2» → 2). "nombre": el del oferente como aparece en su oferta. "es_tuya": true solo para la de la empresa. "precio": el total que ofertó en esa línea, como lo dice su oferta («$15.900.000 IVA incluido»); si no viste su oferta económica y la licitación es de una sola línea, el TOTAL EN EL CUADRO DE OFERTAS de su encabezado («$13.445.378 neto, del cuadro de ofertas»); si no, «no se ve».',
     '- "notas": una por cada criterio, en su orden: "nota" de 0 a 100 como la pondría la comisión SI ADMITE la oferta, según cómo se evalúa (si el criterio trae una fórmula, aplícala con los datos de las ofertas de esa línea: por ejemplo, el precio más bajo por 100 dividido por el precio de cada una). Si un criterio es de todo o nada (cumple = 100; no cumple = fuera de bases), la nota es 100 y lo que la deja fuera va en "graves": así el puntaje dice cómo queda si la aceptan y "cumple_bases" dice si la aceptarían. "fundamento": una frase con los datos de esa oferta (años o cantidad de experiencia, lo que ofrece, lo que le falta). Si la nota depende de un archivo que no viste, pon la que tendría si el documento es lo que dice su nombre y dilo: «no revisado». Si no hay con qué evaluar un criterio, nota 0 y dilo.',
     '- "graves": lo que, según el texto de las bases o la ley, puede dejar esa oferta fuera en esa línea (inadmisible o fuera de bases); no lo que solo le baja puntaje. Uno por cada incumplimiento, del más claro al menos claro: "que" (una frase con el dato concreto), "prueba" (el archivo y la página de la oferta donde se ve; si es algo que falta, «no está entre lo que presentó»), "regla" (la cita textual de las bases entre «», con su documento y su página, y la consecuencia que dicen las bases; o el artículo de la ley) y "por_ausencia" (true si es porque algo no está). Si a ese oferente le quedaron archivos sin leer o sin traer, lo que parece faltar no va aquí: va en "por_que", como algo que no se pudo revisar. Si no hay, lista vacía.',
     '- "cumple_bases": "si" si no viste nada que la deje fuera; "no" si incumple, a la vista en sus documentos, algo que las bases castigan expresamente con quedar fuera (un documento obligatorio que no es lo que piden, un precio sobre el tope, una exigencia sin alternativa que no ofrece); "dudoso" si la desviación es de detalle o discutible (una comisión estricta podría dejarla fuera y otra aceptarla o pedir aclarar), o si no pudiste revisar algo necesario. En "por_que", qué le falta o la duda (vacío si cumple). "en_corto": lo mismo en hasta 6 palabras, para una etiqueta («Todo en regla», «Sin café en la colación», «La más cara»).',

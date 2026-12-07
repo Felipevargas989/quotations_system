@@ -21,6 +21,7 @@ import { OferenteRepository } from '../oferente/oferente.repository';
 import {
   type ArchivoDelAnexo,
   type Pedir,
+  type TipoDeAnexo,
   archivosDelAnexo,
   ofertasDeLaLicitacion,
   pedirPublico,
@@ -52,6 +53,15 @@ const COMPRIMIDOS = new Set(['zip', 'rar', '7z']);
 export const DURACION_A_PEDIDO_MS = 15 * 60_000;
 /** De cuántas licitaciones se recuerda cómo terminó la última vuelta. */
 const MAX_ULTIMAS = 200;
+/** Lo que Mercado Público no entregó aun después de reintentar (decisión
+ *  163). La pantalla los cuenta por cómo empiezan: «Mercado Público…». */
+export const NO_LO_ENTREGO = 'Mercado Público no lo entregó';
+export const NO_ENTREGO_LA_LISTA = 'Mercado Público no entregó la lista';
+const ANEXOS: Record<TipoDeAnexo, string> = {
+  administrativos: 'Anexos administrativos',
+  tecnicos: 'Anexos técnicos',
+  economicos: 'Anexos económicos',
+};
 
 /** Lo que dejó una vuelta sobre una licitación. */
 export type OfertasTraidas = {
@@ -72,6 +82,9 @@ export type OfertasTraidas = {
   /** Quedó algo sin traer (el tope de la vuelta, o Mercado Público no lo
    *  entregó): se puede pedir de nuevo. */
   incompleto: boolean;
+  /** Los demás oferentes del cuadro con su total (decisión 163): entran a
+   *  la comparación aunque no haya llegado ningún archivo suyo. */
+  delCuadro: Array<{ oferente: string; total: number | null }>;
 };
 
 export type SinTraer = { oferente: string; nombre: string; motivo: string };
@@ -315,6 +328,10 @@ export class OfertasDeLaCompetenciaService {
       noSeTraen: 0,
       sinTraer: [],
       incompleto: false,
+      delCuadro: ofertas.map((o) => ({
+        oferente: o.proveedor,
+        total: o.total,
+      })),
     };
     if (ofertas.length === 0) return r;
 
@@ -367,11 +384,13 @@ export class OfertasDeLaCompetenciaService {
     for (const o of ofertas) {
       if (cortado) break;
       const quien = o.proveedor;
-      for (const url of Object.values(o.anexos)) {
+      for (const [tipo, url] of Object.entries(o.anexos) as Array<
+        [TipoDeAnexo, string]
+      >) {
         if (cortado) break;
-        let pedidos = 0;
-        let llegados = 0;
+        let vistos = 0;
         const aceptar = (a: ArchivoDelAnexo): boolean => {
+          vistos += 1;
           if (cortado) return false;
           const extension = extensionDe(a.nombre);
           const motivo = COMPRIMIDOS.has(extension)
@@ -398,15 +417,29 @@ export class OfertasDeLaCompetenciaService {
             cortado = true;
             return false;
           }
-          pedidos += 1;
           return true;
+        };
+        // Aceptado en la lista y Mercado Público no lo entregó, ni al
+        // reintentar: la IA sabe que existe y que no lo vio (decisión 163).
+        const noLlego = (a: ArchivoDelAnexo): void => {
+          r.sinTraer.push({
+            oferente: quien,
+            nombre: a.nombre,
+            motivo: NO_LO_ENTREGO,
+          });
+          r.incompleto = true;
         };
         // Si Mercado Público falla en un anexo, se sigue con el próximo. Si
         // lo que falla es guardar, la vuelta se corta: es de esta casa.
         let noSeGuardo: { error: unknown } | null = null;
         try {
-          for await (const a of archivosDelAnexo(url, aceptar, pedir, seguir)) {
-            llegados += 1;
+          for await (const a of archivosDelAnexo(
+            url,
+            aceptar,
+            pedir,
+            seguir,
+            noLlego,
+          )) {
             const nombre = nombreLimpio(a.nombre);
             const tipo = TIPOS_POR_EXTENSION[extensionDe(nombre)];
             const peso = a.contenido.length;
@@ -454,6 +487,12 @@ export class OfertasDeLaCompetenciaService {
           this.logger.warn(
             `ofertas de ${p.codigo}: un anexo de ${quien} quedó a medias: ${mensajeDe(error)}`,
           );
+          // Sin la lista no se sabe qué archivos son: se dice el anexo.
+          r.sinTraer.push({
+            oferente: quien,
+            nombre: `${ANEXOS[tipo]}${vistos > 0 ? ' (el resto de la lista)' : ''}`,
+            motivo: NO_ENTREGO_LA_LISTA,
+          });
           r.incompleto = true;
         }
         if (noSeGuardo) {
@@ -461,13 +500,14 @@ export class OfertasDeLaCompetenciaService {
             ? noSeGuardo.error
             : new Error(mensajeDe(noSeGuardo.error));
         }
-        // Aceptado en la lista y Mercado Público no lo entregó.
-        if (llegados < pedidos) r.incompleto = true;
       }
     }
     if (cortado) r.incompleto = true;
+    const noEntrego = r.sinTraer.filter((s) =>
+      s.motivo.startsWith('Mercado Público'),
+    ).length;
     this.logger.info(
-      `ofertas de ${p.codigo}: ${r.oferentes} de la competencia, ${r.traidos} archivos traídos, ${r.yaEstaban} ya estaban${r.incompleto ? ', quedó algo sin traer' : ''}`,
+      `ofertas de ${p.codigo}: ${r.oferentes} de la competencia, ${r.traidos} archivos traídos, ${r.yaEstaban} ya estaban${noEntrego > 0 ? `, ${noEntrego} que Mercado Público no entregó` : ''}${r.incompleto ? ', quedó algo sin traer' : ''}`,
     );
     return r;
   }
