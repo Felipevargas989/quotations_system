@@ -1,5 +1,10 @@
 # 19 · Facturación electrónica (boletas y facturas desde Eventia)
 
+> **§9.67 (07-12-2026): se retira la casilla «requiere factura»**
+> (`requires_invoice`, migración 238). «¿Está facturado?» sale de las
+> facturas reales, en «Por facturar». En el laboratorio; producción la
+> sube Felipe: motor, vitrina y al final la 238.
+>
 > **Desde el 08-11-2026 también en producción (PR #315, sin migración):**
 > «Ver» abre el visor apenas llega el PDF, y el XML sin contratar lo dice
 > en una línea (§9.33). Felipe: *"sí a ambos"*.
@@ -113,7 +118,7 @@ Felipe, 26-10-2026:
 **Lo que hay hoy en Eventia.** No emite nada. En Documentos del evento
 guarda el PDF de la factura y el de la OC, en las categorías `facturas` y
 `ordenes_compra`. También tiene la casilla `requires_invoice`, que ningún
-evento aceptado tiene marcada desde julio.
+evento aceptado tiene marcada desde julio (se retiró el 07-12-2026, §9.67).
 
 ## 2. Cómo se conecta facturacion.cl
 
@@ -257,8 +262,10 @@ Se revisaron tres fuentes:
   - se elige la OC y el %, o el % del total si no hay OC;
   - la vista previa muestra lo ya facturado de esa OC;
   - al emitir, el PDF queda en Documentos → Facturas.
-- La casilla `requires_invoice` («pide factura») vuelve a tener uso: si está
-  marcada y faltan los datos de facturación, la ficha lo avisa.
+- ~~La casilla `requires_invoice` («pide factura») vuelve a tener uso: si está
+  marcada y faltan los datos de facturación, la ficha lo avisa.~~ Nunca se
+  construyó: la casilla se retiró el 07-12-2026 (§9.67) y «¿está facturado?»
+  sale de «Por facturar».
 
 **Facturación (administrador)**
 - Es la lista de todo lo emitido: boletas, facturas y notas de crédito.
@@ -4274,3 +4281,56 @@ anularla otra vez o rebajarla responde «ya está anulada».
 cubre con pruebas) y la de una boleta amarrada a un evento. **Lo que queda
 fuera:** lo boleteado de Aloha (doc 26) sigue contando la boleta anulada,
 así que la reserva no vuelve sola a «Cabañas». Sin migración.
+
+### 9.67 La casilla «requiere factura», retirada (07-12-2026)
+
+Felipe, 06-12, conciliando Clay contra Eventia: la C-470 (Linde,
+$5.855.500, pagada entera) decía `requires_invoice = false` y no tenía
+factura. *"Debe ser un vestigio de la versión antigua; quizá hay que
+eliminarla."* El 07-12, entre retirarla o cambiarla por un indicador
+calculado (el plan del §5.1), eligió **retirarla**.
+
+**Medido en producción el 06-12** (solo lectura):
+
+| Dato | Número |
+|---|---|
+| Eventos con factura emitida que decían «no requiere» | 22 |
+| Eventos con factura emitida que decían «sí requiere» | 0 |
+| Marcados «Ya está facturado» (§9.24) que decían «no» | 18 |
+| Aceptadas o realizadas de Valle del Sol desde julio con la casilla | 0 de 59 |
+| Pantallas que la mostraban o editaban | 0 (solo «Duplicar» la copiaba) |
+
+Marcadas había 75 en producción (47 de Valle del Sol, casi todas de 2025;
+28 de la empresa 52, todas del 23-07, el día de su carga inicial) y 73 en
+el laboratorio. Ninguna vista, función, trigger ni política la nombraba.
+
+**Por qué no el indicador.** «¿Está facturado?» ya sale de las facturas
+reales: «Por facturar» (§9.23, §9.31) cuenta lo emitido con la cadena desde
+`documentos_tributarios` y «Ya está facturado» (§9.24, §9.65) marca lo que
+se facturó fuera. Un indicador aparte sería una copia de esa lista. El
+aviso del §5.1 («si está marcada y faltan los datos de facturación, la
+ficha lo avisa») nunca se construyó y queda descartado.
+
+**Lo que se hizo** (rama `feature/retiro-requiere-factura`):
+- **Motor:** sale de la entidad, del alta de la cotización, de la lista
+  (`COLUMNAS_LISTA`) y de los dos `select` de pagos
+  (`findAllPaymentsWithTransactions`, `findEventosSinPlan`). El DTO la
+  **acepta y la bota** (`@Transform(() => undefined)`): la vitrina vieja la
+  manda al duplicar mientras el motor nuevo ya está arriba, y sacarla del
+  DTO habría dado 400 en ese rato. Vale también para el PATCH y el
+  formulario público. Se puede borrar del DTO cuando ninguna vitrina la
+  mande.
+- **Vitrina:** «Duplicar» ya no la copia; sale de los tipos.
+- **Base:** la migración 238 borra la columna (con su reversa, que la
+  devuelve en false; las marcadas vuelven desde el respaldo JSON).
+- **Pruebas:** `sin-requiere-factura.spec.ts` (crear, editar y formulario
+  público: no da error y no llega a la base).
+
+**El orden al publicar: motor, vitrina y AL FINAL la 238.** El motor viejo
+pide la columna en los `select` de pagos y en la lista de cotizaciones: si
+la columna se va antes, Post-Venta y Cotizaciones se caen. Antes de correr
+la 238, el respaldo de las marcadas (id, empresa y N°) a
+`02_RESPALDOS/cambios_de_datos`.
+
+`has_contract` («tiene contrato») está igual: ninguna pantalla lo edita.
+No se tocó.

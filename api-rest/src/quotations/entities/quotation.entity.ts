@@ -66,7 +66,6 @@ export interface Quotation {
   fixed_value: number;
   request_type: RequestType;
   updated_at: Date;
-  requires_invoice: boolean;
   has_contract: boolean;
   payment_plan_type: PaymentPlanType;
   discount_percentage: number;
