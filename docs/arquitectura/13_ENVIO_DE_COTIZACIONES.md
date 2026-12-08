@@ -160,7 +160,8 @@ cotización» de la ficha y el envío de las solicitadas con BelIA (doc 20
 §26). Determinista, sin IA. Qué es plato de fondo, guarnición o postre
 **no se adivina por el nombre**: lo dicen las secciones del catálogo
 (`category_sections` y `variable_service_categories`), las mismas del
-cotizador. Código: `revision-del-servicio.ts` (las reglas, puras),
+cotizador, comparadas sin tildes ni mayúsculas (el catálogo viejo del
+laboratorio dice «Platos unicos»). Código: `revision-del-servicio.ts` (las reglas, puras),
 `revision-del-servicio.repository.ts` (las secciones de la empresa) y
 `revision-del-envio.service.ts` (la decisión y la nota). Sin migración.
 

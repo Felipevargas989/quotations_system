@@ -88,6 +88,14 @@ export const temporadaDe = (fecha: string): 'baja' | 'media' | 'alta' => {
   return 'alta';
 };
 
+/** Para comparar nombres de sección: sin tildes y en minúsculas. */
+const sinTildes = (t: string): string =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
 const DIAS = [
   'domingo',
   'lunes',
@@ -160,10 +168,15 @@ export function revisarServicios(
       cuantos: lista.length,
     };
   });
-  // «Fijo (Té twinings, café, leche)» cuenta como «Fijo».
+  // «Fijo (Té twinings, café, leche)» cuenta como «Fijo», y sin mirar
+  // tildes ni mayúsculas («Platos unicos» del catálogo viejo del lab).
   const tiene = (secs: Set<string>, ...nombres: string[]) =>
     [...secs].some((s) =>
-      nombres.some((n) => s === n || s.startsWith(`${n} `)),
+      nombres.some((n) => {
+        const a = sinTildes(s);
+        const b = sinTildes(n);
+        return a === b || a.startsWith(`${b} `);
+      }),
     );
   const enQueDia = (dia: number) =>
     inicio ? ` (${ddmm(masDias(inicio, dia - 1))})` : '';
