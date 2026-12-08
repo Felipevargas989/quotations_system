@@ -298,11 +298,11 @@ export class SolicitudesService {
     return vista(s);
   }
 
-  /** Las por resolver y las resueltas de los últimos días, para quien
-   *  aprueba. */
+  /** Las por resolver y las RESUELTAS en los últimos días (cuenta el día
+   *  en que se resolvió, no el del pedido), para quien aprueba. */
   async lista(user: User) {
     const desde = new Date(Date.now() - DIAS_DE_RESUELTAS * DIA).toISOString();
-    const todas = await this.repo.lista(user.company_id, desde);
+    const todas = await this.repo.lista(user.company_id, desde, 'resuelta_en');
     return {
       pendientes: todas.filter((s) => s.estado === 'pendiente').length,
       solicitudes: todas.map((s) => vista(s, todas)),
