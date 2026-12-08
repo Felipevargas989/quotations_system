@@ -1268,3 +1268,34 @@ Sin migración y sin cambios en la pantalla. Pruebas:
 `firma-del-complejo.spec.ts` (los textos de Outlook, el teléfono
 +56 9 4058 8585, ninguno con el 7670 5424 y las 7 imágenes) y
 `respuesta-con-belia.spec.ts`.
+
+## 26. La revisión antes del envío en las tarjetas (08-12-2026, en el laboratorio)
+
+Felipe, 08-12-2026: que antes del envío masivo corra una revisión por si
+falta algo grave. Las reglas viven en el doc 13 §«La revisión de lo que
+lleva»; acá, lo que cambia en BelIA. Maqueta aprobada: *"Sirve, al lab"*.
+
+- `EnvioConBeliaService.preparar` revisa después del portero y antes de
+  pagar la IA. Con algo grave no escribe el correo: devuelve la saltada
+  con `frenada: { graves, avisos }`.
+- `EnvioDesdeElChat` guarda la frenada como propuesta `envio` sin correo
+  y la tarjeta trae `frenada` en vez de `envio`. Es **roja**
+  (`EnvioFrenado.tsx`, con la pieza `RevisionAntesDelEnvio`): lo grave,
+  los avisos, «Abrir en el cotizador», «No» y «Revisado, sale igual» con
+  el motivo obligatorio. No tiene «Sí, enviar», y aplicarla por la API da
+  409.
+- «Revisado, sale igual» → `POST /asistente/propuestas/:id/sale-igual`
+  `{ motivo }` (`AsistenteController.saleIgual` → `EnvioDesdeElChat.saleIgual`, que revisa que sea de quien la pidió y que siga esperando):
+  la nota va a la bitácora con el nombre de quien lo escribió, BelIA
+  escribe el correo y la tarjeta roja cambia por la de siempre, con lo
+  grave entre sus avisos.
+- Los avisos de una lista salen en la tarjeta en ámbar, con «Revisión:»
+  adelante.
+- **«Enviar todas» no incluye las frenadas** ni las cuenta.
+- La herramienta `proponer_envio_de_cotizaciones` devuelve aparte
+  `frenadas_por_la_revision` (N°, cliente, lo grave), para que BelIA lo
+  diga en una línea cada una.
+
+Sin migración. Pruebas: `revision-del-servicio.spec.ts` (las reglas, con
+la C-833) y `revision-del-envio.service.spec.ts` («sale igual»).
+

@@ -60,12 +60,24 @@ export const proponerEnvioDeCotizaciones: Herramienta = {
       numeros,
     );
     r.tarjetas.forEach((t) => mostrar(ctx, t));
+    // La revisión antes del envío (doc 13): las frenadas tienen tarjeta
+    // (roja, con «Revisado, sale igual»), pero no correo.
+    const listas = r.tarjetas.filter((t) => !t.frenada);
+    const frenadas = r.tarjetas.filter((t) => t.frenada);
     return {
-      listas: r.tarjetas.map((t) => ({
+      listas: listas.map((t) => ({
         numero: t.numero,
         cliente: t.cliente,
         para: t.envio?.para,
         lo_que_le_dice: t.resumen,
+        avisos_de_la_revision: t.avisos.filter((a) =>
+          a.startsWith('Revisión:'),
+        ),
+      })),
+      frenadas_por_la_revision: frenadas.map((t) => ({
+        numero: t.numero,
+        cliente: t.cliente,
+        lo_grave: t.frenada?.graves,
       })),
       no_preparadas: r.saltadas.map((s) => ({
         numero: s.numero,
@@ -75,7 +87,7 @@ export const proponerEnvioDeCotizaciones: Herramienta = {
       fallaron: r.fallas,
       quedan_sin_preparar: r.quedan,
       importante:
-        'NADA se ha enviado todavía. La persona ve una tarjeta por cotización con el correo completo y aprueba con «Sí, enviar» o con «Enviar todas». Dile cuántas quedaron listas, cuáles no y por qué (en una línea cada una), y que revise y apruebe en las tarjetas. Si quedan sin preparar, que te lo pida de nuevo después de enviar estas.',
+        'NADA se ha enviado todavía. La persona ve una tarjeta por cotización con el correo completo y aprueba con «Sí, enviar» o con «Enviar todas». Dile cuántas quedaron listas, cuáles no y por qué (en una línea cada una), y que revise y apruebe en las tarjetas. Las frenadas por la revisión tienen tarjeta roja con lo grave: se corrigen en el cotizador y se piden de nuevo, o la persona marca «Revisado, sale igual» con el motivo; «Enviar todas» no las incluye. Si quedan sin preparar, que te lo pida de nuevo después de enviar estas.',
     };
   },
 };

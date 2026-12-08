@@ -69,6 +69,10 @@ export type TarjetaDePropuesta = {
     decision?: 'aprobar' | 'descartar' | 'olvidar';
     propuesta_por?: string | null;
   };
+  /** La revisión antes del envío la frenó (doc 13; doc 20 §19): lo grave
+   *  que encontró y los avisos. Sin `envio`: no hay correo escrito todavía.
+   *  Se corrige en el cotizador o se marca «Revisado, sale igual». */
+  frenada?: { graves: string[]; avisos: string[] };
   /** El correo que BelIA va a enviar (doc 20 §19): a quién, desde dónde y
    *  el texto completo, para leerlo antes del «Sí, enviar». */
   envio?: {
