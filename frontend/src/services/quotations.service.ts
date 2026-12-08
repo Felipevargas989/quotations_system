@@ -168,13 +168,26 @@ export const checkConflictsWithExistingQuotations = async (
 
 // ---- Enviar cotización por correo (doc 13) ----
 
-/** El botón de la ficha: correo tipo + PDF del motor adjunto. */
-export const enviarCotizacionPorCorreo = async (quotationId: string) =>
+/** El botón de la ficha: correo tipo + PDF del motor adjunto. Con
+ *  `saleIgual`, el motivo de «Revisado, sale igual» (doc 13): sale con lo
+ *  grave que marcó la revisión, y queda en la bitácora. */
+export const enviarCotizacionPorCorreo = async (
+  quotationId: string,
+  saleIgual?: string,
+) =>
   (await apiRequest(
     `${API_ROUTES.QUOTATIONS}/${quotationId}/enviar-correo`,
     "POST",
-    {},
+    saleIgual ? { sale_igual: saleIgual } : {},
   )) as { enviado_a: string };
+
+/** La revisión antes del envío (doc 13): lo grave, que frena, y los avisos,
+ *  para mostrarlos antes del «Sí, enviar». */
+export const revisionDelEnvio = async (quotationId: string) =>
+  (await apiRequest(
+    `${API_ROUTES.QUOTATIONS}/${quotationId}/revision-del-envio`,
+    "GET",
+  )) as { graves: string[]; avisos: string[] };
 
 /** El aviso de cierre al rechazar (Felipe, 04-11-2026): el borrador
  *  que muestra el pop-up y su envío con el texto editado. `para` es null

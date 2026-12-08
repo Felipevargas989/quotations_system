@@ -33,6 +33,8 @@ import { QuotationsController } from './quotations.controller';
 import { QuotationsRepository } from './quotations.repository';
 import { QuotationsService } from './quotations.service';
 import { RescateDelFormularioService } from './rescate-del-formulario.service';
+import { RevisionDelEnvioService } from './revision-del-envio.service';
+import { RevisionDelServicioRepository } from './revision-del-servicio.repository';
 import { SeguimientoRepository } from './seguimiento/seguimiento.repository';
 import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
 
@@ -75,6 +77,9 @@ import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
     RespuestaConBeliaService,
     ChoquesDeFechaService,
     ChoquesRepository,
+    // La revisión antes del envío (doc 13), en BelIA y en la ficha.
+    RevisionDelEnvioService,
+    RevisionDelServicioRepository,
     QuotationsRepository,
     QuotationsCronService,
     EventDocumentsRepository,

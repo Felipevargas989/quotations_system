@@ -5,11 +5,13 @@ import {
   Get,
   HttpCode,
   HttpException,
+  Optional,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
   Res,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -23,6 +25,8 @@ import { AsistenteService } from './asistente.service';
 import { ConversacionService } from './conversacion/conversacion.service';
 import { GuardarConversacionDto } from './dto/conversacion.dto';
 import { MensajeDto } from './dto/mensaje.dto';
+import { SaleIgualDto } from './dto/sale-igual.dto';
+import { EnvioDesdeElChat } from './propuestas/envio-desde-el-chat';
 import { PropuestasService } from './propuestas/propuestas.service';
 
 // BelIA, la ventanilla de chat (doc 20). La usan quienes venden y arriba
@@ -41,6 +45,8 @@ export class AsistenteController {
     private readonly propuestas: PropuestasService,
     private readonly logger: PinoLogger,
     private readonly conversacion: ConversacionService,
+    // «Revisado, sale igual» de una tarjeta frenada (doc 20 §26).
+    @Optional() private readonly envioDelChat?: EnvioDesdeElChat,
   ) {
     this.logger.setContext(AsistenteController.name);
   }
@@ -155,6 +161,25 @@ export class AsistenteController {
   ) {
     this.logger.info(`POST /asistente/propuestas/${id}/descartar`);
     return this.propuestas.descartar(user, id);
+  }
+
+  // «Revisado, sale igual» (doc 13): la tarjeta frenada por la revisión
+  // antes del envío se prepara igual, con el motivo en la bitácora.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('propuestas/:id/sale-igual')
+  saleIgual(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() user: User,
+    @Body() body: SaleIgualDto,
+  ) {
+    this.logger.info(`POST /asistente/propuestas/${id}/sale-igual`);
+    if (!this.envioDelChat) {
+      throw new ServiceUnavailableException(
+        'El envío con BelIA no está en este motor.',
+      );
+    }
+    return this.envioDelChat.saleIgual(user, id, body.motivo);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
