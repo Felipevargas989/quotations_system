@@ -121,6 +121,32 @@ describe('revisarServicios — la revisión antes del envío', () => {
     expect(r).toEqual({ graves: [], avisos: [] });
   });
 
+  it('las secciones se comparan sin tildes ni mayúsculas (catálogo viejo del lab)', () => {
+    const viejo: SeccionesDelCatalogo = new Map([
+      [
+        'Almuerzo',
+        new Map([
+          ['1', 'Fijos'],
+          ['6', 'Platos unicos'],
+          ['5', 'postres'],
+        ]),
+      ],
+    ]);
+    const r = revisarServicios(
+      {
+        ...base,
+        items: {
+          variable_services: [
+            { ...almuerzoCompleto(), items: [it_('1'), it_('6'), it_('5')] },
+          ],
+        },
+      },
+      viejo,
+      HOY,
+    );
+    expect(r).toEqual({ graves: [], avisos: [] });
+  });
+
   it('avisa sin postre, sin ensalada y fondo sin guarnición, pero no frena', () => {
     const r = revisarServicios(
       {
