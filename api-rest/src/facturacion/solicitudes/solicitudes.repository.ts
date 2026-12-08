@@ -124,14 +124,21 @@ export class SolicitudesRepository {
     return data ? conNumeros(data as unknown as Solicitud) : null;
   }
 
-  /** Las por resolver (también las que se están emitiendo) y las resueltas
-   *  desde `desde`, de la más nueva a la más vieja. */
-  async lista(companyId: number, desde: string): Promise<Solicitud[]> {
+  /** Las por resolver (también las que se están emitiendo) y las demás
+   *  desde `desde`, de la más nueva a la más vieja. `campo` dice qué fecha
+   *  mira `desde`: la del pedido (el turno de recepción) o la de la
+   *  resolución («Resueltas», 08-12-2026: Felipe aprobó 23 pedidas en
+   *  noviembre y la pestaña mostraba solo las 4 pedidas esa semana). */
+  async lista(
+    companyId: number,
+    desde: string,
+    campo: 'created_at' | 'resuelta_en' = 'created_at',
+  ): Promise<Solicitud[]> {
     const { data, error } = await this.db
       .from('solicitudes_de_documento')
       .select(SOLICITUD)
       .eq('company_id', companyId)
-      .or(`estado.in.(pendiente,emitiendo),created_at.gte.${desde}`)
+      .or(`estado.in.(pendiente,emitiendo),${campo}.gte.${desde}`)
       .order('created_at', { ascending: false })
       .limit(300);
     if (error) throw error;

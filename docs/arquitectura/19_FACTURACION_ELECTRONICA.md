@@ -3660,7 +3660,8 @@ emitir al SII, para que no pueda duplicar algo ya boleteado. Lo aprobó así:
   solicitudes de este turno» (`SolicitudesDelTurno`), con el estado en una
   palabra y, emitida, su N° y su PDF. La pestaña «Solicitudes»
   (`SolicitudesPorAprobar`): «Por aprobar (N)» y «Resueltas (últimos 7
-  días)». En
+  días)», contados por el día en que se resolvieron, la última arriba
+  (08-12-2026). En
   «Cierres de la caja», las solicitudes del turno van con los documentos
   («solicitud pendiente», «solicitud rechazada (no va al SII)») y su medio se
   corrige ahí.

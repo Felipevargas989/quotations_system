@@ -383,6 +383,16 @@ describe('Aprobar y emitir, o rechazar (§9.45)', () => {
     expect(l.solicitudes.find((s) => s.id === b.id)?.igual_a).toBe(a.id);
   });
 
+  it('«Resueltas» cuenta el día en que se resolvió, no el del pedido (08-12-2026)', async () => {
+    const { servicio, repo } = armar();
+    await servicio.lista(OPER);
+    expect(repo.lista).toHaveBeenLastCalledWith(
+      OPER.company_id,
+      expect.any(String),
+      'resuelta_en',
+    );
+  });
+
   it('el motivo del rechazo cabe en 300', async () => {
     const malo = plainToInstance(RechazarSolicitudDto, {
       motivo: 'x'.repeat(301),
