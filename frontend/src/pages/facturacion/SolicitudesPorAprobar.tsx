@@ -103,9 +103,11 @@ export default function SolicitudesPorAprobar() {
   const porResolver = solicitudes.filter(
     (s) => s.estado === "pendiente" || s.estado === "emitiendo",
   );
-  const resueltas = solicitudes.filter(
-    (s) => s.estado === "aprobada" || s.estado === "rechazada",
-  );
+  // La última resuelta arriba (08-12-2026: se pueden aprobar de una vez
+  // pedidas de semanas atrás).
+  const resueltas = solicitudes
+    .filter((s) => s.estado === "aprobada" || s.estado === "rechazada")
+    .sort((a, b) => (b.resuelta_en ?? "").localeCompare(a.resuelta_en ?? ""));
   const refrescar = () => {
     void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
     void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
