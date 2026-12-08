@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import ConfirmInline from "../ConfirmInline";
 import BeliaAvatar from "./BeliaAvatar";
+import EnvioFrenado from "./EnvioFrenado";
 import PropuestaDeBelia from "./PropuestaDeBelia";
 import RespuestaDeBelia from "./RespuestaDeBelia";
 import { useBelia } from "./useBelia";
@@ -296,7 +297,11 @@ export default function BeliaVentanilla() {
                 // «Enviar todas» (doc 20 §19), con dos o más envíos esperando.
                 const envios =
                   t.propuestas?.filter(
-                    (p) => p.tipo === "envio" && p.estado === "pendiente",
+                    // Las frenadas por la revisión (doc 13) no cuentan.
+                    (p) =>
+                      p.tipo === "envio" &&
+                      p.estado === "pendiente" &&
+                      !p.frenada,
                   ).length ?? 0;
                 if (envios < 2 && b.enviandoTodas !== i) return null;
                 return (
@@ -312,20 +317,30 @@ export default function BeliaVentanilla() {
                   </button>
                 );
               })()}
-              {t.propuestas?.map((p) => (
-                <PropuestaDeBelia
-                  key={p.id}
-                  p={p}
-                  esLaAbierta={
-                    Boolean(p.cotizacion_id) &&
-                    b.cotizacionAbierta === p.cotizacion_id
-                  }
-                  onAplicar={() => void b.responder(i, p.id, "aplicar")}
-                  onDescartar={() => void b.responder(i, p.id, "descartar")}
-                  onDeshacer={() => void b.responder(i, p.id, "deshacer")}
-                  alNavegar={() => esCelular() && b.cerrar()}
-                />
-              ))}
+              {t.propuestas?.map((p) =>
+                p.frenada ? (
+                  <EnvioFrenado
+                    key={p.id}
+                    p={p}
+                    onSaleIgual={(motivo) => void b.saleIgual(i, p.id, motivo)}
+                    onDescartar={() => void b.responder(i, p.id, "descartar")}
+                    alNavegar={() => esCelular() && b.cerrar()}
+                  />
+                ) : (
+                  <PropuestaDeBelia
+                    key={p.id}
+                    p={p}
+                    esLaAbierta={
+                      Boolean(p.cotizacion_id) &&
+                      b.cotizacionAbierta === p.cotizacion_id
+                    }
+                    onAplicar={() => void b.responder(i, p.id, "aplicar")}
+                    onDescartar={() => void b.responder(i, p.id, "descartar")}
+                    onDeshacer={() => void b.responder(i, p.id, "deshacer")}
+                    alNavegar={() => esCelular() && b.cerrar()}
+                  />
+                ),
+              )}
             </div>
           ),
         )}

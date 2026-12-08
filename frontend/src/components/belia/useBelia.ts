@@ -10,6 +10,7 @@ import {
   leerConversacion,
   preguntarABeliaEnVivo,
   responderPropuesta,
+  saleIgualPropuesta,
   type EventoDeBelia,
   type EstadoDeBelia,
   type RespuestaDeBelia,
@@ -378,6 +379,39 @@ export function useBelia() {
     [turnos, pathname, queryClient],
   );
 
+  // «Revisado, sale igual» (doc 13): la tarjeta frenada por la revisión se
+  // cambia por la nueva, con el correo listo para el «Sí, enviar». El motivo
+  // queda en la bitácora con el nombre de quien lo escribió.
+  const saleIgual = useCallback(
+    async (indice: number, id: string, motivo: string) => {
+      const reemplazar = (f: (x: PropuestaEnPantalla) => PropuestaEnPantalla) =>
+        setTurnos((p) =>
+          p.map((t, i) =>
+            i !== indice
+              ? t
+              : {
+                  ...t,
+                  propuestas: t.propuestas?.map((x) =>
+                    x.id === id ? f(x) : x,
+                  ),
+                },
+          ),
+        );
+      reemplazar((x) => ({ ...x, estado: "enviando", mensaje: undefined }));
+      try {
+        const nueva = await saleIgualPropuesta(id, motivo);
+        reemplazar(() => ({ ...nueva, estado: "pendiente" }));
+      } catch (e) {
+        reemplazar((x) => ({
+          ...x,
+          estado: "pendiente",
+          mensaje: humanizeApiError(e, "No se pudo. Intenta de nuevo."),
+        }));
+      }
+    },
+    [],
+  );
+
   // «Enviar todas» (doc 20 §19): las tarjetas de envío que esperan en ese
   // turno, una tras otra, cada una con su propio «Sí, enviar» al motor. Si
   // una falla, queda con su mensaje y las demás siguen.
@@ -386,7 +420,10 @@ export function useBelia() {
     async (indice: number) => {
       const ids =
         turnos[indice]?.propuestas
-          ?.filter((p) => p.tipo === "envio" && p.estado === "pendiente")
+          // Las frenadas por la revisión (doc 13) no: no tienen correo.
+          ?.filter(
+            (p) => p.tipo === "envio" && p.estado === "pendiente" && !p.frenada,
+          )
           .map((p) => p.id) ?? [];
       setEnviandoTodas(indice);
       try {
@@ -432,6 +469,7 @@ export function useBelia() {
     escribiendo: turnos.some((t) => t.escribiendo),
     enviar,
     responder,
+    saleIgual,
     enviarTodas,
     enviandoTodas,
     /** La cotización que la persona tiene abierta, si tiene una. */
