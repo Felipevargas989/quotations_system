@@ -613,13 +613,12 @@ describe("la lista de Facturación (§9.22)", () => {
     expect(d.getListaDeFacturacion.mock.calls.length).toBe(llamadas);
   });
 
-  it("«Recibidos» muestra lo recibido del Libro de Compras (§9.28), y la conexión solo con su permiso", async () => {
+  it("la conexión solo con su permiso; «Recibidos» salió a «Más…» de la página (§9.71)", async () => {
     abrir(true);
     await screen.findByText("Factura 20");
     expect(screen.getByText("probar la conexión")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Recibidos" }));
-    expect(screen.getByText("lo recibido del mes")).toBeInTheDocument();
-    expect(screen.queryByText("Factura 20")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recibidos" })).toBeNull();
+    expect(screen.queryByText("lo recibido del mes")).toBeNull();
   });
 
   it("el PDF que no llegó se trae al pincharlo, y el XML se pide a facturacion.cl con su botón (§9.33)", async () => {

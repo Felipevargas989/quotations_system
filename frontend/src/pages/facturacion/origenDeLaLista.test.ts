@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
 import { guardarTipos, tiposGuardados } from "./filtrosDeLaLista";
-import {
-  cuantosPorPestana,
-  delOrigen,
-  tiposDeFabricaDe,
-} from "./origenDeLaLista";
+import { delOrigen, tiposDeFabricaDe } from "./origenDeLaLista";
 
 describe("Las pestañas por origen (§9.70)", () => {
   afterEach(() => localStorage.clear());
@@ -15,18 +10,6 @@ describe("Las pestañas por origen (§9.70)", () => {
     expect(delOrigen({ origen: "cabanas" }, "cabanas")).toBe(true);
     expect(delOrigen({ origen: "cabanas" }, "recepcion")).toBe(false);
     expect(delOrigen({ origen: "sin_origen" }, "todo")).toBe(true);
-    const docs = [
-      { origen: "eventos" },
-      { origen: "eventos" },
-      { origen: "recepcion" },
-      { origen: "sin_origen" },
-    ] as DocumentoDeLaLista[];
-    expect(cuantosPorPestana(docs)).toEqual({
-      eventos: 2,
-      cabanas: 0,
-      recepcion: 1,
-      todo: 4,
-    });
   });
 
   it("Eventos, Cabañas y Recepción parten con todos los tipos; Todo, como antes", () => {
