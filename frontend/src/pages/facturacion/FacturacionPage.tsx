@@ -17,11 +17,13 @@ import FacturaNueva from "./FacturaNueva";
 import LetreroDelAmbiente from "./LetreroDelAmbiente";
 import ListaDeDocumentos from "./ListaDeDocumentos";
 import {
+  type Filtros,
   filtrosDeHoy,
   guardarTipos,
   tiposGuardados,
-  type Filtros,
 } from "./filtrosDeLaLista";
+import { guardarRango, rangoGuardado } from "./rangoDeFechas";
+import { hoyEnChile } from "../../utils/dates";
 import NotaNueva from "./NotaNueva";
 import NuevoDocumento from "./NuevoDocumento";
 import type { TipoNuevo } from "./tiposDeDocumento";
@@ -180,18 +182,32 @@ export default function FacturacionPage() {
   // (Felipe, 08-11: «el sistema me borra los filtros de fecha»).
   // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario.
   const [filtros, ponerFiltros] = useState<Filtros>(() =>
-    filtrosDeHoy(tiposGuardados(user?.id)),
+    filtrosDeHoy(
+      tiposGuardados(user?.id),
+      rangoGuardado(user?.id, hoyEnChile()),
+    ),
   );
   const setFiltros = (f: Filtros) => {
     if (f.tipos.join() !== filtros.tipos.join())
       guardarTipos(user?.id, f.tipos);
+    // §9.69: el rango también se recuerda (el atajo, o las fechas elegidas).
+    if (
+      f.atajo !== filtros.atajo ||
+      f.desde !== filtros.desde ||
+      f.hasta !== filtros.hasta
+    )
+      guardarRango(user?.id, f);
     ponerFiltros(f);
   };
   // Si la sesión llega después de abrir, se traen sus tipos.
   const usuario = user?.id;
   useEffect(() => {
     if (usuario)
-      ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(usuario) }));
+      ponerFiltros((f) => ({
+        ...f,
+        tipos: tiposGuardados(usuario),
+        ...rangoGuardado(usuario, hoyEnChile()),
+      }));
   }, [usuario]);
   const esAdmin = userRole === "administrador";
   const nuevoDocumento = () =>

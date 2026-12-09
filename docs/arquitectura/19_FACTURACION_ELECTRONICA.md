@@ -4375,3 +4375,28 @@ programe"*.
 
 Motor y pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
 laboratorio desde el 09-12-2026.
+
+### §9.69 El rango de fechas con atajos y el subtotal por mes (09-12-2026)
+
+Sprint (a) del diseño por origen que aprobó Felipe el 09-12 (*"si,
+pasaselo"*, punto 5). En la lista «Documentos»:
+
+- **Atajos de fechas** al lado de las casillas «desde – hasta»: Este mes,
+  Mes pasado, Últimos 3 meses, Temporada (del 01-09 al último día de
+  febrero; entre marzo y agosto, la última que terminó), Este año y Elegir
+  fechas. Escribir una fecha pasa a «Elegir fechas» (`FechasDeLaLista`,
+  `rangoDeFechas.ts`). El motor ya aceptaba hasta 366 días.
+- **El rango se recuerda por usuario**, como el tipo (§9.68): el atajo se
+  guarda como atajo, así «Este mes» sigue al calendario; las fechas
+  elegidas, como fechas (`eventia_facturacion_rango:<usuario>` en este
+  navegador). «Limpiar» vuelve a Este mes.
+- **Las tarjetas suman todo el rango** (ya era así).
+- **Si el rango toma más de un mes**, la lista va agrupada por el mes de
+  emisión de cada documento raíz, del más nuevo al más viejo, con una línea
+  azul por mes y su subtotal (`SeparadorDeMes`, `porMes`): lo emitido ese
+  mes por su propia fecha (una NC de diciembre bajo una factura de
+  noviembre suma en diciembre); lo por confirmar no suma. Lo de fuera del
+  rango que se ve por su historia (§9.68, chip violeta) tampoco suma.
+
+Solo pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
+laboratorio desde el 09-12-2026.
