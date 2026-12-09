@@ -33,6 +33,7 @@ import {
   MODELO_POR_DEFECTO,
 } from '../generar/generar.service';
 import { QuotationsRepository } from '../quotations.repository';
+import { RevisionDelEnvioService } from '../revision-del-envio.service';
 import { copiasDelHilo, decidirRespuesta } from '../seguimiento/hilo';
 import {
   aTexto,
@@ -120,6 +121,9 @@ export type EnvioPreparado = {
   nota: string;
   total: string;
   costo_usd: number | null;
+  /** La revisión antes del envío (doc 13): lo que salió como aviso, y los
+   *  graves si quien envía marcó «Revisado, sale igual». */
+  avisos_de_la_revision?: string[];
 };
 
 export type EnvioSaltado = {
@@ -127,6 +131,9 @@ export type EnvioSaltado = {
   numero: number;
   cliente: string;
   motivo: string;
+  /** La revisión antes del envío la frenó (doc 13): se corrige en el
+   *  cotizador o se marca «Revisado, sale igual» con el motivo. */
+  frenada?: { graves: string[]; avisos: string[] };
 };
 
 @Injectable()
@@ -141,6 +148,7 @@ export class EnvioConBeliaService {
     private readonly companies: CompaniesRepository,
     private readonly bitacora: QuotationFollowupsService,
     private readonly choques: ChoquesDeFechaService,
+    private readonly revision: RevisionDelEnvioService,
     private readonly logger: PinoLogger,
     // Lo gastado queda anotado (migración 228).
     @Optional() private readonly usoDeIa?: UsoDeIaService,
@@ -176,6 +184,8 @@ export class EnvioConBeliaService {
   async preparar(
     quotationId: string,
     user: User,
+    /** «Revisado, sale igual»: por qué sale con lo que marcó la revisión. */
+    saleIgual?: string | null,
   ): Promise<EnvioPreparado | EnvioSaltado> {
     if (!process.env.ANTHROPIC_API_KEY?.trim()) {
       throw new ServiceUnavailableException(
@@ -207,6 +217,16 @@ export class EnvioConBeliaService {
       return saltada(
         'tiene tope de calendario con una aceptada: decide primero si sigue con su fecha.',
       );
+    }
+    // La revisión de lo que lleva (doc 13): antes de gastar en la IA.
+    const revisada = await this.revision.revisarParaEnviar(q, user, saleIgual);
+    if (revisada.graves.length) {
+      return {
+        ...saltada(
+          `la revisión encontró algo grave: ${revisada.graves.join(' ')}`,
+        ),
+        frenada: { graves: revisada.graves, avisos: revisada.avisos },
+      };
     }
 
     const { buzon, ensayo } = this.buzon();
@@ -348,6 +368,7 @@ export class EnvioConBeliaService {
       nota: r.nota.trim(),
       total: totalEnPesos(q),
       costo_usd: costo,
+      avisos_de_la_revision: revisada.avisos,
     };
   }
 

@@ -147,6 +147,68 @@ Frenos que BLOQUEAN, con mensaje claro de qué reparar:
 Sin frenos por estado de la cotización: quien aprieta el botón decide.
 NADA de validación por LLM.
 
+## La revisión de lo que lleva (08-12-2026, en producción desde el 08-12-2026, PR #487)
+
+Felipe, 08-12-2026: *"antes corre un proceso de revisión por si falta
+algo grave. Ejemplo: se pidió desayuno y no hay desayuno, va un almuerzo
+sin proteína"*. Nació de la C-833 (Rodrigo Cohn): se borró el plato de
+fondo del almuerzo del día 1 y llegó así al cliente. Maqueta aprobada:
+*"Sirve, al lab"*.
+
+Corre después del portero, en los dos caminos que envían: «Enviar
+cotización» de la ficha y el envío de las solicitadas con BelIA (doc 20
+§26). Determinista, sin IA. Qué es plato de fondo, guarnición o postre
+**no se adivina por el nombre**: lo dicen las secciones del catálogo
+(`category_sections` y `variable_service_categories`), las mismas del
+cotizador, comparadas sin tildes ni mayúsculas (el catálogo viejo del
+laboratorio dice «Platos unicos»). Código: `revision-del-servicio.ts` (las reglas, puras),
+`revision-del-servicio.repository.ts` (las secciones de la empresa) y
+`revision-del-envio.service.ts` (la decisión y la nota). Sin migración.
+
+Medido en producción el 08-12 sobre 365 servicios vendidos: el almuerzo
+lleva plato de fondo en el 94 %, la cena en el 96 %, el desayuno té o
+café y algo salado en el 99 %. Probado sobre las 76 cotizaciones por
+enviar de ese día: graves en 8 (la C-833 entre ellas) y 1 falsa alarma
+(la JUNJI: «la once corre por nuestra cuenta»).
+
+**GRAVE — frena el envío:**
+
+1. Almuerzo, cena o lunch box (también de niños o Sernatur) sin plato de
+   fondo: ni Principal ni Plato único.
+2. Desayuno sin té, café ni jugo (salvo el de niños) · desayuno sin nada
+   salado.
+3. Once sin bebida · once sin nada para comer.
+4. **Lo pidieron y no está**: Observaciones o el comentario interno
+   (hasta «— Generada con IA») nombran desayuno, almuerzo, cena, once,
+   coffee o alojamiento y no hay esa caja. Muestra la frase; no cuenta
+   «sin cena», «no incluye…», «en vez de…».
+5. La misma comida dos veces el mismo día (salvo coffee: aviso).
+6. Fecha pasada · término antes que el inicio · una caja en un día que
+   el evento no tiene.
+7. Una caja con más personas que el evento · niños sin caja de niños.
+8. Desayuno del día 2 en adelante sin alojamiento la noche anterior.
+9. «Alojamiento temporada X» que no calza con la noche (baja 01-03 a
+   31-08, media 01-09 a 15-12, alta 16-12 a 28-02).
+10. Exclusividad «lunes a jueves» en viernes a domingo, o al revés.
+
+**AVISO — sale, a la vista:** almuerzo o cena sin postre, sin ensalada,
+o plato de fondo sin guarnición; caja con menos personas que los
+adultos; evento de varios días sin alojamiento; alojamiento el día de
+salida o sin fecha de salida; servicios que ya no están en el catálogo
+(una caja con todo fuera del catálogo solo avisa: no se puede revisar
+por sección).
+
+**«Revisado, sale igual».** Si lo grave es a propósito (un almuerzo
+vegetariano sin fondo, la once que traen ellos), quien envía escribe por
+qué (mínimo 5 letras) y la cotización sale. Queda en la bitácora,
+firmado por esa persona: «Revisado, sale igual. Lo que marcó la
+revisión: … Motivo: …». En la ficha, al apretar «Enviar cotización» la
+pantalla pide `GET /quotations/:id/revision-del-envio`: con graves, la
+caja roja con el motivo reemplaza al «Sí, enviar»; con avisos, van en
+ámbar sobre la pregunta. `POST /quotations/:id/enviar-correo` acepta
+`{ sale_igual }` y el motor vuelve a revisar: sin motivo, un grave da
+400 con la lista. Las reglas las cambia solo Felipe.
+
 ## El correo tipo (reglas de la skill, hechas código)
 
 - Asunto: `Cotización {tipo de evento} {cliente} — {día de semana}

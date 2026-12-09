@@ -72,6 +72,10 @@ export type TarjetaDePropuesta = {
     decision?: "aprobar" | "descartar" | "olvidar";
     propuesta_por?: string | null;
   };
+  /** La revisión antes del envío la frenó (doc 13): lo grave y los
+   *  avisos. Sin `envio`: no hay correo todavía. Se corrige en el
+   *  cotizador o se marca «Revisado, sale igual» con el motivo. */
+  frenada?: { graves: string[]; avisos: string[] };
   /** El correo que BelIA va a enviar (doc 20 §19). */
   envio?: {
     /** La cotización en Solicitada (§19) o un seguimiento (§20). */
@@ -241,3 +245,13 @@ export const responderPropuesta = async (
     `${API_ROUTES.ASISTENTE_PROPUESTAS}/${encodeURIComponent(id)}/${accion}`,
     "POST",
   )) as ResultadoDePropuesta;
+
+/** «Revisado, sale igual» (doc 13): la tarjeta frenada por la revisión se
+ *  prepara igual; el motivo queda en la bitácora. Devuelve la tarjeta nueva,
+ *  con el correo listo para el «Sí, enviar». */
+export const saleIgualPropuesta = async (id: string, motivo: string) =>
+  (await apiRequest(
+    `${API_ROUTES.ASISTENTE_PROPUESTAS}/${encodeURIComponent(id)}/sale-igual`,
+    "POST",
+    { motivo },
+  )) as TarjetaDePropuesta;

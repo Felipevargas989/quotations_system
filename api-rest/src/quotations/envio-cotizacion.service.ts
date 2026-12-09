@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import chromium from '@sparticuz/chromium';
@@ -24,6 +25,7 @@ import type { Quotation } from './entities/quotation.entity';
 import { firmarTokenImpresion, validarTokenImpresion } from './firma-impresion';
 import { listaBlancaDeHoja } from './hoja-publica';
 import { QuotationsRepository } from './quotations.repository';
+import { RevisionDelEnvioService } from './revision-del-envio.service';
 
 /** La marca con que la bitácora reconoce un envío de cotización. Se
  *  usa al ESCRIBIR la nota y al CONTAR versiones — cambiarla rompe el
@@ -55,8 +57,22 @@ export class EnvioCotizacionService {
     private readonly followups: QuotationFollowupsService,
     private readonly config: ConfigService,
     private readonly logger: PinoLogger,
+    // La revisión antes del envío (doc 13). Opcional solo para las pruebas
+    // que arman el servicio a mano; en el motor siempre está.
+    @Optional() private readonly revision?: RevisionDelEnvioService,
   ) {
     this.logger.setContext(EnvioCotizacionService.name);
+  }
+
+  /** Lo que diría la revisión antes del envío, para la ficha (doc 13). */
+  async revisionDelEnvio(quotationId: string, user: User) {
+    const { data: q } = await this.quotationsRepository.findOne(quotationId);
+    if (!q || q.company_id !== user.company_id) {
+      throw new NotFoundException('Cotización no encontrada');
+    }
+    return this.revision
+      ? this.revision.revisar(q, user.company_id)
+      : { graves: [], avisos: [] };
   }
 
   /** El mismo secreto de las bajas de marketing (doc 11). */
@@ -177,7 +193,7 @@ export class EnvioCotizacionService {
   private readonly enviosEnCurso = new Set<string>();
 
   /** El circuito completo del botón "Enviar cotización". */
-  async enviar(quotationId: string, user: User) {
+  async enviar(quotationId: string, user: User, saleIgual?: string | null) {
     if (this.enviosEnCurso.has(quotationId)) {
       throw new BadRequestException(
         'Ya hay un envío de esta cotización en curso: espera unos segundos.',
@@ -185,13 +201,17 @@ export class EnvioCotizacionService {
     }
     this.enviosEnCurso.add(quotationId);
     try {
-      return await this.enviarDeVerdad(quotationId, user);
+      return await this.enviarDeVerdad(quotationId, user, saleIgual);
     } finally {
       this.enviosEnCurso.delete(quotationId);
     }
   }
 
-  private async enviarDeVerdad(quotationId: string, user: User) {
+  private async enviarDeVerdad(
+    quotationId: string,
+    user: User,
+    saleIgual?: string | null,
+  ) {
     const { data: q } = await this.quotationsRepository.findOne(quotationId);
     if (!q || q.company_id !== user.company_id) {
       throw new NotFoundException('Cotización no encontrada');
@@ -201,6 +221,14 @@ export class EnvioCotizacionService {
     const reparos = reparosDelPortero(q, destino.correo);
     if (reparos.length) {
       throw new BadRequestException(reparos.join(' '));
+    }
+    // La revisión de lo que lleva (doc 13): un grave frena, salvo que quien
+    // envía escriba por qué sale igual (queda en la bitácora).
+    const revisada = await this.revision?.revisarParaEnviar(q, user, saleIgual);
+    if (revisada?.graves.length) {
+      throw new BadRequestException(
+        `La revisión antes del envío encontró algo grave: ${revisada.graves.join(' ')}`,
+      );
     }
 
     const { data: filaEmpresa, error: errMarca } = await this.companies.findOne(

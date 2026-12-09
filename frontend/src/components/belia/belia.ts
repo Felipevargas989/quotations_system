@@ -250,6 +250,7 @@ export const textoParaBelia = (t: {
     numero: number | null;
     estado: EstadoDeTarjeta;
     tipo?: string;
+    frenada?: unknown;
   }[];
 }): string =>
   t.propuestas?.length
@@ -260,14 +261,20 @@ export const textoParaBelia = (t: {
 
 /** De qué era la tarjeta, para que BelIA no confunda una lección (sin N°)
  *  con un evento nuevo (doc 20 §17). */
-const deQueEs = (p: { numero: number | null; tipo?: string }): string =>
-  p.tipo === "leccion"
-    ? "Lección para anotar"
-    : p.tipo === "leccion_estado"
-      ? "Decisión sobre una lección"
-      : p.tipo === "envio"
-        ? `Envío por correo de la N° ${p.numero ?? "?"}`
-        : `Propuesta ${p.numero != null ? `de la N° ${p.numero}` : "de un evento nuevo"}`;
+const deQueEs = (p: {
+  numero: number | null;
+  tipo?: string;
+  frenada?: unknown;
+}): string =>
+  p.frenada
+    ? `Envío de la N° ${p.numero ?? "?"}, frenado por la revisión antes del envío (algo grave: corregir en el cotizador o «Revisado, sale igual»)`
+    : p.tipo === "leccion"
+      ? "Lección para anotar"
+      : p.tipo === "leccion_estado"
+        ? "Decisión sobre una lección"
+        : p.tipo === "envio"
+          ? `Envío por correo de la N° ${p.numero ?? "?"}`
+          : `Propuesta ${p.numero != null ? `de la N° ${p.numero}` : "de un evento nuevo"}`;
 
 /** Los turnos y lo que pesan, como mucho, al guardarse en Eventia (el motor
  *  recibe hasta 100 KB). */

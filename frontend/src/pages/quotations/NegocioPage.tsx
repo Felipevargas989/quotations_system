@@ -11,7 +11,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, FileText, Mail, Phone, Send } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
-import ConfirmInline from "../../components/ConfirmInline";
 import { humanizeApiError } from "../../utils/apiErrors";
 import QuotationViewer from "../../components/QuotationViewer";
 import {
@@ -51,6 +50,7 @@ import { normalizeText } from "../../utils/searchMatch";
 import { chipEstado, etiquetaEstado } from "../../utils/estadoCotizacion";
 import SelectorDeContacto from "../../components/SelectorDeContacto";
 import EdificioConvenio from "../../components/clientes/EdificioConvenio";
+import PreguntaDeEnvio from "./PreguntaDeEnvio";
 import type { MarcaDeConvenio } from "../../types/clients.types";
 
 // Mandante con su teléfono/correo (misma regla que el tablero).
@@ -165,11 +165,11 @@ export default function NegocioPage() {
     void queryClient.invalidateQueries({ queryKey: ["seguimientos", id] });
     void queryClient.invalidateQueries({ queryKey: ["seguimientos", "map"] });
   };
-  const enviarPorCorreo = async () => {
+  const enviarPorCorreo = async (saleIgual?: string) => {
     if (!fila) return;
     setEnviandoCorreo(true);
     try {
-      const r = await enviarCotizacionPorCorreo(fila.id);
+      const r = await enviarCotizacionPorCorreo(fila.id, saleIgual);
       toast.success(`Cotización enviada a ${r.enviado_a}.`);
       // La bitácora ganó una anotación con el envío, y una SOLICITADA
       // acaba de pasar a ENVIADA en el motor: el chip de estado, la
@@ -572,21 +572,14 @@ export default function NegocioPage() {
               corto a propósito: así la pregunta no es más ancha que la
               fila de botones (medido: 412-468 px contra 467) y la columna
               no se ensancha. */}
-            {confirmandoEnvio && (
-              <div className="rounded-lg bg-blue-50 px-3 py-1">
-                <ConfirmInline
-                  question={
-                    contacto.email
-                      ? `¿Enviar el PDF a ${contacto.email}?`
-                      : "¿Enviar la cotización por correo?"
-                  }
-                  yesLabel="Sí, enviar"
-                  tono="normal"
-                  busy={enviandoCorreo}
-                  onYes={() => void enviarPorCorreo()}
-                  onNo={() => setConfirmandoEnvio(false)}
-                />
-              </div>
+            {confirmandoEnvio && fila && (
+              <PreguntaDeEnvio
+                quotationId={fila.id}
+                correo={contacto.email || null}
+                enviando={enviandoCorreo}
+                onEnviar={(saleIgual) => void enviarPorCorreo(saleIgual)}
+                onNo={() => setConfirmandoEnvio(false)}
+              />
             )}
           </div>
         </div>

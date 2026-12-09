@@ -45,6 +45,7 @@ import { CreateQuotationDto } from './dto/create-quotation.dto';
 import { DecisionDeChoqueDto } from './dto/decision-de-choque.dto';
 import { EstadoCosechaDto } from './dto/estado-cosecha.dto';
 import { GetQuotationsDto } from './dto/get-quotations.dto';
+import { SaleIgualDto } from './dto/sale-igual.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { EnvioCotizacionService } from './envio-cotizacion.service';
 import { GenerarCotizacionService } from './generar/generar.service';
@@ -367,10 +368,25 @@ export class QuotationsController {
   @Roles(...RECEPTION_AND_UP)
   @Permiso('cotizaciones')
   @Post(':id/enviar-correo')
-  async enviarPorCorreo(@Param('id') id: string, @CurrentUser() user: User) {
+  async enviarPorCorreo(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+    @Body() body: SaleIgualDto,
+  ) {
     this.logger.info(`POST /quotations/${id}/enviar-correo`);
     await this.alcance.exigirElTipo(user, id);
-    return this.envioCotizacion.enviar(id, user);
+    return this.envioCotizacion.enviar(id, user, body?.sale_igual);
+  }
+
+  // La revisión antes del envío (doc 13): lo que la ficha muestra al
+  // apretar «Enviar cotización», antes del «Sí». Mismo cargo que enviar.
+  @Roles(...RECEPTION_AND_UP)
+  @Permiso('cotizaciones')
+  @Get(':id/revision-del-envio')
+  async revisionDelEnvio(@Param('id') id: string, @CurrentUser() user: User) {
+    this.logger.info(`GET /quotations/${id}/revision-del-envio`);
+    await this.alcance.exigirElTipo(user, id);
+    return this.envioCotizacion.revisionDelEnvio(id, user);
   }
 
   // El aviso de cierre al rechazar (Felipe, 04-11-2026): el pop-up pide

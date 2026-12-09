@@ -1,4 +1,9 @@
-import { Injectable, Optional } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { FacturasDelEventoService } from 'src/facturacion/facturas/facturas-del-evento.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
@@ -87,6 +92,14 @@ async function deANPorVez<T, R>(
 
 const esPreparado = (x: unknown): x is EnvioPreparado =>
   Boolean(x && typeof (x as EnvioPreparado).borrador_id === 'string');
+
+/** Lo que guarda la propuesta de una cotización frenada por la revisión
+ *  antes del envío (doc 13): no hay correo, solo lo que encontró. */
+type EnvioFrenado = EnvioSaltado & {
+  frenada: { graves: string[]; avisos: string[] };
+};
+export const esFrenada = (x: unknown): x is EnvioFrenado =>
+  Boolean(x && typeof x === 'object' && (x as EnvioFrenado).frenada);
 
 @Injectable()
 export class EnvioDesdeElChat {
@@ -269,6 +282,9 @@ export class EnvioDesdeElChat {
     deSeguimiento: { aPedido: boolean } | null,
     // Con esto, el correo a pedido (doc 20 §22).
     aPedido?: { instruccion: string; facturas: FacturasDelCorreo | null },
+    // «Revisado, sale igual» (doc 13): por qué sale con lo que marcó la
+    // revisión antes del envío.
+    saleIgual?: string,
   ): Promise<TarjetaDePropuesta | EnvioSaltado> {
     const empresa = usuario.company_id;
     // Lo que esperaba de antes se reemplaza: su borrador se bota primero,
@@ -295,12 +311,13 @@ export class EnvioDesdeElChat {
             usuario,
             deSeguimiento.aPedido,
           )
-        : await this.envio.preparar(quotationId, usuario);
-    if (!esPreparado(listo)) return listo;
+        : await this.envio.preparar(quotationId, usuario, saleIgual);
+    if (!esPreparado(listo) && !esFrenada(listo)) return listo;
     const q = await this.guardadas.cotizacionParaCambiar(empresa, {
       id: quotationId,
     });
     if (!q) throw new Error('la cotización desapareció');
+    if (esFrenada(listo)) return this.frenada(usuario, listo, q);
     const fila = await this.guardadas.crearPropuesta({
       company_id: empresa,
       quotation_id: q.id,
@@ -319,6 +336,74 @@ export class EnvioDesdeElChat {
       huella_antes: huellaDe(q),
     });
     return this.tarjeta(fila, listo, q, usuario);
+  }
+
+  /** La cotización que frenó la revisión antes del envío (doc 13): queda
+   *  como propuesta, sin correo, para que la tarjeta muestre qué falta y
+   *  ofrezca «Revisado, sale igual». No se puede aplicar. */
+  private async frenada(
+    usuario: User,
+    f: EnvioFrenado,
+    q: CotizacionParaCambiar,
+  ): Promise<TarjetaDePropuesta> {
+    const fila = await this.guardadas.crearPropuesta({
+      company_id: usuario.company_id,
+      quotation_id: q.id,
+      usuario_id: usuario.id,
+      usuario_nombre: usuario.full_name?.trim() || null,
+      tipo: 'envio',
+      resumen: 'La revisión antes del envío la frenó',
+      antes: {},
+      despues: f as unknown as Record<string, unknown>,
+      huella_antes: huellaDe(q),
+    });
+    return {
+      id: fila.id,
+      tipo: 'envio',
+      numero: f.numero,
+      cliente: f.cliente,
+      cotizacion_id: f.quotation_id,
+      enlace: enlaceDe(q, usuario.role, true),
+      resumen: fila.resumen,
+      lineas: [],
+      frenada: f.frenada,
+      avisos: [],
+      se_puede_deshacer: false,
+      vence_at: fila.vence_at,
+    };
+  }
+
+  /** «Revisado, sale igual» en una tarjeta frenada (doc 13; doc 20 §26):
+   *  solo quien la pidió y mientras espera. La nota va a la bitácora con el
+   *  motivo y el correo se escribe. Devuelve la tarjeta nueva, con el
+   *  correo listo para el «Sí, enviar». */
+  async saleIgual(
+    usuario: User,
+    id: string,
+    motivo: string,
+  ): Promise<TarjetaDePropuesta> {
+    const p = await this.guardadas.propuesta(usuario.company_id, id);
+    if (!p || p.usuario_id !== usuario.id) {
+      throw new NotFoundException('Esa propuesta no existe o no es tuya.');
+    }
+    if (p.estado !== 'pendiente' || !esFrenada(p.despues) || !p.quotation_id) {
+      throw new ConflictException(
+        'Esa tarjeta ya no está esperando: pídeme el envío de nuevo.',
+      );
+    }
+    const r = await this.prepararUna(
+      usuario,
+      p.quotation_id,
+      null,
+      undefined,
+      motivo.trim(),
+    );
+    if ('motivo' in r) {
+      throw new ConflictException(
+        `La N° ${r.numero} no se preparó: ${r.motivo}`,
+      );
+    }
+    return r;
   }
 
   private tarjeta(
@@ -356,6 +441,8 @@ export class EnvioDesdeElChat {
             ]
           : []),
         ...(e.solo_borrador ? [avisoDeBuzonPersonal(e.buzon)] : []),
+        // La revisión antes del envío (doc 13): lo que no frena, a la vista.
+        ...(e.avisos_de_la_revision ?? []).map((a) => `Revisión: ${a}`),
       ],
       se_puede_deshacer: false,
       vence_at: fila.vence_at,
@@ -371,6 +458,11 @@ export class EnvioDesdeElChat {
     if (huellaDe(q) !== p.huella_antes) {
       throw new ErrorDeHerramienta(
         `La N° ${q.quotation_number} cambió desde que preparé el correo (alguien la guardó entre medio): la tabla ya no calza. Pídemelo de nuevo.`,
+      );
+    }
+    if (esFrenada(p.despues)) {
+      throw new ErrorDeHerramienta(
+        `La N° ${q.quotation_number} está frenada por la revisión: corrígela en el cotizador o marca «Revisado, sale igual».`,
       );
     }
     if (!esPreparado(p.despues)) {
