@@ -1269,7 +1269,7 @@ Sin migración y sin cambios en la pantalla. Pruebas:
 +56 9 4058 8585, ninguno con el 7670 5424 y las 7 imágenes) y
 `respuesta-con-belia.spec.ts`.
 
-## 26. La revisión antes del envío en las tarjetas (08-12-2026, en el laboratorio)
+## 26. La revisión antes del envío en las tarjetas (08-12-2026, en producción desde el 08-12-2026, PR #487)
 
 Felipe, 08-12-2026: que antes del envío masivo corra una revisión por si
 falta algo grave. Las reglas viven en el doc 13 §«La revisión de lo que

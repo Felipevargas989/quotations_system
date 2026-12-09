@@ -147,7 +147,7 @@ Frenos que BLOQUEAN, con mensaje claro de qué reparar:
 Sin frenos por estado de la cotización: quien aprieta el botón decide.
 NADA de validación por LLM.
 
-## La revisión de lo que lleva (08-12-2026, en el laboratorio)
+## La revisión de lo que lleva (08-12-2026, en producción desde el 08-12-2026, PR #487)
 
 Felipe, 08-12-2026: *"antes corre un proceso de revisión por si falta
 algo grave. Ejemplo: se pidió desayuno y no hay desayuno, va un almuerzo
