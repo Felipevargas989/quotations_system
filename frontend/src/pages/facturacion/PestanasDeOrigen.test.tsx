@@ -131,7 +131,6 @@ function ConPestanas({ conSolicitudes = false }) {
     q: "",
     tipos: [],
     estado: "todos",
-    atajo: "elegir",
     desde: "2026-11-01",
     hasta: "2026-11-30",
   });
