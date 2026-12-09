@@ -570,6 +570,7 @@ describe("la lista de Facturación (§9.22)", () => {
       q: "",
       tipos: [] as ("33" | "39" | "61" | "56")[],
       estado: "todos" as const,
+      atajo: "elegir" as const,
       desde: "2026-10-01",
       hasta: "2026-11-30",
     };
