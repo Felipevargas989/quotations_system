@@ -54,4 +54,9 @@ describe("la historia de cada documento (§9.68)", () => {
     expect(mesDe("2025-12-30", "2026-01-01")).toBe("diciembre 2025");
     expect(mesDe(null, "2026-11-01")).toBeNull();
   });
+
+  it("si las fechas cortan el mes, el chip dice el día", () => {
+    expect(mesDe("2026-11-04", "2026-11-05", "2026-11-05")).toBe("04-11");
+    expect(mesDe("2026-10-30", "2026-11-05", "2026-11-30")).toBe("octubre");
+  });
 });

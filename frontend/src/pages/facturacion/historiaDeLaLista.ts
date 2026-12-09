@@ -34,9 +34,14 @@ const MESES = [
   "diciembre",
 ];
 
-/** «octubre», o «octubre 2025» si es de otro año que el período. */
-export const mesDe = (fecha: string | null, desde: string) => {
+/** El chip de lo que quedó fuera de las fechas: su mes («octubre», o
+ *  «octubre 2025» si es de otro año que el período); si su mes es uno de
+ *  los del período (las fechas cortaban el mes), su día, «04-11». */
+export const mesDe = (fecha: string | null, desde: string, hasta = desde) => {
   if (!fecha) return null;
+  const delMes = fecha.slice(0, 7);
+  if (delMes >= desde.slice(0, 7) && delMes <= hasta.slice(0, 7))
+    return `${fecha.slice(8, 10)}-${fecha.slice(5, 7)}`;
   const mes = MESES[Number(fecha.slice(5, 7)) - 1];
   return fecha.slice(0, 4) === desde.slice(0, 4)
     ? mes

@@ -423,7 +423,7 @@ export default function ListaDeDocumentos({
                   className="ml-1.5 rounded-full border border-violet-200 bg-violet-50 px-1.5 text-[10px] font-semibold text-violet-700"
                   title="De otro mes: se ve por su historia y no suma en el resumen ni en el reporte"
                 >
-                  {mesDe(d.fecha_emision, f.desde) ?? "otro mes"}
+                  {mesDe(d.fecha_emision, f.desde, f.hasta) ?? "otro mes"}
                 </span>
               )}
             </p>
