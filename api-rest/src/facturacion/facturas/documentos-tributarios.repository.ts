@@ -89,6 +89,8 @@ export type NuevoDocumentoTributario = Pick<
   aloha_reserva_id?: string | null;
   /** §9.43: el turno de la caja de recepción al que entra. */
   turno_de_caja_id?: number | null;
+  /** §9.73 (migración 239): el origen puesto a mano, que manda. */
+  origen?: string | null;
 };
 
 /** Un cliente con sus razones sociales y su contacto principal, para

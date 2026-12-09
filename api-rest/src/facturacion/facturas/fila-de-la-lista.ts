@@ -8,7 +8,7 @@ export const COLUMNAS =
 /** Lo que lee la lista de Facturación de cada documento (§9.22): además
  *  de sus columnas, el N° del evento, la OC y si fue traído (§9.36); y
  *  el turno de caja y la reserva de Aloha, para su origen (§9.70). */
-export const COLUMNAS_DE_LA_LISTA = `${COLUMNAS}, turno_de_caja_id, aloha_reserva_id, traida:respuesta->traida, cotizacion:quotations(quotation_number, cliente:clients(name)), oc:ordenes_de_compra(numero)`;
+export const COLUMNAS_DE_LA_LISTA = `${COLUMNAS}, turno_de_caja_id, aloha_reserva_id, origen, traida:respuesta->traida, cotizacion:quotations(quotation_number, cliente:clients(name)), oc:ordenes_de_compra(numero)`;
 
 // Lo que cuenta como facturado: lo emitido y lo que quedó por confirmar
 // (puede haber salido: L5). Las notas de crédito restan en el paso 4.

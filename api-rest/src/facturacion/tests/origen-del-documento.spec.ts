@@ -29,6 +29,26 @@ describe('De dónde viene cada documento (§9.70)', () => {
     });
   });
 
+  it('§9.73: el origen puesto a mano manda, y la nota lo sigue', () => {
+    const o = origenesDe([
+      { id: 1, origen: 'eventos' },
+      {
+        id: 2,
+        origen: 'cabanas',
+        turno_de_caja_id: 5,
+        detalle: [{ descripcion: 'Vino' }],
+      },
+      { id: 3, origen: 'recepcion', modifica_id: null },
+      { id: 4, modifica_id: 1 },
+      { id: 5, origen: null },
+    ]);
+    expect(o.get(1)?.origen).toBe('eventos');
+    expect(o.get(2)).toEqual({ origen: 'cabanas', mezcla: false });
+    expect(o.get(3)?.origen).toBe('recepcion');
+    expect(o.get(4)?.origen).toBe('eventos');
+    expect(o.get(5)?.origen).toBe('sin_origen');
+  });
+
   it('eventos por la cotización, Aloha a Cabañas, el resto sin origen', () => {
     const o = origenesDe([
       { id: 1, quotation_id: 772, detalle: [] },

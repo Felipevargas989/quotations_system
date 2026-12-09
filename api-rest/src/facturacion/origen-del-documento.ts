@@ -16,7 +16,11 @@
  *
  * Un documento o una solicitud con productos de los dos lados va donde su
  * primer ítem, con `mezcla` para el chip que avisa que trae otra cosa.
- * Sin migración: se calcula con lo que ya se guarda.
+ *
+ * §9.73 (09-12, migración 239): el origen puesto a mano en el documento
+ * (`documentos_tributarios.origen`) manda sobre todo lo anterior. Así se
+ * ordenaron los traídos sin cotización (Felipe: *"son todos eventos menos
+ * la boleta de lavado, menos la boleta de late harvest"*).
  */
 
 export type Origen = 'eventos' | 'cabanas' | 'recepcion' | 'sin_origen';
@@ -48,6 +52,7 @@ export interface ConOrigen {
 
 type DocumentoConOrigen = {
   id: number;
+  origen?: string | null;
   modifica_id?: number | null;
   quotation_id?: number | string | null;
   turno_de_caja_id?: number | null;
@@ -56,7 +61,11 @@ type DocumentoConOrigen = {
 };
 
 /** El origen de un documento por sí mismo, sin mirar lo que modifica. */
+const PUESTOS: readonly Origen[] = ['eventos', 'cabanas', 'recepcion'];
+
 const propio = (d: DocumentoConOrigen): ConOrigen => {
+  const puesto = PUESTOS.find((o) => o === d.origen);
+  if (puesto) return { origen: puesto, mezcla: false };
   if (d.quotation_id != null) return { origen: 'eventos', mezcla: false };
   if (d.aloha_reserva_id) return { origen: 'cabanas', mezcla: false };
   if (d.turno_de_caja_id != null)
