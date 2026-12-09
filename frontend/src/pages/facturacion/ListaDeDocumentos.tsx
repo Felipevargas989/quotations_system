@@ -647,7 +647,7 @@ export default function ListaDeDocumentos({
           </section>
 
           <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3">
-            <label className="relative block w-full sm:w-56">
+            <label className="relative block w-full sm:w-52">
               <span className="sr-only">Buscar</span>
               <Search
                 size={14}
@@ -675,7 +675,7 @@ export default function ListaDeDocumentos({
               value={f.tipos}
               onChange={(v) => poner({ tipos: v as TipoDelFiltro[] })}
             />
-            <div className="w-44">
+            <div className="w-48">
               <span className="sr-only">Estado</span>
               <SelectWithSearch
                 options={ESTADOS}
