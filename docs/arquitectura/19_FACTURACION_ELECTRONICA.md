@@ -4365,7 +4365,8 @@ programe"*.
   mismas columnas (`deLaListaPorIds`). Una vitrina vieja no lo lee y sigue
   igual. La pantalla (`deOtroMesEnLaLista` en `historiaDeLaLista.ts`) pone
   cada uno en su grupo, con un chip violeta de su mes («octubre», o
-  «diciembre 2025» si es de otro año). Solo va lo que está en la cadena de
+  «diciembre 2025» si es de otro año; si las fechas cortan su mes, su día,
+  «04-11», visto en el lab). Solo va lo que está en la cadena de
   algo que se ve, de los tipos marcados.
 - **Los números no cambian:** lo de otro mes no suma en el resumen ni entra
   al reporte CSV, que siguen siendo del período (el libro de ventas). Cambia
