@@ -9,7 +9,6 @@ import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
 import { useCabanasPorBoletear } from "./cabanas";
 import CajaDeRecepcion from "./CajaDeRecepcion";
-import LoVendido from "./LoVendido";
 import Pulseras from "./Pulseras";
 import { usePorFacturar } from "./consultas";
 import FacturaNueva from "./FacturaNueva";
@@ -75,8 +74,9 @@ import { LLAVE_SOLICITUDES } from "./solicitudes";
 // origen. Cada bloque, con el mismo permiso de antes.
 // §9.72 (09-12, Felipe): sale «Más…». Caja y Pulseras, pestañas después de
 // una línea; el Tarifario, a Mi empresa (solo el administrador lo edita);
-// Recibidos, oculto por ahora (`RecibidosDelMes` se queda), y Lo vendido,
-// un botón en Todo, a evaluar.
+// Recibidos, oculto por ahora (`RecibidosDelMes` se queda). Lo vendido fue
+// un botón en Todo y salió el mismo día (Felipe: *"sacarlo"*; `LoVendido`
+// y su motor se quedan, sin entrada).
 type Pestana = PestanaDeOrigen | "caja" | "pulseras";
 const ORIGENES: readonly Pestana[] = [
   "eventos",
@@ -181,8 +181,6 @@ export default function FacturacionPage() {
       : []),
     ...(conVendido ? [{ key: "pulseras" as const, label: "Pulseras" }] : []),
   ];
-  // §9.72: «Ver lo vendido», dentro de Todo, en vez de la lista.
-  const [viendoVendido, setViendoVendido] = useState(false);
   const [elegida, setElegida] = useState<Pestana | null>(null);
   const pestana = elegida ?? pestanas[0]?.key ?? aparte[0]?.key ?? null;
   // La ventana que pregunta qué se emite, y la pantalla del que se eligió.
@@ -211,7 +209,6 @@ export default function FacturacionPage() {
   };
   const irA = (p: Pestana) => {
     setElegida(p);
-    setViendoVendido(false);
     if (esOrigen(p))
       ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(user?.id, p) }));
   };
@@ -375,19 +372,7 @@ export default function FacturacionPage() {
               onIr={irA}
             />
           )}
-          {pestana === "todo" && conVendido && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setViendoVendido((v) => !v)}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                {viendoVendido ? "← Volver a los documentos" : "Ver lo vendido"}
-              </button>
-            </div>
-          )}
-          {pestana === "todo" && viendoVendido && <LoVendido />}
-          {esOrigen(pestana) && conDocumentos && !viendoVendido && (
+          {esOrigen(pestana) && conDocumentos && (
             <Bloque titulo={pestana === "todo" ? null : "Emitidos"}>
               <ListaDeDocumentos
                 conAjustes={conAjustes}
