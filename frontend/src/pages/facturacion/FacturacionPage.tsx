@@ -4,7 +4,6 @@ import { Plus } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
 import { getSolicitudes } from "../../services/solicitudes.service";
-import TarifarioDeBoletas from "../boletas/TarifarioDeBoletas";
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
@@ -30,7 +29,6 @@ import NuevoDocumento from "./NuevoDocumento";
 import type { TipoNuevo } from "./tiposDeDocumento";
 import PorFacturar from "./PorFacturar";
 import SolicitudesPorAprobar from "./SolicitudesPorAprobar";
-import RecibidosDelMes from "./RecibidosDelMes";
 import PestanasDeFacturacion, {
   type PestanaDeLaBarra,
 } from "./PestanasDeFacturacion";
@@ -74,14 +72,12 @@ import { LLAVE_SOLICITUDES } from "./solicitudes";
 // pestañas"*): un solo nivel. Los orígenes, cada uno con lo pendiente
 // arriba y lo emitido abajo; salen como pestañas «Documentos», «Cabañas»,
 // «Solicitudes» y «Por facturar», que pasan a ser lo pendiente de su
-// origen. Lo demás, en «Más…». Cada bloque, con el mismo permiso de antes.
-type Pestana =
-  | PestanaDeOrigen
-  | "recibidos"
-  | "tarifario"
-  | "caja"
-  | "pulseras"
-  | "vendido";
+// origen. Cada bloque, con el mismo permiso de antes.
+// §9.72 (09-12, Felipe): sale «Más…». Caja y Pulseras, pestañas después de
+// una línea; el Tarifario, a Mi empresa (solo el administrador lo edita);
+// Recibidos, oculto por ahora (`RecibidosDelMes` se queda), y Lo vendido,
+// un botón en Todo, a evaluar.
+type Pestana = PestanaDeOrigen | "caja" | "pulseras";
 const ORIGENES: readonly Pestana[] = [
   "eventos",
   "cabanas",
@@ -179,23 +175,16 @@ export default function FacturacionPage() {
       : []),
     ...(conDocumentos ? [{ key: "todo" as const, label: "Todo" }] : []),
   ];
-  const mas: PestanaDeLaBarra<Pestana>[] = [
+  const aparte: PestanaDeLaBarra<Pestana>[] = [
     ...(conCaja || conCierres || conMovimientos || conGastos
       ? [{ key: "caja" as const, label: "Caja" }]
       : []),
-    ...(conVendido
-      ? [
-          { key: "pulseras" as const, label: "Pulseras" },
-          { key: "vendido" as const, label: "Lo vendido" },
-        ]
-      : []),
-    ...(conAjustes ? [{ key: "tarifario" as const, label: "Tarifario" }] : []),
-    ...(conDocumentos
-      ? [{ key: "recibidos" as const, label: "Recibidos" }]
-      : []),
+    ...(conVendido ? [{ key: "pulseras" as const, label: "Pulseras" }] : []),
   ];
+  // §9.72: «Ver lo vendido», dentro de Todo, en vez de la lista.
+  const [viendoVendido, setViendoVendido] = useState(false);
   const [elegida, setElegida] = useState<Pestana | null>(null);
-  const pestana = elegida ?? pestanas[0]?.key ?? mas[0]?.key ?? null;
+  const pestana = elegida ?? pestanas[0]?.key ?? aparte[0]?.key ?? null;
   // La ventana que pregunta qué se emite, y la pantalla del que se eligió.
   const [eligiendo, setEligiendo] = useState(false);
   const [abierto, setAbierto] = useState<Abierto | null>(null);
@@ -222,6 +211,7 @@ export default function FacturacionPage() {
   };
   const irA = (p: Pestana) => {
     setElegida(p);
+    setViendoVendido(false);
     if (esOrigen(p))
       ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(user?.id, p) }));
   };
@@ -250,7 +240,7 @@ export default function FacturacionPage() {
   const emitido = (id: number | null) => {
     refrescar();
     setRecien(id);
-    // Se queda en su origen; desde «Más…», a Todo.
+    // Se queda en su origen; desde Caja o Pulseras, a Todo.
     if (conDocumentos && !esOrigen(pestana)) setElegida("todo");
     setAbierto(null);
   };
@@ -336,11 +326,11 @@ export default function FacturacionPage() {
           onCerrar={() => setEligiendo(false)}
         />
       )}
-      {(pestanas.length > 0 || mas.length > 0) && (
+      {(pestanas.length > 0 || aparte.length > 0) && (
         <>
           <PestanasDeFacturacion
             pestanas={pestanas}
-            mas={mas}
+            aparte={aparte}
             valor={pestana}
             onCambio={irA}
           />
@@ -385,7 +375,19 @@ export default function FacturacionPage() {
               onIr={irA}
             />
           )}
-          {esOrigen(pestana) && conDocumentos && (
+          {pestana === "todo" && conVendido && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setViendoVendido((v) => !v)}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                {viendoVendido ? "← Volver a los documentos" : "Ver lo vendido"}
+              </button>
+            </div>
+          )}
+          {pestana === "todo" && viendoVendido && <LoVendido />}
+          {esOrigen(pestana) && conDocumentos && !viendoVendido && (
             <Bloque titulo={pestana === "todo" ? null : "Emitidos"}>
               <ListaDeDocumentos
                 conAjustes={conAjustes}
@@ -402,7 +404,6 @@ export default function FacturacionPage() {
               />
             </Bloque>
           )}
-          {pestana === "recibidos" && <RecibidosDelMes />}
           {pestana === "caja" && (
             // §9.55: la caja abierta es la primera fila de la lista y se
             // opera en su panel; los cierres, solo para quien revisa.
@@ -416,8 +417,6 @@ export default function FacturacionPage() {
             />
           )}
           {pestana === "pulseras" && <Pulseras />}
-          {pestana === "vendido" && <LoVendido />}
-          {pestana === "tarifario" && <TarifarioDeBoletas />}
         </>
       )}
     </div>

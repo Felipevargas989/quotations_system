@@ -4509,3 +4509,32 @@ pestañas"*. Aprobó la maqueta de un solo nivel (*"sí, pásasela"*):
 
 Salen `PestanasDeOrigen` y `PorEmitir` del §9.70. Solo pantalla, sin
 migración. En el laboratorio desde el 09-12-2026.
+
+### §9.72 Caja y Pulseras como pestañas; el Tarifario a Mi empresa (09-12-2026)
+
+Ajuste final de Felipe sobre el §9.71. Le gustó Eventos · Cabañas ·
+Recepción · Todo, pero no dejar lo demás tan apartado. Sale «Más…»:
+
+- **Pestañas, un solo nivel:** Eventos · Cabañas · Recepción · Todo | Caja ·
+  Pulseras, con una línea entre los orígenes y las dos de la caja (*"sé que
+  caja pulseras es importante"*). Cada una con su interruptor de antes.
+- **El Tarifario se muda a Mi empresa** (pestaña «Tarifario», con el
+  interruptor «Tarifario y conexión»), sin atajo desde Facturación (*"eso
+  lo edito yo y nada más… no dejaría ningún atajo"*). Editarlo ya era solo
+  del administrador: el motor lo cierra con `@Roles(ADMIN_ONLY)` además del
+  interruptor, que de fábrica es solo del administrador y en producción no
+  tiene cambios. «Probar la conexión» y la nómina del SII siguen en la
+  lista, con el mismo interruptor.
+- **Recibidos, oculto por ahora** (*"o eliminarlo por mientras"*):
+  `RecibidosDelMes` y su motor se quedan, sin entrada en la pantalla.
+- **Lo vendido, un botón «Ver lo vendido» en Todo** (con «Lo vendido»,
+  `facturacion_vendido`), que cambia la lista por la tabla y vuelve con
+  «← Volver a los documentos». A evaluar si se queda (*"habría que evaluar
+  si dejarlo o no"*). Medido en el registro del motor de producción (http,
+  `GET /facturacion/caja/vendido`, del 09-11 al 09-12): seis veces en un
+  mes, todas desde los Mac de la oficina (los administradores; recepción no
+  lo tiene), la última el 01-12. Lo que da y las tarjetas no: la cantidad
+  por ítem (tickets, tinajas, noches) y el filtro por persona; las tarjetas
+  dan solo neto, IVA, total y cuántos documentos.
+
+Solo pantalla, sin migración. En el laboratorio desde el 09-12-2026.
