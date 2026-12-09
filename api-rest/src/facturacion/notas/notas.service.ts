@@ -47,6 +47,7 @@ import {
   plazoDelSii,
   quedaDe,
 } from './cadena';
+import { idsDeLaHistoria } from './historia-de-la-lista';
 import {
   BOLETA,
   SOLO_SE_ANULA_LA_BOLETA,
@@ -135,7 +136,7 @@ export class NotasService {
     const conNotasPermiso = permisos.includes('facturacion_notas');
     const conAjustes = permisos.includes('facturacion_ajustes');
 
-    const documentos = delPeriodo.map((d) => {
+    const aFila = (d: (typeof delPeriodo)[number]) => {
       const total = Number(d.total);
       const emitido = d.estado === 'emitido';
       const conCadena = emitido && CON_NOTAS.has(d.tipo);
@@ -279,7 +280,18 @@ export class NotasService {
               }
             : null,
       };
-    });
+    };
+    const documentos = delPeriodo.map(aFila);
+
+    // §9.68 (09-12): la historia de cada documento, aunque sea de otro
+    // mes, va aparte: se ve con su documento y no suma.
+    const deLaHistoria = idsDeLaHistoria(
+      delPeriodo.map((d) => d.id),
+      todos,
+    );
+    const parientes = (
+      await this.documentos.deLaListaPorIds(companyId, deLaHistoria)
+    ).map(aFila);
 
     const emitidos = delPeriodo.filter((d) => d.estado === 'emitido');
     return {
@@ -301,6 +313,7 @@ export class NotasService {
         porConfirmar: delPeriodo.filter((d) => d.estado !== 'emitido').length,
       },
       documentos,
+      parientes,
     };
   }
 

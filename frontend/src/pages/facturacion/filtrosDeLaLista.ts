@@ -17,21 +17,59 @@ const delMes = (hoy: string) => {
   };
 };
 
-export type TipoDelFiltro = "todos" | "33" | "39" | "61" | "56";
+/** Un tipo de documento del filtro: factura, boleta, NC o ND. */
+export type TipoDelFiltro = "33" | "39" | "61" | "56";
 export type EstadoDelFiltro = "todos" | Exclude<SituacionEnLaLista, "nota">;
 
 export interface Filtros {
   q: string;
-  tipo: TipoDelFiltro;
+  /** §9.68 (09-12): los tipos marcados, de a varios. Vacío, todos. */
+  tipos: TipoDelFiltro[];
   estado: EstadoDelFiltro;
   desde: string;
   hasta: string;
 }
 
-/** Lo de fábrica: todo, del mes en curso. */
-export const filtrosDeHoy = (): Filtros => ({
+/** De fábrica (Felipe, 09-12): las facturas con sus notas, sin boletas. */
+export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56"];
+const VALIDOS = new Set<string>(["33", "39", "61", "56"]);
+
+/** §9.68: los tipos marcados se recuerdan por usuario (en este navegador,
+ *  como el filtro del Calendario). */
+const llaveDeTipos = (usuario: string) =>
+  `eventia_facturacion_tipos:${usuario}`;
+
+export const tiposGuardados = (usuario?: string | null): TipoDelFiltro[] => {
+  if (!usuario) return [...TIPOS_DE_FABRICA];
+  try {
+    const crudo = localStorage.getItem(llaveDeTipos(usuario));
+    if (crudo == null) return [...TIPOS_DE_FABRICA];
+    const v: unknown = JSON.parse(crudo);
+    if (!Array.isArray(v)) return [...TIPOS_DE_FABRICA];
+    return v.filter((t): t is TipoDelFiltro => VALIDOS.has(String(t)));
+  } catch {
+    return [...TIPOS_DE_FABRICA];
+  }
+};
+
+export const guardarTipos = (
+  usuario: string | null | undefined,
+  tipos: TipoDelFiltro[],
+) => {
+  if (!usuario) return;
+  try {
+    localStorage.setItem(llaveDeTipos(usuario), JSON.stringify(tipos));
+  } catch {
+    /* sin almacenamiento: se usa lo de fábrica la próxima vez */
+  }
+};
+
+/** Lo de fábrica: del mes en curso, con los tipos que se le dan. */
+export const filtrosDeHoy = (
+  tipos: TipoDelFiltro[] = TIPOS_DE_FABRICA,
+): Filtros => ({
   q: "",
-  tipo: "todos",
+  tipos: [...tipos],
   estado: "todos",
   ...delMes(hoyEnChile()),
 });
