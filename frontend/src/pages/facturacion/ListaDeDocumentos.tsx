@@ -687,7 +687,7 @@ export default function ListaDeDocumentos({
                 mostrarConteo={false}
               />
             </div>
-            {/* §9.69 (09-12): atajos o «Elegir fechas»; se recuerda. */}
+            {/* §9.69 (09-12): desde – hasta; se recuerda por usuario. */}
             <FechasDeLaLista f={f} poner={poner} />
             <div className="ml-auto flex gap-2">
               <button

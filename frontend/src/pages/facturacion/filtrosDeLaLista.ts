@@ -1,6 +1,6 @@
 import type { SituacionEnLaLista } from "../../services/documentosTributarios.service";
 import { hoyEnChile } from "../../utils/dates";
-import { type Atajo, type Rango, rangoDelAtajo } from "./rangoDeFechas";
+import type { Atajo, Rango } from "./rangoDeFechas";
 
 // LOS FILTROS DE LA LISTA DE FACTURACIÓN (§9.22). Viven en la página, no
 // en la lista: al ir a anular o a emitir y volver, la lista se arma de
@@ -78,7 +78,3 @@ export const filtrosDeHoy = (
   estado: "todos",
   ...(rango ?? { atajo: "mes" as const, ...delMes(hoyEnChile()) }),
 });
-
-/** Las fechas de un atajo, para hoy. */
-export const fechasDelAtajo = (atajo: Atajo) =>
-  rangoDelAtajo(atajo, hoyEnChile());
