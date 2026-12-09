@@ -20,7 +20,7 @@ export default function FechasDeLaLista({
         <input
           type="date"
           value={f.desde}
-          onChange={(e) => poner({ atajo: "elegir", desde: e.target.value })}
+          onChange={(e) => poner({ desde: e.target.value })}
           className={casilla}
         />
       </label>
@@ -30,7 +30,7 @@ export default function FechasDeLaLista({
         <input
           type="date"
           value={f.hasta}
-          onChange={(e) => poner({ atajo: "elegir", hasta: e.target.value })}
+          onChange={(e) => poner({ hasta: e.target.value })}
           className={casilla}
         />
       </label>

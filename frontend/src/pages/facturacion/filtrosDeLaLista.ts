@@ -1,23 +1,12 @@
 import type { SituacionEnLaLista } from "../../services/documentosTributarios.service";
 import { hoyEnChile } from "../../utils/dates";
-import type { Atajo, Rango } from "./rangoDeFechas";
+import { type Rango, delMes } from "./rangoDeFechas";
 import { type PestanaDeOrigen, tiposDeFabricaDe } from "./origenDeLaLista";
 
 // LOS FILTROS DE LA LISTA DE FACTURACIÓN (§9.22). Viven en la página, no
 // en la lista: al ir a anular o a emitir y volver, la lista se arma de
 // nuevo y antes volvía al mes en curso (Felipe, 08-11, anulando la 377 y
 // la 378 de octubre: *"el sistema me borra los filtros de fecha"*).
-
-/** El mes de una fecha: del primero al último día (AAAA-MM-DD). */
-const delMes = (hoy: string) => {
-  const [a, m] = hoy.split("-").map(Number);
-  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  const mes = hoy.slice(0, 7);
-  return {
-    desde: `${mes}-01`,
-    hasta: `${mes}-${String(ultimo).padStart(2, "0")}`,
-  };
-};
 
 /** Un tipo de documento del filtro: factura, boleta, NC o ND. */
 export type TipoDelFiltro = "33" | "39" | "61" | "56";
@@ -28,8 +17,6 @@ export interface Filtros {
   /** §9.68 (09-12): los tipos marcados, de a varios. Vacío, todos. */
   tipos: TipoDelFiltro[];
   estado: EstadoDelFiltro;
-  /** §9.69 (09-12): el atajo de las fechas; al escribir una, «elegir». */
-  atajo: Atajo;
   desde: string;
   hasta: string;
 }
@@ -85,5 +72,5 @@ export const filtrosDeHoy = (
   q: "",
   tipos: [...tipos],
   estado: "todos",
-  ...(rango ?? { atajo: "mes" as const, ...delMes(hoyEnChile()) }),
+  ...(rango ?? delMes(hoyEnChile())),
 });

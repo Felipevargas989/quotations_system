@@ -193,13 +193,9 @@ export default function FacturacionPage() {
   const setFiltros = (f: Filtros) => {
     if (f.tipos.join() !== filtros.tipos.join())
       guardarTipos(user?.id, f.tipos, origen);
-    // §9.69: el rango también se recuerda (el atajo, o las fechas elegidas).
-    if (
-      f.atajo !== filtros.atajo ||
-      f.desde !== filtros.desde ||
-      f.hasta !== filtros.hasta
-    )
-      guardarRango(user?.id, f);
+    // §9.69: las fechas también se recuerdan (las del mes en curso, no).
+    if (f.desde !== filtros.desde || f.hasta !== filtros.hasta)
+      guardarRango(user?.id, f, hoyEnChile());
     ponerFiltros(f);
   };
   const setOrigen = (p: PestanaDeOrigen) => {

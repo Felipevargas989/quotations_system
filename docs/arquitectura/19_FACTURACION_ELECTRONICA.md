@@ -4461,3 +4461,8 @@ casi nunca tiene).
 Las pestañas de arriba «Cabañas» (lo de Aloha por boletear) y
 «Solicitudes» siguen igual. Motor y pantalla, sin migración. Rama
 `feature/visor-dte-historial`; en el laboratorio desde el 09-12-2026.
+
+**Los atajos, borrados (09-12, Felipe: *"bórralo"*):** `rangoDeFechas.ts`
+queda solo con las fechas guardadas por usuario; sin nada guardado, el mes
+en curso, y volver a las fechas del mes en curso («Limpiar») olvida lo
+guardado para que el mes siga al calendario. `Filtros` ya no tiene `atajo`.
