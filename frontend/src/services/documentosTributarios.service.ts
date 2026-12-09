@@ -97,6 +97,9 @@ export interface ListaDeFacturacion {
     porConfirmar: number;
   };
   documentos: DocumentoDeLaLista[];
+  /** §9.68: los de otro período que van por su historia (la factura de
+   *  una nota del período, o la nota de una factura): no suman. */
+  parientes?: DocumentoDeLaLista[];
 }
 
 export interface NotaPedida {

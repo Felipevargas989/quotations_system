@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
@@ -16,7 +16,12 @@ import { usePorFacturar } from "./consultas";
 import FacturaNueva from "./FacturaNueva";
 import LetreroDelAmbiente from "./LetreroDelAmbiente";
 import ListaDeDocumentos from "./ListaDeDocumentos";
-import { filtrosDeHoy, type Filtros } from "./filtrosDeLaLista";
+import {
+  filtrosDeHoy,
+  guardarTipos,
+  tiposGuardados,
+  type Filtros,
+} from "./filtrosDeLaLista";
 import NotaNueva from "./NotaNueva";
 import NuevoDocumento from "./NuevoDocumento";
 import type { TipoNuevo } from "./tiposDeDocumento";
@@ -76,7 +81,7 @@ interface Abierto {
 
 export default function FacturacionPage() {
   const queryClient = useQueryClient();
-  const { permisos, userRole, userName } = useAuth();
+  const { permisos, userRole, userName, user } = useAuth();
   const conDocumentos = permisos.includes("facturacion_documentos");
   const conEventos = permisos.includes("facturacion_eventos");
   const conAjustes = permisos.includes("facturacion_ajustes");
@@ -173,7 +178,21 @@ export default function FacturacionPage() {
   const [recien, setRecien] = useState<number | null>(null);
   // Las fechas y los filtros de la lista quedan al ir a anular y volver
   // (Felipe, 08-11: «el sistema me borra los filtros de fecha»).
-  const [filtros, setFiltros] = useState<Filtros>(filtrosDeHoy);
+  // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario.
+  const [filtros, ponerFiltros] = useState<Filtros>(() =>
+    filtrosDeHoy(tiposGuardados(user?.id)),
+  );
+  const setFiltros = (f: Filtros) => {
+    if (f.tipos.join() !== filtros.tipos.join())
+      guardarTipos(user?.id, f.tipos);
+    ponerFiltros(f);
+  };
+  // Si la sesión llega después de abrir, se traen sus tipos.
+  const usuario = user?.id;
+  useEffect(() => {
+    if (usuario)
+      ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(usuario) }));
+  }, [usuario]);
   const esAdmin = userRole === "administrador";
   const nuevoDocumento = () =>
     tipos.length === 1 ? setAbierto({ tipo: tipos[0] }) : setEligiendo(true);

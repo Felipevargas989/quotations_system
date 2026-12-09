@@ -11,6 +11,13 @@ import {
 } from '../notas/cadena';
 import type { LineaDeLaOC } from '../ordenes-de-compra/leer-orden-de-compra';
 import type { EventoAFacturar, OrdenAFacturar } from './borrador';
+import {
+  COLUMNAS,
+  COLUMNAS_DE_LA_LISTA,
+  FACTURADO,
+  deLaListaPorIds as porIds,
+  type FilaDeLaLista,
+} from './fila-de-la-lista';
 import { lineasFacturadasDeLasOC } from './lineas-de-la-oc';
 import type { DocumentoConSuNombre } from './nombre-del-pdf';
 
@@ -126,16 +133,8 @@ export type CambiosDelDocumento = Partial<
   url_cedible?: string | null;
 };
 
-// Lo que la pantalla ve: ni el archivo enviado ni la respuesta cruda.
-const COLUMNAS =
-  'id, company_id, tipo, ambiente, folio, fecha_emision, estado, receptor, detalle, referencias, neto, exento, iva, total, quotation_id, orden_de_compra_id, porcentaje, modifica_id, codigo_referencia, error, pdf_path, creado_por, emitido_por, emitido_en, created_at, forma_de_pago, vencimiento, medio_de_pago';
-
 // Las filas de cada pedido a la base: lo más que entrega de una vez.
 const PAGINA = 1000;
-
-// Lo que cuenta como facturado: lo emitido y lo que quedó por confirmar
-// (puede haber salido: L5). Las notas de crédito restan en el paso 4.
-const FACTURADO = ['emitido', 'por_confirmar', 'enviando'];
 
 // Cada consulta filtra por company_id (mapa 22). Los registros llevan solo
 // ids: el receptor es un dato del cliente. No hay borrar: un documento
@@ -303,25 +302,14 @@ export class DocumentosTributariosRepository {
     hasta: string,
     tipos?: number[],
   ) {
-    type Fila = DocumentoTributario & {
-      cotizacion: {
-        quotation_number: number;
-        cliente: { name: string | null } | null;
-      } | null;
-      oc: { numero: string } | null;
-      /** §9.36: traída de facturacion.cl (de la respuesta, solo la marca). */
-      traida?: boolean | null;
-    };
     // Por páginas (§9.22, sprint 2): con un rango de hasta un año, las
     // boletas de las cabañas pasan de las mil filas que entrega la base de
     // una vez, y lo que sobra no puede quedar fuera sin avisar.
-    const filas: Fila[] = [];
+    const filas: FilaDeLaLista[] = [];
     for (let inicio = 0; ; inicio += PAGINA) {
       let consulta = this.supabase.client
         .from('documentos_tributarios')
-        .select(
-          `${COLUMNAS}, traida:respuesta->traida, cotizacion:quotations(quotation_number, cliente:clients(name)), oc:ordenes_de_compra(numero)`,
-        )
+        .select(COLUMNAS_DE_LA_LISTA)
         .eq('company_id', companyId)
         .in('estado', FACTURADO)
         .or(
@@ -333,11 +321,15 @@ export class DocumentosTributariosRepository {
         .order('id', { ascending: false })
         .range(inicio, inicio + PAGINA - 1);
       if (error) throw error;
-      const pagina = (data ?? []) as unknown as Fila[];
+      const pagina = (data ?? []) as unknown as FilaDeLaLista[];
       filas.push(...pagina);
       if (pagina.length < PAGINA) return filas;
     }
   }
+
+  /** §9.68: los de otro período que van en la lista por su historia. */
+  deLaListaPorIds = (companyId: number, ids: number[]) =>
+    porIds(this.supabase.client, companyId, ids);
 
   /** La cadena entera de la empresa: facturas y notas, livianas (las
    *  boletas no tienen notas todavía, L21). */

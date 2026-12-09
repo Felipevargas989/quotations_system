@@ -4357,3 +4357,42 @@ la 238, el respaldo de las marcadas (id, empresa y N°) a
 
 `has_contract` («tiene contrato») está igual: ninguna pantalla lo edita.
 No se tocó.
+
+### 9.68 El tipo de a varios, guardado, y la historia de cada documento (09-12-2026)
+
+Felipe, revisando la facturación de Santo Tomás (cotización 481): veía 4
+facturas y 2 notas de crédito sin unir, y con el filtro de un solo tipo no
+podía rearmar la historia de cada factura. Medido en producción: en la base
+cada nota ya sabe qué anula (`modifica_id`), pero la lista solo traía las
+fechas elegidas. La 377 y la 378 son del 30-10 y sus NC 116 y 117, del
+08-11: en noviembre las NC salían solas, y en octubre las facturas salían
+anuladas sin la nota que las anula. Con la maqueta a la vista
+(`side-session-notes/.../visor-dte-historial-maqueta.html`): *"Sí, que
+programe"*.
+
+- **Tipo de a varios** (`MultiSelect` compacto, con el color y la cantidad
+  de cada tipo): Facturas, Boletas, Notas de crédito y Notas de débito.
+  De fábrica, facturas con sus notas, sin boletas (`TIPOS_DE_FABRICA`).
+  Nada marcado es «Todos los tipos». Lo marcado **se recuerda por usuario**
+  en el navegador (`eventia_facturacion_tipos:<usuario>`, como el filtro
+  del Calendario; `filtrosDeLaLista.ts`). Lo guarda la página
+  (`FacturacionPage`), y «Limpiar» vuelve a lo de fábrica. En otro
+  computador se parte de lo de fábrica: no se guarda en la base, y no hay
+  migración.
+- **La historia de cada documento, aunque sea de otro mes.** El motor
+  (`NotasService.lista`, `idsDeLaHistoria` en
+  `notas/historia-de-la-lista.ts`) recorre la cadena de cada documento del
+  período, hacia arriba (lo que modifica) y hacia abajo (sus notas), y lo
+  que quedó fuera de las fechas lo manda aparte en `parientes`, con las
+  mismas columnas (`deLaListaPorIds`). Una vitrina vieja no lo lee y sigue
+  igual. La pantalla (`deOtroMesEnLaLista` en `historiaDeLaLista.ts`) pone
+  cada uno en su grupo, con un chip violeta de su mes («octubre», o
+  «diciembre 2025» si es de otro año). Solo va lo que está en la cadena de
+  algo que se ve, de los tipos marcados.
+- **Los números no cambian:** lo de otro mes no suma en el resumen ni entra
+  al reporte CSV, que siguen siendo del período (el libro de ventas). Cambia
+  la §9.62 solo en esto: la nota de otro mes ya no va sola, va bajo su
+  factura.
+
+Motor y pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
+laboratorio desde el 09-12-2026.

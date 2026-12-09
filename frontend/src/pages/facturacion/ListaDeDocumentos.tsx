@@ -4,8 +4,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Download, Eye, FileCode, FileMinus, Search } from "lucide-react";
+import {
+  Download,
+  Eye,
+  FileCode,
+  FileMinus,
+  Filter,
+  Search,
+} from "lucide-react";
 import FileViewLink from "../../components/FileViewLink";
+import MultiSelect from "../../components/MultiSelect";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
 import {
@@ -35,6 +43,7 @@ import {
   porNumero,
   subtitulo,
 } from "./filaDeLaLista";
+import { TIPOS, deOtroMesEnLaLista, delTipo, mesDe } from "./historiaDeLaLista";
 import {
   filtrosDeHoy,
   type EstadoDelFiltro,
@@ -80,16 +89,8 @@ const clp = (n: number) =>
 const cuantas = (n: number, cosa: string) =>
   `${n} ${cosa}${n === 1 ? "" : "s"}`;
 
-type Tipo = TipoDelFiltro;
 type Estado = EstadoDelFiltro;
 
-const TIPOS: { value: Tipo; label: string }[] = [
-  { value: "todos", label: "Todos los tipos" },
-  { value: "33", label: "Facturas" },
-  { value: "39", label: "Boletas" },
-  { value: "61", label: "Notas de crédito" },
-  { value: "56", label: "Notas de débito" },
-];
 const ESTADOS: { value: Estado; label: string }[] = [
   { value: "todos", label: "Todos los estados" },
   { value: "vigente", label: "Vigentes" },
@@ -102,7 +103,7 @@ const soloRut = (s: string) => s.replace(/[^0-9kK]/g, "").toUpperCase();
 
 /** ¿Pasa los filtros de la pantalla? (las fechas ya las filtró el motor) */
 const pasa = (d: DocumentoDeLaLista, f: Filtros) => {
-  if (f.tipo !== "todos" && String(d.tipo) !== f.tipo) return false;
+  if (!delTipo(d, f)) return false;
   if (f.estado !== "todos" && d.situacion !== f.estado) return false;
   const q = f.q.trim();
   if (!q) return true;
@@ -233,10 +234,19 @@ export default function ListaDeDocumentos({
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
   // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de
   // las fechas (la NC 116 de noviembre anula la 377, de octubre) SÍ va en
-  // la lista, sola, en su lugar por número; su línea dice qué anula.
-  // Felipe: *"no logro ver las notas de crédito que hemos emitido"*.
-  const delRango = new Map(docs.map((d) => [d.id, d]));
-  const enLaLista = visibles;
+  // la lista; su línea dice qué anula.
+  // §9.68 (09-12, Felipe con la 481 de Santo Tomás): la historia de cada
+  // documento, aunque sea de otro mes. El motor manda aparte (`parientes`)
+  // la factura de otro mes de una nota del período y la nota de otro mes
+  // de una factura del período. Van en su grupo con el chip de su mes, de
+  // los tipos marcados, y no suman en el resumen ni entran al reporte.
+  const parientes = lista.data?.parientes ?? [];
+  const deOtroMes = deOtroMesEnLaLista(visibles, docs, parientes, f);
+  const delRango = new Map([...docs, ...parientes].map((d) => [d.id, d]));
+  const enLaLista = [
+    ...visibles,
+    ...parientes.filter((d) => deOtroMes.has(d.id)),
+  ];
   const conModificar = enLaLista.some(modificable);
   const ids = new Set(enLaLista.map((d) => d.id));
   const hijos = new Map<number, DocumentoDeLaLista[]>();
@@ -265,11 +275,14 @@ export default function ListaDeDocumentos({
   // trajo el motor (`docs`), así los filtros no cambian el orden.
   const raices = porNumero(
     enLaLista.filter((d) => d.modifica_id == null || !ids.has(d.modifica_id)),
-    docs,
+    [...docs, ...parientes],
   );
   // El reporte va en el mismo orden que la lista (Felipe, 09-11: *"sí, el
   // reporte también por número"*): cada documento con sus notas debajo.
-  const enOrden = raices.flatMap((d) => [d, ...notasDebajo(d.id)]);
+  // Lo de otro mes no entra (§9.68): el reporte es del período.
+  const enOrden = raices
+    .flatMap((d) => [d, ...notasDebajo(d.id)])
+    .filter((d) => !deOtroMes.has(d.id));
 
   // El resumen de lo que se ve (la maqueta): lo por confirmar no suma.
   const r = { neto: 0, iva: 0, total: 0, fac: 0, bol: 0, notas: 0, pc: 0 };
@@ -404,6 +417,15 @@ export default function ListaDeDocumentos({
             >
               {nivel > 0 && <span className="text-gray-300">└ </span>}
               {d.nombre ?? d.titulo}
+              {deOtroMes.has(d.id) && (
+                // §9.68: de otro mes, por su historia; no suma arriba.
+                <span
+                  className="ml-1.5 rounded-full border border-violet-200 bg-violet-50 px-1.5 text-[10px] font-semibold text-violet-700"
+                  title="De otro mes: se ve por su historia y no suma en el resumen ni en el reporte"
+                >
+                  {mesDe(d.fecha_emision, f.desde) ?? "otro mes"}
+                </span>
+              )}
             </p>
             {/* En una línea: si no cabe (los folios de prueba tienen 10
                 dígitos), termina en «…» y se lee entera al pasar el mouse. */}
@@ -637,17 +659,19 @@ export default function ListaDeDocumentos({
                 className={`${casilla} w-full pl-8`}
               />
             </label>
-            <div className="w-48">
-              <span className="sr-only">Tipo</span>
-              <SelectWithSearch
-                options={TIPOS}
-                value={f.tipo}
-                onChange={(v) => poner({ tipo: (v || "todos") as Tipo })}
-                tamano="sm"
-                sinLimpiar
-                mostrarConteo={false}
-              />
-            </div>
+            {/* §9.68 (09-12): de a varios; lo marcado se recuerda por
+                usuario (la página lo guarda). Nada marcado, todos. */}
+            <MultiSelect
+              compacto
+              icono={<Filter size={13} />}
+              placeholder="Todos los tipos"
+              options={TIPOS.map((t) => ({
+                ...t,
+                cantidad: docs.filter((d) => String(d.tipo) === t.value).length,
+              }))}
+              value={f.tipos}
+              onChange={(v) => poner({ tipos: v as TipoDelFiltro[] })}
+            />
             <div className="w-48">
               <span className="sr-only">Estado</span>
               <SelectWithSearch
