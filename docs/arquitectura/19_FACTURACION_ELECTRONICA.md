@@ -4422,3 +4422,11 @@ pasaselo"*, punto 5). En la lista «Documentos»:
 
 Solo pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
 laboratorio desde el 09-12-2026.
+
+**Ajuste del mismo 09-12 (Felipe, después de probarlo en el lab):**
+salen los atajos (*"se agrandó mucho… dejar solamente el selector de las
+fechas"*): quedan las dos casillas «desde – hasta», guardadas por usuario,
+y la barra de filtros vuelve a caber en una línea. La línea de cada mes
+queda con su nombre y su subtotal, sin el conteo «N emitidos» (*"me
+gustaría sacarlo"*). Lo guardado por usuario sigue siendo «el mes en
+curso» (mientras no se escriban fechas) o las fechas escritas.
