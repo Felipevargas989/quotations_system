@@ -1,5 +1,3 @@
-import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
-
 /**
  * EL RANGO DE FECHAS DE LA LISTA (doc 19 §9.69, 09-12; el diseño por
  * origen que aprobó Felipe, punto 5): atajos («Este mes», «Mes pasado»,
@@ -114,54 +112,4 @@ export const guardarRango = (usuario: string | null | undefined, r: Rango) => {
   } catch {
     /* sin almacenamiento: «Este mes» la próxima vez */
   }
-};
-
-/** ¿El rango toma más de un mes? Entonces la lista va con una línea por
- *  mes y su subtotal. */
-export const variosMeses = (desde: string, hasta: string) =>
-  desde.slice(0, 7) !== hasta.slice(0, 7);
-
-export interface MesDeLaLista {
-  /** AAAA-MM, o "" para lo que espera «Comprobar» (sin fecha). */
-  mes: string;
-  raices: DocumentoDeLaLista[];
-  /** Lo emitido ese mes, por su fecha de emisión (como el resumen: lo por
-   *  confirmar no suma). */
-  neto: number;
-  iva: number;
-  total: number;
-  cantidad: number;
-}
-
-/** Las raíces repartidas por el mes de su emisión, del más nuevo al más
- *  viejo (lo sin fecha, primero); dentro de cada mes, el orden que traen.
- *  El subtotal de un mes suma lo emitido ese mes de `queSuman` (lo que se
- *  ve y es del rango: una nota de diciembre bajo una factura de noviembre
- *  suma en diciembre, aunque se vea en noviembre). */
-export const porMes = (
-  raices: DocumentoDeLaLista[],
-  queSuman: DocumentoDeLaLista[],
-): MesDeLaLista[] => {
-  const meses = new Map<string, MesDeLaLista>();
-  const del = (mes: string) => {
-    let x = meses.get(mes);
-    if (!x) {
-      x = { mes, raices: [], neto: 0, iva: 0, total: 0, cantidad: 0 };
-      meses.set(mes, x);
-    }
-    return x;
-  };
-  for (const d of raices)
-    del(d.fecha_emision?.slice(0, 7) ?? "").raices.push(d);
-  for (const d of queSuman) {
-    if (d.estado !== "emitido") continue;
-    const x = del(d.fecha_emision?.slice(0, 7) ?? "");
-    x.neto += d.neto;
-    x.iva += d.iva;
-    x.total += d.total;
-    x.cantidad++;
-  }
-  return [...meses.values()].sort((a, b) =>
-    a.mes === "" ? -1 : b.mes === "" ? 1 : b.mes.localeCompare(a.mes),
-  );
 };

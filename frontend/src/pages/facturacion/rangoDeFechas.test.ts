@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
-import {
-  guardarRango,
-  porMes,
-  rangoDelAtajo,
-  rangoGuardado,
-  variosMeses,
-} from "./rangoDeFechas";
+import { guardarRango, rangoDelAtajo, rangoGuardado } from "./rangoDeFechas";
 
 describe("Los atajos de fechas (§9.69)", () => {
   it("este mes, mes pasado y los últimos 3 meses", () => {
@@ -80,42 +73,5 @@ describe("El rango se recuerda por usuario (§9.69)", () => {
   it("lo roto vuelve a este mes", () => {
     localStorage.setItem("eventia_facturacion_rango:u1", "{nada");
     expect(rangoGuardado("u1", "2026-12-09").atajo).toBe("mes");
-  });
-});
-
-const doc = (
-  id: number,
-  fecha: string | null,
-  total: number,
-  estado = "emitido",
-) =>
-  ({
-    id,
-    fecha_emision: fecha,
-    neto: Math.round(total / 1.19),
-    iva: total - Math.round(total / 1.19),
-    total,
-    estado,
-  }) as unknown as DocumentoDeLaLista;
-
-describe("El subtotal por mes (§9.69)", () => {
-  it("solo con más de un mes", () => {
-    expect(variosMeses("2026-12-01", "2026-12-31")).toBe(false);
-    expect(variosMeses("2026-11-01", "2026-12-31")).toBe(true);
-  });
-
-  it("agrupa del más nuevo al más viejo y suma por la fecha de cada uno", () => {
-    const fac = doc(1, "2026-11-04", 119_000);
-    const nc = doc(2, "2026-12-02", -119_000);
-    const otra = doc(3, "2026-12-05", 238_000);
-    const pc = doc(4, "2026-12-06", 50_000, "por_confirmar");
-    const meses = porMes([otra, pc, fac], [fac, nc, otra, pc]);
-    expect(meses.map((m) => m.mes)).toEqual(["2026-12", "2026-11"]);
-    expect(meses[0].raices.map((d) => d.id)).toEqual([3, 4]);
-    // La NC de diciembre suma en diciembre aunque se vea bajo noviembre;
-    // lo por confirmar no suma.
-    expect(meses[0].total).toBe(119_000);
-    expect(meses[0].cantidad).toBe(2);
-    expect(meses[1].total).toBe(119_000);
   });
 });
