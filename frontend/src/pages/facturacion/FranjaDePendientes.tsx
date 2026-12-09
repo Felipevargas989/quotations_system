@@ -68,7 +68,9 @@ export default function FranjaDePendientes({
         </span>
       </button>
       {abierta && (
-        <div className="space-y-2 border-t border-amber-200 bg-white px-4 py-3">
+        // `contain` deja que la tabla ancha se desplace adentro sin estirar
+        // la página (la tabla de «Por facturar» pide 68rem).
+        <div className="space-y-2 border-t border-amber-200 bg-white px-4 py-3 [contain:inline-size]">
           {children(todos ? null : PRIMEROS)}
           {!todos && cuantos > PRIMEROS && (
             <button
