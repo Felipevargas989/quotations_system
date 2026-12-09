@@ -4560,3 +4560,8 @@ Recepción · Todo, pero no dejar lo demás tan apartado. Sale «Más…»:
   dan solo neto, IVA, total y cuántos documentos.
 
 Solo pantalla, sin migración. En el laboratorio desde el 09-12-2026.
+
+**Lo vendido, fuera (09-12, Felipe: *"sacarlo"*, después de ver la
+medición):** sale el botón «Ver lo vendido» de Todo. `LoVendido` y
+`GET /facturacion/caja/vendido` se quedan en el código, sin entrada en la
+pantalla, como Recibidos.

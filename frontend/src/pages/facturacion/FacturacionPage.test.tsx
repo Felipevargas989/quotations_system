@@ -186,7 +186,7 @@ describe("la sección Facturación", () => {
     expect(screen.getByText("desde 2026-10-01")).toBeInTheDocument();
   });
 
-  it("§9.72: «Pulseras» es pestaña y «Lo vendido» un botón en Todo, con el mismo permiso (facturacion_vendido)", () => {
+  it("§9.72: «Pulseras» es pestaña, con su permiso (facturacion_vendido), y «Lo vendido» salió", () => {
     rol = "administrador";
     permisos = ["facturacion_documentos", "facturacion_vendido"];
     abrir();
@@ -199,21 +199,14 @@ describe("la sección Facturación", () => {
     ]);
     fireEvent.click(screen.getByRole("tab", { name: "Pulseras" }));
     expect(screen.getByText("Las pulseras")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ver lo vendido" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Todo/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Ver lo vendido" }));
-    expect(screen.getByText("La tabla de lo vendido")).toBeInTheDocument();
-    expect(screen.queryByText("lista de documentos")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "← Volver a los documentos" }),
-    );
     expect(screen.getByText("lista de documentos")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver lo vendido" })).toBeNull();
+    expect(screen.queryByText("La tabla de lo vendido")).toBeNull();
     cleanup();
     permisos = ["facturacion_documentos"];
     abrir();
     expect(screen.queryByRole("tab", { name: "Pulseras" })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: /^Todo/ }));
-    expect(screen.queryByRole("button", { name: "Ver lo vendido" })).toBeNull();
   });
 
   it("recepción: Cabañas con lo de Aloha por boletear y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
