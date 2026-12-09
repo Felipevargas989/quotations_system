@@ -23,6 +23,7 @@ import {
   tiposGuardados,
 } from "./filtrosDeLaLista";
 import { guardarRango, rangoGuardado } from "./rangoDeFechas";
+import type { PestanaDeOrigen } from "./origenDeLaLista";
 import { hoyEnChile } from "../../utils/dates";
 import NotaNueva from "./NotaNueva";
 import NuevoDocumento from "./NuevoDocumento";
@@ -180,16 +181,18 @@ export default function FacturacionPage() {
   const [recien, setRecien] = useState<number | null>(null);
   // Las fechas y los filtros de la lista quedan al ir a anular y volver
   // (Felipe, 08-11: «el sistema me borra los filtros de fecha»).
-  // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario.
+  // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario; y
+  // §9.70, cada pestaña de origen los suyos (se abre en Eventos).
+  const [origen, ponerOrigen] = useState<PestanaDeOrigen>("eventos");
   const [filtros, ponerFiltros] = useState<Filtros>(() =>
     filtrosDeHoy(
-      tiposGuardados(user?.id),
+      tiposGuardados(user?.id, "eventos"),
       rangoGuardado(user?.id, hoyEnChile()),
     ),
   );
   const setFiltros = (f: Filtros) => {
     if (f.tipos.join() !== filtros.tipos.join())
-      guardarTipos(user?.id, f.tipos);
+      guardarTipos(user?.id, f.tipos, origen);
     // §9.69: el rango también se recuerda (el atajo, o las fechas elegidas).
     if (
       f.atajo !== filtros.atajo ||
@@ -199,16 +202,20 @@ export default function FacturacionPage() {
       guardarRango(user?.id, f);
     ponerFiltros(f);
   };
+  const setOrigen = (p: PestanaDeOrigen) => {
+    ponerOrigen(p);
+    ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(user?.id, p) }));
+  };
   // Si la sesión llega después de abrir, se traen sus tipos.
   const usuario = user?.id;
   useEffect(() => {
     if (usuario)
       ponerFiltros((f) => ({
         ...f,
-        tipos: tiposGuardados(usuario),
+        tipos: tiposGuardados(usuario, origen),
         ...rangoGuardado(usuario, hoyEnChile()),
       }));
-  }, [usuario]);
+  }, [usuario, origen]);
   const esAdmin = userRole === "administrador";
   const nuevoDocumento = () =>
     tipos.length === 1 ? setAbierto({ tipo: tipos[0] }) : setEligiendo(true);
@@ -330,6 +337,9 @@ export default function FacturacionPage() {
               recien={recien}
               filtros={filtros}
               onFiltros={setFiltros}
+              origen={origen}
+              onOrigen={setOrigen}
+              conSolicitudes={conSolicitudes}
               onModificar={(doc) =>
                 setAbierto({
                   tipo: doc.tipo === 61 ? "nota_debito" : "nota_credito",

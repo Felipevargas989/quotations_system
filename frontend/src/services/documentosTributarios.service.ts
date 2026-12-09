@@ -15,8 +15,19 @@ export type SituacionEnLaLista =
   | "por_confirmar"
   | "nota";
 
+/** §9.70: de dónde viene un documento o una solicitud (lo calcula el
+ *  motor; la nota, de lo que modifica). */
+export type OrigenDelDocumento =
+  | "eventos"
+  | "cabanas"
+  | "recepcion"
+  | "sin_origen";
+
 export interface DocumentoDeLaLista {
   id: number;
+  /** §9.70: su pestaña; `mezcla`, si trae productos de los dos lados. */
+  origen?: OrigenDelDocumento;
+  mezcla?: boolean;
   tipo: number;
   folio: number | null;
   fecha_emision: string | null;

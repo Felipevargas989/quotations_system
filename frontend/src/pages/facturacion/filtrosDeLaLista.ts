@@ -1,6 +1,7 @@
 import type { SituacionEnLaLista } from "../../services/documentosTributarios.service";
 import { hoyEnChile } from "../../utils/dates";
 import type { Atajo, Rango } from "./rangoDeFechas";
+import { type PestanaDeOrigen, tiposDeFabricaDe } from "./origenDeLaLista";
 
 // LOS FILTROS DE LA LISTA DE FACTURACIÓN (§9.22). Viven en la página, no
 // en la lista: al ir a anular o a emitir y volver, la lista se arma de
@@ -38,30 +39,38 @@ export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56"];
 const VALIDOS = new Set<string>(["33", "39", "61", "56"]);
 
 /** §9.68: los tipos marcados se recuerdan por usuario (en este navegador,
- *  como el filtro del Calendario). */
-const llaveDeTipos = (usuario: string) =>
-  `eventia_facturacion_tipos:${usuario}`;
+ *  como el filtro del Calendario); §9.70, cada pestaña los suyos. «Todo»
+ *  usa la llave de antes, así lo ya marcado sigue ahí. */
+const llaveDeTipos = (usuario: string, p: PestanaDeOrigen) =>
+  p === "todo"
+    ? `eventia_facturacion_tipos:${usuario}`
+    : `eventia_facturacion_tipos:${p}:${usuario}`;
 
-export const tiposGuardados = (usuario?: string | null): TipoDelFiltro[] => {
-  if (!usuario) return [...TIPOS_DE_FABRICA];
+export const tiposGuardados = (
+  usuario?: string | null,
+  p: PestanaDeOrigen = "todo",
+): TipoDelFiltro[] => {
+  const deFabrica = tiposDeFabricaDe(p);
+  if (!usuario) return deFabrica;
   try {
-    const crudo = localStorage.getItem(llaveDeTipos(usuario));
-    if (crudo == null) return [...TIPOS_DE_FABRICA];
+    const crudo = localStorage.getItem(llaveDeTipos(usuario, p));
+    if (crudo == null) return deFabrica;
     const v: unknown = JSON.parse(crudo);
-    if (!Array.isArray(v)) return [...TIPOS_DE_FABRICA];
+    if (!Array.isArray(v)) return deFabrica;
     return v.filter((t): t is TipoDelFiltro => VALIDOS.has(String(t)));
   } catch {
-    return [...TIPOS_DE_FABRICA];
+    return deFabrica;
   }
 };
 
 export const guardarTipos = (
   usuario: string | null | undefined,
   tipos: TipoDelFiltro[],
+  p: PestanaDeOrigen = "todo",
 ) => {
   if (!usuario) return;
   try {
-    localStorage.setItem(llaveDeTipos(usuario), JSON.stringify(tipos));
+    localStorage.setItem(llaveDeTipos(usuario, p), JSON.stringify(tipos));
   } catch {
     /* sin almacenamiento: se usa lo de fábrica la próxima vez */
   }
