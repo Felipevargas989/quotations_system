@@ -4438,3 +4438,48 @@ total"*. La lista vuelve a ir corrida, en el orden de siempre (§9.44); las
 tarjetas suman el rango elegido y el chip violeta de lo de fuera del rango
 (§9.68) se mantiene. De la §9.69 queda solo el rango «desde – hasta»
 recordado por usuario.
+
+### §9.70 «Documentos» por origen: Eventos, Cabañas, Recepción y Todo (09-12-2026)
+
+Sprint (b) del diseño por origen (Felipe: *"ok, vamos con el 2"*). La
+misma lista (`ListaDeDocumentos`) en cuatro pestañas dentro de «Documentos
+→ Emitidos» (`PestanasDeOrigen`, con cuántos documentos del período tiene
+cada una); el buscador, el tipo, el estado, las fechas, las tarjetas y la
+historia (§9.68) son los mismos en las cuatro.
+
+**El origen lo marca el motor** (`facturacion/origen-del-documento.ts`,
+una sola regla para la lista y las solicitudes; sin migración):
+
+- Eventos: tiene cotización (`quotation_id`).
+- Cabañas y Recepción, por **producto** (Felipe: las cabañas vendidas en
+  recepción van a Cabañas): un ítem «Cabaña…», lavado o tinaja, a Cabañas;
+  lo demás de la caja (entradas, fullday, vinos), a Recepción. Lo
+  boleteado desde Aloha (`aloha_reserva_id`), a Cabañas. Lo que mezcla va
+  donde su primer ítem (`mezcla`).
+- Sin origen: ninguna de las anteriores. Se ve solo en «Todo», con el chip
+  ámbar «Sin origen» (asignarlos es el sprint c).
+- La nota sigue a lo que modifica (la NC de una boleta de recepción va en
+  Recepción).
+
+`GET /facturacion/documentos` trae `origen` y `mezcla` en cada documento y
+en los `parientes`; la lista lee además `turno_de_caja_id` y
+`aloha_reserva_id`. `GET /facturacion/solicitudes` trae `origen` y
+`mezcla` en cada solicitud.
+
+**Los tipos, por pestaña** (§9.68): Eventos, Cabañas y Recepción parten con
+todos los tipos (Felipe: *"que Evento muestre todo de entrada"*); «Todo»,
+con las facturas y sus notas, como antes, y con la llave guardada de antes.
+Lo que se desmarca queda guardado por usuario en cada pestaña. «Limpiar»
+vuelve a lo de fábrica de la pestaña. Se abre en Eventos.
+
+**«Por emitir»** (`PorEmitir`): arriba de cada pestaña, las solicitudes de
+recepción pendientes de su origen (en Todo, todas), con «Emitir», que corre
+la emisión de siempre (`aprobarSolicitud`); el documento pasa a la lista.
+La que mezcla lleva el chip «También Recepción» o «También Cabañas».
+Rechazar sigue en «Solicitudes». Solo con el permiso «Aprobar y emitir
+solicitudes»; sin solicitudes de esa pestaña, el bloque no se ve (Eventos
+casi nunca tiene).
+
+Las pestañas de arriba «Cabañas» (lo de Aloha por boletear) y
+«Solicitudes» siguen igual. Motor y pantalla, sin migración. Rama
+`feature/visor-dte-historial`; en el laboratorio desde el 09-12-2026.

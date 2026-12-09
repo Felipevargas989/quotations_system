@@ -44,6 +44,13 @@ import {
   subtitulo,
 } from "./filaDeLaLista";
 import { TIPOS, deOtroMesEnLaLista, delTipo, mesDe } from "./historiaDeLaLista";
+import PestanasDeOrigen from "./PestanasDeOrigen";
+import PorEmitir from "./PorEmitir";
+import {
+  type PestanaDeOrigen,
+  delOrigen,
+  tiposDeFabricaDe,
+} from "./origenDeLaLista";
 import FechasDeLaLista from "./FechasDeLaLista";
 import {
   filtrosDeHoy,
@@ -189,6 +196,9 @@ export default function ListaDeDocumentos({
   recien = null,
   filtros,
   onFiltros,
+  origen = "todo",
+  onOrigen,
+  conSolicitudes = false,
   onModificar,
 }: {
   /** El permiso «Tarifario y conexión» (doc 22 §7): «Probar la conexión». */
@@ -199,6 +209,11 @@ export default function ListaDeDocumentos({
    *  (`filtrosDeLaLista.ts`). Sin ellos, la lista guarda los suyos. */
   readonly filtros?: Filtros;
   readonly onFiltros?: (f: Filtros) => void;
+  /** §9.70: la pestaña de origen (sin `onOrigen`, sin pestañas: todo) y
+   *  si se ve «Por emitir» (permiso «Aprobar y emitir solicitudes»). */
+  readonly origen?: PestanaDeOrigen;
+  readonly onOrigen?: (p: PestanaDeOrigen) => void;
+  readonly conSolicitudes?: boolean;
   /** «Anular o rebajar…»: la nota en su pantalla, con este documento ya
    *  elegido (§9.22, sprint 3). */
   readonly onModificar: (doc: DocumentoDeLaLista) => void;
@@ -230,7 +245,9 @@ export default function ListaDeDocumentos({
         : false,
   });
 
-  const docs = lista.data?.documentos ?? [];
+  // §9.70: lo del período de la pestaña; las pestañas cuentan sobre todo.
+  const delPeriodo = lista.data?.documentos ?? [];
+  const docs = delPeriodo.filter((d) => delOrigen(d, origen));
   const visibles = docs.filter((d) => pasa(d, f));
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
   // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de
@@ -241,7 +258,9 @@ export default function ListaDeDocumentos({
   // la factura de otro mes de una nota del período y la nota de otro mes
   // de una factura del período. Van en su grupo con el chip de su mes, de
   // los tipos marcados, y no suman en el resumen ni entran al reporte.
-  const parientes = lista.data?.parientes ?? [];
+  const parientes = (lista.data?.parientes ?? []).filter((d) =>
+    delOrigen(d, origen),
+  );
   const deOtroMes = deOtroMesEnLaLista(visibles, docs, parientes, f);
   const delRango = new Map([...docs, ...parientes].map((d) => [d.id, d]));
   const enLaLista = [
@@ -418,6 +437,12 @@ export default function ListaDeDocumentos({
             >
               {nivel > 0 && <span className="text-gray-300">└ </span>}
               {d.nombre ?? d.titulo}
+              {origen === "todo" && d.origen === "sin_origen" && (
+                // §9.70: ni evento, ni caja, ni Aloha (asignarlo: sprint c).
+                <span className="ml-1.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-800">
+                  Sin origen
+                </span>
+              )}
               {deOtroMes.has(d.id) && (
                 // §9.68: de otro mes, por su historia; no suma arriba.
                 <span
@@ -620,6 +645,14 @@ export default function ListaDeDocumentos({
         <RecibidosDelMes />
       ) : (
         <>
+          {onOrigen && (
+            <PestanasDeOrigen
+              docs={delPeriodo}
+              valor={origen}
+              onCambio={onOrigen}
+            />
+          )}
+          {onOrigen && conSolicitudes && <PorEmitir pestana={origen} />}
           <section
             aria-label="Resumen"
             className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
@@ -689,7 +722,7 @@ export default function ListaDeDocumentos({
             <div className="ml-auto flex gap-2">
               <button
                 type="button"
-                onClick={() => setF(filtrosDeHoy())}
+                onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
                 className={boton}
               >
                 Limpiar
@@ -721,7 +754,7 @@ export default function ListaDeDocumentos({
               No hay documentos con estos filtros.{" "}
               <button
                 type="button"
-                onClick={() => setF(filtrosDeHoy())}
+                onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
                 className="font-semibold text-blue-600 hover:underline"
               >
                 Limpiar los filtros

@@ -23,6 +23,7 @@ import { ConexionConFacturacionCl } from '../facturas/conexion';
 import type { DocumentoTributario } from '../facturas/documentos-tributarios.repository';
 import { FacturasService } from '../facturas/facturas.service';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
+import { ladoDeLasLineas } from '../origen-del-documento';
 import type { RechazarSolicitudDto } from './solicitudes.dto';
 import {
   SolicitudesRepository,
@@ -93,6 +94,11 @@ const vista = (s: Solicitud, todas: Solicitud[] = []) => {
         ? { id: s.documento_id, ...s.documento }
         : null,
     igual_a: igual?.id ?? null,
+    // §9.70: Cabañas o Recepción por sus productos (el primero manda) y si
+    // trae de los dos, para su «Por emitir».
+    ...(s.aloha_reserva_id
+      ? { origen: 'cabanas' as const, mezcla: false }
+      : ladoDeLasLineas(s.detalle)),
   };
 };
 
