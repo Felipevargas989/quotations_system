@@ -4430,3 +4430,11 @@ y la barra de filtros vuelve a caber en una línea. La línea de cada mes
 queda con su nombre y su subtotal, sin el conteo «N emitidos» (*"me
 gustaría sacarlo"*). Lo guardado por usuario sigue siendo «el mes en
 curso» (mientras no se escriban fechas) o las fechas escritas.
+
+**Segundo ajuste del 09-12 (Felipe):** sale entera la línea de cada mes
+con su subtotal (`SeparadorDeMes` y `porMes` se borraron): *"si quisiera
+ver el mes y el subtotal, pongo filtro por el mes y arriba me va a sumar el
+total"*. La lista vuelve a ir corrida, en el orden de siempre (§9.44); las
+tarjetas suman el rango elegido y el chip violeta de lo de fuera del rango
+(§9.68) se mantiene. De la §9.69 queda solo el rango «desde – hasta»
+recordado por usuario.

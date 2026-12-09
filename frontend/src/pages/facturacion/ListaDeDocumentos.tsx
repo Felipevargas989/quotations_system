@@ -44,9 +44,7 @@ import {
   subtitulo,
 } from "./filaDeLaLista";
 import { TIPOS, deOtroMesEnLaLista, delTipo, mesDe } from "./historiaDeLaLista";
-import SeparadorDeMes from "./SeparadorDeMes";
 import FechasDeLaLista from "./FechasDeLaLista";
-import { porMes, variosMeses } from "./rangoDeFechas";
 import {
   filtrosDeHoy,
   type EstadoDelFiltro,
@@ -744,25 +742,15 @@ export default function ListaDeDocumentos({
                   </tr>
                 </thead>
                 <tbody>
-                  {/* §9.69: con varios meses, una línea por mes con su
-                      subtotal; lo de otro mes fuera del rango no suma. */}
-                  {(variosMeses(f.desde, f.hasta)
-                    ? porMes(raices, visibles)
-                    : [{ mes: null, raices }]
-                  ).map((g) => [
-                    "neto" in g && (
-                      <SeparadorDeMes key={`mes-${g.mes}`} g={g} />
-                    ),
-                    ...g.raices.flatMap((d) => {
-                      // §9.42: el documento con notas y todas ellas, un
-                      // solo bloque gris con la barra roja seguida.
-                      const notas = notasDebajo(d.id);
-                      return [
-                        fila(d, 0, notas.length > 0),
-                        ...notas.map((n) => fila(n, 1, true)),
-                      ];
-                    }),
-                  ])}
+                  {raices.map((d) => {
+                    // §9.42: el documento con notas y todas ellas, un solo
+                    // bloque gris con la barra roja seguida.
+                    const notas = notasDebajo(d.id);
+                    return [
+                      fila(d, 0, notas.length > 0),
+                      ...notas.map((n) => fila(n, 1, true)),
+                    ];
+                  })}
                 </tbody>
               </table>
             </div>

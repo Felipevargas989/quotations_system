@@ -19,7 +19,7 @@ export const TIPOS: {
   { value: "56", label: "Notas de débito", dotClass: "bg-amber-600" },
 ];
 
-export const MESES = [
+const MESES = [
   "enero",
   "febrero",
   "marzo",
