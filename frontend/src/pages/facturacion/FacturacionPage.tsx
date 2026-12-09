@@ -32,6 +32,8 @@ import PestanasDeFacturacion, {
   type PestanaDeLaBarra,
 } from "./PestanasDeFacturacion";
 import ResumenDePendientes from "./ResumenDePendientes";
+import FranjaDePendientes from "./FranjaDePendientes";
+import { resumenDe, sumar } from "./resumenDeLaFranja";
 import { LLAVE_SOLICITUDES } from "./solicitudes";
 
 // LA SECCIÓN «FACTURACIÓN» (doc 19 §9.19 y §9.21). Una sola entrada del
@@ -131,6 +133,14 @@ export default function FacturacionPage() {
         x.origen === o &&
         (x.estado === "pendiente" || x.estado === "emitiendo"),
     ).length;
+  const solicitudesDe = (o: "cabanas" | "recepcion") =>
+    conSolicitudes
+      ? (solicitudes.data?.solicitudes ?? []).filter(
+          (x) =>
+            x.origen === o &&
+            (x.estado === "pendiente" || x.estado === "emitiendo"),
+        )
+      : [];
   const deCabanas = conSolicitudes ? esperando("cabanas") : 0;
   const deRecepcion = conSolicitudes ? esperando("recepcion") : 0;
   const tipos: TipoNuevo[] = [
@@ -147,10 +157,34 @@ export default function FacturacionPage() {
   // Doc 26 §4: lo pagado en Aloha por boletear, con el permiso de boletas.
   const conBoletas = permisos.includes("boletas");
   const cabanas = useCabanasPorBoletear(conBoletas);
-  const porBoletear = conBoletas
-    ? (cabanas.data?.reservas.filter((r) => r.por_boletear > 0 || r.revisar)
-        .length ?? 0)
-    : 0;
+  const reservasPorBoletear = conBoletas
+    ? (cabanas.data?.reservas.filter((r) => r.por_boletear > 0 || r.revisar) ??
+      [])
+    : [];
+  const porBoletear = reservasPorBoletear.length;
+  // §9.74: lo que dice la línea de cada franja.
+  const franjaEventos = resumenDe(
+    conEventos ? (porFacturar.data?.eventos ?? []) : [],
+    (e) => e.queda,
+    (e) => e.fecha,
+  );
+  const franjaCabanas = sumar(
+    resumenDe(
+      reservasPorBoletear,
+      (r) => r.por_boletear,
+      (r) => r.llegada,
+    ),
+    resumenDe(
+      solicitudesDe("cabanas"),
+      (x) => x.total,
+      (x) => x.created_at,
+    ),
+  );
+  const franjaRecepcion = resumenDe(
+    solicitudesDe("recepcion"),
+    (x) => x.total,
+    (x) => x.created_at,
+  );
   const pestanas: PestanaDeLaBarra<Pestana>[] = [
     ...(conEventos || conDocumentos
       ? [{ key: "eventos" as const, label: "Eventos", pendientes }]
@@ -331,21 +365,53 @@ export default function FacturacionPage() {
             valor={pestana}
             onCambio={irA}
           />
+          {/* §9.74: lo pendiente, plegado en una franja; la página abre
+              siempre en lo emitido. La `key` la cierra al cambiar de
+              pestaña. */}
           {pestana === "eventos" && conEventos && (
-            <Bloque titulo="Por facturar">
-              <PorFacturar />
-            </Bloque>
+            <FranjaDePendientes
+              key="eventos"
+              que="Por facturar"
+              {...franjaEventos}
+            >
+              {(limite) => <PorFacturar limite={limite} />}
+            </FranjaDePendientes>
           )}
-          {pestana === "cabanas" && conBoletas && (
-            <Bloque titulo="Por boletear">
-              <CabanasPorBoletear solicita={solicita} />
-            </Bloque>
-          )}
-          {pestana === "cabanas" && deCabanas > 0 && (
-            <SolicitudesPorAprobar origen="cabanas" />
+          {pestana === "cabanas" && (
+            <FranjaDePendientes
+              key="cabanas"
+              que="Por boletear"
+              {...franjaCabanas}
+            >
+              {(limite) => (
+                <>
+                  {conBoletas && porBoletear > 0 && (
+                    <CabanasPorBoletear solicita={solicita} limite={limite} />
+                  )}
+                  {deCabanas > 0 && (
+                    <SolicitudesPorAprobar
+                      origen="cabanas"
+                      limite={
+                        limite == null
+                          ? null
+                          : Math.max(0, limite - porBoletear)
+                      }
+                    />
+                  )}
+                </>
+              )}
+            </FranjaDePendientes>
           )}
           {pestana === "recepcion" && conSolicitudes && (
-            <SolicitudesPorAprobar origen="recepcion" />
+            <FranjaDePendientes
+              key="recepcion"
+              que="Por aprobar"
+              {...franjaRecepcion}
+            >
+              {(limite) => (
+                <SolicitudesPorAprobar origen="recepcion" limite={limite} />
+              )}
+            </FranjaDePendientes>
           )}
           {pestana === "todo" && (
             <ResumenDePendientes

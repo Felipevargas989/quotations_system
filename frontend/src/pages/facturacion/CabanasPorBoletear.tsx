@@ -14,6 +14,8 @@ import type { Receptor } from "../../services/facturas.service";
 import CamposDelReceptor from "../postventa/facturacion/CamposDelReceptor";
 import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { humanizeApiError } from "../../utils/apiErrors";
+import { diasDesde, masAntiguosPrimero } from "./antiguedad";
+import ChipDeDias from "./ChipDeDias";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 
@@ -155,6 +157,9 @@ function Fila({
               {r.noches} {r.noches === 1 ? "noche" : "noches"}
             </div>
           )}
+          <span className="mr-1 mt-1 inline-block">
+            <ChipDeDias dias={diasDesde(r.llegada)} />
+          </span>
           {r.motivo && (
             <span
               title={CHIP_DEL_MOTIVO[r.motivo].detalle}
@@ -321,8 +326,12 @@ function Fila({
 
 export default function CabanasPorBoletear({
   solicita,
+  limite,
 }: {
   readonly solicita: boolean;
+  /** §9.74: dentro de la franja, la llegada más antigua primero; con
+   *  número, solo esas. */
+  readonly limite?: number | null;
 }) {
   const q = useCabanasPorBoletear(true);
   if (q.isLoading)
@@ -338,7 +347,15 @@ export default function CabanasPorBoletear({
         )}
       </p>
     );
-  const reservas = q.data?.reservas ?? [];
+  const todas = q.data?.reservas ?? [];
+  const reservas =
+    limite === undefined
+      ? todas
+      : masAntiguosPrimero(todas, (r) => r.llegada).slice(
+          0,
+          limite ?? undefined,
+        );
+  if (limite === 0) return null;
   return (
     <div className="space-y-3">
       {q.data && !q.data.conectado && (

@@ -4570,3 +4570,30 @@ Eventia, una prueba"*. No hace falta Restaurante.
   y recién ahí el motor (pide la columna en la lista; sin ella, se cae).
 - En el laboratorio desde el 09-12-2026 (la 239 aplicada; probado con la
   boleta de prueba 34 puesta en Cabañas, que se ve allí con su NC).
+
+### §9.74 Lo pendiente, plegado en una franja (09-12-2026, sin migración)
+
+Felipe: *"lo pendiente de facturación debería estar como abajo tal vez.
+Porque si no, si la lista es muy larga, los pendientes por facturar, ¿cómo
+se va a leer el landing de esa página?"*. Vio la maqueta de la franja y
+dijo: *"sio mandalo asi"*.
+
+- En Eventos, Cabañas y Recepción, lo pendiente va en una **franja de una
+  línea** arriba de «Emitidos» (`FranjaDePendientes`): «Por facturar: N»
+  (o «Por boletear», «Por aprobar»), el monto, un chip rojo «X con más de
+  7 días» si hay alguno, y «Ver» / «Ocultar» a la derecha. Ámbar.
+- **Siempre cerrada al entrar**: no se guarda; al cambiar de pestaña
+  vuelve a cerrarse. Sin pendientes, la franja no se dibuja y la página
+  parte en los documentos.
+- Al abrir: los **3 más antiguos** (evento por su fecha, reserva por su
+  llegada, solicitud por cuándo se pidió), con sus columnas y sus
+  acciones de siempre más un chip de días («12d», «Hoy», «Viene»), y
+  «Ver los N» despliega el resto. Los facturados plegados de Eventos y
+  las «Resueltas» de las solicitudes van con «Ver los N».
+- En Cabañas, los 3 se cuentan entre las reservas por boletear y las
+  solicitudes por aprobar, en ese orden.
+- **El 7 es de ejemplo**: Felipe todavía no lo fija. Vive solo en
+  `DIAS_DE_ALERTA` (`pages/facturacion/antiguedad.ts`).
+- No cambia qué cuenta como pendiente ni ninguna acción: es solo cómo se
+  presenta. «Documentos emitidos» y sus filtros, igual.
+- En el laboratorio desde el 09-12-2026.

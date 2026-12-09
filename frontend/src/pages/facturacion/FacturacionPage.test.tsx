@@ -212,6 +212,9 @@ describe("la sección Facturación", () => {
   it("recepción: Cabañas con lo de Aloha por boletear y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
     abrir();
     expect(pestanas()).toEqual(["Cabañas", "Caja"]);
+    // §9.74: lo pendiente parte plegado en su franja.
+    expect(screen.queryByText("Las cabañas de Aloha por boletear")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Por boletear: 1/ }));
     expect(
       screen.getByText("Las cabañas de Aloha por boletear"),
     ).toBeInTheDocument();
@@ -246,7 +249,9 @@ describe("la sección Facturación", () => {
     // Ya no son pestañas.
     for (const fuera of ["Documentos", "Solicitudes", "Por facturar (1)"])
       expect(screen.queryByRole("tab", { name: fuera })).toBeNull();
-    // Eventos: «Por facturar» arriba y los emitidos abajo.
+    // Eventos: «Por facturar» arriba, plegado (§9.74), y los emitidos abajo.
+    expect(screen.queryByText("los eventos por facturar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Por facturar: 1/ }));
     expect(screen.getByText("los eventos por facturar")).toBeInTheDocument();
     expect(screen.getByText("lista de documentos")).toBeInTheDocument();
     expect(numero("Eventos")).toBe("1");
@@ -254,6 +259,7 @@ describe("la sección Facturación", () => {
     await waitFor(() => expect(numero("Cabañas")).toBe("3"));
     expect(numero("Recepción")).toBe("1");
     fireEvent.click(screen.getByRole("tab", { name: /^Cabañas/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Por boletear: 3/ }));
     expect(
       screen.getByText("Las cabañas de Aloha por boletear"),
     ).toBeInTheDocument();
@@ -262,6 +268,7 @@ describe("la sección Facturación", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("los eventos por facturar")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Recepción/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Por aprobar: 1/ }));
     expect(
       screen.getByText("Las solicitudes por aprobar de recepcion"),
     ).toBeInTheDocument();
@@ -271,6 +278,11 @@ describe("la sección Facturación", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /Recepción.*1 solicitudes/ }),
     );
+    // De vuelta en la pestaña, la franja parte cerrada otra vez.
+    expect(
+      screen.queryByText("Las solicitudes por aprobar de recepcion"),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Por aprobar: 1/ }));
     expect(
       screen.getByText("Las solicitudes por aprobar de recepcion"),
     ).toBeInTheDocument();
@@ -317,6 +329,7 @@ describe("la sección Facturación", () => {
     permisos = ["facturacion_eventos"];
     abrir();
     expect(pestanas()).toEqual(["Eventos"]);
+    fireEvent.click(screen.getByRole("button", { name: /Por facturar: 1/ }));
     expect(screen.getByText("los eventos por facturar")).toBeInTheDocument();
     expect(screen.queryByText("lista de documentos")).toBeNull();
     // Sin «Boletas y facturas del tarifario», no emite de cero.
@@ -325,7 +338,7 @@ describe("la sección Facturación", () => {
     permisos = ["facturacion_documentos"];
     abrir();
     expect(pestanas()).toEqual(["Eventos", "Cabañas", "Recepción", "Todo"]);
-    expect(screen.queryByText("los eventos por facturar")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Por facturar/ })).toBeNull();
     expect(screen.getByText("lista de documentos")).toBeInTheDocument();
   });
 
@@ -340,10 +353,13 @@ describe("la sección Facturación", () => {
     expect(pestanas()).not.toContain("Tarifario");
   });
 
-  it("las solicitudes van con «Aprobar y emitir solicitudes» (§9.45): operaciones sí, recepción no", () => {
+  it("las solicitudes van con «Aprobar y emitir solicitudes» (§9.45): operaciones sí, recepción no", async () => {
     rol = "operaciones";
     abrir();
     fireEvent.click(screen.getByRole("tab", { name: /^Recepción/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Por aprobar: 1/ }),
+    );
     expect(
       screen.getByText("Las solicitudes por aprobar de recepcion"),
     ).toBeInTheDocument();
