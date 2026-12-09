@@ -4488,3 +4488,46 @@ Las pestañas de arriba «Cabañas» (lo de Aloha por boletear) y
 queda solo con las fechas guardadas por usuario; sin nada guardado, el mes
 en curso, y volver a las fechas del mes en curso («Limpiar») olvida lo
 guardado para que el mes siga al calendario. `Filtros` ya no tiene `atajo`.
+
+### §9.71 Facturación en un solo nivel de pestañas, por origen (09-12-2026)
+
+Felipe vio el lab del §9.70: *"no me convence como está quedando, muchas
+pestañas"*. Aprobó la maqueta de un solo nivel (*"sí, pásasela"*):
+
+- **Arriba, solo los orígenes:** Eventos · Cabañas · Recepción · Todo
+  (`PestanasDeFacturacion`), y a la derecha «Más…» (la lista de la casa,
+  `SelectWithSearch` en aspecto texto) con Caja, Pulseras, Lo vendido,
+  Tarifario y Recibidos.
+- **Salen como pestañas** «Documentos», «Cabañas» (lo de Aloha), «Solicitudes»
+  y «Por facturar», y el selector Emitidos / Recibidos. Cada una pasa a ser
+  lo pendiente de su origen.
+- **Cada pestaña: lo pendiente arriba, lo emitido abajo.**
+  - Eventos: «Por facturar», movido tal cual (`PorFacturar`).
+  - Cabañas: «Por boletear», con lo de Aloha (`CabanasPorBoletear`) y sus
+    solicitudes (`SolicitudesPorAprobar origen="cabanas"`, solo si hay).
+  - Recepción: sus solicitudes, con Emitir y Rechazar
+    (`SolicitudesPorAprobar origen="recepcion"`).
+  - Abajo, «Emitidos»: la lista del §9.70 con el origen fijo (buscador,
+    tipos guardados por pestaña, fechas e historia).
+- **El número ámbar de cada pestaña cuenta lo pendiente, no lo emitido:**
+  eventos por facturar; reservas por boletear más solicitudes de cabañas;
+  solicitudes de recepción. La solicitud que mezcla va donde su primer ítem,
+  con el chip «También …».
+- **Todo:** el mes completo para el contador, con arriba una tarjeta ámbar
+  por origen con lo que espera, que lleva a su pestaña
+  (`ResumenDePendientes`).
+- **Los permisos por cargo no cambian:** cada bloque se ve con su
+  interruptor de antes («Facturar eventos», «Documentos», «Boletas y
+  facturas del tarifario», «Aprobar y emitir solicitudes», los de la caja,
+  «Lo vendido» y «Tarifario y conexión»). Una pestaña aparece si alguno de
+  sus bloques se ve. Recepción, de fábrica: Cabañas (lo de Aloha) y, en
+  «Más…», la Caja. *Abierto para Felipe:* la Caja y las Pulseras quedan a un
+  clic más; si recepción las usa todo el día, pueden volver a ser pestañas.
+- **Restaurante** espera la columna `origen` (migración 239, propuesta y sin
+  aprobar): sin ella no hay documentos de restaurante.
+- «Nuevo DTE» se ve en todas las pestañas («Facturar seleccionados» vive en
+  el bloque «Por facturar»). Lo emitido desde «Nuevo DTE» se queda en su
+  pestaña de origen; desde «Más…», vuelve a Todo.
+
+Salen `PestanasDeOrigen` y `PorEmitir` del §9.70. Solo pantalla, sin
+migración. En el laboratorio desde el 09-12-2026.

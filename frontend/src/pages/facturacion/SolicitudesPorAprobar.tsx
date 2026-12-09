@@ -88,7 +88,14 @@ const COLUMNAS = (
 const CELDA = "px-2 py-2.5 align-top";
 const ABAJO = "block truncate text-xs text-gray-500";
 
-export default function SolicitudesPorAprobar() {
+export default function SolicitudesPorAprobar({
+  origen,
+}: {
+  /** §9.71 (09-12): en la pestaña de su origen, solo las de ahí (la que
+   *  mezcla va donde su primer ítem, con el chip «También …»). Sin él,
+   *  todas. */
+  readonly origen?: "cabanas" | "recepcion";
+} = {}) {
   const queryClient = useQueryClient();
   const consulta = useQuery({
     queryKey: LLAVE_SOLICITUDES,
@@ -99,7 +106,8 @@ export default function SolicitudesPorAprobar() {
   const [rechazando, setRechazando] = useState<number | null>(null);
   const [motivo, setMotivo] = useState("");
 
-  const solicitudes = consulta.data?.solicitudes ?? [];
+  const todas = consulta.data?.solicitudes ?? [];
+  const solicitudes = origen ? todas.filter((s) => s.origen === origen) : todas;
   const porResolver = solicitudes.filter(
     (s) => s.estado === "pendiente" || s.estado === "emitiendo",
   );
@@ -152,9 +160,7 @@ export default function SolicitudesPorAprobar() {
   // en «…» y se lee entero al pasar el mouse (Felipe, 09-11: «mejoremos
   // estas tablas»; la maqueta que aprobó).
   const fila = (s: Solicitud, conAcciones: boolean) => {
-    const igual = s.igual_a
-      ? solicitudes.find((o) => o.id === s.igual_a)
-      : null;
+    const igual = s.igual_a ? todas.find((o) => o.id === s.igual_a) : null;
     const cuando =
       conAcciones && esDeHoy(s.created_at)
         ? hora(s.created_at)
@@ -173,6 +179,11 @@ export default function SolicitudesPorAprobar() {
             className="block truncate font-medium text-gray-900"
           >
             {documento}
+            {origen && s.mezcla && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                {origen === "cabanas" ? "También Recepción" : "También Cabañas"}
+              </span>
+            )}
           </span>
           <span title={loVendidoConMontos(s)} className={ABAJO}>
             {vendido}

@@ -29,7 +29,6 @@ import { fechaCorta } from "../../utils/ordenesDeCompra";
 import { matchesSearch } from "../../utils/searchMatch";
 import NominaDelSii from "./NominaDelSii";
 import ProbarLaConexion from "./ProbarLaConexion";
-import RecibidosDelMes from "./RecibidosDelMes";
 import {
   BARRA_ARRIBA,
   BARRA_DEL_GRUPO,
@@ -44,8 +43,6 @@ import {
   subtitulo,
 } from "./filaDeLaLista";
 import { TIPOS, deOtroMesEnLaLista, delTipo, mesDe } from "./historiaDeLaLista";
-import PestanasDeOrigen from "./PestanasDeOrigen";
-import PorEmitir from "./PorEmitir";
 import {
   type PestanaDeOrigen,
   delOrigen,
@@ -197,8 +194,6 @@ export default function ListaDeDocumentos({
   filtros,
   onFiltros,
   origen = "todo",
-  onOrigen,
-  conSolicitudes = false,
   onModificar,
 }: {
   /** El permiso «Tarifario y conexión» (doc 22 §7): «Probar la conexión». */
@@ -209,17 +204,14 @@ export default function ListaDeDocumentos({
    *  (`filtrosDeLaLista.ts`). Sin ellos, la lista guarda los suyos. */
   readonly filtros?: Filtros;
   readonly onFiltros?: (f: Filtros) => void;
-  /** §9.70: la pestaña de origen (sin `onOrigen`, sin pestañas: todo) y
-   *  si se ve «Por emitir» (permiso «Aprobar y emitir solicitudes»). */
+  /** §9.70 y §9.71: el origen de la pestaña de Facturación donde va la
+   *  lista (sin él, todo). Las pestañas y lo pendiente, en la página. */
   readonly origen?: PestanaDeOrigen;
-  readonly onOrigen?: (p: PestanaDeOrigen) => void;
-  readonly conSolicitudes?: boolean;
   /** «Anular o rebajar…»: la nota en su pantalla, con este documento ya
    *  elegido (§9.22, sprint 3). */
   readonly onModificar: (doc: DocumentoDeLaLista) => void;
 }) {
   const queryClient = useQueryClient();
-  const [lado, setLado] = useState<"emitidos" | "recibidos">("emitidos");
   const [propios, setPropios] = useState<Filtros>(filtrosDeHoy);
   const f = filtros ?? propios;
   const setF = onFiltros ?? setPropios;
@@ -245,9 +237,10 @@ export default function ListaDeDocumentos({
         : false,
   });
 
-  // §9.70: lo del período de la pestaña; las pestañas cuentan sobre todo.
-  const delPeriodo = lista.data?.documentos ?? [];
-  const docs = delPeriodo.filter((d) => delOrigen(d, origen));
+  // §9.70: lo del período de la pestaña.
+  const docs = (lista.data?.documentos ?? []).filter((d) =>
+    delOrigen(d, origen),
+  );
   const visibles = docs.filter((d) => pasa(d, f));
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
   // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de
@@ -621,177 +614,148 @@ export default function ListaDeDocumentos({
     </div>
   );
 
-  const ladoBoton = (k: "emitidos" | "recibidos", t: string) => (
-    <button
-      type="button"
-      aria-pressed={lado === k}
-      onClick={() => setLado(k)}
-      className={`rounded-md px-3 py-1.5 text-xs font-semibold ${lado === k ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-50"}`}
-    >
-      {t}
-    </button>
-  );
-
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5">
-        {ladoBoton("emitidos", "Emitidos")}
-        {ladoBoton("recibidos", "Recibidos")}
-      </div>
-
-      {lado === "recibidos" ? (
-        // §9.28: el Libro de Compras de facturacion.cl (el 06-11 se creyó
-        // que su integración no lo traía; está en un manual aparte).
-        <RecibidosDelMes />
-      ) : (
-        <>
-          {onOrigen && (
-            <PestanasDeOrigen
-              docs={delPeriodo}
-              valor={origen}
-              onCambio={onOrigen}
-            />
+      {/* §9.71: Recibidos salió a «Más…» de la página; acá, lo emitido. */}
+      <>
+        <section
+          aria-label="Resumen"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+        >
+          {tarjeta("Neto", clp(r.neto), "antes del IVA")}
+          {tarjeta("IVA", clp(r.iva), "19 %")}
+          {tarjeta(
+            "Total",
+            clp(r.total),
+            "con IVA, menos las notas de crédito",
           )}
-          {onOrigen && conSolicitudes && <PorEmitir pestana={origen} />}
-          <section
-            aria-label="Resumen"
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-          >
-            {tarjeta("Neto", clp(r.neto), "antes del IVA")}
-            {tarjeta("IVA", clp(r.iva), "19 %")}
-            {tarjeta(
-              "Total",
-              clp(r.total),
-              "con IVA, menos las notas de crédito",
-            )}
-            {tarjeta(
-              "Documentos",
-              String(r.fac + r.bol + r.notas),
-              `${cuantas(r.fac, "factura")} · ${cuantas(r.bol, "boleta")} · ${cuantas(r.notas, "nota")}`,
-            )}
-            {tarjeta(
-              "Por confirmar",
-              String(r.pc),
-              "enviados sin respuesta",
-              r.pc > 0,
-            )}
-          </section>
+          {tarjeta(
+            "Documentos",
+            String(r.fac + r.bol + r.notas),
+            `${cuantas(r.fac, "factura")} · ${cuantas(r.bol, "boleta")} · ${cuantas(r.notas, "nota")}`,
+          )}
+          {tarjeta(
+            "Por confirmar",
+            String(r.pc),
+            "enviados sin respuesta",
+            r.pc > 0,
+          )}
+        </section>
 
-          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3">
-            <label className="relative block w-full sm:w-52">
-              <span className="sr-only">Buscar</span>
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="search"
-                value={f.q}
-                placeholder="Buscar por N° o cliente"
-                autoComplete="off"
-                onChange={(e) => poner({ q: e.target.value })}
-                className={`${casilla} w-full pl-8`}
-              />
-            </label>
-            {/* §9.68 (09-12): de a varios; lo marcado se recuerda por
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3">
+          <label className="relative block w-full sm:w-52">
+            <span className="sr-only">Buscar</span>
+            <Search
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+            <input
+              type="search"
+              value={f.q}
+              placeholder="Buscar por N° o cliente"
+              autoComplete="off"
+              onChange={(e) => poner({ q: e.target.value })}
+              className={`${casilla} w-full pl-8`}
+            />
+          </label>
+          {/* §9.68 (09-12): de a varios; lo marcado se recuerda por
                 usuario (la página lo guarda). Nada marcado, todos. */}
-            <MultiSelect
-              compacto
-              icono={<Filter size={13} />}
-              placeholder="Todos los tipos"
-              options={TIPOS.map((t) => ({
-                ...t,
-                cantidad: docs.filter((d) => String(d.tipo) === t.value).length,
-              }))}
-              value={f.tipos}
-              onChange={(v) => poner({ tipos: v as TipoDelFiltro[] })}
+          <MultiSelect
+            compacto
+            icono={<Filter size={13} />}
+            placeholder="Todos los tipos"
+            options={TIPOS.map((t) => ({
+              ...t,
+              cantidad: docs.filter((d) => String(d.tipo) === t.value).length,
+            }))}
+            value={f.tipos}
+            onChange={(v) => poner({ tipos: v as TipoDelFiltro[] })}
+          />
+          <div className="w-48">
+            <span className="sr-only">Estado</span>
+            <SelectWithSearch
+              options={ESTADOS}
+              value={f.estado}
+              onChange={(v) => poner({ estado: (v || "todos") as Estado })}
+              tamano="sm"
+              sinLimpiar
+              mostrarConteo={false}
             />
-            <div className="w-48">
-              <span className="sr-only">Estado</span>
-              <SelectWithSearch
-                options={ESTADOS}
-                value={f.estado}
-                onChange={(v) => poner({ estado: (v || "todos") as Estado })}
-                tamano="sm"
-                sinLimpiar
-                mostrarConteo={false}
-              />
-            </div>
-            {/* §9.69 (09-12): desde – hasta; se recuerda por usuario. */}
-            <FechasDeLaLista f={f} poner={poner} />
-            <div className="ml-auto flex gap-2">
-              <button
-                type="button"
-                onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
-                className={boton}
-              >
-                Limpiar
-              </button>
-              <button
-                type="button"
-                disabled={!visibles.length}
-                onClick={() => descargarReporte(f, enOrden)}
-                className={boton}
-              >
-                <Download size={13} /> Reporte (CSV)
-              </button>
-            </div>
-            {!rangoOk && (
-              <p className="w-full text-xs text-red-600">
-                La fecha «desde» va antes que «hasta».
-              </p>
-            )}
           </div>
-
-          {lista.isPending ? (
-            <p className="text-sm text-gray-400">Cargando…</p>
-          ) : lista.isError ? (
-            <p className="text-sm text-red-600">
-              {humanizeApiError(lista.error, "No se pudo cargar la lista.")}
+          {/* §9.69 (09-12): desde – hasta; se recuerda por usuario. */}
+          <FechasDeLaLista f={f} poner={poner} />
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
+              className={boton}
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              disabled={!visibles.length}
+              onClick={() => descargarReporte(f, enOrden)}
+              className={boton}
+            >
+              <Download size={13} /> Reporte (CSV)
+            </button>
+          </div>
+          {!rangoOk && (
+            <p className="w-full text-xs text-red-600">
+              La fecha «desde» va antes que «hasta».
             </p>
-          ) : raices.length === 0 ? (
-            <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-              No hay documentos con estos filtros.{" "}
-              <button
-                type="button"
-                onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
-                className="font-semibold text-blue-600 hover:underline"
-              >
-                Limpiar los filtros
-              </button>
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-4">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-gray-500">
-                    <th className="pb-2 pl-2 font-medium">Documento</th>
-                    <th className="pb-2 font-medium">Cliente</th>
-                    <th className="pb-2 pr-2 text-right font-medium">Neto</th>
-                    <th className="pb-2 pr-2 text-right font-medium">IVA</th>
-                    <th className="pb-2 pr-2 text-right font-medium">Total</th>
-                    <th className="pb-2 font-medium">Estado</th>
-                    <th className="pb-2 text-right font-medium">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {raices.map((d) => {
-                    // §9.42: el documento con notas y todas ellas, un solo
-                    // bloque gris con la barra roja seguida.
-                    const notas = notasDebajo(d.id);
-                    return [
-                      fila(d, 0, notas.length > 0),
-                      ...notas.map((n) => fila(n, 1, true)),
-                    ];
-                  })}
-                </tbody>
-              </table>
-            </div>
           )}
-          {conAjustes && <ProbarLaConexion />}
-          {conAjustes && <NominaDelSii />}
-        </>
-      )}
+        </div>
+
+        {lista.isPending ? (
+          <p className="text-sm text-gray-400">Cargando…</p>
+        ) : lista.isError ? (
+          <p className="text-sm text-red-600">
+            {humanizeApiError(lista.error, "No se pudo cargar la lista.")}
+          </p>
+        ) : raices.length === 0 ? (
+          <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+            No hay documentos con estos filtros.{" "}
+            <button
+              type="button"
+              onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
+              className="font-semibold text-blue-600 hover:underline"
+            >
+              Limpiar los filtros
+            </button>
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-4">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-gray-500">
+                  <th className="pb-2 pl-2 font-medium">Documento</th>
+                  <th className="pb-2 font-medium">Cliente</th>
+                  <th className="pb-2 pr-2 text-right font-medium">Neto</th>
+                  <th className="pb-2 pr-2 text-right font-medium">IVA</th>
+                  <th className="pb-2 pr-2 text-right font-medium">Total</th>
+                  <th className="pb-2 font-medium">Estado</th>
+                  <th className="pb-2 text-right font-medium">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {raices.map((d) => {
+                  // §9.42: el documento con notas y todas ellas, un solo
+                  // bloque gris con la barra roja seguida.
+                  const notas = notasDebajo(d.id);
+                  return [
+                    fila(d, 0, notas.length > 0),
+                    ...notas.map((n) => fila(n, 1, true)),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {conAjustes && <ProbarLaConexion />}
+        {conAjustes && <NominaDelSii />}
+      </>
     </div>
   );
 }
