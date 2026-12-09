@@ -4565,3 +4565,30 @@ Solo pantalla, sin migración. En el laboratorio desde el 09-12-2026.
 medición):** sale el botón «Ver lo vendido» de Todo. `LoVendido` y
 `GET /facturacion/caja/vendido` se quedan en el código, sin entrada en la
 pantalla, como Recibidos.
+
+### §9.73 Los «sin origen», ordenados (09-12-2026, migración 239)
+
+Felipe revisó la tabla de los 16 documentos sin origen (todos traídos de
+facturacion.cl o emitidos sin evento) y decidió: *"son todos eventos menos
+la boleta de lavado, menos la boleta de late harvest. Y la facturación de
+Eventia, una prueba"*. No hace falta Restaurante.
+
+- **Migración 239:** `documentos_tributarios.origen` (opcional; eventos,
+  cabanas o recepcion). Puesto, manda sobre la cotización, Aloha y la caja
+  (`origen-del-documento.ts`); vacío, sigue la regla del §9.70. La nota
+  sigue a lo que modifica, como siempre.
+- **Los datos** (`239_origen_del_documento.datos_produccion.sql`, solo
+  producción, con control que deshace si no calza):
+  - 5 se ligan a su evento: F 365 → #423 y F 367 → #426 (Joker), F 372 →
+    #494 (Bomberos), F 373 → #483 (ADRA), F 379 → #523 (Profesoras de
+    Coelemu). Esos eventos pasan a «Facturado» en «Por facturar».
+  - 7 quedan en Eventos sin cotización: F 366, 369, 370, 371, 376 (Cerro
+    Verde), 380 y 396 (Canotaje de Huasco).
+  - B 45006 (lavado) a Cabañas; B 45013 (late harvest) a Recepción.
+  - F 381 y su NC 115 (la prueba de conexión del 08-11) quedan sin origen:
+    solo en Todo.
+- **Respaldo del antes:** `02_RESPALDOS/cambios_de_datos/respaldo_origen_sin_origen_2026-12-09.json`.
+- **Orden para producción:** primero la 239, después el script de datos,
+  y recién ahí el motor (pide la columna en la lista; sin ella, se cae).
+- En el laboratorio desde el 09-12-2026 (la 239 aplicada; probado con la
+  boleta de prueba 34 puesta en Cabañas, que se ve allí con su NC).
