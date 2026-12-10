@@ -11,7 +11,7 @@ import { Search } from "lucide-react";
 
 /** La cabecera y los bordes de las tres tablas, iguales. */
 export const CLASE_TABLA =
-  "w-full text-sm [&_thead]:bg-gray-50 [&_th]:py-2 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-600 [&_th:first-child]:pl-3 [&_td:first-child]:pl-3 [&_th:last-child]:pr-3 [&_td:last-child]:pr-3";
+  "w-full text-sm [&_thead]:bg-gray-50 [&_th]:whitespace-nowrap [&_th]:py-2 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-600 [&_th:first-child]:pl-3 [&_td:first-child]:pl-3 [&_th:last-child]:pr-3 [&_td:last-child]:pr-3";
 
 export default function CajaDePendientes({
   buscar,
