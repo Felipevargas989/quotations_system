@@ -4357,3 +4357,265 @@ la 238, el respaldo de las marcadas (id, empresa y N°) a
 
 `has_contract` («tiene contrato») está igual: ninguna pantalla lo edita.
 No se tocó.
+
+### 9.68 El tipo de a varios, guardado, y la historia de cada documento (09-12-2026)
+
+Felipe, revisando la facturación de Santo Tomás (cotización 481): veía 4
+facturas y 2 notas de crédito sin unir, y con el filtro de un solo tipo no
+podía rearmar la historia de cada factura. Medido en producción: en la base
+cada nota ya sabe qué anula (`modifica_id`), pero la lista solo traía las
+fechas elegidas. La 377 y la 378 son del 30-10 y sus NC 116 y 117, del
+08-11: en noviembre las NC salían solas, y en octubre las facturas salían
+anuladas sin la nota que las anula. Con la maqueta a la vista
+(`side-session-notes/.../visor-dte-historial-maqueta.html`): *"Sí, que
+programe"*.
+
+- **Tipo de a varios** (`MultiSelect` compacto, con el color y la cantidad
+  de cada tipo): Facturas, Boletas, Notas de crédito y Notas de débito.
+  De fábrica, facturas con sus notas, sin boletas (`TIPOS_DE_FABRICA`).
+  Nada marcado es «Todos los tipos». Lo marcado **se recuerda por usuario**
+  en el navegador (`eventia_facturacion_tipos:<usuario>`, como el filtro
+  del Calendario; `filtrosDeLaLista.ts`). Lo guarda la página
+  (`FacturacionPage`), y «Limpiar» vuelve a lo de fábrica. En otro
+  computador se parte de lo de fábrica: no se guarda en la base, y no hay
+  migración.
+- **La historia de cada documento, aunque sea de otro mes.** El motor
+  (`NotasService.lista`, `idsDeLaHistoria` en
+  `notas/historia-de-la-lista.ts`) recorre la cadena de cada documento del
+  período, hacia arriba (lo que modifica) y hacia abajo (sus notas), y lo
+  que quedó fuera de las fechas lo manda aparte en `parientes`, con las
+  mismas columnas (`deLaListaPorIds`). Una vitrina vieja no lo lee y sigue
+  igual. La pantalla (`deOtroMesEnLaLista` en `historiaDeLaLista.ts`) pone
+  cada uno en su grupo, con un chip violeta de su mes («octubre», o
+  «diciembre 2025» si es de otro año; si las fechas cortan su mes, su día,
+  «04-11», visto en el lab). Solo va lo que está en la cadena de
+  algo que se ve, de los tipos marcados.
+- **Los números no cambian:** lo de otro mes no suma en el resumen ni entra
+  al reporte CSV, que siguen siendo del período (el libro de ventas). Cambia
+  la §9.62 solo en esto: la nota de otro mes ya no va sola, va bajo su
+  factura.
+
+Motor y pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
+laboratorio y **en producción desde el 09-12-2026** (PR #488).
+
+### §9.69 El rango de fechas con atajos y el subtotal por mes (09-12-2026)
+
+Sprint (a) del diseño por origen que aprobó Felipe el 09-12 (*"si,
+pasaselo"*, punto 5). En la lista «Documentos»:
+
+- **Atajos de fechas** al lado de las casillas «desde – hasta»: Este mes,
+  Mes pasado, Últimos 3 meses, Temporada (del 01-09 al último día de
+  febrero; entre marzo y agosto, la última que terminó), Este año y Elegir
+  fechas. Escribir una fecha pasa a «Elegir fechas» (`FechasDeLaLista`,
+  `rangoDeFechas.ts`). El motor ya aceptaba hasta 366 días.
+- **El rango se recuerda por usuario**, como el tipo (§9.68): el atajo se
+  guarda como atajo, así «Este mes» sigue al calendario; las fechas
+  elegidas, como fechas (`eventia_facturacion_rango:<usuario>` en este
+  navegador). «Limpiar» vuelve a Este mes.
+- **Las tarjetas suman todo el rango** (ya era así).
+- **Si el rango toma más de un mes**, la lista va agrupada por el mes de
+  emisión de cada documento raíz, del más nuevo al más viejo, con una línea
+  azul por mes y su subtotal (`SeparadorDeMes`, `porMes`): lo emitido ese
+  mes por su propia fecha (una NC de diciembre bajo una factura de
+  noviembre suma en diciembre); lo por confirmar no suma. Lo de fuera del
+  rango que se ve por su historia (§9.68, chip violeta) tampoco suma.
+
+Solo pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
+laboratorio y **en producción desde el 09-12-2026** (PR #488).
+
+**Ajuste del mismo 09-12 (Felipe, después de probarlo en el lab):**
+salen los atajos (*"se agrandó mucho… dejar solamente el selector de las
+fechas"*): quedan las dos casillas «desde – hasta», guardadas por usuario,
+y la barra de filtros vuelve a caber en una línea. La línea de cada mes
+queda con su nombre y su subtotal, sin el conteo «N emitidos» (*"me
+gustaría sacarlo"*). Lo guardado por usuario sigue siendo «el mes en
+curso» (mientras no se escriban fechas) o las fechas escritas.
+
+**Segundo ajuste del 09-12 (Felipe):** sale entera la línea de cada mes
+con su subtotal (`SeparadorDeMes` y `porMes` se borraron): *"si quisiera
+ver el mes y el subtotal, pongo filtro por el mes y arriba me va a sumar el
+total"*. La lista vuelve a ir corrida, en el orden de siempre (§9.44); las
+tarjetas suman el rango elegido y el chip violeta de lo de fuera del rango
+(§9.68) se mantiene. De la §9.69 queda solo el rango «desde – hasta»
+recordado por usuario.
+
+### §9.70 «Documentos» por origen: Eventos, Cabañas, Recepción y Todo (09-12-2026)
+
+Sprint (b) del diseño por origen (Felipe: *"ok, vamos con el 2"*). La
+misma lista (`ListaDeDocumentos`) en cuatro pestañas dentro de «Documentos
+→ Emitidos» (`PestanasDeOrigen`, con cuántos documentos del período tiene
+cada una); el buscador, el tipo, el estado, las fechas, las tarjetas y la
+historia (§9.68) son los mismos en las cuatro.
+
+**El origen lo marca el motor** (`facturacion/origen-del-documento.ts`,
+una sola regla para la lista y las solicitudes; sin migración):
+
+- Eventos: tiene cotización (`quotation_id`).
+- Cabañas y Recepción, por **producto** (Felipe: las cabañas vendidas en
+  recepción van a Cabañas): un ítem «Cabaña…», lavado o tinaja, a Cabañas;
+  lo demás de la caja (entradas, fullday, vinos), a Recepción. Lo
+  boleteado desde Aloha (`aloha_reserva_id`), a Cabañas. Lo que mezcla va
+  donde su primer ítem (`mezcla`).
+- Sin origen: ninguna de las anteriores. Se ve solo en «Todo», con el chip
+  ámbar «Sin origen» (asignarlos es el sprint c).
+- La nota sigue a lo que modifica (la NC de una boleta de recepción va en
+  Recepción).
+
+`GET /facturacion/documentos` trae `origen` y `mezcla` en cada documento y
+en los `parientes`; la lista lee además `turno_de_caja_id` y
+`aloha_reserva_id`. `GET /facturacion/solicitudes` trae `origen` y
+`mezcla` en cada solicitud.
+
+**Los tipos, por pestaña** (§9.68): Eventos, Cabañas y Recepción parten con
+todos los tipos (Felipe: *"que Evento muestre todo de entrada"*); «Todo»,
+con las facturas y sus notas, como antes, y con la llave guardada de antes.
+Lo que se desmarca queda guardado por usuario en cada pestaña. «Limpiar»
+vuelve a lo de fábrica de la pestaña. Se abre en Eventos.
+
+**«Por emitir»** (`PorEmitir`): arriba de cada pestaña, las solicitudes de
+recepción pendientes de su origen (en Todo, todas), con «Emitir», que corre
+la emisión de siempre (`aprobarSolicitud`); el documento pasa a la lista.
+La que mezcla lleva el chip «También Recepción» o «También Cabañas».
+Rechazar sigue en «Solicitudes». Solo con el permiso «Aprobar y emitir
+solicitudes»; sin solicitudes de esa pestaña, el bloque no se ve (Eventos
+casi nunca tiene).
+
+Las pestañas de arriba «Cabañas» (lo de Aloha por boletear) y
+«Solicitudes» siguen igual. Motor y pantalla, sin migración. Rama
+`feature/visor-dte-historial`; en el laboratorio y **en producción desde el 09-12-2026** (PR #488).
+
+**Los atajos, borrados (09-12, Felipe: *"bórralo"*):** `rangoDeFechas.ts`
+queda solo con las fechas guardadas por usuario; sin nada guardado, el mes
+en curso, y volver a las fechas del mes en curso («Limpiar») olvida lo
+guardado para que el mes siga al calendario. `Filtros` ya no tiene `atajo`.
+
+### §9.71 Facturación en un solo nivel de pestañas, por origen (09-12-2026)
+
+Felipe vio el lab del §9.70: *"no me convence como está quedando, muchas
+pestañas"*. Aprobó la maqueta de un solo nivel (*"sí, pásasela"*):
+
+- **Arriba, solo los orígenes:** Eventos · Cabañas · Recepción · Todo
+  (`PestanasDeFacturacion`), y a la derecha «Más…» (la lista de la casa,
+  `SelectWithSearch` en aspecto texto) con Caja, Pulseras, Lo vendido,
+  Tarifario y Recibidos.
+- **Salen como pestañas** «Documentos», «Cabañas» (lo de Aloha), «Solicitudes»
+  y «Por facturar», y el selector Emitidos / Recibidos. Cada una pasa a ser
+  lo pendiente de su origen.
+- **Cada pestaña: lo pendiente arriba, lo emitido abajo.**
+  - Eventos: «Por facturar», movido tal cual (`PorFacturar`).
+  - Cabañas: «Por boletear», con lo de Aloha (`CabanasPorBoletear`) y sus
+    solicitudes (`SolicitudesPorAprobar origen="cabanas"`, solo si hay).
+  - Recepción: sus solicitudes, con Emitir y Rechazar
+    (`SolicitudesPorAprobar origen="recepcion"`).
+  - Abajo, «Emitidos»: la lista del §9.70 con el origen fijo (buscador,
+    tipos guardados por pestaña, fechas e historia).
+- **El número ámbar de cada pestaña cuenta lo pendiente, no lo emitido:**
+  eventos por facturar; reservas por boletear más solicitudes de cabañas;
+  solicitudes de recepción. La solicitud que mezcla va donde su primer ítem,
+  con el chip «También …».
+- **Todo:** el mes completo para el contador, con arriba una tarjeta ámbar
+  por origen con lo que espera, que lleva a su pestaña
+  (`ResumenDePendientes`).
+- **Los permisos por cargo no cambian:** cada bloque se ve con su
+  interruptor de antes («Facturar eventos», «Documentos», «Boletas y
+  facturas del tarifario», «Aprobar y emitir solicitudes», los de la caja,
+  «Lo vendido» y «Tarifario y conexión»). Una pestaña aparece si alguno de
+  sus bloques se ve. Recepción, de fábrica: Cabañas (lo de Aloha) y, en
+  «Más…», la Caja. *Abierto para Felipe:* la Caja y las Pulseras quedan a un
+  clic más; si recepción las usa todo el día, pueden volver a ser pestañas.
+- **Restaurante** espera la columna `origen` (migración 239, propuesta y sin
+  aprobar): sin ella no hay documentos de restaurante.
+- «Nuevo DTE» se ve en todas las pestañas («Facturar seleccionados» vive en
+  el bloque «Por facturar»). Lo emitido desde «Nuevo DTE» se queda en su
+  pestaña de origen; desde «Más…», vuelve a Todo.
+
+Salen `PestanasDeOrigen` y `PorEmitir` del §9.70. Solo pantalla, sin
+migración. En el laboratorio y **en producción desde el 09-12-2026** (PR #488).
+
+### §9.72 Caja y Pulseras como pestañas; el Tarifario a Mi empresa (09-12-2026)
+
+Ajuste final de Felipe sobre el §9.71. Le gustó Eventos · Cabañas ·
+Recepción · Todo, pero no dejar lo demás tan apartado. Sale «Más…»:
+
+- **Pestañas, un solo nivel:** Eventos · Cabañas · Recepción · Todo | Caja ·
+  Pulseras, con una línea entre los orígenes y las dos de la caja (*"sé que
+  caja pulseras es importante"*). Cada una con su interruptor de antes.
+- **El Tarifario se muda a Mi empresa** (pestaña «Tarifario», con el
+  interruptor «Tarifario y conexión»), sin atajo desde Facturación (*"eso
+  lo edito yo y nada más… no dejaría ningún atajo"*). Editarlo ya era solo
+  del administrador: el motor lo cierra con `@Roles(ADMIN_ONLY)` además del
+  interruptor, que de fábrica es solo del administrador y en producción no
+  tiene cambios. «Probar la conexión» y la nómina del SII siguen en la
+  lista, con el mismo interruptor.
+- **Recibidos, oculto por ahora** (*"o eliminarlo por mientras"*):
+  `RecibidosDelMes` y su motor se quedan, sin entrada en la pantalla.
+- **Lo vendido, un botón «Ver lo vendido» en Todo** (con «Lo vendido»,
+  `facturacion_vendido`), que cambia la lista por la tabla y vuelve con
+  «← Volver a los documentos». A evaluar si se queda (*"habría que evaluar
+  si dejarlo o no"*). Medido en el registro del motor de producción (http,
+  `GET /facturacion/caja/vendido`, del 09-11 al 09-12): seis veces en un
+  mes, todas desde los Mac de la oficina (los administradores; recepción no
+  lo tiene), la última el 01-12. Lo que da y las tarjetas no: la cantidad
+  por ítem (tickets, tinajas, noches) y el filtro por persona; las tarjetas
+  dan solo neto, IVA, total y cuántos documentos.
+
+Solo pantalla, sin migración. En el laboratorio y **en producción desde el 09-12-2026** (PR #488).
+
+**Lo vendido, fuera (09-12, Felipe: *"sacarlo"*, después de ver la
+medición):** sale el botón «Ver lo vendido» de Todo. `LoVendido` y
+`GET /facturacion/caja/vendido` se quedan en el código, sin entrada en la
+pantalla, como Recibidos.
+
+### §9.73 Los «sin origen», ordenados (09-12-2026, migración 239)
+
+Felipe revisó la tabla de los 16 documentos sin origen (todos traídos de
+facturacion.cl o emitidos sin evento) y decidió: *"son todos eventos menos
+la boleta de lavado, menos la boleta de late harvest. Y la facturación de
+Eventia, una prueba"*. No hace falta Restaurante.
+
+- **Migración 239:** `documentos_tributarios.origen` (opcional; eventos,
+  cabanas o recepcion). Puesto, manda sobre la cotización, Aloha y la caja
+  (`origen-del-documento.ts`); vacío, sigue la regla del §9.70. La nota
+  sigue a lo que modifica, como siempre.
+- **Los datos** (`239_origen_del_documento.datos_produccion.sql`, solo
+  producción, con control que deshace si no calza):
+  - 5 se ligan a su evento: F 365 → #423 y F 367 → #426 (Joker), F 372 →
+    #494 (Bomberos), F 373 → #483 (ADRA), F 379 → #523 (Profesoras de
+    Coelemu). Esos eventos pasan a «Facturado» en «Por facturar».
+  - 7 quedan en Eventos sin cotización: F 366, 369, 370, 371, 376 (Cerro
+    Verde), 380 y 396 (Canotaje de Huasco).
+  - B 45006 (lavado) a Cabañas; B 45013 (late harvest) a Recepción.
+  - F 381 y su NC 115 (la prueba de conexión del 08-11) quedan sin origen:
+    solo en Todo.
+- **Respaldo del antes:** `02_RESPALDOS/cambios_de_datos/respaldo_origen_sin_origen_2026-12-09.json`.
+- **Orden para producción:** primero la 239, después el script de datos,
+  y recién ahí el motor (pide la columna en la lista; sin ella, se cae).
+- En el laboratorio y **en producción desde el 09-12-2026** (PR #488; la 239 y su script de datos, aplicados en producción ese día). En el lab, probado con la
+  boleta de prueba 34 puesta en Cabañas, que se ve allí con su NC).
+
+### §9.74 Lo pendiente, plegado en una franja (09-12-2026, sin migración)
+
+Felipe: *"lo pendiente de facturación debería estar como abajo tal vez.
+Porque si no, si la lista es muy larga, los pendientes por facturar, ¿cómo
+se va a leer el landing de esa página?"*. Vio la maqueta de la franja y
+dijo: *"sio mandalo asi"*.
+
+- En Eventos, Cabañas y Recepción, lo pendiente va en una **franja de una
+  línea** arriba de «Emitidos» (`FranjaDePendientes`): «Por facturar: N»
+  (o «Por boletear», «Por aprobar»), el monto, un chip rojo «X con más de
+  7 días» si hay alguno, y «Ver» / «Ocultar» a la derecha. Ámbar.
+- **Siempre cerrada al entrar**: no se guarda; al cambiar de pestaña
+  vuelve a cerrarse. Sin pendientes, la franja no se dibuja y la página
+  parte en los documentos.
+- Al abrir: los **3 más antiguos** (evento por su fecha, reserva por su
+  llegada, solicitud por cuándo se pidió), con sus columnas y sus
+  acciones de siempre más un chip de días («12d», «Hoy», «Viene»), y
+  «Ver los N» despliega el resto. Los facturados plegados de Eventos y
+  las «Resueltas» de las solicitudes van con «Ver los N».
+- En Cabañas, los 3 se cuentan entre las reservas por boletear y las
+  solicitudes por aprobar, en ese orden.
+- **El 7 es de ejemplo**: Felipe todavía no lo fija. Vive solo en
+  `DIAS_DE_ALERTA` (`pages/facturacion/antiguedad.ts`).
+- No cambia qué cuenta como pendiente ni ninguna acción: es solo cómo se
+  presenta. «Documentos emitidos» y sus filtros, igual.
+- En el laboratorio y **en producción desde el 09-12-2026** (PR #488).

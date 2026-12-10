@@ -49,6 +49,10 @@ export interface Solicitud {
   } | null;
   /** Otra solicitud del mismo día con el mismo tipo, total y medio. */
   igual_a: number | null;
+  /** §9.70: Cabañas o Recepción por sus productos (el primero manda) y si
+   *  trae de los dos. */
+  origen?: "cabanas" | "recepcion";
+  mezcla?: boolean;
 }
 
 export interface Aprobada {

@@ -29,6 +29,8 @@ import { matchesSearch } from "../../utils/searchMatch";
 import { LLAVE_POR_FACTURAR, usePorFacturar } from "./consultas";
 import { aprobadasDe, porClave } from "./revisables";
 import RevisionDeLaFacturacion from "./RevisionDeLaFacturacion";
+import { diasDesde, masAntiguosPrimero } from "./antiguedad";
+import ChipDeDias from "./ChipDeDias";
 
 // «POR FACTURAR» (doc 19 §9.21). Felipe, 06-11: *"los eventos que no se
 // hayan facturado (…) y los pudiera como facturar de acá"*. Los eventos
@@ -147,7 +149,13 @@ const coincide = (e: EventoPorFacturar, texto: string): boolean =>
     ...(e.ruts ?? []).flatMap(formasDelRut),
   );
 
-export default function PorFacturar() {
+export default function PorFacturar({
+  limite,
+}: {
+  /** §9.74: dentro de la franja, lo más antiguo primero; con número, solo
+   *  esos (y sin los facturados plegados de abajo). */
+  readonly limite?: number | null;
+} = {}) {
   const queryClient = useQueryClient();
   // §9.65 (Felipe, 02-12-2026): «Ya está facturado» saca un evento de la
   // lista sin emitir nada; va reservado al súper administrador
@@ -174,7 +182,15 @@ export default function PorFacturar() {
   // §9.48: lo aprobado que espera, por lo que se revisa de cada evento.
   const aprobadas = lista.data?.aprobadas ?? [];
   const guardadas = porClave(aprobadas);
-  const visibles = eventos.filter((e) => coincide(e, buscar));
+  const filtrados = eventos.filter((e) => coincide(e, buscar));
+  const visibles =
+    limite === undefined
+      ? filtrados
+      : masAntiguosPrimero(filtrados, (e) => e.fecha).slice(
+          0,
+          limite ?? undefined,
+        );
+  const conPlegados = limite == null;
   const facturadosVisibles = facturados.filter((e) => coincide(e, buscar));
   const fueraVisibles = fuera.filter((e) => coincide(e, buscar));
   const marcar = (id: string, si: boolean) =>
@@ -314,7 +330,7 @@ export default function PorFacturar() {
           Todos los eventos desde el {fechaCorta(lista.data.desde)} están
           emitidos.
         </p>
-      ) : visibles.length === 0 ? (
+      ) : filtrados.length === 0 ? (
         <p className="text-sm text-gray-500">
           Ningún evento por facturar coincide con «{buscar.trim()}».
         </p>
@@ -392,6 +408,9 @@ export default function PorFacturar() {
                   </td>
                   <td className="py-1.5 pr-2 whitespace-nowrap text-gray-600">
                     {e.fecha ? fechaCorta(e.fecha) : "—"}
+                    <span className="block">
+                      <ChipDeDias dias={diasDesde(e.fecha)} />
+                    </span>
                   </td>
                   <td className="py-1.5 pr-2">
                     <EstadoDeLaFila evento={e} guardadas={guardadas} />
@@ -436,7 +455,7 @@ export default function PorFacturar() {
           </table>
         </div>
       )}
-      {facturadosVisibles.length > 0 && (
+      {conPlegados && facturadosVisibles.length > 0 && (
         <div className="rounded-lg border border-gray-200 bg-white">
           <button
             type="button"
@@ -485,7 +504,7 @@ export default function PorFacturar() {
           )}
         </div>
       )}
-      {fueraVisibles.length > 0 && (
+      {conPlegados && fueraVisibles.length > 0 && (
         <div className="rounded-lg border border-gray-200 bg-white">
           <button
             type="button"

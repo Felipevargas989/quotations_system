@@ -6,6 +6,8 @@ import CorreosDeLaEmpresa from "./CorreosDeLaEmpresa";
 import FormularioWeb from "./FormularioWeb";
 import GuiaDeLaCasa from "./GuiaDeLaCasa";
 import PestanaPlan from "./PestanaPlan";
+import TarifarioDeBoletas from "../boletas/TarifarioDeBoletas";
+import { useAuth } from "../../contexts/AuthContext";
 
 // MI EMPRESA (18-09-2026, sprint "Mi cuenta / Mi empresa").
 //
@@ -23,6 +25,11 @@ import PestanaPlan from "./PestanaPlan";
 //              configuración")
 //   Guía de la casa → lo que BelIA sabe para responderle al equipo
 //              (doc 20 §18, 10-11-2026)
+//   Tarifario → los precios de las boletas y facturas de recepción (doc 19
+//              §9.72, 09-12-2026; vivía en Facturación. Felipe: *"eso lo
+//              edito yo y nada más… no dejaría ningún atajo"*). Con el
+//              interruptor «Tarifario y conexión»; editar, solo el
+//              administrador (lo cierra el motor).
 //
 // La pestaña viaja en la URL (?tab=) para poder llegar directo, igual
 // que Personas con su ?dia=. Toda la página es de administrador: la
@@ -35,14 +42,18 @@ const PESTANAS = [
   { id: "plan", nombre: "Plan" },
   { id: "formulario", nombre: "Formulario web" },
   { id: "guia", nombre: "Guía de la casa" },
+  { id: "tarifario", nombre: "Tarifario" },
 ] as const;
 
 type PestanaId = (typeof PESTANAS)[number]["id"];
 
 export default function MiEmpresa() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { permisos } = useAuth();
+  const conTarifario = permisos.includes("facturacion_ajustes");
+  const pestanas = PESTANAS.filter((p) => p.id !== "tarifario" || conTarifario);
   const tab = searchParams.get("tab");
-  const activa: PestanaId = PESTANAS.some((p) => p.id === tab)
+  const activa: PestanaId = pestanas.some((p) => p.id === tab)
     ? (tab as PestanaId)
     : "marca";
 
@@ -55,15 +66,15 @@ export default function MiEmpresa() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mi empresa</h1>
           <p className="text-gray-600">
-            La marca, los correos, el equipo, el plan, el formulario web y la
-            guía de la casa
+            La marca, los correos, el equipo, el plan, el formulario web, la
+            guía de la casa y el tarifario
           </p>
         </div>
       </div>
 
       <div className="border-b border-gray-200">
         <nav className="flex gap-1 -mb-px overflow-x-auto">
-          {PESTANAS.map((p) => (
+          {pestanas.map((p) => (
             <button
               key={p.id}
               onClick={() => setSearchParams({ tab: p.id })}
@@ -85,6 +96,7 @@ export default function MiEmpresa() {
       {activa === "plan" && <PestanaPlan />}
       {activa === "formulario" && <FormularioWeb />}
       {activa === "guia" && <GuiaDeLaCasa />}
+      {activa === "tarifario" && <TarifarioDeBoletas />}
     </div>
   );
 }

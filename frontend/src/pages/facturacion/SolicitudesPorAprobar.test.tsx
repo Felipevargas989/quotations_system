@@ -135,4 +135,35 @@ describe("las solicitudes de recepción (§9.45)", () => {
       expect(api.rechazarSolicitud).toHaveBeenCalledWith(1, "Ya boleteada"),
     );
   });
+
+  it("§9.71: en la pestaña de su origen, solo las de ahí, con el chip si mezcla", async () => {
+    vi.mocked(api.getSolicitudes).mockResolvedValue({
+      pendientes: 2,
+      solicitudes: [
+        solicitud({ id: 1, origen: "cabanas", mezcla: true }),
+        solicitud({
+          id: 2,
+          origen: "recepcion",
+          para: "Mostrador",
+          lineas: [{ descripcion: "Ticket diario", cantidad: 1, monto: 15000 }],
+        }),
+      ],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SolicitudesPorAprobar origen="recepcion" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/Ticket diario/)).toBeInTheDocument();
+    expect(screen.queryByText(/Tinaja/)).toBeNull();
+    expect(screen.queryByText("También Recepción")).toBeNull();
+    cleanup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SolicitudesPorAprobar origen="cabanas" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("También Recepción")).toBeInTheDocument();
+    expect(screen.queryByText(/Ticket diario/)).toBeNull();
+  });
 });

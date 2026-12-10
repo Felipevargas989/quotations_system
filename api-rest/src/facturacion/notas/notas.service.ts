@@ -36,6 +36,7 @@ import {
 import { mandarConFolio } from '../facturas/emision';
 import { nombreDelPdfDe } from '../facturas/nombre-del-pdf';
 import { OrdenesDeCompraRepository } from '../ordenes-de-compra/ordenes-de-compra.repository';
+import { origenesDe } from '../origen-del-documento';
 import {
   Cadena,
   NOMBRE_CORTO,
@@ -47,6 +48,7 @@ import {
   plazoDelSii,
   quedaDe,
 } from './cadena';
+import { idsDeLaHistoria } from './historia-de-la-lista';
 import {
   BOLETA,
   SOLO_SE_ANULA_LA_BOLETA,
@@ -135,7 +137,7 @@ export class NotasService {
     const conNotasPermiso = permisos.includes('facturacion_notas');
     const conAjustes = permisos.includes('facturacion_ajustes');
 
-    const documentos = delPeriodo.map((d) => {
+    const aFila = (d: (typeof delPeriodo)[number]) => {
       const total = Number(d.total);
       const emitido = d.estado === 'emitido';
       const conCadena = emitido && CON_NOTAS.has(d.tipo);
@@ -279,7 +281,25 @@ export class NotasService {
               }
             : null,
       };
+    };
+    // §9.68 (09-12): la historia de cada documento, aunque sea de otro
+    // mes, va aparte: se ve con su documento y no suma.
+    const deLaHistoria = idsDeLaHistoria(
+      delPeriodo.map((d) => d.id),
+      todos,
+    );
+    const otros = await this.documentos.deLaListaPorIds(
+      companyId,
+      deLaHistoria,
+    );
+    // §9.70: de dónde viene cada uno (la nota, de lo que modifica).
+    const origenes = origenesDe([...delPeriodo, ...otros]);
+    const conOrigen = (d: (typeof delPeriodo)[number]) => ({
+      ...aFila(d),
+      ...origenes.get(d.id),
     });
+    const documentos = delPeriodo.map(conOrigen);
+    const parientes = otros.map(conOrigen);
 
     const emitidos = delPeriodo.filter((d) => d.estado === 'emitido');
     return {
@@ -301,6 +321,7 @@ export class NotasService {
         porConfirmar: delPeriodo.filter((d) => d.estado !== 'emitido').length,
       },
       documentos,
+      parientes,
     };
   }
 

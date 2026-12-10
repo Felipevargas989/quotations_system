@@ -1,27 +1,39 @@
-import { useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
 import { getSolicitudes } from "../../services/solicitudes.service";
-import TarifarioDeBoletas from "../boletas/TarifarioDeBoletas";
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
 import { useCabanasPorBoletear } from "./cabanas";
 import CajaDeRecepcion from "./CajaDeRecepcion";
-import LoVendido from "./LoVendido";
 import Pulseras from "./Pulseras";
 import { usePorFacturar } from "./consultas";
 import FacturaNueva from "./FacturaNueva";
 import LetreroDelAmbiente from "./LetreroDelAmbiente";
 import ListaDeDocumentos from "./ListaDeDocumentos";
-import { filtrosDeHoy, type Filtros } from "./filtrosDeLaLista";
+import {
+  type Filtros,
+  filtrosDeHoy,
+  guardarTipos,
+  tiposGuardados,
+} from "./filtrosDeLaLista";
+import { guardarRango, rangoGuardado } from "./rangoDeFechas";
+import type { PestanaDeOrigen } from "./origenDeLaLista";
+import { hoyEnChile } from "../../utils/dates";
 import NotaNueva from "./NotaNueva";
 import NuevoDocumento from "./NuevoDocumento";
 import type { TipoNuevo } from "./tiposDeDocumento";
 import PorFacturar from "./PorFacturar";
 import SolicitudesPorAprobar from "./SolicitudesPorAprobar";
+import PestanasDeFacturacion, {
+  type PestanaDeLaBarra,
+} from "./PestanasDeFacturacion";
+import ResumenDePendientes from "./ResumenDePendientes";
+import FranjaDePendientes from "./FranjaDePendientes";
+import { resumenDe, sumar } from "./resumenDeLaFranja";
 import { LLAVE_SOLICITUDES } from "./solicitudes";
 
 // LA SECCIÓN «FACTURACIÓN» (doc 19 §9.19 y §9.21). Una sola entrada del
@@ -57,15 +69,25 @@ import { LLAVE_SOLICITUDES } from "./solicitudes";
 // «Solicitudes» (permiso «Aprobar y emitir solicitudes», de fábrica
 // operaciones y el administrador) las aprueba y emite, o las rechaza.
 
-type Pestana =
-  | "documentos"
-  | "cabanas"
-  | "solicitudes"
-  | "por_facturar"
-  | "tarifario"
-  | "caja"
-  | "pulseras"
-  | "vendido";
+// §9.71 (09-12, Felipe: *"no me convence como está quedando, muchas
+// pestañas"*): un solo nivel. Los orígenes, cada uno con lo pendiente
+// arriba y lo emitido abajo; salen como pestañas «Documentos», «Cabañas»,
+// «Solicitudes» y «Por facturar», que pasan a ser lo pendiente de su
+// origen. Cada bloque, con el mismo permiso de antes.
+// §9.72 (09-12, Felipe): sale «Más…». Caja y Pulseras, pestañas después de
+// una línea; el Tarifario, a Mi empresa (solo el administrador lo edita);
+// Recibidos, oculto por ahora (`RecibidosDelMes` se queda). Lo vendido fue
+// un botón en Todo y salió el mismo día (Felipe: *"sacarlo"*; `LoVendido`
+// y su motor se quedan, sin entrada).
+type Pestana = PestanaDeOrigen | "caja" | "pulseras";
+const ORIGENES: readonly Pestana[] = [
+  "eventos",
+  "cabanas",
+  "recepcion",
+  "todo",
+];
+const esOrigen = (p: Pestana | null): p is PestanaDeOrigen =>
+  !!p && ORIGENES.includes(p);
 
 /** El documento que se está armando, y el que la nota modifica si llegó
  *  desde la lista. */
@@ -76,7 +98,7 @@ interface Abierto {
 
 export default function FacturacionPage() {
   const queryClient = useQueryClient();
-  const { permisos, userRole, userName } = useAuth();
+  const { permisos, userRole, userName, user } = useAuth();
   const conDocumentos = permisos.includes("facturacion_documentos");
   const conEventos = permisos.includes("facturacion_eventos");
   const conAjustes = permisos.includes("facturacion_ajustes");
@@ -104,7 +126,23 @@ export default function FacturacionPage() {
     enabled: conSolicitudes,
     refetchInterval: 60_000,
   });
-  const esperan = solicitudes.data?.pendientes;
+  // §9.71: lo que espera de cada origen (la que mezcla, donde su primer ítem).
+  const esperando = (o: "cabanas" | "recepcion") =>
+    (solicitudes.data?.solicitudes ?? []).filter(
+      (x) =>
+        x.origen === o &&
+        (x.estado === "pendiente" || x.estado === "emitiendo"),
+    ).length;
+  const solicitudesDe = (o: "cabanas" | "recepcion") =>
+    conSolicitudes
+      ? (solicitudes.data?.solicitudes ?? []).filter(
+          (x) =>
+            x.origen === o &&
+            (x.estado === "pendiente" || x.estado === "emitiendo"),
+        )
+      : [];
+  const deCabanas = conSolicitudes ? esperando("cabanas") : 0;
+  const deRecepcion = conSolicitudes ? esperando("recepcion") : 0;
   const tipos: TipoNuevo[] = [
     ...(permisos.includes("boletas") ? (["factura", "boleta"] as const) : []),
     ...(permisos.includes("facturacion_notas")
@@ -115,57 +153,70 @@ export default function FacturacionPage() {
   // entra.
   const hoy = useEmitidasHoy();
   const porFacturar = usePorFacturar(conEventos);
-  const pendientes = porFacturar.data?.eventos.length;
+  const pendientes = conEventos ? (porFacturar.data?.eventos.length ?? 0) : 0;
   // Doc 26 §4: lo pagado en Aloha por boletear, con el permiso de boletas.
   const conBoletas = permisos.includes("boletas");
   const cabanas = useCabanasPorBoletear(conBoletas);
-  const porBoletear = cabanas.data?.reservas.filter(
-    (r) => r.por_boletear > 0 || r.revisar,
-  ).length;
-  const pestanas: { key: Pestana; label: string }[] = [
-    ...(conDocumentos
-      ? [{ key: "documentos" as const, label: "Documentos" }]
+  const reservasPorBoletear = conBoletas
+    ? (cabanas.data?.reservas.filter((r) => r.por_boletear > 0 || r.revisar) ??
+      [])
+    : [];
+  const porBoletear = reservasPorBoletear.length;
+  // §9.74: lo que dice la línea de cada franja.
+  const franjaEventos = resumenDe(
+    conEventos ? (porFacturar.data?.eventos ?? []) : [],
+    (e) => e.queda,
+    (e) => e.fecha,
+  );
+  const franjaCabanas = sumar(
+    resumenDe(
+      reservasPorBoletear,
+      (r) => r.por_boletear,
+      (r) => r.llegada,
+    ),
+    resumenDe(
+      solicitudesDe("cabanas"),
+      (x) => x.total,
+      (x) => x.created_at,
+    ),
+  );
+  const franjaRecepcion = resumenDe(
+    solicitudesDe("recepcion"),
+    (x) => x.total,
+    (x) => x.created_at,
+  );
+  const pestanas: PestanaDeLaBarra<Pestana>[] = [
+    ...(conEventos || conDocumentos
+      ? [{ key: "eventos" as const, label: "Eventos", pendientes }]
       : []),
-    ...(conBoletas
+    ...(conBoletas || conSolicitudes || conDocumentos
       ? [
           {
             key: "cabanas" as const,
-            label: porBoletear ? `Cabañas (${porBoletear})` : "Cabañas",
+            label: "Cabañas",
+            pendientes: porBoletear + deCabanas,
           },
         ]
       : []),
-    ...(conSolicitudes
+    ...(conSolicitudes || conDocumentos
       ? [
           {
-            key: "solicitudes" as const,
-            label: esperan ? `Solicitudes (${esperan})` : "Solicitudes",
+            key: "recepcion" as const,
+            label: "Recepción",
+            pendientes: deRecepcion,
           },
         ]
       : []),
-    ...(conEventos
-      ? [
-          {
-            key: "por_facturar" as const,
-            label:
-              pendientes == null
-                ? "Por facturar"
-                : `Por facturar (${pendientes})`,
-          },
-        ]
-      : []),
+    ...(conDocumentos ? [{ key: "todo" as const, label: "Todo" }] : []),
+  ];
+  const aparte: PestanaDeLaBarra<Pestana>[] = [
     ...(conCaja || conCierres || conMovimientos || conGastos
       ? [{ key: "caja" as const, label: "Caja" }]
       : []),
-    ...(conVendido
-      ? [
-          { key: "pulseras" as const, label: "Pulseras" },
-          { key: "vendido" as const, label: "Lo vendido" },
-        ]
-      : []),
-    ...(conAjustes ? [{ key: "tarifario" as const, label: "Tarifario" }] : []),
+    ...(conVendido ? [{ key: "pulseras" as const, label: "Pulseras" }] : []),
   ];
   const [elegida, setElegida] = useState<Pestana | null>(null);
-  const pestana = elegida ?? pestanas[0]?.key ?? null;
+  const pestana = elegida ?? pestanas[0]?.key ?? aparte[0]?.key ?? null;
   // La ventana que pregunta qué se emite, y la pantalla del que se eligió.
   const [eligiendo, setEligiendo] = useState(false);
   const [abierto, setAbierto] = useState<Abierto | null>(null);
@@ -173,7 +224,38 @@ export default function FacturacionPage() {
   const [recien, setRecien] = useState<number | null>(null);
   // Las fechas y los filtros de la lista quedan al ir a anular y volver
   // (Felipe, 08-11: «el sistema me borra los filtros de fecha»).
-  const [filtros, setFiltros] = useState<Filtros>(filtrosDeHoy);
+  // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario; y
+  // §9.70, cada pestaña de origen los suyos.
+  const origen: PestanaDeOrigen = esOrigen(pestana) ? pestana : "todo";
+  const [filtros, ponerFiltros] = useState<Filtros>(() =>
+    filtrosDeHoy(
+      tiposGuardados(user?.id, origen),
+      rangoGuardado(user?.id, hoyEnChile()),
+    ),
+  );
+  const setFiltros = (f: Filtros) => {
+    if (f.tipos.join() !== filtros.tipos.join())
+      guardarTipos(user?.id, f.tipos, origen);
+    // §9.69: las fechas también se recuerdan (las del mes en curso, no).
+    if (f.desde !== filtros.desde || f.hasta !== filtros.hasta)
+      guardarRango(user?.id, f, hoyEnChile());
+    ponerFiltros(f);
+  };
+  const irA = (p: Pestana) => {
+    setElegida(p);
+    if (esOrigen(p))
+      ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(user?.id, p) }));
+  };
+  // Si la sesión llega después de abrir, se traen sus tipos.
+  const usuario = user?.id;
+  useEffect(() => {
+    if (usuario)
+      ponerFiltros((f) => ({
+        ...f,
+        tipos: tiposGuardados(usuario, origen),
+        ...rangoGuardado(usuario, hoyEnChile()),
+      }));
+  }, [usuario, origen]);
   const esAdmin = userRole === "administrador";
   const nuevoDocumento = () =>
     tipos.length === 1 ? setAbierto({ tipo: tipos[0] }) : setEligiendo(true);
@@ -189,7 +271,8 @@ export default function FacturacionPage() {
   const emitido = (id: number | null) => {
     refrescar();
     setRecien(id);
-    if (conDocumentos) setElegida("documentos");
+    // Se queda en su origen; desde Caja o Pulseras, a Todo.
+    if (conDocumentos && !esOrigen(pestana)) setElegida("todo");
     setAbierto(null);
   };
 
@@ -251,10 +334,9 @@ export default function FacturacionPage() {
     <div className="space-y-4 p-4 pb-24 sm:p-6 sm:pb-24">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-gray-900">Facturación</h1>
-        {/* En «Por facturar» el botón de arriba es «Facturar seleccionados»
-            (§9.31; Felipe, 08-11: *"el botón ya no debería ser + nuevo
-            documento"*), que vive con la lista. */}
-        {tipos.length > 0 && pestana !== "por_facturar" && (
+        {/* «Facturar seleccionados» (§9.31) vive en el bloque «Por
+            facturar» de Eventos (§9.71). */}
+        {tipos.length > 0 && (
           <button
             type="button"
             onClick={nuevoDocumento}
@@ -275,37 +357,104 @@ export default function FacturacionPage() {
           onCerrar={() => setEligiendo(false)}
         />
       )}
-      {pestanas.length > 0 && (
+      {(pestanas.length > 0 || aparte.length > 0) && (
         <>
-          <div className="flex flex-wrap gap-x-4 border-b border-gray-200">
-            {pestanas.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => setElegida(p.key)}
-                className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${pestana === p.key ? "border-blue-600 text-blue-600" : "border-transparent text-gray-600 hover:text-gray-900"}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {pestana === "documentos" && (
-            <ListaDeDocumentos
-              conAjustes={conAjustes}
-              recien={recien}
-              filtros={filtros}
-              onFiltros={setFiltros}
-              onModificar={(doc) =>
-                setAbierto({
-                  tipo: doc.tipo === 61 ? "nota_debito" : "nota_credito",
-                  doc,
-                })
-              }
+          <PestanasDeFacturacion
+            pestanas={pestanas}
+            aparte={aparte}
+            valor={pestana}
+            onCambio={irA}
+          />
+          {/* §9.74: lo pendiente, plegado en una franja; la página abre
+              siempre en lo emitido. La `key` la cierra al cambiar de
+              pestaña. */}
+          {pestana === "eventos" && conEventos && (
+            <FranjaDePendientes
+              key="eventos"
+              que="Por facturar"
+              {...franjaEventos}
+            >
+              {(limite) => <PorFacturar limite={limite} />}
+            </FranjaDePendientes>
+          )}
+          {pestana === "cabanas" && (
+            <FranjaDePendientes
+              key="cabanas"
+              que="Por boletear"
+              {...franjaCabanas}
+            >
+              {(limite) => (
+                <>
+                  {conBoletas && porBoletear > 0 && (
+                    <CabanasPorBoletear solicita={solicita} limite={limite} />
+                  )}
+                  {deCabanas > 0 && (
+                    <SolicitudesPorAprobar
+                      origen="cabanas"
+                      limite={
+                        limite == null
+                          ? null
+                          : Math.max(0, limite - porBoletear)
+                      }
+                    />
+                  )}
+                </>
+              )}
+            </FranjaDePendientes>
+          )}
+          {pestana === "recepcion" && conSolicitudes && (
+            <FranjaDePendientes
+              key="recepcion"
+              que="Por aprobar"
+              {...franjaRecepcion}
+            >
+              {(limite) => (
+                <SolicitudesPorAprobar origen="recepcion" limite={limite} />
+              )}
+            </FranjaDePendientes>
+          )}
+          {pestana === "todo" && (
+            <ResumenDePendientes
+              pendientes={[
+                {
+                  key: "eventos" as const,
+                  label: "Eventos",
+                  cuantos: pendientes,
+                  que: "por facturar",
+                },
+                {
+                  key: "cabanas" as const,
+                  label: "Cabañas",
+                  cuantos: porBoletear + deCabanas,
+                  que: "por boletear o por aprobar",
+                },
+                {
+                  key: "recepcion" as const,
+                  label: "Recepción",
+                  cuantos: deRecepcion,
+                  que: "solicitudes por aprobar",
+                },
+              ]}
+              onIr={irA}
             />
           )}
-          {pestana === "cabanas" && <CabanasPorBoletear solicita={solicita} />}
-          {pestana === "solicitudes" && <SolicitudesPorAprobar />}
-          {pestana === "por_facturar" && <PorFacturar />}
+          {esOrigen(pestana) && conDocumentos && (
+            <Bloque titulo={pestana === "todo" ? null : "Emitidos"}>
+              <ListaDeDocumentos
+                conAjustes={conAjustes}
+                recien={recien}
+                filtros={filtros}
+                onFiltros={setFiltros}
+                origen={pestana}
+                onModificar={(doc) =>
+                  setAbierto({
+                    tipo: doc.tipo === 61 ? "nota_debito" : "nota_credito",
+                    doc,
+                  })
+                }
+              />
+            </Bloque>
+          )}
           {pestana === "caja" && (
             // §9.55: la caja abierta es la primera fila de la lista y se
             // opera en su panel; los cierres, solo para quien revisa.
@@ -319,10 +468,28 @@ export default function FacturacionPage() {
             />
           )}
           {pestana === "pulseras" && <Pulseras />}
-          {pestana === "vendido" && <LoVendido />}
-          {pestana === "tarifario" && <TarifarioDeBoletas />}
         </>
       )}
     </div>
+  );
+}
+
+/** Un bloque de la pestaña con su título chico (lo pendiente, lo emitido). */
+function Bloque({
+  titulo,
+  children,
+}: {
+  readonly titulo: string | null;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      {titulo && (
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+          {titulo}
+        </h2>
+      )}
+      {children}
+    </section>
   );
 }

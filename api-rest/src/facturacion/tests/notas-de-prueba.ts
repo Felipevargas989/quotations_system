@@ -89,6 +89,14 @@ export const armar = ({
         })),
       ),
     ),
+    deLaListaPorIds: jest.fn().mockImplementation((_c: number, ids: number[]) =>
+      Promise.resolve(
+        ids
+          .map((i) => filas.get(i))
+          .filter(Boolean)
+          .map((f) => ({ ...f, cotizacion: null, oc: null })),
+      ),
+    ),
     crear: jest.fn().mockImplementation((f: Record<string, unknown>) => {
       const fila = { id, ...f, folio: null, fecha_emision: null };
       filas.set(id++, fila);

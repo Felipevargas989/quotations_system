@@ -657,3 +657,64 @@ describe('La lista de Facturación', () => {
     expect(de(25)?.situacion).toBe('por_confirmar');
   });
 });
+
+describe('La historia de cada documento, aunque sea de otro mes (§9.68)', () => {
+  // La 481 de Santo Tomás: la factura 377 es del 30-10 y la NC 116, que la
+  // anula, del 08-11.
+  const FACTURA_377 = {
+    ...FACTURA_1,
+    id: 10,
+    folio: 377,
+    fecha_emision: '2026-10-30',
+  };
+  const NC_116 = {
+    ...FACTURA_1,
+    id: 26,
+    tipo: 61,
+    folio: 116,
+    fecha_emision: '2026-11-08',
+    modifica_id: 10,
+    codigo_referencia: 1,
+  };
+  const delMes =
+    (filas: Map<number, Record<string, unknown>>) =>
+    (_c: number, desde: string, hasta: string) =>
+      Promise.resolve(
+        [...filas.values()]
+          .filter((f) => {
+            const fecha = f.fecha_emision as string;
+            return fecha >= desde && fecha < hasta;
+          })
+          .map((f) => ({ ...f, cotizacion: null, oc: null })),
+      );
+
+  it('en noviembre, la NC 116 trae su factura de octubre, aparte y sin sumar', async () => {
+    const { servicio, repo, filas } = armar({
+      documentos: [FACTURA_377, NC_116],
+    });
+    repo.delPeriodo.mockImplementation(delMes(filas));
+    const lista = await servicio.lista(1, '2026-11', UserRole.ADMINISTRADOR);
+    expect(lista.documentos.map((d) => d.id)).toEqual([26]);
+    expect(lista.parientes.map((d) => [d.id, d.cadena.texto])).toEqual([
+      [10, 'Anulada'],
+    ]);
+    expect(lista.resumen.facturas).toBe(0);
+  });
+
+  it('en octubre, la factura 377 trae su NC de noviembre', async () => {
+    const { servicio, repo, filas } = armar({
+      documentos: [FACTURA_377, NC_116],
+    });
+    repo.delPeriodo.mockImplementation(delMes(filas));
+    const lista = await servicio.lista(1, '2026-10', UserRole.ADMINISTRADOR);
+    expect(lista.documentos.map((d) => d.id)).toEqual([10]);
+    expect(lista.parientes.map((d) => d.id)).toEqual([26]);
+  });
+
+  it('sin historia afuera, no pide nada más', async () => {
+    const { servicio, repo } = armar();
+    const lista = await servicio.lista(1, '2026-11', UserRole.ADMINISTRADOR);
+    expect(lista.parientes).toEqual([]);
+    expect(repo.deLaListaPorIds).toHaveBeenCalledWith(1, []);
+  });
+});

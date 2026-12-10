@@ -12,6 +12,8 @@ import {
   type Solicitud,
 } from "../../services/solicitudes.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import { diasDesde, masAntiguosPrimero } from "./antiguedad";
+import ChipDeDias from "./ChipDeDias";
 import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
 
@@ -88,7 +90,18 @@ const COLUMNAS = (
 const CELDA = "px-2 py-2.5 align-top";
 const ABAJO = "block truncate text-xs text-gray-500";
 
-export default function SolicitudesPorAprobar() {
+export default function SolicitudesPorAprobar({
+  origen,
+  limite,
+}: {
+  /** §9.74: dentro de la franja, la más antigua primero; con número, solo
+   *  esas, y sin «Resueltas». */
+  readonly limite?: number | null;
+  /** §9.71 (09-12): en la pestaña de su origen, solo las de ahí (la que
+   *  mezcla va donde su primer ítem, con el chip «También …»). Sin él,
+   *  todas. */
+  readonly origen?: "cabanas" | "recepcion";
+} = {}) {
   const queryClient = useQueryClient();
   const consulta = useQuery({
     queryKey: LLAVE_SOLICITUDES,
@@ -99,10 +112,18 @@ export default function SolicitudesPorAprobar() {
   const [rechazando, setRechazando] = useState<number | null>(null);
   const [motivo, setMotivo] = useState("");
 
-  const solicitudes = consulta.data?.solicitudes ?? [];
-  const porResolver = solicitudes.filter(
+  const todas = consulta.data?.solicitudes ?? [];
+  const solicitudes = origen ? todas.filter((s) => s.origen === origen) : todas;
+  const esperando = solicitudes.filter(
     (s) => s.estado === "pendiente" || s.estado === "emitiendo",
   );
+  const porResolver =
+    limite === undefined
+      ? esperando
+      : masAntiguosPrimero(esperando, (s) => s.created_at).slice(
+          0,
+          limite ?? undefined,
+        );
   // La última resuelta arriba (08-12-2026: se pueden aprobar de una vez
   // pedidas de semanas atrás).
   const resueltas = solicitudes
@@ -145,6 +166,7 @@ export default function SolicitudesPorAprobar() {
     }
   };
 
+  if (limite === 0) return null;
   if (consulta.isPending)
     return <p className="text-sm text-gray-400">Cargando las solicitudes…</p>;
 
@@ -152,9 +174,7 @@ export default function SolicitudesPorAprobar() {
   // en «…» y se lee entero al pasar el mouse (Felipe, 09-11: «mejoremos
   // estas tablas»; la maqueta que aprobó).
   const fila = (s: Solicitud, conAcciones: boolean) => {
-    const igual = s.igual_a
-      ? solicitudes.find((o) => o.id === s.igual_a)
-      : null;
+    const igual = s.igual_a ? todas.find((o) => o.id === s.igual_a) : null;
     const cuando =
       conAcciones && esDeHoy(s.created_at)
         ? hora(s.created_at)
@@ -165,6 +185,11 @@ export default function SolicitudesPorAprobar() {
       <tr key={s.id} className="border-t border-gray-100">
         <td className={`${CELDA} whitespace-nowrap pl-4 text-gray-900`}>
           {cuando}
+          {conAcciones && (
+            <span className="ml-1.5">
+              <ChipDeDias dias={diasDesde(s.created_at)} />
+            </span>
+          )}
           <span className={ABAJO}>{s.solicitada_por_nombre}</span>
         </td>
         <td className={`${CELDA} max-w-0`}>
@@ -173,6 +198,11 @@ export default function SolicitudesPorAprobar() {
             className="block truncate font-medium text-gray-900"
           >
             {documento}
+            {origen && s.mezcla && (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                {origen === "cabanas" ? "También Recepción" : "También Cabañas"}
+              </span>
+            )}
           </span>
           <span title={loVendidoConMontos(s)} className={ABAJO}>
             {vendido}
@@ -314,7 +344,7 @@ export default function SolicitudesPorAprobar() {
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${porResolver.length ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-500"}`}
           >
-            {porResolver.length}
+            {esperando.length}
           </span>
         </h2>
         {porResolver.length === 0 ? (
@@ -325,7 +355,7 @@ export default function SolicitudesPorAprobar() {
           tabla(porResolver, true)
         )}
       </section>
-      {resueltas.length > 0 && (
+      {limite == null && resueltas.length > 0 && (
         <section className="rounded-xl border border-gray-200 bg-white">
           <h2 className="flex items-baseline gap-2 border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">
             Resueltas

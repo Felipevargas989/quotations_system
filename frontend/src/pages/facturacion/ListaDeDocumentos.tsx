@@ -4,8 +4,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Download, Eye, FileCode, FileMinus, Search } from "lucide-react";
+import {
+  Download,
+  Eye,
+  FileCode,
+  FileMinus,
+  Filter,
+  Search,
+} from "lucide-react";
 import FileViewLink from "../../components/FileViewLink";
+import MultiSelect from "../../components/MultiSelect";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
 import {
@@ -21,7 +29,6 @@ import { fechaCorta } from "../../utils/ordenesDeCompra";
 import { matchesSearch } from "../../utils/searchMatch";
 import NominaDelSii from "./NominaDelSii";
 import ProbarLaConexion from "./ProbarLaConexion";
-import RecibidosDelMes from "./RecibidosDelMes";
 import {
   BARRA_ARRIBA,
   BARRA_DEL_GRUPO,
@@ -35,6 +42,13 @@ import {
   porNumero,
   subtitulo,
 } from "./filaDeLaLista";
+import { TIPOS, deOtroMesEnLaLista, delTipo, mesDe } from "./historiaDeLaLista";
+import {
+  type PestanaDeOrigen,
+  delOrigen,
+  tiposDeFabricaDe,
+} from "./origenDeLaLista";
+import FechasDeLaLista from "./FechasDeLaLista";
 import {
   filtrosDeHoy,
   type EstadoDelFiltro,
@@ -80,16 +94,8 @@ const clp = (n: number) =>
 const cuantas = (n: number, cosa: string) =>
   `${n} ${cosa}${n === 1 ? "" : "s"}`;
 
-type Tipo = TipoDelFiltro;
 type Estado = EstadoDelFiltro;
 
-const TIPOS: { value: Tipo; label: string }[] = [
-  { value: "todos", label: "Todos los tipos" },
-  { value: "33", label: "Facturas" },
-  { value: "39", label: "Boletas" },
-  { value: "61", label: "Notas de crédito" },
-  { value: "56", label: "Notas de débito" },
-];
 const ESTADOS: { value: Estado; label: string }[] = [
   { value: "todos", label: "Todos los estados" },
   { value: "vigente", label: "Vigentes" },
@@ -102,7 +108,7 @@ const soloRut = (s: string) => s.replace(/[^0-9kK]/g, "").toUpperCase();
 
 /** ¿Pasa los filtros de la pantalla? (las fechas ya las filtró el motor) */
 const pasa = (d: DocumentoDeLaLista, f: Filtros) => {
-  if (f.tipo !== "todos" && String(d.tipo) !== f.tipo) return false;
+  if (!delTipo(d, f)) return false;
   if (f.estado !== "todos" && d.situacion !== f.estado) return false;
   const q = f.q.trim();
   if (!q) return true;
@@ -187,6 +193,7 @@ export default function ListaDeDocumentos({
   recien = null,
   filtros,
   onFiltros,
+  origen = "todo",
   onModificar,
 }: {
   /** El permiso «Tarifario y conexión» (doc 22 §7): «Probar la conexión». */
@@ -197,12 +204,14 @@ export default function ListaDeDocumentos({
    *  (`filtrosDeLaLista.ts`). Sin ellos, la lista guarda los suyos. */
   readonly filtros?: Filtros;
   readonly onFiltros?: (f: Filtros) => void;
+  /** §9.70 y §9.71: el origen de la pestaña de Facturación donde va la
+   *  lista (sin él, todo). Las pestañas y lo pendiente, en la página. */
+  readonly origen?: PestanaDeOrigen;
   /** «Anular o rebajar…»: la nota en su pantalla, con este documento ya
    *  elegido (§9.22, sprint 3). */
   readonly onModificar: (doc: DocumentoDeLaLista) => void;
 }) {
   const queryClient = useQueryClient();
-  const [lado, setLado] = useState<"emitidos" | "recibidos">("emitidos");
   const [propios, setPropios] = useState<Filtros>(filtrosDeHoy);
   const f = filtros ?? propios;
   const setF = onFiltros ?? setPropios;
@@ -228,15 +237,29 @@ export default function ListaDeDocumentos({
         : false,
   });
 
-  const docs = lista.data?.documentos ?? [];
+  // §9.70: lo del período de la pestaña.
+  const docs = (lista.data?.documentos ?? []).filter((d) =>
+    delOrigen(d, origen),
+  );
   const visibles = docs.filter((d) => pasa(d, f));
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
   // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de
   // las fechas (la NC 116 de noviembre anula la 377, de octubre) SÍ va en
-  // la lista, sola, en su lugar por número; su línea dice qué anula.
-  // Felipe: *"no logro ver las notas de crédito que hemos emitido"*.
-  const delRango = new Map(docs.map((d) => [d.id, d]));
-  const enLaLista = visibles;
+  // la lista; su línea dice qué anula.
+  // §9.68 (09-12, Felipe con la 481 de Santo Tomás): la historia de cada
+  // documento, aunque sea de otro mes. El motor manda aparte (`parientes`)
+  // la factura de otro mes de una nota del período y la nota de otro mes
+  // de una factura del período. Van en su grupo con el chip de su mes, de
+  // los tipos marcados, y no suman en el resumen ni entran al reporte.
+  const parientes = (lista.data?.parientes ?? []).filter((d) =>
+    delOrigen(d, origen),
+  );
+  const deOtroMes = deOtroMesEnLaLista(visibles, docs, parientes, f);
+  const delRango = new Map([...docs, ...parientes].map((d) => [d.id, d]));
+  const enLaLista = [
+    ...visibles,
+    ...parientes.filter((d) => deOtroMes.has(d.id)),
+  ];
   const conModificar = enLaLista.some(modificable);
   const ids = new Set(enLaLista.map((d) => d.id));
   const hijos = new Map<number, DocumentoDeLaLista[]>();
@@ -265,11 +288,14 @@ export default function ListaDeDocumentos({
   // trajo el motor (`docs`), así los filtros no cambian el orden.
   const raices = porNumero(
     enLaLista.filter((d) => d.modifica_id == null || !ids.has(d.modifica_id)),
-    docs,
+    [...docs, ...parientes],
   );
   // El reporte va en el mismo orden que la lista (Felipe, 09-11: *"sí, el
   // reporte también por número"*): cada documento con sus notas debajo.
-  const enOrden = raices.flatMap((d) => [d, ...notasDebajo(d.id)]);
+  // Lo de otro mes no entra (§9.68): el reporte es del período.
+  const enOrden = raices
+    .flatMap((d) => [d, ...notasDebajo(d.id)])
+    .filter((d) => !deOtroMes.has(d.id));
 
   // El resumen de lo que se ve (la maqueta): lo por confirmar no suma.
   const r = { neto: 0, iva: 0, total: 0, fac: 0, bol: 0, notas: 0, pc: 0 };
@@ -404,6 +430,21 @@ export default function ListaDeDocumentos({
             >
               {nivel > 0 && <span className="text-gray-300">└ </span>}
               {d.nombre ?? d.titulo}
+              {origen === "todo" && d.origen === "sin_origen" && (
+                // §9.70: ni evento, ni caja, ni Aloha (asignarlo: sprint c).
+                <span className="ml-1.5 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-800">
+                  Sin origen
+                </span>
+              )}
+              {deOtroMes.has(d.id) && (
+                // §9.68: de otro mes, por su historia; no suma arriba.
+                <span
+                  className="ml-1.5 rounded-full border border-violet-200 bg-violet-50 px-1.5 text-[10px] font-semibold text-violet-700"
+                  title="De otro mes: se ve por su historia y no suma en el resumen ni en el reporte"
+                >
+                  {mesDe(d.fecha_emision, f.desde, f.hasta) ?? "otro mes"}
+                </span>
+              )}
             </p>
             {/* En una línea: si no cabe (los folios de prueba tienen 10
                 dígitos), termina en «…» y se lee entera al pasar el mouse. */}
@@ -573,186 +614,148 @@ export default function ListaDeDocumentos({
     </div>
   );
 
-  const ladoBoton = (k: "emitidos" | "recibidos", t: string) => (
-    <button
-      type="button"
-      aria-pressed={lado === k}
-      onClick={() => setLado(k)}
-      className={`rounded-md px-3 py-1.5 text-xs font-semibold ${lado === k ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-50"}`}
-    >
-      {t}
-    </button>
-  );
-
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-lg border border-gray-300 bg-white p-0.5">
-        {ladoBoton("emitidos", "Emitidos")}
-        {ladoBoton("recibidos", "Recibidos")}
-      </div>
-
-      {lado === "recibidos" ? (
-        // §9.28: el Libro de Compras de facturacion.cl (el 06-11 se creyó
-        // que su integración no lo traía; está en un manual aparte).
-        <RecibidosDelMes />
-      ) : (
-        <>
-          <section
-            aria-label="Resumen"
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-          >
-            {tarjeta("Neto", clp(r.neto), "antes del IVA")}
-            {tarjeta("IVA", clp(r.iva), "19 %")}
-            {tarjeta(
-              "Total",
-              clp(r.total),
-              "con IVA, menos las notas de crédito",
-            )}
-            {tarjeta(
-              "Documentos",
-              String(r.fac + r.bol + r.notas),
-              `${cuantas(r.fac, "factura")} · ${cuantas(r.bol, "boleta")} · ${cuantas(r.notas, "nota")}`,
-            )}
-            {tarjeta(
-              "Por confirmar",
-              String(r.pc),
-              "enviados sin respuesta",
-              r.pc > 0,
-            )}
-          </section>
-
-          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3">
-            <label className="relative block w-full sm:w-64">
-              <span className="sr-only">Buscar</span>
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="search"
-                value={f.q}
-                placeholder="Buscar por N° o cliente"
-                autoComplete="off"
-                onChange={(e) => poner({ q: e.target.value })}
-                className={`${casilla} w-full pl-8`}
-              />
-            </label>
-            <div className="w-48">
-              <span className="sr-only">Tipo</span>
-              <SelectWithSearch
-                options={TIPOS}
-                value={f.tipo}
-                onChange={(v) => poner({ tipo: (v || "todos") as Tipo })}
-                tamano="sm"
-                sinLimpiar
-                mostrarConteo={false}
-              />
-            </div>
-            <div className="w-48">
-              <span className="sr-only">Estado</span>
-              <SelectWithSearch
-                options={ESTADOS}
-                value={f.estado}
-                onChange={(v) => poner({ estado: (v || "todos") as Estado })}
-                tamano="sm"
-                sinLimpiar
-                mostrarConteo={false}
-              />
-            </div>
-            <div className="flex items-center gap-1.5 text-sm text-gray-500">
-              <label>
-                <span className="sr-only">Desde</span>
-                <input
-                  type="date"
-                  value={f.desde}
-                  onChange={(e) => poner({ desde: e.target.value })}
-                  className={casilla}
-                />
-              </label>
-              a
-              <label>
-                <span className="sr-only">Hasta</span>
-                <input
-                  type="date"
-                  value={f.hasta}
-                  onChange={(e) => poner({ hasta: e.target.value })}
-                  className={casilla}
-                />
-              </label>
-            </div>
-            <div className="ml-auto flex gap-2">
-              <button
-                type="button"
-                onClick={() => setF(filtrosDeHoy())}
-                className={boton}
-              >
-                Limpiar
-              </button>
-              <button
-                type="button"
-                disabled={!visibles.length}
-                onClick={() => descargarReporte(f, enOrden)}
-                className={boton}
-              >
-                <Download size={13} /> Reporte (CSV)
-              </button>
-            </div>
-            {!rangoOk && (
-              <p className="w-full text-xs text-red-600">
-                La fecha «desde» va antes que «hasta».
-              </p>
-            )}
-          </div>
-
-          {lista.isPending ? (
-            <p className="text-sm text-gray-400">Cargando…</p>
-          ) : lista.isError ? (
-            <p className="text-sm text-red-600">
-              {humanizeApiError(lista.error, "No se pudo cargar la lista.")}
-            </p>
-          ) : raices.length === 0 ? (
-            <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-              No hay documentos con estos filtros.{" "}
-              <button
-                type="button"
-                onClick={() => setF(filtrosDeHoy())}
-                className="font-semibold text-blue-600 hover:underline"
-              >
-                Limpiar los filtros
-              </button>
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-4">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-gray-500">
-                    <th className="pb-2 pl-2 font-medium">Documento</th>
-                    <th className="pb-2 font-medium">Cliente</th>
-                    <th className="pb-2 pr-2 text-right font-medium">Neto</th>
-                    <th className="pb-2 pr-2 text-right font-medium">IVA</th>
-                    <th className="pb-2 pr-2 text-right font-medium">Total</th>
-                    <th className="pb-2 font-medium">Estado</th>
-                    <th className="pb-2 text-right font-medium">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {raices.map((d) => {
-                    // §9.42: el documento con notas y todas ellas, un solo
-                    // bloque gris con la barra roja seguida.
-                    const notas = notasDebajo(d.id);
-                    return [
-                      fila(d, 0, notas.length > 0),
-                      ...notas.map((n) => fila(n, 1, true)),
-                    ];
-                  })}
-                </tbody>
-              </table>
-            </div>
+      {/* §9.71: Recibidos salió a «Más…» de la página; acá, lo emitido. */}
+      <>
+        <section
+          aria-label="Resumen"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+        >
+          {tarjeta("Neto", clp(r.neto), "antes del IVA")}
+          {tarjeta("IVA", clp(r.iva), "19 %")}
+          {tarjeta(
+            "Total",
+            clp(r.total),
+            "con IVA, menos las notas de crédito",
           )}
-          {conAjustes && <ProbarLaConexion />}
-          {conAjustes && <NominaDelSii />}
-        </>
-      )}
+          {tarjeta(
+            "Documentos",
+            String(r.fac + r.bol + r.notas),
+            `${cuantas(r.fac, "factura")} · ${cuantas(r.bol, "boleta")} · ${cuantas(r.notas, "nota")}`,
+          )}
+          {tarjeta(
+            "Por confirmar",
+            String(r.pc),
+            "enviados sin respuesta",
+            r.pc > 0,
+          )}
+        </section>
+
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3">
+          <label className="relative block w-full sm:w-52">
+            <span className="sr-only">Buscar</span>
+            <Search
+              size={14}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+            <input
+              type="search"
+              value={f.q}
+              placeholder="Buscar por N° o cliente"
+              autoComplete="off"
+              onChange={(e) => poner({ q: e.target.value })}
+              className={`${casilla} w-full pl-8`}
+            />
+          </label>
+          {/* §9.68 (09-12): de a varios; lo marcado se recuerda por
+                usuario (la página lo guarda). Nada marcado, todos. */}
+          <MultiSelect
+            compacto
+            icono={<Filter size={13} />}
+            placeholder="Todos los tipos"
+            options={TIPOS.map((t) => ({
+              ...t,
+              cantidad: docs.filter((d) => String(d.tipo) === t.value).length,
+            }))}
+            value={f.tipos}
+            onChange={(v) => poner({ tipos: v as TipoDelFiltro[] })}
+          />
+          <div className="w-48">
+            <span className="sr-only">Estado</span>
+            <SelectWithSearch
+              options={ESTADOS}
+              value={f.estado}
+              onChange={(v) => poner({ estado: (v || "todos") as Estado })}
+              tamano="sm"
+              sinLimpiar
+              mostrarConteo={false}
+            />
+          </div>
+          {/* §9.69 (09-12): desde – hasta; se recuerda por usuario. */}
+          <FechasDeLaLista f={f} poner={poner} />
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
+              className={boton}
+            >
+              Limpiar
+            </button>
+            <button
+              type="button"
+              disabled={!visibles.length}
+              onClick={() => descargarReporte(f, enOrden)}
+              className={boton}
+            >
+              <Download size={13} /> Reporte (CSV)
+            </button>
+          </div>
+          {!rangoOk && (
+            <p className="w-full text-xs text-red-600">
+              La fecha «desde» va antes que «hasta».
+            </p>
+          )}
+        </div>
+
+        {lista.isPending ? (
+          <p className="text-sm text-gray-400">Cargando…</p>
+        ) : lista.isError ? (
+          <p className="text-sm text-red-600">
+            {humanizeApiError(lista.error, "No se pudo cargar la lista.")}
+          </p>
+        ) : raices.length === 0 ? (
+          <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+            No hay documentos con estos filtros.{" "}
+            <button
+              type="button"
+              onClick={() => setF(filtrosDeHoy(tiposDeFabricaDe(origen)))}
+              className="font-semibold text-blue-600 hover:underline"
+            >
+              Limpiar los filtros
+            </button>
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-4">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-gray-500">
+                  <th className="pb-2 pl-2 font-medium">Documento</th>
+                  <th className="pb-2 font-medium">Cliente</th>
+                  <th className="pb-2 pr-2 text-right font-medium">Neto</th>
+                  <th className="pb-2 pr-2 text-right font-medium">IVA</th>
+                  <th className="pb-2 pr-2 text-right font-medium">Total</th>
+                  <th className="pb-2 font-medium">Estado</th>
+                  <th className="pb-2 text-right font-medium">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {raices.map((d) => {
+                  // §9.42: el documento con notas y todas ellas, un solo
+                  // bloque gris con la barra roja seguida.
+                  const notas = notasDebajo(d.id);
+                  return [
+                    fila(d, 0, notas.length > 0),
+                    ...notas.map((n) => fila(n, 1, true)),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {conAjustes && <ProbarLaConexion />}
+        {conAjustes && <NominaDelSii />}
+      </>
     </div>
   );
 }

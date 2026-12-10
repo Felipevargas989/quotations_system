@@ -1,0 +1,88 @@
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { DIAS_DE_ALERTA } from "./antiguedad";
+import { clp } from "./solicitudes";
+
+// LO PENDIENTE, PLEGADO EN UNA FRANJA (doc 19 §9.74). Felipe, 09-12-2026:
+// *"si la lista es muy larga, los pendientes por facturar, ¿cómo se va a
+// leer el landing de esa página?"*. Con la maqueta: *"sio mandalo asi"*.
+// Arriba de «Emitidos», una línea en ámbar: cuántos, cuánto y los que pasan
+// de `DIAS_DE_ALERTA` días en rojo. Cerrada al entrar, siempre (no se
+// guarda). Al abrir, los 3 más antiguos con su acción de siempre, y «Ver
+// los N» despliega el resto. Sin pendientes no se dibuja.
+
+export const PRIMEROS = 3;
+
+export default function FranjaDePendientes({
+  que,
+  cuantos,
+  monto,
+  atrasados,
+  children,
+}: {
+  /** «Por facturar», «Por boletear», «Por aprobar». */
+  readonly que: string;
+  readonly cuantos: number;
+  readonly monto: number;
+  readonly atrasados: number;
+  /** Lo que se ve al abrir: con `limite`, solo los primeros. */
+  readonly children: (limite: number | null) => ReactNode;
+}) {
+  const [abierta, setAbierta] = useState(false);
+  const [todos, setTodos] = useState(false);
+  if (cuantos === 0) return null;
+  return (
+    <section
+      aria-label={que}
+      className="rounded-xl border border-amber-200 bg-amber-50"
+    >
+      <button
+        type="button"
+        aria-expanded={abierta}
+        onClick={() => {
+          setAbierta((a) => !a);
+          setTodos(false);
+        }}
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left"
+      >
+        {abierta ? (
+          <ChevronDown size={16} className="shrink-0 text-amber-700" />
+        ) : (
+          <ChevronRight size={16} className="shrink-0 text-amber-700" />
+        )}
+        <span className="whitespace-nowrap text-sm font-semibold text-amber-900">
+          {que}: {cuantos}
+        </span>
+        {monto > 0 && (
+          <span className="whitespace-nowrap text-sm text-amber-900">
+            {clp(monto)}
+          </span>
+        )}
+        {atrasados > 0 && (
+          <span className="whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+            {atrasados} con más de {DIAS_DE_ALERTA} días
+          </span>
+        )}
+        <span className="ml-auto whitespace-nowrap rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900">
+          {abierta ? "Ocultar" : "Ver"}
+        </span>
+      </button>
+      {abierta && (
+        // `contain` deja que la tabla ancha se desplace adentro sin estirar
+        // la página (la tabla de «Por facturar» pide 68rem).
+        <div className="space-y-2 border-t border-amber-200 bg-white px-4 py-3 [contain:inline-size]">
+          {children(todos ? null : PRIMEROS)}
+          {!todos && cuantos > PRIMEROS && (
+            <button
+              type="button"
+              onClick={() => setTodos(true)}
+              className="text-sm font-semibold text-blue-700 hover:underline"
+            >
+              Ver los {cuantos}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

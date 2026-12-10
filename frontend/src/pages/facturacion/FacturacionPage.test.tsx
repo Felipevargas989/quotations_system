@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FacturacionPage from "./FacturacionPage";
 
@@ -100,14 +106,38 @@ vi.mock("./PorFacturar", () => ({
 vi.mock("./FacturaNueva", () => ({
   default: () => <p>la factura nueva</p>,
 }));
+// §9.71: dos de cabañas y una de recepción esperando, y una ya emitida.
+const ESPERAN = [
+  { id: 1, estado: "pendiente", origen: "cabanas" },
+  { id: 2, estado: "pendiente", origen: "cabanas" },
+  { id: 3, estado: "pendiente", origen: "recepcion" },
+  { id: 4, estado: "aprobada", origen: "recepcion" },
+];
 vi.mock("../../services/solicitudes.service", () => ({
   solicitarBoleta: vi.fn(),
   solicitarFactura: vi.fn(),
   getSolicitudesDelTurno: vi.fn().mockResolvedValue({ solicitudes: [] }),
-  getSolicitudes: vi.fn().mockResolvedValue({ pendientes: 0, solicitudes: [] }),
+  getSolicitudes: vi.fn(() =>
+    Promise.resolve({ pendientes: 3, solicitudes: ESPERAN }),
+  ),
 }));
 vi.mock("./SolicitudesPorAprobar", () => ({
-  default: () => <p>Las solicitudes por aprobar</p>,
+  default: ({ origen }: { origen?: string }) => (
+    <p>Las solicitudes por aprobar de {origen}</p>
+  ),
+}));
+vi.mock("./cabanas", () => ({
+  useCabanasPorBoletear: (activa: boolean) => ({
+    data: activa
+      ? { reservas: [{ por_boletear: 5000, revisar: false }] }
+      : undefined,
+  }),
+}));
+vi.mock("./CabanasPorBoletear", () => ({
+  default: () => <p>Las cabañas de Aloha por boletear</p>,
+}));
+vi.mock("./RecibidosDelMes", () => ({
+  default: () => <p>Lo recibido del mes</p>,
 }));
 vi.mock("./NotaNueva", () => ({
   default: ({ tipo, onVolver }: { tipo: string; onVolver: () => void }) => (
@@ -127,16 +157,16 @@ const abrir = () =>
     </QueryClientProvider>,
   );
 
+// §9.71 y §9.72: las pestañas (sin el número ámbar): los orígenes y, después
+// de la línea, Caja y Pulseras.
 const pestanas = () =>
   screen
-    .queryAllByRole("button")
-    .map((b) => b.textContent)
-    .filter(
-      (t) =>
-        t === "Documentos" ||
-        t === "Tarifario" ||
-        (t ?? "").startsWith("Por facturar"),
-    );
+    .queryAllByRole("tab")
+    .map((b) => b.textContent?.replace(/\d+$/, "") ?? "");
+const numero = (pestana: string) =>
+  screen
+    .getByRole("tab", { name: new RegExp(`^${pestana}`) })
+    .querySelector('[title="Pendientes"]')?.textContent ?? null;
 
 afterEach(() => {
   cleanup();
@@ -156,28 +186,41 @@ describe("la sección Facturación", () => {
     expect(screen.getByText("desde 2026-10-01")).toBeInTheDocument();
   });
 
-  it("§9.49: «Pulseras» y «Lo vendido», cada una en su pestaña, con el mismo permiso (facturacion_vendido)", () => {
+  it("§9.72: «Pulseras» es pestaña, con su permiso (facturacion_vendido), y «Lo vendido» salió", () => {
     rol = "administrador";
     permisos = ["facturacion_documentos", "facturacion_vendido"];
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Pulseras" }));
+    expect(pestanas()).toEqual([
+      "Eventos",
+      "Cabañas",
+      "Recepción",
+      "Todo",
+      "Pulseras",
+    ]);
+    fireEvent.click(screen.getByRole("tab", { name: "Pulseras" }));
     expect(screen.getByText("Las pulseras")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /^Todo/ }));
+    expect(screen.getByText("lista de documentos")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver lo vendido" })).toBeNull();
     expect(screen.queryByText("La tabla de lo vendido")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Lo vendido" }));
-    expect(screen.getByText("La tabla de lo vendido")).toBeInTheDocument();
-    expect(screen.queryByText("Las pulseras")).toBeNull();
     cleanup();
     permisos = ["facturacion_documentos"];
     abrir();
-    expect(screen.queryByRole("button", { name: "Pulseras" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Lo vendido" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Pulseras" })).toBeNull();
   });
 
-  it("recepción: «Nuevo documento» ofrece la boleta y la factura del tarifario, sin pestañas", () => {
+  it("recepción: Cabañas con lo de Aloha por boletear y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
     abrir();
-    expect(pestanas()).toEqual([]);
+    expect(pestanas()).toEqual(["Cabañas", "Caja"]);
+    // §9.74: lo pendiente parte plegado en su franja.
+    expect(screen.queryByText("Las cabañas de Aloha por boletear")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Por boletear: 1/ }));
+    expect(
+      screen.getByText("Las cabañas de Aloha por boletear"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("lista de documentos")).toBeNull();
+    expect(numero("Cabañas")).toBe("1");
     expect(screen.queryByText("Boleta suelta")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Por boletear/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Emitidas hoy/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nuevo DTE" }));
     expect(
@@ -193,14 +236,56 @@ describe("la sección Facturación", () => {
     ).toBeInTheDocument();
   });
 
-  it("operaciones: «Documentos» y «Por facturar» abajo, y la boleta y la factura arriba", () => {
+  it("operaciones: un solo nivel por origen, con lo pendiente arriba y lo emitido abajo (§9.71)", async () => {
     rol = "operaciones";
     abrir();
-    expect(pestanas()).toEqual(["Documentos", "Por facturar (1)"]);
-    fireEvent.click(screen.getByRole("button", { name: "Por facturar (1)" }));
+    expect(pestanas()).toEqual([
+      "Eventos",
+      "Cabañas",
+      "Recepción",
+      "Todo",
+      "Caja",
+    ]);
+    // Ya no son pestañas.
+    for (const fuera of ["Documentos", "Solicitudes", "Por facturar (1)"])
+      expect(screen.queryByRole("tab", { name: fuera })).toBeNull();
+    // Eventos: «Por facturar» arriba, plegado (§9.74), y los emitidos abajo.
+    expect(screen.queryByText("los eventos por facturar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Por facturar: 1/ }));
     expect(screen.getByText("los eventos por facturar")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Documentos" }));
     expect(screen.getByText("lista de documentos")).toBeInTheDocument();
+    expect(numero("Eventos")).toBe("1");
+    // El número cuenta lo pendiente: 1 por boletear + 2 solicitudes.
+    await waitFor(() => expect(numero("Cabañas")).toBe("3"));
+    expect(numero("Recepción")).toBe("1");
+    fireEvent.click(screen.getByRole("tab", { name: /^Cabañas/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Por boletear: 3/ }));
+    expect(
+      screen.getByText("Las cabañas de Aloha por boletear"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Las solicitudes por aprobar de cabanas"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("los eventos por facturar")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Recepción/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Por aprobar: 1/ }));
+    expect(
+      screen.getByText("Las solicitudes por aprobar de recepcion"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("lista de documentos")).toBeInTheDocument();
+    // Todo: lo pendiente de cada origen, que lleva a su pestaña.
+    fireEvent.click(screen.getByRole("tab", { name: /^Todo/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Recepción.*1 solicitudes/ }),
+    );
+    // De vuelta en la pestaña, la franja parte cerrada otra vez.
+    expect(
+      screen.queryByText("Las solicitudes por aprobar de recepcion"),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Por aprobar: 1/ }));
+    expect(
+      screen.getByText("Las solicitudes por aprobar de recepcion"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nuevo DTE" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Factura electrónica" }),
@@ -208,10 +293,21 @@ describe("la sección Facturación", () => {
     expect(screen.getByText("la factura nueva")).toBeInTheDocument();
   });
 
-  it("el administrador: el tarifario se queda, y «Nuevo documento» pregunta en una ventana qué documento (§9.22)", () => {
+  it("el administrador: Caja aparte, sin Tarifario (se fue a Mi empresa) ni Recibidos (oculto), y «Nuevo documento» pregunta qué documento (§9.22, §9.72)", () => {
     rol = "administrador";
     abrir();
-    expect(pestanas()).toEqual(["Documentos", "Por facturar (1)", "Tarifario"]);
+    expect(pestanas()).toEqual([
+      "Eventos",
+      "Cabañas",
+      "Recepción",
+      "Todo",
+      "Caja",
+    ]);
+    for (const fuera of ["Tarifario", "Recibidos", "Lo vendido", "Más…"])
+      expect(screen.queryByRole("tab", { name: fuera })).toBeNull();
+    expect(screen.queryByText("el tarifario")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Caja" }));
+    expect(screen.getByText("La caja de recepción")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nuevo DTE" }));
     for (const t of [
       "Factura electrónica",
@@ -220,38 +316,36 @@ describe("la sección Facturación", () => {
       "Nota de débito",
     ])
       expect(screen.getByRole("button", { name: t })).toBeInTheDocument();
-    expect(screen.queryByText("la boleta")).not.toBeInTheDocument();
     // El documento se arma en su propia pantalla, y «← Documentos» vuelve.
     fireEvent.click(screen.getByRole("button", { name: "Boleta electrónica" }));
-    expect(screen.getByText("la boleta")).toBeInTheDocument();
     expect(screen.getByText("Nueva boleta electrónica")).toBeInTheDocument();
     expect(pestanas()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Documentos" }));
-    expect(screen.getByText("lista de documentos")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Nuevo DTE" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Factura electrónica" }),
-    );
-    expect(screen.getByText("la factura nueva")).toBeInTheDocument();
+    expect(screen.getByText("La caja de recepción")).toBeInTheDocument();
   });
 
-  it("«Por facturar» va con «Facturar eventos», y «Documentos» con el suyo (§9.23)", () => {
+  it("cada bloque con el permiso de antes: «Por facturar» con «Facturar eventos» y lo emitido con «Documentos» (§9.23)", () => {
     rol = "operaciones";
     permisos = ["facturacion_eventos"];
     abrir();
-    expect(pestanas()).toEqual(["Por facturar (1)"]);
+    expect(pestanas()).toEqual(["Eventos"]);
+    fireEvent.click(screen.getByRole("button", { name: /Por facturar: 1/ }));
+    expect(screen.getByText("los eventos por facturar")).toBeInTheDocument();
+    expect(screen.queryByText("lista de documentos")).toBeNull();
     // Sin «Boletas y facturas del tarifario», no emite de cero.
     expect(screen.queryByRole("button", { name: "Nuevo DTE" })).toBeNull();
     cleanup();
     permisos = ["facturacion_documentos"];
     abrir();
-    expect(pestanas()).toEqual(["Documentos"]);
+    expect(pestanas()).toEqual(["Eventos", "Cabañas", "Recepción", "Todo"]);
+    expect(screen.queryByRole("button", { name: /Por facturar/ })).toBeNull();
+    expect(screen.getByText("lista de documentos")).toBeInTheDocument();
   });
 
-  it("con los interruptores: Documentos a recepción, sin el tarifario al administrador", () => {
+  it("con los interruptores: lo emitido a recepción, sin el tarifario al administrador", () => {
     permisos = ["boletas", "facturacion_documentos"];
     abrir();
-    expect(pestanas()).toContain("Documentos");
+    expect(pestanas()).toContain("Todo");
     cleanup();
     rol = "administrador";
     permisos = ["boletas", "facturacion_documentos", "facturacion_notas"];
@@ -259,16 +353,20 @@ describe("la sección Facturación", () => {
     expect(pestanas()).not.toContain("Tarifario");
   });
 
-  it("«Solicitudes» va con «Aprobar y emitir solicitudes» (§9.45): operaciones sí, recepción no", () => {
+  it("las solicitudes van con «Aprobar y emitir solicitudes» (§9.45): operaciones sí, recepción no", async () => {
     rol = "operaciones";
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Solicitudes" }));
-    expect(screen.getByText("Las solicitudes por aprobar")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /^Recepción/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Por aprobar: 1/ }),
+    );
+    expect(
+      screen.getByText("Las solicitudes por aprobar de recepcion"),
+    ).toBeInTheDocument();
     cleanup();
     rol = "recepcion";
     abrir();
-    expect(
-      screen.queryByRole("button", { name: /^Solicitudes/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Recepción/ })).toBeNull();
+    expect(screen.queryByText(/Las solicitudes por aprobar/)).toBeNull();
   });
 });

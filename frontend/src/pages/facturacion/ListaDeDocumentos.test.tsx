@@ -201,6 +201,13 @@ const elegir = (actual: string, opcion: string) => {
   fireEvent.click(screen.getByRole("button", { name: opcion }));
 };
 
+/** §9.68: de fábrica van las facturas con sus notas; «Ver todos» suma
+ *  las boletas. */
+const verTodosLosTipos = () => {
+  fireEvent.click(screen.getByRole("button", { name: /Facturas \+2/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
+};
+
 const resumen = () =>
   screen.getByRole("region", { name: "Resumen" }).textContent ?? "";
 
@@ -212,13 +219,18 @@ describe("la lista de Facturación (§9.22)", () => {
       desde: "2026-11-01",
       hasta: "2026-11-30",
     });
+    // §9.68: de fábrica, sin las boletas.
+    expect(resumen()).toContain("1 factura · 0 boletas · 1 nota");
+    expect(screen.queryByText("Boleta 500")).not.toBeInTheDocument();
+    verTodosLosTipos();
     expect(resumen()).toContain("$111.008");
     expect(resumen()).toContain("$21.092");
     expect(resumen()).toContain("$132.100");
     expect(resumen()).toContain("1 factura · 1 boleta · 1 nota");
     expect(resumen()).toMatch(/Por confirmar1/);
 
-    elegir("Todos los tipos", "Boletas");
+    fireEvent.click(screen.getByRole("button", { name: /Todos los tipos/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Boletas/ }));
     expect(resumen()).toContain("$25.000");
     expect(resumen()).toContain("0 facturas · 1 boleta · 0 notas");
     expect(screen.queryByText("Factura 20")).not.toBeInTheDocument();
@@ -227,6 +239,7 @@ describe("la lista de Facturación (§9.22)", () => {
   it("busca por N°, por cliente sin tildes y por RUT con puntos", async () => {
     abrir();
     await screen.findByText("Factura 20");
+    verTodosLosTipos();
     const buscar = screen.getByPlaceholderText("Buscar por N° o cliente");
     fireEvent.change(buscar, { target: { value: "500" } });
     expect(screen.getByText("Boleta 500")).toBeInTheDocument();
@@ -242,6 +255,7 @@ describe("la lista de Facturación (§9.22)", () => {
   it("cada uno con su estado, su condición de pago, su OC y sus notas debajo", async () => {
     abrir();
     await screen.findByText("Factura 20");
+    verTodosLosTipos();
     // El chip en una palabra; abajo, la condición de pago (§9.42: lo
     // rebajado ya no va ahí, se ve en los montos).
     expect(screen.getByText("Rebajada")).toBeInTheDocument();
@@ -554,7 +568,7 @@ describe("la lista de Facturación (§9.22)", () => {
     const onFiltros = vi.fn();
     const filtros = {
       q: "",
-      tipo: "todos" as const,
+      tipos: [] as ("33" | "39" | "61" | "56")[],
       estado: "todos" as const,
       desde: "2026-10-01",
       hasta: "2026-11-30",
@@ -598,13 +612,12 @@ describe("la lista de Facturación (§9.22)", () => {
     expect(d.getListaDeFacturacion.mock.calls.length).toBe(llamadas);
   });
 
-  it("«Recibidos» muestra lo recibido del Libro de Compras (§9.28), y la conexión solo con su permiso", async () => {
+  it("la conexión solo con su permiso; «Recibidos» salió a «Más…» de la página (§9.71)", async () => {
     abrir(true);
     await screen.findByText("Factura 20");
     expect(screen.getByText("probar la conexión")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Recibidos" }));
-    expect(screen.getByText("lo recibido del mes")).toBeInTheDocument();
-    expect(screen.queryByText("Factura 20")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Recibidos" })).toBeNull();
+    expect(screen.queryByText("lo recibido del mes")).toBeNull();
   });
 
   it("el PDF que no llegó se trae al pincharlo, y el XML se pide a facturacion.cl con su botón (§9.33)", async () => {
