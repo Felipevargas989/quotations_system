@@ -14,7 +14,9 @@ export interface PaymentTransaction {
   transaction_date: string;
   reference_number?: string;
   notes?: string;
-  created_by: string;
+  created_by?: string | null;
+  /** El nombre de quien lo registró (10-12-2026); vacío en lo anterior. */
+  registrado_por?: string | null;
   created_at: string;
   receipt_photo_url?: string;
   /** Las piezas de un mismo pago repartido en varias cuotas comparten

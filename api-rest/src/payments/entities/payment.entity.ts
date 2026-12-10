@@ -28,7 +28,10 @@ export class PaymentTransaction {
   payment_method: string;
   transaction_date: string;
   notes?: string;
-  created_by: Date;
+  /** Quién registró el pago: el usuario de la sesión (`auth.users`).
+   *  Vacío en lo anterior al 10-12-2026 y en lo que no registra una
+   *  persona. */
+  created_by?: string | null;
   created_at: Date;
   receipt_photo_url?: string;
   /** Las piezas de un mismo pago repartido en cuotas comparten este
