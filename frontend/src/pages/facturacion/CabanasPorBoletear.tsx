@@ -19,6 +19,7 @@ import ChipDeDias from "./ChipDeDias";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import EmisionEnTanda from "./EmisionEnTanda";
 import { matchesSearch } from "../../utils/searchMatch";
 
 // «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4 y §5; Felipe, 30-11-2026).
@@ -57,15 +58,24 @@ const CHIP_DEL_MOTIVO = {
   },
 } as const;
 
+/** §9.77: lo que entra a la tanda. */
+const esMarcable = (r: ReservaPorBoletear) =>
+  !r.revisar && !r.en_camino && r.por_boletear > 0;
+
 const cabanaDe = (r: ReservaPorBoletear) =>
   r.numero ? `Cabaña ${r.numero}` : (r.cabana ?? "Cabaña");
 
 function Fila({
   r,
   solicita,
+  marcada = false,
+  onMarcar,
 }: {
   readonly r: ReservaPorBoletear;
   readonly solicita: boolean;
+  /** §9.77: la casilla de la tanda (sin ella, la fila no se marca). */
+  readonly marcada?: boolean;
+  readonly onMarcar?: (si: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [abierta, setAbierta] = useState(false);
@@ -139,7 +149,29 @@ function Fila({
 
   return (
     <>
-      <tr className={`border-t border-gray-100 ${fondo}`}>
+      <tr
+        onClick={(ev) => {
+          // Como en «Por facturar»: pinchar la fila la marca; los botones,
+          // enlaces y la casilla hacen lo suyo.
+          if (
+            !onMarcar ||
+            (ev.target as HTMLElement).closest("a, button, input, label")
+          )
+            return;
+          onMarcar(!marcada);
+        }}
+        className={`border-t border-gray-100 ${marcada ? "bg-blue-50" : fondo} ${onMarcar ? "cursor-pointer hover:bg-blue-50/60" : ""}`}
+      >
+        <td className="w-9 px-3 py-2">
+          {onMarcar && (
+            <input
+              type="checkbox"
+              aria-label={`Marcar ${cabanaDe(r)}`}
+              checked={marcada}
+              onChange={(ev) => onMarcar(ev.target.checked)}
+            />
+          )}
+        </td>
         <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-900">
           {r.codigo ?? "—"}
         </td>
@@ -204,7 +236,7 @@ function Fila({
       </tr>
       {r.revisar && (
         <tr className="bg-red-50">
-          <td colSpan={8} className="px-3 pb-2 text-xs text-red-700">
+          <td colSpan={9} className="px-3 pb-2 text-xs text-red-700">
             Se boleteó {clp(r.boleteado)} y en Aloha hoy figura pagado{" "}
             {clp(r.pagado)}: un pago se revirtió o se reembolsó después de
             boletear. Se arregla con una nota de crédito.
@@ -213,7 +245,7 @@ function Fila({
       )}
       {abierta && !r.revisar && !r.en_camino && (
         <tr className={fondo}>
-          <td colSpan={8} className="px-3 pb-3">
+          <td colSpan={9} className="px-3 pb-3">
             <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3">
               <div role="group" aria-label="Documento">
                 <span className="text-xs text-gray-500">Documento</span>
@@ -339,6 +371,9 @@ export default function CabanasPorBoletear({
 }) {
   const q = useCabanasPorBoletear(true);
   const [buscar, setBuscar] = useState("");
+  const queryClient = useQueryClient();
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [enTanda, setEnTanda] = useState<ReservaPorBoletear[] | null>(null);
   if (q.isLoading)
     return (
       <p className="text-sm text-gray-500">Cargando las reservas de Aloha…</p>
@@ -363,8 +398,38 @@ export default function CabanasPorBoletear({
           limite ?? undefined,
         );
   if (limite === 0) return null;
+  // §9.77: se marca lo que se puede boletear ahora (ni «Revisar» ni «En
+  // camino»); la tanda lleva solo boletas.
+  const marcables = reservas.filter(esMarcable);
+  const marcar = (id: string, si: boolean) =>
+    setMarcadas((m) => {
+      const n = new Set(m);
+      if (si) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const elegidas = (q.data?.reservas ?? []).filter(
+    (r) => esMarcable(r) && marcadas.has(r.reserva_id),
+  );
+  const alDia = () => {
+    void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_DEL_TURNO });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
+    void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
+  };
   return (
     <div className="space-y-3">
+      {enTanda && (
+        <EmisionEnTanda
+          reservas={enTanda}
+          solicita={solicita}
+          onCambio={alDia}
+          onCerrar={() => {
+            setEnTanda(null);
+            setMarcadas(new Set());
+          }}
+        />
+      )}
       {q.data && !q.data.conectado && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Eventia todavía no tiene la llave de la API de Aloha: los montos
@@ -375,6 +440,22 @@ export default function CabanasPorBoletear({
         buscar={buscar}
         onBuscar={setBuscar}
         placeholder="Buscar por reserva, cabaña, huésped o correo"
+        accion={
+          <button
+            type="button"
+            onClick={() => setEnTanda(elegidas)}
+            disabled={elegidas.length === 0}
+            title={
+              elegidas.length === 0
+                ? "Marca las cabañas para boletearlas juntas"
+                : undefined
+            }
+            className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {solicita ? "Solicitar" : "Emitir"} seleccionadas
+            {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
+          </button>
+        }
         vacio={
           (q.data?.reservas ?? []).length === 0
             ? "No hay cabañas por boletear. Aparecen solas cuando el huésped hace check-in en Aloha (o al día siguiente de su llegada, si no lo hizo)."
@@ -386,6 +467,25 @@ export default function CabanasPorBoletear({
         <table className={`${CLASE_TABLA} min-w-full`}>
           <thead>
             <tr className="text-left">
+              <th className="w-9 px-3">
+                <input
+                  type="checkbox"
+                  aria-label="Marcar todas"
+                  checked={
+                    marcables.length > 0 &&
+                    marcables.every((r) => marcadas.has(r.reserva_id))
+                  }
+                  onChange={(ev) =>
+                    setMarcadas((m) => {
+                      const n = new Set(m);
+                      for (const r of marcables)
+                        if (ev.target.checked) n.add(r.reserva_id);
+                        else n.delete(r.reserva_id);
+                      return n;
+                    })
+                  }
+                />
+              </th>
               <th className="px-3">Reserva</th>
               <th className="px-3">Cabaña</th>
               <th className="px-3">Huésped</th>
@@ -398,7 +498,15 @@ export default function CabanasPorBoletear({
           </thead>
           <tbody>
             {reservas.map((r) => (
-              <Fila key={r.reserva_id} r={r} solicita={solicita} />
+              <Fila
+                key={r.reserva_id}
+                r={r}
+                solicita={solicita}
+                marcada={marcadas.has(r.reserva_id)}
+                onMarcar={
+                  esMarcable(r) ? (si) => marcar(r.reserva_id, si) : undefined
+                }
+              />
             ))}
           </tbody>
         </table>

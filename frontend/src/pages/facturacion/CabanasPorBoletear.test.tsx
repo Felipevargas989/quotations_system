@@ -155,4 +155,27 @@ describe("Cabañas por boletear", () => {
     ).toBeDisabled();
     expect(screen.getByText(/escribe el RUT/)).toBeInTheDocument();
   });
+
+  it("§9.77: se marcan varias (casilla o fila) y «Emitir seleccionadas» abre la tanda; la de «Revisar» no se marca", async () => {
+    pintar(false);
+    await screen.findByText("VDSQ-000623");
+    const boton = screen.getByRole("button", { name: /Emitir seleccionadas/ });
+    expect(boton).toBeDisabled();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3); // todas + 2
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
+    fireEvent.click(screen.getByText("VDSQ-000700"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
+    );
+    expect(screen.getByText("¿Emitir 0 boletas por $0?")).toBeInTheDocument();
+    expect(api.boletearReserva).not.toHaveBeenCalled();
+  });
+
+  it("§9.77: recepción ve «Solicitar seleccionadas»", async () => {
+    pintar(true);
+    await screen.findByText("VDSQ-000623");
+    expect(
+      screen.getByRole("button", { name: /Solicitar seleccionadas/ }),
+    ).toBeInTheDocument();
+  });
 });
