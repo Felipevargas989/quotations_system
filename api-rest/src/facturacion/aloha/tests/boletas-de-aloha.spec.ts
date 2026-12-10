@@ -277,7 +277,7 @@ describe('boletear una reserva', () => {
         Promise.resolve({ id: 2, folio: 400, estado: 'emitido' }),
       ),
     };
-    const logger = { setContext: jest.fn(), info: jest.fn() };
+    const logger = { setContext: jest.fn(), info: jest.fn(), warn: jest.fn() };
     const servicio = new BoletasDeAlohaService(
       reservas as never,
       cliente as never,
@@ -293,6 +293,39 @@ describe('boletear una reserva', () => {
   const usuario = (role: UserRole) =>
     ({ id: 'u', company_id: 1, role }) as unknown as User;
   const dto = { correo: 'Huesped@Correo.cl', medio_de_pago: 'debito' as const };
+
+  it('§9.81: el contacto de la reserva sin correo es el teléfono de Aloha, leído en el momento; si Aloha falla, nulo', async () => {
+    const { servicio, cliente, reservas } = armar(reserva({}));
+    cliente.reserva.mockResolvedValueOnce({
+      id: ID,
+      guest: { email: null, phone: ' +56 9 9318 8569 ' },
+    } as never);
+    await expect(servicio.contacto(1, ID)).resolves.toEqual({
+      telefono: '+56 9 9318 8569',
+      correo: null,
+    });
+    expect(reservas.guardar).not.toHaveBeenCalled();
+    cliente.reserva.mockResolvedValueOnce({
+      id: ID,
+      contact_phone: '+61424139724',
+    } as never);
+    await expect(servicio.contacto(1, ID)).resolves.toMatchObject({
+      telefono: '+61424139724',
+    });
+    cliente.reserva.mockRejectedValueOnce(new Error('Aloha respondió 500'));
+    await expect(servicio.contacto(1, ID)).resolves.toEqual({
+      telefono: null,
+      correo: null,
+    });
+  });
+
+  it('§9.81: el contacto de una reserva de otra empresa no se lee', async () => {
+    const { servicio, cliente } = armar(null);
+    await expect(servicio.contacto(2, ID)).rejects.toThrow(
+      'no está en Eventia',
+    );
+    expect(cliente.reserva).not.toHaveBeenCalled();
+  });
 
   it('recepción manda la solicitud por lo pagado menos lo boleteado, leído de nuevo en Aloha', async () => {
     const { servicio, cliente, reservas, solicitudes, boletas } = armar(

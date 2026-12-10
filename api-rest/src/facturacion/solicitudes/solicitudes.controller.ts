@@ -16,7 +16,7 @@ import { BoletaSueltaDto } from '../boletas/boleta.dto';
 import { DEL_TARIFARIO } from '../cargos-del-tarifario';
 import type { DtePedido } from '../facturas/borrador';
 import { DtePedidoDto } from '../facturas/factura.dto';
-import { RechazarSolicitudDto } from './solicitudes.dto';
+import { AprobarSolicitudDto, RechazarSolicitudDto } from './solicitudes.dto';
 import { SolicitudesService } from './solicitudes.service';
 
 // LAS SOLICITUDES DE RECEPCIÓN (doc 19 §9.45). Mandarlas es de «Boletas y
@@ -71,9 +71,13 @@ export class SolicitudesController {
   @Permiso('facturacion_solicitudes')
   @Post(':id/aprobar')
   @Roles(...OPERATIONS_AND_UP)
-  aprobar(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
+  aprobar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AprobarSolicitudDto,
+    @CurrentUser() user: User,
+  ) {
     this.logger.info(`POST /facturacion/solicitudes/${id}/aprobar`);
-    return this.solicitudes.aprobar(user, id);
+    return this.solicitudes.aprobar(user, id, dto ?? {});
   }
 
   @Permiso('facturacion_solicitudes')
