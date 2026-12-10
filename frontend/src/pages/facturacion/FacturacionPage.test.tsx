@@ -103,6 +103,9 @@ vi.mock("./CierresDeCaja", () => ({
 vi.mock("./PorFacturar", () => ({
   default: () => <p>los eventos por facturar</p>,
 }));
+vi.mock("../../components/FileViewLink", () => ({
+  default: () => <span>Ver</span>,
+}));
 vi.mock("./FacturaNueva", () => ({
   default: () => <p>la factura nueva</p>,
 }));
@@ -211,7 +214,7 @@ describe("la sección Facturación", () => {
 
   it("recepción: Cabañas con lo de Aloha por boletear y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
     abrir();
-    expect(pestanas()).toEqual(["Cabañas", "Caja"]);
+    expect(pestanas()).toEqual(["Cabañas", "Recepción", "Caja"]);
     // §9.74: lo pendiente parte plegado en su franja.
     expect(screen.queryByText("Las cabañas de Aloha por boletear")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Por boletear: 1/ }));
@@ -363,10 +366,18 @@ describe("la sección Facturación", () => {
     expect(
       screen.getByText("Las solicitudes por aprobar de recepcion"),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Solicitar boleta")).toBeNull();
     cleanup();
+    // Felipe, 09-12-2026: recepción ve la pestaña, pero para solicitar.
     rol = "recepcion";
     abrir();
-    expect(screen.queryByRole("tab", { name: /^Recepción/ })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Recepción/ }));
     expect(screen.queryByText(/Las solicitudes por aprobar/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Por aprobar/ })).toBeNull();
+    expect(
+      await screen.findByText("Aún no hay solicitudes en este turno."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Solicitar factura/ }));
+    expect(screen.getByText("la factura nueva")).toBeInTheDocument();
   });
 });
