@@ -46,6 +46,7 @@ describe('Permisos por cargo: la cuenta', () => {
       'belia',
       'calendario',
       'postventa',
+      'pagos_ordenar',
       'proveedores',
       'boletas',
       'facturacion_eventos',
@@ -116,6 +117,17 @@ describe('Permisos por cargo: la cuenta', () => {
         dentroDe: ['postventa'],
       }),
     ).toBe(true);
+    // @Exige: el interruptor no vale sin su sección (la varita).
+    const varita = {
+      roles: OA,
+      permiso: ['pagos_ordenar'],
+      exige: ['postventa'],
+    } as const;
+    expect(pasa('operaciones', ['pagos_ordenar'], varita)).toBe(false);
+    expect(pasa('operaciones', ['postventa'], varita)).toBe(false);
+    expect(pasa('operaciones', ['pagos_ordenar', 'postventa'], varita)).toBe(
+      true,
+    );
     // Sin permisos: solo el @Roles, como siempre.
     expect(pasa('vendedor', [], { roles: OA })).toBe(false);
     expect(pasa('vendedor', [], {})).toBe(true);

@@ -1,7 +1,7 @@
 import { API_ROUTES } from "../constants/api.routes";
 import { CreatePayment } from "../types/payments.types";
 import { Quotation } from "../types/quotations.types";
-import { apiRequest } from "./api";
+import { api, apiRequest } from "./api";
 import { celebrarConBelia } from "../utils/celebrarConBelia";
 
 // Get payments for a specific quotation
@@ -90,4 +90,105 @@ export const getEventosSinPlan = async (): Promise<unknown[]> => {
   return Array.isArray(response)
     ? response
     : ((response as { data?: unknown[] } | null)?.data ?? []);
+};
+
+// LA VARITA «ORDENAR PAGOS» (doc 14 §Ordenar pagos, 10-12-2026). Proponer
+// no cambia nada; aplicar manda la huella de la propuesta (409 si el plan
+// cambió entretanto).
+export type EstadoDelComprobante =
+  | "calza"
+  | "no_calza"
+  | "sin_comprobante"
+  | "sin_leer";
+
+export interface PropuestaDeOrden {
+  puede: boolean;
+  motivo?: string;
+  yaOrdenado: boolean;
+  huella: string;
+  total: number;
+  pagos: {
+    numero: number;
+    medio: string | null;
+    monto: number;
+    fecha: string;
+    comprobante: EstadoDelComprobante;
+  }[];
+  saldos: {
+    payment_number: number;
+    amount: number;
+    due_date: string;
+    payment_type: string;
+    status: string;
+  }[];
+  avisos: string[];
+}
+
+export const proponerOrden = async (
+  quotationId: Quotation["id"],
+): Promise<PropuestaDeOrden> =>
+  apiRequest(API_ROUTES.PAYMENTS_ORDENAR_PROPUESTA, "POST", {
+    quotation_id: quotationId,
+  }) as Promise<PropuestaDeOrden>;
+
+export const aplicarOrden = async (
+  quotationId: Quotation["id"],
+  huella: string,
+): Promise<{ ordenado: boolean; yaOrdenado: boolean; cuotas: number }> =>
+  apiRequest(API_ROUTES.PAYMENTS_ORDENAR, "POST", {
+    quotation_id: quotationId,
+    huella,
+  }) as Promise<{ ordenado: boolean; yaOrdenado: boolean; cuotas: number }>;
+
+/** El plan acordado: la foto más antigua del plan (null si nunca se
+ *  ordenó). */
+export interface PlanAcordado {
+  guardado_en: string;
+  guardado_por: string | null;
+  cuotas: {
+    payment_number: number;
+    payment_type: string;
+    due_date: string;
+    amount: number;
+    notes: string | null;
+  }[];
+}
+
+export const getPlanAcordado = async (
+  quotationId: Quotation["id"],
+): Promise<PlanAcordado | null> => {
+  const r = (await apiRequest(
+    API_ROUTES.PAYMENTS_PLAN_ACORDADO,
+    "GET",
+    undefined,
+    { quotationId },
+  )) as { plan: PlanAcordado | null } | null;
+  return r?.plan ?? null;
+};
+
+/** BelIA lee el comprobante elegido en «Registrar pago» (doc 20 §27): monto,
+ *  fecha y medio propuestos. No guarda nada. */
+export interface LecturaDelComprobante {
+  propuesta: {
+    monto: number | null;
+    fecha: string | null;
+    medio: string | null;
+  } | null;
+  avisos: string[];
+}
+
+export const leerComprobante = async (
+  archivo: File,
+  quotationId: Quotation["id"],
+): Promise<LecturaDelComprobante> => {
+  const form = new FormData();
+  form.append("file", archivo);
+  const { data } = await api.request({
+    url: API_ROUTES.PAYMENTS_COMPROBANTES_LEER,
+    method: "POST",
+    params: { quotationId },
+    data: form,
+    headers: { "Content-Type": undefined },
+  });
+  return data as LecturaDelComprobante;
 };

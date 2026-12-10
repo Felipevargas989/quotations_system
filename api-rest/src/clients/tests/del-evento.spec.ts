@@ -20,6 +20,11 @@ type ConMetodos = { prototype: object };
 const PUERTAS: [ConMetodos, string, DondeEstaElEvento][] = [
   [PaymentsController, 'createPaymentPlan', { body: 'quotation_id' }],
   [PaymentsController, 'editarPlan', { body: 'quotation_id' }],
+  // La varita y BelIA que lee el comprobante (doc 14, 10-12-2026).
+  [PaymentsController, 'proponerOrden', { body: 'quotation_id' }],
+  [PaymentsController, 'aplicarOrden', { body: 'quotation_id' }],
+  [PaymentsController, 'planAcordado', { query: 'quotationId' }],
+  [PaymentsController, 'leerElComprobante', { query: 'quotationId' }],
   [PaymentsController, 'createPaymentTransaction', { body: 'quotation_id' }],
   [
     PaymentsController,

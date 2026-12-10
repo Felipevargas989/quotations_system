@@ -57,6 +57,7 @@ export class PaymentsRepository {
           payment_method,
           receipt_photo_url,
           created_at,
+          created_by,
           pago_grupo
         )
       `,
@@ -129,6 +130,7 @@ export class PaymentsRepository {
       payment_method,
       receipt_photo_url,
       created_at,
+      created_by,
       pago_grupo
     )
   `,
@@ -277,6 +279,36 @@ export class PaymentsRepository {
     return this.supabase.client
       .from('payment_transactions')
       .insert(paymentTransaction);
+  }
+
+  /**
+   * El nombre de quien registró cada pago (10-12-2026). Solo perfiles de
+   * la MISMA empresa: un `created_by` de otra empresa no devuelve nombre.
+   */
+  async nombresDeQuienesRegistraron(
+    userIds: string[],
+    companyId: Company['id'],
+  ): Promise<Map<string, string>> {
+    const nombres = new Map<string, string>();
+    if (userIds.length === 0) return nombres;
+    const { data, error } = await this.supabase.client
+      .from('user_profiles')
+      .select('user_id, full_name, email')
+      .eq('company_id', companyId)
+      .in('user_id', userIds);
+    if (error) {
+      this.logger.error(error);
+      return nombres;
+    }
+    for (const u of (data ?? []) as {
+      user_id: string;
+      full_name: string | null;
+      email: string | null;
+    }[]) {
+      const nombre = (u.full_name || '').trim() || u.email || '';
+      if (nombre) nombres.set(u.user_id, nombre);
+    }
+    return nombres;
   }
 
   async updatePayment(paymentId: Payment['id'], updatePayment: UpdatePayment) {

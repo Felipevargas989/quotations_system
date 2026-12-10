@@ -30,6 +30,8 @@ export type Permiso =
   | 'belia'
   | 'calendario'
   | 'postventa'
+  // La varita «Ordenar pagos» de Post-Venta (doc 14, 10-12-2026).
+  | 'pagos_ordenar'
   | 'proveedores'
   // Facturación (doc 19 y doc 22 §7): sus cinco, con el módulo propio
   // `facturacion`. «Facturar eventos», desde el 07-11 (doc 19 §9.23).
@@ -147,6 +149,16 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'postventa',
     area: 'operacion',
     nombre: 'Post-Venta',
+    fabrica: [O, A],
+    derecho: 'post_venta',
+  },
+  // La varita «Ordenar pagos» (doc 14 §Ordenar pagos, Felipe 10-12-2026):
+  // reordena el plan de un evento con pagos. De fábrica, los mismos que
+  // Post-Venta; se apaga aparte.
+  {
+    clave: 'pagos_ordenar',
+    area: 'operacion',
+    nombre: 'Ordenar pagos (varita)',
     fabrica: [O, A],
     derecho: 'post_venta',
   },
@@ -511,6 +523,8 @@ export type MarcasDeLaPuerta = {
   permiso?: readonly Permiso[];
   /** `@DentroDe`: una acción fina dentro de esas secciones. */
   dentroDe?: readonly Permiso[];
+  /** `@Exige`: además, todas esas secciones prendidas. */
+  exige?: readonly Permiso[];
 };
 
 /**
@@ -525,6 +539,8 @@ export type MarcasDeLaPuerta = {
  *   apagar Post-Venta cierra «Volver a pendiente», pero prenderla no se la
  *   abre a quien hoy no la tiene: las acciones finas son de la tanda 2).
  * - Una puerta sin ninguno de los dos queda como hoy, solo con su `@Roles`.
+ * - `@Exige` va encima de todo lo anterior: si falta prendida una sola de
+ *   esas secciones, la puerta no se abre (la varita exige Post-Venta).
  */
 export function pasa(
   cargo: string | null | undefined,
@@ -532,7 +548,8 @@ export function pasa(
   marcas: MarcasDeLaPuerta,
 ): boolean {
   if (!cargo) return false;
-  const { roles, permiso, dentroDe } = marcas;
+  const { roles, permiso, dentroDe, exige } = marcas;
+  if (exige?.some((p) => !prendidos.includes(p))) return false;
   const porCargo = !roles?.length || roles.includes(cargo);
   const alguna = (lista?: readonly Permiso[]) =>
     !!lista?.some((p) => prendidos.includes(p));
