@@ -47,24 +47,45 @@ const nombreDelPerfil = (user: User) =>
 
 /** Lo que guarda una solicitud de boleta para emitirla después. */
 
-/** El día en Chile en que se pidió, para ver dos iguales el mismo día. */
-const diaDe = (s: Solicitud) => hoyEnChile(new Date(s.created_at));
+/**
+ * §9.82 (Felipe, 10-12-2026: *"pueden haber muchas boletas de 15.000 pesos
+ * (…) son entradas por el día, entonces los montos van a coincidir, no es
+ * una alerta en sí"*): «Igual a otra» solo avisa dos solicitudes idénticas
+ * (mismas líneas, total, tipo y medio) pedidas con este margen o menos.
+ * Los 10 minutos son provisionales: viven solo aquí.
+ */
+export const MINUTOS_DE_SOLICITUD_REPETIDA = 10;
+
+/** Las líneas de una solicitud en un texto, para compararlas tal cual. */
+const huellaDe = (s: Solicitud) =>
+  JSON.stringify(
+    s.detalle.map((l) => [
+      l.descripcion ?? '',
+      Number(l.cantidad ?? 0),
+      Number(l.precio ?? 0),
+    ]),
+  );
+
+/** ¿Las dos son la misma venta pedida dos veces? */
+export const sonRepetidas = (a: Solicitud, b: Solicitud): boolean =>
+  a.id !== b.id &&
+  a.tipo === b.tipo &&
+  a.total === b.total &&
+  a.medio_de_pago === b.medio_de_pago &&
+  Math.abs(Date.parse(a.created_at) - Date.parse(b.created_at)) <=
+    MINUTOS_DE_SOLICITUD_REPETIDA * 60_000 &&
+  huellaDe(a) === huellaDe(b);
 
 /**
  * La solicitud como la ven las pantallas: sus líneas con IVA, a quién va,
- * quién la mandó y cómo se resolvió. `igual_a`: otra solicitud del mismo
- * día con el mismo tipo, total y medio de pago (para no emitir dos veces).
+ * quién la mandó y cómo se resolvió. `igual_a`: otra solicitud idéntica
+ * pedida con 10 minutos o menos de diferencia (§9.82; para no emitir dos
+ * veces).
  */
 const vista = (s: Solicitud, todas: Solicitud[] = []) => {
   const pedido = s.pedido as Partial<DtePedido>;
   const igual = todas.find(
-    (o) =>
-      o.id !== s.id &&
-      o.estado !== 'rechazada' &&
-      o.tipo === s.tipo &&
-      o.total === s.total &&
-      o.medio_de_pago === s.medio_de_pago &&
-      diaDe(o) === diaDe(s),
+    (o) => o.estado !== 'rechazada' && sonRepetidas(o, s),
   );
   return {
     id: s.id,

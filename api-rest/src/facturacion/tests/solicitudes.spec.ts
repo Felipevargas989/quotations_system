@@ -12,7 +12,11 @@ import {
   RechazarSolicitudDto,
 } from '../solicitudes/solicitudes.dto';
 import type { Solicitud } from '../solicitudes/solicitudes.repository';
-import { SolicitudesService } from '../solicitudes/solicitudes.service';
+import {
+  MINUTOS_DE_SOLICITUD_REPETIDA,
+  SolicitudesService,
+  sonRepetidas,
+} from '../solicitudes/solicitudes.service';
 
 /**
  * LAS SOLICITUDES DE RECEPCIÓN (doc 19 §9.45). Felipe, 09-11: recepción
@@ -387,13 +391,48 @@ describe('Aprobar y emitir, o rechazar (§9.45)', () => {
     expect(boletas.emitirSolicitada).not.toHaveBeenCalled();
   });
 
-  it('la lista avisa dos iguales del mismo día (mismo tipo, total y medio)', async () => {
+  it('la lista avisa dos idénticas pedidas con 10 minutos o menos (§9.82)', async () => {
     const { servicio } = armar();
     const a = await servicio.solicitarBoleta(RECEPCION, BOLETA);
     const b = await servicio.solicitarBoleta(RECEPCION, BOLETA);
     const l = await servicio.lista(OPER);
     expect(l.pendientes).toBe(2);
     expect(l.solicitudes.find((s) => s.id === b.id)?.igual_a).toBe(a.id);
+  });
+
+  it('§9.82: el mismo monto y medio en el día ya no avisa: hace falta lo mismo, en 10 minutos', () => {
+    expect(MINUTOS_DE_SOLICITUD_REPETIDA).toBe(10);
+    const base = {
+      id: 1,
+      tipo: 39,
+      total: 15000,
+      medio_de_pago: 'efectivo',
+      created_at: '2026-12-10T15:00:00Z',
+      detalle: [{ descripcion: 'Ticket diario', cantidad: 1, precio: 15000 }],
+    } as unknown as Solicitud;
+    const otra = (cambio: Partial<Solicitud>) =>
+      ({ ...base, id: 2, ...cambio }) as Solicitud;
+    // Idéntica a los 10 minutos: avisa.
+    expect(
+      sonRepetidas(base, otra({ created_at: '2026-12-10T15:10:00Z' })),
+    ).toBe(true);
+    // A los 11 minutos, otra entrada del día: no avisa.
+    expect(
+      sonRepetidas(base, otra({ created_at: '2026-12-10T15:11:00Z' })),
+    ).toBe(false);
+    // Mismo total y medio, pero otras líneas: no avisa.
+    expect(
+      sonRepetidas(
+        base,
+        otra({
+          detalle: [
+            { descripcion: 'Tinaja', cantidad: 1, precio: 15000 },
+          ] as Solicitud['detalle'],
+        }),
+      ),
+    ).toBe(false);
+    // Otro medio: no avisa.
+    expect(sonRepetidas(base, otra({ medio_de_pago: 'debito' }))).toBe(false);
   });
 
   it('«Resueltas» cuenta el día en que se resolvió, no el del pedido (08-12-2026)', async () => {
