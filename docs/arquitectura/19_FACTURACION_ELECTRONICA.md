@@ -4396,7 +4396,7 @@ programe"*.
   factura.
 
 Motor y pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
-laboratorio desde el 09-12-2026.
+laboratorio y **en producción desde el 09-12-2026** (PR #488).
 
 ### §9.69 El rango de fechas con atajos y el subtotal por mes (09-12-2026)
 
@@ -4421,7 +4421,7 @@ pasaselo"*, punto 5). En la lista «Documentos»:
   rango que se ve por su historia (§9.68, chip violeta) tampoco suma.
 
 Solo pantalla, sin migración. Rama `feature/visor-dte-historial`; en el
-laboratorio desde el 09-12-2026.
+laboratorio y **en producción desde el 09-12-2026** (PR #488).
 
 **Ajuste del mismo 09-12 (Felipe, después de probarlo en el lab):**
 salen los atajos (*"se agrandó mucho… dejar solamente el selector de las
@@ -4482,7 +4482,7 @@ casi nunca tiene).
 
 Las pestañas de arriba «Cabañas» (lo de Aloha por boletear) y
 «Solicitudes» siguen igual. Motor y pantalla, sin migración. Rama
-`feature/visor-dte-historial`; en el laboratorio desde el 09-12-2026.
+`feature/visor-dte-historial`; en el laboratorio y **en producción desde el 09-12-2026** (PR #488).
 
 **Los atajos, borrados (09-12, Felipe: *"bórralo"*):** `rangoDeFechas.ts`
 queda solo con las fechas guardadas por usuario; sin nada guardado, el mes
@@ -4530,7 +4530,7 @@ pestañas"*. Aprobó la maqueta de un solo nivel (*"sí, pásasela"*):
   pestaña de origen; desde «Más…», vuelve a Todo.
 
 Salen `PestanasDeOrigen` y `PorEmitir` del §9.70. Solo pantalla, sin
-migración. En el laboratorio desde el 09-12-2026.
+migración. En el laboratorio y **en producción desde el 09-12-2026** (PR #488).
 
 ### §9.72 Caja y Pulseras como pestañas; el Tarifario a Mi empresa (09-12-2026)
 
@@ -4559,7 +4559,7 @@ Recepción · Todo, pero no dejar lo demás tan apartado. Sale «Más…»:
   por ítem (tickets, tinajas, noches) y el filtro por persona; las tarjetas
   dan solo neto, IVA, total y cuántos documentos.
 
-Solo pantalla, sin migración. En el laboratorio desde el 09-12-2026.
+Solo pantalla, sin migración. En el laboratorio y **en producción desde el 09-12-2026** (PR #488).
 
 **Lo vendido, fuera (09-12, Felipe: *"sacarlo"*, después de ver la
 medición):** sale el botón «Ver lo vendido» de Todo. `LoVendido` y
@@ -4590,7 +4590,7 @@ Eventia, una prueba"*. No hace falta Restaurante.
 - **Respaldo del antes:** `02_RESPALDOS/cambios_de_datos/respaldo_origen_sin_origen_2026-12-09.json`.
 - **Orden para producción:** primero la 239, después el script de datos,
   y recién ahí el motor (pide la columna en la lista; sin ella, se cae).
-- En el laboratorio desde el 09-12-2026 (la 239 aplicada; probado con la
+- En el laboratorio y **en producción desde el 09-12-2026** (PR #488; la 239 y su script de datos, aplicados en producción ese día). En el lab, probado con la
   boleta de prueba 34 puesta en Cabañas, que se ve allí con su NC).
 
 ### §9.74 Lo pendiente, plegado en una franja (09-12-2026, sin migración)
@@ -4618,4 +4618,4 @@ dijo: *"sio mandalo asi"*.
   `DIAS_DE_ALERTA` (`pages/facturacion/antiguedad.ts`).
 - No cambia qué cuenta como pendiente ni ninguna acción: es solo cómo se
   presenta. «Documentos emitidos» y sus filtros, igual.
-- En el laboratorio desde el 09-12-2026.
+- En el laboratorio y **en producción desde el 09-12-2026** (PR #488).
