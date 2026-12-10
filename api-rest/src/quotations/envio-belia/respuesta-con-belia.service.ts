@@ -17,7 +17,11 @@ import { fechaLegible } from '../generar/fechas';
 import { costoEnDolares, MODELO_POR_DEFECTO } from '../generar/generar.service';
 import { mensajeDelSeguimiento } from '../seguimiento/contexto';
 import { fechaEnChile } from '../seguimiento/elegibles';
-import { copiasDelHilo, hiloDeLaCotizacion } from '../seguimiento/hilo';
+import {
+  copiasDelHilo,
+  decidirRespuesta,
+  hiloDeLaCotizacion,
+} from '../seguimiento/hilo';
 import {
   aTexto,
   ErrorDeOutlook,
@@ -117,6 +121,9 @@ export class RespuestaConBeliaService {
     user: User,
     instruccion: string,
     facturas: FacturasDelCorreo | null,
+    /** La persona pidió expresamente que vaya «en el hilo» (doc 20 §27):
+     *  sin hilo de la cotización, va en el último hilo con el cliente. */
+    enElHilo = false,
   ): Promise<EnvioPreparado | EnvioSaltado> {
     if (!process.env.ANTHROPIC_API_KEY?.trim()) {
       throw new ServiceUnavailableException(
@@ -148,17 +155,29 @@ export class RespuestaConBeliaService {
     // sin que nadie lo retoque no puede colgarse de una conversación ajena;
     // en el laboratorio, el «último correo del cliente» era un aviso
     // automático de Eventia).
+    //
+    // Salvo que la persona lo pida expresamente «en el hilo» (doc 20 §27;
+    // la factura 416 de la 500, el 10-12-2026, salió como correo nuevo
+    // porque el hilo real estaba en felipe@ con otro asunto): entonces, sin
+    // hilo de la cotización, va en el último hilo con el cliente
+    // (`decidirRespuesta`), y la tarjeta muestra su asunto y su buzón antes
+    // del «Sí».
     let mensajeDelHilo: MensajeDelBuzon | null = null;
     let delHilo: Array<MensajeDelBuzon & { texto: string }> = [];
+    let hiloDelCliente = false;
+    let sinHiloConElCliente = false;
     try {
       // Los buzones de la casa en orden (§23): el primero que tenga el hilo
       // de la cotización. En el laboratorio solo existe el de ensayo.
       let hilo: MensajeDelBuzon[] | null = null;
+      const encontrados: Array<{ buzon: string; mensajes: MensajeDelBuzon[] }> =
+        [];
       for (const b of ensayo ? [buzonDeContacto] : outlook.buzones) {
         const mensajes = (
           await Promise.all(correos.map((c) => outlook.buscar(b, c)))
         ).flat();
         const unicos = [...new Map(mensajes.map((m) => [m.id, m])).values()];
+        encontrados.push({ buzon: b, mensajes: unicos });
         hilo = hiloDeLaCotizacion({
           mensajes: unicos,
           numero: q.quotation_number,
@@ -168,6 +187,27 @@ export class RespuestaConBeliaService {
         if (hilo?.length) {
           buzon = b;
           break;
+        }
+      }
+      if (!hilo?.length && enElHilo) {
+        // Ya se recorrieron todos los buzones sin el hilo de la cotización:
+        // el del correo más reciente del cliente. Los avisos de Eventia no
+        // cuentan como correo del cliente.
+        const d = decidirRespuesta({
+          encontrados,
+          esDeLaCasa: (c) => esDeLaCasa(c) || outlook.esDeEventia(c),
+          esDeEventia: (c) => outlook.esDeEventia(c),
+          buzonParaNuevo: buzonDeContacto,
+          numero: q.quotation_number,
+          creada: q.created_at,
+        });
+        if (d.modo === 'saltar') return saltada(d.motivo);
+        if (d.modo === 'responder') {
+          buzon = d.buzon;
+          hilo = d.hilo;
+          hiloDelCliente = true;
+        } else {
+          sinHiloConElCliente = true;
         }
       }
       if (hilo?.some((m) => m.borrador)) {
@@ -313,6 +353,8 @@ export class RespuestaConBeliaService {
       para_real: ensayo ? correos[0] : null,
       buzon,
       en_hilo: Boolean(mensajeDelHilo),
+      ...(hiloDelCliente ? { hilo_del_cliente: true } : {}),
+      ...(sinHiloConElCliente ? { sin_hilo_con_el_cliente: true } : {}),
       asunto: mensajeDelHilo ? (delHilo[0]?.asunto ?? asunto) : asunto,
       borrador_id: borrador.id,
       enlace: borrador.enlace,
@@ -370,7 +412,7 @@ export class RespuestaConBeliaService {
           quotation_id: q.id,
           tipo: 'correo',
           next_contact_date: null,
-          note: `Borrador de correo con IA listo en el hilo de ${e.buzon}${conAdjuntos}${e.resumen ? `: ${e.resumen}` : ''}. Es un buzón personal: lo revisa y lo envía su dueño desde Outlook.`,
+          note: `Borrador de correo con IA listo en el hilo de ${e.buzon}${e.hilo_del_cliente ? ` («${e.asunto}», el último con el cliente)` : ''}${conAdjuntos}${e.resumen ? `: ${e.resumen}` : ''}. Es un buzón personal: lo revisa y lo envía su dueño desde Outlook.`,
         })
         .catch((err: unknown) =>
           this.logger.warn(`no pude anotar el borrador: ${mensajeDe(err)}`),
@@ -386,7 +428,7 @@ export class RespuestaConBeliaService {
         quotation_id: q.id,
         tipo: 'correo',
         next_contact_date: null,
-        note: `Correo enviado a ${e.para} desde ${desde}${e.en_hilo ? ', en su hilo' : ' (correo nuevo)'}${conAdjuntos}.${e.nota ? ` Se le dijo: ${e.nota}` : ''}`,
+        note: `Correo enviado a ${e.para} desde ${desde}${e.en_hilo ? (e.hilo_del_cliente ? `, en el hilo «${e.asunto}» (el último con el cliente; no es el de la cotización)` : ', en su hilo') : ' (correo nuevo)'}${conAdjuntos}.${e.nota ? ` Se le dijo: ${e.nota}` : ''}`,
       })
       .catch((err: unknown) =>
         this.logger.warn(`no pude anotar el correo: ${mensajeDe(err)}`),
@@ -396,7 +438,7 @@ export class RespuestaConBeliaService {
     );
     return {
       enviado_a: e.para,
-      aviso: `Correo enviado a ${e.para} desde ${desde}${e.en_hilo ? ', en su hilo' : ''}${conAdjuntos}.`,
+      aviso: `Correo enviado a ${e.para} desde ${desde}${e.en_hilo ? (e.hilo_del_cliente ? `, en el hilo «${e.asunto}»` : ', en su hilo') : ''}${conAdjuntos}.`,
     };
   }
 
