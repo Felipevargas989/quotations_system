@@ -111,7 +111,7 @@ export type EnvioPreparado = {
   para_real: string | null;
   buzon: string;
   en_hilo: boolean;
-  /** Solo el correo a pedido con «en el hilo» (doc 20 §27): no había hilo
+  /** Solo el correo a pedido con «en el hilo» (doc 20 §28): no había hilo
    *  de la cotización y va en el último hilo con el cliente (`asunto` es el
    *  de ese hilo). */
   hilo_del_cliente?: boolean;

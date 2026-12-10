@@ -149,7 +149,7 @@ export class EnvioDesdeElChat {
     por: { numero: number } | { id: string },
     instruccion: string,
     adjuntarFacturas: boolean,
-    // La persona pidió expresamente «en el hilo» (doc 20 §27).
+    // La persona pidió expresamente «en el hilo» (doc 20 §28).
     enElHilo = false,
   ): Promise<TarjetaDePropuesta | EnvioSaltado> {
     if (!this.respuestas) {
@@ -451,7 +451,7 @@ export class EnvioDesdeElChat {
               `Laboratorio: va a ${e.para} en vez de ${e.para_real}. Ningún cliente recibe nada.`,
             ]
           : []),
-        // Pidió «en el hilo» (doc 20 §27): dónde va a quedar, antes del «Sí».
+        // Pidió «en el hilo» (doc 20 §28): dónde va a quedar, antes del «Sí».
         ...(e.hilo_del_cliente
           ? [
               `No hay hilo de esta cotización: va en el último hilo con el cliente, «${e.asunto}», en ${e.buzon}.`,

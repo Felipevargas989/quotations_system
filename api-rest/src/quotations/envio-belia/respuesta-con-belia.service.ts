@@ -121,7 +121,7 @@ export class RespuestaConBeliaService {
     user: User,
     instruccion: string,
     facturas: FacturasDelCorreo | null,
-    /** La persona pidió expresamente que vaya «en el hilo» (doc 20 §27):
+    /** La persona pidió expresamente que vaya «en el hilo» (doc 20 §28):
      *  sin hilo de la cotización, va en el último hilo con el cliente. */
     enElHilo = false,
   ): Promise<EnvioPreparado | EnvioSaltado> {
@@ -156,7 +156,7 @@ export class RespuestaConBeliaService {
     // en el laboratorio, el «último correo del cliente» era un aviso
     // automático de Eventia).
     //
-    // Salvo que la persona lo pida expresamente «en el hilo» (doc 20 §27;
+    // Salvo que la persona lo pida expresamente «en el hilo» (doc 20 §28;
     // la factura 416 de la 500, el 10-12-2026, salió como correo nuevo
     // porque el hilo real estaba en felipe@ con otro asunto): entonces, sin
     // hilo de la cotización, va en el último hilo con el cliente

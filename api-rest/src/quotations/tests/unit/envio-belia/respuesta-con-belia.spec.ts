@@ -298,7 +298,7 @@ describe('el correo a pedido: preparar', () => {
     expect(outlook.borradorDeSeguimiento).not.toHaveBeenCalled();
   });
 
-  describe('«en el hilo» (doc 20 §27: la factura 416 de la 500, 10-12-2026)', () => {
+  describe('«en el hilo» (doc 20 §28: la factura 416 de la 500, 10-12-2026)', () => {
     /** El hilo real: en un buzón, con un asunto que no nombra la cotización,
      *  y uno más viejo del cliente en contacto@. */
     const hilosDelCliente = (buzonDelHilo: string) => (b: string) =>

@@ -1340,7 +1340,7 @@ ventanilla de chat (§7).
 | El servicio | `api-rest/src/payments/comprobantes/leer-comprobante.service.ts` |
 | La pantalla | `frontend/src/hooks/useLeerComprobante.ts`, `frontend/src/pages/postventa/lecturaDelComprobante.ts` (la mezcla, pura) y `FormularioDeRegistro.tsx` |
 | Pruebas | `payments/tests/leer-comprobante.spec.ts`; `frontend/src/pages/postventa/lecturaDelComprobante.test.ts` |
-## 27. «En el hilo»: el correo a pedido en el último hilo con el cliente (10-12-2026; rama `fix/belia-hilo-del-cliente`, sin fusionar)
+## 28. «En el hilo»: el correo a pedido en el último hilo con el cliente (10-12-2026; rama `fix/belia-hilo-del-cliente`, sin fusionar)
 
 **Lo que pasó.** El 10-12-2026, en producción, Felipe le pidió a BelIA que
 enviara la factura N° 416 al cliente de la cotización 500 «en el hilo de
