@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
-import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
 import type { MedioDePago } from "../../constants/facturacion";
 import {
@@ -12,11 +10,20 @@ import {
 } from "../../services/aloha.service";
 import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { humanizeApiError } from "../../utils/apiErrors";
-import { diasDesde, masAntiguosPrimero } from "./antiguedad";
-import ChipDeDias from "./ChipDeDias";
+import { masAntiguosPrimero } from "./antiguedad";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
-import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import CajaDePendientes from "./CajaDePendientes";
+import {
+  BotonNoEmitir,
+  CELDA,
+  CLASE_TABLA_DE_PENDIENTES,
+  CabeceraDePendientes,
+  CeldaDeTotal,
+  DosLineas,
+  FilaDeLaPregunta,
+  PreguntaDeNoEmitir,
+} from "./TablaDePendientes";
 import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
 import type { DatosDeLaFila, FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
 import { matchesSearch } from "../../utils/searchMatch";
@@ -56,6 +63,37 @@ const CHIP_DEL_MOTIVO = {
       "Pasó el día de llegada y Aloha no marca el check-in: no llegó, o falta marcarlo en Aloha.",
   },
 } as const;
+
+/**
+ * §9.82: el estado de la reserva en la columna «Estado», en una palabra:
+ * «Revisar» y «En camino» mandan sobre el check-in.
+ */
+function ChipDeLaReserva({ r }: { readonly r: ReservaPorBoletear }) {
+  const chip = r.revisar
+    ? {
+        texto: "Revisar",
+        clase: "bg-red-100 text-red-800",
+        detalle: "Se boleteó más de lo que hoy figura pagado en Aloha.",
+      }
+    : r.en_camino
+      ? {
+          texto: "En camino",
+          clase: "bg-blue-100 text-blue-800",
+          detalle: "Tiene una solicitud de recepción esperando.",
+        }
+      : r.motivo
+        ? CHIP_DEL_MOTIVO[r.motivo]
+        : null;
+  if (!chip) return null;
+  return (
+    <span
+      title={chip.detalle}
+      className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${chip.clase}`}
+    >
+      {chip.texto}
+    </span>
+  );
+}
 
 /** §9.77: lo que entra a la tanda. */
 const esMarcable = (r: ReservaPorBoletear) =>
@@ -109,8 +147,11 @@ function Fila({
   solicita,
   marcada = false,
   onMarcar,
+  telefono = null,
 }: {
   readonly r: ReservaPorBoletear;
+  /** §9.82: sin correo, el teléfono de Aloha en la línea chica. */
+  readonly telefono?: string | null;
   readonly solicita: boolean;
   /** §9.77: la casilla de la tanda (sin ella, la fila no se marca). */
   readonly marcada?: boolean;
@@ -164,7 +205,7 @@ function Fila({
         }}
         className={`border-t border-gray-100 ${marcada ? "bg-blue-50" : fondo} ${onMarcar ? "cursor-pointer hover:bg-blue-50/60" : ""}`}
       >
-        <td className="w-9 px-3 py-2">
+        <td className={`${CELDA} pl-3`}>
           {onMarcar && (
             <input
               type="checkbox"
@@ -174,82 +215,66 @@ function Fila({
             />
           )}
         </td>
-        <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-900">
-          {r.codigo ?? "—"}
+        <td className={`${CELDA} whitespace-nowrap`}>
+          <DosLineas
+            arriba={`${diaMes(r.llegada)} al ${diaMes(r.salida)}`}
+            abajo={
+              r.noches != null
+                ? `${r.noches} ${r.noches === 1 ? "noche" : "noches"}`
+                : null
+            }
+          />
         </td>
-        <td className="whitespace-nowrap px-3 py-2">
-          <div className="text-gray-900">{cabanaDe(r)}</div>
-          {r.numero && r.cabana && (
-            <div className="text-xs text-gray-500">{r.cabana}</div>
-          )}
+        <td className={CELDA}>
+          <DosLineas
+            arriba={r.codigo ?? "—"}
+            claseArriba="font-medium text-gray-900"
+            abajo={[cabanaDe(r), r.numero ? r.cabana : null]
+              .filter(Boolean)
+              .join(" · ")}
+            tituloAbajo={r.cabana ?? undefined}
+          />
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-gray-900">
-          {r.huesped ?? "—"}
+        <td className={CELDA}>
+          <DosLineas
+            arriba={r.huesped ?? "—"}
+            tituloArriba={r.huesped ?? undefined}
+            abajo={r.correo ?? (telefono ? `Tel. ${telefono}` : "Sin correo")}
+            tituloAbajo={r.correo ?? undefined}
+          />
         </td>
-        <td className="whitespace-nowrap px-3 py-2">
-          <div className="text-gray-900">
-            {diaMes(r.llegada)} al {diaMes(r.salida)}
-          </div>
-          {r.noches != null && (
-            <div className="text-xs text-gray-500">
-              {r.noches} {r.noches === 1 ? "noche" : "noches"}
-            </div>
-          )}
-          <span className="mr-1 mt-1 inline-block">
-            <ChipDeDias dias={diasDesde(r.llegada)} />
-          </span>
-          {r.motivo && (
-            <span
-              title={CHIP_DEL_MOTIVO[r.motivo].detalle}
-              className={`mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${CHIP_DEL_MOTIVO[r.motivo].clase}`}
-            >
-              {CHIP_DEL_MOTIVO[r.motivo].texto}
-            </span>
-          )}
+        <td className={CELDA}>
+          <ChipDeLaReserva r={r} />
         </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right text-gray-700">
-          {clp(r.pagado)}
-        </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right text-gray-700">
-          {clp(r.boleteado)}
-        </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-gray-900">
-          {clp(r.por_boletear)}
-        </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right">
-          {r.revisar ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
-              <AlertTriangle size={13} /> Revisar
-            </span>
-          ) : r.en_camino ? (
-            <span className="text-xs font-semibold text-blue-700">
-              En camino
-            </span>
-          ) : solicita ? null : marcando ? (
-            <ConfirmInline
-              question="¿Sacarlo?"
-              yesLabel="Sí"
-              tono="normal"
-              busy={enviando}
-              onYes={() => void yaBoleteada()}
-              onNo={() => setMarcando(false)}
-            />
-          ) : (
-            // §9.78: como en Eventos, la fila lleva solo «Ya está
-            // facturado»; emitir va arriba, sobre lo marcado.
-            <button
-              type="button"
+        <CeldaDeTotal
+          monto={clp(r.por_boletear)}
+          detalle={`pagado ${clp(r.pagado)} · boleteado ${clp(r.boleteado)}`}
+        />
+        <td className={`${CELDA} pr-3 text-right`}>
+          {!solicita && !r.revisar && !r.en_camino && (
+            // §9.82: el mismo botón de las tres pestañas.
+            <BotonNoEmitir
+              disabled={marcando}
               onClick={() => setMarcando(true)}
-              className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-            >
-              Ya está facturado
-            </button>
+            />
           )}
         </td>
       </tr>
+      {marcando && (
+        <FilaDeLaPregunta>
+          {/* En Cabañas solo «Ya está facturado» tiene dónde guardarse
+              (boleteado_fuera de la reserva); los otros dos esperan. */}
+          <PreguntaDeNoEmitir
+            motivos={["Ya está facturado"]}
+            ocupado={enviando}
+            onSi={() => void yaBoleteada()}
+            onNo={() => setMarcando(false)}
+          />
+        </FilaDeLaPregunta>
+      )}
       {r.revisar && (
         <tr className="bg-red-50">
-          <td colSpan={9} className="px-3 pb-2 text-xs text-red-700">
+          <td colSpan={7} className="px-3 pb-2 text-xs text-red-700">
             Se boleteó {clp(r.boleteado)} y en Aloha hoy figura pagado{" "}
             {clp(r.pagado)}: un pago se revirtió o se reembolsó después de
             boletear. Se arregla con una nota de crédito.
@@ -274,9 +299,10 @@ export default function CabanasPorBoletear({
   const queryClient = useQueryClient();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [enTanda, setEnTanda] = useState<ReservaPorBoletear[] | null>(null);
-  // §9.81: sin correo, el teléfono del huésped desde Aloha (solo de las que
-  // están en la ventana y no traen correo).
-  const sinCorreo = (enTanda ?? []).filter((r) => !r.correo);
+  // §9.81: sin correo, el teléfono del huésped desde Aloha. §9.82: también
+  // en la lista, en la línea chica del huésped (solo de las que no traen
+  // correo; se lee en el momento y no se guarda).
+  const sinCorreo = (q.data?.reservas ?? []).filter((r) => !r.correo);
   const contactos = useQueries({
     queries: sinCorreo.map((r) => ({
       queryKey: ["facturacion", "aloha", "contacto", r.reserva_id],
@@ -382,43 +408,34 @@ export default function CabanasPorBoletear({
               : null
         }
       >
-        <table className={`${CLASE_TABLA} min-w-full`}>
-          <thead>
-            <tr className="text-left">
-              <th className="w-9 px-3">
-                <input
-                  type="checkbox"
-                  aria-label="Marcar todas"
-                  checked={
-                    marcables.length > 0 &&
-                    marcables.every((r) => marcadas.has(r.reserva_id))
-                  }
-                  onChange={(ev) =>
-                    setMarcadas((m) => {
-                      const n = new Set(m);
-                      for (const r of marcables)
-                        if (ev.target.checked) n.add(r.reserva_id);
-                        else n.delete(r.reserva_id);
-                      return n;
-                    })
-                  }
-                />
-              </th>
-              <th className="px-3">Reserva</th>
-              <th className="px-3">Cabaña</th>
-              <th className="px-3">Huésped</th>
-              <th className="px-3">Estadía</th>
-              <th className="px-3 text-right">Pagado</th>
-              <th className="px-3 text-right">Boleteado</th>
-              <th className="px-3 text-right">Por boletear</th>
-              <th className="px-3" />
-            </tr>
-          </thead>
+        <table className={CLASE_TABLA_DE_PENDIENTES}>
+          <CabeceraDePendientes
+            casilla={
+              <input
+                type="checkbox"
+                aria-label="Marcar todas"
+                checked={
+                  marcables.length > 0 &&
+                  marcables.every((r) => marcadas.has(r.reserva_id))
+                }
+                onChange={(ev) =>
+                  setMarcadas((m) => {
+                    const n = new Set(m);
+                    for (const r of marcables)
+                      if (ev.target.checked) n.add(r.reserva_id);
+                      else n.delete(r.reserva_id);
+                    return n;
+                  })
+                }
+              />
+            }
+          />
           <tbody>
             {reservas.map((r) => (
               <Fila
                 key={r.reserva_id}
                 r={r}
+                telefono={telefonoDe(r.reserva_id)}
                 solicita={solicita}
                 marcada={marcadas.has(r.reserva_id)}
                 onMarcar={

@@ -7,7 +7,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../services/aloha.service";
@@ -22,6 +21,9 @@ vi.mock("../../services/aloha.service", () => ({
   getPorBoletearAloha: vi.fn(),
   boletearReserva: vi.fn(),
   marcarYaBoleteada: vi.fn(),
+  getContactoDeReserva: vi.fn(() =>
+    Promise.resolve({ telefono: "+56911112222", correo: null }),
+  ),
 }));
 // La factura usa `CamposDelReceptor`, que busca el RUT por la API.
 vi.mock("../../services/facturas.service", () => ({
@@ -94,15 +96,38 @@ describe("Cabañas por boletear", () => {
   it("muestra cada reserva con la cabaña, lo pagado y lo que falta boletear", async () => {
     pintar();
     expect(await screen.findByText("VDSQ-000623")).toBeInTheDocument();
-    expect(screen.getAllByText("Cabaña 4").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/^Cabaña 4 · Cabaña para 2 Personas$/).length,
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText("18-12 al 20-12").length).toBe(3);
     expect(screen.getAllByText("$100.000").length).toBeGreaterThan(0);
+    // §9.82: «Total» lleva siempre debajo lo pagado y lo boleteado.
+    expect(screen.getAllByText("pagado $100.000 · boleteado $0").length).toBe(
+      2,
+    );
+    expect(screen.queryByText(/^\d+d$/)).not.toBeInTheDocument();
+  });
+
+  it("§9.82: sin correo, la línea chica del huésped trae el teléfono de Aloha", async () => {
+    vi.mocked(api.getPorBoletearAloha).mockResolvedValue({
+      conectado: true,
+      reservas: [reserva({ correo: null })],
+    });
+    pintar(false);
+    expect(await screen.findByText("Tel. +56911112222")).toBeInTheDocument();
+    expect(api.getContactoDeReserva).toHaveBeenCalledWith(
+      "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
+    );
   });
 
   it("cada fila dice si hizo check-in o si pasó su llegada sin check-in", async () => {
     pintar();
     await screen.findByText("VDSQ-000623");
-    expect(screen.getAllByText("Check-in").length).toBe(2);
+    // El estado va en la columna «Estado»: «Revisar» manda sobre el check-in.
+    expect(screen.getAllByText("Check-in").length).toBe(1);
+    expect(screen.getByText("Revisar").closest("tr")).toHaveTextContent(
+      "VDSQ-000701",
+    );
     const sin = screen.getByText("Sin check-in");
     expect(sin.closest("tr")).toHaveTextContent("VDSQ-000700");
     expect(sin).toHaveAttribute("title", expect.stringMatching(/Aloha/));
@@ -119,31 +144,27 @@ describe("Cabañas por boletear", () => {
     ).toBeInTheDocument();
   });
 
-  it("§9.78: recepción no ve «Ya está facturado»", async () => {
+  it("§9.78: recepción no ve «No emitir»", async () => {
     pintar(true);
     await screen.findByText("VDSQ-000623");
     expect(
-      screen.queryByRole("button", { name: "Ya está facturado" }),
+      screen.queryByRole("button", { name: "No emitir" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
   });
 
-  it("§9.78: la fila lleva «Ya está facturado» (sin «Emitir DTE») y saca la reserva tras confirmar", async () => {
+  it("§9.82: la fila lleva «No emitir» (sin «Emitir DTE»); con «Ya está facturado» saca la reserva tras confirmar", async () => {
     vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
     pintar(false);
     await screen.findByText("VDSQ-000623");
     expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
-    const botones = screen.getAllByRole("button", {
-      name: "Ya está facturado",
-    });
+    const botones = screen.getAllByRole("button", { name: "No emitir" });
     expect(botones).toHaveLength(2);
     fireEvent.click(botones[0]);
-    fireEvent.click(
-      within(screen.getByText("VDSQ-000623").closest("tr")!).getByRole(
-        "button",
-        { name: "Sí" },
-      ),
-    );
+    expect(
+      screen.getByRole("radio", { name: "Ya está facturado" }),
+    ).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
     await waitFor(() =>
       expect(api.marcarYaBoleteada).toHaveBeenCalledWith(
         "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",

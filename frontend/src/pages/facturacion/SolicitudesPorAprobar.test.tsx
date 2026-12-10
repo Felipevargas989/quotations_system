@@ -120,8 +120,13 @@ describe("las solicitudes de recepción (§9.45)", () => {
     expect(
       await screen.findByPlaceholderText(/Buscar por cliente, RUT/),
     ).toBeInTheDocument();
-    // Las mismas seis columnas arriba y abajo.
-    expect(screen.getAllByText("Pago y correo").length).toBe(2);
+    // §9.82: las mismas seis columnas arriba y abajo, y sin «Pago y correo».
+    expect(
+      screen.getAllByRole("columnheader", { name: "Cliente" }).length,
+    ).toBe(2);
+    expect(screen.queryByText("Pago y correo")).toBeNull();
+    // El medio de pago va bajo el total.
+    expect(screen.getAllByText("Efectivo").length).toBeGreaterThan(0);
     // La cabaña va una vez; abajo, lo vendido con su cantidad.
     expect(screen.getAllByText("2 × Tinaja").length).toBe(3);
     expect(screen.getByText(/Igual a otra de las/)).toBeInTheDocument();
@@ -154,19 +159,18 @@ describe("las solicitudes de recepción (§9.45)", () => {
     );
   });
 
-  it("«Rechazar» sigue por fila: pregunta y la deja sin emitir", async () => {
+  it("§9.82: «No emitir» por fila pide el porqué de la lista corta y rechaza con ese motivo", async () => {
     abrir();
-    await screen.findAllByRole("button", { name: "Rechazar" });
-    fireEvent.click(screen.getAllByRole("button", { name: "Rechazar" })[1]);
-    fireEvent.change(screen.getByPlaceholderText("Motivo (opcional)"), {
-      target: { value: "Ya boleteada" },
-    });
-    expect(screen.getByText("¿Rechazarla? No se emite.")).toBeInTheDocument();
-    // El «Rechazar» de la pregunta, en la fila de la 1.
-    const rechazar = screen.getAllByRole("button", { name: "Rechazar" });
-    fireEvent.click(rechazar[rechazar.length - 1]);
+    await screen.findAllByRole("button", { name: "No emitir" });
+    fireEvent.click(screen.getAllByRole("button", { name: "No emitir" })[1]);
+    // Sin elegir el porqué, todavía no se puede confirmar.
+    expect(screen.queryByRole("button", { name: "Sí, no emitir" })).toBeNull();
+    for (const m of ["Ya está facturado", "Está repetida", "Tiene un error"])
+      expect(screen.getByRole("radio", { name: m })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
     await waitFor(() =>
-      expect(api.rechazarSolicitud).toHaveBeenCalledWith(1, "Ya boleteada"),
+      expect(api.rechazarSolicitud).toHaveBeenCalledWith(1, "Está repetida"),
     );
   });
 
@@ -203,7 +207,7 @@ describe("las solicitudes de recepción (§9.45)", () => {
 
   it("§9.81: al aprobar, la boleta pedida sale como factura y por transferencia, sin rechazarla", async () => {
     abrir();
-    await screen.findAllByRole("button", { name: "Rechazar" });
+    await screen.findAllByRole("button", { name: "No emitir" });
     fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todas" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
