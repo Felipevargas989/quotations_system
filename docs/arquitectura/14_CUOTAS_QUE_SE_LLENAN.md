@@ -13,6 +13,13 @@
 > primer pago el plan ya no se edita. **EN PRODUCCIÓN desde el 28-10-2026**
 > (Felipe: «a producción»), sin migración.
 >
+> **10-12-2026 · Ordenar pagos: la varita** (sección propia más abajo;
+> Felipe aprobó la maqueta ese día): un botón en la cabecera del plan
+> de Post-Venta que, con pagos registrados, deja una cuota por cada pago
+> real y después el saldo de cada cuota por cobrar. **EN EL LABORATORIO,
+> no en producción** (rama `feature/varita-ordenar-pagos`; migración 240,
+> que se corre a mano).
+>
 > Reemplaza la regla 2 ("cuadratura de la cuota", 20-07), las reglas 5 y
 > 6 (rectificar no derrama; borrar no toca otras cuotas) y la regla 16
 > ("si baja el total, desde la última") del mapa
@@ -203,6 +210,113 @@ Queda para Felipe: la 386 (Municipalidad de Quillón, $330.000), la 139
 $935.000) son realizadas sin plan ni pagos registrados; desde ahora se ven en
 Post-Venta y suman al pendiente hasta que se arme su plan o se registren sus
 pagos.
+
+## Ordenar pagos: la varita (Felipe, 10-12-2026)
+
+> **EN EL LABORATORIO, no en producción.** Rama
+> `feature/varita-ordenar-pagos`; migración 240 (se corre a mano, antes
+> del motor). Interruptor `pagos_ordenar` (doc 22).
+
+**Por qué.** Varias personas cargan pagos y, con la regla 1, una
+transferencia queda repartida entre cuotas. El ejemplo de Felipe: cuotas
+de $1.271.219, $949.718 y $305.763 (total $2.526.700) y dos
+transferencias del 01-12, de $1.376.000 y $1.028.000. Hoy se ve la cuota 1
+pagada, la 2 pagada con dos pedazos ($104.781 del primer pago y $844.937
+del segundo) y la 3 con $183.063 abonados. Nadie reconoce ahí sus dos
+transferencias.
+
+**La regla** (pura, `api-rest/src/payments/plan-ordenado.ts`):
+
+1. Un **pago real** son las piezas que comparten `pago_grupo` (migración
+   118). Su monto es la suma; su fecha, la de sus piezas
+   (`transaction_date`); su medio, su nota y su comprobante, los de la
+   primera pieza. Van por fecha y, a igual fecha, por cuándo se
+   registraron: el mismo orden del llenado (regla 1).
+2. Las cuotas **pagadas por fuera** (pagada, con `paid_date`, sin piezas)
+   no se tocan y quedan primero.
+3. **Una cuota por pago**: monto = el pago, vence el día del pago,
+   comentario «Pago N · <medio>» (sin medio, «Pago N»), pagada.
+4. Después, **por cada cuota del plan que tras el llenado tiene saldo**,
+   una cuota por ese saldo que conserva su fecha, su comentario y su nota
+   (pendiente o vencida según la fecha en Chile). No se funden: el flujo
+   de caja sigue viendo cuándo se espera cada peso.
+5. Todo suma **al peso** el total de la cotización (`pesos()`), y nunca
+   queda una cuota en $0.
+6. **La varita ordena con lo cargado**: nunca corrige un monto ni una
+   fecha. La IA solo revisa (ver abajo).
+
+El ejemplo queda: **$1.376.000** (Pago 1 · Transferencia, 01-12),
+**$1.028.000** (Pago 2 · Transferencia, 01-12) y **$122.700** con la fecha,
+el comentario y la nota de la cuota 3.
+
+**«Ya ordenado»**, con precisión: las por fuera primero; después, con los
+pagos en su orden, el pago k ocupa la cuota viva k entera (todas sus piezas
+están ahí, ninguna pieza de otro pago la toca y la cuota vale exactamente
+el pago); y las cuotas que siguen no tienen ninguna pieza. Es justo lo que
+deja la varita, así que **aplicarla dos veces no cambia nada**. No exige
+que cada pago esté en una sola pieza ni las etiquetas «Pago N».
+
+**Cuándo no ordena** (lo dice en el modal, sin botón de aplicar): sin
+pagos; un registro de $0; una pieza sin cuota; si las cuotas no suman el
+total (el portero); si lo pagado supera lo que se cobra.
+
+**Proponer y aplicar.** Proponer (`POST /payments/ordenar/propuesta`) no
+cambia nada: devuelve los pagos, los saldos, el total, los avisos y una
+**huella** del plan. «Sí, ordenar» (`POST /payments/ordenar`) manda la
+huella; si el plan cambió entretanto, **409 «vuelve a apretar la
+varita»**. Sin correo ni cambio de estado; deja en el Seguimiento «Se
+ordenaron los pagos con la varita: …», firmada por quien apretó.
+
+**El orden de los pasos al aplicar** (cada uno revisa su resultado y corta
+con error):
+
+| Paso | Qué hace | Por qué en ese orden |
+|---|---|---|
+| 1 | Guarda la **foto** (cuotas y piezas tal como estaban) en `fotos_del_plan_de_pagos` | Si falla, no se ordena nada. Con la foto se repone todo si algo se corta |
+| 2 | Crea las cuotas nuevas (cuando hay más pagos que filas), ya con su número | Las piezas necesitan su cuota antes de moverse (la llave existe) |
+| 3 | Cada pago queda en **una pieza**: la primera crece al total del pago y se mueve a su cuota; después se borran las demás. Si ese borrado falla, la primera vuelve a como estaba | `payment_transactions.payment_id` no tiene cascada: ninguna pieza puede quedar colgando de una fila que se va a borrar. La pieza que queda conserva fecha, medio, nota, `receipt_photo_url`, `pago_grupo` y `created_at` |
+| 4 | Las filas que siguen se actualizan **en su misma fila**: monto, fecha, comentario, nota, estado y número | `portal_receipts.payment_id` es SET NULL y los avisos del móvil deduplican por id de cuota: borrar y crear los perdería |
+| 5 | Borra las filas que sobran (ya sin piezas); el número queda 1..n | Al final, cuando ya nadie las usa |
+| 6 | `rellenarCuotas` | Con el plan ordenado no mueve, ni crea, ni borra nada (lo demuestra `ordenar-pagos.servicio.spec.ts`); si algún día lo hiciera, queda en el registro |
+
+**Las piezas del ejemplo**:
+
+| Pieza | Antes | Después |
+|---|---|---|
+| Pago 1, primera ($1.271.219) | cuota 1 | cuota 1, **$1.376.000** |
+| Pago 1, segunda ($104.781) | cuota 2 | se borra (juntada en la primera) |
+| Pago 2, primera ($844.937) | cuota 2 | cuota 2, **$1.028.000** |
+| Pago 2, segunda ($183.063) | cuota 3 | se borra (juntada en la primera) |
+| — | cuota 3: $305.763 | cuota 3 (misma fila): **$122.700**, su fecha y su nota |
+
+**La IA solo revisa.** Al proponer, BelIA lee con Haiku el comprobante de
+cada pago (`receipt_photo_url`) y compara el monto y la fecha leídos con
+los cargados: «calza», «no calza» (con el aviso ámbar de qué no calza),
+«sin comprobante» o «sin leer». Lee hasta **12 comprobantes por apretón**;
+los demás quedan «sin leer» y el siguiente apretón sigue (lo leído se
+guarda en `lecturas_de_comprobantes`, una caché por ruta). Una lectura que
+falla queda «sin leer» y no bota la propuesta.
+
+**El plan acordado.** La foto más antigua es el plan que se acordó con el
+cliente. Bajo el calendario, la línea discreta «Plan acordado: 3 cuotas ·
+ver» lo despliega (comentario, vencimiento y monto), con `GET
+/payments/plan-acordado?quotationId=`. Sin varita apretada, no hay línea.
+
+**Lo conservador** (no lo dijo Felipe; se eligió lo que no cambia nada):
+un pago de $0 frena la varita; el plan que no cuadra frena la varita; la
+cuota de un pago no lleva nota (la nota del pago queda en su pieza); la
+cuota del saldo pierde su `paid_date` viejo (como el llenado, cuando una
+cuota queda sin cubrir).
+
+| Pieza | Archivo |
+|---|---|
+| La regla, pura | `api-rest/src/payments/plan-ordenado.ts` (`planOrdenado`, `pagosReales`, `huellaDelPlan`, `revisarComprobante`) |
+| El servicio | `api-rest/src/payments/ordenar/ordenar-pagos.service.ts` (`proponer`, `aplicar`, `planAcordado`) y `ordenar-pagos.repository.ts` |
+| La lectura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (pura) y `leer-comprobante.service.ts` (doc 20 §27) |
+| Rutas | `payments.controller.ts`: `proponerOrden`, `aplicarOrden`, `planAcordado`, `leerElComprobante` |
+| Base | `docs/migrations/240_plan_de_pagos_acordado.sql` (y su reversa) |
+| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx` |
+| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada) |
 
 ## El reloj de la noche (error encontrado el 07-10-2026)
 

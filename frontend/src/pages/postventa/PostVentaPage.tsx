@@ -67,6 +67,7 @@ import { MEDIOS_DE_PAGO as PAYMENT_METHODS } from "../../constants/mediosDePago"
 import { useReembolsosDelEvento } from "../../hooks/useReembolsosDelEvento";
 import BarraDelEvento from "./BarraDelEvento";
 import CabeceraDelPlan from "./PlanDePagosDelEvento";
+import PlanAcordado from "./PlanAcordado";
 import { armarFilas, type EventRow } from "./filasDePostVenta";
 import EdificioConvenio from "../../components/clientes/EdificioConvenio";
 import RegistrarReembolsoPanel from "./RegistrarReembolsoPanel";
@@ -1833,6 +1834,7 @@ function EventModal({
                         </div>
                       );
                     })}
+                    <PlanAcordado quotationId={event.quotationId} />
                   </div>
                   <ReembolsosDelEvento
                     quotationId={event.quotationId}
@@ -2040,6 +2042,7 @@ function RegistrarPagoPanel({
           error={err}
           onGuardar={() => void submit()}
           onCerrar={() => setOpen(false)}
+          leerComprobante={{ quotationId: event.quotationId, saldo: maxAmount }}
           extra={
             amountValid &&
             preview.length > 0 && (

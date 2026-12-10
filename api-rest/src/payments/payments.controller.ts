@@ -4,11 +4,15 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { PinoLogger } from 'nestjs-pino';
 import { CurrentUser } from 'src/auth';
 import { Derecho } from 'src/auth/derecho.decorator';
@@ -22,13 +26,17 @@ import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
 import { DelEvento } from 'src/clients/del-evento.decorator';
 import { Quotation } from 'src/quotations/entities/quotation.entity';
 import type { User } from 'src/users/entities/user.entity';
+import { MAX_BYTES_COMPROBANTE } from './comprobantes/leer-comprobante';
+import { LeerComprobanteService } from './comprobantes/leer-comprobante.service';
 import { CreateOverflowTransactionDto } from './dto/create-overflow-transaction.dto';
 import { CreatePaymentPlanDto } from './dto/create-payment-plan.dto';
 import { CreatePaymentTransactionDto } from './dto/create-payment-transaction.dto';
 import { EditarPlanDto } from './dto/editar-plan.dto';
+import { AplicarOrdenDto, ProponerOrdenDto } from './dto/ordenar-pagos.dto';
 import { UpdatePaymentScheduleDto } from './dto/update-payment-schedule.dto';
 import { UpdatePaymentTransactionDto } from './dto/update-payment-transaction.dto';
 import { Payment, PaymentTransaction } from './entities/payment.entity';
+import { OrdenarPagosService } from './ordenar/ordenar-pagos.service';
 import { PaymentsService } from './payments.service';
 
 // El plan de pagos, los abonos y los reembolsos entran con Gestiona y
@@ -47,7 +55,61 @@ export class PaymentsController {
     private readonly logger: PinoLogger,
     // Recepción ve las cuotas solo de lo que ve (doc 21).
     private readonly alcance: AlcanceDeRecepcion,
+    private readonly ordenarPagos: OrdenarPagosService,
+    private readonly leerComprobante: LeerComprobanteService,
   ) {}
+
+  // BelIA lee el comprobante que se acaba de elegir en «Registrar pago»
+  // (doc 20 §27, 10-12-2026): propone monto, fecha y medio; no guarda nada.
+  // Multipart: el cuerpo no llega a los guardias, así que el evento va en
+  // la query.
+  @Roles(...OPERATIONS_AND_UP)
+  @Permiso('postventa')
+  @DelEvento({ query: 'quotationId' })
+  @Post('comprobantes/leer')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_BYTES_COMPROBANTE } }),
+  )
+  leerElComprobante(
+    @Query('quotationId', ParseUUIDPipe) quotationId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(`POST /payments/comprobantes/leer with user ${user.id}`);
+    return this.leerComprobante.leerArchivo(file, user.company_id, quotationId);
+  }
+
+  // La varita «Ordenar pagos» (doc 14 §Ordenar pagos, 10-12-2026). Proponer
+  // no cambia nada; aplicar pide la huella de la propuesta.
+  @Roles(...OPERATIONS_AND_UP)
+  @Permiso('pagos_ordenar')
+  @DelEvento({ body: 'quotation_id' })
+  @Post('ordenar/propuesta')
+  proponerOrden(@Body() dto: ProponerOrdenDto, @CurrentUser() user: User) {
+    this.logger.info(`POST /payments/ordenar/propuesta with user ${user.id}`);
+    return this.ordenarPagos.proponer(dto.quotation_id, user.company_id);
+  }
+
+  @Roles(...OPERATIONS_AND_UP)
+  @Permiso('pagos_ordenar')
+  @DelEvento({ body: 'quotation_id' })
+  @Post('ordenar')
+  aplicarOrden(@Body() dto: AplicarOrdenDto, @CurrentUser() user: User) {
+    this.logger.info(`POST /payments/ordenar with user ${user.id}`);
+    return this.ordenarPagos.aplicar(dto.quotation_id, dto.huella, user);
+  }
+
+  // El plan acordado: la foto más antigua del plan (migración 240).
+  @Roles(...OPERATIONS_AND_UP)
+  @Permiso('postventa')
+  @DelEvento({ query: 'quotationId' })
+  @Get('plan-acordado')
+  planAcordado(
+    @Query('quotationId', ParseUUIDPipe) quotationId: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.ordenarPagos.planAcordado(quotationId, user.company_id);
+  }
 
   @Roles(...OPERATIONS_AND_UP)
   @Permiso('postventa')

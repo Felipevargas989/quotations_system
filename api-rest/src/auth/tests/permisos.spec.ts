@@ -46,6 +46,7 @@ describe('Permisos por cargo: la cuenta', () => {
       'belia',
       'calendario',
       'postventa',
+      'pagos_ordenar',
       'proveedores',
       'boletas',
       'facturacion_eventos',
