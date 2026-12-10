@@ -156,7 +156,7 @@ describe("Cabañas por boletear", () => {
     fireEvent.click(
       within(screen.getByText("VDSQ-000623").closest("tr")!).getByRole(
         "button",
-        { name: "Ya está facturado" },
+        { name: "Sí" },
       ),
     );
     await waitFor(() =>

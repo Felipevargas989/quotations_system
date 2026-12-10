@@ -4681,7 +4681,7 @@ botón probar conexión también creo que está de más"*.
 
 - **La fila de Cabañas** lleva solo «Ya está facturado» (antes «Emitir
   DTE» y, dentro del panel, «Ya está boleteada»). Mismo texto y mismo
-  aspecto que en «Por facturar»; pide confirmar al lado y saca la reserva
+  aspecto que en «Por facturar»; pide confirmar al lado («¿Sacarlo?», como en Eventos) y saca la reserva
   sin emitir (`marcarYaBoleteada`, igual que antes). Recepción no lo ve.
 - **Arriba, en la línea del buscador:** «Emitir factura» (recepción:
   «Solicitar factura»), activo solo con UNA cabaña marcada, que abre bajo
