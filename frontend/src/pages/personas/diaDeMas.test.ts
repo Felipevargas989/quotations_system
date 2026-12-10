@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { semanaConUnDiaDeMas, tieneElDiaQuitado } from "./diaDeMas";
+import {
+  quedaDormida,
+  semanaConUnDiaDeMas,
+  tieneElDiaQuitado,
+} from "./diaDeMas";
 import type { Asignacion, Persona } from "../../types/people.types";
 
 /**
@@ -94,6 +98,30 @@ describe("semanaConUnDiaDeMas", () => {
     const freelance = { ...alejandra, default_kind: "freelance" } as Persona;
     expect(
       semanaConUnDiaDeMas(freelance, "2026-12-10", semanaConElCambio),
+    ).toBe(false);
+  });
+});
+
+describe("quedaDormida (gemela de removeStaff)", () => {
+  it("su jornada de planta se duerme", () => {
+    expect(quedaDormida(fila("2026-12-10"), alejandra)).toBe(true);
+  });
+  it("el freelance en un día de su patrón también se duerme", () => {
+    expect(
+      quedaDormida(fila("2026-12-10", { kind: "freelance" }), alejandra),
+    ).toBe(true);
+  });
+  it("lo agregado en su día libre se borra", () => {
+    expect(
+      quedaDormida(fila("2026-12-08", { ajuste: "trabaja" }), alejandra),
+    ).toBe(false);
+    expect(
+      quedaDormida(fila("2026-12-08", { kind: "freelance" }), alejandra),
+    ).toBe(false);
+  });
+  it("una fila de evento nunca", () => {
+    expect(
+      quedaDormida(fila("2026-12-10", { quotation_id: "evento" }), alejandra),
     ).toBe(false);
   });
 });

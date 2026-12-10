@@ -70,7 +70,11 @@ import {
   etiquetaTipoPersona,
 } from "../../utils/estadoPersona";
 import { esPlanificacion } from "./estadoDelPago";
-import { semanaConUnDiaDeMas, tieneElDiaQuitado } from "./diaDeMas";
+import {
+  quedaDormida,
+  semanaConUnDiaDeMas,
+  tieneElDiaQuitado,
+} from "./diaDeMas";
 import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
 import { esDiaLibre } from "../../utils/diaLibre";
 
@@ -512,16 +516,30 @@ export default function SemanaTab({
       await qc.cancelQueries({ queryKey: clave });
       const antes = qc.getQueryData<Asignacion[]>(clave);
       const laFila = antes?.find((a) => a.id === id) ?? null;
+      const persona = personas.find((p) => p.id === laFila?.person_id);
       qc.setQueryData<Asignacion[]>(clave, (viejo = []) =>
         viejo.flatMap((a) => {
           if (a.id !== id) return [a];
-          return a.quotation_id
+          if (a.quotation_id)
+            return [
+              {
+                ...a,
+                person_id: null,
+                people: null,
+                status: "por_confirmar",
+              } as Asignacion,
+            ];
+          // Lo que el motor DUERME no se borra de la memoria: queda como
+          // día quitado, que es lo que mira el buscador del evento (doc 10
+          // §26). Si se borrara, la persona no aparecería en el evento
+          // hasta recargar la semana.
+          return quedaDormida(a, persona)
             ? [
                 {
                   ...a,
-                  person_id: null,
-                  people: null,
-                  status: "por_confirmar",
+                  kind: "planta",
+                  ajuste: "descansa",
+                  amount: null,
                 } as Asignacion,
               ]
             : [];
