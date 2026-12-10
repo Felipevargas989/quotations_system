@@ -231,8 +231,8 @@ function Fila({
             </span>
           ) : solicita ? null : marcando ? (
             <ConfirmInline
-              question={`¿${cabanaDe(r)} ya se facturó fuera de Eventia? Sale de la lista sin emitir nada.`}
-              yesLabel="Ya está facturado"
+              question="¿Sacarlo?"
+              yesLabel="Sí"
               tono="normal"
               busy={enviando}
               onYes={() => void yaBoleteada()}
