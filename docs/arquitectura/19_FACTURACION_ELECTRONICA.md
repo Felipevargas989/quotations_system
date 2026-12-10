@@ -4641,3 +4641,4 @@ no ve Eventos, Todo ni Pulseras.
   «Boletas») y trae el origen de cada solicitud.
 - Pruebas: «las solicitudes van con «Aprobar y emitir solicitudes»» y la de
   recepción de `FacturacionPage.test.tsx`.
+- En el laboratorio y **en producción desde el 09-12-2026** (PR #489).
