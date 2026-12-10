@@ -25,9 +25,11 @@ export interface EventoDeLaFila {
   readonly cliente: string;
 }
 
-/** Más de las que hay: así el título y la fila vacía cruzan toda la tabla,
- *  en la pantalla (9 columnas) y en la hoja (7). */
-const TODAS = 12;
+/** Las columnas que se ven en la pantalla. El título de cada cargo las
+ *  cruza todas; en la hoja son 7 y `imprimirHoja` lo ajusta solo
+ *  (`data-ancho-completo`): con columnas de más, la hoja de anchos fijos
+ *  le quitaba el espacio a la persona (medido en el lab, 10-12-2026). */
+const EN_PANTALLA = 9;
 
 /** El evento de la fila: píldora verde en la pantalla (el verde de los
  *  eventos en la sábana), texto «#703» en la hoja. */
@@ -145,7 +147,11 @@ export default function TablaPorCargo({
         return (
           <tbody key={g.cargo} data-bloque-hoja>
             <tr data-titulo-hoja>
-              <td colSpan={TODAS} className="pt-3 pb-0.5">
+              <td
+                colSpan={EN_PANTALLA}
+                data-ancho-completo
+                className="pt-3 pb-0.5"
+              >
                 <div className="flex items-center gap-2 rounded bg-gray-50 px-2 py-1">
                   <span className="font-semibold text-gray-900">{g.cargo}</span>
                   <span className="text-xs text-gray-500">
@@ -156,7 +162,7 @@ export default function TablaPorCargo({
                     <span
                       className={`text-xs ${falta ? "font-medium text-amber-700" : "text-gray-500"}`}
                     >
-                      {g.sentados} de {g.necesita}
+                      · {g.sentados} de {g.necesita}
                     </span>
                   )}
                   {conSubtotal && g.costo > 0 && (
@@ -277,7 +283,6 @@ export default function TablaPorCargo({
                 <td className="py-1">
                   <EtiquetaDeEvento evento={eventoDe(q)} />
                 </td>
-                <td colSpan={TODAS - 2} />
               </tr>
             ))}
           </tbody>

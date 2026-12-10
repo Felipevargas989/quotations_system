@@ -141,4 +141,16 @@ describe("imprimirHoja", () => {
       'td[data-hoja-col="horario"] { white-space:nowrap; }',
     );
   });
+
+  it("una celda de ancho completo cruza solo las columnas que quedan en la hoja (10-12-2026)", () => {
+    const nodo = document.createElement("div");
+    nodo.innerHTML = `<table data-tabla-gente><thead><tr>
+      <th>Persona</th><th data-no-imprimir>Tipo</th><th data-dinero>Pago</th>
+      <th data-solo-hoja class="hidden">Llegó</th></tr></thead>
+      <tbody><tr><td colspan="3" data-ancho-completo>Garzón</td></tr></tbody></table>`;
+    const hoja = document.createElement("div");
+    hoja.innerHTML = cuerpoDeLaHoja(nodo);
+    expect(hoja.querySelectorAll("th")).toHaveLength(2);
+    expect(hoja.querySelector("td")?.getAttribute("colspan")).toBe("2");
+  });
 });

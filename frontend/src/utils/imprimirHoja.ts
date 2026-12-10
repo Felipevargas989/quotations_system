@@ -43,6 +43,16 @@ export function cuerpoDeLaHoja(nodo: HTMLElement): string {
   copia
     .querySelectorAll("[data-solo-hoja]")
     .forEach((n) => n.classList.remove("hidden"));
+  // Una celda que cruza la tabla entera (el título de cada cargo) cruza
+  // las columnas que QUEDAN en la hoja, que no son las de la pantalla.
+  copia
+    .querySelectorAll<HTMLTableCellElement>("td[data-ancho-completo]")
+    .forEach((celda) => {
+      const columnas = celda
+        .closest("table")
+        ?.querySelectorAll("thead tr:first-child > th").length;
+      if (columnas) celda.colSpan = columnas;
+    });
   copia.querySelectorAll("button").forEach((b) => {
     const texto = document.createElement("span");
     texto.innerHTML = b.innerHTML;
