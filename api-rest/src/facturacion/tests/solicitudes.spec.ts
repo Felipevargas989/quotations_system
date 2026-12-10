@@ -437,7 +437,11 @@ describe('Al aprobar, otro documento u otro medio (§9.81)', () => {
       receptor: RECEPTOR,
     });
     expect(boletas.emitirSolicitada).not.toHaveBeenCalled();
-    const [, pedido, turno] = facturas.emitirPedida.mock.calls[0];
+    const [, pedido, turno] = facturas.emitirPedida.mock.calls[0] as [
+      unknown,
+      { lineas: { tarifario_id?: unknown }[]; aloha_reserva_id?: unknown },
+      number,
+    ];
     expect(turno).toBe(7);
     expect(pedido).toMatchObject({
       tipo: 33,
