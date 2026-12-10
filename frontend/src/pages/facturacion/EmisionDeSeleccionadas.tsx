@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import Modal from "../../components/Modal";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
@@ -9,7 +10,7 @@ import { clp } from "./solicitudes";
 import {
   cuantos,
   emitirEnTanda,
-  faltaDe,
+  faltaDeLaFila,
   type DatosDeLaFila,
   type FilaParaEmitir,
   type ResultadoDeLaFila,
@@ -24,7 +25,10 @@ import {
 // de pago (uno para todas y cambio por fila) y el correo. La factura pide el
 // RUT, que llena el resto. La fila incompleta queda en ámbar y no sale hasta
 // completarla. Se emite de a una y se detiene en la primera que falla.
-// La fila «fija» (lo que pidió recepción) sale tal como se pidió.
+// §9.81: también Eventos. Su fila trae el documento armado desde la OC y se
+// revisa bajo ella («Revisar»: el documento, «Corregir» y «Aprobar»); solo
+// sale la aprobada. Sin correo, la fila de una cabaña muestra el teléfono
+// del huésped que trae Aloha.
 
 const OPCIONES = MEDIOS_DE_PAGO.map((m) => ({
   value: m.value,
@@ -75,6 +79,10 @@ export default function EmisionDeSeleccionadas({
   emitirUna,
   onCerrar,
   onCambio,
+  panelDe,
+  abierta: abiertaFuera,
+  onAbrir,
+  bloquearEscape = false,
 }: {
   readonly filas: readonly FilaParaEmitir[];
   /** Recepción solicita: cada fila queda como solicitud. */
@@ -88,7 +96,17 @@ export default function EmisionDeSeleccionadas({
   readonly onCerrar: () => void;
   /** Algo salió: la lista se pone al día. */
   readonly onCambio: () => void;
+  /** §9.81: lo que se revisa bajo la fila abierta (Eventos). */
+  readonly panelDe?: (id: string) => ReactNode;
+  /** La fila abierta, si quien llama la maneja. */
+  readonly abierta?: string | null;
+  readonly onAbrir?: (id: string | null) => void;
+  /** Con otra ventana encima (la pro forma), Escape no cierra esta. */
+  readonly bloquearEscape?: boolean;
 }) {
+  const [abiertaDentro, setAbiertaDentro] = useState<string | null>(null);
+  const abierta = abiertaFuera !== undefined ? abiertaFuera : abiertaDentro;
+  const abrir = onAbrir ?? setAbiertaDentro;
   const [datos, setDatos] = useState<Record<string, DatosDeLaFila>>(() =>
     Object.fromEntries(filas.map((f) => [f.id, f.inicial])),
   );
@@ -113,17 +131,21 @@ export default function EmisionDeSeleccionadas({
       return n;
     });
 
-  const falta = (f: FilaParaEmitir) => (f.fija ? null : faltaDe(datos[f.id]));
+  // La fila fija se lee de lo que trae (en Eventos cambia al armar o
+  // corregir el documento); la editable, de lo que se cambió acá.
+  const datosDe = (f: FilaParaEmitir): DatosDeLaFila =>
+    f.fija ? f.inicial : (datos[f.id] ?? f.inicial);
+  const falta = (f: FilaParaEmitir) => faltaDeLaFila(f, datosDe(f));
   const pendientes = filas.filter((f) => !resultados[f.id]);
   const listas = pendientes.filter((f) => !falta(f));
   const total = listas.reduce((s, f) => s + f.monto, 0);
   const verbo = solicita ? "Solicitar" : "Emitir";
-  const que = cuantos(listas.map((f) => datos[f.id].tipo));
+  const que = cuantos(listas.map((f) => datosDe(f).tipo));
 
   const emitir = async () => {
     setEnviando(true);
     const { salieron, detenida } = await emitirEnTanda(
-      listas.map((f) => ({ id: f.id, datos: datos[f.id] })),
+      listas.map((f) => ({ id: f.id, datos: datosDe(f) })),
       emitirUna,
       (id, res) => setResultados((x) => ({ ...x, [id]: res })),
     );
@@ -155,6 +177,7 @@ export default function EmisionDeSeleccionadas({
           : `Una por una, con lo que hoy figura en ${fuente}. Si una no sale, se detiene ahí.`
       }
       ancho="max-w-5xl"
+      bloquearEscape={enviando || bloquearEscape}
       onCerrar={enviando ? () => undefined : onCerrar}
       pie={
         <div className="flex items-center justify-end gap-2">
@@ -229,9 +252,12 @@ export default function EmisionDeSeleccionadas({
             </thead>
             <tbody>
               {filas.map((f) => {
-                const d = datos[f.id];
+                const d = datosDe(f);
                 const res = resultados[f.id];
                 const le = res ? null : falta(f);
+                const rev = f.revision;
+                const abiertaEsta =
+                  !!panelDe && !!rev && !terminada && abierta === f.id;
                 const bloqueada = enviando || !!res || !!f.fija;
                 const fondo = le ? "bg-amber-50" : "";
                 return (
@@ -293,7 +319,7 @@ export default function EmisionDeSeleccionadas({
                       <td className="w-48 px-3 py-2">
                         {f.fija ? (
                           <span className="whitespace-nowrap text-gray-900">
-                            {medioDe(d.medio)}
+                            {f.medioTexto ?? medioDe(d.medio)}
                           </span>
                         ) : (
                           <div aria-label={`Medio de ${f.titulo}`} role="group">
@@ -323,22 +349,61 @@ export default function EmisionDeSeleccionadas({
                             {d.correo || "Sin correo"}
                           </span>
                         ) : (
-                          <input
-                            type="email"
-                            aria-label={`Correo de ${f.titulo}`}
-                            value={d.correo}
-                            disabled={bloqueada}
-                            placeholder="cliente@correo.cl"
-                            onChange={(e) =>
-                              cambiar(f.id, { correo: e.target.value })
-                            }
-                            className="w-full rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50"
-                          />
+                          <>
+                            <input
+                              type="email"
+                              aria-label={`Correo de ${f.titulo}`}
+                              value={d.correo}
+                              disabled={bloqueada}
+                              placeholder="cliente@correo.cl"
+                              onChange={(e) =>
+                                cambiar(f.id, { correo: e.target.value })
+                              }
+                              className="w-full rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50"
+                            />
+                          </>
+                        )}
+                        {!d.correo.trim() && f.telefono && (
+                          <span className="mt-0.5 block whitespace-nowrap text-xs text-gray-500">
+                            Tel. {f.telefono}: pídele el correo
+                          </span>
                         )}
                       </td>
                       <td className="px-3 py-2">
                         {res ? (
                           <Resultado r={res} />
+                        ) : rev && panelDe && !terminada ? (
+                          <button
+                            type="button"
+                            onClick={() => abrir(abiertaEsta ? null : f.id)}
+                            disabled={enviando}
+                            aria-expanded={abiertaEsta}
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold disabled:opacity-50 ${
+                              rev.estado === "aprobada"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : rev.estado === "error"
+                                  ? "bg-red-50 text-red-700"
+                                  : rev.estado === "armando"
+                                    ? "bg-gray-100 text-gray-600"
+                                    : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {abiertaEsta ? (
+                              <ChevronDown size={12} />
+                            ) : (
+                              <ChevronRight size={12} />
+                            )}
+                            {rev.estado === "armando" && (
+                              <Loader2 size={12} className="animate-spin" />
+                            )}
+                            {rev.estado === "aprobada"
+                              ? "Aprobada"
+                              : rev.estado === "error"
+                                ? "No se pudo armar"
+                                : rev.estado === "armando"
+                                  ? "Armando…"
+                                  : "Revisar"}
+                          </button>
                         ) : le ? (
                           <span className="whitespace-nowrap text-xs font-semibold text-amber-800">
                             {le}
@@ -346,6 +411,15 @@ export default function EmisionDeSeleccionadas({
                         ) : null}
                       </td>
                     </tr>
+                    {abiertaEsta && !res && (
+                      <tr className="bg-blue-50/40">
+                        <td colSpan={7} className="px-3 pb-3 pt-1">
+                          <div className="rounded-lg border border-blue-200 bg-white p-3">
+                            {panelDe?.(f.id)}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                     {d.tipo === "factura" && !f.fija && !res && (
                       <tr className={fondo}>
                         <td colSpan={7} className="px-3 pb-3">

@@ -73,6 +73,16 @@ export const boletearReserva = async (
     aviso?: string | null;
   };
 
+/** §9.81: el teléfono (y el correo) del huésped, leído de Aloha en el
+ *  momento, para la reserva sin correo. Nulos si Aloha no los tiene. */
+export const getContactoDeReserva = async (
+  reservaId: string,
+): Promise<{ telefono: string | null; correo: string | null }> =>
+  (await apiRequest(
+    `${base}/reservas/${encodeURIComponent(reservaId)}/contacto`,
+    "GET",
+  )) as { telefono: string | null; correo: string | null };
+
 /** Doc 26 §4.2: «Ya está boleteada» (boleteada fuera de Eventia). Nunca
  *  recepción. */
 export const marcarYaBoleteada = async (

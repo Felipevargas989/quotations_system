@@ -35,7 +35,38 @@ export interface FilaParaEmitir {
   /** Con texto, la fila sale tal como está (lo pidió recepción y el motor
    *  emite lo pedido): no se cambia nada y el texto dice por qué. */
   fija?: string | null;
+  /** §9.81: en la fila fija, el medio en palabras («Crédito a 30 días»),
+   *  cuando no es uno de los medios de pago. */
+  medioTexto?: string | null;
+  /** §9.81: sin correo, el teléfono del huésped (de Aloha), para pedírselo. */
+  telefono?: string | null;
+  /** §9.81 (Eventos): el documento se revisa y aprueba en la misma ventana,
+   *  bajo su fila. Solo sale la aprobada. */
+  revision?: EstadoDeLaRevision | null;
 }
+
+export type EstadoDeLaRevision =
+  | { estado: "armando" }
+  | { estado: "error"; texto: string }
+  | { estado: "por_revisar"; quien?: string | null }
+  | { estado: "aprobada"; quien?: string | null };
+
+/** Lo que le falta a una fila para salir, si algo: los datos de la
+ *  editable o la revisión del documento (§9.81). */
+export const faltaDeLaFila = (
+  f: FilaParaEmitir,
+  d: DatosDeLaFila,
+): string | null => {
+  if (f.revision)
+    return f.revision.estado === "aprobada"
+      ? null
+      : f.revision.estado === "armando"
+        ? "Armando el documento"
+        : f.revision.estado === "error"
+          ? "No se pudo armar"
+          : "Por revisar";
+  return f.fija ? null : faltaDe(d);
+};
 
 export type ResultadoDeLaFila =
   | { como: "emitida"; folio: number | null; aviso?: string | null }

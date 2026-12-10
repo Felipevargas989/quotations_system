@@ -16,7 +16,9 @@ import RevisionDeLaFacturacion from "./RevisionDeLaFacturacion";
 // LA PRO FORMA EN LA REVISIÓN (doc 19 §9.63; Felipe, 02-12-2026: mandarle
 // al cliente cómo va a quedar la factura antes de emitirla). Sale de lo que
 // se está mirando —lo corregido incluido—, no emite nada, y va a la
-// izquierda del pie: «Corregir», «Aprobar» y «Facturar» no se mueven.
+// izquierda del pie: «Corregir» y «Aprobar» no se mueven. §9.81: el pie es
+// el de lo que se revisa bajo la fila; «Facturar» ya no va ahí (es el
+// «Sí, emitir…» de la ventana).
 
 vi.mock("../../services/facturas.service", () => ({
   emitirDte: vi.fn(),
@@ -100,7 +102,7 @@ const VISTA: facturas.VistaPrevia = {
   ambiente: "simulado",
 };
 
-const abrir = () => {
+const abrir = (onCerrar: () => void = () => {}) => {
   r.revisarUnoParaLaMasiva.mockResolvedValue({
     tipo: 33,
     pedida: pedida("CLIENTE SPA"),
@@ -124,7 +126,7 @@ const abrir = () => {
           } as never,
         ]}
         noLeidas={[]}
-        onCerrar={() => {}}
+        onCerrar={onCerrar}
         onEmitidos={() => {}}
       />
     </QueryClientProvider>,
@@ -139,8 +141,10 @@ describe("La pro forma en la revisión", () => {
     });
     URL.createObjectURL = vi.fn(() => "blob:pro-forma");
     URL.revokeObjectURL = vi.fn();
-    abrir();
-    await screen.findByText("CLIENTE SPA");
+    const onCerrar = vi.fn();
+    abrir(onCerrar);
+    // La razón social sale en la fila y en el documento abierto.
+    expect(await screen.findAllByText("CLIENTE SPA")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Pro forma/ }));
     await waitFor(() =>
       expect(f.proFormaDelDte).toHaveBeenCalledWith(
@@ -169,7 +173,11 @@ describe("La pro forma en la revisión", () => {
     await waitFor(() =>
       expect(screen.queryByTitle("Pro forma")).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("CLIENTE SPA")).toBeInTheDocument();
+    expect(onCerrar).not.toHaveBeenCalled();
+    expect(screen.getAllByText("CLIENTE SPA")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: /Pro forma/ }),
+    ).toBeInTheDocument();
   });
 
   it("mientras se corrige, sale con lo corregido", async () => {
@@ -180,7 +188,7 @@ describe("La pro forma en la revisión", () => {
     URL.createObjectURL = vi.fn(() => "blob:pro-forma");
     URL.revokeObjectURL = vi.fn();
     abrir();
-    await screen.findByText("CLIENTE SPA");
+    await screen.findAllByText("CLIENTE SPA");
     fireEvent.click(screen.getByRole("button", { name: /Corregir/ }));
     fireEvent.click(
       screen.getByRole("button", { name: "cambiar la razón social" }),
@@ -196,16 +204,16 @@ describe("La pro forma en la revisión", () => {
     );
   });
 
-  it("va aparte, a la izquierda: «Corregir», «Aprobar» y «Facturar» siguen juntos a la derecha", async () => {
+  it("va aparte, a la izquierda: «Corregir» y «Aprobar» siguen juntos a la derecha", async () => {
     abrir();
-    await screen.findByText("CLIENTE SPA");
+    await screen.findAllByText("CLIENTE SPA");
     const proForma = screen.getByRole("button", { name: /Pro forma/ });
     const aprobar = screen.getByRole("button", { name: /Aprobar/ });
-    const facturar = screen.getByRole("button", { name: /Facturar/ });
     const corregir = screen.getByRole("button", { name: /Corregir/ });
-    // Los tres de siempre comparten su grupo; la pro forma no está en él.
-    expect(aprobar.parentElement).toBe(facturar.parentElement);
-    expect(corregir.parentElement).toBe(facturar.parentElement);
-    expect(facturar.parentElement).not.toContainElement(proForma);
+    // Los de siempre comparten su grupo; la pro forma no está en él.
+    expect(corregir.parentElement).toBe(aprobar.parentElement);
+    expect(aprobar.parentElement).not.toContainElement(proForma);
+    // §9.81: en lo que se revisa ya no hay «Facturar».
+    expect(screen.queryByRole("button", { name: /Facturar/ })).toBeNull();
   });
 });

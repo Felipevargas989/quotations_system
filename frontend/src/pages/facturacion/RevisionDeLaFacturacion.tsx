@@ -1,14 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  Pencil,
-  Loader2,
-} from "lucide-react";
-import Modal from "../../components/Modal";
+import { Check, FileText, Pencil, Loader2 } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import { marcaDelAmbiente } from "../../constants/facturacion";
 import {
@@ -17,7 +9,6 @@ import {
   prepararDte,
   proFormaDelDte,
   revisarDte,
-  type DocumentoTributario,
   type DtePedido,
   type EventoPorFacturar,
   type FacturaAprobada,
@@ -26,7 +17,10 @@ import {
 } from "../../services/facturas.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
+import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import CorregirDte, { type EnCorreccion } from "./CorregirDte";
+import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
+import type { DatosDeLaFila, FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
 import DocumentoDelDte from "./DocumentoDelDte";
 import type { FilaDeLaOc } from "./FacturasDeLaOc";
 import LoDelEvento from "./LoDelEvento";
@@ -43,6 +37,15 @@ import {
   type RevisadoParaLaMasiva,
 } from "./revisarUnoParaLaMasiva";
 
+// §9.81 (Felipe, 09-12-2026: *"las mismas piezas gráficas, los mismos
+// comportamientos y la misma navegabilidad"*): desde ahora todo esto vive
+// en la ventana común «Emitir seleccionadas» (`EmisionDeSeleccionadas`),
+// la misma de Cabañas y Recepción. Cada documento es una fila; «Revisar»
+// abre bajo ella lo de siempre (lo del evento, el documento, «Corregir»,
+// «Aprobar» y la pro forma) y «Sí, emitir…» emite las aprobadas. Las
+// flechas «2 de 5» y «Facturar las N aprobadas» salieron: las reemplazan
+// las filas y el botón de la ventana.
+//
 // «FACTURAR SELECCIONADOS» DE «POR FACTURAR» (doc 19 §9.31; Felipe, 08-11:
 // *"ahí debería desplegarse un modal con la misma estructura de documento
 // (…) así puedo revisar una por una (como cuando reviso los pagos, con la
@@ -109,14 +112,6 @@ const conSuLinea = (pedida: DtePedido, it: Revisable): DtePedido =>
   it.linea != null && it.ocId != null
     ? { ...pedida, orden_de_compra_id: it.ocId, linea_de_la_oc: it.linea }
     : pedida;
-
-const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
-const NOMBRE = { 33: "Factura", 39: "Boleta" } as const;
-
-type Resultado =
-  | { como: "emitido"; doc: DocumentoTributario }
-  | { como: "por_confirmar" }
-  | { como: "error"; texto: string };
 
 const claseBoton =
   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50";
@@ -210,14 +205,15 @@ export default function RevisionDeLaFacturacion({
   const [corrigiendo, setCorrigiendo] = useState(false);
   // Lo que se está corrigiendo, con su revisión del motor.
   const [enCurso, setEnCurso] = useState<EnCorreccion | null>(null);
-  const [emitiendo, setEmitiendo] = useState(false);
+  // §9.81: el documento abierto bajo su fila (al abrir, el primero que
+  // falta por aprobar).
+  const [abierto, setAbierto] = useState(true);
   // §9.63: la pro forma que se está armando («bajar» o «guardar»).
   const [armandoProForma, setArmandoProForma] = useState(false);
   const [proForma, setProForma] = useState<{
     pdf: Blob;
     archivo: string;
   } | null>(null);
-  const [resultados, setResultados] = useState<Record<string, Resultado>>({});
 
   const dteDe = (j: number): RevisadoParaLaMasiva | undefined =>
     corregidos[items[j].clave] ?? revisados[j]?.data;
@@ -290,23 +286,13 @@ export default function RevisionDeLaFacturacion({
       },
     ];
   });
-  const porEmitir = items
-    .map((it, j) => ({ it, dte: dteDe(j) }))
-    .filter(
-      (x): x is { it: Revisable; dte: RevisadoParaLaMasiva } =>
-        aprobados.has(x.it.clave) && !!x.dte && !resultados[x.it.clave],
-    );
-  const total = porEmitir.reduce(
-    (s, x) => s + (x.dte.vista.montos?.total ?? 0),
-    0,
-  );
-  const termino = Object.keys(resultados).length > 0 && !emitiendo;
   const falta = dte ? loQueLeFalta(dte.vista) : null;
 
   const ir = (j: number) => {
     setCorrigiendo(false);
     setEnCurso(null);
     setIndice(j);
+    setAbierto(true);
   };
 
   /** §9.48: «Aprobar» la guarda aprobada; §9.60: «Dejar armada», lista
@@ -357,13 +343,18 @@ export default function RevisionDeLaFacturacion({
     setCorrigiendo(false);
     setEnCurso(null);
     // Sigue con el próximo que falta por aprobar (y, al armar, por armar).
-    const siguiente = items.findIndex(
-      (x, j) =>
-        j > indice &&
-        !nuevos.has(x.clave) &&
-        (estado === "aprobada" || !nuevasArmadas.has(x.clave)),
-    );
+    // §9.81: después de la última vuelve a las de arriba que quedaron sin
+    // aprobar (una saltada con otra fila).
+    const falta = (x: Revisable) =>
+      !nuevos.has(x.clave) &&
+      (estado === "aprobada" || !nuevasArmadas.has(x.clave));
+    const despues = items.findIndex((x, j) => j > indice && falta(x));
+    const siguiente =
+      despues >= 0
+        ? despues
+        : items.findIndex((x, j) => j < indice && falta(x));
     if (siguiente >= 0) setIndice(siguiente);
+    else setAbierto(false);
   };
   // §9.60 (Felipe, 25-11: *"el dejar armada es un proceso interno (…)
   // nosotros corregimos, aprobamos, facturamos"*): la ventana solo aprueba;
@@ -419,119 +410,31 @@ export default function RevisionDeLaFacturacion({
     setEnCurso(null);
   };
 
-  const emitir = async () => {
-    setEmitiendo(true);
+  /** §9.81: cada aprobada sale con la emisión de siempre, desde la misma
+   *  ventana que Cabañas y Recepción (que se detiene en la primera que
+   *  falla). Antes espera lo que se está guardando, para que nada quede
+   *  guardado después de emitido. */
+  const emitirUna = async (clave: string): Promise<ResultadoDeLaFila> => {
     await Promise.allSettled([...enCamino.current]);
-    let emitidos = 0;
-    for (const { it, dte: d } of porEmitir) {
-      const e = it.evento;
-      try {
-        const doc = await emitirDte(e.id, conSuLinea(d.pedida, it));
-        if (doc.estado === "por_confirmar") {
-          setResultados((x) => ({
-            ...x,
-            [it.clave]: { como: "por_confirmar" },
-          }));
-          toast.warn(
-            `Se cortó la conexión con facturacion.cl en el #${e.numero}: queda por confirmar. Se detuvo ahí.`,
-            { sticky: true },
-          );
-          break;
-        }
-        emitidos++;
-        setResultados((x) => ({ ...x, [it.clave]: { como: "emitido", doc } }));
-      } catch (error) {
-        setResultados((x) => ({
-          ...x,
-          [it.clave]: {
-            como: "error",
-            texto: humanizeApiError(error, "No se pudo emitir."),
-          },
-        }));
-        toast.error(`El #${e.numero} no salió: se detuvo ahí.`);
-        break;
-      }
-    }
-    setEmitiendo(false);
-    if (emitidos)
-      toast.success(
-        `${emitidos} ${emitidos === 1 ? "documento emitido" : "documentos emitidos"}.`,
-      );
-    onEmitidos();
+    const j = items.findIndex((x) => x.clave === clave);
+    const d = j >= 0 ? dteDe(j) : undefined;
+    if (!d) return { como: "error", texto: "El documento no está armado." };
+    const doc = await emitirDte(
+      items[j].evento.id,
+      conSuLinea(d.pedida, items[j]),
+    );
+    if (doc.estado === "por_confirmar") return { como: "por_confirmar" };
+    return {
+      como: "emitida",
+      folio: doc.folio,
+      aviso: marcaDelAmbiente(doc.ambiente).trim() || null,
+    };
   };
 
-  const titulo = (
-    <span className="flex w-full items-center justify-center gap-3">
-      {/* Compensa el ✕ del otro extremo, para que quede al centro. */}
-      <span className="w-7 shrink-0" aria-hidden="true" />
-      <button
-        type="button"
-        onClick={() => ir(indice - 1)}
-        disabled={indice === 0 || emitiendo || termino}
-        aria-label="Anterior"
-        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-25"
-      >
-        <ChevronLeft className="h-6 w-6" />
-      </button>
-      <span className="min-w-0 truncate text-lg font-bold">
-        {termino
-          ? "Lo emitido"
-          : `#${evento.numero} · ${evento.cliente ?? "—"}`}
-      </span>
-      <button
-        type="button"
-        onClick={() => ir(indice + 1)}
-        disabled={indice + 1 >= items.length || emitiendo || termino}
-        aria-label="Siguiente"
-        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-25"
-      >
-        <ChevronRight className="h-6 w-6" />
-      </button>
-    </span>
-  );
-
-  const subtitulo = (
-    <span className="flex justify-center">
-      <span className="w-7 shrink-0" aria-hidden="true" />
-      <span>
-        {/* §9.60: el estado y quién, en la fila azul de la lista. */}
-        {indice + 1} de {items.length}
-      </span>
-    </span>
-  );
-
-  // CADA BOTÓN, SIEMPRE EN SU LUGAR (Felipe, 01-12: *"el botón listo y
-  // aprobar (…) como que se mueven"*). Antes «Aprobar» iba al medio en el
-  // documento y a la derecha al corregir, justo donde después queda
-  // «Facturar»: un segundo clic podía caer en el botón equivocado. Ahora
-  // «Facturar» está siempre a la derecha (apagado mientras se corrige) con
-  // un ancho que no cambia con el monto, y «Aprobar» siempre a su izquierda.
-  const facturar = (corrigiendoAhora: boolean) => (
-    <button
-      type="button"
-      onClick={() => void emitir()}
-      disabled={corrigiendoAhora || emitiendo || porEmitir.length === 0}
-      title={
-        corrigiendoAhora ? "Termina la corrección para facturar" : undefined
-      }
-      className={`${corrigiendoAhora ? "hidden sm:inline-block" : ""} whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:min-w-[19rem]`}
-    >
-      {emitiendo
-        ? "Emitiendo…"
-        : porEmitir.length === 0
-          ? "Facturar las 0 aprobadas"
-          : `${porEmitir.length === 1 ? "Facturar la aprobada" : `Facturar las ${porEmitir.length} aprobadas`} · ${clp(total)}`}
-    </button>
-  );
-  const anchoAprobar = "min-w-[6.75rem] justify-center";
-
   // LA PRO FORMA (doc 19 §9.63; Felipe, 02-12: muchos clientes piden ver la
-  // factura antes de que se emita, para aprobarla o sacar la OC). Sale de lo
-  // que se está mirando: lo corregido si se está corrigiendo, y si no, lo
-  // revisado. El motor la arma con la MISMA revisión: no emite ni guarda
-  // nada (Felipe, 02-12: *"solamente es para verla"*): se abre en su visor.
-  // Va a la IZQUIERDA del pie: «Corregir», «Aprobar»
-  // y «Facturar» siguen exactamente donde estaban (PR #458 y #461).
+  // factura antes de que se emita). Sale de lo que se está mirando: lo
+  // corregido si se está corrigiendo, y si no, lo revisado. No emite ni
+  // guarda nada: se abre en su visor.
   const pedidaActual =
     (corrigiendo ? enCurso?.dte.pedida : null) ?? dte?.pedida;
   const verProForma = async () => {
@@ -554,216 +457,192 @@ export default function RevisionDeLaFacturacion({
       setArmandoProForma(false);
     }
   };
-  const botonDeLaProForma = termino ? null : (
-    <button
-      type="button"
-      onClick={() => void verProForma()}
-      disabled={!pedidaActual || armandoProForma || emitiendo}
-      title="Muestra cómo va a quedar la factura. No emite ni guarda nada."
-      className={claseBoton}
-    >
-      <FileText size={14} /> {armandoProForma ? "Armando…" : "Pro forma"}
-    </button>
-  );
 
-  const pie = termino ? (
-    <button
-      type="button"
-      onClick={onCerrar}
-      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-    >
-      Cerrar
-    </button>
-  ) : corrigiendo ? (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setCorrigiendo(false);
-          setEnCurso(null);
-        }}
-        className={claseBoton}
-      >
-        Cancelar
-      </button>
-      <button
-        type="button"
-        onClick={listo}
-        disabled={!enCurso}
-        className={claseBoton}
-      >
-        Listo
-      </button>
-      <button
-        type="button"
-        onClick={() => enCurso && aprobar(enCurso.dte)}
-        disabled={!enCurso?.listo}
-        title={
-          enCurso && !enCurso.listo
-            ? (loQueLeFalta(enCurso.dte.vista) ?? "Revisando…")
-            : undefined
-        }
-        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 ${anchoAprobar}`}
-      >
-        <Check size={14} /> Aprobar
-      </button>
-      {facturar(true)}
-    </>
-  ) : (
-    <>
-      {!corrigiendo && (
-        <>
-          <button
-            type="button"
-            onClick={corregir}
-            disabled={emitiendo || !dte}
-            className={claseBoton}
-          >
-            <Pencil size={14} /> Corregir
-          </button>
-          <button
-            type="button"
-            onClick={() => aprobar()}
-            disabled={emitiendo || aprobado || !dte?.vista.ok}
-            title={falta ?? undefined}
-            className={`${claseBoton} ${anchoAprobar} ${aprobado ? "border-emerald-300 text-emerald-700" : ""}`}
-          >
-            <Check size={14} /> {aprobado ? "Aprobada" : "Aprobar"}
-          </button>
-        </>
-      )}
-      {facturar(false)}
-    </>
-  );
-
-  // POR QUÉ «APROBAR» ESTÁ APAGADO, A LA VISTA (Felipe, 01-12, evento #481:
-  // *"no hay nada que me deje aprobar"*): antes el motivo solo salía al
-  // pasar el mouse por el botón mientras se corrige. Va en su propia
-  // línea, arriba de los botones, para que ellos no se muevan.
-  // Solo al corregir: en el documento ya lo dice «Lo del evento».
+  // CADA BOTÓN, SIEMPRE EN SU LUGAR (Felipe, 01-12): «Pro forma» a la
+  // izquierda; «Corregir» y «Aprobar» a la derecha, y al corregir,
+  // «Cancelar», «Listo» y «Aprobar» en el mismo lugar. «Facturar» ya no va
+  // acá: es el «Sí, emitir…» de la ventana (§9.81).
+  const anchoAprobar = "min-w-[6.75rem] justify-center";
   const porQueNo =
-    !termino && corrigiendo && enCurso && !enCurso.listo
+    corrigiendo && enCurso && !enCurso.listo
       ? loQueLeFalta(enCurso.dte.vista)
       : null;
 
-  return (
-    <Modal
-      titulo={titulo}
-      subtitulo={subtitulo}
-      ancho="max-w-5xl"
-      // Emitiendo, una tecla no cierra la ventana. Lo aprobado ya quedó
-      // guardado (§9.48): cerrar no se lo lleva.
-      // Con la pro forma abierta, Escape cierra solo la pro forma.
-      bloquearEscape={emitiendo || proForma !== null}
-      onCerrar={() => {
-        if (!emitiendo) onCerrar();
-      }}
-      pie={
-        <div className="flex w-full flex-col items-end gap-2">
-          {porQueNo && (
-            <p
-              role="alert"
-              className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
-            >
-              No se puede aprobar: {porQueNo}
-            </p>
-          )}
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            {botonDeLaProForma ?? <span />}
-            <div className="ml-auto flex items-center justify-end gap-2">
-              {pie}
-            </div>
-          </div>
-        </div>
-      }
-    >
-      {termino ? (
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-gray-100">
-            {items
-              .filter((it) => aprobados.has(it.clave))
-              .map((it) => {
-                const r = resultados[it.clave];
-                return (
-                  <tr key={it.clave}>
-                    <td className="py-1.5 pr-2 font-semibold text-gray-900">
-                      #{it.evento.numero}
-                      {it.ocNumero && (
-                        <span className="font-normal text-gray-500">
-                          {" "}
-                          · OC {it.ocNumero}
-                          {it.linea != null &&
-                            ` · ${nombreDeLaLinea(it.linea)}`}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-1.5 pr-2 text-gray-700">
-                      {it.evento.cliente ?? "—"}
-                    </td>
-                    <td className="py-1.5 text-right text-xs">
-                      {r?.como === "emitido" ? (
-                        <span className="font-semibold text-green-700">
-                          {NOMBRE[r.doc.tipo as 33 | 39] ?? "Documento"} N°{" "}
-                          {r.doc.folio} emitida
-                          {marcaDelAmbiente(r.doc.ambiente)}
-                        </span>
-                      ) : r?.como === "por_confirmar" ? (
-                        <span className="font-semibold text-amber-700">
-                          Por confirmar: no la emitas de nuevo
-                        </span>
-                      ) : r?.como === "error" ? (
-                        <span className="text-red-600">{r.texto}</span>
-                      ) : (
-                        <span className="text-gray-500">
-                          No se emitió: se detuvo antes
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-          </tbody>
-        </table>
+  const panel = (
+    <div className="space-y-3">
+      <LoDelEvento
+        evento={evento}
+        noLeidas={noLeidas}
+        vista={(corrigiendo ? enCurso?.dte.vista : null) ?? dte?.vista ?? null}
+        tipo={(corrigiendo ? enCurso?.dte.tipo : null) ?? dte?.tipo}
+        ocActual={ocActual}
+        enEstaRevision={enEstaRevision}
+        filasDeLaOc={filasDeLaOc}
+      />
+      {corrigiendo && dte ? (
+        <CorregirDte
+          key={item.clave}
+          quotationId={evento.id}
+          inicial={dte}
+          onCambio={setEnCurso}
+        />
+      ) : dte ? (
+        <DocumentoDelDte pedida={dte.pedida} vista={dte.vista} />
+      ) : consulta?.isError ? (
+        <p className="text-sm text-red-600">
+          {humanizeApiError(consulta.error, "No se pudo armar este documento.")}
+        </p>
       ) : (
-        <div className="space-y-3">
-          <LoDelEvento
-            evento={evento}
-            noLeidas={noLeidas}
-            vista={
-              (corrigiendo ? enCurso?.dte.vista : null) ?? dte?.vista ?? null
-            }
-            tipo={(corrigiendo ? enCurso?.dte.tipo : null) ?? dte?.tipo}
-            // La OC del documento tiene su propia barra, también cuando el
-            // evento va con una sola (Felipe, 08-11).
-            ocActual={ocActual}
-            enEstaRevision={enEstaRevision}
-            filasDeLaOc={filasDeLaOc}
-          />
-          {corrigiendo && dte ? (
-            <CorregirDte
-              key={item.clave}
-              quotationId={evento.id}
-              inicial={dte}
-              onCambio={setEnCurso}
-            />
-          ) : dte ? (
-            <DocumentoDelDte pedida={dte.pedida} vista={dte.vista} />
-          ) : consulta?.isError ? (
-            <p className="text-sm text-red-600">
-              {humanizeApiError(
-                consulta.error,
-                "No se pudo armar este documento.",
-              )}
-            </p>
+        // §9.80: sin «BelIA está…» a la vista; solo que se está armando.
+        <p className="flex items-center gap-2 text-sm text-gray-500">
+          <Loader2 size={14} className="animate-spin" /> Armando el documento…
+        </p>
+      )}
+      {porQueNo && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+        >
+          No se puede aprobar: {porQueNo}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => void verProForma()}
+          disabled={!pedidaActual || armandoProForma}
+          title="Muestra cómo va a quedar la factura. No emite ni guarda nada."
+          className={claseBoton}
+        >
+          <FileText size={14} /> {armandoProForma ? "Armando…" : "Pro forma"}
+        </button>
+        <div className="ml-auto flex items-center gap-2">
+          {corrigiendo ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setCorrigiendo(false);
+                  setEnCurso(null);
+                }}
+                className={claseBoton}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={listo}
+                disabled={!enCurso}
+                className={claseBoton}
+              >
+                Listo
+              </button>
+              <button
+                type="button"
+                onClick={() => enCurso && aprobar(enCurso.dte)}
+                disabled={!enCurso?.listo}
+                title={
+                  enCurso && !enCurso.listo
+                    ? (loQueLeFalta(enCurso.dte.vista) ?? "Revisando…")
+                    : undefined
+                }
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 ${anchoAprobar}`}
+              >
+                <Check size={14} /> Aprobar
+              </button>
+            </>
           ) : (
-            // §9.80: sin «BelIA está…» a la vista; solo que se está armando.
-            <p className="flex items-center gap-2 text-sm text-gray-500">
-              <Loader2 size={14} className="animate-spin" /> Armando el
-              documento…
-            </p>
+            <>
+              <button
+                type="button"
+                onClick={corregir}
+                disabled={!dte}
+                className={claseBoton}
+              >
+                <Pencil size={14} /> Corregir
+              </button>
+              <button
+                type="button"
+                onClick={() => aprobar()}
+                disabled={aprobado || !dte?.vista.ok}
+                title={falta ?? undefined}
+                className={`${claseBoton} ${anchoAprobar} ${aprobado ? "border-emerald-300 text-emerald-700" : ""}`}
+              >
+                <Check size={14} /> {aprobado ? "Aprobada" : "Aprobar"}
+              </button>
+            </>
           )}
         </div>
-      )}
+      </div>
+    </div>
+  );
+
+  // Cada documento, una fila de la ventana común: lo que va a salir, con su
+  // revisión. Se corrige solo en «Revisar» (lleva la OC y sus referencias).
+  const filas: FilaParaEmitir[] = items.map((it, j) => {
+    const d = dteDe(j);
+    const q = revisados[j];
+    const g = guardadas.get(it.clave);
+    const quien =
+      g && !corregidos[it.clave]
+        ? `${g.aprobada_por_nombre} · ${formatMomento(g.aprobada_en, "diaMes")}`
+        : null;
+    const receptor = d?.pedida.receptor;
+    return {
+      id: it.clave,
+      titulo: `#${it.evento.numero}${it.ocNumero ? ` · OC ${it.ocNumero}` : ""}`,
+      detalle:
+        it.linea != null
+          ? nombreDeLaLinea(it.linea)
+          : (it.evento.cliente ?? null),
+      quien: receptor?.razon_social || it.evento.cliente || "—",
+      monto: d?.vista.montos?.total ?? 0,
+      inicial: {
+        tipo: d?.tipo === 39 ? "boleta" : "factura",
+        medio: (d?.pedida.medio_de_pago ?? "") as DatosDeLaFila["medio"],
+        correo: receptor?.correo ?? "",
+        receptor: { ...RECEPTOR_VACIO, ...(receptor ?? {}) },
+      },
+      fija: "Se corrige en «Revisar»: lleva la OC y sus referencias.",
+      medioTexto:
+        d?.pedida.forma_de_pago === 2
+          ? `Crédito a ${d.pedida.plazo_dias ?? 30} días`
+          : null,
+      revision: aprobados.has(it.clave)
+        ? { estado: "aprobada", quien }
+        : d
+          ? { estado: "por_revisar" }
+          : q?.isError
+            ? {
+                estado: "error",
+                texto: humanizeApiError(q.error, "No se pudo armar."),
+              }
+            : { estado: "armando" },
+    };
+  });
+
+  return (
+    <>
+      <EmisionDeSeleccionadas
+        filas={filas}
+        fuente="los documentos aprobados"
+        emitirUna={emitirUna}
+        onCambio={onEmitidos}
+        onCerrar={onCerrar}
+        panelDe={(clave) => (clave === item.clave ? panel : null)}
+        abierta={abierto ? item.clave : null}
+        onAbrir={(clave) => {
+          if (clave == null) {
+            setAbierto(false);
+            setCorrigiendo(false);
+            setEnCurso(null);
+            return;
+          }
+          const j = items.findIndex((x) => x.clave === clave);
+          if (j >= 0) ir(j);
+        }}
+        bloquearEscape={proForma !== null}
+      />
       {proForma && (
         <VisorDeLaProForma
           pdf={proForma.pdf}
@@ -771,6 +650,6 @@ export default function RevisionDeLaFacturacion({
           onCerrar={() => setProForma(null)}
         />
       )}
-    </Modal>
+    </>
   );
 }
