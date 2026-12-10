@@ -201,6 +201,13 @@ export const proponerEnvioDeRespuesta: Herramienta = {
         description:
           'El correo lleva adjunto el PDF de las facturas vigentes del evento.',
       },
+      en_el_hilo: {
+        type: 'boolean',
+        description:
+          'SOLO si la persona dijo expresamente que vaya «en el hilo» (de correos, de la conversación con el cliente). ' +
+          'Si no hay hilo de la cotización, va en el último hilo con ese cliente, de cualquier asunto, y la tarjeta lo muestra. ' +
+          'Si no lo dijo, no lo pongas.',
+      },
     },
     required: ['instruccion'],
   },
@@ -242,6 +249,7 @@ export const proponerEnvioDeRespuesta: Herramienta = {
       { id: q.id },
       instruccion,
       entrada.adjuntar_facturas === true,
+      entrada.en_el_hilo === true,
     );
     if ('motivo' in r) {
       return { no_preparado: { numero: r.numero, por_que: r.motivo } };
@@ -254,6 +262,10 @@ export const proponerEnvioDeRespuesta: Herramienta = {
         para: r.envio?.para,
         lo_que_le_dice: r.resumen,
         adjuntos: r.envio?.adjuntos,
+        desde: r.envio?.desde,
+        asunto: r.envio?.asunto,
+        en_hilo: r.envio?.en_hilo,
+        avisos: r.avisos,
       },
       importante:
         'NADA se ha enviado todavía. La persona ve una tarjeta con el correo completo y lo que lleva adjunto, y aprueba con «Sí, enviar» (o «Enviar todas» si hay varias). Dile en una o dos líneas qué quedó listo y que lo revise y apruebe en la tarjeta.',

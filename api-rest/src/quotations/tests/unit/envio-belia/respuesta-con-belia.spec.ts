@@ -298,6 +298,191 @@ describe('el correo a pedido: preparar', () => {
     expect(outlook.borradorDeSeguimiento).not.toHaveBeenCalled();
   });
 
+  describe('«en el hilo» (doc 20 §27: la factura 416 de la 500, 10-12-2026)', () => {
+    /** El hilo real: en un buzón, con un asunto que no nombra la cotización,
+     *  y uno más viejo del cliente en contacto@. */
+    const hilosDelCliente = (buzonDelHilo: string) => (b: string) =>
+      Promise.resolve(
+        b === buzonDelHilo
+          ? [
+              {
+                id: 'pgp-1',
+                hilo: 'h-pgp',
+                de: 'ana@santotomas.cl',
+                para: [b],
+                cc: [],
+                asunto: 'Detalle PGP 2026 OT Caldera, hospedajes y colaciones',
+                fecha: '2026-12-05T12:00:00Z',
+                adelanto: 'Hola',
+                borrador: false,
+              },
+              {
+                id: 'pgp-2',
+                hilo: 'h-pgp',
+                de: b,
+                para: ['ana@santotomas.cl'],
+                cc: ['jefe@santotomas.cl'],
+                asunto:
+                  'RE: Detalle PGP 2026 OT Caldera, hospedajes y colaciones',
+                fecha: '2026-12-06T12:00:00Z',
+                adelanto: 'Listo',
+                borrador: false,
+              },
+            ]
+          : b === CONTACTO
+            ? [
+                {
+                  id: 'viejo',
+                  hilo: 'h-viejo',
+                  de: 'ana@santotomas.cl',
+                  para: [CONTACTO],
+                  cc: [],
+                  asunto: 'Consulta por las cabañas',
+                  fecha: '2026-08-01T12:00:00Z',
+                  adelanto: 'Hola',
+                  borrador: false,
+                },
+              ]
+            : [],
+      );
+
+    it('con el pedido y sin hilo de la cotización, va en el último hilo con el cliente, con su asunto y su buzón', async () => {
+      const { s, outlook } = armar();
+      outlook.buscar.mockImplementation(hilosDelCliente(RESERVAS));
+      const r = (await s.preparar(
+        'q481',
+        usuario,
+        'que va la factura',
+        null,
+        true,
+      )) as EnvioPreparado;
+      expect(r).toMatchObject({
+        buzon: RESERVAS,
+        en_hilo: true,
+        hilo_del_cliente: true,
+        asunto: 'RE: Detalle PGP 2026 OT Caldera, hospedajes y colaciones',
+        cc: ['jefe@santotomas.cl'],
+      });
+      expect(r.solo_borrador).toBeUndefined();
+      // Responde al último correo de ese hilo, desde reservas@.
+      expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+        expect.objectContaining({ buzon: RESERVAS, idMensaje: 'pgp-2' }),
+      );
+    });
+
+    it('sin el pedido, el mismo cliente va como correo nuevo (lo de siempre)', async () => {
+      const { s, outlook } = armar();
+      outlook.buscar.mockImplementation(hilosDelCliente(RESERVAS));
+      const r = (await s.preparar(
+        'q481',
+        usuario,
+        'que va la factura',
+        null,
+      )) as EnvioPreparado;
+      expect(r).toMatchObject({ buzon: CONTACTO, en_hilo: false });
+      expect(r.hilo_del_cliente).toBeUndefined();
+      expect(r.sin_hilo_con_el_cliente).toBeUndefined();
+      expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+        expect.objectContaining({ buzon: CONTACTO, idMensaje: null }),
+      );
+    });
+
+    it('si ese hilo está en felipe@ y lo pide otra persona, queda como borrador ahí', async () => {
+      const { s, outlook } = armar();
+      outlook.buscar.mockImplementation(hilosDelCliente(FELIPE));
+      const r = (await s.preparar(
+        'q481',
+        usuario,
+        'que va la factura',
+        null,
+        true,
+      )) as EnvioPreparado;
+      expect(r).toMatchObject({
+        buzon: FELIPE,
+        en_hilo: true,
+        hilo_del_cliente: true,
+        solo_borrador: true,
+      });
+      expect(outlook.borradorDeSeguimiento).toHaveBeenCalledWith(
+        FELIPE,
+        'pgp-2',
+        expect.any(String),
+        'ana@santotomas.cl',
+        ['jefe@santotomas.cl'],
+        expect.anything(),
+      );
+      expect(outlook.borradorParaEnviar).not.toHaveBeenCalled();
+    });
+
+    it('si ese hilo ya tiene un borrador, no escribe otro', async () => {
+      const { s, outlook } = armar();
+      outlook.buscar.mockImplementation(async (b: string) => {
+        const m = await hilosDelCliente(RESERVAS)(b);
+        return b === RESERVAS
+          ? [...m, { ...m[1], id: 'borr', borrador: true }]
+          : m;
+      });
+      const r = await s.preparar('q481', usuario, 'x', null, true);
+      expect(r).toMatchObject({
+        motivo: `ya hay un borrador en el hilo de ${RESERVAS}.`,
+      });
+      expect(outlook.borradorParaEnviar).not.toHaveBeenCalled();
+    });
+
+    it('con el pedido y ningún hilo con el cliente, va como correo nuevo y lo avisa', async () => {
+      const { s, outlook } = armar();
+      const r = (await s.preparar(
+        'q481',
+        usuario,
+        'x',
+        null,
+        true,
+      )) as EnvioPreparado;
+      expect(r).toMatchObject({
+        buzon: CONTACTO,
+        en_hilo: false,
+        sin_hilo_con_el_cliente: true,
+      });
+      expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+        expect.objectContaining({ idMensaje: null }),
+      );
+    });
+
+    it('un aviso de Eventia no cuenta como el último correo del cliente', async () => {
+      const { s, outlook } = armar();
+      outlook.buscar.mockImplementation((b: string) =>
+        Promise.resolve(
+          b === CONTACTO
+            ? [
+                {
+                  id: 'ev',
+                  hilo: 'h-ev',
+                  de: 'hola@eventi-app.com',
+                  para: ['ana@santotomas.cl'],
+                  cc: [],
+                  asunto: 'Recordatorio de pago N° 999',
+                  fecha: '2026-12-05T12:00:00Z',
+                  adelanto: '',
+                  borrador: false,
+                },
+              ]
+            : [],
+        ),
+      );
+      const r = (await s.preparar(
+        'q481',
+        usuario,
+        'x',
+        null,
+        true,
+      )) as EnvioPreparado;
+      expect(r).toMatchObject({
+        en_hilo: false,
+        sin_hilo_con_el_cliente: true,
+      });
+    });
+  });
+
   it('en el laboratorio va al buzón de ensayo, nunca al cliente', async () => {
     const { s, outlook } = armar({ ensayo: true });
     const r = (await s.preparar(
@@ -338,6 +523,29 @@ describe('el correo a pedido: el «Sí, enviar»', () => {
         quotation_id: 'q481',
         tipo: 'correo',
         next_contact_date: null,
+      }),
+    );
+  });
+
+  it('en el último hilo con el cliente, la bitácora dice en cuál (no «en su hilo»)', async () => {
+    const { s, bitacora } = armar();
+    const r = await s.enviar(
+      preparado({
+        buzon: RESERVAS,
+        en_hilo: true,
+        hilo_del_cliente: true,
+        asunto: 'Detalle PGP 2026',
+      }),
+      usuario,
+      [PDF],
+    );
+    expect(r.aviso).toMatch(/en el hilo «Detalle PGP 2026»/);
+    expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
+      usuario,
+      expect.objectContaining({
+        note: expect.stringMatching(
+          /en el hilo «Detalle PGP 2026» \(el último con el cliente; no es el de la cotización\)/,
+        ),
       }),
     );
   });
