@@ -12,6 +12,7 @@ import PersonaForm from "./PersonaForm";
 import { esPlanificacion } from "./estadoDelPago";
 import MiniCalendario, { horarioHabitual } from "./MiniCalendario";
 import PreguntaDiaExtra, { esDiaExtra } from "./PreguntaDiaExtra";
+import { semanaConUnDiaDeMas } from "./diaDeMas";
 import type { EleccionDiaExtra } from "./PreguntaDiaExtra";
 import PagosDePersona from "./PagosDePersona";
 import EvaluacionesDePersona from "./EvaluacionesDePersona";
@@ -714,7 +715,9 @@ function CalendarioDePersona({ persona }: { readonly persona: Persona }) {
         guardado={guardado}
         editando={editandoDia}
         onMarcar={(d) =>
-          esDiaExtra(persona, d) ? setPregunta(d) : marcar.mutate({ dia: d })
+          esDiaExtra(persona, d) || semanaConUnDiaDeMas(persona, d, staff)
+            ? setPregunta(d)
+            : marcar.mutate({ dia: d })
         }
         onDesmarcar={(d) => desmarcar.mutate(d)}
         onEditar={setEditandoDia}
@@ -727,6 +730,7 @@ function CalendarioDePersona({ persona }: { readonly persona: Persona }) {
         <PreguntaDiaExtra
           persona={persona}
           dia={pregunta}
+          diaDeMas={!esDiaExtra(persona, pregunta)}
           onCerrar={() => setPregunta(null)}
           onElegir={(eleccion) => {
             setPregunta(null);

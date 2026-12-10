@@ -70,11 +70,15 @@ const rotuloLargo = (dia: string) =>
 export default function PreguntaDiaExtra({
   persona,
   dia,
+  diaDeMas = false,
   onElegir,
   onCerrar,
 }: {
   readonly persona: Persona;
   readonly dia: string;
+  /** No es su libre ni otro cargo: es un día suyo que le habían quitado
+   *  y con él la semana queda con un día de más (doc 10 §26). */
+  readonly diaDeMas?: boolean;
   readonly onElegir: (eleccion: EleccionDiaExtra) => void;
   readonly onCerrar: () => void;
 }) {
@@ -82,14 +86,20 @@ export default function PreguntaDiaExtra({
 
   return (
     <Modal
-      titulo="Un día que no le corresponde"
+      titulo={
+        diaDeMas ? "Un día de más en su semana" : "Un día que no le corresponde"
+      }
       subtitulo={`${persona.name} · ${rotuloLargo(dia)}`}
       ancho="max-w-md"
       onCerrar={onCerrar}
     >
       <div className="space-y-3">
         <p className="text-sm text-gray-700">
-          {libre ? "Es su día libre." : "Viene con un cargo que no es el suyo."}{" "}
+          {diaDeMas
+            ? "Con este día su semana queda con un día de más."
+            : libre
+              ? "Es su día libre."
+              : "Viene con un cargo que no es el suyo."}{" "}
           <strong>¿Este día va como planta o como freelance?</strong>
         </p>
 

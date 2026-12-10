@@ -2202,3 +2202,50 @@ $93.000, #705 $31.000 y #703 $87.000; el empate de hora, la silla vacía,
 la cobertura entre dos eventos), `TablaPorCargo.test.tsx` (la etiqueta
 del evento, «nadie puesto todavía», la hoja sin tipo ni dinero) e
 `imprimirHoja.test.ts` (los anchos).
+
+## 26. EL DÍA QUITADO Y EL DÍA DE MÁS (10-12-2026, en el laboratorio; sin migración)
+
+**El caso.** Alejandra Vega, planta de cocina con libres martes y
+miércoles, cambió el jueves 10-12 por el martes 8. Camila le agregó el
+martes y le quitó el jueves desde Planificación. Después hubo que
+llamarla igual el jueves, para el evento #703, y el buscador de la
+casilla del evento no la mostraba: miraba la semana de su ficha («el
+jueves trabaja») y no que ese jueves ya se lo habían quitado. El motor
+no rechazó nada; era solo la lista.
+
+**Las reglas (Felipe, 10-12):** *«lo que debería filtrar el buscador es
+si está en su calendario de planta»*.
+
+1. **En un evento manda su calendario de planta de ese día, no su
+   ficha.** Con jornada de planta ese día no se ofrece (primero se le
+   quita el día en Personal Staff). Sin ella —su libre, o un día que le
+   quitaron (la fila dormida, `ajuste='descansa'`)— se ofrece y entra al
+   evento como freelance con monto, como todo refuerzo. Sigue valiendo
+   la salvedad del 18-08: un día de patrón todavía sin proyectar cuenta
+   como turno. Pieza: `tieneElDiaQuitado` (`diaDeMas.ts`), dentro de
+   `conTurnoDeRestaurante` de `CasillaAbierta`.
+2. **Volver al día quitado SIN evento pregunta si la semana queda con un
+   día de más.** Es la misma ventana del §11 («¿planta o freelance?»),
+   con el motivo «Con este día su semana queda con un día de más», en
+   las dos puertas (casilla de Planificación y calendario de la ficha).
+   Se cuentan los días con jornada de planta de la semana (dom a sáb)
+   contra los días que le tocan por su ficha; lo freelance no cuenta.
+   Planta = hora extra a fin de mes; freelance = día aparte con monto.
+   Si la semana no se pasa (le devolvieron el jueves sin haberle
+   agregado otro día), no pregunta: vuelve como planta, como antes.
+   Pieza: `semanaConUnDiaDeMas` (`diaDeMas.ts`). `esDiaExtra` y su
+   gemela `esJornadaExtra` no cambian.
+3. **El día de patrón que volvió y se quita otra vez, vuelve a quedar
+   dormido** (motor, `removeStaff` → `esSuDiaDePatron` y
+   `DORMIR_EL_DIA` en `utils/alta-de-jornada.ts`). Antes, el freelance y
+   el día `trabaja` se borraban siempre; en un día de su patrón eso hacía
+   que la proyección le devolviera la jornada de planta sola. En su día
+   libre se siguen borrando.
+
+**Protocolo que queda.** El cambio de día se hace en Personal Staff
+(agregar un día, quitar otro; sin plata). Si la vuelven a llamar el día
+quitado, se la agrega donde va a trabajar: en el evento entra como
+freelance; en Staff, si la semana se pasa, el sistema pregunta.
+
+Pruebas: `diaDeMas.test.ts` (la semana real de Alejandra) y
+`alta-de-jornada.spec.ts` (los tres casos de quitar).
