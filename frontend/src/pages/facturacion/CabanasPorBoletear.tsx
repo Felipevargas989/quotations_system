@@ -18,6 +18,8 @@ import { diasDesde, masAntiguosPrimero } from "./antiguedad";
 import ChipDeDias from "./ChipDeDias";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
+import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import { matchesSearch } from "../../utils/searchMatch";
 
 // «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4 y §5; Felipe, 30-11-2026).
 // Cada reserva con algo pagado en Aloha sin boletear, cuando el huésped hace
@@ -334,6 +336,7 @@ export default function CabanasPorBoletear({
   readonly limite?: number | null;
 }) {
   const q = useCabanasPorBoletear(true);
+  const [buscar, setBuscar] = useState("");
   if (q.isLoading)
     return (
       <p className="text-sm text-gray-500">Cargando las reservas de Aloha…</p>
@@ -347,7 +350,9 @@ export default function CabanasPorBoletear({
         )}
       </p>
     );
-  const todas = q.data?.reservas ?? [];
+  const todas = (q.data?.reservas ?? []).filter((r) =>
+    matchesSearch(buscar, r.codigo, cabanaDe(r), r.cabana, r.huesped, r.correo),
+  );
   const reservas =
     limite === undefined
       ? todas
@@ -364,34 +369,38 @@ export default function CabanasPorBoletear({
           pueden no estar al día.
         </p>
       )}
-      {reservas.length === 0 ? (
-        <p className="rounded-lg border border-gray-200 bg-white px-4 py-6 text-center text-sm text-gray-500">
-          No hay cabañas por boletear. Aparecen solas cuando el huésped hace
-          check-in en Aloha (o al día siguiente de su llegada, si no lo hizo).
-        </p>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-          <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
-              <tr>
-                <th className="px-3 py-2">Reserva</th>
-                <th className="px-3 py-2">Cabaña</th>
-                <th className="px-3 py-2">Huésped</th>
-                <th className="px-3 py-2">Estadía</th>
-                <th className="px-3 py-2 text-right">Pagado</th>
-                <th className="px-3 py-2 text-right">Boleteado</th>
-                <th className="px-3 py-2 text-right">Por boletear</th>
-                <th className="px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {reservas.map((r) => (
-                <Fila key={r.reserva_id} r={r} solicita={solicita} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <CajaDePendientes
+        buscar={buscar}
+        onBuscar={setBuscar}
+        placeholder="Buscar por reserva, cabaña, huésped o correo"
+        vacio={
+          (q.data?.reservas ?? []).length === 0
+            ? "No hay cabañas por boletear. Aparecen solas cuando el huésped hace check-in en Aloha (o al día siguiente de su llegada, si no lo hizo)."
+            : reservas.length === 0
+              ? `Ninguna cabaña por boletear coincide con «${buscar.trim()}».`
+              : null
+        }
+      >
+        <table className={`${CLASE_TABLA} min-w-full`}>
+          <thead>
+            <tr className="text-left">
+              <th className="px-3">Reserva</th>
+              <th className="px-3">Cabaña</th>
+              <th className="px-3">Huésped</th>
+              <th className="px-3">Estadía</th>
+              <th className="px-3 text-right">Pagado</th>
+              <th className="px-3 text-right">Boleteado</th>
+              <th className="px-3 text-right">Por boletear</th>
+              <th className="px-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {reservas.map((r) => (
+              <Fila key={r.reserva_id} r={r} solicita={solicita} />
+            ))}
+          </tbody>
+        </table>
+      </CajaDePendientes>
     </div>
   );
 }

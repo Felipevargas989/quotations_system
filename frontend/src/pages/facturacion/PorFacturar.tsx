@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  ChevronDown,
-  ChevronRight,
-  FileText,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, Sparkles } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
@@ -28,6 +22,7 @@ import { formatearRut } from "../../utils/rut";
 import { matchesSearch } from "../../utils/searchMatch";
 import { LLAVE_POR_FACTURAR, usePorFacturar } from "./consultas";
 import { aprobadasDe, porClave } from "./revisables";
+import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
 import RevisionDeLaFacturacion from "./RevisionDeLaFacturacion";
 import { diasDesde, masAntiguosPrimero } from "./antiguedad";
 import ChipDeDias from "./ChipDeDias";
@@ -285,176 +280,173 @@ export default function PorFacturar({
           }}
         />
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative block min-w-0 flex-1">
-          <span className="sr-only">Buscar</span>
-          <Search
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            type="search"
-            value={buscar}
-            placeholder="Buscar por RUT, cliente, contacto, N° de cotización u OC"
-            autoComplete="off"
-            onChange={(ev) => setBuscar(ev.target.value)}
-            className="w-full rounded-lg border border-gray-300 py-2 pl-8 pr-3 text-sm focus:border-transparent focus:ring-2 focus:ring-blue-500"
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => setRevision(elegidos)}
-          disabled={elegidos.length === 0}
-          title={
-            elegidos.length === 0
-              ? "Marca los eventos que vas a facturar"
-              : undefined
-          }
-          className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-        >
-          <FileText size={15} /> Facturar seleccionados
-          {elegidos.length > 0 ? ` (${elegidos.length})` : ""}
-        </button>
-      </div>
-      {leyendo > 0 && (
-        <p className="flex items-center gap-2 text-sm text-violet-700">
-          <Sparkles size={14} /> BelIA está leyendo{" "}
-          {leyendo === 1
-            ? "una orden de compra"
-            : `${leyendo} órdenes de compra`}{" "}
-          de Documentos…
-        </p>
-      )}
-      {eventos.length === 0 ? (
-        <p className="text-sm text-gray-500">
-          Todos los eventos desde el {fechaCorta(lista.data.desde)} están
-          emitidos.
-        </p>
-      ) : filtrados.length === 0 ? (
-        <p className="text-sm text-gray-500">
-          Ningún evento por facturar coincide con «{buscar.trim()}».
-        </p>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-4">
-          <table className="w-full min-w-[68rem] table-fixed text-sm">
-            <thead>
-              <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
-                <th className="w-7 py-1">
+      <CajaDePendientes
+        buscar={buscar}
+        onBuscar={setBuscar}
+        placeholder="Buscar por RUT, cliente, contacto, N° de cotización u OC"
+        aviso={
+          leyendo > 0 && (
+            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">
+              <Sparkles size={13} /> BelIA está leyendo{" "}
+              {leyendo === 1 ? "1 OC" : `${leyendo} OC`}…
+            </span>
+          )
+        }
+        accion={
+          <button
+            type="button"
+            onClick={() => setRevision(elegidos)}
+            disabled={elegidos.length === 0}
+            title={
+              elegidos.length === 0
+                ? "Marca los eventos que vas a facturar"
+                : undefined
+            }
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            <FileText size={15} /> Facturar seleccionados
+            {elegidos.length > 0 ? ` (${elegidos.length})` : ""}
+          </button>
+        }
+        vacio={
+          eventos.length === 0
+            ? `Todos los eventos desde el ${fechaCorta(lista.data.desde)} están emitidos.`
+            : filtrados.length === 0
+              ? `Ningún evento por facturar coincide con «${buscar.trim()}».`
+              : null
+        }
+      >
+        <table className={`${CLASE_TABLA} min-w-[68rem] table-fixed`}>
+          <thead>
+            <tr className="text-left">
+              <th className="w-9">
+                <input
+                  type="checkbox"
+                  aria-label="Marcar todos"
+                  checked={todos}
+                  onChange={(ev) =>
+                    setMarcados((m) => {
+                      const n = new Set(m);
+                      for (const e of visibles)
+                        if (ev.target.checked) n.add(e.id);
+                        else n.delete(e.id);
+                      return n;
+                    })
+                  }
+                />
+              </th>
+              <th className="w-40 py-1 font-medium">Evento</th>
+              <th className="py-1 font-medium">Cliente</th>
+              <th className="w-24 py-1 font-medium">Fecha</th>
+              <th className="w-28 py-1 font-medium">Estado</th>
+              <th className="w-28 py-1 pr-2 text-right font-medium">Total</th>
+              <th className="w-28 py-1 pr-2 text-right font-medium">Emitido</th>
+              <th className="w-28 py-1 pr-2 text-right font-medium">Queda</th>
+              <th className="w-40 py-1" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {visibles.map((e) => (
+              <tr
+                key={e.id}
+                onClick={(ev) => {
+                  // Felipe, 09-12-2026: «marcar pinchando en todas las
+                  // filas, no solamente en el check». Los enlaces, botones
+                  // y la casilla siguen haciendo lo suyo.
+                  if (
+                    (ev.target as HTMLElement).closest(
+                      "a, button, input, label",
+                    )
+                  )
+                    return;
+                  marcar(e.id, !marcados.has(e.id));
+                }}
+                className={`cursor-pointer align-top hover:bg-blue-50/60 ${marcados.has(e.id) ? "bg-blue-50" : ""}`}
+              >
+                <td className="py-1.5">
                   <input
                     type="checkbox"
-                    aria-label="Marcar todos"
-                    checked={todos}
-                    onChange={(ev) =>
-                      setMarcados((m) => {
-                        const n = new Set(m);
-                        for (const e of visibles)
-                          if (ev.target.checked) n.add(e.id);
-                          else n.delete(e.id);
-                        return n;
-                      })
-                    }
+                    aria-label={`Marcar el #${e.numero}`}
+                    checked={marcados.has(e.id)}
+                    onChange={(ev) => marcar(e.id, ev.target.checked)}
                   />
-                </th>
-                <th className="w-40 py-1 font-medium">Evento</th>
-                <th className="py-1 font-medium">Cliente</th>
-                <th className="w-24 py-1 font-medium">Fecha</th>
-                <th className="w-28 py-1 font-medium">Estado</th>
-                <th className="w-28 py-1 pr-2 text-right font-medium">Total</th>
-                <th className="w-28 py-1 pr-2 text-right font-medium">
-                  Emitido
-                </th>
-                <th className="w-28 py-1 pr-2 text-right font-medium">Queda</th>
-                <th className="w-40 py-1" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {visibles.map((e) => (
-                <tr key={e.id} className="align-top">
-                  <td className="py-1.5">
-                    <input
-                      type="checkbox"
-                      aria-label={`Marcar el #${e.numero}`}
-                      checked={marcados.has(e.id)}
-                      onChange={(ev) => marcar(e.id, ev.target.checked)}
-                    />
-                  </td>
-                  <td className="py-1.5 pr-2">
-                    <Link
-                      to={`/post-venta/${e.id}`}
-                      className="font-semibold text-blue-700 hover:underline"
+                </td>
+                <td className="py-1.5 pr-2">
+                  <Link
+                    to={`/post-venta/${e.id}`}
+                    className="font-semibold text-blue-700 hover:underline"
+                  >
+                    #{e.numero}
+                  </Link>
+                  {e.tipoDeEvento && (
+                    <span
+                      className="block truncate text-xs text-gray-500"
+                      title={e.tipoDeEvento}
                     >
-                      #{e.numero}
-                    </Link>
-                    {e.tipoDeEvento && (
-                      <span
-                        className="block truncate text-xs text-gray-500"
-                        title={e.tipoDeEvento}
-                      >
-                        {e.tipoDeEvento}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-1.5 pr-2 text-gray-700">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate" title={e.cliente ?? undefined}>
-                        {e.cliente ?? "—"}
-                      </span>
-                      {(e.ordenes ?? []).length > 0 && (
-                        <span className="shrink-0 whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
-                          Con OC
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-1.5 pr-2 whitespace-nowrap text-gray-600">
-                    {e.fecha ? fechaCorta(e.fecha) : "—"}
-                    <span className="block">
-                      <ChipDeDias dias={diasDesde(e.fecha)} />
+                      {e.tipoDeEvento}
                     </span>
-                  </td>
-                  <td className="py-1.5 pr-2">
-                    <EstadoDeLaFila evento={e} guardadas={guardadas} />
-                    {e.facturacion === "parcial" && (
-                      <span className="block whitespace-nowrap text-xs text-gray-500">
-                        {pct(e.porcentaje_facturado ?? 0)} facturado
+                  )}
+                </td>
+                <td className="py-1.5 pr-2 text-gray-700">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate" title={e.cliente ?? undefined}>
+                      {e.cliente ?? "—"}
+                    </span>
+                    {(e.ordenes ?? []).length > 0 && (
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
+                        Con OC
                       </span>
                     )}
-                  </td>
-                  <td className="py-1.5 pr-2 text-right whitespace-nowrap">
-                    {clp(e.total)}
-                  </td>
-                  <td className="py-1.5 pr-2 text-right whitespace-nowrap text-gray-600">
-                    {clp(e.emitido)}
-                  </td>
-                  <td className="py-1.5 pr-2 text-right whitespace-nowrap font-semibold text-gray-900">
-                    {clp(e.queda)}
-                  </td>
-                  <td className="py-1.5 text-right">
-                    {!puedeSacar ? null : preguntando === e.id ? (
-                      <ConfirmInline
-                        question="¿Sacarlo?"
-                        yesLabel="Sí"
-                        tono="normal"
-                        busy={ocupado === e.id}
-                        onYes={() => void yaFacturado(e)}
-                        onNo={() => setPreguntando(null)}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setPreguntando(e.id)}
-                        className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                      >
-                        Ya está facturado
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  </div>
+                </td>
+                <td className="py-1.5 pr-2 whitespace-nowrap text-gray-600">
+                  {e.fecha ? fechaCorta(e.fecha) : "—"}
+                  <span className="block">
+                    <ChipDeDias dias={diasDesde(e.fecha)} />
+                  </span>
+                </td>
+                <td className="py-1.5 pr-2">
+                  <EstadoDeLaFila evento={e} guardadas={guardadas} />
+                  {e.facturacion === "parcial" && (
+                    <span className="block whitespace-nowrap text-xs text-gray-500">
+                      {pct(e.porcentaje_facturado ?? 0)} facturado
+                    </span>
+                  )}
+                </td>
+                <td className="py-1.5 pr-2 text-right whitespace-nowrap">
+                  {clp(e.total)}
+                </td>
+                <td className="py-1.5 pr-2 text-right whitespace-nowrap text-gray-600">
+                  {clp(e.emitido)}
+                </td>
+                <td className="py-1.5 pr-2 text-right whitespace-nowrap font-semibold text-gray-900">
+                  {clp(e.queda)}
+                </td>
+                <td className="py-1.5 text-right">
+                  {!puedeSacar ? null : preguntando === e.id ? (
+                    <ConfirmInline
+                      question="¿Sacarlo?"
+                      yesLabel="Sí"
+                      tono="normal"
+                      busy={ocupado === e.id}
+                      onYes={() => void yaFacturado(e)}
+                      onNo={() => setPreguntando(null)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPreguntando(e.id)}
+                      className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                    >
+                      Ya está facturado
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CajaDePendientes>
       {conPlegados && facturadosVisibles.length > 0 && (
         <div className="rounded-lg border border-gray-200 bg-white">
           <button

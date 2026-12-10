@@ -16,6 +16,8 @@ import { diasDesde, masAntiguosPrimero } from "./antiguedad";
 import ChipDeDias from "./ChipDeDias";
 import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
+import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import { matchesSearch } from "../../utils/searchMatch";
 
 // «SOLICITUDES» (doc 19 §9.45). Felipe, 09-11: recepción ya no emite al
 // SII; manda la boleta o la factura al contado como solicitud. Aquí, quien
@@ -111,11 +113,24 @@ export default function SolicitudesPorAprobar({
   const [ocupada, setOcupada] = useState<number | null>(null);
   const [rechazando, setRechazando] = useState<number | null>(null);
   const [motivo, setMotivo] = useState("");
+  const [buscar, setBuscar] = useState("");
 
   const todas = consulta.data?.solicitudes ?? [];
   const solicitudes = origen ? todas.filter((s) => s.origen === origen) : todas;
-  const esperando = solicitudes.filter(
+  const enEspera = solicitudes.filter(
     (s) => s.estado === "pendiente" || s.estado === "emitiendo",
+  );
+  const esperando = enEspera.filter((s) =>
+    matchesSearch(
+      buscar,
+      nombreDelTipo(s.tipo),
+      s.para,
+      s.rut,
+      s.correo,
+      s.solicitada_por_nombre,
+      clp(s.total),
+      ...s.lineas.map((l) => l.descripcion),
+    ),
   );
   const porResolver =
     limite === undefined
@@ -327,34 +342,32 @@ export default function SolicitudesPorAprobar({
     ];
   };
 
+  const cuerpo = (filas: Solicitud[], conAcciones: boolean) => (
+    <table className={`${CLASE_TABLA} min-w-[58rem] table-fixed`}>
+      {COLUMNAS}
+      <tbody>{filas.map((s) => fila(s, conAcciones))}</tbody>
+    </table>
+  );
   const tabla = (filas: Solicitud[], conAcciones: boolean) => (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[58rem] table-fixed text-sm">
-        {COLUMNAS}
-        <tbody>{filas.map((s) => fila(s, conAcciones))}</tbody>
-      </table>
-    </div>
+    <div className="overflow-x-auto">{cuerpo(filas, conAcciones)}</div>
   );
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-gray-200 bg-white">
-        <h2 className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">
-          Por aprobar
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${porResolver.length ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-500"}`}
-          >
-            {esperando.length}
-          </span>
-        </h2>
-        {porResolver.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-gray-500">
-            No hay solicitudes esperando.
-          </p>
-        ) : (
-          tabla(porResolver, true)
-        )}
-      </section>
+      <CajaDePendientes
+        buscar={buscar}
+        onBuscar={setBuscar}
+        placeholder="Buscar por cliente, RUT, correo, quién la pidió o lo vendido"
+        vacio={
+          enEspera.length === 0
+            ? "No hay solicitudes esperando."
+            : porResolver.length === 0
+              ? `Ninguna solicitud coincide con «${buscar.trim()}».`
+              : null
+        }
+      >
+        {cuerpo(porResolver, true)}
+      </CajaDePendientes>
       {limite == null && resueltas.length > 0 && (
         <section className="rounded-xl border border-gray-200 bg-white">
           <h2 className="flex items-baseline gap-2 border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">
