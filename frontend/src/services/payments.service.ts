@@ -122,6 +122,9 @@ export interface PropuestaDeOrden {
     status: string;
   }[];
   avisos: string[];
+  /** Lo que falta para poder ordenar: comprobantes que no están, no se
+   *  leen o no calzan con lo cargado (Felipe, 10-12-2026, caso 210). */
+  pendientes?: string[];
 }
 
 export const proponerOrden = async (

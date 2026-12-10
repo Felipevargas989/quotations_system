@@ -18,7 +18,9 @@ const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
  * LA VARITA «ORDENAR PAGOS» (doc 14 §Ordenar pagos; Felipe aprobó la
  * maqueta el 10-12-2026). Con pagos registrados, una cuota por cada pago
  * real y después el saldo de cada cuota por cobrar, con su fecha. El total
- * no cambia. Primero se muestra la propuesta (el motor no cambia nada);
+ * no cambia. Desde el caso 210 (10-12-2026) el pago real lo dice el
+ * comprobante leído: si falta uno o no calza, la varita no ordena y lista
+ * lo que hay que cargar o corregir. Primero se muestra la propuesta (el motor no cambia nada);
  * «Sí, ordenar» la aplica con la huella: si el plan cambió entretanto, el
  * motor responde 409 y se vuelve a proponer.
  */
@@ -144,9 +146,16 @@ export default function OrdenarPagos({
             </p>
           )}
           {p && !p.puede && (
-            <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              {p.motivo}
-            </p>
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <p className="font-semibold">{p.motivo}</p>
+              {(p.pendientes ?? []).length > 0 && (
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs">
+                  {(p.pendientes ?? []).map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
           {p && p.puede && p.yaOrdenado && (
             <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">
@@ -227,8 +236,8 @@ export default function OrdenarPagos({
                 </ul>
               )}
               <p className="text-xs text-gray-400">
-                Se ordena con lo cargado: BelIA solo revisa los comprobantes. El
-                plan de hoy queda guardado como respaldo.
+                Cada pago sale de su comprobante leído por BelIA; el efectivo,
+                de lo cargado. El plan de hoy queda guardado como respaldo.
               </p>
             </div>
           )}
