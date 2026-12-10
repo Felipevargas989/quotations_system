@@ -36,7 +36,10 @@ export default function CabeceraDelPlan({
   const [abierto, setAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const queryClient = useQueryClient();
-  const puedeOrdenar = useAuth().permisos.includes("pagos_ordenar");
+  // El interruptor no vale solo: exige Post-Venta (igual que el motor).
+  const { permisos } = useAuth();
+  const puedeOrdenar =
+    permisos.includes("pagos_ordenar") && permisos.includes("postventa");
   const sinPlan = event.cuotas === 0;
   // Una cortesía de $0 sin cuotas no tiene nada que cobrar ni que editar.
   const nadaQueCobrar = sinPlan && event.total <= 0;

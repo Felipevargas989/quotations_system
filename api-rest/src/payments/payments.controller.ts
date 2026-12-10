@@ -16,7 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { PinoLogger } from 'nestjs-pino';
 import { CurrentUser } from 'src/auth';
 import { Derecho } from 'src/auth/derecho.decorator';
-import { DentroDe, Permiso } from 'src/auth/permiso.decorator';
+import { DentroDe, Exige, Permiso } from 'src/auth/permiso.decorator';
 import {
   OPERATIONS_AND_UP,
   RECEPTION_AND_UP,
@@ -80,9 +80,11 @@ export class PaymentsController {
   }
 
   // La varita «Ordenar pagos» (doc 14 §Ordenar pagos, 10-12-2026). Proponer
-  // no cambia nada; aplicar pide la huella de la propuesta.
+  // no cambia nada; aplicar pide la huella de la propuesta. El interruptor
+  // no vale solo: exige además Post-Venta prendido (Felipe, 10-12-2026).
   @Roles(...OPERATIONS_AND_UP)
   @Permiso('pagos_ordenar')
+  @Exige('postventa')
   @DelEvento({ body: 'quotation_id' })
   @Post('ordenar/propuesta')
   proponerOrden(@Body() dto: ProponerOrdenDto, @CurrentUser() user: User) {
@@ -92,6 +94,7 @@ export class PaymentsController {
 
   @Roles(...OPERATIONS_AND_UP)
   @Permiso('pagos_ordenar')
+  @Exige('postventa')
   @DelEvento({ body: 'quotation_id' })
   @Post('ordenar')
   aplicarOrden(@Body() dto: AplicarOrdenDto, @CurrentUser() user: User) {

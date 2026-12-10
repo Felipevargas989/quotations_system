@@ -754,7 +754,10 @@ de la varita, `POST /payments/ordenar/propuesta` y `POST /payments/ordenar`
 (`auth/tests/permisos.spec.ts`, `permisos-de-fabrica.spec.ts`). Sin
 migración: la tabla de la 188 guarda solo lo que se cambia.
 
-Anotado: con la cuenta del guardián (§4.2), quien tenga `pagos_ordenar`
-prendido y `postventa` apagado podría llamar a la varita por la API, pero
-no llega a la pantalla. Se dejó así porque las dos van juntas de fábrica.
+**La varita exige Post-Venta** (Felipe, 10-12-2026: «Exigir Post-Venta»).
+El interruptor no vale solo: las dos puertas llevan además
+`@Exige('postventa')`, una marca nueva del guardián (§4.2) que va encima
+de `@Permiso` y `@DentroDe` y pide TODAS sus secciones prendidas. Con
+`pagos_ordenar` prendido y `postventa` apagado, el motor responde 403 y la
+pantalla no muestra el botón.
 
