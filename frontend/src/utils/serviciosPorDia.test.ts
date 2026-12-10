@@ -5,6 +5,7 @@ import {
   insertarEnDia,
   moverDentroDelDia,
   numerarPorDia,
+  ordenarPorDia,
   rotuloCortoDeDia,
   rotuloDeDia,
   tipoDeCaja,
@@ -148,5 +149,46 @@ describe("numerarPorDia", () => {
       { id: "d", day: 1 },
     ];
     expect(numerarPorDia(cajas, dia)).toEqual([3, 1, 4, 2]);
+  });
+});
+
+describe("ordenarPorDia", () => {
+  const dia = (c: { day: number }) => c.day;
+
+  it("deja el Día 1 primero y respeta el orden manual dentro del día", () => {
+    const cajas = [
+      { id: "desayuno-d2", day: 2 },
+      { id: "a", day: 1 },
+      { id: "b", day: 1 },
+      { id: "c", day: 1 },
+      { id: "almuerzo-d2", day: 2 },
+    ];
+    expect(ordenarPorDia(cajas, dia).map((c) => c.id)).toEqual([
+      "a",
+      "b",
+      "c",
+      "desayuno-d2",
+      "almuerzo-d2",
+    ]);
+  });
+
+  it("con un solo día no cambia nada", () => {
+    const cajas = [
+      { id: "z", day: 1 },
+      { id: "y", day: 1 },
+      { id: "x", day: 1 },
+    ];
+    expect(ordenarPorDia(cajas, dia)).toEqual(cajas);
+  });
+
+  it("no muta el arreglo original", () => {
+    const cajas = [
+      { id: "a", day: 2 },
+      { id: "b", day: 1 },
+    ];
+    const antes = [...cajas];
+    const ordenadas = ordenarPorDia(cajas, dia);
+    expect(cajas).toEqual(antes);
+    expect(ordenadas).not.toBe(cajas);
   });
 });

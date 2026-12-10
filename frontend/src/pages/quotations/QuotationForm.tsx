@@ -3479,7 +3479,8 @@ export default function QuotationForm() {
                   Aún no hay servicios.
                 </p>
               ) : (
-                serviceBoxes
+                porDia
+                  .ordenarPorDia(serviceBoxes, diaDeCaja)
                   .filter((b) => b.selectedCategory && b.services.length > 0)
                   .map((box) => {
                     const perPerson = box.services.reduce(
