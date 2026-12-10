@@ -1745,7 +1745,8 @@ export default function ServiciosTab({
                     Aún no hay servicios.
                   </p>
                 ) : (
-                  varGroups
+                  porDia
+                    .ordenarPorDia(varGroups, diaDeCaja)
                     .filter((g) => (g.items || []).length > 0)
                     .map((g, gi) => {
                       const perPerson = (g.items || []).reduce(
