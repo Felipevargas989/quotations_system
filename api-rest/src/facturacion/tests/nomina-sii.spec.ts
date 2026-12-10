@@ -7,8 +7,10 @@ import {
   cortar,
   elegirDomicilio,
   elegirGiro,
+  firmaDe,
   type ContribuyenteDelSii,
 } from '../nomina-sii/nomina-sii';
+import { NominaSiiCronService } from '../nomina-sii/nomina-sii-cron.service';
 import { NominaSiiService } from '../nomina-sii/nomina-sii.service';
 
 /**
@@ -237,7 +239,10 @@ describe('La carga de la nómina desde sii.cl', () => {
     '76123456\t7\tS\t2017-03-01\tDOMICILIO\tLOS GUINDOS\t467\t\t\t\tQUILLON\tQUILLON\tXVI',
   ].join('\n');
 
-  const armar = ({ falla = null as Error | null } = {}) => {
+  const armar = ({
+    falla = null as Error | null,
+    antes = new Map<number, string>(),
+  } = {}) => {
     const guardadas: ContribuyenteDelSii[] = [];
     const repo = {
       ultimaCarga: jest.fn().mockResolvedValue(null),
@@ -263,7 +268,15 @@ describe('La carga de la nómina desde sii.cl', () => {
           ],
         ]),
       ),
-      borrarLasDeOtrasCargas: jest.fn().mockResolvedValue(undefined),
+      // §9.79: lo guardado de cada tramo, con su firma.
+      lasDelTramo: jest
+        .fn()
+        .mockImplementation((desde: number, hasta: number) =>
+          Promise.resolve(
+            new Map([...antes].filter(([r]) => r >= desde && r < hasta)),
+          ),
+        ),
+      borrar: jest.fn().mockResolvedValue(undefined),
       terminarCarga: jest.fn().mockResolvedValue(undefined),
       fallarCarga: jest.fn().mockResolvedValue(undefined),
       contribuyente: jest.fn(),
@@ -273,6 +286,7 @@ describe('La carga de la nómina desde sii.cl', () => {
       mockPinoLogger() as never,
     );
     servicio.minimoDeEmpresas = 1;
+    servicio.pausaEntreTandas = 0;
     const zips: Record<string, Buffer> = {
       'PUB_NOMBRES_PJ.zip': zipCon([['PUB_NOMBRES_PJ.txt', NOMBRES]]),
       'PUB_NOM_ACTECOS.zip': zipCon([['PUB_NOM_ACTECOS.txt', ACTIVIDADES]]),
@@ -348,7 +362,7 @@ describe('La carga de la nómina desde sii.cl', () => {
         descripcion: 'ACTIVIDADES DE PROGRAMACION INFORMATICA',
       },
     ]);
-    expect(repo.borrarLasDeOtrasCargas).toHaveBeenCalledWith(3);
+    expect(repo.borrar).toHaveBeenCalledWith([]);
     expect(repo.terminarCarga).toHaveBeenCalledWith(3, 4);
     expect(repo.fallarCarga).not.toHaveBeenCalled();
   });
@@ -362,7 +376,7 @@ describe('La carga de la nómina desde sii.cl', () => {
       3,
       'el SII respondió 503 al bajar la nómina',
     );
-    expect(repo.borrarLasDeOtrasCargas).not.toHaveBeenCalled();
+    expect(repo.borrar).not.toHaveBeenCalled();
     expect(repo.terminarCarga).not.toHaveBeenCalled();
   });
 
@@ -374,7 +388,88 @@ describe('La carga de la nómina desde sii.cl', () => {
       3,
       'la nómina trajo solo 4 empresas: se deja la anterior',
     );
-    expect(repo.borrarLasDeOtrasCargas).not.toHaveBeenCalled();
+    expect(repo.borrar).not.toHaveBeenCalled();
+  });
+
+  it('§9.79: la que no cambió no se vuelve a escribir, la que cambió sí, y la que ya no viene se borra al final', async () => {
+    const valle = {
+      rut: 76123456,
+      dv: '7',
+      razon_social: 'VALLE DEL SOL QUILLON SPA',
+      giro: 'ACTIVIDADES DE HOTELES',
+      actividades: [551001, 561000],
+      direccion: 'LOS GUINDOS 467',
+      comuna: 'QUILLON',
+      ciudad: 'QUILLON',
+    };
+    const antes = new Map<number, string>([
+      [76123456, firmaDe(valle)],
+      [
+        77000001,
+        firmaDe({
+          ...valle,
+          rut: 77000001,
+          dv: '2',
+          razon_social: 'OTRO NOMBRE SPA',
+        }),
+      ],
+      [76999999, firmaDe({ ...valle, rut: 76999999, dv: '9' })],
+      [99000001, firmaDe({ ...valle, rut: 99000001, dv: '1' })],
+    ]);
+    const { servicio, repo, guardadas } = armar({ antes });
+    await servicio.correr(3);
+    expect(guardadas.map((g) => g.rut)).toEqual([65108661, 65200002, 77000001]);
+    expect(repo.borrar).toHaveBeenCalledWith([76999999, 99000001]);
+    expect(repo.terminarCarga).toHaveBeenCalledWith(3, 4);
+  });
+
+  it('§9.79: hay nómina nueva solo si sii.cl la publicó después de la última carga lista', async () => {
+    const { servicio, repo } = armar();
+    expect(await servicio.hayNominaNueva()).toBe(true); // sin carga lista
+    repo.ultimaLista.mockResolvedValue({
+      id: 2,
+      estado: 'lista',
+      empezo_en: '2026-11-18T01:04:57Z',
+    });
+    servicio.red.fecha = jest
+      .fn()
+      .mockResolvedValue(new Date('2026-08-20T00:00:00Z'));
+    expect(await servicio.hayNominaNueva()).toBe(false);
+    (servicio.red.fecha as jest.Mock).mockResolvedValueOnce(
+      new Date('2027-08-20T00:00:00Z'),
+    );
+    expect(await servicio.hayNominaNueva()).toBe(true);
+    (servicio.red.fecha as jest.Mock).mockResolvedValueOnce(null);
+    expect(await servicio.hayNominaNueva()).toBe(true);
+  });
+
+  it('§9.79: la tarea programada está apagada sin NOMINA_SII_AUTOMATICA=si, y no carga si no hay nada nuevo', async () => {
+    const nomina = {
+      hayNominaNueva: jest.fn().mockResolvedValue(false),
+      cargar: jest.fn().mockResolvedValue({ id: 4 }),
+    };
+    const tarea = new NominaSiiCronService(
+      nomina as never,
+      mockPinoLogger() as never,
+    );
+    const antes = process.env.NOMINA_SII_AUTOMATICA;
+    try {
+      delete process.env.NOMINA_SII_AUTOMATICA;
+      expect(await tarea.ponerAlDia()).toBe('apagada');
+      expect(nomina.hayNominaNueva).not.toHaveBeenCalled();
+      process.env.NOMINA_SII_AUTOMATICA = 'si';
+      expect(await tarea.ponerAlDia()).toBe('sin cambios');
+      expect(nomina.cargar).not.toHaveBeenCalled();
+      nomina.hayNominaNueva.mockResolvedValue(true);
+      expect(await tarea.ponerAlDia()).toBe('cargando');
+      expect(nomina.cargar).toHaveBeenCalledWith({
+        id: null,
+        nombre: 'Tarea programada',
+      });
+    } finally {
+      if (antes === undefined) delete process.env.NOMINA_SII_AUTOMATICA;
+      else process.env.NOMINA_SII_AUTOMATICA = antes;
+    }
   });
 
   it('una carga a la vez', async () => {

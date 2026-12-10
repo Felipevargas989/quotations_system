@@ -43,6 +43,19 @@ export interface ContribuyenteDelSii {
   ciudad: string | null;
 }
 
+/** §9.79: lo que se compara para saber si una empresa cambió entre dos
+ *  cargas (la que no cambió no se vuelve a escribir). */
+export const firmaDe = (c: ContribuyenteDelSii) =>
+  JSON.stringify([
+    c.dv,
+    c.razon_social,
+    c.giro ?? null,
+    c.actividades ?? [],
+    c.direccion ?? null,
+    c.comuna ?? null,
+    c.ciudad ?? null,
+  ]);
+
 /** Una línea del archivo, por el nombre de su columna. */
 export type FilaDeLaNomina = Record<string, string>;
 

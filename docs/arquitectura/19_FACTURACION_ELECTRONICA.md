@@ -4717,3 +4717,45 @@ botón probar conexión también creo que está de más"*.
 - Pruebas: cuatro nuevas en `CabanasPorBoletear.test.tsx` (la fila sin
   «Emitir DTE», «Ya está facturado» que saca la reserva, la factura de a
   una desde arriba, recepción) y la de la lista sin el botón.
+
+### §9.79 Finanzas; la nómina del SII sola; fuera los recuadros del pie (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe, con la captura del pie de la lista: la nómina *"debería ser una
+tarea cada 6 meses, cada 3 meses que se actualice"* (*"no quiero eliminar
+la parte conceptual o la parte del motor"*); las facturas anteriores *"ya
+no queda como ese recuadro… ensucia nomás"* y *"me interesa solamente
+tener las últimas del último año… no quiero tener toda la historia"*; y
+*"una cosa es probar conexión, otra cosa es pedir folios… puede ir en mi
+empresa… finanzas, y el módulo ya no puede ser facturación, debe ser
+finanzas también"*.
+
+- **Fuera del pie de la lista:** la nómina del SII (`NominaDelSii` queda en
+  el código) y, en el laboratorio, «Tus facturas anteriores» (§9.29). Esa
+  carga y su migración 194 no van a producción y no se carga la historia
+  (N° 1 a 364): lo del último año ya está en Eventia (F 365 a 415, §9.73).
+- **La nómina se pone al día sola** (`NominaSiiCronService`): el día 1 de
+  enero, abril, julio y octubre a las 05:00 de Chile. Mira la fecha de los
+  tres ZIP en sii.cl (`Last-Modified`) y carga solo si alguno es posterior a
+  la última carga lista (`hayNominaNueva`). **Apagada** salvo que el motor
+  tenga `NOMINA_SII_AUTOMATICA=si`: prenderla en producción es decisión de
+  Felipe, con el disco revisado (ver el incidente del 29-10).
+- **La carga escribe solo lo que cambió:** de a tramo de RUT lee lo
+  guardado con su firma (`lasDelTramo`, `firmaDe`), no reescribe la empresa
+  que no cambió, escribe la nueva o cambiada con un respiro de 200 ms por
+  tanda de mil, y borra lo que ya no viene recién al final, con la nómina
+  completa y sobre el mínimo (`borrar`; sale `borrarLasDeOtrasCargas`).
+  Antes, cada carga reescribía las 2 millones de filas (unos 640 MB más su
+  WAL).
+- **Mi empresa → «Finanzas»** (antes «Tarifario»; el `?tab=tarifario` y el
+  interruptor «Tarifario y conexión» siguen): «Conexión con facturacion.cl»
+  y «Folios» como dos bloques aparte (`ProbarLaConexion que=…`), y el
+  tarifario. Pedir folios nuevos no existe en Eventia (facturacion.cl solo
+  da `ConsultarCAF`): se piden en facturacion.cl.
+- **El módulo se llama «Finanzas»** en el menú, el título de la página y
+  Permisos por cargo. La ruta `/facturacion`, la sección, los permisos y
+  los nombres internos no cambian. Ningún correo ni aviso a clientes dice
+  «Facturación»; las instrucciones internas de BelIA («la sección
+  Facturación») quedan como están.
+- Pruebas: `nomina-sii.spec.ts` (lo que no cambió no se escribe, lo que ya
+  no viene se borra al final, «¿hay nómina nueva?», la tarea apagada) y
+  `LetreroDelAmbiente.test.tsx` (conexión y folios por separado).

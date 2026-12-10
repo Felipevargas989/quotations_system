@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
-import type { ContribuyenteDelSii } from './nomina-sii';
+import { firmaDe, type ContribuyenteDelSii } from './nomina-sii';
 
 /** Una carga de la nómina (migración 192). */
 export interface CargaDeLaNomina {
@@ -103,33 +103,38 @@ export class NominaSiiRepository {
   }
 
   /**
-   * Las empresas que dejó una carga anterior y no vinieron en esta (dejaron
-   * de operar). Por carga y de a tandas, con el índice: un `carga_id <> X`
-   * recorría las 1,7 millones de filas y se pasaba del tiempo de la base
-   * (medido en el laboratorio el 08-11).
+   * §9.79: lo guardado de un tramo de RUT, con su firma, para escribir solo
+   * lo que cambió y borrar lo que ya no viene. De a mil (el tope de la API),
+   * por la llave `rut`.
    */
-  async borrarLasDeOtrasCargas(cargaId: number) {
-    const { data: cargas, error } = await this.supabase.client
-      .from('sii_cargas')
-      .select('id')
-      .neq('id', cargaId);
-    if (error) throw error;
-    for (const { id } of (cargas ?? []) as { id: number }[]) {
-      for (;;) {
-        const { data, error: e1 } = await this.supabase.client
-          .from('sii_contribuyentes')
-          .select('rut')
-          .eq('carga_id', id)
-          .limit(5000);
-        if (e1) throw e1;
-        const ruts = ((data ?? []) as { rut: number }[]).map((f) => f.rut);
-        if (!ruts.length) break;
-        const { error: e2 } = await this.supabase.client
-          .from('sii_contribuyentes')
-          .delete()
-          .in('rut', ruts);
-        if (e2) throw e2;
-      }
+  async lasDelTramo(desde: number, hasta: number) {
+    const firmas = new Map<number, string>();
+    for (let desdeRut = desde; ; ) {
+      const { data, error } = await this.supabase.client
+        .from('sii_contribuyentes')
+        .select(
+          'rut, dv, razon_social, giro, actividades, direccion, comuna, ciudad',
+        )
+        .gte('rut', desdeRut)
+        .lt('rut', hasta)
+        .order('rut')
+        .limit(1000);
+      if (error) throw error;
+      const filas = (data ?? []) as ContribuyenteDelSii[];
+      for (const f of filas) firmas.set(f.rut, firmaDe(f));
+      if (filas.length < 1000) return firmas;
+      desdeRut = filas[filas.length - 1].rut + 1;
+    }
+  }
+
+  /** Las empresas que ya no vienen en la nómina (dejaron de operar). */
+  async borrar(ruts: number[]) {
+    for (let i = 0; i < ruts.length; i += 1000) {
+      const { error } = await this.supabase.client
+        .from('sii_contribuyentes')
+        .delete()
+        .in('rut', ruts.slice(i, i + 1000));
+      if (error) throw error;
     }
   }
 

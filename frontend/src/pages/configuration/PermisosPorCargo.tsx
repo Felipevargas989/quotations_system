@@ -31,7 +31,7 @@ import { NOMBRE_DEL_CARGO, textoDelUltimoCambio } from "./ultimoCambio";
 const NOMBRE_DEL_AREA: Record<string, string> = {
   comercial: "Comercial",
   operacion: "Operación",
-  facturacion: "Facturación",
+  facturacion: "Finanzas",
   administracion: "Administración",
 };
 
