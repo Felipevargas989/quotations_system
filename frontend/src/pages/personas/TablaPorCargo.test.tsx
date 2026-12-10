@@ -77,7 +77,7 @@ describe("TablaPorCargo", () => {
   it("un cargo pedido sin nadie: «nadie puesto todavía» con el evento que lo pide", () => {
     armar();
     expect(screen.getByText("nadie puesto todavía")).toBeInTheDocument();
-    expect(screen.getByText("0 de 1")).toBeInTheDocument();
+    expect(screen.getByText("· 0 de 1")).toBeInTheDocument();
   });
   it("en la hoja: cada cargo salta entero, «#703» en texto, sin tipo ni dinero", () => {
     const { container } = armar();
