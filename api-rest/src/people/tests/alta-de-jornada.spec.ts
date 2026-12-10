@@ -44,8 +44,23 @@ describe('la pregunta del día extra (04-09)', () => {
     ).resolves.toBeDefined();
   });
 
-  const armarSacar = (fila: Record<string, unknown>) => {
+  // Alejandra (doc 10 §26): planta, libres martes y miércoles.
+  const alejandra = {
+    id: 7,
+    status: 'activa',
+    default_kind: 'planta',
+    days_off: [2, 3],
+    historial_tipo: [],
+  };
+  const armarSacar = (
+    fila: Record<string, unknown>,
+    persona: Record<string, unknown> = {
+      ...alejandra,
+      default_kind: 'freelance',
+    },
+  ) => {
     const repo = {
+      findOne: jest.fn().mockResolvedValue(persona),
       findStaffRow: jest.fn().mockResolvedValue({
         quotation_id: null,
         person_id: 7,
@@ -81,6 +96,46 @@ describe('la pregunta del día extra (04-09)', () => {
     const freelance = armarSacar({ kind: 'freelance', ajuste: null });
     await freelance.service.removeStaff(3, 1);
     expect(freelance.repo.removeStaff).toHaveBeenCalledWith(3, 1);
+  });
+
+  it('el día de patrón que volvió como freelance y se quita, se DUERME de nuevo', async () => {
+    // Jueves 10-12-2026: le toca por su ficha.
+    const { service, repo } = armarSacar(
+      { kind: 'freelance', ajuste: null, day: '2026-12-10', amount: 25000 },
+      alejandra,
+    );
+    await service.removeStaff(4, 1);
+    expect(repo.updateStaff).toHaveBeenCalledWith(
+      4,
+      {
+        ajuste: 'descansa',
+        kind: 'planta',
+        amount: null,
+        status: 'confirmado',
+      },
+      1,
+    );
+    expect(repo.removeStaff).not.toHaveBeenCalled();
+  });
+
+  it("su día de patrón re-marcado 'trabaja' también se duerme al quitarlo", async () => {
+    const { service, repo } = armarSacar(
+      { kind: 'planta', ajuste: 'trabaja', day: '2026-12-10' },
+      alejandra,
+    );
+    await service.removeStaff(5, 1);
+    expect(repo.removeStaff).not.toHaveBeenCalled();
+    expect(repo.updateStaff).toHaveBeenCalled();
+  });
+
+  it('el freelance de su día LIBRE se borra de verdad', async () => {
+    // Martes 08-12-2026: su libre.
+    const { service, repo } = armarSacar(
+      { kind: 'freelance', ajuste: null, day: '2026-12-08' },
+      alejandra,
+    );
+    await service.removeStaff(6, 1);
+    expect(repo.removeStaff).toHaveBeenCalledWith(6, 1);
   });
 
   it('revivir como planta: sin monto y confirmada (es su jornada)', () => {
