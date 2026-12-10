@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../services/solicitudes.service";
@@ -23,6 +24,22 @@ vi.mock("../../services/solicitudes.service", () => ({
 }));
 vi.mock("../../components/toast/Toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warn: vi.fn() },
+}));
+vi.mock("../postventa/facturacion/CamposDelReceptor", () => ({
+  default: ({
+    onLlenar,
+  }: {
+    onLlenar: (r: { rut: string; razon_social: string }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onLlenar({ rut: "76123456-7", razon_social: "Viajes SpA" })
+      }
+    >
+      Llenar con el RUT
+    </button>
+  ),
 }));
 vi.mock("../../components/FileViewLink", () => ({
   default: () => <span>Ver PDF</span>,
@@ -99,7 +116,10 @@ const abrir = () =>
 describe("las solicitudes de recepción (§9.45)", () => {
   it("por aprobar arriba, con el aviso de una igual, y las resueltas abajo", async () => {
     abrir();
-    expect(await screen.findByText("Por aprobar")).toBeInTheDocument();
+    // La caja común de lo pendiente (09-12-2026): el título lo pone la franja.
+    expect(
+      await screen.findByPlaceholderText(/Buscar por cliente, RUT/),
+    ).toBeInTheDocument();
     // Las mismas seis columnas arriba y abajo.
     expect(screen.getAllByText("Pago y correo").length).toBe(2);
     // La cabaña va una vez; abajo, lo vendido con su cantidad.
@@ -111,18 +131,32 @@ describe("las solicitudes de recepción (§9.45)", () => {
     expect(screen.getAllByText(/huesped@correo\.cl/).length).toBe(3);
   });
 
-  it("«Emitir» la aprueba y emite; «Rechazar» pregunta y la deja sin emitir", async () => {
+  it("§9.80: se marcan y «Emitir seleccionadas» abre la misma ventana; salen tal como se pidieron", async () => {
     abrir();
-    const aprobar = await screen.findAllByRole("button", {
-      name: "Emitir",
+    const boton = await screen.findByRole("button", {
+      name: /Emitir seleccionadas/,
     });
-    fireEvent.click(aprobar[0]);
-    await waitFor(() => expect(api.aprobarSolicitud).toHaveBeenCalledWith(2));
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("button", { name: "Rechazar" })[0],
-      ).toBeEnabled(),
+    expect(boton).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Emitir" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todas" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
     );
+    expect(
+      screen.getByText("¿Emitir 2 boletas por $120.000?"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 2 boletas" }),
+    );
+    await screen.findByText("Emitir seleccionadas: resultado");
+    expect(vi.mocked(api.aprobarSolicitud).mock.calls.map((c) => c[0])).toEqual(
+      [2, 1],
+    );
+  });
+
+  it("«Rechazar» sigue por fila: pregunta y la deja sin emitir", async () => {
+    abrir();
+    await screen.findAllByRole("button", { name: "Rechazar" });
     fireEvent.click(screen.getAllByRole("button", { name: "Rechazar" })[1]);
     fireEvent.change(screen.getByPlaceholderText("Motivo (opcional)"), {
       target: { value: "Ya boleteada" },
@@ -165,5 +199,51 @@ describe("las solicitudes de recepción (§9.45)", () => {
     );
     expect(await screen.findByText("También Recepción")).toBeInTheDocument();
     expect(screen.queryByText(/Ticket diario/)).toBeNull();
+  });
+
+  it("§9.81: al aprobar, la boleta pedida sale como factura y por transferencia, sin rechazarla", async () => {
+    abrir();
+    await screen.findAllByRole("button", { name: "Rechazar" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todas" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
+    );
+    // Ya no sale fija: la fila se cambia ahí mismo.
+    expect(screen.queryByText(/recházala y que la pida de nuevo/)).toBeNull();
+    const fila = screen.getByTestId("tanda-2");
+    fireEvent.click(within(fila).getByRole("button", { name: "Factura" }));
+    expect(
+      within(screen.getByTestId("tanda-2")).getByText(
+        "Falta el RUT y la razón social",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Llenar con el RUT" }));
+    fireEvent.click(
+      within(
+        within(screen.getByTestId("tanda-2")).getByRole("group", {
+          name: /^Medio de/,
+        }),
+      ).getByRole("button"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Transferencia/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 1 boleta y 1 factura" }),
+    );
+    await screen.findByText("Emitir seleccionadas: resultado");
+    expect(vi.mocked(api.aprobarSolicitud)).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({
+        tipo: 33,
+        medio_de_pago: "transferencia",
+        receptor: expect.objectContaining({
+          rut: "76123456-7",
+          razon_social: "Viajes SpA",
+        }),
+      }),
+    );
+    expect(vi.mocked(api.aprobarSolicitud)).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ tipo: 39, medio_de_pago: "efectivo" }),
+    );
   });
 });

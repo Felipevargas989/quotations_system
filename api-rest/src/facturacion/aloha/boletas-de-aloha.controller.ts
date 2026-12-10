@@ -30,6 +30,14 @@ export class BoletasDeAlohaController {
     return this.aloha.porBoletear(user.company_id);
   }
 
+  // §9.81: el teléfono del huésped para la fila sin correo.
+  @Permiso('boletas')
+  @Get('reservas/:reservaId/contacto')
+  @Roles(...DEL_TARIFARIO)
+  contacto(@Param('reservaId') reservaId: string, @CurrentUser() user: User) {
+    return this.aloha.contacto(user.company_id, reservaId);
+  }
+
   @Permiso('boletas')
   @Post('reservas/:reservaId/boleta')
   @Roles(...DEL_TARIFARIO)

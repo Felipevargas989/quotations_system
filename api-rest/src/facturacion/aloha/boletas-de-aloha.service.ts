@@ -68,6 +68,36 @@ export class BoletasDeAlohaService {
     };
   }
 
+  /**
+   * Doc 19 §9.81 (Felipe, 09-12-2026): para la reserva sin correo, el
+   * teléfono del huésped, leído de Aloha en el momento (sin guardarlo: no
+   * hay columna y no vale una migración). Se lee solo si la reserva es de
+   * la empresa de la sesión. Si Aloha no responde o no lo tiene, nulo: es
+   * una ayuda, nunca corta la emisión.
+   */
+  async contacto(companyId: number, reservaId: string) {
+    if (!(await this.reservas.una(companyId, reservaId)))
+      throw new NotFoundException('Esa reserva de Aloha no está en Eventia');
+    if (!this.cliente.conectado) return { telefono: null, correo: null };
+    try {
+      const r = await this.cliente.reserva(reservaId);
+      const limpio = (x: string | null | undefined) =>
+        (x ?? '').trim().slice(0, 200) || null;
+      return {
+        telefono: limpio(r.guest?.phone) ?? limpio(r.contact_phone),
+        correo:
+          limpio(r.guest?.email)?.toLowerCase() ??
+          limpio(r.contact_email)?.toLowerCase() ??
+          null,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `contacto de la reserva ${reservaId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return { telefono: null, correo: null };
+    }
+  }
+
   async boletear(user: User, reservaId: string, dto: BoletaDeAlohaDto) {
     const companyId = user.company_id;
     if (!(await this.reservas.una(companyId, reservaId)))

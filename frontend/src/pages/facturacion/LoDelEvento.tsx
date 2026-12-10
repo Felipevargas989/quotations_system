@@ -327,7 +327,7 @@ export default function LoDelEvento({
       )}
       {fallas.map((f) => (
         <Franja key={f.documento_id}>
-          BelIA no pudo leer «{f.nombre}»: {f.motivo.replace(/\.$/, "")}
+          No se pudo leer «{f.nombre}»: {f.motivo.replace(/\.$/, "")}
         </Franja>
       ))}
       {evento.tiene_factura_en_documentos && (

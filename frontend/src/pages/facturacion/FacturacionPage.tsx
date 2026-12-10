@@ -353,7 +353,7 @@ export default function FacturacionPage() {
     // botón de BelIA no tape las acciones de la última fila.
     <div className="space-y-4 p-4 pb-24 sm:p-6 sm:pb-24">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-gray-900">Facturación</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Finanzas</h1>
         {/* «Facturar seleccionados» (§9.31) vive en el bloque «Por
             facturar» de Eventos (§9.71). */}
         {tipos.length > 0 && (

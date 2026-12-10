@@ -27,8 +27,6 @@ import { descargarArchivo } from "../../services/storage.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { fechaCorta } from "../../utils/ordenesDeCompra";
 import { matchesSearch } from "../../utils/searchMatch";
-import NominaDelSii from "./NominaDelSii";
-import ProbarLaConexion from "./ProbarLaConexion";
 import {
   BARRA_ARRIBA,
   BARRA_DEL_GRUPO,
@@ -189,15 +187,16 @@ const casilla =
   "rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-transparent focus:ring-2 focus:ring-blue-500";
 
 export default function ListaDeDocumentos({
-  conAjustes,
   recien = null,
   filtros,
   onFiltros,
   origen = "todo",
   onModificar,
 }: {
-  /** El permiso «Tarifario y conexión» (doc 22 §7): «Probar la conexión». */
-  readonly conAjustes: boolean;
+  /** El permiso «Tarifario y conexión» (doc 22 §7). Desde el §9.79 la
+   *  lista ya no muestra nada con él (la conexión y los folios van en Mi
+   *  empresa → Finanzas); se recibe igual. */
+  readonly conAjustes?: boolean;
   /** El que se acaba de emitir: se marca en la lista. */
   readonly recien?: number | null;
   /** Los filtros, si los guarda la página: quedan al ir a anular y volver
@@ -753,8 +752,10 @@ export default function ListaDeDocumentos({
             </table>
           </div>
         )}
-        {conAjustes && <ProbarLaConexion />}
-        {conAjustes && <NominaDelSii />}
+        {/* §9.78: «Probar la conexión» sale de la pantalla (Felipe,
+            09-12-2026: «creo que está de más»); `ProbarLaConexion` queda. */}
+        {/* §9.79: la nómina del SII sale de la pantalla y se pone al día
+            sola (`NominaSiiCronService`); `NominaDelSii` queda. */}
       </>
     </div>
   );

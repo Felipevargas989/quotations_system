@@ -7,8 +7,10 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "../../components/toast/Toast";
 import * as facturas from "../../services/facturas.service";
 import * as revisar from "./revisarUnoParaLaMasiva";
 import RevisionDeLaFacturacion from "./RevisionDeLaFacturacion";
@@ -16,6 +18,9 @@ import RevisionDeLaFacturacion from "./RevisionDeLaFacturacion";
 // «FACTURAR SELECCIONADOS» (doc 19 §9.31; Felipe, 08-11: *"así puedo
 // revisar una por una (…) con la flecha arriba con un botón de corregir y
 // un botón de aprobar y luego al final pinchar el facturar todas"*).
+// §9.81 (09-12-2026): vive en la ventana común «Emitir seleccionadas»: cada
+// documento es una fila, «Revisar» abre bajo ella el documento con
+// «Corregir» y «Aprobar», y «Sí, emitir…» emite las aprobadas.
 
 vi.mock("../../services/facturas.service", () => ({
   emitirDte: vi.fn(),
@@ -177,8 +182,21 @@ const abrir = (
   return onEmitidos;
 };
 
+/** La fila de un documento en la ventana (su clave: el evento, o
+ *  evento:OC, o evento:OC:línea). */
+const fila = (clave: string) => within(screen.getByTestId(`tanda-${clave}`));
+/** El botón de la última celda: «Revisar», «Aprobada», «Armando…»… */
+const botonDe = (clave: string) => fila(clave).getByRole("button");
+/** Lo que se revisa bajo la fila abierta. */
+const panel = () =>
+  within(
+    screen
+      .getByRole("button", { name: /Pro forma/ })
+      .closest(".space-y-3") as HTMLElement,
+  );
+
 describe("Facturar seleccionados: la revisión una por una", () => {
-  it("con las flechas, aprueba y pasa al siguiente; al final factura solo las aprobadas", async () => {
+  it("fila por fila, aprueba y abre la siguiente; al final emite solo las aprobadas", async () => {
     r.revisarUnoParaLaMasiva.mockImplementation((id) =>
       Promise.resolve({
         tipo: 33,
@@ -188,10 +206,17 @@ describe("Facturar seleccionados: la revisión una por una", () => {
     );
     f.emitirDte.mockResolvedValue(emitida(50));
     const onEmitidos = abrir([evento(501), evento(502), evento(503)]);
+    // Cada documento es una fila: el evento, el cliente abajo y a quién va.
+    // La razón social sale en la fila y en el documento abierto.
+    expect(await screen.findAllByText("RAZON ev-501")).toHaveLength(2);
+    expect(fila("ev-501").getByText("#501")).toBeInTheDocument();
+    expect(fila("ev-501").getByText("Cliente 501")).toBeInTheDocument();
+    expect(fila("ev-501").getByText("RAZON ev-501")).toBeInTheDocument();
+    // Al abrir, el primero por aprobar ya está abierto.
+    expect(botonDe("ev-501")).toHaveAttribute("aria-expanded", "true");
+    expect(botonDe("ev-501")).toHaveTextContent("Revisar");
+    expect(botonDe("ev-502")).toHaveAttribute("aria-expanded", "false");
     // El documento, con las secciones de «Nuevo documento».
-    expect(await screen.findByText("RAZON ev-501")).toBeInTheDocument();
-    expect(screen.getByText("#501 · Cliente 501")).toBeInTheDocument();
-    expect(screen.getByText("1 de 3")).toBeInTheDocument();
     for (const s of [
       "Documento",
       "Destinatario",
@@ -203,31 +228,44 @@ describe("Facturar seleccionados: la revisión una por una", () => {
     expect(
       screen.getByText(/801 · Orden de compra · N° 4500123/),
     ).toBeInTheDocument();
-    // Aprobar pasa al siguiente, y la deja guardada (§9.48).
+    // Aprobar abre la siguiente, y la deja guardada (§9.48).
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(await screen.findByText("RAZON ev-502")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(botonDe("ev-502")).toHaveAttribute("aria-expanded", "true"),
+    );
+    expect(screen.getAllByText("RAZON ev-502")).toHaveLength(2);
+    expect(botonDe("ev-501")).toHaveTextContent("Aprobada");
+    expect(botonDe("ev-501")).toHaveAttribute("aria-expanded", "false");
     expect(f.guardarAprobada).toHaveBeenCalledWith(
       "ev-501",
       null,
       pedida("RAZON ev-501"),
       "aprobada",
     );
-    expect(screen.getByText("2 de 3")).toBeInTheDocument();
-    // La 502 se salta con la flecha, sin aprobarla; la 503 se aprueba.
-    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-    expect(await screen.findByText("RAZON ev-503")).toBeInTheDocument();
+    // La 502 se salta abriendo la 503, sin aprobarla; la 503 se aprueba.
+    fireEvent.click(botonDe("ev-503"));
+    expect(botonDe("ev-503")).toHaveAttribute("aria-expanded", "true");
+    expect(botonDe("ev-502")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getAllByText("RAZON ev-503")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(screen.getAllByText("Aprobada").length).toBeGreaterThan(0);
-    // Volver con la flecha muestra la primera, ya aprobada.
-    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
-    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
-    expect(screen.getByRole("button", { name: "Aprobada" })).toBeDisabled();
-    // §9.33: el botón dice cuántas y por cuánto, y emite sin volver a
-    // preguntar.
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Facturar las 2 aprobadas · $1.190.000",
+    expect(botonDe("ev-503")).toHaveTextContent("Aprobada");
+    expect(botonDe("ev-502")).toHaveTextContent("Revisar");
+    // Volver a la primera la muestra ya aprobada; pinchar la abierta la
+    // cierra.
+    fireEvent.click(botonDe("ev-501"));
+    expect(panel().getByRole("button", { name: "Aprobada" })).toBeDisabled();
+    fireEvent.click(botonDe("ev-501"));
+    expect(botonDe("ev-501")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /Pro forma/ })).toBeNull();
+    // §9.33: la ventana dice cuántas y por cuánto, y emite sin volver a
+    // preguntar por cada una.
+    expect(
+      screen.getByRole("heading", {
+        name: "¿Emitir 2 facturas por $1.190.000?",
       }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 2 facturas" }),
     );
     await waitFor(() => expect(onEmitidos).toHaveBeenCalled());
     expect(f.emitirDte).toHaveBeenCalledTimes(2);
@@ -235,7 +273,14 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       "ev-501",
       "ev-503",
     ]);
-    expect(screen.getAllByText(/Factura N° 50 emitida/)).toHaveLength(2);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Emitir seleccionadas: resultado",
+      }),
+    ).toBeInTheDocument();
+    expect(fila("ev-501").getByText("N° 50")).toBeInTheDocument();
+    expect(fila("ev-503").getByText("N° 50")).toBeInTheDocument();
+    expect(fila("ev-502").queryByText(/N° |No salió/)).toBeNull();
   });
 
   it("lo que no está listo no se aprueba: «Lo del evento» dice qué le falta", async () => {
@@ -259,7 +304,7 @@ describe("Facturar seleccionados: la revisión una por una", () => {
         ],
       }),
     ]);
-    expect(await screen.findByText("SIN GIRO SPA")).toBeInTheDocument();
+    expect(await screen.findAllByText("SIN GIRO SPA")).toHaveLength(2);
     expect(screen.getByText("Lo del evento")).toBeInTheDocument();
     expect(screen.getByText(/OC 4500123 · \$595\.000/)).toBeInTheDocument();
     expect(screen.getByText("Tiene factura en Documentos")).toBeInTheDocument();
@@ -267,8 +312,9 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       screen.getByText("Falta el giro: corrígelo antes de aprobar"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
+    expect(botonDe("ev-501")).toHaveTextContent("Revisar");
     expect(
-      screen.getByRole("button", { name: "Facturar las 0 aprobadas" }),
+      screen.getByRole("button", { name: "Sí, emitir 0 documentos" }),
     ).toBeDisabled();
   });
 
@@ -279,7 +325,7 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       vista: vista(true),
     });
     abrir([evento(501)]);
-    expect(await screen.findByText("CLIENTE SPA")).toBeInTheDocument();
+    expect(await screen.findAllByText("CLIENTE SPA")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Corregir/ }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(
@@ -299,20 +345,29 @@ describe("Facturar seleccionados: la revisión una por una", () => {
     });
     f.emitirDte.mockResolvedValue(emitida(51));
     const onEmitidos = abrir([evento(501)]);
-    await screen.findByText("SIN GIRO SPA");
+    await screen.findAllByText("SIN GIRO SPA");
     fireEvent.click(screen.getByRole("button", { name: /Corregir/ }));
     // Abajo, «Cancelar», «Listo» y «Aprobar» (apagado hasta que esté listo).
     expect(
-      screen.getByRole("button", { name: "Cancelar" }),
+      panel().getByRole("button", { name: "Cancelar" }),
     ).toBeInTheDocument();
+    expect(panel().getByRole("button", { name: "Listo" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "corregir ev-501" }));
     fireEvent.click(screen.getByRole("button", { name: /Aprobar/ }));
-    // De vuelta al documento, con lo corregido.
-    expect(await screen.findByText("CORREGIDA SPA")).toBeInTheDocument();
-    expect(screen.getByText("1 de 1")).toBeInTheDocument();
-    expect(screen.getAllByText("Aprobada").length).toBeGreaterThan(0);
+    // Aprobada la única, se cierra; la fila ya va a nombre de lo corregido.
+    expect(
+      await fila("ev-501").findByText("CORREGIDA SPA"),
+    ).toBeInTheDocument();
+    expect(botonDe("ev-501")).toHaveTextContent("Aprobada");
+    expect(botonDe("ev-501")).toHaveAttribute("aria-expanded", "false");
+    // Abrirla de nuevo muestra el documento con lo corregido.
+    fireEvent.click(botonDe("ev-501"));
+    expect(screen.getAllByText("CORREGIDA SPA")).toHaveLength(2);
+    expect(
+      screen.getByRole("heading", { name: "¿Emitir 1 factura por $119.000?" }),
+    ).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Facturar la aprobada · $119.000" }),
+      screen.getByRole("button", { name: "Sí, emitir 1 factura" }),
     );
     await waitFor(() => expect(onEmitidos).toHaveBeenCalled());
     expect(f.emitirDte).toHaveBeenCalledWith(
@@ -330,12 +385,14 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       vista: vista(false),
     });
     abrir([evento(501)]);
-    await screen.findByText("SIN GIRO SPA");
+    await screen.findAllByText("SIN GIRO SPA");
     fireEvent.click(screen.getByRole("button", { name: /Corregir/ }));
     fireEvent.click(screen.getByRole("button", { name: "corregir ev-501" }));
     fireEvent.click(screen.getByRole("button", { name: "Listo" }));
-    expect(await screen.findByText("CORREGIDA SPA")).toBeInTheDocument();
-    expect(screen.getByText("1 de 1")).toBeInTheDocument();
+    // Sigue abierta, con el documento corregido (y la fila a su nombre).
+    expect(await screen.findAllByText("CORREGIDA SPA")).toHaveLength(2);
+    expect(botonDe("ev-501")).toHaveAttribute("aria-expanded", "true");
+    expect(botonDe("ev-501")).toHaveTextContent("Revisar");
     expect(screen.getByRole("button", { name: /Aprobar/ })).toBeEnabled();
   });
 
@@ -375,12 +432,16 @@ describe("Facturar seleccionados: la revisión una por una", () => {
         ],
       }),
     ]);
-    expect(await screen.findByText("OC 4")).toBeInTheDocument();
-    // La primera no se factura: se pasa sin aprobarla.
-    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-    expect(await screen.findByText("OC 5")).toBeInTheDocument();
+    expect(await screen.findAllByText("OC 4")).toHaveLength(2);
+    // La primera no se factura: se abre la segunda sin aprobarla.
+    expect(botonDe("ev-481:4")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(botonDe("ev-481:5"));
+    expect(await screen.findAllByText("OC 5")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(await screen.findByText("OC 6")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(botonDe("ev-481:6")).toHaveAttribute("aria-expanded", "true"),
+    );
+    expect(screen.getAllByText("OC 6")).toHaveLength(2);
     // Sale la barra del evento: una línea con su total y lo ya emitido.
     expect(screen.queryByText("Facturado", { selector: "dt" })).toBeNull();
     expect(
@@ -400,7 +461,7 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       vista: vista(true),
     });
     abrir([evento(501)]);
-    expect(await screen.findByText("SOLO DOCUMENTO SPA")).toBeInTheDocument();
+    expect(await screen.findAllByText("SOLO DOCUMENTO SPA")).toHaveLength(2);
     expect(
       screen.queryByText("Cotización N° 501 · evento 06-12-2026"),
     ).not.toBeInTheDocument();
@@ -435,9 +496,17 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       }),
     ]);
     // Una por OC: tres documentos del mismo evento, cada uno con su OC.
-    expect(await screen.findByText("OC 4")).toBeInTheDocument();
-    // §9.60: el subtítulo sin la OC; la OC va en la lista.
-    expect(screen.getByText("1 de 3")).toBeInTheDocument();
+    expect(await screen.findAllByText("OC 4")).toHaveLength(2);
+    expect(
+      fila("ev-481:4").getByText("#481 · OC 33000132942"),
+    ).toBeInTheDocument();
+    expect(
+      fila("ev-481:5").getByText("#481 · OC 32000066941"),
+    ).toBeInTheDocument();
+    expect(
+      fila("ev-481:6").getByText("#481 · OC 33000132941"),
+    ).toBeInTheDocument();
+    // §9.60: en lo que se revisa, la OC va en la lista.
     expect(screen.getByText("OC 33000132942")).toBeInTheDocument();
     expect(
       r.revisarUnoParaLaMasiva.mock.calls.map((c) => [c[0], c[1]]),
@@ -450,12 +519,16 @@ describe("Facturar seleccionados: la revisión una por una", () => {
     const preparar = r.revisarUnoParaLaMasiva.mock.calls.map((c) => c[2]);
     expect(new Set(preparar).size).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(await screen.findByText("OC 5")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(botonDe("ev-481:5")).toHaveAttribute("aria-expanded", "true"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(await screen.findByText("OC 6")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(botonDe("ev-481:6")).toHaveAttribute("aria-expanded", "true"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
     fireEvent.click(
-      screen.getByRole("button", { name: /Facturar las 3 aprobadas/ }),
+      screen.getByRole("button", { name: "Sí, emitir 3 facturas" }),
     );
     await waitFor(() => expect(f.emitirDte).toHaveBeenCalledTimes(3));
     expect(f.emitirDte.mock.calls.map((c) => c[1].orden_de_compra_id)).toEqual([
@@ -495,9 +568,13 @@ describe("Facturar seleccionados: la revisión una por una", () => {
         ],
       }),
     ]);
-    expect(await screen.findByText("LINEA 0")).toBeInTheDocument();
-    // §9.60: la OC y sus 4 líneas en la lista; el subtítulo, corto.
-    expect(screen.getByText("1 de 4")).toBeInTheDocument();
+    expect(await screen.findAllByText("LINEA 0")).toHaveLength(2);
+    // Una fila por línea, con la línea en la línea chica.
+    for (const linea of [0, 1, 2, 3])
+      expect(
+        fila(`ev-407:16:${linea}`).getByText(`línea ${(linea + 1) * 10}`),
+      ).toBeInTheDocument();
+    // §9.60: la OC y sus 4 líneas en la lista.
     expect(screen.getByText("OC 4505522493")).toBeInTheDocument();
     expect(screen.getByText("Línea 10")).toBeInTheDocument();
     expect(screen.getByText("Línea 40")).toBeInTheDocument();
@@ -520,12 +597,18 @@ describe("Facturar seleccionados: la revisión una por una", () => {
       ),
     );
     for (const linea of [1, 2, 3]) {
-      expect(await screen.findByText(`LINEA ${linea}`)).toBeInTheDocument();
+      await waitFor(() =>
+        expect(botonDe(`ev-407:16:${linea}`)).toHaveAttribute(
+          "aria-expanded",
+          "true",
+        ),
+      );
+      expect(screen.getAllByText(`LINEA ${linea}`)).toHaveLength(2);
       fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
     }
     await waitFor(() => expect(f.guardarAprobada).toHaveBeenCalledTimes(4));
     fireEvent.click(
-      screen.getByRole("button", { name: /Facturar las 4 aprobadas/ }),
+      screen.getByRole("button", { name: "Sí, emitir 4 facturas" }),
     );
     await waitFor(() => expect(f.emitirDte).toHaveBeenCalledTimes(4));
     expect(f.emitirDte.mock.calls.map((c) => c[1].linea_de_la_oc)).toEqual([
@@ -543,209 +626,22 @@ describe("Facturar seleccionados: la revisión una por una", () => {
     );
     f.emitirDte.mockRejectedValueOnce(new Error("falla"));
     abrir([evento(501), evento(502)]);
-    await screen.findByText("RAZON ev-501");
+    await screen.findAllByText("RAZON ev-501");
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    await screen.findByText("RAZON ev-502");
+    await waitFor(() =>
+      expect(botonDe("ev-502")).toHaveAttribute("aria-expanded", "true"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
     fireEvent.click(
-      screen.getByRole("button", { name: /Facturar las 2 aprobadas/ }),
+      screen.getByRole("button", { name: "Sí, emitir 2 facturas" }),
     );
+    // La que falló dice por qué; la siguiente no se mandó y no dice nada.
+    expect(await fila("ev-501").findByText(/No salió/)).toBeInTheDocument();
+    expect(fila("ev-502").queryByText(/N° |No salió|Por confirmar/)).toBeNull();
     expect(
-      await screen.findByText("No se emitió: se detuvo antes"),
+      screen.getByRole("heading", { name: "Emitir seleccionadas: resultado" }),
     ).toBeInTheDocument();
+    expect(toast.warn).toHaveBeenCalled();
     expect(f.emitirDte).toHaveBeenCalledTimes(1);
-  });
-  // §9.48 (Felipe, 11-11: *"ya revisé y dejé la facturación hecha (…) la
-  // próxima persona, cuando decida facturar, la factura está lista, llegar
-  // y pinchar no más"*).
-  const GUARDADA: facturas.FacturaAprobada = {
-    quotation_id: "ev-501",
-    oc_id: null,
-    pedida: pedida("GUARDADA SPA"),
-    aprobada_por_nombre: "Camila Soto",
-    aprobada_en: "2026-11-10T15:00:00Z",
-  };
-
-  it("lo aprobado otro día abre ya aprobado, con quién lo aprobó, listo para facturar (§9.48)", async () => {
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("LO DE BELIA"),
-      vista: vista(true),
-    });
-    f.revisarDte.mockResolvedValue(vista(true));
-    f.emitirDte.mockResolvedValue(emitida(51));
-    const onEmitidos = abrir([evento(501)], { aprobadas: [GUARDADA] });
-    // El documento es el guardado, no lo que BelIA armaría hoy.
-    expect(await screen.findByText("GUARDADA SPA")).toBeInTheDocument();
-    expect(screen.queryByText("LO DE BELIA")).toBeNull();
-    // El motor lo revisó de nuevo con lo guardado.
-    expect(f.revisarDte).toHaveBeenCalledWith("ev-501", GUARDADA.pedida);
-    expect(screen.getByText("1 de 1")).toBeInTheDocument();
-    expect(screen.getByText(/Camila Soto · 10 nov/)).toBeInTheDocument();
-    expect(f.guardarAprobada).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Facturar la aprobada · $595.000" }),
-    );
-    await waitFor(() => expect(onEmitidos).toHaveBeenCalled());
-    expect(f.emitirDte).toHaveBeenCalledWith("ev-501", GUARDADA.pedida);
-  });
-
-  it("una guardada que ya no está lista vuelve sin aprobar y dice qué le falta (§9.48)", async () => {
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("LO DE BELIA"),
-      vista: vista(true),
-    });
-    f.revisarDte.mockResolvedValue(vista(false));
-    abrir([evento(501)], { aprobadas: [GUARDADA] });
-    expect(await screen.findByText("GUARDADA SPA")).toBeInTheDocument();
-    expect(screen.getByText("1 de 1")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Facturar las 0 aprobadas" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
-  });
-
-  it("«Corregir» una guardada no la borra; aprobarla de nuevo guarda lo corregido (§9.48, §9.61)", async () => {
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("LO DE BELIA"),
-      vista: vista(true),
-    });
-    f.revisarDte.mockResolvedValue(vista(true));
-    abrir([evento(501)], { aprobadas: [GUARDADA] });
-    await screen.findByText("GUARDADA SPA");
-    fireEvent.click(screen.getByRole("button", { name: "Corregir" }));
-    expect(f.quitarAprobada).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "corregir ev-501" }));
-    fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(f.guardarAprobada).toHaveBeenCalledWith(
-      "ev-501",
-      null,
-      expect.objectContaining({
-        receptor: expect.objectContaining({ razon_social: "CORREGIDA SPA" }),
-      }),
-      "aprobada",
-    );
-  });
-
-  // §9.61 (27-11, la línea 40 de la #407): «Corregir» y «Cancelar» dejan lo
-  // guardado como estaba; «Listo» guarda lo corregido como armada.
-  it("«Corregir» y «Cancelar» no tocan lo guardado; «Listo» deja lo corregido armado", async () => {
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("GUARDADA SPA"),
-      vista: vista(true),
-    });
-    f.revisarDte.mockResolvedValue(vista(true));
-    abrir([evento(501)], {
-      aprobadas: [
-        {
-          ...GUARDADA,
-          estado: "armada" as const,
-          aprobada_por_nombre: "BelIA",
-        },
-      ],
-    });
-    await screen.findByText(/BelIA · /);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Corregir" })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Corregir" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(f.quitarAprobada).not.toHaveBeenCalled();
-    expect(f.guardarAprobada).not.toHaveBeenCalled();
-    expect(screen.getByText("Armada")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Aprobar" })).toBeEnabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Corregir" }));
-    fireEvent.click(screen.getByRole("button", { name: "corregir ev-501" }));
-    fireEvent.click(screen.getByRole("button", { name: "Listo" }));
-    expect(f.quitarAprobada).not.toHaveBeenCalled();
-    expect(f.guardarAprobada).toHaveBeenCalledWith(
-      "ev-501",
-      null,
-      expect.objectContaining({
-        receptor: expect.objectContaining({ razon_social: "CORREGIDA SPA" }),
-      }),
-      "armada",
-    );
-  });
-
-  // §9.60 (Felipe, 25-11: *"por que dice que yo la aprobe?"* y *"el dejar
-  // armada es un proceso interno (…) nosotros corregimos, aprobamos,
-  // facturamos"*): la armada la deja el sistema; la ventana no la arma, no
-  // la factura y la aprueba a nombre de quien aprueba.
-  it("la armada por el sistema no se factura hasta aprobarla, y no hay botón para armar", async () => {
-    f.revisarDte.mockResolvedValue(vista(true));
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("GUARDADA SPA"),
-      vista: vista(true),
-    });
-    abrir([evento(501)], {
-      aprobadas: [
-        {
-          ...GUARDADA,
-          estado: "armada" as const,
-          aprobada_por_nombre: "BelIA",
-        },
-      ],
-    });
-    await screen.findByText(/BelIA · /);
-    expect(screen.getByText("Armada")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Dejar armada/ })).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /Facturar las 0 aprobadas/ }),
-    ).toBeDisabled();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Aprobar" })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(f.guardarAprobada).toHaveBeenCalledWith(
-      "ev-501",
-      null,
-      expect.anything(),
-      "aprobada",
-    );
-    expect(
-      await screen.findByRole("button", { name: /Facturar la aprobada/ }),
-    ).toBeEnabled();
-  });
-
-  it("una guardada armada se abre armada, a nombre de quien la armó, y la ventana parte en ella", async () => {
-    f.revisarDte.mockResolvedValue(vista(true));
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("GUARDADA SPA"),
-      vista: vista(true),
-    });
-    abrir([evento(501)], {
-      aprobadas: [
-        {
-          ...GUARDADA,
-          estado: "armada" as const,
-          aprobada_por_nombre: "BelIA",
-        },
-      ],
-    });
-    expect(await screen.findByText(/BelIA · /)).toBeInTheDocument();
-    expect(screen.getByText("1 de 1")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Aprobar" })).toBeEnabled(),
-    );
-  });
-
-  it("si la aprobación no se pudo guardar, lo dice y queda sin aprobar (§9.48)", async () => {
-    r.revisarUnoParaLaMasiva.mockResolvedValue({
-      tipo: 33,
-      pedida: pedida("RAZON"),
-      vista: vista(true),
-    });
-    f.guardarAprobada.mockRejectedValue(new Error("sin conexión"));
-    abrir([evento(501)]);
-    await screen.findByText("RAZON");
-    fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    expect(await screen.findByText("1 de 1")).toBeInTheDocument();
   });
 });

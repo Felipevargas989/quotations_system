@@ -108,4 +108,32 @@ describe("«Probar la conexión»", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("§9.79: en Finanzas van aparte: la conexión sin los folios, y «Ver los folios» sin la línea de la conexión", async () => {
+    const respuesta = {
+      ambiente: "prueba" as const,
+      sin_conexion: null,
+      servicio: { en_linea: true, version: "1.2.8.3", ms: 380, error: null },
+      folios: [
+        {
+          tipo: 33,
+          ms: 120,
+          siguiente: 12,
+          hasta: 50,
+          libres: 39,
+          vence: null,
+        },
+      ],
+    };
+    d.probarConexionConFacturacionCl.mockResolvedValue(respuesta);
+    render(<ProbarLaConexion que="conexion" />);
+    fireEvent.click(screen.getByText("Probar la conexión"));
+    await screen.findByText(/facturacion.cl responde/);
+    expect(screen.queryByText(/quedan 39 folios/)).toBeNull();
+    cleanup();
+    render(<ProbarLaConexion que="folios" />);
+    fireEvent.click(screen.getByText("Ver los folios"));
+    expect(await screen.findByText(/quedan 39 folios/)).toBeInTheDocument();
+    expect(screen.queryByText(/facturacion.cl responde/)).toBeNull();
+  });
 });

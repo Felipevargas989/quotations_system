@@ -4642,3 +4642,206 @@ no ve Eventos, Todo ni Pulseras.
 - Pruebas: «las solicitudes van con «Aprobar y emitir solicitudes»» y la de
   recepción de `FacturacionPage.test.tsx`.
 - En el laboratorio y **en producción desde el 09-12-2026** (PR #489).
+
+### §9.76 Ajustes a la franja de pendientes (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe, revisando la franja del §9.74 (*"El resto está ok"*):
+
+- **El aviso de BelIA no mueve la página.** «BelIA está leyendo N OC…»
+  va como un chip en la misma línea del buscador de «Por facturar», no
+  como una línea propia que empujaba las filas al abrir la franja.
+- **Pinchar la fila la marca.** En «Por facturar», pinchar en cualquier
+  parte de la fila la marca o desmarca (y la fila queda azul); el enlace
+  del evento, los botones y la casilla siguen haciendo lo suyo.
+- **La misma caja en las tres** (`CajaDePendientes`, con `CLASE_TABLA`):
+  «Por facturar», «Por boletear» y «Por aprobar» tienen arriba el
+  buscador (con la acción de la lista a su derecha) y debajo la tabla en
+  un solo marco con la cabecera gris. Cabañas busca por reserva, cabaña,
+  huésped o correo; Por aprobar, por cliente, RUT, correo, quién la pidió
+  o lo vendido. Sin resultados, la caja lo dice.
+- Respondido sin construir: una cabaña boleteada por otro lado sale de la
+  lista con «Ya está boleteada» (doc 26 §4.2), que ven todos menos
+  recepción; el candado de doble boleta solo mira lo emitido con
+  `aloha_reserva_id`. Y la Recepción de Felipe sí muestra lo pendiente en
+  producción (1 solicitud, $15.000); el laboratorio no tiene ninguna
+  pendiente, por eso no aparece la franja.
+
+### §9.77 Varias boletas de Cabañas a la vez (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe: *"en Cabaña no puedo, al igual que en eventos, seleccionar varios y
+emitir las boletas más masivas en vez de hacerlo uno por uno"*; con la
+propuesta: *"Ok, construirlo en el laboratorio"*.
+
+- **Marcar.** Cada cabaña que se puede boletear ahora (ni «Revisar» ni «En
+  camino») tiene su casilla, y pinchar la fila la marca, como en «Por
+  facturar». «Emitir seleccionadas (N)» en la línea del buscador; para
+  recepción, «Solicitar seleccionadas (N)», que deja una solicitud por
+  cabaña.
+- **La ventana** (`EmisionEnTanda`): «¿Emitir N boletas por $X?» con
+  cabaña, huésped, monto, medio de pago («Medio de pago para todas» y
+  cambio por fila) y correo editable (el de Aloha). La fila sin correo
+  válido o sin medio queda en ámbar con lo que le falta y no entra en la
+  cuenta ni sale hasta completarla.
+- **La emisión** (`tanda.ts`): de a una con el mismo `POST
+  /aloha/reservas/:id/boleta` de siempre, así que el motor relee Aloha y
+  revisa el candado en cada una. Se detiene en la primera que falla o
+  queda por confirmar: lo emitido queda emitido y lo que sigue no se manda.
+  Al terminar, cada fila dice su N°, «Solicitada», «Por confirmar» o por
+  qué no salió.
+- **Solo boletas.** La factura y «Ya está boleteada» siguen de a una. El
+  motor no cambia.
+- Pruebas: `tanda.test.ts` (en orden, la fila que falla, el corte a la
+  mitad, recepción), `EmisionEnTanda.test.tsx` (las filas sin correo en
+  ámbar, «aplicar a todas», resultados) y dos en
+  `CabanasPorBoletear.test.tsx`. Sin emisión real contra facturacion.cl.
+
+### §9.78 Cabañas con el flujo de Eventos; fuera «Probar la conexión» (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe, con la tanda ya probada: *"en cabañas a lo mejor no debería decir
+emitir DTE al lado, sino que arriba, y así sigue el mismo flujo lógico que
+en la pestaña de eventos"*, con «Ya está facturado» en las dos; y *"el
+botón probar conexión también creo que está de más"*.
+
+- **La fila de Cabañas** lleva solo «Ya está facturado» (antes «Emitir
+  DTE» y, dentro del panel, «Ya está boleteada»). Mismo texto y mismo
+  aspecto que en «Por facturar»; pide confirmar al lado («¿Sacarlo?», como en Eventos) y saca la reserva
+  sin emitir (`marcarYaBoleteada`, igual que antes). Recepción no lo ve.
+- **Arriba, en la línea del buscador:** «Emitir factura» (recepción:
+  «Solicitar factura»), activo solo con UNA cabaña marcada, que abre bajo
+  esa fila el mismo panel de antes (RUT, medio, correo, con la opción de
+  boleta); y «Emitir seleccionadas (N)» (§9.77), que también sirve para
+  una sola boleta: se marca una y sale la ventana con una fila.
+- **«Probar la conexión»** sale de la lista de Facturación.
+  `ProbarLaConexion` y `GET /facturacion/conexion` se quedan en el código,
+  sin entrada en la pantalla. La nómina del SII sigue donde estaba.
+- Pruebas: cuatro nuevas en `CabanasPorBoletear.test.tsx` (la fila sin
+  «Emitir DTE», «Ya está facturado» que saca la reserva, la factura de a
+  una desde arriba, recepción) y la de la lista sin el botón.
+
+### §9.79 Finanzas; la nómina del SII sola; fuera los recuadros del pie (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe, con la captura del pie de la lista: la nómina *"debería ser una
+tarea cada 6 meses, cada 3 meses que se actualice"* (*"no quiero eliminar
+la parte conceptual o la parte del motor"*); las facturas anteriores *"ya
+no queda como ese recuadro… ensucia nomás"* y *"me interesa solamente
+tener las últimas del último año… no quiero tener toda la historia"*; y
+*"una cosa es probar conexión, otra cosa es pedir folios… puede ir en mi
+empresa… finanzas, y el módulo ya no puede ser facturación, debe ser
+finanzas también"*.
+
+- **Fuera del pie de la lista:** la nómina del SII (`NominaDelSii` queda en
+  el código) y, en el laboratorio, «Tus facturas anteriores» (§9.29). Esa
+  carga y su migración 194 no van a producción y no se carga la historia
+  (N° 1 a 364): lo del último año ya está en Eventia (F 365 a 415, §9.73).
+- **La nómina se pone al día sola** (`NominaSiiCronService`): el día 1 de
+  enero, abril, julio y octubre a las 05:00 de Chile. Mira la fecha de los
+  tres ZIP en sii.cl (`Last-Modified`) y carga solo si alguno es posterior a
+  la última carga lista (`hayNominaNueva`). **Apagada** salvo que el motor
+  tenga `NOMINA_SII_AUTOMATICA=si`: prenderla en producción es decisión de
+  Felipe, con el disco revisado (ver el incidente del 29-10).
+- **La carga escribe solo lo que cambió:** de a tramo de RUT lee lo
+  guardado con su firma (`lasDelTramo`, `firmaDe`), no reescribe la empresa
+  que no cambió, escribe la nueva o cambiada con un respiro de 200 ms por
+  tanda de mil, y borra lo que ya no viene recién al final, con la nómina
+  completa y sobre el mínimo (`borrar`; sale `borrarLasDeOtrasCargas`).
+  Antes, cada carga reescribía las 2 millones de filas (unos 640 MB más su
+  WAL).
+- **Mi empresa → «Finanzas»** (antes «Tarifario»; el `?tab=tarifario` y el
+  interruptor «Tarifario y conexión» siguen): «Conexión con facturacion.cl»
+  y «Folios» como dos bloques aparte (`ProbarLaConexion que=…`), y el
+  tarifario. Pedir folios nuevos no existe en Eventia (facturacion.cl solo
+  da `ConsultarCAF`): se piden en facturacion.cl.
+- **El módulo se llama «Finanzas»** en el menú, el título de la página y
+  Permisos por cargo. La ruta `/facturacion`, la sección, los permisos y
+  los nombres internos no cambian. Ningún correo ni aviso a clientes dice
+  «Facturación»; las instrucciones internas de BelIA («la sección
+  Facturación») quedan como están.
+- Pruebas: `nomina-sii.spec.ts` (lo que no cambió no se escribe, lo que ya
+  no viene se borra al final, «¿hay nómina nueva?», la tarea apagada) y
+  `LetreroDelAmbiente.test.tsx` (conexión y folios por separado).
+
+### §9.80 Emitir seleccionadas: un solo flujo en Eventos, Cabañas y Recepción (09-12-2026, solo pantalla, solo en el laboratorio)
+
+Felipe: *"en eventos no debería mostrar qué BelIA está pensando… debería
+ser un proceso interno"*; *"yo dejaría solamente el emitir seleccionadas
+como en eventos y así quedan las dos páginas iguales"*; *"es lo mismo pero
+en 3 fuentes distintas… las mismas piezas gráficas, los mismos
+comportamientos y la misma navegabilidad"*.
+
+- **Un solo botón en las tres pestañas:** «Emitir seleccionadas (N)»
+  («Solicitar seleccionadas» para recepción en Cabañas), sobre lo marcado
+  con la casilla o pinchando la fila. Sale «Emitir factura» de Cabañas y su
+  panel en la fila; sale el «Emitir» de cada solicitud en Recepción
+  («Rechazar» sigue por fila). «Ya está facturado» sigue por fila.
+- **Eventos sin BelIA a la vista:** la lectura de las OC sigue sola por
+  dentro; ya no hay aviso «BelIA está leyendo…». Mientras lee, el botón
+  espera con su ruedita («Preparando las órdenes de compra…»). En la
+  revisión, «Armando el documento…» en vez de «BelIA está armando…».
+- **Una sola ventana para Cabañas y Recepción** (`EmisionDeSeleccionadas`,
+  con la tanda común `tanda.ts`): qué es, a quién, el documento (boleta o
+  factura, se cambia ahí mismo), el monto, el medio de pago (uno para todas
+  y por fila) y el correo; la factura abre debajo de su fila el RUT que
+  llena el resto (`CamposDelReceptor`). La fila incompleta va en ámbar; se
+  emite de a una con la emisión de siempre de su fuente y se detiene en la
+  primera que falla. De fábrica, la cabaña sale boleta.
+- **Lo que quedó distinto, y por qué:**
+  - En Recepción la fila sale **tal como la pidió la recepcionista**: el
+    motor aprueba la solicitud sin datos (`POST /solicitudes/:id/aprobar`),
+    así que cambiar boleta ↔ factura o el medio ahí pediría tocar el motor.
+    Por ahora se rechaza y se pide de nuevo.
+  - Eventos abre su revisión de siempre (`RevisionDeLaFacturacion`: el
+    documento por OC, «Corregir» y «Aprobar» uno por uno, lo aprobado
+    guardado). Meterla en la misma ventana es otro sprint.
+- Pruebas: `tanda.test.ts`, `EmisionDeSeleccionadas.test.tsx` (la factura
+  ahí mismo, la fila fija), `CabanasPorBoletear.test.tsx`,
+  `SolicitudesPorAprobar.test.tsx` y `PorFacturar.test.tsx`.
+
+### §9.81 Las tres pestañas en la misma ventana: Eventos adentro y Recepción que se cambia al aprobar (09/10-12-2026, motor y pantalla, sin migración, solo en el laboratorio)
+
+Felipe aprobó el sprint (*"Ok, sigue con el sprint, avísame cuando esté
+todo listo"*) para cerrar lo que el §9.80 dejó distinto.
+
+- **Eventos en la ventana común.** «Emitir seleccionadas» de «Por
+  facturar» abre `EmisionDeSeleccionadas`, la misma de Cabañas y
+  Recepción. Cada documento (uno por OC, o por línea de la OC) es una fila:
+  qué (`#481 · OC 4500123`), a quién (la razón social), el documento, el
+  monto, el medio (o «Crédito a 30 días») y el correo, de solo lectura. Lo
+  que antes era la pantalla aparte («Lo del evento», el documento,
+  «Corregir», «Aprobar» y la pro forma) se abre bajo la fila con
+  «Revisar»; el estado de la fila dice «Armando…», «Revisar», «Aprobada»
+  o «No se pudo armar». Al abrir parte en la primera sin aprobar y
+  «Aprobar» pasa a la siguiente. Solo salen las aprobadas, con «Sí,
+  emitir…» de la ventana, de a una, y se detiene en la primera que falla.
+  Salen las flechas «2 de 5» y «Facturar las N aprobadas». Lo aprobado
+  sigue guardado (§9.48) y lo armado por el sistema sigue sin aprobar
+  (§9.60). En Eventos el documento, el medio y el receptor se corrigen con
+  «Corregir» y no en la fila: la factura lleva la OC y sus referencias.
+- **Recepción se cambia al aprobar** (motor, `solicitudes/al-aprobar.ts`):
+  `POST /facturacion/solicitudes/:id/aprobar` acepta `tipo` (39 o 33),
+  `medio_de_pago`, `correo` y `receptor`, todo opcional; sin nada sale como
+  se pidió. Las líneas y el total son siempre los que pidió recepción (en
+  Eventia todo precio va con IVA, así que pasan tal cual). La factura que
+  pasa a boleta no puede llevar descuentos ni referencias. La factura
+  nueva pide RUT y razón social, que el RUT llena en la fila. **Registro:**
+  la solicitud sigue diciendo qué pidió la recepcionista (su `tipo` y su
+  pedido) y su documento (`documento_id`, ahora con su `tipo`) dice qué
+  salió. El medio cambiado pasa a la solicitud, para que la caja cuente el
+  turno con el medio real, y queda anotado en `correcciones_de_caja` con
+  quién y el medio de antes, igual que una corrección de la revisión del
+  cierre. Los permisos no cambian: recepción solicita, no emite. El
+  candado sigue siendo `tomar` (de pendiente a emitiendo).
+- **De pasada:** lo emitido desde una solicitud ya no lleva la marca de la
+  reserva de Aloha (la lleva la solicitud). Antes, la factura de una
+  cabaña aprobada desde una solicitud la llevaba y lo boleteado de esa
+  reserva se contaba dos veces.
+- **El teléfono del huésped** (`GET /facturacion/aloha/reservas/:id/contacto`):
+  para la fila de una cabaña sin correo, el motor lee la reserva en Aloha
+  en el momento, sin guardarla (no hay columna y no vale una migración), y
+  la fila muestra «Tel. …: pídele el correo». Lee `guest.phone` o
+  `contact_phone`; si Aloha no lo trae o no responde, no se muestra. Solo
+  se lee una reserva de la empresa de la sesión.
+- Pruebas: `solicitudes.spec.ts` (otro documento y medio, sin RUT, factura
+  a boleta, el DTO), `boletas-de-aloha.spec.ts` (el contacto),
+  `EmisionDeSeleccionadas.test.tsx` (el teléfono y la fila con revisión),
+  `SolicitudesPorAprobar.test.tsx` (boleta a factura por transferencia),
+  `RevisionDeLaFacturacion.test.tsx` y `ProFormaEnLaRevision.test.tsx`.

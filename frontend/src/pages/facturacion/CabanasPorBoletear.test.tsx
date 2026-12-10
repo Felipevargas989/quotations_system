@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../services/aloha.service";
 import type { ReservaPorBoletear } from "../../services/aloha.service";
@@ -112,47 +119,69 @@ describe("Cabañas por boletear", () => {
     ).toBeInTheDocument();
   });
 
-  it("recepción solicita la boleta con el medio de pago y el correo, después de confirmar", async () => {
-    vi.mocked(api.boletearReserva).mockResolvedValue({});
+  it("§9.78: recepción no ve «Ya está facturado»", async () => {
     pintar(true);
-    const [boton] = await screen.findAllByRole("button", {
-      name: "Solicitar DTE",
-    });
-    fireEvent.click(boton);
-    const enviar = screen.getByRole("button", {
-      name: "Solicitar boleta por $100.000",
-    });
-    expect(enviar).toBeDisabled();
+    await screen.findByText("VDSQ-000623");
     expect(
-      screen.getByDisplayValue("felipe@valledelsolquillon.cl"),
-    ).toBeInTheDocument();
-  });
-
-  it("recepción no ve «Ya está boleteada»", async () => {
-    pintar(true);
-    const [boton] = await screen.findAllByRole("button", {
-      name: "Solicitar DTE",
-    });
-    fireEvent.click(boton);
-    expect(
-      screen.queryByRole("button", { name: "Ya está boleteada" }),
+      screen.queryByRole("button", { name: "Ya está facturado" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
   });
 
-  it("los demás cargos emiten directo, y la factura pide el RUT", async () => {
+  it("§9.78: la fila lleva «Ya está facturado» (sin «Emitir DTE») y saca la reserva tras confirmar", async () => {
+    vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
     pintar(false);
-    const botones = await screen.findAllByRole("button", {
-      name: "Emitir DTE",
+    await screen.findByText("VDSQ-000623");
+    expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
+    const botones = screen.getAllByRole("button", {
+      name: "Ya está facturado",
     });
-    expect(botones.length).toBe(2);
+    expect(botones).toHaveLength(2);
     fireEvent.click(botones[0]);
+    fireEvent.click(
+      within(screen.getByText("VDSQ-000623").closest("tr")!).getByRole(
+        "button",
+        { name: "Sí" },
+      ),
+    );
+    await waitFor(() =>
+      expect(api.marcarYaBoleteada).toHaveBeenCalledWith(
+        "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
+      ),
+    );
+  });
+
+  it("§9.80: un solo botón arriba, «Emitir seleccionadas»; sin «Emitir factura»", async () => {
+    pintar(false);
+    await screen.findByText("VDSQ-000623");
+    expect(screen.queryByRole("button", { name: /Emitir factura/ })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Ya está boleteada" }),
+      screen.queryByRole("button", { name: /Solicitar factura/ }),
+    ).toBeNull();
+  });
+
+  it("§9.77: se marcan varias (casilla o fila) y «Emitir seleccionadas» abre la tanda; la de «Revisar» no se marca", async () => {
+    pintar(false);
+    await screen.findByText("VDSQ-000623");
+    const boton = screen.getByRole("button", { name: /Emitir seleccionadas/ });
+    expect(boton).toBeDisabled();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3); // todas + 2
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
+    fireEvent.click(screen.getByText("VDSQ-000700"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
+    );
+    expect(
+      screen.getByText("¿Emitir 0 documentos por $0?"),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Factura" }));
+    expect(api.boletearReserva).not.toHaveBeenCalled();
+  });
+
+  it("§9.77: recepción ve «Solicitar seleccionadas»", async () => {
+    pintar(true);
+    await screen.findByText("VDSQ-000623");
     expect(
-      screen.getByRole("button", { name: "Emitir factura por $100.000" }),
-    ).toBeDisabled();
-    expect(screen.getByText(/escribe el RUT/)).toBeInTheDocument();
+      screen.getByRole("button", { name: /Solicitar seleccionadas/ }),
+    ).toBeInTheDocument();
   });
 });

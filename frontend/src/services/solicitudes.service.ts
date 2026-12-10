@@ -1,7 +1,7 @@
 import { apiRequest } from "./api";
 import type { MedioDePago } from "../constants/facturacion";
 import type { LineaSuelta } from "./boletas.service";
-import type { Ambiente, DtePedido } from "./facturas.service";
+import type { Ambiente, DtePedido, Receptor } from "./facturas.service";
 
 /**
  * LAS SOLICITUDES DE RECEPCIÓN (doc 19 §9.45). Recepción ya no emite: manda
@@ -30,6 +30,8 @@ export interface Solicitud {
   /** La razón social de la factura o la cabaña de la boleta. */
   para: string | null;
   rut: string | null;
+  /** §9.81: la factura, a quién va (la boleta, nulo). */
+  receptor?: Receptor | null;
   /** Cada línea con su monto con IVA. */
   lineas: { descripcion: string; cantidad: number; monto: number }[];
   turno_de_caja_id: number;
@@ -97,8 +99,20 @@ export const getSolicitudes = async (): Promise<{
     solicitudes: Solicitud[];
   };
 
-export const aprobarSolicitud = async (id: number): Promise<Aprobada> =>
-  (await apiRequest(`${base}/${id}/aprobar`, "POST")) as Aprobada;
+/** §9.81: lo que quien aprueba puede cambiar al emitir. Sin nada, sale
+ *  tal como la pidió recepción. */
+export interface CambiosAlAprobar {
+  tipo?: 33 | 39;
+  medio_de_pago?: MedioDePago;
+  correo?: string | null;
+  receptor?: Receptor | null;
+}
+
+export const aprobarSolicitud = async (
+  id: number,
+  cambios: CambiosAlAprobar = {},
+): Promise<Aprobada> =>
+  (await apiRequest(`${base}/${id}/aprobar`, "POST", cambios)) as Aprobada;
 
 export const rechazarSolicitud = async (
   id: number,

@@ -58,7 +58,7 @@ export const boletearReserva = async (
   },
 ): Promise<{
   solicitud?: Solicitud;
-  boleta?: { id: number; folio: number | null } | null;
+  boleta?: { id: number; folio: number | null; estado?: string } | null;
   factura?: { id: number; folio: number | null } | null;
   aviso?: string | null;
 }> =>
@@ -68,10 +68,20 @@ export const boletearReserva = async (
     datos,
   )) as {
     solicitud?: Solicitud;
-    boleta?: { id: number; folio: number | null } | null;
+    boleta?: { id: number; folio: number | null; estado?: string } | null;
     factura?: { id: number; folio: number | null } | null;
     aviso?: string | null;
   };
+
+/** §9.81: el teléfono (y el correo) del huésped, leído de Aloha en el
+ *  momento, para la reserva sin correo. Nulos si Aloha no los tiene. */
+export const getContactoDeReserva = async (
+  reservaId: string,
+): Promise<{ telefono: string | null; correo: string | null }> =>
+  (await apiRequest(
+    `${base}/reservas/${encodeURIComponent(reservaId)}/contacto`,
+    "GET",
+  )) as { telefono: string | null; correo: string | null };
 
 /** Doc 26 §4.2: «Ya está boleteada» (boleteada fuera de Eventia). Nunca
  *  recepción. */
