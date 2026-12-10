@@ -4671,3 +4671,26 @@ propuesta: *"Ok, construirlo en el laboratorio"*.
   mitad, recepción), `EmisionEnTanda.test.tsx` (las filas sin correo en
   ámbar, «aplicar a todas», resultados) y dos en
   `CabanasPorBoletear.test.tsx`. Sin emisión real contra facturacion.cl.
+
+### §9.78 Cabañas con el flujo de Eventos; fuera «Probar la conexión» (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe, con la tanda ya probada: *"en cabañas a lo mejor no debería decir
+emitir DTE al lado, sino que arriba, y así sigue el mismo flujo lógico que
+en la pestaña de eventos"*, con «Ya está facturado» en las dos; y *"el
+botón probar conexión también creo que está de más"*.
+
+- **La fila de Cabañas** lleva solo «Ya está facturado» (antes «Emitir
+  DTE» y, dentro del panel, «Ya está boleteada»). Mismo texto y mismo
+  aspecto que en «Por facturar»; pide confirmar al lado y saca la reserva
+  sin emitir (`marcarYaBoleteada`, igual que antes). Recepción no lo ve.
+- **Arriba, en la línea del buscador:** «Emitir factura» (recepción:
+  «Solicitar factura»), activo solo con UNA cabaña marcada, que abre bajo
+  esa fila el mismo panel de antes (RUT, medio, correo, con la opción de
+  boleta); y «Emitir seleccionadas (N)» (§9.77), que también sirve para
+  una sola boleta: se marca una y sale la ventana con una fila.
+- **«Probar la conexión»** sale de la lista de Facturación.
+  `ProbarLaConexion` y `GET /facturacion/conexion` se quedan en el código,
+  sin entrada en la pantalla. La nómina del SII sigue donde estaba.
+- Pruebas: cuatro nuevas en `CabanasPorBoletear.test.tsx` (la fila sin
+  «Emitir DTE», «Ya está facturado» que saca la reserva, la factura de a
+  una desde arriba, recepción) y la de la lista sin el botón.
