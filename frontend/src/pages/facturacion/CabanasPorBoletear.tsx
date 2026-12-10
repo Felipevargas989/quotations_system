@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
 import type { MedioDePago } from "../../constants/facturacion";
 import {
   boletearReserva,
+  getContactoDeReserva,
   marcarYaBoleteada,
   type ReservaPorBoletear,
 } from "../../services/aloha.service";
@@ -65,8 +66,12 @@ const cabanaDe = (r: ReservaPorBoletear) =>
 
 /** §9.80: la reserva como fila de «Emitir seleccionadas»; de fábrica,
  *  boleta (el 98 % de las cabañas). */
-const filaDe = (r: ReservaPorBoletear): FilaParaEmitir => ({
+const filaDe = (
+  r: ReservaPorBoletear,
+  telefono?: string | null,
+): FilaParaEmitir => ({
   id: r.reserva_id,
+  telefono: telefono ?? null,
   titulo: cabanaDe(r),
   detalle: r.codigo,
   quien: r.huesped,
@@ -269,6 +274,20 @@ export default function CabanasPorBoletear({
   const queryClient = useQueryClient();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [enTanda, setEnTanda] = useState<ReservaPorBoletear[] | null>(null);
+  // §9.81: sin correo, el teléfono del huésped desde Aloha (solo de las que
+  // están en la ventana y no traen correo).
+  const sinCorreo = (enTanda ?? []).filter((r) => !r.correo);
+  const contactos = useQueries({
+    queries: sinCorreo.map((r) => ({
+      queryKey: ["facturacion", "aloha", "contacto", r.reserva_id],
+      queryFn: () => getContactoDeReserva(r.reserva_id),
+      staleTime: 5 * 60_000,
+      retry: false,
+    })),
+  });
+  const telefonoDe = (id: string) =>
+    contactos[sinCorreo.findIndex((r) => r.reserva_id === id)]?.data
+      ?.telefono ?? null;
   if (q.isLoading)
     return (
       <p className="text-sm text-gray-500">Cargando las reservas de Aloha…</p>
@@ -316,7 +335,7 @@ export default function CabanasPorBoletear({
     <div className="space-y-3">
       {enTanda && (
         <EmisionDeSeleccionadas
-          filas={enTanda.map(filaDe)}
+          filas={enTanda.map((r) => filaDe(r, telefonoDe(r.reserva_id)))}
           solicita={solicita}
           fuente="Aloha"
           emitirUna={emitirReserva}

@@ -223,4 +223,63 @@ describe("«Emitir seleccionadas»", () => {
       screen.getByRole("button", { name: "Sí, emitir 1 boleta" }),
     ).toBeEnabled();
   });
+
+  it("§9.81: sin correo, la fila muestra el teléfono del huésped para pedírselo", () => {
+    abrir(false, vi.fn(), [
+      { ...fila("2", "5", null, 150000), telefono: "+56 9 9318 8569" },
+      {
+        ...fila("1", "3", "uno@correo.cl", 80000),
+        telefono: "+56 9 1111 1111",
+      },
+    ]);
+    expect(
+      screen.getByText("Tel. +56 9 9318 8569: pídele el correo"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\+56 9 1111 1111/)).toBeNull();
+  });
+
+  it("§9.81: la fila con revisión (Eventos) se abre bajo ella y solo sale aprobada", async () => {
+    const porRevisar: FilaParaEmitir = {
+      ...fila("a", "1", "a@correo.cl", 100000, "Se corrige en «Revisar»"),
+      titulo: "#501",
+      medioTexto: "Crédito a 30 días",
+      revision: { estado: "por_revisar" },
+    };
+    const aprobada: FilaParaEmitir = {
+      ...fila("b", "2", "b@correo.cl", 50000, "Se corrige en «Revisar»"),
+      titulo: "#502",
+      inicial: { ...porRevisar.inicial, tipo: "factura" },
+      revision: { estado: "aprobada" },
+    };
+    const onAbrir = vi.fn();
+    emitirUna.mockResolvedValue({ como: "emitida", folio: 50 });
+    render(
+      <EmisionDeSeleccionadas
+        filas={[porRevisar, aprobada]}
+        fuente="los documentos aprobados"
+        emitirUna={emitirUna}
+        onCerrar={vi.fn()}
+        onCambio={vi.fn()}
+        panelDe={(id) => <p>Panel de {id}</p>}
+        abierta="a"
+        onAbrir={onAbrir}
+      />,
+    );
+    expect(screen.getByText("Panel de a")).toBeInTheDocument();
+    expect(screen.queryByText("Panel de b")).toBeNull();
+    expect(screen.getByText("Crédito a 30 días")).toBeInTheDocument();
+    expect(
+      screen.getByText("¿Emitir 1 factura por $50.000?"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Aprobada/ }));
+    expect(onAbrir).toHaveBeenCalledWith("b");
+    fireEvent.click(screen.getByRole("button", { name: /Revisar/ }));
+    expect(onAbrir).toHaveBeenCalledWith(null);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 1 factura" }),
+    );
+    await screen.findByText("Emitir seleccionadas: resultado");
+    expect(emitirUna).toHaveBeenCalledTimes(1);
+    expect(emitirUna.mock.calls[0][0]).toBe("b");
+  });
 });

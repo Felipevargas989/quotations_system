@@ -18,7 +18,7 @@ import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
 import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
 import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
-import type { FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
+import type { DatosDeLaFila, FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
 import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { matchesSearch } from "../../utils/searchMatch";
 
@@ -36,23 +36,36 @@ import { matchesSearch } from "../../utils/searchMatch";
 // sigue por fila.
 
 /** La solicitud como fila de la ventana común: fija, tal como se pidió. */
+// §9.81: quien aprueba puede cambiar boleta por factura, el medio y el
+// correo antes de emitir (las líneas y el total son los que pidió
+// recepción). La solicitud sigue diciendo lo que pidió; el documento, lo
+// que salió.
 const filaDe = (s: Solicitud): FilaParaEmitir => ({
   id: String(s.id),
   titulo: s.para ?? nombreDelTipo(s.tipo),
   detalle: loVendido(s),
-  quien: s.rut ?? s.solicitada_por_nombre,
+  quien: s.receptor?.razon_social || s.rut || s.solicitada_por_nombre,
   monto: s.total,
   inicial: {
     tipo: s.tipo === 33 ? "factura" : "boleta",
     medio: s.medio_de_pago,
-    correo: s.correo ?? "",
-    receptor: RECEPTOR_VACIO,
+    correo: s.correo ?? s.receptor?.correo ?? "",
+    receptor: s.receptor
+      ? { ...RECEPTOR_VACIO, ...s.receptor }
+      : RECEPTOR_VACIO,
   },
-  fija: "Sale tal como la pidió recepción: para cambiarla, recházala y que la pida de nuevo.",
 });
 
-const emitirSolicitud = async (id: string): Promise<ResultadoDeLaFila> => {
-  const r = await aprobarSolicitud(Number(id));
+const emitirSolicitud = async (
+  id: string,
+  d: DatosDeLaFila,
+): Promise<ResultadoDeLaFila> => {
+  const r = await aprobarSolicitud(Number(id), {
+    tipo: d.tipo === "factura" ? 33 : 39,
+    ...(d.medio ? { medio_de_pago: d.medio } : {}),
+    correo: d.correo.trim() || null,
+    ...(d.tipo === "factura" ? { receptor: d.receptor } : {}),
+  });
   if (r.documento.estado === "por_confirmar") return { como: "por_confirmar" };
   return { como: "emitida", folio: r.documento.folio, aviso: r.aviso ?? null };
 };

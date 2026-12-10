@@ -4772,3 +4772,53 @@ comportamientos y la misma navegabilidad"*.
 - Pruebas: `tanda.test.ts`, `EmisionDeSeleccionadas.test.tsx` (la factura
   ahí mismo, la fila fija), `CabanasPorBoletear.test.tsx`,
   `SolicitudesPorAprobar.test.tsx` y `PorFacturar.test.tsx`.
+
+### §9.81 Las tres pestañas en la misma ventana: Eventos adentro y Recepción que se cambia al aprobar (09/10-12-2026, motor y pantalla, sin migración, solo en el laboratorio)
+
+Felipe aprobó el sprint (*"Ok, sigue con el sprint, avísame cuando esté
+todo listo"*) para cerrar lo que el §9.80 dejó distinto.
+
+- **Eventos en la ventana común.** «Emitir seleccionadas» de «Por
+  facturar» abre `EmisionDeSeleccionadas`, la misma de Cabañas y
+  Recepción. Cada documento (uno por OC, o por línea de la OC) es una fila:
+  qué (`#481 · OC 4500123`), a quién (la razón social), el documento, el
+  monto, el medio (o «Crédito a 30 días») y el correo, de solo lectura. Lo
+  que antes era la pantalla aparte («Lo del evento», el documento,
+  «Corregir», «Aprobar» y la pro forma) se abre bajo la fila con
+  «Revisar»; el estado de la fila dice «Armando…», «Revisar», «Aprobada»
+  o «No se pudo armar». Al abrir parte en la primera sin aprobar y
+  «Aprobar» pasa a la siguiente. Solo salen las aprobadas, con «Sí,
+  emitir…» de la ventana, de a una, y se detiene en la primera que falla.
+  Salen las flechas «2 de 5» y «Facturar las N aprobadas». Lo aprobado
+  sigue guardado (§9.48) y lo armado por el sistema sigue sin aprobar
+  (§9.60). En Eventos el documento, el medio y el receptor se corrigen con
+  «Corregir» y no en la fila: la factura lleva la OC y sus referencias.
+- **Recepción se cambia al aprobar** (motor, `solicitudes/al-aprobar.ts`):
+  `POST /facturacion/solicitudes/:id/aprobar` acepta `tipo` (39 o 33),
+  `medio_de_pago`, `correo` y `receptor`, todo opcional; sin nada sale como
+  se pidió. Las líneas y el total son siempre los que pidió recepción (en
+  Eventia todo precio va con IVA, así que pasan tal cual). La factura que
+  pasa a boleta no puede llevar descuentos ni referencias. La factura
+  nueva pide RUT y razón social, que el RUT llena en la fila. **Registro:**
+  la solicitud sigue diciendo qué pidió la recepcionista (su `tipo` y su
+  pedido) y su documento (`documento_id`, ahora con su `tipo`) dice qué
+  salió. El medio cambiado pasa a la solicitud, para que la caja cuente el
+  turno con el medio real, y queda anotado en `correcciones_de_caja` con
+  quién y el medio de antes, igual que una corrección de la revisión del
+  cierre. Los permisos no cambian: recepción solicita, no emite. El
+  candado sigue siendo `tomar` (de pendiente a emitiendo).
+- **De pasada:** lo emitido desde una solicitud ya no lleva la marca de la
+  reserva de Aloha (la lleva la solicitud). Antes, la factura de una
+  cabaña aprobada desde una solicitud la llevaba y lo boleteado de esa
+  reserva se contaba dos veces.
+- **El teléfono del huésped** (`GET /facturacion/aloha/reservas/:id/contacto`):
+  para la fila de una cabaña sin correo, el motor lee la reserva en Aloha
+  en el momento, sin guardarla (no hay columna y no vale una migración), y
+  la fila muestra «Tel. …: pídele el correo». Lee `guest.phone` o
+  `contact_phone`; si Aloha no lo trae o no responde, no se muestra. Solo
+  se lee una reserva de la empresa de la sesión.
+- Pruebas: `solicitudes.spec.ts` (otro documento y medio, sin RUT, factura
+  a boleta, el DTO), `boletas-de-aloha.spec.ts` (el contacto),
+  `EmisionDeSeleccionadas.test.tsx` (el teléfono y la fila con revisión),
+  `SolicitudesPorAprobar.test.tsx` (boleta a factura por transferencia),
+  `RevisionDeLaFacturacion.test.tsx` y `ProFormaEnLaRevision.test.tsx`.

@@ -76,6 +76,9 @@ const vista = (s: Solicitud, todas: Solicitud[] = []) => {
     imprimir: s.imprimir,
     para: s.para,
     rut: s.tipo === FACTURA ? (pedido.receptor?.rut ?? null) : null,
+    // §9.81: a quién va la factura, para emitirla con otro medio o pasarla
+    // a boleta sin pedirla de nuevo.
+    receptor: s.tipo === FACTURA ? (pedido.receptor ?? null) : null,
     lineas: s.detalle.map((l) => ({
       descripcion: l.descripcion ?? '',
       cantidad: Number(l.cantidad ?? 0),
