@@ -99,7 +99,10 @@ const abrir = () =>
 describe("las solicitudes de recepción (§9.45)", () => {
   it("por aprobar arriba, con el aviso de una igual, y las resueltas abajo", async () => {
     abrir();
-    expect(await screen.findByText("Por aprobar")).toBeInTheDocument();
+    // La caja común de lo pendiente (09-12-2026): el título lo pone la franja.
+    expect(
+      await screen.findByPlaceholderText(/Buscar por cliente, RUT/),
+    ).toBeInTheDocument();
     // Las mismas seis columnas arriba y abajo.
     expect(screen.getAllByText("Pago y correo").length).toBe(2);
     // La cabaña va una vez; abajo, lo vendido con su cantidad.

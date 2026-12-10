@@ -162,6 +162,29 @@ describe("Por facturar", () => {
     expect(screen.getByText("revisar: 501, 502")).toBeInTheDocument();
   });
 
+  it("pinchar en la fila la marca; el enlace del evento no (Felipe, 09-12-2026)", () => {
+    eventos = [501].map((numero) => ({
+      id: `ev-${numero}`,
+      numero,
+      estado: "aceptada",
+      tipoDeEvento: null,
+      fecha: "2026-12-06",
+      cliente: "CCU",
+      total: 100000,
+      emitido: 0,
+      queda: 100000,
+      ocs: 0,
+    }));
+    abrir();
+    const casilla = screen.getByRole("checkbox", { name: "Marcar el #501" });
+    fireEvent.click(screen.getByText("CCU"));
+    expect(casilla).toBeChecked();
+    fireEvent.click(screen.getByText("CCU"));
+    expect(casilla).not.toBeChecked();
+    fireEvent.click(screen.getByRole("link", { name: "#501" }));
+    expect(casilla).not.toBeChecked();
+  });
+
   it("sin nada pendiente, lo dice desde cuándo mira", () => {
     abrir();
     expect(
@@ -252,9 +275,7 @@ describe("Por facturar", () => {
       ],
     });
     abrir();
-    expect(
-      screen.getByText(/BelIA está leyendo 2 órdenes de compra/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/BelIA está leyendo 2 OC/)).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByText(/BelIA está leyendo/)).not.toBeInTheDocument(),
     );

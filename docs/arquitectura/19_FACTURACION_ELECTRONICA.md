@@ -4619,3 +4619,26 @@ no ve Eventos, Todo ni Pulseras.
   «Boletas») y trae el origen de cada solicitud.
 - Pruebas: «las solicitudes van con «Aprobar y emitir solicitudes»» y la de
   recepción de `FacturacionPage.test.tsx`.
+
+### §9.76 Ajustes a la franja de pendientes (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe, revisando la franja del §9.74 (*"El resto está ok"*):
+
+- **El aviso de BelIA no mueve la página.** «BelIA está leyendo N OC…»
+  va como un chip en la misma línea del buscador de «Por facturar», no
+  como una línea propia que empujaba las filas al abrir la franja.
+- **Pinchar la fila la marca.** En «Por facturar», pinchar en cualquier
+  parte de la fila la marca o desmarca (y la fila queda azul); el enlace
+  del evento, los botones y la casilla siguen haciendo lo suyo.
+- **La misma caja en las tres** (`CajaDePendientes`, con `CLASE_TABLA`):
+  «Por facturar», «Por boletear» y «Por aprobar» tienen arriba el
+  buscador (con la acción de la lista a su derecha) y debajo la tabla en
+  un solo marco con la cabecera gris. Cabañas busca por reserva, cabaña,
+  huésped o correo; Por aprobar, por cliente, RUT, correo, quién la pidió
+  o lo vendido. Sin resultados, la caja lo dice.
+- Respondido sin construir: una cabaña boleteada por otro lado sale de la
+  lista con «Ya está boleteada» (doc 26 §4.2), que ven todos menos
+  recepción; el candado de doble boleta solo mira lo emitido con
+  `aloha_reserva_id`. Y la Recepción de Felipe sí muestra lo pendiente en
+  producción (1 solicitud, $15.000); el laboratorio no tiene ninguna
+  pendiente, por eso no aparece la franja.
