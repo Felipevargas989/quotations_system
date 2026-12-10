@@ -44,7 +44,9 @@ describe("cuerpoDeLaHoja", () => {
     expect(html).toContain("Montar mesas");
     expect(html).not.toContain("hidden");
     expect(html).not.toContain("freelance");
-    expect(nodo.querySelector("[data-solo-hoja]")?.classList.contains("hidden")).toBe(true);
+    expect(
+      nodo.querySelector("[data-solo-hoja]")?.classList.contains("hidden"),
+    ).toBe(true);
   });
   it("no toca la pantalla", () => {
     const nodo = armar();
@@ -85,7 +87,10 @@ describe("imprimirHoja", () => {
         close: () => undefined,
       },
     } as unknown as Window);
-    imprimirHoja(document.createElement("div"), "Personal - sábado 28 de noviembre");
+    imprimirHoja(
+      document.createElement("div"),
+      "Personal - sábado 28 de noviembre",
+    );
     abrir.mockRestore();
     // Antes: "table, tr { page-break-inside:avoid }" mandaba la tabla de
     // planta entera a otra hoja y dejaba su título solo al pie.
@@ -107,5 +112,45 @@ describe("imprimirHoja", () => {
     imprimirHoja(document.createElement("div"), "Plan del día");
     abrir.mockRestore();
     expect(html).toContain("[data-bloque-hoja] { break-inside:avoid");
+  });
+  it("por cargo: la columna del evento en vez de la del cargo, y las tareas de 48 mm (10-12-2026)", () => {
+    let html = "";
+    const abrir = vi.spyOn(window, "open").mockReturnValue({
+      document: {
+        write: (h: string) => {
+          html += h;
+        },
+        close: () => undefined,
+      },
+    } as unknown as Window);
+    imprimirHoja(document.createElement("div"), "Plan del día");
+    abrir.mockRestore();
+    expect(html).toContain('th[data-hoja-col="evento"] { width:13mm; }');
+    expect(html).not.toContain('data-hoja-col="cargo"');
+    expect(html).toContain('th[data-hoja-col="tarea"] { width:48mm; }');
+    // 13 + 23 + 15 + 48 + 48 + 11 = 158 mm de 192: la persona, ~34 mm.
+    const anchos = [
+      ...html.matchAll(/th\[data-hoja-col="(\w+)"\] \{ width:(\d+)mm/g),
+    ];
+    const suma = anchos.reduce(
+      (t, [, col, mm]) => t + Number(mm) * (col === "tarea" ? 2 : 1),
+      0,
+    );
+    expect(suma).toBe(158);
+    expect(html).toContain(
+      'td[data-hoja-col="horario"] { white-space:nowrap; }',
+    );
+  });
+
+  it("una celda de ancho completo cruza solo las columnas que quedan en la hoja (10-12-2026)", () => {
+    const nodo = document.createElement("div");
+    nodo.innerHTML = `<table data-tabla-gente><thead><tr>
+      <th>Persona</th><th data-no-imprimir>Tipo</th><th data-dinero>Pago</th>
+      <th data-solo-hoja class="hidden">Llegó</th></tr></thead>
+      <tbody><tr><td colspan="3" data-ancho-completo>Garzón</td></tr></tbody></table>`;
+    const hoja = document.createElement("div");
+    hoja.innerHTML = cuerpoDeLaHoja(nodo);
+    expect(hoja.querySelectorAll("th")).toHaveLength(2);
+    expect(hoja.querySelector("td")?.getAttribute("colspan")).toBe("2");
   });
 });
