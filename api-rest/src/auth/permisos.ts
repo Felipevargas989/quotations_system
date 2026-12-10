@@ -523,6 +523,8 @@ export type MarcasDeLaPuerta = {
   permiso?: readonly Permiso[];
   /** `@DentroDe`: una acción fina dentro de esas secciones. */
   dentroDe?: readonly Permiso[];
+  /** `@Exige`: además, todas esas secciones prendidas. */
+  exige?: readonly Permiso[];
 };
 
 /**
@@ -537,6 +539,8 @@ export type MarcasDeLaPuerta = {
  *   apagar Post-Venta cierra «Volver a pendiente», pero prenderla no se la
  *   abre a quien hoy no la tiene: las acciones finas son de la tanda 2).
  * - Una puerta sin ninguno de los dos queda como hoy, solo con su `@Roles`.
+ * - `@Exige` va encima de todo lo anterior: si falta prendida una sola de
+ *   esas secciones, la puerta no se abre (la varita exige Post-Venta).
  */
 export function pasa(
   cargo: string | null | undefined,
@@ -544,7 +548,8 @@ export function pasa(
   marcas: MarcasDeLaPuerta,
 ): boolean {
   if (!cargo) return false;
-  const { roles, permiso, dentroDe } = marcas;
+  const { roles, permiso, dentroDe, exige } = marcas;
+  if (exige?.some((p) => !prendidos.includes(p))) return false;
   const porCargo = !roles?.length || roles.includes(cargo);
   const alguna = (lista?: readonly Permiso[]) =>
     !!lista?.some((p) => prendidos.includes(p));

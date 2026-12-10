@@ -18,7 +18,7 @@ import { ServiceGroupsController } from 'src/service-groups/service-groups.contr
 import { ServicesController } from 'src/services/services.controller';
 import { StorageController } from 'src/storage/storage.controller';
 import { UsersController } from 'src/users/users.controller';
-import { DENTRO_DE_KEY, PERMISO_KEY } from '../permiso.decorator';
+import { DENTRO_DE_KEY, EXIGE_KEY, PERMISO_KEY } from '../permiso.decorator';
 import { cargosDeFabrica, type Permiso } from '../permisos';
 import { IS_PUBLIC_KEY } from '../public.decorator';
 import {
@@ -60,9 +60,10 @@ const rutasDe = (cls: Clase) => {
     const deRoles = lee<string[]>(ROLES_KEY);
     const permiso = lee<Permiso[]>(PERMISO_KEY);
     const dentroDe = lee<Permiso[]>(DENTRO_DE_KEY);
+    const exige = lee<Permiso[]>(EXIGE_KEY);
     const roles =
       permiso?.length || dentroDe?.length
-        ? cargosDeFabrica({ roles: deRoles, permiso, dentroDe })
+        ? cargosDeFabrica({ roles: deRoles, permiso, dentroDe, exige })
         : deRoles;
     const publica = Boolean(
       Reflect.getMetadata(IS_PUBLIC_KEY, h) ??
