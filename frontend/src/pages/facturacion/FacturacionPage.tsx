@@ -3,7 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
-import { getSolicitudes } from "../../services/solicitudes.service";
+import {
+  getSolicitudes,
+  getSolicitudesDelTurno,
+} from "../../services/solicitudes.service";
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
@@ -34,7 +37,8 @@ import PestanasDeFacturacion, {
 import ResumenDePendientes from "./ResumenDePendientes";
 import FranjaDePendientes from "./FranjaDePendientes";
 import { resumenDe, sumar } from "./resumenDeLaFranja";
-import { LLAVE_SOLICITUDES } from "./solicitudes";
+import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES } from "./solicitudes";
+import MisSolicitudes from "./MisSolicitudes";
 
 // LA SECCIÓN «FACTURACIÓN» (doc 19 §9.19 y §9.21). Una sola entrada del
 // menú, justo debajo de Dashboard. Felipe, 06-11: arriba *"un botón de
@@ -162,6 +166,22 @@ export default function FacturacionPage() {
       [])
     : [];
   const porBoletear = reservasPorBoletear.length;
+  // Felipe, 09-12-2026: recepción ve la pestaña Recepción para solicitar
+  // (no para aprobar). Quien vende con el tarifario y no aprueba.
+  const soloSolicita = conBoletas && !conSolicitudes && !conDocumentos;
+  const delTurno = useQuery({
+    queryKey: LLAVE_DEL_TURNO,
+    queryFn: getSolicitudesDelTurno,
+    enabled: soloSolicita,
+    refetchInterval: 60_000,
+  });
+  const misPendientes = soloSolicita
+    ? (delTurno.data?.solicitudes ?? []).filter(
+        (x) =>
+          x.origen === "recepcion" &&
+          (x.estado === "pendiente" || x.estado === "emitiendo"),
+      ).length
+    : 0;
   // §9.74: lo que dice la línea de cada franja.
   const franjaEventos = resumenDe(
     conEventos ? (porFacturar.data?.eventos ?? []) : [],
@@ -198,12 +218,12 @@ export default function FacturacionPage() {
           },
         ]
       : []),
-    ...(conSolicitudes || conDocumentos
+    ...(conSolicitudes || conDocumentos || soloSolicita
       ? [
           {
             key: "recepcion" as const,
             label: "Recepción",
-            pendientes: deRecepcion,
+            pendientes: soloSolicita ? misPendientes : deRecepcion,
           },
         ]
       : []),
@@ -412,6 +432,9 @@ export default function FacturacionPage() {
                 <SolicitudesPorAprobar origen="recepcion" limite={limite} />
               )}
             </FranjaDePendientes>
+          )}
+          {pestana === "recepcion" && soloSolicita && (
+            <MisSolicitudes onSolicitar={(tipo) => setAbierto({ tipo })} />
           )}
           {pestana === "todo" && (
             <ResumenDePendientes
