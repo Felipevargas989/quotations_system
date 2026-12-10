@@ -29,7 +29,12 @@ export interface ReservaDeAlohaApi {
     first_name?: string | null;
     last_name?: string | null;
     email?: string | null;
+    /** Doc 19 §9.81: el teléfono del huésped, si Aloha lo trae. */
+    phone?: string | null;
   } | null;
+  /** El contacto de la reserva, si no es el del huésped (§9.81). */
+  contact_email?: string | null;
+  contact_phone?: string | null;
 }
 
 /** Una cabaña (tipo) como la entrega `GET /units`. */

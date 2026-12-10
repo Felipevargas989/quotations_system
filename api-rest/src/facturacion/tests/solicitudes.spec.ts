@@ -6,7 +6,11 @@ import {
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { mockPinoLogger } from '../../testing/mocks';
-import { RechazarSolicitudDto } from '../solicitudes/solicitudes.dto';
+import { loQueSeEmite } from '../solicitudes/al-aprobar';
+import {
+  AprobarSolicitudDto,
+  RechazarSolicitudDto,
+} from '../solicitudes/solicitudes.dto';
 import type { Solicitud } from '../solicitudes/solicitudes.repository';
 import { SolicitudesService } from '../solicitudes/solicitudes.service';
 
@@ -88,6 +92,14 @@ const armar = (opciones: { turno?: { id: number } | null } = {}) => {
       return Promise.resolve();
     }),
     anotarError: jest.fn(() => Promise.resolve()),
+    cambiarMedio: jest.fn(
+      (_c: number, _t: number, id: number, medio: string) => {
+        const x = filas.get(id) as Solicitud;
+        const antes = x.medio_de_pago;
+        x.medio_de_pago = medio;
+        return Promise.resolve({ medio_antes: antes });
+      },
+    ),
     rechazar: jest.fn(
       (_c: number, id: number, r: { motivo_rechazo: string | null }) => {
         const s = filas.get(id);
@@ -117,6 +129,7 @@ const armar = (opciones: { turno?: { id: number } | null } = {}) => {
     emitirPedida: jest.fn(),
   };
   const caja = {
+    anotarCorreccion: jest.fn(() => Promise.resolve()),
     turnoAbierto: jest
       .fn()
       .mockResolvedValue(
@@ -401,5 +414,139 @@ describe('Aprobar y emitir, o rechazar (§9.45)', () => {
     expect(
       await validate(plainToInstance(RechazarSolicitudDto, {})),
     ).toHaveLength(0);
+  });
+});
+
+describe('Al aprobar, otro documento u otro medio (§9.81)', () => {
+  const RECEPTOR = { rut: '76.123.456-7', razon_social: 'Viajes SpA' };
+
+  it('la boleta pedida sale como factura por transferencia: mismas líneas y total, el medio queda anotado y la solicitud dice lo que pidió', async () => {
+    const { servicio, facturas, boletas, caja, filas } = armar();
+    facturas.emitirPedida.mockResolvedValue({
+      id: 901,
+      tipo: 33,
+      folio: 512,
+      estado: 'emitido',
+      total: 60000,
+      ambiente: 'produccion',
+    });
+    const s = await servicio.solicitarBoleta(RECEPCION, BOLETA);
+    await servicio.aprobar(OPER, s.id, {
+      tipo: 33,
+      medio_de_pago: 'transferencia',
+      receptor: RECEPTOR,
+    });
+    expect(boletas.emitirSolicitada).not.toHaveBeenCalled();
+    const [, pedido, turno] = facturas.emitirPedida.mock.calls[0];
+    expect(turno).toBe(7);
+    expect(pedido).toMatchObject({
+      tipo: 33,
+      medio_de_pago: 'transferencia',
+      forma_de_pago: 1,
+      referencias: [],
+      receptor: { ...RECEPTOR, correo: 'huesped@correo.cl' },
+    });
+    expect(pedido.lineas).toEqual([
+      expect.objectContaining({ cantidad: 2, precio: 30000 }),
+    ]);
+    expect(pedido.lineas[0].tarifario_id).toBeUndefined();
+    expect(pedido.aloha_reserva_id).toBeUndefined();
+    expect(caja.anotarCorreccion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        solicitud_id: s.id,
+        medio_antes: 'efectivo',
+        medio_despues: 'transferencia',
+        corregido_por_nombre: 'Camila Carvajal',
+      }),
+    );
+    expect(filas.get(s.id)).toMatchObject({
+      tipo: 39,
+      estado: 'aprobada',
+      medio_de_pago: 'transferencia',
+    });
+  });
+
+  it('a factura sin RUT no sale: vuelve a esperar con el porqué', async () => {
+    const { servicio, facturas, filas } = armar();
+    const s = await servicio.solicitarBoleta(RECEPCION, BOLETA);
+    await expect(servicio.aprobar(OPER, s.id, { tipo: 33 })).rejects.toThrow(
+      'faltan el RUT',
+    );
+    expect(facturas.emitirPedida).not.toHaveBeenCalled();
+    expect(filas.get(s.id)).toMatchObject({ estado: 'pendiente' });
+  });
+
+  it('sin cambios sale tal cual; con otro medio, la boleta lo lleva y no se anota si es el mismo', async () => {
+    const { servicio, boletas, caja } = armar();
+    const s = await servicio.solicitarBoleta(RECEPCION, BOLETA);
+    await servicio.aprobar(OPER, s.id, { medio_de_pago: 'efectivo' });
+    expect(boletas.emitirSolicitada).toHaveBeenCalledWith(
+      OPER,
+      expect.objectContaining({ medioDePago: 'efectivo' }),
+    );
+    expect(caja.anotarCorreccion).not.toHaveBeenCalled();
+  });
+
+  it('la factura pasa a boleta sin el receptor; con descuento o referencias, no', () => {
+    const factura = {
+      tipo: 33,
+      medio_de_pago: 'debito',
+      pedido: {
+        tipo: 33,
+        orden_de_compra_id: null,
+        receptor: { ...RECEPTOR, correo: 'pago@viajes.cl' },
+        lineas: [
+          {
+            descripcion: 'Tinaja',
+            descripcion_larga: null,
+            cantidad: 1,
+            precio: 30000,
+          },
+        ],
+        referencias: [],
+        pedir_siempre: [],
+        aloha_reserva_id: 'r-1',
+      },
+    };
+    expect(loQueSeEmite(factura, { tipo: 39 })).toEqual({
+      tipo: 39,
+      medio: 'debito',
+      boleta: {
+        lineas: [
+          expect.objectContaining({
+            descripcion: 'Tinaja',
+            cantidad: 1,
+            precio: 30000,
+          }),
+        ],
+        correo: 'pago@viajes.cl',
+        cabana: null,
+      },
+    });
+    // La factura que sigue factura no lleva la marca de la reserva.
+    const igual = loQueSeEmite(factura);
+    expect(igual.tipo === 33 && igual.factura.aloha_reserva_id).toBeUndefined();
+    const conDescuento = structuredClone(factura);
+    (conDescuento.pedido.lineas[0] as { descuento?: number }).descuento = 10;
+    expect(() => loQueSeEmite(conDescuento, { tipo: 39 })).toThrow(
+      'descuentos',
+    );
+    const conOc = structuredClone(factura);
+    (conOc.pedido.referencias as unknown[]).push({ tipo: '801', folio: '45' });
+    expect(() => loQueSeEmite(conOc, { tipo: 39 })).toThrow('referencias');
+  });
+
+  it('el pedido de aprobar se valida: tipo y medio conocidos, vacío vale', async () => {
+    expect(
+      await validate(plainToInstance(AprobarSolicitudDto, {})),
+    ).toHaveLength(0);
+    expect(
+      await validate(plainToInstance(AprobarSolicitudDto, { tipo: 61 })),
+    ).not.toHaveLength(0);
+    expect(
+      await validate(
+        plainToInstance(AprobarSolicitudDto, { medio_de_pago: 'cheque' }),
+      ),
+    ).not.toHaveLength(0);
   });
 });

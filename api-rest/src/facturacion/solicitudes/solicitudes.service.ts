@@ -24,6 +24,11 @@ import type { DocumentoTributario } from '../facturas/documentos-tributarios.rep
 import { FacturasService } from '../facturas/facturas.service';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
 import { ladoDeLasLineas } from '../origen-del-documento';
+import {
+  loQueSeEmite,
+  type CambiosAlAprobar,
+  type PedidoDeBoleta,
+} from './al-aprobar';
 import type { RechazarSolicitudDto } from './solicitudes.dto';
 import {
   SolicitudesRepository,
@@ -41,11 +46,6 @@ const nombreDelPerfil = (user: User) =>
   (textoLimpio(user.full_name) || 'Sin nombre').slice(0, 60);
 
 /** Lo que guarda una solicitud de boleta para emitirla después. */
-interface PedidoDeBoleta {
-  lineas: LineaDeDetalle[];
-  correo: string | null;
-  cabana: string | null;
-}
 
 /** El día en Chile en que se pidió, para ver dos iguales el mismo día. */
 const diaDe = (s: Solicitud) => hoyEnChile(new Date(s.created_at));
@@ -334,8 +334,14 @@ export class SolicitudesService {
    * salió (no se pudo armar o facturacion.cl la rechazó), vuelve a esperar
    * con el porqué. Si no se sabe si salió, se queda «emitiendo» con el
    * error: no vuelve a pendiente, para no emitirla dos veces.
+   *
+   * §9.81: quien aprueba puede emitir otro documento o con otro medio
+   * (`al-aprobar.ts`), con las mismas líneas y el mismo total. La
+   * solicitud sigue diciendo lo que pidió recepción y su documento, lo que
+   * salió; el medio cambiado queda en las correcciones de la caja, con
+   * quién, para que el turno cuadre con lo emitido.
    */
-  async aprobar(user: User, id: number) {
+  async aprobar(user: User, id: number, cambios: CambiosAlAprobar = {}) {
     const companyId = user.company_id;
     const s = await this.repo.tomar(companyId, id, {
       resuelta_por: user.id ?? null,
@@ -344,14 +350,17 @@ export class SolicitudesService {
     if (!s) throw await this.yaNoEspera(companyId, id);
     let documento: DocumentoTributario;
     let aviso: string | null = null;
+    let emite: ReturnType<typeof loQueSeEmite>;
     try {
-      if (s.tipo === BOLETA) {
-        const pedido = s.pedido as unknown as PedidoDeBoleta;
+      // El medio que quedó (la revisión de la caja pudo corregirlo), si
+      // quien aprueba no elige otro.
+      emite = loQueSeEmite(s, cambios);
+      if (emite.tipo === BOLETA) {
         const r = await this.boletas.emitirSolicitada(user, {
-          lineas: pedido.lineas,
-          correo: pedido.correo,
-          cabana: pedido.cabana,
-          medioDePago: s.medio_de_pago as MedioDePago,
+          lineas: emite.boleta.lineas,
+          correo: emite.boleta.correo,
+          cabana: emite.boleta.cabana,
+          medioDePago: emite.medio,
           turnoDeCajaId: s.turno_de_caja_id,
         });
         documento = r.documento;
@@ -359,11 +368,7 @@ export class SolicitudesService {
       } else
         documento = await this.facturas.emitirPedida(
           user,
-          {
-            ...(s.pedido as unknown as DtePedido),
-            // El medio que quedó (la revisión de la caja pudo corregirlo).
-            medio_de_pago: s.medio_de_pago as MedioDePago,
-          },
+          emite.factura,
           s.turno_de_caja_id,
         );
     } catch (error) {
@@ -374,9 +379,11 @@ export class SolicitudesService {
       this.logger.warn(`solicitud ${id} sin emitir: ${motivo}`);
       throw error;
     }
+    if (emite.medio !== s.medio_de_pago)
+      await this.medioAlAprobar(user, s, emite.medio);
     await this.repo.aprobar(companyId, id, documento.id);
     this.logger.info(
-      `solicitud ${id} aprobada: ${s.tipo === BOLETA ? 'boleta' : 'factura'} ${documento.folio ?? 'por confirmar'}`,
+      `solicitud ${id} aprobada: ${emite.tipo === BOLETA ? 'boleta' : 'factura'} ${documento.folio ?? 'por confirmar'}${emite.tipo !== s.tipo ? ` (pidió ${s.tipo === BOLETA ? 'boleta' : 'factura'})` : ''}`,
     );
     const aprobada = await this.repo.una(companyId, id);
     return {
@@ -396,6 +403,35 @@ export class SolicitudesService {
           ? 'Se cortó la conexión con facturacion.cl: queda por confirmar. No la emitas de nuevo: compruébala en «Documentos».'
           : null),
     };
+  }
+
+  /** §9.81: el medio que se eligió al aprobar pasa a la solicitud (la caja
+   *  la cuenta con él) y queda anotado como corrección, con quién. Ya
+   *  salió el documento: si esto falla, no la devuelve a pendiente. */
+  private async medioAlAprobar(user: User, s: Solicitud, medio: MedioDePago) {
+    try {
+      const cambio = await this.repo.cambiarMedio(
+        user.company_id,
+        s.turno_de_caja_id,
+        s.id,
+        medio,
+      );
+      if (cambio)
+        await this.caja.anotarCorreccion({
+          company_id: user.company_id,
+          turno_id: s.turno_de_caja_id,
+          documento_id: null,
+          solicitud_id: s.id,
+          medio_antes: cambio.medio_antes,
+          medio_despues: medio,
+          corregido_por: user.id ?? null,
+          corregido_por_nombre: nombreDelPerfil(user),
+        });
+    } catch (error) {
+      this.logger.error(
+        `solicitud ${s.id}: emitida, pero no se anotó el medio ${medio}: ${mensajeDe(error)}`,
+      );
+    }
   }
 
   /** «Rechazar»: nunca va al SII. Su plata sigue contando en la caja. */
