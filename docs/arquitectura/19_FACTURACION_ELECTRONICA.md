@@ -4845,3 +4845,84 @@ todo listo"*) para cerrar lo que el §9.80 dejó distinto.
   `EmisionDeSeleccionadas.test.tsx` (el teléfono y la fila con revisión),
   `SolicitudesPorAprobar.test.tsx` (boleta a factura por transferencia),
   `RevisionDeLaFacturacion.test.tsx` y `ProFormaEnLaRevision.test.tsx`.
+
+### §9.82 Las tres pestañas con las mismas columnas, «No emitir» y menos etiquetas (10-12-2026, motor y pantalla, sin migración, solo en el laboratorio)
+
+Felipe, mirando Recepción en producción (*"ok mándalo al lab"*): *"Borra esa
+etiqueta, no suma nada el de cuando está esperando"*; *"pueden haber muchas
+boletas de 15.000 pesos (…) son entradas por el día, entonces los montos van
+a coincidir, no es una alerta en sí"*; *"ponemos todo en acción, en
+recepción, cabañas y eventos, el nombre rechazar, o le ponemos a todo ya está
+facturado"*; *"falta el título [Acción] en eventos"*; *"«pago y correo», no
+sé por qué dice pago en el título"*; *"veamos si podemos unificar las
+columnas de las tres pestañas para que tengan relación"*.
+
+- **Las mismas seis columnas, en el mismo orden y ancho**
+  (`TablaDePendientes.tsx`: `CabeceraDePendientes`, `CLASE_TABLA_DE_PENDIENTES`,
+  `CeldaDeTotal`), en «Por facturar», «Por boletear», «Por aprobar» y
+  «Resueltas»:
+
+  | Columna | Eventos | Cabañas | Recepción |
+  |---|---|---|---|
+  | Fecha | del evento | la estadía (noches debajo) | cuándo se pidió |
+  | Qué | #N con el tipo de evento | la reserva con la cabaña | el documento con lo vendido |
+  | Cliente | el cliente («Con OC» o el contacto debajo) | el huésped con su correo, o «Tel. …» de Aloha | quién la pidió con el correo |
+  | Estado | Pendiente/Parcial/Aprobada | Check-in/Sin check-in/Revisar/En camino | Pendiente (o Emitida/Rechazada abajo) |
+  | Total | lo que queda · «emitido $X» | lo por boletear · «pagado $X · boleteado $Y» | el total · el medio de pago |
+  | Acción | No emitir | No emitir | No emitir (abajo, el PDF) |
+
+  Sale el título «Pago y correo». En Eventos, «Total» ya no muestra el
+  total del evento: lo que queda, con lo emitido debajo. En Cabañas, los
+  chips «Revisar» y «En camino» pasan de la última columna a «Estado»
+  («Revisar» manda sobre el check-in). La fila de Cabañas sin correo lee el
+  teléfono de Aloha también en la lista (el mismo `GET …/contacto` del
+  §9.81, solo de las filas sin correo, sin guardarlo). Nada se parte: la
+  tabla es de ancho fijo y lo que no cabe termina en «…».
+- **Un solo botón de fila: «No emitir»** (`BotonNoEmitir` y
+  `PreguntaDeNoEmitir`): abre debajo de la fila «¿Por qué?» con la lista
+  corta (`motivosDeNoEmitir.ts`: «Ya está facturado», «Está repetida»,
+  «Tiene un error») y «¿No emitir? Sí, no emitir · No». Los permisos no
+  cambian: en Eventos solo con `facturacion_ya_facturado`, en Cabañas
+  nunca recepción.
+  - **Recepción:** cualquier motivo rechaza la solicitud y queda como su
+    `motivo_rechazo` (sale la caja de texto libre «Motivo (opcional)»).
+  - **Eventos y Cabañas:** solo «Ya está facturado», que hace lo de
+    siempre (`eventos_facturados_fuera`, migración 191; `boleteado_fuera`
+    de la reserva, doc 26 §4.2). «Está repetida» y «Tiene un error» **no
+    tienen dónde guardarse** en esas dos tablas (ninguna guarda un motivo),
+    así que no se ofrecen ahí todavía. Propuesta para que Felipe decida: una
+    migración con una columna `motivo` (texto corto) en
+    `eventos_facturados_fuera` y `motivo_fuera` en `reservas_de_aloha`; sin
+    ella, que un evento «esté repetido» no tiene hoy un significado claro (no
+    hay dos filas del mismo evento) y en Cabañas una reserva con error se
+    arregla en Aloha.
+- **El chip de antigüedad sale de las filas** («9d», «Hoy», «Viene»; sale
+  `ChipDeDias`). El resumen de la franja («N con más de 7 días») se queda.
+- **«Igual a otra» solo para lo que de verdad parece repetido** (motor,
+  `sonRepetidas` en `solicitudes.service.ts`): avisa solo si dos
+  solicitudes tienen las mismas líneas (descripción, cantidad y precio), el
+  mismo total, tipo y medio, y se pidieron con
+  `MINUTOS_DE_SOLICITUD_REPETIDA` (10, provisional) o menos de diferencia.
+  Antes avisaba cualquier par del mismo día con el mismo monto y medio, que
+  en las entradas del día es lo normal.
+- **Medido, sin construir: el cruce de tickets diarios con pulseras.** La
+  pestaña Pulseras (§9.49, migración 207) ya es ese cruce, **por turno de
+  caja**, no por día: `entregas_de_pulseras` (cuántas se le pasan a
+  recepción, con quién y cuándo), `turnos_de_caja.pulseras_contadas` (lo
+  contado al cerrar, a ciegas) y las vendidas, que son una por cada unidad
+  de un ítem del tarifario con `usa_pulsera` en cada solicitud de recepción
+  (en cualquier estado) y en lo emitido directo (`contarPulseras`). Deberían
+  quedar = contado antes + entregado − vendido. No guarda las pulseras
+  entregadas a cada huésped ni nada por día. Comparar por día se puede sin
+  migración, sumando las vendidas por `created_at` (día de Chile) en vez de
+  por turno; contra lo emitido (documentos) también, pero la regla de hoy
+  cuenta la solicitud para no contar dos veces. Lo decide Felipe. En el
+  laboratorio: 2 entregas (150 pulseras), 3 de 9 cierres con conteo, un solo
+  ítem con pulsera.
+- Pruebas: `solicitudes.spec.ts` (las idénticas en 10 minutos; a los 11, con
+  otras líneas o con otro medio, no), `PorFacturar.test.tsx` (las seis
+  columnas, «emitido» bajo el total, sin chip de días, «No emitir» con solo
+  «Ya está facturado»), `CabanasPorBoletear.test.tsx` (pagado y boleteado
+  bajo el total, el teléfono en la lista, «Revisar» en «Estado», «No
+  emitir») y `SolicitudesPorAprobar.test.tsx` (sin «Pago y correo», «No
+  emitir» con los tres porqués).

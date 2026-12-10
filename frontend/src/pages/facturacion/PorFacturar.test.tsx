@@ -107,7 +107,7 @@ const abrir = () =>
   );
 
 describe("Por facturar", () => {
-  it("cada evento con su total, lo emitido y lo que queda; en la fila, solo «Ya está facturado» (§9.31)", () => {
+  it("§9.82: las seis columnas de las tres pestañas; en «Total» lo que queda con lo emitido debajo, y en la fila solo «No emitir»", () => {
     eventos = [
       {
         id: "ev-501",
@@ -127,11 +127,23 @@ describe("Por facturar", () => {
       "href",
       "/post-venta/ev-501",
     );
-    expect(screen.getByText("$1.000.000")).toBeInTheDocument();
-    expect(screen.getByText("$400.000")).toBeInTheDocument();
+    for (const titulo of [
+      "Fecha",
+      "Qué",
+      "Cliente",
+      "Estado",
+      "Total",
+      "Acción",
+    ])
+      expect(
+        screen.getByRole("columnheader", { name: titulo }),
+      ).toBeInTheDocument();
     expect(screen.getByText("$600.000")).toBeInTheDocument();
+    expect(screen.getByText("emitido $400.000")).toBeInTheDocument();
+    // Sin el chip de antigüedad en la fila (§9.82).
+    expect(screen.queryByText(/^\d+d$/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Ya está facturado" }),
+      screen.getByRole("button", { name: "No emitir" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Facturar$/ }),
@@ -312,26 +324,31 @@ describe("Por facturar", () => {
     expect(screen.getByText("Facturado")).toBeInTheDocument();
   });
 
-  it("«Ya está facturado» pregunta antes y lo saca de la lista", async () => {
+  it("«No emitir» pide el porqué («Ya está facturado», el único que Eventos guarda) y lo saca de la lista", async () => {
     eventos = [EVENTO];
     abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Ya está facturado" }));
-    // En el lugar del botón, para que las columnas no se muevan (08-11).
-    expect(screen.getByText("¿Sacarlo?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "No emitir" }));
+    // En una línea bajo la fila, para que las columnas no se muevan.
+    expect(
+      screen.getByRole("radio", { name: "Ya está facturado" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.queryByRole("radio", { name: "Está repetida" }),
+    ).not.toBeInTheDocument();
     expect(marcarFacturadoFuera).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Sí" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
     await waitFor(() =>
       expect(marcarFacturadoFuera).toHaveBeenCalledWith("ev-473"),
     );
   });
 
-  it("sin el permiso reservado del súper administrador, «Ya está facturado» no aparece (§9.65)", () => {
+  it("sin el permiso reservado del súper administrador, «No emitir» no aparece (§9.65)", () => {
     eventos = [EVENTO];
     permisos = ["facturacion_eventos"];
     abrir();
     expect(screen.getByText("#473")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Ya está facturado" }),
+      screen.queryByRole("button", { name: "No emitir" }),
     ).not.toBeInTheDocument();
     permisos = ["facturacion_eventos", "facturacion_ya_facturado"];
   });

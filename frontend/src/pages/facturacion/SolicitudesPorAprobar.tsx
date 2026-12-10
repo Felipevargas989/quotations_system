@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
-import ConfirmInline from "../../components/ConfirmInline";
 import FileViewLink from "../../components/FileViewLink";
 import { toast } from "../../components/toast/Toast";
 import { MEDIOS_DE_PAGO } from "../../constants/facturacion";
@@ -12,11 +11,22 @@ import {
   type Solicitud,
 } from "../../services/solicitudes.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import { diasDesde, masAntiguosPrimero } from "./antiguedad";
-import ChipDeDias from "./ChipDeDias";
+import { masAntiguosPrimero } from "./antiguedad";
 import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
-import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import CajaDePendientes from "./CajaDePendientes";
+import {
+  BotonNoEmitir,
+  CELDA,
+  CLASE_TABLA_DE_PENDIENTES,
+  CabeceraDePendientes,
+  CeldaDeTotal,
+  DEBAJO,
+  DosLineas,
+  FilaDeLaPregunta,
+  PreguntaDeNoEmitir,
+} from "./TablaDePendientes";
+import type { MotivoDeNoEmitir } from "./motivosDeNoEmitir";
 import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
 import type { DatosDeLaFila, FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
 import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
@@ -27,8 +37,8 @@ import { matchesSearch } from "../../utils/searchMatch";
 // tiene «Aprobar y emitir solicitudes» revisa cada una para que nada se
 // boletee dos veces: «Emitir» (aprobar y emitir) corre la emisión de
 // siempre, y «Rechazar» la deja sin emitir (su plata sigue en la caja del
-// turno). Dos del mismo día con el mismo tipo, total y medio se avisan en
-// ámbar. Una tabla con las mismas seis columnas arriba y abajo.
+// turno). Dos idénticas pedidas con 10 minutos o menos se avisan en ámbar
+// (§9.82). Las mismas seis columnas de Eventos y Cabañas, arriba y abajo.
 // §9.80 (Felipe, 09-12-2026: *"yo la selecciono y sigue el mismo proceso
 // lógico"*): como en Eventos y Cabañas, se marcan y «Emitir seleccionadas»
 // abre la misma ventana; cada una sale tal como la pidió recepción (el
@@ -107,36 +117,6 @@ const loVendidoConMontos = (s: Solicitud) =>
     .map((l) => `${l.cantidad} × ${l.descripcion}: ${clp(l.monto)}`)
     .join("\n");
 
-// Las mismas seis columnas en «Por aprobar» y en «Resueltas» (Felipe: lo que
-// se repite va siempre en el mismo lugar).
-const columnas = (casilla: ReactNode = null) => (
-  <>
-    <colgroup>
-      <col className="w-9" />
-      <col className="w-28" />
-      <col />
-      <col className="w-64" />
-      <col className="w-28" />
-      <col className="w-36" />
-      {/* Cabe «Rechazar» + «Emitiendo…» sin cortarse (Felipe, 16-11). */}
-      <col className="w-52" />
-    </colgroup>
-    <thead>
-      <tr className="text-left text-xs text-gray-500">
-        <th className="pl-3">{casilla}</th>
-        <th className="px-2 py-2 font-medium">Pedida</th>
-        <th className="px-2 py-2 font-medium">Documento</th>
-        <th className="px-2 py-2 font-medium">Pago y correo</th>
-        <th className="px-2 py-2 text-right font-medium">Total</th>
-        <th className="px-2 py-2 font-medium">Estado</th>
-        <th className="px-2 py-2 pr-4 text-right font-medium">Acción</th>
-      </tr>
-    </thead>
-  </>
-);
-const CELDA = "px-2 py-2.5 align-top";
-const ABAJO = "block truncate text-xs text-gray-500";
-
 export default function SolicitudesPorAprobar({
   origen,
   limite,
@@ -157,7 +137,6 @@ export default function SolicitudesPorAprobar({
   });
   const [ocupada, setOcupada] = useState<number | null>(null);
   const [rechazando, setRechazando] = useState<number | null>(null);
-  const [motivo, setMotivo] = useState("");
   const [buscar, setBuscar] = useState("");
   const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
   const [enTanda, setEnTanda] = useState<Solicitud[] | null>(null);
@@ -196,13 +175,12 @@ export default function SolicitudesPorAprobar({
     void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
   };
 
-  const rechazar = async (s: Solicitud) => {
+  const rechazar = async (s: Solicitud, motivo: MotivoDeNoEmitir) => {
     setOcupada(s.id);
     try {
-      await rechazarSolicitud(s.id, motivo.trim() || null);
-      toast.success("Solicitud rechazada: no se emite.");
+      await rechazarSolicitud(s.id, motivo);
+      toast.success(`No se emite: ${motivo.toLowerCase()}.`);
       setRechazando(null);
-      setMotivo("");
     } catch (e) {
       toast.error(humanizeApiError(e, "No se pudo rechazar la solicitud."));
     } finally {
@@ -263,16 +241,8 @@ export default function SolicitudesPorAprobar({
             />
           )}
         </td>
-        <td className={`${CELDA} whitespace-nowrap text-gray-900`}>
-          {cuando}
-          {conAcciones && (
-            <span className="ml-1.5">
-              <ChipDeDias dias={diasDesde(s.created_at)} />
-            </span>
-          )}
-          <span className={ABAJO}>{s.solicitada_por_nombre}</span>
-        </td>
-        <td className={`${CELDA} max-w-0`}>
+        <td className={`${CELDA} whitespace-nowrap text-gray-900`}>{cuando}</td>
+        <td className={CELDA}>
           <span
             title={documento}
             className="block truncate font-medium text-gray-900"
@@ -284,22 +254,18 @@ export default function SolicitudesPorAprobar({
               </span>
             )}
           </span>
-          <span title={loVendidoConMontos(s)} className={ABAJO}>
+          <span title={loVendidoConMontos(s)} className={DEBAJO}>
             {vendido}
           </span>
         </td>
-        <td className={`${CELDA} max-w-0 text-gray-900`}>
-          {medioDe(s.medio_de_pago)}
-          <span title={s.correo ?? undefined} className={ABAJO}>
-            {s.correo ?? "Sin correo"}
-          </span>
+        <td className={CELDA}>
+          <DosLineas
+            arriba={s.solicitada_por_nombre}
+            abajo={s.correo ?? "Sin correo"}
+            tituloAbajo={s.correo ?? undefined}
+          />
         </td>
-        <td
-          className={`${CELDA} whitespace-nowrap text-right font-semibold text-gray-900`}
-        >
-          {clp(s.total)}
-        </td>
-        <td className={`${CELDA} max-w-0`}>
+        <td className={CELDA}>
           <ChipDeSolicitud
             solicitud={s}
             alinear="izquierda"
@@ -310,25 +276,15 @@ export default function SolicitudesPorAprobar({
             }
           />
         </td>
-        <td className={`${CELDA} whitespace-nowrap pr-4 text-right`}>
+        <CeldaDeTotal monto={clp(s.total)} detalle={medioDe(s.medio_de_pago)} />
+        <td className={`${CELDA} whitespace-nowrap pr-3 text-right`}>
           {conAcciones ? (
             s.estado === "pendiente" ? (
-              <span className="inline-flex gap-1.5">
-                <button
-                  type="button"
-                  disabled={ocupada !== null}
-                  onClick={() => {
-                    setMotivo("");
-                    setRechazando(s.id);
-                  }}
-                  className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                >
-                  Rechazar
-                </button>
-              </span>
-            ) : (
-              <span className="text-gray-300">—</span>
-            )
+              <BotonNoEmitir
+                disabled={ocupada !== null || rechazando === s.id}
+                onClick={() => setRechazando(s.id)}
+              />
+            ) : null
           ) : (
             <>
               {s.estado === "aprobada" && s.documento?.pdf_path ? (
@@ -341,40 +297,25 @@ export default function SolicitudesPorAprobar({
               ) : (
                 <span className="text-gray-300">—</span>
               )}
-              <span className={ABAJO}>{s.resuelta_por_nombre ?? ""}</span>
+              <span className={DEBAJO}>{s.resuelta_por_nombre ?? ""}</span>
             </>
           )}
         </td>
       </tr>,
       conAcciones && rechazando === s.id && (
-        <tr key={`${s.id}-rechazar`}>
-          <td colSpan={7} className="px-4 pb-2.5">
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <input
-                type="text"
-                value={motivo}
-                maxLength={300}
-                placeholder="Motivo (opcional)"
-                onChange={(e) => setMotivo(e.target.value)}
-                className="w-64 rounded-lg border border-gray-300 px-2 py-1 text-xs"
-              />
-              <ConfirmInline
-                question="¿Rechazarla? No se emite."
-                yesLabel="Rechazar"
-                busy={ocupada === s.id}
-                onYes={() => void rechazar(s)}
-                onNo={() => {
-                  setRechazando(null);
-                  setMotivo("");
-                }}
-              />
-            </div>
-          </td>
-        </tr>
+        <FilaDeLaPregunta key={`${s.id}-no-emitir`}>
+          {/* §9.82: en Recepción cualquier motivo rechaza la solicitud y
+              queda guardado como su motivo. */}
+          <PreguntaDeNoEmitir
+            ocupado={ocupada === s.id}
+            onSi={(m) => void rechazar(s, m)}
+            onNo={() => setRechazando(null)}
+          />
+        </FilaDeLaPregunta>
       ),
       conAcciones && igual && (
         <tr key={`${s.id}-igual`}>
-          <td colSpan={7} className="px-4 pb-2.5">
+          <td colSpan={7} className="px-3 pb-2.5">
             <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
               <AlertTriangle size={13} />
               Igual a otra de las {hora(igual.created_at)} (
@@ -386,7 +327,7 @@ export default function SolicitudesPorAprobar({
       ),
       conAcciones && s.error && (
         <tr key={`${s.id}-error`}>
-          <td colSpan={7} className="px-4 pb-2.5">
+          <td colSpan={7} className="px-3 pb-2.5">
             <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-800">
               {s.estado === "emitiendo"
                 ? `No se sabe si salió: ${s.error}. Revísala en «Documentos» antes de hacer nada.`
@@ -399,25 +340,27 @@ export default function SolicitudesPorAprobar({
   };
 
   const cuerpo = (filas: Solicitud[], conAcciones: boolean) => (
-    <table className={`${CLASE_TABLA} min-w-[58rem] table-fixed`}>
-      {columnas(
-        conAcciones && marcables.length > 0 ? (
-          <input
-            type="checkbox"
-            aria-label="Marcar todas"
-            checked={marcables.every((s) => marcadas.has(s.id))}
-            onChange={(ev) =>
-              setMarcadas((m) => {
-                const n = new Set(m);
-                for (const s of marcables)
-                  if (ev.target.checked) n.add(s.id);
-                  else n.delete(s.id);
-                return n;
-              })
-            }
-          />
-        ) : null,
-      )}
+    <table className={CLASE_TABLA_DE_PENDIENTES}>
+      <CabeceraDePendientes
+        casilla={
+          conAcciones && marcables.length > 0 ? (
+            <input
+              type="checkbox"
+              aria-label="Marcar todas"
+              checked={marcables.every((s) => marcadas.has(s.id))}
+              onChange={(ev) =>
+                setMarcadas((m) => {
+                  const n = new Set(m);
+                  for (const s of marcables)
+                    if (ev.target.checked) n.add(s.id);
+                    else n.delete(s.id);
+                  return n;
+                })
+              }
+            />
+          ) : null
+        }
+      />
       <tbody>{filas.map((s) => fila(s, conAcciones))}</tbody>
     </table>
   );

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
-import ConfirmInline from "../../components/ConfirmInline";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
 import {
@@ -22,10 +21,20 @@ import { formatearRut } from "../../utils/rut";
 import { matchesSearch } from "../../utils/searchMatch";
 import { LLAVE_POR_FACTURAR, usePorFacturar } from "./consultas";
 import { aprobadasDe, porClave } from "./revisables";
-import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import CajaDePendientes from "./CajaDePendientes";
+import {
+  BotonNoEmitir,
+  CELDA,
+  CLASE_TABLA_DE_PENDIENTES,
+  CabeceraDePendientes,
+  CeldaDeTotal,
+  DEBAJO,
+  DosLineas,
+  FilaDeLaPregunta,
+  PreguntaDeNoEmitir,
+} from "./TablaDePendientes";
 import RevisionDeLaFacturacion from "./RevisionDeLaFacturacion";
-import { diasDesde, masAntiguosPrimero } from "./antiguedad";
-import ChipDeDias from "./ChipDeDias";
+import { masAntiguosPrimero } from "./antiguedad";
 
 // «POR FACTURAR» (doc 19 §9.21). Felipe, 06-11: *"los eventos que no se
 // hayan facturado (…) y los pudiera como facturar de acá"*. Los eventos
@@ -318,37 +327,27 @@ export default function PorFacturar({
               : null
         }
       >
-        <table className={`${CLASE_TABLA} min-w-[68rem] table-fixed`}>
-          <thead>
-            <tr className="text-left">
-              <th className="w-9">
-                <input
-                  type="checkbox"
-                  aria-label="Marcar todos"
-                  checked={todos}
-                  onChange={(ev) =>
-                    setMarcados((m) => {
-                      const n = new Set(m);
-                      for (const e of visibles)
-                        if (ev.target.checked) n.add(e.id);
-                        else n.delete(e.id);
-                      return n;
-                    })
-                  }
-                />
-              </th>
-              <th className="w-40 py-1 font-medium">Evento</th>
-              <th className="py-1 font-medium">Cliente</th>
-              <th className="w-24 py-1 font-medium">Fecha</th>
-              <th className="w-28 py-1 font-medium">Estado</th>
-              <th className="w-28 py-1 pr-2 text-right font-medium">Total</th>
-              <th className="w-28 py-1 pr-2 text-right font-medium">Emitido</th>
-              <th className="w-28 py-1 pr-2 text-right font-medium">Queda</th>
-              <th className="w-40 py-1" />
-            </tr>
-          </thead>
+        <table className={CLASE_TABLA_DE_PENDIENTES}>
+          <CabeceraDePendientes
+            casilla={
+              <input
+                type="checkbox"
+                aria-label="Marcar todos"
+                checked={todos}
+                onChange={(ev) =>
+                  setMarcados((m) => {
+                    const n = new Set(m);
+                    for (const e of visibles)
+                      if (ev.target.checked) n.add(e.id);
+                      else n.delete(e.id);
+                    return n;
+                  })
+                }
+              />
+            }
+          />
           <tbody className="divide-y divide-gray-100">
-            {visibles.map((e) => (
+            {visibles.flatMap((e) => [
               <tr
                 key={e.id}
                 onClick={(ev) => {
@@ -363,9 +362,9 @@ export default function PorFacturar({
                     return;
                   marcar(e.id, !marcados.has(e.id));
                 }}
-                className={`cursor-pointer align-top hover:bg-blue-50/60 ${marcados.has(e.id) ? "bg-blue-50" : ""}`}
+                className={`cursor-pointer hover:bg-blue-50/60 ${marcados.has(e.id) ? "bg-blue-50" : ""}`}
               >
-                <td className="py-1.5">
+                <td className={`${CELDA} pl-3`}>
                   <input
                     type="checkbox"
                     aria-label={`Marcar el #${e.numero}`}
@@ -373,7 +372,10 @@ export default function PorFacturar({
                     onChange={(ev) => marcar(e.id, ev.target.checked)}
                   />
                 </td>
-                <td className="py-1.5 pr-2">
+                <td className={`${CELDA} whitespace-nowrap text-gray-900`}>
+                  {e.fecha ? fechaCorta(e.fecha) : "—"}
+                </td>
+                <td className={CELDA}>
                   <Link
                     to={`/post-venta/${e.id}`}
                     className="font-semibold text-blue-700 hover:underline"
@@ -381,71 +383,61 @@ export default function PorFacturar({
                     #{e.numero}
                   </Link>
                   {e.tipoDeEvento && (
-                    <span
-                      className="block truncate text-xs text-gray-500"
-                      title={e.tipoDeEvento}
-                    >
+                    <span className={DEBAJO} title={e.tipoDeEvento}>
                       {e.tipoDeEvento}
                     </span>
                   )}
                 </td>
-                <td className="py-1.5 pr-2 text-gray-700">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate" title={e.cliente ?? undefined}>
-                      {e.cliente ?? "—"}
-                    </span>
-                    {(e.ordenes ?? []).length > 0 && (
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
-                        Con OC
-                      </span>
-                    )}
-                  </div>
+                <td className={CELDA}>
+                  <DosLineas
+                    arriba={e.cliente ?? "—"}
+                    tituloArriba={e.cliente ?? undefined}
+                    abajo={
+                      (e.ordenes ?? []).length > 0 ? (
+                        <span className="font-semibold text-violet-700">
+                          Con OC
+                        </span>
+                      ) : (
+                        (e.contacto ?? null)
+                      )
+                    }
+                  />
                 </td>
-                <td className="py-1.5 pr-2 whitespace-nowrap text-gray-600">
-                  {e.fecha ? fechaCorta(e.fecha) : "—"}
-                  <span className="block">
-                    <ChipDeDias dias={diasDesde(e.fecha)} />
-                  </span>
-                </td>
-                <td className="py-1.5 pr-2">
+                <td className={CELDA}>
                   <EstadoDeLaFila evento={e} guardadas={guardadas} />
                   {e.facturacion === "parcial" && (
-                    <span className="block whitespace-nowrap text-xs text-gray-500">
+                    <span className={DEBAJO}>
                       {pct(e.porcentaje_facturado ?? 0)} facturado
                     </span>
                   )}
                 </td>
-                <td className="py-1.5 pr-2 text-right whitespace-nowrap">
-                  {clp(e.total)}
-                </td>
-                <td className="py-1.5 pr-2 text-right whitespace-nowrap text-gray-600">
-                  {clp(e.emitido)}
-                </td>
-                <td className="py-1.5 pr-2 text-right whitespace-nowrap font-semibold text-gray-900">
-                  {clp(e.queda)}
-                </td>
-                <td className="py-1.5 text-right">
-                  {!puedeSacar ? null : preguntando === e.id ? (
-                    <ConfirmInline
-                      question="¿Sacarlo?"
-                      yesLabel="Sí"
-                      tono="normal"
-                      busy={ocupado === e.id}
-                      onYes={() => void yaFacturado(e)}
-                      onNo={() => setPreguntando(null)}
-                    />
-                  ) : (
-                    <button
-                      type="button"
+                <CeldaDeTotal
+                  monto={clp(e.queda)}
+                  detalle={`emitido ${clp(e.emitido)}`}
+                />
+                <td className={`${CELDA} pr-3 text-right`}>
+                  {puedeSacar && (
+                    <BotonNoEmitir
+                      disabled={preguntando === e.id}
                       onClick={() => setPreguntando(e.id)}
-                      className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                    >
-                      Ya está facturado
-                    </button>
+                    />
                   )}
                 </td>
-              </tr>
-            ))}
+              </tr>,
+              puedeSacar && preguntando === e.id && (
+                <FilaDeLaPregunta key={`${e.id}-no-emitir`}>
+                  {/* §9.82: en Eventos solo «Ya está facturado» tiene dónde
+                      guardarse (eventos_facturados_fuera); los otros dos
+                      motivos esperan la decisión de Felipe. */}
+                  <PreguntaDeNoEmitir
+                    motivos={["Ya está facturado"]}
+                    ocupado={ocupado === e.id}
+                    onSi={() => void yaFacturado(e)}
+                    onNo={() => setPreguntando(null)}
+                  />
+                </FilaDeLaPregunta>
+              ),
+            ])}
           </tbody>
         </table>
       </CajaDePendientes>
