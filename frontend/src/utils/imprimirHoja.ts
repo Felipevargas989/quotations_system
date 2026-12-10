@@ -16,9 +16,9 @@
 // - Los botones que quedan (ej: un nombre que abre algo) van como texto.
 // - Lo marcado con `data-solo-hoja` (escondido con `hidden` en pantalla)
 //   aparece solo en la hoja: lo escrito en las tareas (doc 10 §21), «Llegó»
-//   y el cargo repetido en cada fila (Felipe, 28-11-2026).
+//   (Felipe, 28-11-2026) y los eventos del día en una línea (doc 10 §25).
 // - Lo marcado con `data-bloque-hoja` salta entero a la hoja siguiente si
-//   no cabe (cada evento con su gente, la planta, el staff; 05-12-2026).
+//   no cabe (05-12-2026; desde el 10-12-2026, cada cargo con su gente).
 
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -38,8 +38,8 @@ export function cuerpoDeLaHoja(nodo: HTMLElement): string {
   copia
     .querySelectorAll("[data-no-imprimir], [data-dinero]")
     .forEach((n) => n.remove());
-  // Lo que es SOLO de la hoja (las tareas, «Llegó / Falló», el cargo en
-  // cada fila; 28-11-2026) vive escondido en la pantalla y aparece acá.
+  // Lo que es SOLO de la hoja (las tareas, «Llegó», el evento como texto;
+  // 28-11-2026) vive escondido en la pantalla y aparece acá.
   copia
     .querySelectorAll("[data-solo-hoja]")
     .forEach((n) => n.classList.remove("hidden"));
@@ -80,8 +80,8 @@ ${estilos}
   tr { break-inside:avoid; page-break-inside:avoid; }
   thead { display:table-header-group; }
   [data-titulo-hoja] { break-after:avoid; page-break-after:avoid; }
-  /* Los bloques saltan enteros (Felipe, 05-12-2026): cada evento con su
-     gente, la planta, el staff. Solo un bloque más largo que una hoja
+  /* Los bloques saltan enteros (Felipe, 05-12-2026): desde el 10-12-2026,
+     cada cargo con su gente (doc 10 §25). Solo un bloque más largo que una hoja
      se parte, con los títulos de columna repetidos arriba. */
   [data-bloque-hoja] { break-inside:avoid; page-break-inside:avoid; }
   /* LA TABLA DE GENTE CON ANCHOS FIJOS (05-12-2026): sin esto el papel
@@ -90,12 +90,15 @@ ${estilos}
      caben las 22 letras de cada línea (TOPE_TAREA), también en mayúsculas.
      El nombre, si es muy largo, baja de renglón: nunca pisa al horario. */
   table[data-tabla-gente] { table-layout:fixed; width:100%; }
-  th[data-hoja-col="cargo"] { width:15mm; }
+  /* Desde el 10-12-2026 (doc 10 §25) el cargo es el título de cada grupo
+     y su columna pasa a ser la del evento («#703»): 13 mm. La persona se
+     queda con lo que sobra (~34 mm). */
+  th[data-hoja-col="evento"] { width:13mm; }
   th[data-hoja-col="horario"] { width:23mm; white-space:nowrap; }
   th[data-hoja-col="colacion"] { width:15mm; padding-right:1mm; }
   th[data-hoja-col="tarea"] { width:48mm; }
   th[data-hoja-col="llego"] { width:11mm; }
-  table[data-tabla-gente] td:nth-child(3) { white-space:nowrap; }
+  td[data-hoja-col="horario"] { white-space:nowrap; }
   td[data-hoja-col="persona"] { white-space:normal; }
   /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
   td[data-celda-tarea] { border-left:1px dashed #d1d5db; }

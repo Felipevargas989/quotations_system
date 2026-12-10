@@ -5,14 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, Printer, Search, Users, X } from "lucide-react";
+import { Printer, Users, X } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
-import {
-  HoraInput,
-  formatoHoras,
-  horasTrabajadas,
-} from "../../components/inputs";
-import Bloque from "./BloqueDelResumen";
+import { HoraInput, formatoHoras } from "../../components/inputs";
 import {
   getEventServiceTimes,
   setEventServiceTime,
@@ -24,50 +19,50 @@ import type { Asignacion } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatPhone } from "../../utils/phone";
 import { imprimirHoja } from "../../utils/imprimirHoja";
-import { cargoCorto, nombreCorto } from "./hojaDelDia";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePlanEnVivo } from "./planEnVivo";
 import {
-  CeldasDeTareas,
   PlanDelDiaProvider,
   PresentesEnVivo,
   TareasGeneralesDelDia,
 } from "./TareasDelPlan";
 import { diasDelEvento, numeroDeDia, serviciosDelDia } from "./serviciosDelDia";
-import { esDePlanta } from "./bandasDelStaff";
-import { costoDeLaGente, pagoDelDia, pesos } from "./eventosDeLaSabana";
+import { costoDeLaGente, pesos } from "./eventosDeLaSabana";
+import {
+  agruparPorCargo,
+  costoPorEvento,
+  horasDe,
+  type Cobertura,
+} from "./planPorCargo";
+import TablaPorCargo from "./TablaPorCargo";
 
 // EL RESUMEN DEL DÍA — LA HOJA DE RUTA DE UNA JORNADA
 //
 // Se abre DEBAJO de la grilla al pinchar la fecha. (El modal es otra
 // cosa: es la edición de una casilla puntual.)
 //
-// Cuatro bloques, en este orden (Felipe, 15-08; el cuarto, 21-10-2026):
+// Dos partes (Felipe, 15-08; por cargo desde el 10-12-2026, doc 10 §25):
 //   1. LOS EVENTOS, en corto: número, cliente, tipo, cuánta gente, el
 //      contacto — y las CATEGORÍAS de servicio con su hora, editable
 //      acá mismo. El detalle largo del menú NO va: es excesivo, y para
 //      eso está la Ficha de Cocina.
-//   2. PERSONAL DE EVENTOS — la gente de los eventos, planta o freelance,
-//      agrupada por evento cuando hay más de uno ("para saber quién va
-//      en cuál").
-//   3. PERSONAL DE PLANTA — la misma tabla: las jornadas de planta sin
-//      evento.
-//   4. PERSONAL STAFF — la misma tabla: el freelance sin evento. "Si es
-//      staff (o freelance) queda siempre abajo; si es planta, queda en
-//      planta" (Felipe, 21-10-2026), igual que las bandas de la sábana.
-//
-// Las tablas comparten plantilla a propósito: cargo · persona ·
-// horario · horas · tipo · estado · pago. Un cargo que se necesita y no
-// tiene a nadie igual aparece, con su "nadie puesto todavía".
+//   2. LA GENTE DEL DÍA, POR CARGO — toda junta (la de los eventos, la
+//      planta y el freelance sin evento), agrupada por cargo: primero
+//      cocina y garzón, al final aseo y mantención (TablaPorCargo,
+//      planPorCargo). El evento es una etiqueta chica en cada fila.
+//      Reemplaza a los bloques «Personal de eventos», «de planta» y
+//      «staff». Un cargo que un evento pide y no tiene a nadie igual
+//      aparece, con su «nadie puesto todavía».
+// Aparte, en ámbar, la gente de un evento que ya no está en la lista.
 //
 // LO QUE CUESTA EL DÍA (Felipe, 09-11-2026: "agregar la columna de costos
 // (pago por día) — sé que planta no dirá nada adicional, pero así puedo
-// comprobar cuánto me está costando el día completo"). Cada bloque lleva
-// su color —los de la sábana: verde eventos, azul planta, lila staff— y
-// su subtotal, y abajo va el total del día. La planta va en blanco salvo
-// que se le haya puesto un adicional, y lo que falta por conseguir suma a
-// su valor estimado. El recuadro de recados («Qué hay que hacer») salió
-// ese mismo día; lo ya escrito sigue guardado en la base (`day_notes`).
+// comprobar cuánto me está costando el día completo"). Cada cargo lleva
+// su subtotal, el pie el costo de cada evento y abajo va el total del
+// día. La planta va en blanco salvo que se le haya puesto un adicional, y
+// lo que falta por conseguir suma a su valor estimado. El recuadro de
+// recados («Qué hay que hacer») salió ese mismo día; lo ya escrito sigue
+// guardado en la base (`day_notes`).
 
 const iso = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : "");
 
@@ -97,15 +92,6 @@ export interface EventoDelResumen {
   readonly contacto: string | null;
   readonly telefono: string | null;
 }
-
-/** Cuántos se necesitan de cada cargo ese día, por evento. Lleva el
- *  nombre además del número: un cargo con NADIE puesto no tiene de
- *  dónde sacarlo, y es justo el que hay que gritar. */
-export interface CupoDelDia {
-  readonly cargo: string;
-  readonly necesita: number;
-}
-export type Cobertura = ReadonlyMap<string, CupoDelDia>;
 
 export default function ResumenDelDia({
   dia,
@@ -144,8 +130,6 @@ export default function ResumenDelDia({
   const hoja = useRef<HTMLDivElement>(null);
   const delDia = staff.filter((a) => iso(a.day) === dia);
   const sinEvento = delDia.filter((a) => a.quotation_id === null);
-  const planta = sinEvento.filter(esDePlanta);
-  const staffSinEvento = sinEvento.filter((a) => !esDePlanta(a));
 
   // Los eventos que TOCAN este día: por fecha, o porque hay gente puesta
   // (los días de preparativo y de desarme caen fuera del rango de la
@@ -175,28 +159,20 @@ export default function ResumenDelDia({
   const porConfirmar = conNombre.filter(
     (a) => a.status !== "confirmado",
   ).length;
-  const horasTotales = conNombre.reduce(
-    (t, a) =>
-      t +
-      (horasTrabajadas(
-        a.starts_at?.slice(0, 5) ?? null,
-        a.ends_at?.slice(0, 5) ?? null,
-        a.break_minutes,
-      ) ?? 0),
-    0,
-  );
+  const horasTotales = conNombre.reduce((t, a) => t + horasDe(a), 0);
 
-  // Lo que cuesta el día, por bloque y en total. La gente de un evento
-  // anulado (huérfanos) no suma: hay que desconvocarla.
-  const deEventos = delDia.filter(
-    (a) =>
-      a.quotation_id !== null &&
-      eventosDelDia.some((e) => e.id === String(a.quotation_id)),
+  // LA GENTE DEL DÍA POR CARGO (doc 10 §25): todo lo que no es huérfano
+  // —los eventos vigentes, la planta y el freelance sin evento— en una
+  // sola lista. La gente de un evento anulado (huérfanos) no suma: hay
+  // que desconvocarla.
+  const idsDelDia = eventosDelDia.map((e) => e.id);
+  const vigentes = delDia.filter((a) => !huerfanos.includes(a));
+  const grupos = agruparPorCargo(vigentes, cobertura, idsDelDia);
+  const porEvento = costoPorEvento(vigentes, idsDelDia);
+  const costoTotal = costoDeLaGente(vigentes);
+  const etiquetas = new Map(
+    eventosDelDia.map((e) => [e.id, { numero: e.numero, cliente: e.cliente }]),
   );
-  const costoEventos = costoDeLaGente(deEventos);
-  const costoPlanta = costoDeLaGente(planta);
-  const costoStaff = costoDeLaGente(staffSinEvento);
-  const costoTotal = costoEventos + costoPlanta + costoStaff;
 
   return (
     <PlanDelDiaProvider value={plan}>
@@ -285,46 +261,22 @@ export default function ResumenDelDia({
             </div>
           )}
 
-          {/* 2. PERSONAL DE EVENTOS — agrupado por evento si hay más de uno. */}
+          {/* En la hoja, los eventos del día en una línea cada uno: las
+            tarjetas no se imprimen y la hoja perdía a qué corresponde cada
+            número (doc 10 §25). */}
           {eventosDelDia.length > 0 && (
-            <Bloque
-              titulo="Personal de eventos"
-              color="verde"
-              costo={costoEventos}
-              entero={eventosDelDia.length === 1}
-            >
-              {eventosDelDia.length === 1 ? (
-                <TablaDeGente
-                  gente={delDia.filter(
-                    (a) => String(a.quotation_id) === eventosDelDia[0].id,
-                  )}
-                  cobertura={cobertura}
-                  quotationId={eventosDelDia[0].id}
-                />
-              ) : (
-                <div className="space-y-3">
-                  {eventosDelDia.map((e) => (
-                    // Al imprimir, cada evento salta entero: su título y su
-                    // gente (Felipe, 05-12-2026).
-                    <div key={e.id} data-bloque-hoja>
-                      <p
-                        data-titulo-hoja
-                        className="text-xs font-semibold uppercase text-gray-500 mb-0.5"
-                      >
-                        #{e.numero} · {e.cliente}
-                      </p>
-                      <TablaDeGente
-                        gente={delDia.filter(
-                          (a) => String(a.quotation_id) === e.id,
-                        )}
-                        cobertura={cobertura}
-                        quotationId={e.id}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Bloque>
+            <div data-solo-hoja className="hidden text-sm text-gray-700">
+              {eventosDelDia.map((e) => (
+                <p key={e.id}>
+                  #{e.numero} · {e.cliente} · {e.personas} personas
+                </p>
+              ))}
+            </div>
+          )}
+
+          {/* 2. LA GENTE DEL DÍA, POR CARGO (doc 10 §25). */}
+          {(eventosDelDia.length > 0 || vigentes.length > 0) && (
+            <TablaPorCargo grupos={grupos} eventos={etiquetas} />
           )}
 
           {huerfanos.length > 0 && (
@@ -339,32 +291,44 @@ export default function ResumenDelDia({
                 El evento se anuló o volvió a pre-venta. Si ya no van, hay que
                 avisarles.
               </p>
-              <TablaDeGente gente={huerfanos} />
+              <TablaPorCargo
+                grupos={agruparPorCargo(huerfanos)}
+                eventos={etiquetas}
+                conSubtotal={false}
+              />
             </section>
           )}
 
-          {/* 3. PERSONAL DE PLANTA — la misma tabla. */}
-          {planta.length > 0 && (
-            <Bloque
-              titulo="Personal de planta"
-              color="azul"
-              costo={costoPlanta}
-              entero
+          {/* Lo que cuesta cada evento, antes del total (doc 10 §25). */}
+          {porEvento.length > 0 && (
+            <div
+              data-dinero
+              className="flex items-center justify-end gap-x-4 gap-y-1 flex-wrap px-3 text-xs text-gray-600"
             >
-              <TablaDeGente gente={planta} />
-            </Bloque>
-          )}
-
-          {/* 4. PERSONAL STAFF — el freelance sin evento, siempre abajo. */}
-          {staffSinEvento.length > 0 && (
-            <Bloque
-              titulo="Personal staff"
-              color="violeta"
-              costo={costoStaff}
-              entero
-            >
-              <TablaDeGente gente={staffSinEvento} />
-            </Bloque>
+              {porEvento.map((c) => {
+                const e = c.id === null ? undefined : etiquetas.get(c.id);
+                return (
+                  <span
+                    key={c.id ?? "sin-evento"}
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    {e ? (
+                      <span
+                        title={e.cliente}
+                        className="rounded-full bg-emerald-50 px-1.5 font-medium text-emerald-700"
+                      >
+                        #{e.numero}
+                      </span>
+                    ) : (
+                      <span>Sin evento</span>
+                    )}
+                    <span className="tabular-nums text-gray-900">
+                      {pesos(c.monto)}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
           )}
 
           {eventosDelDia.length === 0 && sinEvento.length === 0 ? (
@@ -542,256 +506,5 @@ function CabeceraEvento({
         </div>
       )}
     </div>
-  );
-}
-
-/** La tabla de quién trabaja: la MISMA para staff y para planta. */
-function TablaDeGente({
-  gente,
-  cobertura,
-  quotationId,
-}: {
-  readonly gente: readonly Asignacion[];
-  readonly cobertura?: Cobertura;
-  readonly quotationId?: string;
-}) {
-  const porCargo = useMemo(() => {
-    const m = new Map<string, { cargoId: number; lista: Asignacion[] }>();
-    for (const a of gente) {
-      const k = a.management_resources?.name ?? "Sin cargo";
-      if (!m.has(k)) m.set(k, { cargoId: a.role_id ?? 0, lista: [] });
-      m.get(k)!.lista.push(a);
-    }
-    // Un cargo que se necesita y NO tiene a NADIE también es una fila:
-    // si no, "Garzón 4 de 4" se lee como cobertura completa mientras los
-    // 2 barmans que faltan no aparecen por ninguna parte.
-    if (quotationId && cobertura) {
-      for (const [clave, cupo] of cobertura) {
-        const [q, cargoId] = clave.split("|");
-        if (q !== quotationId) continue;
-        if (!m.has(cupo.cargo)) {
-          m.set(cupo.cargo, { cargoId: Number(cargoId), lista: [] });
-        }
-      }
-    }
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [gente, cobertura, quotationId]);
-
-  if (porCargo.length === 0) {
-    return (
-      <p className="text-sm text-amber-700">Sin gente asignada este día.</p>
-    );
-  }
-
-  return (
-    // `data-tabla-gente` y `data-hoja-col`: en la hoja, anchos fijos para
-    // que las tareas tengan su espacio (imprimirHoja, 05-12-2026).
-    <table data-tabla-gente className="w-full text-sm">
-      <thead>
-        <tr className="text-left text-xs uppercase text-gray-400">
-          <th data-hoja-col="cargo" className="font-medium pb-1 w-40">
-            Cargo
-          </th>
-          <th data-hoja-col="persona" className="font-medium pb-1">
-            Persona
-          </th>
-          <th
-            data-hoja-col="horario"
-            className="font-medium pb-1 w-32 text-right"
-          >
-            Horario
-          </th>
-          <th data-no-imprimir className="font-medium pb-1 w-16 text-right">
-            Horas
-          </th>
-          {/* En la hoja, la colación en vez de las horas (Felipe,
-              29-11-2026: «las horas están de más»). */}
-          <th
-            data-solo-hoja
-            data-hoja-col="colacion"
-            className="hidden font-medium pb-1 pr-4 w-24 text-right"
-          >
-            Colación
-          </th>
-          {/* LA HOJA IMPRESA (Felipe, 28-11-2026): cargo en cada fila,
-              y una casilla «Llegó» para marcar con lápiz. En la pantalla
-              siguen el tipo, el estado y el pago. */}
-          {/* Las tareas, en pantalla y en la hoja (doc 10 §21, 05-12-2026). */}
-          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
-            Tarea AM
-          </th>
-          <th data-hoja-col="tarea" className="font-medium pb-1 pl-3 w-60">
-            Tarea PM
-          </th>
-          <th data-no-imprimir className="font-medium pb-1 w-20 pl-3">
-            Tipo
-          </th>
-          <th data-no-imprimir className="font-medium pb-1 w-28 text-right">
-            Estado
-          </th>
-          <th data-dinero className="font-medium pb-1 w-24 text-right">
-            Pago
-          </th>
-          {/* Una sola casilla angosta: se marca si llegó (Felipe,
-              29-11-2026). */}
-          <th
-            data-solo-hoja
-            data-hoja-col="llego"
-            className="hidden font-medium pb-1 w-10 text-center"
-          >
-            Llegó
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {porCargo.map(([cargo, { cargoId, lista }]) => {
-          const necesita =
-            quotationId && cobertura
-              ? cobertura.get(`${quotationId}|${String(cargoId)}`)?.necesita
-              : undefined;
-          // "n de m" cuenta a la gente con nombre: la silla vacía es la que
-          // falta, no una persona más.
-          const sentados = lista.filter((a) => a.person_id != null).length;
-          const falta = necesita !== undefined && sentados < necesita;
-
-          if (lista.length === 0) {
-            return (
-              <tr key={`vacio-${cargo}`} className="border-t border-gray-100">
-                <td className="py-1 text-amber-700">
-                  {cargo} <span className="text-xs">0 de {necesita ?? 0}</span>
-                </td>
-                <td colSpan={9} className="py-1 text-amber-700">
-                  nadie puesto todavía
-                </td>
-              </tr>
-            );
-          }
-
-          return lista.map((a, i) => {
-            const pago = pagoDelDia(a);
-            const vacia = a.person_id == null;
-            return (
-              // La fila crece con su tarea más larga y todo va arriba,
-              // para leerla en orden (Felipe, 05-12-2026).
-              <tr key={a.id} className="border-t border-gray-100 align-top">
-                <td className="py-1 align-top">
-                  {/* En la hoja el cargo va en TODAS las filas y abreviado
-                      (29-11-2026): la hoja se lee de a una persona. */}
-                  <span
-                    data-solo-hoja
-                    className="hidden text-gray-600 whitespace-nowrap"
-                  >
-                    {cargoCorto(cargo)}
-                  </span>
-                  {i === 0 && (
-                    <span
-                      data-no-imprimir
-                      className={falta ? "text-amber-700" : "text-gray-600"}
-                    >
-                      {cargo}
-                      {necesita !== undefined && (
-                        <span className="text-xs ml-1">
-                          {sentados} de {necesita}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </td>
-                <td
-                  data-hoja-col="persona"
-                  className={`py-1 whitespace-nowrap ${vacia ? "text-amber-700" : "text-gray-900"}`}
-                >
-                  {vacia ? (
-                    "Falta por conseguir"
-                  ) : (
-                    // Un nombre y un apellido, en la hoja (29-11-2026) y
-                    // también en pantalla (05-12-2026): con las tareas al
-                    // lado, el nombre no se aprieta. El completo, al pasar.
-                    <span title={a.people?.name ?? undefined}>
-                      {nombreCorto(a.people?.name ?? "—")}
-                    </span>
-                  )}
-                </td>
-                <td className="py-1 text-right tabular-nums text-gray-600 whitespace-nowrap">
-                  {a.starts_at && a.ends_at
-                    ? `${a.starts_at.slice(0, 5)}–${a.ends_at.slice(0, 5)}`
-                    : "—"}
-                </td>
-                <td
-                  data-no-imprimir
-                  className="py-1 text-right tabular-nums text-gray-600"
-                >
-                  {formatoHoras(
-                    horasTrabajadas(
-                      a.starts_at?.slice(0, 5) ?? null,
-                      a.ends_at?.slice(0, 5) ?? null,
-                      a.break_minutes,
-                    ),
-                  )}
-                </td>
-                <td
-                  data-solo-hoja
-                  className="hidden py-1 pr-4 text-right tabular-nums text-gray-600 whitespace-nowrap"
-                >
-                  {vacia
-                    ? ""
-                    : a.break_minutes === 60
-                      ? "1 h"
-                      : a.break_minutes === 30
-                        ? "30 min"
-                        : a.break_minutes
-                          ? `${String(a.break_minutes)} min`
-                          : "—"}
-                </td>
-                {/* Tarea AM y PM: se escriben acá y salen en la hoja; vacías,
-                    en blanco para el lápiz (doc 10 §21, 05-12-2026). */}
-                <CeldasDeTareas personId={a.person_id ?? null} />
-                <td
-                  data-no-imprimir
-                  className="py-1 text-gray-500 text-xs pl-3"
-                >
-                  {vacia ? "" : a.kind === "planta" ? "planta" : "freelance"}
-                </td>
-                <td data-no-imprimir className="py-1 text-right">
-                  {vacia ? null : a.status === "confirmado" ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-700 text-xs">
-                      <Check className="w-3.5 h-3.5" /> confirmada
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-amber-700 text-xs">
-                      <Search className="w-3.5 h-3.5" /> por confirmar
-                    </span>
-                  )}
-                </td>
-                {/* La planta, en blanco salvo un adicional; un freelance
-                    sin monto, la raya; la silla vacía, su estimado. */}
-                <td
-                  data-dinero
-                  className={`py-1 text-right tabular-nums ${
-                    vacia ? "text-amber-700" : "text-gray-900"
-                  }`}
-                >
-                  {pago !== null
-                    ? pesos(pago)
-                    : a.kind === "planta" && !vacia
-                      ? ""
-                      : "—"}
-                </td>
-                {/* Dos cuadritos para marcar con lápiz; la silla vacía no
-                    tiene a quién marcar. */}
-                <td
-                  data-solo-hoja
-                  className="hidden py-1 text-center whitespace-nowrap"
-                >
-                  {!vacia && (
-                    <span className="inline-block w-3.5 h-3.5 border border-gray-600 align-middle" />
-                  )}
-                </td>
-              </tr>
-            );
-          });
-        })}
-      </tbody>
-    </table>
   );
 }
