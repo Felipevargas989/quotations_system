@@ -66,7 +66,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       // boletas y los documentos, solo con el módulo propio `facturacion`,
       // justo debajo de Dashboard (Felipe, 06-11). La ve todo el que ve
       // boletas (recepción hacia arriba); adentro, cada cargo ve lo suyo.
-      name: "Facturación",
+      // §9.79 (Felipe, 09-12-2026): el módulo se llama «Finanzas»; la ruta,
+      // la sección y los permisos siguen como «facturacion».
+      name: "Finanzas",
       href: "/facturacion",
       icon: FileSpreadsheet,
       section: "boletas",

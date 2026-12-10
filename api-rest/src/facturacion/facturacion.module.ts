@@ -31,6 +31,7 @@ import { FacturasService } from './facturas/facturas.service';
 import { PorFacturarController } from './facturas/por-facturar.controller';
 import { PorFacturarService } from './facturas/por-facturar.service';
 import { RetomarPdfsAlEncender } from './facturas/retomar-pdfs-al-encender';
+import { NominaSiiCronService } from './nomina-sii/nomina-sii-cron.service';
 import { NominaSiiController } from './nomina-sii/nomina-sii.controller';
 import { NominaSiiRepository } from './nomina-sii/nomina-sii.repository';
 import { NominaSiiService } from './nomina-sii/nomina-sii.service';
@@ -111,6 +112,7 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     BoletasRepository,
     NotasService,
     NominaSiiService,
+    NominaSiiCronService,
     NominaSiiRepository,
     FacturasAnterioresService,
     FacturasAnterioresRepository,

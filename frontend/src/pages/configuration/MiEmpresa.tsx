@@ -6,7 +6,7 @@ import CorreosDeLaEmpresa from "./CorreosDeLaEmpresa";
 import FormularioWeb from "./FormularioWeb";
 import GuiaDeLaCasa from "./GuiaDeLaCasa";
 import PestanaPlan from "./PestanaPlan";
-import TarifarioDeBoletas from "../boletas/TarifarioDeBoletas";
+import ConfiguracionDeFinanzas from "./ConfiguracionDeFinanzas";
 import { useAuth } from "../../contexts/AuthContext";
 
 // MI EMPRESA (18-09-2026, sprint "Mi cuenta / Mi empresa").
@@ -42,7 +42,8 @@ const PESTANAS = [
   { id: "plan", nombre: "Plan" },
   { id: "formulario", nombre: "Formulario web" },
   { id: "guia", nombre: "Guía de la casa" },
-  { id: "tarifario", nombre: "Tarifario" },
+  // §9.79: «Finanzas» (el id sigue «tarifario», para los enlaces de antes).
+  { id: "tarifario", nombre: "Finanzas" },
 ] as const;
 
 type PestanaId = (typeof PESTANAS)[number]["id"];
@@ -67,7 +68,7 @@ export default function MiEmpresa() {
           <h1 className="text-2xl font-bold text-gray-900">Mi empresa</h1>
           <p className="text-gray-600">
             La marca, los correos, el equipo, el plan, el formulario web, la
-            guía de la casa y el tarifario
+            guía de la casa y las finanzas
           </p>
         </div>
       </div>
@@ -96,7 +97,7 @@ export default function MiEmpresa() {
       {activa === "plan" && <PestanaPlan />}
       {activa === "formulario" && <FormularioWeb />}
       {activa === "guia" && <GuiaDeLaCasa />}
-      {activa === "tarifario" && <TarifarioDeBoletas />}
+      {activa === "tarifario" && <ConfiguracionDeFinanzas />}
     </div>
   );
 }

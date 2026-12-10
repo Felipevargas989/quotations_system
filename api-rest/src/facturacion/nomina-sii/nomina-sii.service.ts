@@ -27,6 +27,7 @@ import {
   cortar,
   esSinFinesDeLucro,
   filaDe,
+  firmaDe,
   lineasDelFlujo,
   porRut,
   rutDe,
@@ -39,6 +40,9 @@ import { NominaSiiRepository } from './nomina-sii.repository';
 /** Cómo se bajan los archivos (en las pruebas, de mentira). */
 export interface RedDelSii {
   bajar(url: string, ruta: string): Promise<void>;
+  /** §9.79: cuándo cambió el archivo en sii.cl (`Last-Modified`), o nulo
+   *  si no lo dice. */
+  fecha?(url: string): Promise<Date | null>;
 }
 
 const MINUTO = 60_000;
@@ -56,6 +60,16 @@ export const redDelSii: RedDelSii = {
       createWriteStream(ruta),
     );
   },
+  async fecha(url) {
+    const r = await fetch(url, {
+      method: 'HEAD',
+      headers: { 'User-Agent': 'Eventia (facturacion)' },
+      signal: AbortSignal.timeout(MINUTO),
+    });
+    const fecha = r.ok ? r.headers.get('last-modified') : null;
+    const ms = fecha ? Date.parse(fecha) : Number.NaN;
+    return Number.isNaN(ms) ? null : new Date(ms);
+  },
 };
 
 /** Las empresas que se guardan de una vez. */
@@ -68,6 +82,9 @@ const MINIMO_DE_EMPRESAS = 100_000;
 const CARGA_CAIDA_MS = 3 * 60 * MINUTO;
 /** Cuántas líneas de nombres se juntan en memoria antes de escribirlas. */
 const NOMBRES_EN_MEMORIA = 50_000;
+/** §9.79: respiro tras cada tanda escrita, para no escribir todo de golpe
+ *  (el disco y el WAL de la base; ver el incidente del 29-10). */
+const PAUSA_ENTRE_TANDAS_MS = 200;
 
 /**
  * «CARGAR LA NÓMINA DEL SII» (doc 19 §9.27; Felipe, 07-11: *"¿cómo lo
@@ -90,6 +107,7 @@ export class NominaSiiService {
   /** Se cambian en las pruebas. */
   red: RedDelSii = redDelSii;
   minimoDeEmpresas = MINIMO_DE_EMPRESAS;
+  pausaEntreTandas = PAUSA_ENTRE_TANDAS_MS;
   private cargando = false;
 
   constructor(
@@ -106,6 +124,23 @@ export class NominaSiiService {
       this.repo.ultimaLista(),
     ]);
     return { ultima, lista };
+  }
+
+  /**
+   * §9.79: si sii.cl publicó una nómina después de la última carga lista.
+   * Sin carga lista, o si el SII no dice la fecha de algún archivo, sí.
+   */
+  async hayNominaNueva(): Promise<boolean> {
+    const lista = await this.repo.ultimaLista();
+    if (!lista || !this.red.fecha) return true;
+    const desde = Date.parse(lista.empezo_en);
+    for (const archivo of Object.values(ARCHIVOS_DE_LA_NOMINA)) {
+      const fecha = await this.red
+        .fecha(`${URL_DE_LA_NOMINA}${archivo.zip}`)
+        .catch(() => null);
+      if (!fecha || fecha.getTime() > desde) return true;
+    }
+    return false;
   }
 
   /** Empieza una carga por detrás y la devuelve. */
@@ -139,15 +174,19 @@ export class NominaSiiService {
         `nómina del SII bajada en ${Math.round((Date.now() - empezo) / 1000)} s`,
       );
       await this.repartirNombres(carpeta);
-      const empresas = await this.juntarYGuardar(carpeta, cargaId);
+      const { empresas, escritas, quitar } = await this.juntarYGuardar(
+        carpeta,
+        cargaId,
+      );
       if (empresas < this.minimoDeEmpresas)
         throw new Error(
           `la nómina trajo solo ${empresas} empresas: se deja la anterior`,
         );
-      await this.repo.borrarLasDeOtrasCargas(cargaId);
+      // Lo que ya no viene se borra recién al final, con la nómina completa.
+      await this.repo.borrar(quitar);
       await this.repo.terminarCarga(cargaId, empresas);
       this.logger.info(
-        `nómina del SII lista: ${empresas} empresas en ${Math.round((Date.now() - empezo) / 1000)} s`,
+        `nómina del SII lista: ${empresas} empresas (${escritas} nuevas o cambiadas, ${quitar.length} que ya no vienen) en ${Math.round((Date.now() - empezo) / 1000)} s`,
       );
     } catch (error) {
       const motivo = mensajeDe(error);
@@ -249,6 +288,8 @@ export class NominaSiiService {
       ),
     );
     let empresas = 0;
+    let escritas = 0;
+    const quitar: number[] = [];
     let agrupaciones = 0;
     let avisado = 0;
     let tanda: ContribuyenteDelSii[] = [];
@@ -257,8 +298,10 @@ export class NominaSiiService {
     const diccionario = new Map<number, string>();
     const guardar = async () => {
       await this.repo.guardar(tanda, cargaId);
-      empresas += tanda.length;
+      escritas += tanda.length;
       tanda = [];
+      if (this.pausaEntreTandas)
+        await new Promise((r) => setTimeout(r, this.pausaEntreTandas));
       if (empresas - avisado >= AVISO) {
         avisado = empresas;
         await this.repo.avanzarCarga(cargaId, empresas);
@@ -272,6 +315,11 @@ export class NominaSiiService {
       const deActividades = await actividades.hasta(limite);
       const deDomicilios = await domicilios.hasta(limite);
       const nombres = await this.nombresDelTramo(carpeta, tramo);
+      // §9.79: lo que ya está guardado en el tramo, con su firma.
+      const guardadas = await this.repo.lasDelTramo(
+        tramo * TAMANO_DEL_TRAMO,
+        tramo === TRAMOS - 1 ? Number.MAX_SAFE_INTEGER : limite,
+      );
       // Las que tienen actividades y, además, las organizaciones sin fines
       // de lucro sin actividades (§9.50). Un mismo RUT va una sola vez: si
       // tiene actividades, entra con ellas (y la llave `rut` del upsert
@@ -280,6 +328,9 @@ export class NominaSiiService {
       for (const [rut, nombre] of nombres)
         if (!deActividades.has(rut) && esSinFinesDeLucro(nombre.subtipo))
           ruts.push(rut);
+      const vienen = new Set(ruts);
+      for (const rut of guardadas.keys())
+        if (!vienen.has(rut)) quitar.push(rut);
       if (!ruts.length) continue;
       ruts.sort((a, b) => a - b);
       for (const rut of ruts) {
@@ -295,8 +346,14 @@ export class NominaSiiService {
           filas,
           deDomicilios.get(rut) ?? [],
         );
-        if (!empresa) continue;
+        if (!empresa) {
+          if (guardadas.has(rut)) quitar.push(rut);
+          continue;
+        }
         if (!filas.length) agrupaciones++;
+        empresas++;
+        // §9.79: la que no cambió no se vuelve a escribir.
+        if (guardadas.get(rut) === firmaDe(empresa)) continue;
         tanda.push(empresa);
         if (tanda.length >= TANDA) await guardar();
       }
@@ -311,7 +368,7 @@ export class NominaSiiService {
     this.logger.info(
       `nómina del SII: ${agrupaciones} organizaciones sin fines de lucro sin actividades`,
     );
-    return empresas;
+    return { empresas, escritas, quitar };
   }
 
   /** La empresa de ese RUT canónico («76123456-7»), o nulo; el dígito
