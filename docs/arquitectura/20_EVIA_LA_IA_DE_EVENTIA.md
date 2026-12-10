@@ -1299,3 +1299,44 @@ lleva»; acá, lo que cambia en BelIA. Maqueta aprobada: *"Sirve, al lab"*.
 Sin migración. Pruebas: `revision-del-servicio.spec.ts` (las reglas, con
 la C-833) y `revision-del-envio.service.spec.ts` («sale igual»).
 
+
+## 27. BelIA lee el comprobante de un pago (10-12-2026; EN EL LABORATORIO, no en producción)
+
+Felipe aprobó la maqueta el 10-12-2026, junto con la varita «Ordenar
+pagos» (doc 14 §Ordenar pagos). Rama `feature/varita-ordenar-pagos`.
+
+**En «Registrar pago»** (Post-Venta, `FormularioDeRegistro`): al elegir un
+JPG, PNG, WebP o PDF de hasta 5 MB, la pantalla lo manda a `POST
+/payments/comprobantes/leer?quotationId=` (multipart `file`; operaciones y
+el administrador, con el permiso `postventa`) y BelIA lo lee con Haiku:
+
+- el **monto** (entero, positivo), la **fecha** del pago (AAAA-MM-DD,
+  tal como la imprime el comprobante, la fecha local de Chile; nunca una
+  del futuro) y el **medio** (uno de los cinco de la casa o ninguno);
+- si no es un comprobante de pago, lo dice en `avisos` y **no propone
+  nada**.
+
+Los campos se llenan **marcados como propuestos**: el chip «BelIA lo
+leyó», el borde de color de BelIA y la línea «Revisa y corrige si hace
+falta: nada se guarda hasta que confirmes.» (regla 3: la IA propone, la
+persona aprueba). **No pisa** un campo que la persona ya escribió a mano;
+editar uno propuesto le saca la marca. Si el monto leído supera el saldo,
+un aviso ámbar, **sin recortarlo**. Si la IA falla o no tiene llave, un
+Toast suave: «No pude leer el comprobante; llena los datos a mano».
+
+**En la varita** la misma lectura solo revisa: compara monto y fecha con lo
+cargado (doc 14 §Ordenar pagos), hasta 12 por apretón, con la caché
+`lecturas_de_comprobantes` (migración 240). La lectura de «Registrar pago»
+no escribe en la caché: el archivo todavía no está subido.
+
+**El gasto** se anota en `uso_de_ia` con la función `leer_comprobante`
+(`UsoDeIaService`), como las lecturas hermanas; unos US$0,002 por
+comprobante. **No usa el cupo de BelIA**: ese tope es solo de la
+ventanilla de chat (§7).
+
+| Pieza | Archivo |
+|---|---|
+| La lectura, pura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (`ESQUEMA_DEL_COMPROBANTE`, `lecturaDelComprobante`, `rutaDelComprobante`) |
+| El servicio | `api-rest/src/payments/comprobantes/leer-comprobante.service.ts` |
+| La pantalla | `frontend/src/hooks/useLeerComprobante.ts`, `frontend/src/pages/postventa/lecturaDelComprobante.ts` (la mezcla, pura) y `FormularioDeRegistro.tsx` |
+| Pruebas | `payments/tests/leer-comprobante.spec.ts`; `frontend/src/pages/postventa/lecturaDelComprobante.test.ts` |

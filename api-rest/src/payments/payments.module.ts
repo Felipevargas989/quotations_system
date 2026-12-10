@@ -1,7 +1,11 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { ClientsModule } from 'src/clients/clients.module';
 import { EmailModule } from 'src/email/email.module';
+import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-followups.module';
 import { QuotationsModule } from 'src/quotations/quotations.module';
+import { LeerComprobanteService } from './comprobantes/leer-comprobante.service';
+import { OrdenarPagosRepository } from './ordenar/ordenar-pagos.repository';
+import { OrdenarPagosService } from './ordenar/ordenar-pagos.service';
 import { PaymentsCronService } from './payments-cron.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsRepository } from './payments.repository';
@@ -13,9 +17,19 @@ import { PaymentsService } from './payments.service';
     forwardRef(() => QuotationsModule),
     // Lo que ve recepción de las cuotas (doc 21).
     ClientsModule,
+    // La nota de la varita en el Seguimiento (doc 14 §Ordenar pagos).
+    QuotationFollowupsModule,
   ],
   controllers: [PaymentsController],
-  providers: [PaymentsService, PaymentsRepository, PaymentsCronService],
+  providers: [
+    PaymentsService,
+    PaymentsRepository,
+    PaymentsCronService,
+    // La varita «Ordenar pagos» y BelIA que lee el comprobante (doc 14).
+    OrdenarPagosService,
+    OrdenarPagosRepository,
+    LeerComprobanteService,
+  ],
   exports: [PaymentsService],
 })
 export class PaymentsModule {}

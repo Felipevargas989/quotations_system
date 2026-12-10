@@ -738,3 +738,23 @@ nombres parecidos. Ninguna tabla del catálogo guarda quién crea o cambia.
   pero se lo quita a él hasta que se lo devuelvan).
 - La pantalla para traspasar el súper administrador y la columna «Súper
   adm.».
+
+## 11. La varita «Ordenar pagos» (10-12-2026; EN EL LABORATORIO, no en producción)
+
+Un interruptor nuevo en el área de operación, al lado de Post-Venta:
+**`pagos_ordenar` · «Ordenar pagos (varita)»**. De fábrica, operaciones y
+el administrador (los mismos de Post-Venta: nadie gana ni pierde nada) y
+con el derecho `post_venta` del plan. Cierra en el motor las dos puertas
+de la varita, `POST /payments/ordenar/propuesta` y `POST /payments/ordenar`
+(`@Permiso('pagos_ordenar')`, con `@Roles(OPERATIONS_AND_UP)` y
+`@DelEvento`); en la pantalla, sin el permiso no se ve el botón. Ver doc
+14 §Ordenar pagos. Lo de fábrica sigue el modelo de
+`facturacion_ya_facturado`: `api-rest/src/auth/permisos.ts`,
+`frontend/src/constants/permissions.ts` y sus pruebas
+(`auth/tests/permisos.spec.ts`, `permisos-de-fabrica.spec.ts`). Sin
+migración: la tabla de la 188 guarda solo lo que se cambia.
+
+Anotado: con la cuenta del guardián (§4.2), quien tenga `pagos_ordenar`
+prendido y `postventa` apagado podría llamar a la varita por la API, pero
+no llega a la pantalla. Se dejó así porque las dos van juntas de fábrica.
+

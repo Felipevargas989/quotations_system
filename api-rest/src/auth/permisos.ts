@@ -30,6 +30,8 @@ export type Permiso =
   | 'belia'
   | 'calendario'
   | 'postventa'
+  // La varita «Ordenar pagos» de Post-Venta (doc 14, 10-12-2026).
+  | 'pagos_ordenar'
   | 'proveedores'
   // Facturación (doc 19 y doc 22 §7): sus cinco, con el módulo propio
   // `facturacion`. «Facturar eventos», desde el 07-11 (doc 19 §9.23).
@@ -147,6 +149,16 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'postventa',
     area: 'operacion',
     nombre: 'Post-Venta',
+    fabrica: [O, A],
+    derecho: 'post_venta',
+  },
+  // La varita «Ordenar pagos» (doc 14 §Ordenar pagos, Felipe 10-12-2026):
+  // reordena el plan de un evento con pagos. De fábrica, los mismos que
+  // Post-Venta; se apaga aparte.
+  {
+    clave: 'pagos_ordenar',
+    area: 'operacion',
+    nombre: 'Ordenar pagos (varita)',
     fabrica: [O, A],
     derecho: 'post_venta',
   },
