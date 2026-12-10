@@ -1340,3 +1340,48 @@ ventanilla de chat (§7).
 | El servicio | `api-rest/src/payments/comprobantes/leer-comprobante.service.ts` |
 | La pantalla | `frontend/src/hooks/useLeerComprobante.ts`, `frontend/src/pages/postventa/lecturaDelComprobante.ts` (la mezcla, pura) y `FormularioDeRegistro.tsx` |
 | Pruebas | `payments/tests/leer-comprobante.spec.ts`; `frontend/src/pages/postventa/lecturaDelComprobante.test.ts` |
+## 28. «En el hilo»: el correo a pedido en el último hilo con el cliente (10-12-2026; rama `fix/belia-hilo-del-cliente`, sin fusionar)
+
+**Lo que pasó.** El 10-12-2026, en producción, Felipe le pidió a BelIA que
+enviara la factura N° 416 al cliente de la cotización 500 «en el hilo de
+correos». Salió como correo nuevo desde contacto@: el hilo real estaba en
+felipe@ con el asunto «Detalle PGP 2026 OT Caldera, hospedajes y
+colaciones», y `hiloDeLaCotizacion` solo reconoce un hilo cuyo asunto nombra
+el N° o dice «cotiz/presupuesto». La regla del §22 («nunca otro hilo del
+cliente») se cumplió al pie de la letra contra lo que la persona pidió.
+
+**Cómo queda.**
+1. `proponer_envio_de_respuesta` tiene un parámetro nuevo, `en_el_hilo`, que
+   el modelo pone **solo si la persona dijo expresamente «en el hilo»**
+   (`herramientas/envio.ts`, `instrucciones.ts`). Viaja por
+   `EnvioDesdeElChat.proponerRespuesta` hasta
+   `RespuestaConBeliaService.preparar` (`enElHilo`).
+2. Primero se busca, como siempre, el hilo de la cotización en los cinco
+   buzones. Si no está y se pidió «en el hilo», con los mismos mensajes ya
+   leídos (sin otra búsqueda en Outlook) corre `decidirRespuesta` de
+   `seguimiento/hilo.ts`: el hilo del correo más reciente del cliente, en
+   cualquier buzón. Los avisos de Eventia (`@eventi-app.com`) no cuentan como
+   correo del cliente (lo que frenó la prueba del laboratorio en el §22).
+3. La tarjeta muestra, antes del «Sí, enviar», «Desde» con el buzón,
+   «Asunto» con el de ese hilo y el aviso ámbar «No hay hilo de esta
+   cotización: va en el último hilo con el cliente, «asunto», en buzón.». La
+   propuesta guarda `hilo_del_cliente: true`. **Sin cambios en la pantalla**:
+   el aviso va en `avisos`, que la tarjeta ya pinta.
+4. Si se pidió «en el hilo» y no hay ningún correo del cliente, va como
+   correo nuevo desde contacto@ y la tarjeta lo dice: «No encontré un hilo
+   con este cliente: va como correo nuevo.» (`sin_hilo_con_el_cliente`).
+5. **Sin el pedido, todo igual que antes**: solo el hilo de la cotización, y
+   si no, correo nuevo.
+6. Siguen las reglas del §23 y §24: si ese hilo está en un buzón personal
+   (felipe@, camila@), el «Sí» lo deja como borrador ahí, salvo que lo
+   apruebe su dueño; y si el hilo ya tiene un borrador, no se escribe otro.
+7. La bitácora dice la verdad: «en el hilo «asunto» (el último con el
+   cliente; no es el de la cotización)», distinto de «en su hilo» y de
+   «(correo nuevo)».
+
+Sin migración. Pruebas: `respuesta-con-belia.spec.ts` (con pedido va en el
+último hilo del cliente; sin pedido, correo nuevo; en felipe@ queda
+borrador; con borrador no escribe otro; sin hilo avisa; el aviso de Eventia
+no cuenta; la nota de la bitácora), `elegibles-y-hilo.spec.ts`
+(`decidirRespuesta` para la 500) y `asistente/tests/facturas.spec.ts` (el
+parámetro llega al servicio y la tarjeta trae los avisos).

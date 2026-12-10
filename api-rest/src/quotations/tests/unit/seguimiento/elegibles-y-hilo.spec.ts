@@ -9,6 +9,7 @@ import { notaDelEnvio, proximoTrasElEnvio } from '../../../seguimiento/envio';
 import {
   copiasDelHilo,
   decidirHilo,
+  decidirRespuesta,
   hiloDeLaCotizacion,
   otroEnvioEnElHilo,
   seguimientosSinRespuesta,
@@ -401,6 +402,84 @@ describe('dónde queda el borrador (doc 18 §3)', () => {
         casa,
       ),
     ).toEqual(['jefa@ejemplo.cl']);
+  });
+});
+
+describe('el último hilo con el cliente, para «en el hilo» (doc 20 §28)', () => {
+  // BelIA usa `decidirRespuesta` cuando la persona pide el correo «en el
+  // hilo» y no hay hilo de la cotización: el caso de la 500 (10-12-2026),
+  // cuyo hilo estaba en felipe@ con un asunto sin su N°.
+  const base = {
+    esDeLaCasa: casa,
+    esDeEventia: (c: string) => c.endsWith('@eventi-app.com'),
+    buzonParaNuevo: CONTACTO,
+    numero: 500,
+    creada: '2026-11-01T12:00:00Z',
+  };
+  const pgp = (m: Partial<MensajeDelBuzon> = {}) =>
+    mensaje({
+      id: 'pgp',
+      hilo: 'h-pgp',
+      de: 'cliente@ejemplo.cl',
+      para: [FELIPE],
+      asunto: 'Detalle PGP 2026 OT Caldera, hospedajes y colaciones',
+      fecha: '2026-12-05T12:00:00Z',
+      ...m,
+    });
+
+  it('sin hilo de la cotización: el del correo más reciente del cliente, en cualquier buzón', () => {
+    const d = decidirRespuesta({
+      ...base,
+      encontrados: [
+        {
+          buzon: CONTACTO,
+          mensajes: [
+            pgp({
+              id: 'viejo',
+              hilo: 'h-viejo',
+              asunto: 'Consulta',
+              fecha: '2026-08-01T12:00:00Z',
+            }),
+          ],
+        },
+        { buzon: FELIPE, mensajes: [pgp()] },
+      ],
+    });
+    expect(d).toMatchObject({
+      modo: 'responder',
+      buzon: FELIPE,
+      mensaje: { id: 'pgp' },
+    });
+  });
+
+  it('el hilo de la cotización gana aunque sea más viejo', () => {
+    const d = decidirRespuesta({
+      ...base,
+      encontrados: [
+        {
+          buzon: CONTACTO,
+          mensajes: [
+            pgp({
+              id: 'cot',
+              hilo: 'h-cot',
+              asunto: 'Cotización N° 500',
+              fecha: '2026-11-10T12:00:00Z',
+            }),
+          ],
+        },
+        { buzon: FELIPE, mensajes: [pgp()] },
+      ],
+    });
+    expect(d).toMatchObject({ buzon: CONTACTO, mensaje: { id: 'cot' } });
+  });
+
+  it('sin ningún correo del cliente: correo nuevo', () => {
+    expect(
+      decidirRespuesta({
+        ...base,
+        encontrados: [{ buzon: FELIPE, mensajes: [pgp({ de: FELIPE })] }],
+      }),
+    ).toEqual({ modo: 'nuevo', buzon: CONTACTO });
   });
 });
 
