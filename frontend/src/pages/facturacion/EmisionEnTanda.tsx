@@ -271,11 +271,11 @@ export default function EmisionEnTanda({
                         className="w-full rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50"
                       />
                     </td>
-                    <td className="w-40 px-3 py-2">
+                    <td className="px-3 py-2">
                       {res ? (
                         <Resultado r={res} />
                       ) : falta ? (
-                        <span className="text-xs font-semibold text-amber-800">
+                        <span className="whitespace-nowrap text-xs font-semibold text-amber-800">
                           {falta}
                         </span>
                       ) : null}
