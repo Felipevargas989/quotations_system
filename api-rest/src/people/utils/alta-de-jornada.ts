@@ -1,3 +1,4 @@
+import { leTocaPlanta } from './tipo-vigente';
 /**
  * LA PREGUNTA DEL DÍA EXTRA (Felipe, 04-09 — capítulo 11 del documento
  * de arquitectura): el tipo del día fuera de patrón lo elige el usuario
@@ -26,6 +27,40 @@ export const cambiosParaRevivir = (p: {
   status: p.status ?? (p.kind === 'planta' ? 'confirmado' : 'por_confirmar'),
   puesto_en: new Date().toISOString(),
 });
+
+/**
+ * Los cambios con que un día del staff vuelve a quedar DORMIDO al
+ * quitarlo (doc 10 §26): es su día de patrón, así que no se borra —la
+ * proyección lo recrearía—; queda como el día de planta que le quitaron,
+ * sin monto.
+ */
+export const DORMIR_EL_DIA = {
+  ajuste: 'descansa',
+  kind: 'planta',
+  amount: null,
+  status: 'confirmado',
+} as const;
+
+/** ¿Es una fila del staff (sin evento) en un día que a esa persona le
+ *  toca de planta por su ficha? (doc 10 §26) */
+export const esSuDiaDePatron = async (
+  repo: {
+    findOne: (
+      id: number,
+      companyId: number,
+    ) => Promise<Parameters<typeof leTocaPlanta>[0]>;
+  },
+  fila: {
+    quotation_id?: string | null;
+    person_id?: number | null;
+    day?: string | null;
+  },
+  companyId: number,
+): Promise<boolean> => {
+  if (fila.quotation_id || fila.person_id == null || !fila.day) return false;
+  const persona = await repo.findOne(fila.person_id, companyId);
+  return leTocaPlanta(persona, String(fila.day));
+};
 
 /**
  * El horario que le toca a una persona un día dado, bajando la
