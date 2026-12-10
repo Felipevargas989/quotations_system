@@ -4597,3 +4597,25 @@ dijo: *"sio mandalo asi"*.
 - No cambia qué cuenta como pendiente ni ninguna acción: es solo cómo se
   presenta. «Documentos emitidos» y sus filtros, igual.
 - En el laboratorio desde el 09-12-2026.
+
+### §9.75 La pestaña Recepción, para que recepción solicite (09-12-2026, sin migración)
+
+Felipe, mirando qué ve cada cargo: *"Recepción debería verlo, ¿no? Así
+como no aprobar, sino que solicitar documentos"*; *"si programalo"*. Lo
+que ve recepción en Facturación queda así: **Cabañas** (solicita la boleta
+o la factura de lo de Aloha), **Recepción** (nueva para ella) y **Caja**;
+no ve Eventos, Todo ni Pulseras.
+
+- **La pestaña Recepción** aparece también para quien tiene «Boletas» sin
+  «Aprobar y emitir solicitudes» ni «Documentos» (`soloSolicita` de
+  `FacturacionPage`). Para esa persona muestra `MisSolicitudes`: «Solicitar
+  boleta» y «Solicitar factura» (abren `BoletaNueva` y `FacturaNueva` en
+  modo solicitud, como «Nuevo DTE») y la lista de sus solicitudes del turno
+  de origen Recepción (`SolicitudesDelTurno` con `origen` y `vacio`):
+  pendiente, emitida con su N° y su PDF, o rechazada. Sin «Emitir» ni
+  «Rechazar». El número ámbar cuenta sus pendientes de Recepción.
+- Quien aprueba sigue viendo «Por aprobar» como antes. El motor no cambia:
+  `GET /facturacion/solicitudes/del-turno` ya era de recepción (permiso
+  «Boletas») y trae el origen de cada solicitud.
+- Pruebas: «las solicitudes van con «Aprobar y emitir solicitudes»» y la de
+  recepción de `FacturacionPage.test.tsx`.
