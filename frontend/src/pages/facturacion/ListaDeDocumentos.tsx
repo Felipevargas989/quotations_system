@@ -28,7 +28,6 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { fechaCorta } from "../../utils/ordenesDeCompra";
 import { matchesSearch } from "../../utils/searchMatch";
 import NominaDelSii from "./NominaDelSii";
-import ProbarLaConexion from "./ProbarLaConexion";
 import {
   BARRA_ARRIBA,
   BARRA_DEL_GRUPO,
@@ -753,7 +752,8 @@ export default function ListaDeDocumentos({
             </table>
           </div>
         )}
-        {conAjustes && <ProbarLaConexion />}
+        {/* §9.78: «Probar la conexión» sale de la pantalla (Felipe,
+            09-12-2026: «creo que está de más»); `ProbarLaConexion` queda. */}
         {conAjustes && <NominaDelSii />}
       </>
     </div>

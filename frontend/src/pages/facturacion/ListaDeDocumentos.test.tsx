@@ -612,10 +612,10 @@ describe("la lista de Facturación (§9.22)", () => {
     expect(d.getListaDeFacturacion.mock.calls.length).toBe(llamadas);
   });
 
-  it("la conexión solo con su permiso; «Recibidos» salió a «Más…» de la página (§9.71)", async () => {
+  it("«Probar la conexión» ya no está en la lista (§9.78); «Recibidos» tampoco (§9.71)", async () => {
     abrir(true);
     await screen.findByText("Factura 20");
-    expect(screen.getByText("probar la conexión")).toBeInTheDocument();
+    expect(screen.queryByText("probar la conexión")).toBeNull();
     expect(screen.queryByRole("button", { name: "Recibidos" })).toBeNull();
     expect(screen.queryByText("lo recibido del mes")).toBeNull();
   });

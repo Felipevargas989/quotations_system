@@ -70,20 +70,26 @@ function Fila({
   solicita,
   marcada = false,
   onMarcar,
+  abierta = false,
+  onAbrir,
 }: {
   readonly r: ReservaPorBoletear;
   readonly solicita: boolean;
   /** §9.77: la casilla de la tanda (sin ella, la fila no se marca). */
   readonly marcada?: boolean;
   readonly onMarcar?: (si: boolean) => void;
+  /** §9.78: el panel de la factura lo abre el botón de arriba. */
+  readonly abierta?: boolean;
+  readonly onAbrir?: (si: boolean) => void;
 }) {
   const queryClient = useQueryClient();
-  const [abierta, setAbierta] = useState(false);
+  const setAbierta = (si: boolean) => onAbrir?.(si);
   const [medio, setMedio] = useState<MedioDePago | "">("");
   const [correo, setCorreo] = useState(r.correo ?? "");
   const [enviando, setEnviando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
-  const [tipo, setTipo] = useState<"boleta" | "factura">("boleta");
+  // §9.78: el panel de la fila se abre desde «Emitir factura» de arriba.
+  const [tipo, setTipo] = useState<"boleta" | "factura">("factura");
   const [marcando, setMarcando] = useState(false);
   const [receptor, setReceptor] = useState<Receptor>(RECEPTOR_VACIO);
   const accion = `${solicita ? "Solicitar" : "Emitir"} ${tipo}`;
@@ -104,7 +110,7 @@ function Fila({
     setEnviando(true);
     try {
       await marcarYaBoleteada(r.reserva_id);
-      toast.success(`${cabanaDe(r)} sale de la lista: ya estaba boleteada`);
+      toast.success(`${cabanaDe(r)} sale de la lista: ya estaba facturada`);
       setMarcando(false);
       setAbierta(false);
       alDia();
@@ -223,13 +229,24 @@ function Fila({
             <span className="text-xs font-semibold text-blue-700">
               En camino
             </span>
+          ) : solicita ? null : marcando ? (
+            <ConfirmInline
+              question={`¿${cabanaDe(r)} ya se facturó fuera de Eventia? Sale de la lista sin emitir nada.`}
+              yesLabel="Ya está facturado"
+              tono="normal"
+              busy={enviando}
+              onYes={() => void yaBoleteada()}
+              onNo={() => setMarcando(false)}
+            />
           ) : (
+            // §9.78: como en Eventos, la fila lleva solo «Ya está
+            // facturado»; emitir va arriba, sobre lo marcado.
             <button
               type="button"
-              onClick={() => setAbierta((a) => !a)}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              onClick={() => setMarcando(true)}
+              className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
             >
-              {solicita ? "Solicitar DTE" : "Emitir DTE"}
+              Ya está facturado
             </button>
           )}
         </td>
@@ -316,25 +333,6 @@ function Fila({
                   {accion} por {clp(r.por_boletear)}
                 </button>
               )}
-              {!solicita &&
-                (marcando ? (
-                  <ConfirmInline
-                    question={`¿${cabanaDe(r)} ya se boleteó fuera de Eventia? Sale de la lista sin emitir nada.`}
-                    yesLabel="Ya está boleteada"
-                    tono="normal"
-                    busy={enviando}
-                    onYes={() => void yaBoleteada()}
-                    onNo={() => setMarcando(false)}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setMarcando(true)}
-                    className="ml-auto rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                  >
-                    Ya está boleteada
-                  </button>
-                ))}
               {tipo === "factura" && (
                 <div className="w-full border-t border-gray-100 pt-3">
                   <p className="mb-2 text-xs text-gray-500">
@@ -374,6 +372,7 @@ export default function CabanasPorBoletear({
   const queryClient = useQueryClient();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [enTanda, setEnTanda] = useState<ReservaPorBoletear[] | null>(null);
+  const [conPanel, setConPanel] = useState<string | null>(null);
   if (q.isLoading)
     return (
       <p className="text-sm text-gray-500">Cargando las reservas de Aloha…</p>
@@ -441,20 +440,35 @@ export default function CabanasPorBoletear({
         onBuscar={setBuscar}
         placeholder="Buscar por reserva, cabaña, huésped o correo"
         accion={
-          <button
-            type="button"
-            onClick={() => setEnTanda(elegidas)}
-            disabled={elegidas.length === 0}
-            title={
-              elegidas.length === 0
-                ? "Marca las cabañas para boletearlas juntas"
-                : undefined
-            }
-            className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {solicita ? "Solicitar" : "Emitir"} seleccionadas
-            {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConPanel(elegidas[0]?.reserva_id ?? null)}
+              disabled={elegidas.length !== 1}
+              title={
+                elegidas.length !== 1
+                  ? "La factura va de a una: marca una sola cabaña"
+                  : undefined
+              }
+              className="whitespace-nowrap rounded-lg border border-blue-600 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+            >
+              {solicita ? "Solicitar factura" : "Emitir factura"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEnTanda(elegidas)}
+              disabled={elegidas.length === 0}
+              title={
+                elegidas.length === 0
+                  ? "Marca las cabañas para boletearlas juntas"
+                  : undefined
+              }
+              className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {solicita ? "Solicitar" : "Emitir"} seleccionadas
+              {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
+            </button>
+          </div>
         }
         vacio={
           (q.data?.reservas ?? []).length === 0
@@ -506,6 +520,8 @@ export default function CabanasPorBoletear({
                 onMarcar={
                   esMarcable(r) ? (si) => marcar(r.reserva_id, si) : undefined
                 }
+                abierta={conPanel === r.reserva_id}
+                onAbrir={(si) => setConPanel(si ? r.reserva_id : null)}
               />
             ))}
           </tbody>

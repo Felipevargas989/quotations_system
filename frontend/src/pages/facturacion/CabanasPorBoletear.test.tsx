@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../services/aloha.service";
 import type { ReservaPorBoletear } from "../../services/aloha.service";
@@ -112,44 +119,62 @@ describe("Cabañas por boletear", () => {
     ).toBeInTheDocument();
   });
 
-  it("recepción solicita la boleta con el medio de pago y el correo, después de confirmar", async () => {
-    vi.mocked(api.boletearReserva).mockResolvedValue({});
+  it("§9.78: recepción solicita la factura de una cabaña marcada, con el medio y el correo", async () => {
     pintar(true);
-    const [boton] = await screen.findAllByRole("button", {
-      name: "Solicitar DTE",
-    });
-    fireEvent.click(boton);
-    const enviar = screen.getByRole("button", {
-      name: "Solicitar boleta por $100.000",
-    });
-    expect(enviar).toBeDisabled();
+    await screen.findByText("VDSQ-000623");
+    const factura = screen.getByRole("button", { name: "Solicitar factura" });
+    expect(factura).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
+    fireEvent.click(factura);
+    expect(
+      screen.getByRole("button", { name: "Solicitar factura por $100.000" }),
+    ).toBeDisabled();
     expect(
       screen.getByDisplayValue("felipe@valledelsolquillon.cl"),
     ).toBeInTheDocument();
   });
 
-  it("recepción no ve «Ya está boleteada»", async () => {
+  it("§9.78: recepción no ve «Ya está facturado»", async () => {
     pintar(true);
-    const [boton] = await screen.findAllByRole("button", {
-      name: "Solicitar DTE",
-    });
-    fireEvent.click(boton);
+    await screen.findByText("VDSQ-000623");
     expect(
-      screen.queryByRole("button", { name: "Ya está boleteada" }),
+      screen.queryByRole("button", { name: "Ya está facturado" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
   });
 
-  it("los demás cargos emiten directo, y la factura pide el RUT", async () => {
+  it("§9.78: la fila lleva «Ya está facturado» (sin «Emitir DTE») y saca la reserva tras confirmar", async () => {
+    vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
     pintar(false);
-    const botones = await screen.findAllByRole("button", {
-      name: "Emitir DTE",
+    await screen.findByText("VDSQ-000623");
+    expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
+    const botones = screen.getAllByRole("button", {
+      name: "Ya está facturado",
     });
-    expect(botones.length).toBe(2);
+    expect(botones).toHaveLength(2);
     fireEvent.click(botones[0]);
-    expect(
-      screen.getByRole("button", { name: "Ya está boleteada" }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Factura" }));
+    fireEvent.click(
+      within(screen.getByText("VDSQ-000623").closest("tr")!).getByRole(
+        "button",
+        { name: "Ya está facturado" },
+      ),
+    );
+    await waitFor(() =>
+      expect(api.marcarYaBoleteada).toHaveBeenCalledWith(
+        "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
+      ),
+    );
+  });
+
+  it("§9.78: la factura va de a una desde arriba y pide el RUT", async () => {
+    pintar(false);
+    await screen.findByText("VDSQ-000623");
+    const factura = screen.getByRole("button", { name: "Emitir factura" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
+    fireEvent.click(screen.getByText("VDSQ-000700"));
+    expect(factura).toBeDisabled();
+    fireEvent.click(screen.getByText("VDSQ-000700"));
+    fireEvent.click(factura);
     expect(
       screen.getByRole("button", { name: "Emitir factura por $100.000" }),
     ).toBeDisabled();
