@@ -24,6 +24,9 @@ vi.mock("../../services/solicitudes.service", () => ({
 vi.mock("../../components/toast/Toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warn: vi.fn() },
 }));
+vi.mock("../postventa/facturacion/CamposDelReceptor", () => ({
+  default: () => null,
+}));
 vi.mock("../../components/FileViewLink", () => ({
   default: () => <span>Ver PDF</span>,
 }));
@@ -114,18 +117,32 @@ describe("las solicitudes de recepción (§9.45)", () => {
     expect(screen.getAllByText(/huesped@correo\.cl/).length).toBe(3);
   });
 
-  it("«Emitir» la aprueba y emite; «Rechazar» pregunta y la deja sin emitir", async () => {
+  it("§9.80: se marcan y «Emitir seleccionadas» abre la misma ventana; salen tal como se pidieron", async () => {
     abrir();
-    const aprobar = await screen.findAllByRole("button", {
-      name: "Emitir",
+    const boton = await screen.findByRole("button", {
+      name: /Emitir seleccionadas/,
     });
-    fireEvent.click(aprobar[0]);
-    await waitFor(() => expect(api.aprobarSolicitud).toHaveBeenCalledWith(2));
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole("button", { name: "Rechazar" })[0],
-      ).toBeEnabled(),
+    expect(boton).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Emitir" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todas" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
     );
+    expect(
+      screen.getByText("¿Emitir 2 boletas por $120.000?"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 2 boletas" }),
+    );
+    await screen.findByText("Emitir seleccionadas: resultado");
+    expect(vi.mocked(api.aprobarSolicitud).mock.calls.map((c) => c[0])).toEqual(
+      [2, 1],
+    );
+  });
+
+  it("«Rechazar» sigue por fila: pregunta y la deja sin emitir", async () => {
+    abrir();
+    await screen.findAllByRole("button", { name: "Rechazar" });
     fireEvent.click(screen.getAllByRole("button", { name: "Rechazar" })[1]);
     fireEvent.change(screen.getByPlaceholderText("Motivo (opcional)"), {
       target: { value: "Ya boleteada" },

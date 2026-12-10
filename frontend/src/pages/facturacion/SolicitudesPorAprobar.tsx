@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import FileViewLink from "../../components/FileViewLink";
 import { toast } from "../../components/toast/Toast";
-import { MEDIOS_DE_PAGO, marcaDelAmbiente } from "../../constants/facturacion";
+import { MEDIOS_DE_PAGO } from "../../constants/facturacion";
 import {
   aprobarSolicitud,
   getSolicitudes,
@@ -17,6 +17,9 @@ import ChipDeDias from "./ChipDeDias";
 import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
 import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
+import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
+import type { FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
+import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { matchesSearch } from "../../utils/searchMatch";
 
 // «SOLICITUDES» (doc 19 §9.45). Felipe, 09-11: recepción ya no emite al
@@ -26,6 +29,33 @@ import { matchesSearch } from "../../utils/searchMatch";
 // siempre, y «Rechazar» la deja sin emitir (su plata sigue en la caja del
 // turno). Dos del mismo día con el mismo tipo, total y medio se avisan en
 // ámbar. Una tabla con las mismas seis columnas arriba y abajo.
+// §9.80 (Felipe, 09-12-2026: *"yo la selecciono y sigue el mismo proceso
+// lógico"*): como en Eventos y Cabañas, se marcan y «Emitir seleccionadas»
+// abre la misma ventana; cada una sale tal como la pidió recepción (el
+// motor emite lo pedido: el tipo y el medio no se cambian ahí). «Rechazar»
+// sigue por fila.
+
+/** La solicitud como fila de la ventana común: fija, tal como se pidió. */
+const filaDe = (s: Solicitud): FilaParaEmitir => ({
+  id: String(s.id),
+  titulo: s.para ?? nombreDelTipo(s.tipo),
+  detalle: loVendido(s),
+  quien: s.rut ?? s.solicitada_por_nombre,
+  monto: s.total,
+  inicial: {
+    tipo: s.tipo === 33 ? "factura" : "boleta",
+    medio: s.medio_de_pago,
+    correo: s.correo ?? "",
+    receptor: RECEPTOR_VACIO,
+  },
+  fija: "Sale tal como la pidió recepción: para cambiarla, recházala y que la pida de nuevo.",
+});
+
+const emitirSolicitud = async (id: string): Promise<ResultadoDeLaFila> => {
+  const r = await aprobarSolicitud(Number(id));
+  if (r.documento.estado === "por_confirmar") return { como: "por_confirmar" };
+  return { como: "emitida", folio: r.documento.folio, aviso: r.aviso ?? null };
+};
 
 const medioDe = (m: string) =>
   MEDIOS_DE_PAGO.find((x) => x.value === m)?.label ?? m;
@@ -66,9 +96,10 @@ const loVendidoConMontos = (s: Solicitud) =>
 
 // Las mismas seis columnas en «Por aprobar» y en «Resueltas» (Felipe: lo que
 // se repite va siempre en el mismo lugar).
-const COLUMNAS = (
+const columnas = (casilla: ReactNode = null) => (
   <>
     <colgroup>
+      <col className="w-9" />
       <col className="w-28" />
       <col />
       <col className="w-64" />
@@ -79,7 +110,8 @@ const COLUMNAS = (
     </colgroup>
     <thead>
       <tr className="text-left text-xs text-gray-500">
-        <th className="px-2 py-2 pl-4 font-medium">Pedida</th>
+        <th className="pl-3">{casilla}</th>
+        <th className="px-2 py-2 font-medium">Pedida</th>
         <th className="px-2 py-2 font-medium">Documento</th>
         <th className="px-2 py-2 font-medium">Pago y correo</th>
         <th className="px-2 py-2 text-right font-medium">Total</th>
@@ -114,6 +146,8 @@ export default function SolicitudesPorAprobar({
   const [rechazando, setRechazando] = useState<number | null>(null);
   const [motivo, setMotivo] = useState("");
   const [buscar, setBuscar] = useState("");
+  const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
+  const [enTanda, setEnTanda] = useState<Solicitud[] | null>(null);
 
   const todas = consulta.data?.solicitudes ?? [];
   const solicitudes = origen ? todas.filter((s) => s.origen === origen) : todas;
@@ -149,23 +183,6 @@ export default function SolicitudesPorAprobar({
     void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
   };
 
-  const aprobar = async (s: Solicitud) => {
-    setOcupada(s.id);
-    try {
-      const r = await aprobarSolicitud(s.id);
-      if (r.aviso) toast.warn(r.aviso, { sticky: true });
-      else
-        toast.success(
-          `${nombreDelTipo(r.documento.tipo)} N° ${r.documento.folio} emitida${marcaDelAmbiente(r.documento.ambiente)}.`,
-        );
-    } catch (e) {
-      toast.error(humanizeApiError(e, "No se pudo emitir la solicitud."));
-    } finally {
-      setOcupada(null);
-      refrescar();
-    }
-  };
-
   const rechazar = async (s: Solicitud) => {
     setOcupada(s.id);
     try {
@@ -188,6 +205,18 @@ export default function SolicitudesPorAprobar({
   // Cada solicitud en dos líneas, y nada se parte: lo que no cabe termina
   // en «…» y se lee entero al pasar el mouse (Felipe, 09-11: «mejoremos
   // estas tablas»; la maqueta que aprobó).
+  const marcar = (id: number, si: boolean) =>
+    setMarcadas((m) => {
+      const n = new Set(m);
+      if (si) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const marcables = porResolver.filter((s) => s.estado === "pendiente");
+  const elegidas = enEspera.filter(
+    (s) => s.estado === "pendiente" && marcadas.has(s.id),
+  );
+
   const fila = (s: Solicitud, conAcciones: boolean) => {
     const igual = s.igual_a ? todas.find((o) => o.id === s.igual_a) : null;
     const cuando =
@@ -197,8 +226,31 @@ export default function SolicitudesPorAprobar({
     const documento = `${nombreDelTipo(s.tipo)}${s.para ? ` · ${s.para}` : ""}`;
     const vendido = `${s.rut ? `${s.rut} · ` : ""}${loVendido(s)}`;
     return [
-      <tr key={s.id} className="border-t border-gray-100">
-        <td className={`${CELDA} whitespace-nowrap pl-4 text-gray-900`}>
+      <tr
+        key={s.id}
+        onClick={(ev) => {
+          // Como en Eventos y Cabañas: pinchar la fila la marca.
+          if (
+            !conAcciones ||
+            s.estado !== "pendiente" ||
+            (ev.target as HTMLElement).closest("a, button, input, label")
+          )
+            return;
+          marcar(s.id, !marcadas.has(s.id));
+        }}
+        className={`border-t border-gray-100 ${conAcciones && marcadas.has(s.id) ? "bg-blue-50" : ""} ${conAcciones && s.estado === "pendiente" ? "cursor-pointer hover:bg-blue-50/60" : ""}`}
+      >
+        <td className={`${CELDA} pl-3`}>
+          {conAcciones && s.estado === "pendiente" && (
+            <input
+              type="checkbox"
+              aria-label={`Marcar la solicitud de ${hora(s.created_at)}`}
+              checked={marcadas.has(s.id)}
+              onChange={(ev) => marcar(s.id, ev.target.checked)}
+            />
+          )}
+        </td>
+        <td className={`${CELDA} whitespace-nowrap text-gray-900`}>
           {cuando}
           {conAcciones && (
             <span className="ml-1.5">
@@ -260,15 +312,6 @@ export default function SolicitudesPorAprobar({
                 >
                   Rechazar
                 </button>
-                <button
-                  type="button"
-                  disabled={ocupada !== null}
-                  title="Aprobar y emitir"
-                  onClick={() => void aprobar(s)}
-                  className="min-w-[5.5rem] rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {ocupada === s.id ? "Emitiendo…" : "Emitir"}
-                </button>
               </span>
             ) : (
               <span className="text-gray-300">—</span>
@@ -292,7 +335,7 @@ export default function SolicitudesPorAprobar({
       </tr>,
       conAcciones && rechazando === s.id && (
         <tr key={`${s.id}-rechazar`}>
-          <td colSpan={6} className="px-4 pb-2.5">
+          <td colSpan={7} className="px-4 pb-2.5">
             <div className="flex flex-wrap items-center justify-end gap-2">
               <input
                 type="text"
@@ -318,7 +361,7 @@ export default function SolicitudesPorAprobar({
       ),
       conAcciones && igual && (
         <tr key={`${s.id}-igual`}>
-          <td colSpan={6} className="px-4 pb-2.5">
+          <td colSpan={7} className="px-4 pb-2.5">
             <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
               <AlertTriangle size={13} />
               Igual a otra de las {hora(igual.created_at)} (
@@ -330,7 +373,7 @@ export default function SolicitudesPorAprobar({
       ),
       conAcciones && s.error && (
         <tr key={`${s.id}-error`}>
-          <td colSpan={6} className="px-4 pb-2.5">
+          <td colSpan={7} className="px-4 pb-2.5">
             <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-800">
               {s.estado === "emitiendo"
                 ? `No se sabe si salió: ${s.error}. Revísala en «Documentos» antes de hacer nada.`
@@ -344,7 +387,24 @@ export default function SolicitudesPorAprobar({
 
   const cuerpo = (filas: Solicitud[], conAcciones: boolean) => (
     <table className={`${CLASE_TABLA} min-w-[58rem] table-fixed`}>
-      {COLUMNAS}
+      {columnas(
+        conAcciones && marcables.length > 0 ? (
+          <input
+            type="checkbox"
+            aria-label="Marcar todas"
+            checked={marcables.every((s) => marcadas.has(s.id))}
+            onChange={(ev) =>
+              setMarcadas((m) => {
+                const n = new Set(m);
+                for (const s of marcables)
+                  if (ev.target.checked) n.add(s.id);
+                  else n.delete(s.id);
+                return n;
+              })
+            }
+          />
+        ) : null,
+      )}
       <tbody>{filas.map((s) => fila(s, conAcciones))}</tbody>
     </table>
   );
@@ -354,10 +414,41 @@ export default function SolicitudesPorAprobar({
 
   return (
     <div className="space-y-6">
+      {enTanda && (
+        <EmisionDeSeleccionadas
+          filas={enTanda.map(filaDe)}
+          fuente="lo que pidió recepción"
+          emitirUna={emitirSolicitud}
+          onCambio={refrescar}
+          onCerrar={() => {
+            setEnTanda(null);
+            setMarcadas(new Set());
+            refrescar();
+          }}
+        />
+      )}
       <CajaDePendientes
         buscar={buscar}
         onBuscar={setBuscar}
         placeholder="Buscar por cliente, RUT, correo, quién la pidió o lo vendido"
+        accion={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEnTanda(elegidas)}
+              disabled={elegidas.length === 0}
+              title={
+                elegidas.length === 0
+                  ? "Marca las solicitudes que vas a emitir"
+                  : undefined
+              }
+              className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              Emitir seleccionadas
+              {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
+            </button>
+          </div>
+        }
         vacio={
           enEspera.length === 0
             ? "No hay solicitudes esperando."
