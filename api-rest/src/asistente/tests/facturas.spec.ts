@@ -614,7 +614,7 @@ describe('el correo a pedido que BelIA envía, con las facturas (doc 20 §22)', 
     );
   });
 
-  it('con «en el hilo» lo pasa al servicio, y la tarjeta dice en qué hilo y buzón queda (doc 20 §27)', async () => {
+  it('con «en el hilo» lo pasa al servicio, y la tarjeta dice en qué hilo y buzón queda (doc 20 §28)', async () => {
     const { chat, respuestas } = armar();
     respuestas.preparar.mockResolvedValueOnce({
       ...listo,

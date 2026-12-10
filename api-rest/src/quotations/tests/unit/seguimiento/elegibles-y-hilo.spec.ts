@@ -405,7 +405,7 @@ describe('dónde queda el borrador (doc 18 §3)', () => {
   });
 });
 
-describe('el último hilo con el cliente, para «en el hilo» (doc 20 §27)', () => {
+describe('el último hilo con el cliente, para «en el hilo» (doc 20 §28)', () => {
   // BelIA usa `decidirRespuesta` cuando la persona pide el correo «en el
   // hilo» y no hay hilo de la cotización: el caso de la 500 (10-12-2026),
   // cuyo hilo estaba en felipe@ con un asunto sin su N°.
