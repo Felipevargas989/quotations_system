@@ -1898,6 +1898,8 @@ Tres pedidos de Felipe del 05-12-2026.
      filas nunca se parten. Probado con PDF de Chrome: un día con 9
      garzones manda el staff y las generales enteros a la página 2; uno
      con 20 parte el evento y repite los títulos.
+     *Desde el §25 (10-12-2026) el bloque que salta entero es el cargo:
+     ya no hay bloques de evento, planta ni staff.*
    - **Las tareas se guardan al salir de la casilla** (Escape deshace),
      sin botón; al guardar solo se pone verde el borde un momento (roja si
      falló). Las Notas del día, al agregar o borrar cada una. Vaciar las
@@ -2145,3 +2147,58 @@ Pruebas: `api-rest/src/people/tests/dia-libre.spec.ts` (el ciclo, la
 ventana, sin fin, sin turno, y que la proyección y el día extra lo usan)
 y `frontend/src/utils/diaLibre.test.ts` (la gemela y la pregunta del día
 extra).
+
+## 25. EL PLAN DEL DÍA POR CARGO (10-12-2026, en el laboratorio)
+
+Felipe, 10-12-2026: para coordinar el día quiere ver a la gente **agrupada
+por cargo** —toda la cocina junta, todos los garzones juntos— y el evento
+como una etiqueta chica en cada fila. Del orden: *«mantener siempre junto
+a cocina y garzón, que es lo más jodido. Y aseo, al final mantención»*.
+Aprobó la maqueta: *«Sí, en el lab»*. La vista por cargo **reemplaza** a
+la anterior, sin botón para elegir, en la pantalla y en la hoja impresa.
+Solo pantalla, sin migración.
+
+- **Una sola lista.** Los bloques «Personal de eventos» (por evento),
+  «Personal de planta» y «Personal staff» del Plan del día se funden en
+  una lista agrupada por cargo con toda la gente del día que no es
+  huérfana. Cada grupo lleva su título (franja gris, el cargo en negrita)
+  con «· N personas · N h», el **«n de m»** si algún evento del día pide
+  ese cargo (suma lo que piden todos; ámbar si falta) y, a la derecha, el
+  **subtotal del cargo** (sin dinero en la hoja).
+- **El orden de los cargos** (`planPorCargo.ts`, `compararCargos`):
+  primero lo que contiene «cocina», después «garz», el resto por
+  abecedario, penúltimo «aseo» y último «manten» (sin tildes ni
+  mayúsculas: «Ayudante de cocina» va junto a Cocina).
+- **Dentro del cargo**, por hora de entrada (sin hora, al final); a igual
+  hora, por nombre; la silla vacía («Falta por conseguir») al final.
+- **Las columnas en pantalla:** Persona · Evento · Tipo · Horario · Horas
+  · Tarea AM · Tarea PM · Estado · Pago. El evento es una píldora verde
+  «#703» (el verde de los eventos en la sábana; el cliente al pasar el
+  mouse); el tipo, «planta» en azul o «freelance» en lila.
+- **Un cargo pedido sin nadie** igual aparece como grupo, con una fila
+  ámbar «nadie puesto todavía» y la etiqueta de cada evento que lo pide.
+- **El pie:** antes del «Total del día», el costo de cada evento («#705
+  $31.000») y «Sin evento» si la gente sin evento suma. El total no
+  cambia: todo lo que no es huérfano.
+- **Sin cambios:** las tarjetas de los eventos, los huérfanos aparte en
+  ámbar (con la misma tabla, sin subtotal), las tareas en vivo, las Notas
+  del día y lo marcado `data-dinero` fuera de la hoja.
+- **La hoja (carta):** las mismas agrupaciones y el mismo orden; Persona ·
+  Evento («#703» como texto) · Horario · Colación · Tarea AM · Tarea PM ·
+  Llegó. Arriba, los eventos del día en una línea cada uno («#705 ·
+  Cliente · N personas»), porque las tarjetas no se imprimen y la hoja
+  perdía a qué corresponde cada número. Cada cargo es un bloque
+  `data-bloque-hoja` que salta entero. La columna «cargo» de 15 mm pasa a
+  ser «evento» de 13 mm; las tareas siguen de 48 mm (`imprimirHoja.ts`).
+- **Qué reemplaza:** del §16, el cargo abreviado en cada fila de la hoja
+  (`cargoCorto` se borró: el cargo es el título del grupo); del §21, los
+  bloques que saltaban enteros (cada evento, la planta, el staff). También
+  salió `BloqueDelResumen.tsx`.
+
+Pantalla: `ResumenDelDia.tsx`, `TablaPorCargo.tsx` y `planPorCargo.ts`
+(agrupar, ordenar, la cobertura sumada y el costo por evento). Pruebas:
+`planPorCargo.test.ts` (el jueves 10-12-2026: Cocina $25.000, Garzón
+$93.000, #705 $31.000 y #703 $87.000; el empate de hora, la silla vacía,
+la cobertura entre dos eventos), `TablaPorCargo.test.tsx` (la etiqueta
+del evento, «nadie puesto todavía», la hoja sin tipo ni dinero) e
+`imprimirHoja.test.ts` (los anchos).
