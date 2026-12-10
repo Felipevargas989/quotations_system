@@ -204,6 +204,7 @@ export class PaymentsController {
     return this.paymentsService.createPaymentTransaction(
       createPaymentTransactionDto,
       user.company_id,
+      user.id,
     );
   }
 
@@ -221,6 +222,7 @@ export class PaymentsController {
     return this.paymentsService.createOverflowPaymentTransaction(
       createOverflowTransactionDto,
       user.company_id,
+      user.id,
     );
   }
 

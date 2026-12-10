@@ -1745,6 +1745,9 @@ function EventModal({
                                   {txs.length === 1 && txs[0].notes
                                     ? ` · ${txs[0].notes}`
                                     : ""}
+                                  {txs.length === 1 && txs[0].registrado_por
+                                    ? ` · registró ${txs[0].registrado_por}`
+                                    : ""}
                                 </div>
                               </div>
                             </div>
@@ -1825,6 +1828,9 @@ function EventModal({
                                       {clp(t.amount)}
                                     </span>
                                     {t.notes ? ` · ${t.notes}` : ""}
+                                    {t.registrado_por
+                                      ? ` · registró ${t.registrado_por}`
+                                      : ""}
                                   </span>
                                   {txActions(t)}
                                 </div>
