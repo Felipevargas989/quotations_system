@@ -71,3 +71,22 @@ export const semanaConUnDiaDeMas = (
   ).size;
   return suyos > 0 && yaTiene >= suyos;
 };
+
+/**
+ * ¿Quitar esta jornada del staff la deja DORMIDA en el motor, en vez de
+ * borrarla? (`removeStaff`): la planta en su día de patrón, salvo el día
+ * agregado a mano en su libre. Gemela de la regla del motor: si cambia
+ * una, cambia la otra.
+ */
+export const quedaDormida = (
+  fila: Asignacion,
+  persona: Persona | null | undefined,
+): boolean => {
+  if (fila.quotation_id !== null) return false;
+  if (fila.kind === "planta" && fila.ajuste !== "trabaja") return true;
+  return (
+    !!persona &&
+    persona.default_kind === "planta" &&
+    !esDiaLibre(persona, iso(fila.day))
+  );
+};
