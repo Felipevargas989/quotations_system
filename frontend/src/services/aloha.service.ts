@@ -58,7 +58,7 @@ export const boletearReserva = async (
   },
 ): Promise<{
   solicitud?: Solicitud;
-  boleta?: { id: number; folio: number | null } | null;
+  boleta?: { id: number; folio: number | null; estado?: string } | null;
   factura?: { id: number; folio: number | null } | null;
   aviso?: string | null;
 }> =>
@@ -68,7 +68,7 @@ export const boletearReserva = async (
     datos,
   )) as {
     solicitud?: Solicitud;
-    boleta?: { id: number; folio: number | null } | null;
+    boleta?: { id: number; folio: number | null; estado?: string } | null;
     factura?: { id: number; folio: number | null } | null;
     aviso?: string | null;
   };

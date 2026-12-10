@@ -4665,3 +4665,32 @@ Felipe, revisando la franja del §9.74 (*"El resto está ok"*):
   `aloha_reserva_id`. Y la Recepción de Felipe sí muestra lo pendiente en
   producción (1 solicitud, $15.000); el laboratorio no tiene ninguna
   pendiente, por eso no aparece la franja.
+
+### §9.77 Varias boletas de Cabañas a la vez (09-12-2026, sin migración, solo en el laboratorio)
+
+Felipe: *"en Cabaña no puedo, al igual que en eventos, seleccionar varios y
+emitir las boletas más masivas en vez de hacerlo uno por uno"*; con la
+propuesta: *"Ok, construirlo en el laboratorio"*.
+
+- **Marcar.** Cada cabaña que se puede boletear ahora (ni «Revisar» ni «En
+  camino») tiene su casilla, y pinchar la fila la marca, como en «Por
+  facturar». «Emitir seleccionadas (N)» en la línea del buscador; para
+  recepción, «Solicitar seleccionadas (N)», que deja una solicitud por
+  cabaña.
+- **La ventana** (`EmisionEnTanda`): «¿Emitir N boletas por $X?» con
+  cabaña, huésped, monto, medio de pago («Medio de pago para todas» y
+  cambio por fila) y correo editable (el de Aloha). La fila sin correo
+  válido o sin medio queda en ámbar con lo que le falta y no entra en la
+  cuenta ni sale hasta completarla.
+- **La emisión** (`tanda.ts`): de a una con el mismo `POST
+  /aloha/reservas/:id/boleta` de siempre, así que el motor relee Aloha y
+  revisa el candado en cada una. Se detiene en la primera que falla o
+  queda por confirmar: lo emitido queda emitido y lo que sigue no se manda.
+  Al terminar, cada fila dice su N°, «Solicitada», «Por confirmar» o por
+  qué no salió.
+- **Solo boletas.** La factura y «Ya está boleteada» siguen de a una. El
+  motor no cambia.
+- Pruebas: `tanda.test.ts` (en orden, la fila que falla, el corte a la
+  mitad, recepción), `EmisionEnTanda.test.tsx` (las filas sin correo en
+  ámbar, «aplicar a todas», resultados) y dos en
+  `CabanasPorBoletear.test.tsx`. Sin emisión real contra facturacion.cl.
