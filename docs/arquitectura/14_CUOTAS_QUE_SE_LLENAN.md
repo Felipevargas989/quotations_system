@@ -242,8 +242,9 @@ transferencias.
    de caja sigue viendo cuándo se espera cada peso.
 5. Todo suma **al peso** el total de la cotización (`pesos()`), y nunca
    queda una cuota en $0.
-6. **La varita ordena con lo cargado**: nunca corrige un monto ni una
-   fecha. La IA solo revisa (ver abajo).
+6. ~~La varita ordena con lo cargado~~ — **reemplazada el 10-12-2026 por
+   «La varita ordena por el comprobante leído»** (caso 210, más abajo).
+   Sigue sin corregir montos ni fechas: si lo leído no calza, no ordena.
 
 El ejemplo queda: **$1.376.000** (Pago 1 · Transferencia, 01-12),
 **$1.028.000** (Pago 2 · Transferencia, 01-12) y **$122.700** con la fecha,
@@ -259,6 +260,42 @@ que cada pago esté en una sola pieza ni las etiquetas «Pago N».
 **Cuándo no ordena** (lo dice en el modal, sin botón de aplicar): sin
 pagos; un registro de $0; una pieza sin cuota; si las cuotas no suman el
 total (el portero); si lo pagado supera lo que se cobra.
+
+### La varita ordena por el comprobante leído (Felipe, 10-12-2026, caso 210)
+
+En producción la varita ordenó el **210** (total $172.500) en **3 cuotas**
+($131.250, $3.750 y $37.500) cuando lo real fueron **2 transferencias**:
+$135.000 del 23-10-2025 (cargada en dos registros, con el **mismo archivo
+subido dos veces**) y $37.500 del 14-12-2025. BelIA había leído bien los
+comprobantes; el orden salió de lo cargado. Felipe: *«esto tiene que leer
+las imágenes. Si son 2 comprobantes, dejar 2 comprobantes en total»*.
+
+Reglas aprobadas con la maqueta (10-12-2026):
+
+1. **Una línea por transferencia real**, y la transferencia real la define
+   el comprobante leído (monto y fecha). Los pagos cuyos comprobantes dicen
+   la misma transferencia y cuyo monto cargado **suma justo lo leído** se
+   juntan en uno (el 210: $131.250 + $3.750 = $135.000).
+2. **Efectivo**: sin comprobante, se ordena con lo cargado.
+3. **Todo lo que no es efectivo** (transferencia, tarjeta, cheque, «Otro»)
+   necesita su comprobante leído. Si falta, no se alcanzó a leer, no parece
+   un comprobante o no se lee el monto o la fecha, la varita **no ordena**
+   y lista cuáles faltan (se cargan con «Rectificar» en ese pago).
+4. Si lo leído **no calza** con lo cargado (monto o fecha), avisa y no
+   ordena.
+5. **Gemelos**: dos pagos cuyos comprobantes dicen el mismo monto y fecha y
+   cada uno está cargado por ese monto pueden ser un pantallazo repetido o
+   dos pagos iguales: la varita pregunta y no ordena.
+
+La regla pura vive en `payments/transferencias-reales.ts`
+(`revisarPorComprobante` y `juntarPorComprobante`); el servicio corre
+primero los porteros de `planOrdenado` con lo cargado, después lee los
+comprobantes, revisa, junta los pagos de una misma transferencia y recién
+ahí arma el orden. Al aplicar, la pieza del primer registro crece al monto
+de la transferencia y las demás se borran (la foto del plan las guarda).
+Medido el 10-12-2026 en producción (VDS): 12 eventos tienen el mismo archivo
+en dos pagos distintos (solo el 210 se ordenó) y 21 tienen algún pago que
+no es efectivo sin comprobante; esos no se ordenan hasta cargarlo.
 
 **Proponer y aplicar.** Proponer (`POST /payments/ordenar/propuesta`) no
 cambia nada: devuelve los pagos, los saldos, el total, los avisos y una

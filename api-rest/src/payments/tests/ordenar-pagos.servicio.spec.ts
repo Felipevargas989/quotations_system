@@ -52,6 +52,14 @@ class Base {
   piezas: Pieza[] = [];
   fotos: unknown[] = [];
   fallarFoto = false;
+  /** Lo que BelIA ya leyó de cada comprobante (la caché). */
+  lecturas: {
+    ruta: string;
+    es_comprobante: boolean;
+    monto: number | null;
+    fecha: string | null;
+    medio: string | null;
+  }[] = [];
   private siguiente = 1;
   private ok = <T>(data: T) => Promise.resolve({ data, error: null });
 
@@ -105,7 +113,9 @@ class Base {
       this.cuotas.push({ ...c, id, paid_date: null });
       return Promise.resolve(id);
     }),
-    lecturas: jest.fn().mockResolvedValue([]),
+    lecturas: jest.fn((_empresa: number, rutas: string[]) =>
+      Promise.resolve(this.lecturas.filter((l) => rutas.includes(l.ruta))),
+    ),
     guardarLectura: jest.fn().mockResolvedValue(undefined),
     descargarComprobante: jest.fn(),
     cotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
@@ -210,8 +220,29 @@ function ejemplo(base: Base) {
     pago_grupo: grupo,
     payment_method: 'Transferencia',
     notes: null,
-    receipt_photo_url: id === 1 ? 'c1/payment-receipts/q/c1/a.jpg' : null,
+    receipt_photo_url:
+      id === 1
+        ? 'c1/payment-receipts/q/c1/a.jpg'
+        : id === 3
+          ? 'c1/payment-receipts/q/c1/b.jpg'
+          : null,
   });
+  base.lecturas = [
+    {
+      ruta: 'c1/payment-receipts/q/c1/a.jpg',
+      es_comprobante: true,
+      monto: 1376000,
+      fecha: HOY_LEJANO,
+      medio: 'Transferencia',
+    },
+    {
+      ruta: 'c1/payment-receipts/q/c1/b.jpg',
+      es_comprobante: true,
+      monto: 1028000,
+      fecha: HOY_LEJANO,
+      medio: 'Transferencia',
+    },
+  ];
   base.piezas = [
     p(1, 'c1', 1271219, 'A', '10:00'),
     p(2, 'c2', 104781, 'A', '10:00'),
@@ -231,11 +262,10 @@ describe('La varita «Ordenar pagos» (servicio)', () => {
     expect(r.puede).toBe(true);
     expect(r.yaOrdenado).toBe(false);
     expect(r.pagos.map((p) => [p.numero, p.monto, p.comprobante])).toEqual([
-      // El comprobante del pago 1 no se pudo leer (el lector no devuelve
-      // nada): queda «sin leer» y no bota la propuesta.
-      [1, 1376000, 'sin_leer'],
-      [2, 1028000, 'sin_comprobante'],
+      [1, 1376000, 'calza'],
+      [2, 1028000, 'calza'],
     ]);
+    expect(r.pendientes).toEqual([]);
     expect(r.saldos).toEqual([
       expect.objectContaining({ amount: 122700, due_date: '2099-12-20' }),
     ]);
@@ -401,5 +431,168 @@ describe('La varita «Ordenar pagos» (servicio)', () => {
     ejemplo(base);
     const { varita } = base.servicios('cancelada');
     await expect(varita.proponer(Q, 1)).rejects.toThrow(/anulado/);
+  });
+});
+
+/**
+ * EL CASO 210 (producción, 10-12-2026): total $172.500; una transferencia
+ * de $135.000 del 23-10-2025 cargada en dos registros ($131.250 y $3.750,
+ * el mismo archivo subido dos veces) y otra de $37.500 del 14-12-2025. La
+ * primera varita dejó 3 cuotas; lo real son 2 transferencias.
+ */
+function caso210(base: Base, ordenadoMal = false) {
+  const cuota = (
+    id: string,
+    n: number,
+    amount: number,
+    due_date: string,
+    payment_type: string,
+  ): Cuota => ({
+    id,
+    quotation_id: Q,
+    payment_number: n,
+    amount,
+    due_date,
+    status: 'pagado',
+    paid_date: due_date,
+    payment_type,
+    notes: null,
+  });
+  // Antes de la varita: 2 cuotas. Después de la primera varita: 3.
+  base.cuotas = ordenadoMal
+    ? [
+        cuota('k1', 1, 131250, '2025-10-23', 'Pago 1 · Transferencia'),
+        cuota('k2', 2, 3750, '2025-10-23', 'Pago 2 · Transferencia'),
+        cuota('k3', 3, 37500, '2025-12-14', 'Pago 3 · Transferencia'),
+      ]
+    : [
+        cuota('k1', 1, 131250, '2025-10-23', 'Abono'),
+        cuota('k2', 2, 41250, '2025-12-20', 'Saldo'),
+      ];
+  const pieza = (
+    id: number,
+    payment_id: string,
+    amount: number,
+    grupo: string,
+    fecha: string,
+    archivo: string,
+  ): Pieza => ({
+    id,
+    payment_id,
+    quotation_id: Q,
+    amount,
+    transaction_date: fecha,
+    created_at: `${fecha}T15:00:${id % 60}Z`,
+    pago_grupo: grupo,
+    payment_method: 'Transferencia',
+    notes: null,
+    receipt_photo_url: `c1/payment-receipts/${Q}/${archivo}`,
+  });
+  base.piezas = [
+    pieza(185, 'k1', 131250, 'G185', '2025-10-23', 'a.jpg'),
+    pieza(186, 'k2', 3750, 'G186', '2025-10-23', 'b.jpg'),
+    pieza(
+      284,
+      ordenadoMal ? 'k3' : 'k2',
+      37500,
+      'G284',
+      '2025-12-14',
+      'c.jpeg',
+    ),
+  ];
+  const leida = (archivo: string, monto: number, fecha: string) => ({
+    ruta: `c1/payment-receipts/${Q}/${archivo}`,
+    es_comprobante: true,
+    monto,
+    fecha,
+    medio: 'Transferencia',
+  });
+  base.lecturas = [
+    leida('a.jpg', 135000, '2025-10-23'),
+    leida('b.jpg', 135000, '2025-10-23'),
+    leida('c.jpeg', 37500, '2025-12-14'),
+  ];
+}
+
+describe('La varita ordena por el comprobante leído (caso 210)', () => {
+  it('propone 2 transferencias, no 3: junta los dos registros del mismo comprobante', async () => {
+    const base = new Base();
+    caso210(base);
+    const { varita } = base.servicios('realizada', 172500);
+    const r = await varita.proponer(Q, 1);
+    expect(r.puede).toBe(true);
+    expect(
+      r.pagos.map((p) => [p.numero, p.monto, p.fecha, p.comprobante]),
+    ).toEqual([
+      [1, 135000, '2025-10-23', 'calza'],
+      [2, 37500, '2025-12-14', 'calza'],
+    ]);
+    expect(r.saldos).toEqual([]);
+    expect(r.avisos).toEqual([
+      'Junta 2 registros ($131.250 + $3.750) en una transferencia de $135.000 del 23-10-2025: sus comprobantes dicen el mismo pago.',
+    ]);
+  });
+
+  it('aplicar deja 2 cuotas pagadas ($135.000 y $37.500), una pieza por transferencia', async () => {
+    const base = new Base();
+    caso210(base);
+    const { varita } = base.servicios('realizada', 172500);
+    await varita.aplicar(Q, (await varita.proponer(Q, 1)).huella, usuario);
+    expect(base.plan()).toEqual([
+      [1, 135000, '2025-10-23', 'Pago 1 · Transferencia', 'pagado'],
+      [2, 37500, '2025-12-14', 'Pago 2 · Transferencia', 'pagado'],
+    ]);
+    expect(base.piezas.map((p) => [p.id, p.amount])).toEqual([
+      [185, 135000],
+      [284, 37500],
+    ]);
+    // La foto guarda los 3 registros de antes, con sus comprobantes.
+    expect((base.fotos[0] as { pagos: unknown[] }).pagos).toHaveLength(3);
+  });
+
+  it('el 210 tal como quedó en producción (3 cuotas) vuelve a 2 con la varita nueva', async () => {
+    const base = new Base();
+    caso210(base, true);
+    const { varita } = base.servicios('realizada', 172500);
+    const r = await varita.proponer(Q, 1);
+    expect(r.yaOrdenado).toBe(false);
+    await varita.aplicar(Q, r.huella, usuario);
+    expect(base.plan()).toEqual([
+      [1, 135000, '2025-10-23', 'Pago 1 · Transferencia', 'pagado'],
+      [2, 37500, '2025-12-14', 'Pago 2 · Transferencia', 'pagado'],
+    ]);
+    expect(base.cuotas.reduce((s, c) => s + c.amount, 0)).toBe(172500);
+    // Y una segunda vez ya no toca nada.
+    expect((await varita.proponer(Q, 1)).yaOrdenado).toBe(true);
+  });
+
+  it('una transferencia sin comprobante: no ordena y pide cargarlo', async () => {
+    const base = new Base();
+    caso210(base);
+    base.piezas[2].receipt_photo_url = null;
+    const { varita } = base.servicios('realizada', 172500);
+    const antes = JSON.stringify([base.cuotas, base.piezas]);
+    const r = await varita.proponer(Q, 1);
+    expect(r.puede).toBe(false);
+    expect(r.motivo).toMatch(/necesita su comprobante/);
+    expect(r.pendientes).toEqual([
+      'Transferencia de $37.500 del 14-12-2025: no tiene comprobante. Cárgalo con «Rectificar» en ese pago.',
+    ]);
+    await expect(varita.aplicar(Q, r.huella, usuario)).rejects.toThrow(
+      /no tiene comprobante/,
+    );
+    expect(JSON.stringify([base.cuotas, base.piezas])).toBe(antes);
+    expect(base.fotos).toHaveLength(0);
+  });
+
+  it('lo leído no calza con lo cargado: avisa y no ordena', async () => {
+    const base = new Base();
+    caso210(base);
+    base.lecturas[2].monto = 40000;
+    const { varita } = base.servicios('realizada', 172500);
+    const r = await varita.proponer(Q, 1);
+    expect(r.puede).toBe(false);
+    expect(r.motivo).toMatch(/no calzan/);
+    expect(r.pendientes[0]).toMatch(/el comprobante dice \$40\.000/);
   });
 });

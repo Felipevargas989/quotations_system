@@ -21,6 +21,7 @@ import { PaymentsRepository } from '../payments.repository';
 import { PaymentsService } from '../payments.service';
 import {
   huellaDelPlan,
+  pagosReales,
   planOrdenado,
   revisarComprobante,
   type CuotaParaOrdenar,
@@ -28,6 +29,12 @@ import {
   type LeidoDelComprobante,
   type PiezaParaOrdenar,
 } from '../plan-ordenado';
+import {
+  esEfectivo,
+  juntarPorComprobante,
+  revisarPorComprobante,
+  type Union,
+} from '../transferencias-reales';
 import { OrdenarPagosRepository } from './ordenar-pagos.repository';
 
 /** Cuántos comprobantes lee la IA por cada apretón de la varita. Los que
@@ -65,7 +72,13 @@ export interface PropuestaDeOrden {
     status: string;
   }>;
   avisos: string[];
+  /** Lo que falta para poder ordenar (comprobantes que no están, no se
+   *  leen o no calzan con lo cargado), una línea por cosa. */
+  pendientes: string[];
 }
+
+const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
+const ddmm = (dia: string) => dia.split('-').reverse().join('-');
 
 /**
  * LA VARITA «ORDENAR PAGOS» (doc 14 §Ordenar pagos, Felipe 10-12-2026).
@@ -154,38 +167,56 @@ export class OrdenarPagosService {
     const q = await this.eventoVivo(quotationId, companyId);
     const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
     const huella = huellaDelPlan(cuotas, piezas, q.total_amount);
-    const plan = planOrdenado(cuotas, piezas, q.total_amount, hoyEnChile());
-    if (!plan.ok) {
+    const r = await this.ordenPorComprobante(
+      cuotas,
+      piezas,
+      q.total_amount,
+      companyId,
+      quotationId,
+    );
+    if (!r.ok) {
       return {
         puede: false,
-        motivo: plan.motivo,
+        motivo: r.motivo,
         yaOrdenado: false,
         huella,
         total: pesos(q.total_amount),
         pagos: [],
         saldos: [],
         avisos: [],
+        pendientes: r.pendientes,
       };
     }
-    const leidos = await this.leerComprobantes(
-      plan.pagos.map((p) => p.comprobante),
-      companyId,
-      quotationId,
-    );
-    const avisos: string[] = [];
+    const { plan, leidos, uniones } = r;
+    const avisos: string[] = uniones.map((u) => {
+      const n = piezas.filter((x) => u.grupos.includes(x.pago_grupo));
+      const montos = n.map((x) => clp(pesos(x.amount))).join(' + ');
+      return `Junta ${n.length} registros (${montos}) en una transferencia de ${clp(u.monto)} del ${ddmm(u.fecha)}: sus comprobantes dicen el mismo pago.`;
+    });
     const pagos = plan.pagos.map((p) => {
+      // Lo que no es efectivo ya pasó la revisión: su comprobante calza.
+      if (!esEfectivo(p.medio)) {
+        return {
+          numero: p.numero,
+          medio: p.medio,
+          monto: p.monto,
+          fecha: p.fecha,
+          comprobante: 'calza' as EstadoDelComprobante,
+        };
+      }
+      // El efectivo va con lo cargado; si trae comprobante, solo se revisa.
       const ruta = rutaDelComprobante(p.comprobante, companyId, quotationId);
-      const r = revisarComprobante(
+      const rev = revisarComprobante(
         { ...p, comprobante: p.comprobante && ruta ? p.comprobante : null },
         ruta ? leidos.get(ruta) : undefined,
       );
-      if (r.aviso && r.estado !== 'sin_comprobante') avisos.push(r.aviso);
+      if (rev.aviso && rev.estado !== 'sin_comprobante') avisos.push(rev.aviso);
       return {
         numero: p.numero,
         medio: p.medio,
         monto: p.monto,
         fecha: p.fecha,
-        comprobante: r.estado,
+        comprobante: rev.estado,
       };
     });
     return {
@@ -204,7 +235,71 @@ export class OrdenarPagosService {
           status: c.status,
         })),
       avisos,
+      pendientes: [],
     };
+  }
+
+  /**
+   * El orden por comprobante leído (Felipe, 10-12-2026, caso 210): primero
+   * los porteros del plan con lo cargado; después se leen los comprobantes
+   * y se revisa que cada pago que no es efectivo tenga el suyo y calce
+   * (`revisarPorComprobante`); los pagos cuyos comprobantes dicen la misma
+   * transferencia se juntan y recién ahí se arma el orden.
+   */
+  private async ordenPorComprobante(
+    cuotas: CuotaParaOrdenar[],
+    piezas: Pieza[],
+    total: number | string | null | undefined,
+    companyId: number,
+    quotationId: string,
+  ): Promise<
+    | {
+        ok: true;
+        plan: Extract<ReturnType<typeof planOrdenado>, { ok: true }>;
+        leidos: Map<string, LeidoDelComprobante>;
+        uniones: Union[];
+      }
+    | { ok: false; motivo: string; pendientes: string[] }
+  > {
+    const crudo = planOrdenado(cuotas, piezas, total, hoyEnChile());
+    if (!crudo.ok) return { ok: false, motivo: crudo.motivo, pendientes: [] };
+
+    const pagos = pagosReales(piezas).map((p) => ({
+      ...p,
+      // Un comprobante que no es de esta empresa y cotización no cuenta.
+      comprobante: rutaDelComprobante(p.comprobante, companyId, quotationId)
+        ? p.comprobante
+        : null,
+    }));
+    const leidos = await this.leerComprobantes(
+      pagos.map((p) => p.comprobante),
+      companyId,
+      quotationId,
+    );
+    const revision = revisarPorComprobante(pagos, (p) => {
+      const ruta = rutaDelComprobante(p.comprobante, companyId, quotationId);
+      return ruta ? leidos.get(ruta) : undefined;
+    });
+    if (!revision.ok) {
+      const soloFaltan = revision.pendientes.every((x) =>
+        ['sin_comprobante', 'sin_leer'].includes(x.tipo),
+      );
+      return {
+        ok: false,
+        motivo: soloFaltan
+          ? 'Para ordenar, cada pago que no es en efectivo necesita su comprobante. Carga los que faltan:'
+          : 'Los comprobantes no calzan con lo cargado, así que no ordené nada. Revisa esto:',
+        pendientes: revision.pendientes.map((x) => x.texto),
+      };
+    }
+    const plan = planOrdenado(
+      cuotas,
+      juntarPorComprobante(piezas, revision.uniones),
+      total,
+      hoyEnChile(),
+    );
+    if (!plan.ok) return { ok: false, motivo: plan.motivo, pendientes: [] };
+    return { ok: true, plan, leidos, uniones: revision.uniones };
   }
 
   /**
@@ -309,8 +404,17 @@ export class OrdenarPagosService {
         'El plan de pagos cambió mientras lo revisabas: vuelve a apretar la varita.',
       );
     }
-    const plan = planOrdenado(cuotas, piezas, q.total_amount, hoyEnChile());
-    if (!plan.ok) throw new BadRequestException(plan.motivo);
+    const r = await this.ordenPorComprobante(
+      cuotas,
+      piezas,
+      q.total_amount,
+      companyId,
+      quotationId,
+    );
+    if (!r.ok) {
+      throw new BadRequestException([r.motivo, ...r.pendientes].join(' '));
+    }
+    const { plan } = r;
     if (plan.yaOrdenado) {
       return { ordenado: false, yaOrdenado: true, cuotas: cuotas.length };
     }
