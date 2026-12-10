@@ -137,6 +137,8 @@ export type Permiso =
   | "belia"
   | "calendario"
   | "postventa"
+  // La varita «Ordenar pagos» de Post-Venta (doc 14, 10-12-2026).
+  | "pagos_ordenar"
   | "proveedores"
   // Facturación (doc 22 §7), con el módulo propio `facturacion`. «Facturar
   // eventos», desde el 07-11 (doc 19 §9.23).
@@ -236,6 +238,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
     ...DE_TODOS,
     "clientes",
     "postventa",
+    "pagos_ordenar",
     "proveedores",
     "boletas",
     "facturacion_eventos",
@@ -250,6 +253,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
     ...DE_TODOS,
     "clientes",
     "postventa",
+    "pagos_ordenar",
     "proveedores",
     "boletas",
     "facturacion_eventos",

@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import PaymentPlanEditor from "../../components/PaymentPlanEditor";
+import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
 import { editarPlanDePagos } from "../../services/payments.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import type { EventRow } from "./filasDePostVenta";
+import OrdenarPagos from "./OrdenarPagos";
 
 /**
  * «EDITAR PLAN DE PAGOS» EN LA PESTAÑA PAGOS (Felipe, 28-10-2026; doc 14
@@ -20,6 +22,9 @@ import type { EventRow } from "./filasDePostVenta";
  * ámbar y «Armar plan de pagos». Un anulado no se edita: su plan quedó
  * cerrado en lo pagado. Es la cabecera del «Calendario de
  * pagos»; vive aparte por el techo de tamaño de PostVentaPage.
+ *
+ * Con pagos, la varita «Ordenar pagos» (doc 14 §Ordenar pagos, 10-12-2026)
+ * al lado del aviso gris, para quien tiene el permiso `pagos_ordenar`.
  */
 export default function CabeceraDelPlan({
   event,
@@ -31,6 +36,10 @@ export default function CabeceraDelPlan({
   const [abierto, setAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const queryClient = useQueryClient();
+  // El interruptor no vale solo: exige Post-Venta (igual que el motor).
+  const { permisos } = useAuth();
+  const puedeOrdenar =
+    permisos.includes("pagos_ordenar") && permisos.includes("postventa");
   const sinPlan = event.cuotas === 0;
   // Una cortesía de $0 sin cuotas no tiene nada que cobrar ni que editar.
   const nadaQueCobrar = sinPlan && event.total <= 0;
@@ -70,8 +79,16 @@ export default function CabeceraDelPlan({
       <div className="flex items-center justify-between gap-3">
         <h4 className="text-sm font-bold text-gray-800">Calendario de pagos</h4>
         {!event.cancelled && !sinPlan && conPagos && (
-          <span className="text-xs text-gray-400">
-            Con pagos registrados, el plan ya no se edita.
+          <span className="flex items-center gap-3">
+            <span className="text-xs text-gray-400">
+              Con pagos registrados, el plan ya no se edita.
+            </span>
+            {puedeOrdenar && (
+              <OrdenarPagos
+                quotationId={event.quotationId}
+                onOrdenado={onGuardado}
+              />
+            )}
           </span>
         )}
         {!event.cancelled && !sinPlan && !conPagos && (

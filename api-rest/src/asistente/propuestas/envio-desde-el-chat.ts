@@ -149,6 +149,8 @@ export class EnvioDesdeElChat {
     por: { numero: number } | { id: string },
     instruccion: string,
     adjuntarFacturas: boolean,
+    // La persona pidió expresamente «en el hilo» (doc 20 §28).
+    enElHilo = false,
   ): Promise<TarjetaDePropuesta | EnvioSaltado> {
     if (!this.respuestas) {
       throw new ErrorDeHerramienta(
@@ -180,7 +182,11 @@ export class EnvioDesdeElChat {
         folios: vigentes.map((d) => d.folio),
       };
     }
-    return this.prepararUna(usuario, q.id, null, { instruccion, facturas });
+    return this.prepararUna(usuario, q.id, null, {
+      instruccion,
+      facturas,
+      enElHilo,
+    });
   }
 
   /** Prepara las solicitadas (o los seguimientos) que la persona ve
@@ -281,7 +287,11 @@ export class EnvioDesdeElChat {
     // Con esto, un seguimiento (doc 20 §20); sin esto, la cotización.
     deSeguimiento: { aPedido: boolean } | null,
     // Con esto, el correo a pedido (doc 20 §22).
-    aPedido?: { instruccion: string; facturas: FacturasDelCorreo | null },
+    aPedido?: {
+      instruccion: string;
+      facturas: FacturasDelCorreo | null;
+      enElHilo?: boolean;
+    },
     // «Revisado, sale igual» (doc 13): por qué sale con lo que marcó la
     // revisión antes del envío.
     saleIgual?: string,
@@ -304,6 +314,7 @@ export class EnvioDesdeElChat {
           usuario,
           aPedido.instruccion,
           aPedido.facturas,
+          aPedido.enElHilo === true,
         )
       : deSeguimiento
         ? await this.seguimientos.preparar(
@@ -439,6 +450,15 @@ export class EnvioDesdeElChat {
           ? [
               `Laboratorio: va a ${e.para} en vez de ${e.para_real}. Ningún cliente recibe nada.`,
             ]
+          : []),
+        // Pidió «en el hilo» (doc 20 §28): dónde va a quedar, antes del «Sí».
+        ...(e.hilo_del_cliente
+          ? [
+              `No hay hilo de esta cotización: va en el último hilo con el cliente, «${e.asunto}», en ${e.buzon}.`,
+            ]
+          : []),
+        ...(e.sin_hilo_con_el_cliente
+          ? ['No encontré un hilo con este cliente: va como correo nuevo.']
           : []),
         ...(e.solo_borrador ? [avisoDeBuzonPersonal(e.buzon)] : []),
         // La revisión antes del envío (doc 13): lo que no frena, a la vista.

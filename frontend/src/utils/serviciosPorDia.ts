@@ -191,6 +191,15 @@ export const numerarPorDia = <T>(
   return numeros;
 };
 
+// Las casillas en el orden en que se leen: Día 1 primero y, dentro de cada
+// día, el orden manual guardado (el mismo criterio de `numerarPorDia`).
+// Devuelve una copia: lo guardado no cambia. Con un día, igual que antes.
+export const ordenarPorDia = <T>(cajas: T[], diaDe: (c: T) => number): T[] =>
+  cajas
+    .map((c, i) => ({ c, i, dia: diaDe(c) }))
+    .sort((a, b) => a.dia - b.dia || a.i - b.i)
+    .map(({ c }) => c);
+
 // El aviso de «cambié el día de esta casilla» para `BandasPorDia`: `vez`
 // distingue dos avisos seguidos a la misma casilla.
 export type Resaltar = { indice: number; vez: number };

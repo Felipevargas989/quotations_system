@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import 'reflect-metadata';
 import { HERRAMIENTAS } from 'src/asistente/herramientas';
-import { DENTRO_DE_KEY, PERMISO_KEY } from '../permiso.decorator';
+import { DENTRO_DE_KEY, EXIGE_KEY, PERMISO_KEY } from '../permiso.decorator';
 import { CARGOS, cargosDeFabrica, type Permiso } from '../permisos';
 import { IS_PUBLIC_KEY } from '../public.decorator';
 import { ROLES_KEY } from '../roles.decorator';
@@ -28,6 +28,7 @@ type Puerta = {
   roles?: string[];
   permiso?: Permiso[];
   dentroDe?: Permiso[];
+  exige?: Permiso[];
 };
 
 const archivos = (dir: string): string[] =>
@@ -71,6 +72,7 @@ const puertas: Puerta[] = archivos(path.join(__dirname, '..', '..')).flatMap(
             roles: lee<string[]>(ROLES_KEY),
             permiso: lee<Permiso[]>(PERMISO_KEY),
             dentroDe: lee<Permiso[]>(DENTRO_DE_KEY),
+            exige: lee<Permiso[]>(EXIGE_KEY),
           },
         ];
       });

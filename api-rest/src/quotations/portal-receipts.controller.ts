@@ -208,6 +208,8 @@ export class PortalReceiptsController {
         receipt_photo_url: receipt.file_url,
       },
       user.company_id,
+      // Lo registra quien confirma el comprobante.
+      user.id,
     );
     await this.repo.review(id, 'confirmado');
     return { ok: true };

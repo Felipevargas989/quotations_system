@@ -18,10 +18,7 @@ export type PaymentWithTransactionsAndQuotation = Payment & {
   payment_transactions: PaymentTransaction[];
 };
 
-export type CreatePaymentTransaction = Omit<
-  PaymentTransaction,
-  'id' | 'created_by'
->;
+export type CreatePaymentTransaction = Omit<PaymentTransaction, 'id'>;
 
 export type UpdatePayment = Partial<
   Omit<Payment, 'id' | 'created_at' | 'updated_at'>

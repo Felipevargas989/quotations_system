@@ -29,6 +29,11 @@ vi.mock("../../services/refunds.service", () => ({
 vi.mock("../../services/storage.service", () => ({
   uploadRefundReceipt: vi.fn(),
 }));
+// El formulario compartido trae a BelIA que lee el comprobante (solo en
+// pagos, doc 20 §27): su servicio no se usa en los reembolsos.
+vi.mock("../../services/payments.service", () => ({
+  leerComprobante: vi.fn(),
+}));
 const r = vi.mocked(reembolsos);
 
 afterEach(() => {

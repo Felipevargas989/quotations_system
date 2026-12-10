@@ -1299,3 +1299,89 @@ lleva»; acá, lo que cambia en BelIA. Maqueta aprobada: *"Sirve, al lab"*.
 Sin migración. Pruebas: `revision-del-servicio.spec.ts` (las reglas, con
 la C-833) y `revision-del-envio.service.spec.ts` («sale igual»).
 
+
+## 27. BelIA lee el comprobante de un pago (10-12-2026; EN EL LABORATORIO, no en producción)
+
+Felipe aprobó la maqueta el 10-12-2026, junto con la varita «Ordenar
+pagos» (doc 14 §Ordenar pagos). Rama `feature/varita-ordenar-pagos`.
+
+**En «Registrar pago»** (Post-Venta, `FormularioDeRegistro`): al elegir un
+JPG, PNG, WebP o PDF de hasta 5 MB, la pantalla lo manda a `POST
+/payments/comprobantes/leer?quotationId=` (multipart `file`; operaciones y
+el administrador, con el permiso `postventa`) y BelIA lo lee con Haiku:
+
+- el **monto** (entero, positivo), la **fecha** del pago (AAAA-MM-DD,
+  tal como la imprime el comprobante, la fecha local de Chile; nunca una
+  del futuro) y el **medio** (uno de los cinco de la casa o ninguno);
+- si no es un comprobante de pago, lo dice en `avisos` y **no propone
+  nada**.
+
+Los campos se llenan **marcados como propuestos**: el chip «BelIA lo
+leyó», el borde de color de BelIA y la línea «Revisa y corrige si hace
+falta: nada se guarda hasta que confirmes.» (regla 3: la IA propone, la
+persona aprueba). **No pisa** un campo que la persona ya escribió a mano;
+editar uno propuesto le saca la marca. Si el monto leído supera el saldo,
+un aviso ámbar, **sin recortarlo**. Si la IA falla o no tiene llave, un
+Toast suave: «No pude leer el comprobante; llena los datos a mano».
+
+**En la varita** la misma lectura solo revisa: compara monto y fecha con lo
+cargado (doc 14 §Ordenar pagos), hasta 12 por apretón, con la caché
+`lecturas_de_comprobantes` (migración 240). La lectura de «Registrar pago»
+no escribe en la caché: el archivo todavía no está subido.
+
+**El gasto** se anota en `uso_de_ia` con la función `leer_comprobante`
+(`UsoDeIaService`), como las lecturas hermanas; unos US$0,002 por
+comprobante. **No usa el cupo de BelIA**: ese tope es solo de la
+ventanilla de chat (§7).
+
+| Pieza | Archivo |
+|---|---|
+| La lectura, pura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (`ESQUEMA_DEL_COMPROBANTE`, `lecturaDelComprobante`, `rutaDelComprobante`) |
+| El servicio | `api-rest/src/payments/comprobantes/leer-comprobante.service.ts` |
+| La pantalla | `frontend/src/hooks/useLeerComprobante.ts`, `frontend/src/pages/postventa/lecturaDelComprobante.ts` (la mezcla, pura) y `FormularioDeRegistro.tsx` |
+| Pruebas | `payments/tests/leer-comprobante.spec.ts`; `frontend/src/pages/postventa/lecturaDelComprobante.test.ts` |
+## 28. «En el hilo»: el correo a pedido en el último hilo con el cliente (10-12-2026; rama `fix/belia-hilo-del-cliente`, sin fusionar)
+
+**Lo que pasó.** El 10-12-2026, en producción, Felipe le pidió a BelIA que
+enviara la factura N° 416 al cliente de la cotización 500 «en el hilo de
+correos». Salió como correo nuevo desde contacto@: el hilo real estaba en
+felipe@ con el asunto «Detalle PGP 2026 OT Caldera, hospedajes y
+colaciones», y `hiloDeLaCotizacion` solo reconoce un hilo cuyo asunto nombra
+el N° o dice «cotiz/presupuesto». La regla del §22 («nunca otro hilo del
+cliente») se cumplió al pie de la letra contra lo que la persona pidió.
+
+**Cómo queda.**
+1. `proponer_envio_de_respuesta` tiene un parámetro nuevo, `en_el_hilo`, que
+   el modelo pone **solo si la persona dijo expresamente «en el hilo»**
+   (`herramientas/envio.ts`, `instrucciones.ts`). Viaja por
+   `EnvioDesdeElChat.proponerRespuesta` hasta
+   `RespuestaConBeliaService.preparar` (`enElHilo`).
+2. Primero se busca, como siempre, el hilo de la cotización en los cinco
+   buzones. Si no está y se pidió «en el hilo», con los mismos mensajes ya
+   leídos (sin otra búsqueda en Outlook) corre `decidirRespuesta` de
+   `seguimiento/hilo.ts`: el hilo del correo más reciente del cliente, en
+   cualquier buzón. Los avisos de Eventia (`@eventi-app.com`) no cuentan como
+   correo del cliente (lo que frenó la prueba del laboratorio en el §22).
+3. La tarjeta muestra, antes del «Sí, enviar», «Desde» con el buzón,
+   «Asunto» con el de ese hilo y el aviso ámbar «No hay hilo de esta
+   cotización: va en el último hilo con el cliente, «asunto», en buzón.». La
+   propuesta guarda `hilo_del_cliente: true`. **Sin cambios en la pantalla**:
+   el aviso va en `avisos`, que la tarjeta ya pinta.
+4. Si se pidió «en el hilo» y no hay ningún correo del cliente, va como
+   correo nuevo desde contacto@ y la tarjeta lo dice: «No encontré un hilo
+   con este cliente: va como correo nuevo.» (`sin_hilo_con_el_cliente`).
+5. **Sin el pedido, todo igual que antes**: solo el hilo de la cotización, y
+   si no, correo nuevo.
+6. Siguen las reglas del §23 y §24: si ese hilo está en un buzón personal
+   (felipe@, camila@), el «Sí» lo deja como borrador ahí, salvo que lo
+   apruebe su dueño; y si el hilo ya tiene un borrador, no se escribe otro.
+7. La bitácora dice la verdad: «en el hilo «asunto» (el último con el
+   cliente; no es el de la cotización)», distinto de «en su hilo» y de
+   «(correo nuevo)».
+
+Sin migración. Pruebas: `respuesta-con-belia.spec.ts` (con pedido va en el
+último hilo del cliente; sin pedido, correo nuevo; en felipe@ queda
+borrador; con borrador no escribe otro; sin hilo avisa; el aviso de Eventia
+no cuenta; la nota de la bitácora), `elegibles-y-hilo.spec.ts`
+(`decidirRespuesta` para la 500) y `asistente/tests/facturas.spec.ts` (el
+parámetro llega al servicio y la tarjeta trae los avisos).

@@ -33,6 +33,12 @@ export const API_ROUTES = {
   PAYMENTS_EVENTOS_SIN_PLAN: "/payments/eventos-sin-plan",
   PAYMENTS_TRANSACTIONS: "/payments/transactions",
   PAYMENTS_TRANSACTIONS_OVERFLOW: "/payments/transactions/overflow",
+  // La varita «Ordenar pagos», el plan acordado y BelIA que lee el
+  // comprobante (doc 14 §Ordenar pagos, 10-12-2026).
+  PAYMENTS_ORDENAR: "/payments/ordenar",
+  PAYMENTS_ORDENAR_PROPUESTA: "/payments/ordenar/propuesta",
+  PAYMENTS_PLAN_ACORDADO: "/payments/plan-acordado",
+  PAYMENTS_COMPROBANTES_LEER: "/payments/comprobantes/leer",
 
   // services
   SERVICES: "/services",

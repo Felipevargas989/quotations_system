@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { UserRole } from 'src/users/entities/user.entity';
-import { DENTRO_DE_KEY, PERMISO_KEY } from './permiso.decorator';
+import { DENTRO_DE_KEY, EXIGE_KEY, PERMISO_KEY } from './permiso.decorator';
 import {
   MENSAJE_SIN_PERMISO,
   pasa,
@@ -55,6 +55,7 @@ export class RolesGuard implements CanActivate {
     const rolesPermitidos = lee<UserRole[]>(ROLES_KEY);
     const permiso = lee<Permiso[]>(PERMISO_KEY);
     const dentroDe = lee<Permiso[]>(DENTRO_DE_KEY);
+    const exige = lee<Permiso[]>(EXIGE_KEY);
 
     const request = context
       .switchToHttp()
@@ -63,9 +64,9 @@ export class RolesGuard implements CanActivate {
       >();
     const cargo = request.user?.role as UserRole | undefined;
 
-    if (permiso?.length || dentroDe?.length) {
+    if (permiso?.length || dentroDe?.length || exige?.length) {
       const prendidos = request.user?.permisos ?? permisosDelCargo(cargo);
-      const marcas = { roles: rolesPermitidos, permiso, dentroDe };
+      const marcas = { roles: rolesPermitidos, permiso, dentroDe, exige };
       if (!pasa(cargo, prendidos, marcas)) throw sinPermiso();
       return true;
     }

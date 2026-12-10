@@ -15,7 +15,9 @@ export type FuncionDeIa =
   | 'crear_cotizacion'
   | 'seguimiento'
   | 'envio_belia'
-  | 'seguimiento_belia';
+  | 'seguimiento_belia'
+  // BelIA lee el comprobante de un pago (doc 20 §27 y doc 14, 10-12-2026).
+  | 'leer_comprobante';
 
 export type UsoParaAnotar = {
   companyId: number | null | undefined;

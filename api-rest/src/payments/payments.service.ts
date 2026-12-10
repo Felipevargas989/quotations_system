@@ -442,7 +442,7 @@ export class PaymentsService {
     piezas: (PiezaDePago &
       Pick<
         Partial<PaymentTransaction>,
-        'payment_method' | 'notes' | 'receipt_photo_url'
+        'payment_method' | 'notes' | 'receipt_photo_url' | 'created_by'
       >)[],
   ) {
     const plan = planDeLlenado(cuotas, piezas, hoyEnChile());
@@ -468,6 +468,8 @@ export class PaymentsService {
         transaction_date: base?.transaction_date,
         notes: base?.notes,
         receipt_photo_url: base?.receipt_photo_url,
+        // …y de la misma persona que lo registró.
+        ...(base?.created_by ? { created_by: base.created_by } : {}),
         ...(grupo ? { pago_grupo: grupo } : {}),
       } as CreatePaymentTransaction);
       if (error) throw error;
@@ -682,9 +684,25 @@ export class PaymentsService {
       this.logger.error(error);
       throw new Error(error.message);
     }
+    // Quién registró cada pago (10-12-2026): el nombre, no el id.
+    const nombres = await this.paymentsRepository.nombresDeQuienesRegistraron(
+      [
+        ...new Set(
+          payments.flatMap((p) =>
+            (p.payment_transactions || [])
+              .map((t) => t.created_by)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ),
+      ],
+      companyId,
+    );
     // get stats
     const paymentsWithTransactions = payments.map((payment) => {
-      const transactions = payment.payment_transactions;
+      const transactions = (payment.payment_transactions || []).map((t) => ({
+        ...t,
+        registrado_por: (t.created_by && nombres.get(t.created_by)) || null,
+      }));
       const paid_amount = transactions.reduce(
         (sum: number, t: PaymentTransaction) => sum + Number(t.amount),
         0,
@@ -718,6 +736,7 @@ export class PaymentsService {
   async createPaymentTransaction(
     dto: CreatePaymentTransactionDto,
     companyId: Company['id'],
+    registradoPor?: string,
   ) {
     return this.createOverflowPaymentTransaction(
       {
@@ -729,6 +748,7 @@ export class PaymentsService {
         receipt_photo_url: dto.receipt_photo_url,
       },
       companyId,
+      registradoPor,
     );
   }
 
@@ -743,6 +763,8 @@ export class PaymentsService {
   async createOverflowPaymentTransaction(
     dto: CreateOverflowTransactionDto,
     companyId: Company['id'],
+    /** Quién lo registra: el usuario de la sesión (10-12-2026). */
+    registradoPor?: string,
   ) {
     this.logger.info(
       `createOverflowPaymentTransaction with dto ${JSON.stringify(dto)}`,
@@ -798,6 +820,7 @@ export class PaymentsService {
           transaction_date: dto.transaction_date,
           notes: dto.notes,
           receipt_photo_url: dto.receipt_photo_url,
+          ...(registradoPor ? { created_by: registradoPor } : {}),
           pago_grupo: randomUUID(),
         } as CreatePaymentTransaction);
       if (txError) throw txError;
