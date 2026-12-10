@@ -589,6 +589,7 @@ describe('el correo a pedido que BelIA envía, con las facturas (doc 20 §22)', 
         rotulos: ['Factura N° 386 ($2.805.800)'],
         folios: [386],
       },
+      false,
     );
     expect(t).toMatchObject({
       tipo: 'envio',
@@ -609,6 +610,62 @@ describe('el correo a pedido que BelIA envía, con las facturas (doc 20 §22)', 
       vendedor,
       'x',
       null,
+      false,
+    );
+  });
+
+  it('con «en el hilo» lo pasa al servicio, y la tarjeta dice en qué hilo y buzón queda (doc 20 §27)', async () => {
+    const { chat, respuestas } = armar();
+    respuestas.preparar.mockResolvedValueOnce({
+      ...listo,
+      adjuntos: [],
+      folios: [],
+      buzon: 'felipe@valledelsolquillon.cl',
+      en_hilo: true,
+      hilo_del_cliente: true,
+      asunto: 'Detalle PGP 2026 OT Caldera, hospedajes y colaciones',
+    });
+    const t = (await chat.proponerRespuesta(
+      quien(),
+      { numero: 481 },
+      'que va la factura',
+      false,
+      true,
+    )) as { envio: unknown; avisos: string[] };
+    expect(respuestas.preparar).toHaveBeenCalledWith(
+      'q481',
+      expect.anything(),
+      'que va la factura',
+      null,
+      true,
+    );
+    expect(t.envio).toMatchObject({
+      desde: 'felipe@valledelsolquillon.cl',
+      en_hilo: true,
+      asunto: 'Detalle PGP 2026 OT Caldera, hospedajes y colaciones',
+    });
+    expect(t.avisos).toContain(
+      'No hay hilo de esta cotización: va en el último hilo con el cliente, «Detalle PGP 2026 OT Caldera, hospedajes y colaciones», en felipe@valledelsolquillon.cl.',
+    );
+  });
+
+  it('con «en el hilo» y ningún hilo con el cliente, la tarjeta avisa que va como correo nuevo', async () => {
+    const { chat, respuestas } = armar();
+    respuestas.preparar.mockResolvedValueOnce({
+      ...listo,
+      adjuntos: [],
+      folios: [],
+      sin_hilo_con_el_cliente: true,
+    });
+    const t = (await chat.proponerRespuesta(
+      quien(),
+      { numero: 481 },
+      'x',
+      false,
+      true,
+    )) as { avisos: string[] };
+    expect(t.avisos).toContain(
+      'No encontré un hilo con este cliente: va como correo nuevo.',
     );
   });
 
