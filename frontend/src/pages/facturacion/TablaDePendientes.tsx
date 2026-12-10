@@ -46,7 +46,7 @@ export function CabeceraDePendientes({
         <col />
         <col className="w-56" />
         <col className="w-32" />
-        <col className="w-56" />
+        <col className="w-64" />
         <col className="w-32" />
       </colgroup>
       <thead>
