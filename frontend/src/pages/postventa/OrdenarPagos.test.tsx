@@ -114,6 +114,27 @@ describe("OrdenarPagos", () => {
     expect(s.aplicarOrden).toHaveBeenCalledWith("q1", "a".repeat(32));
   });
 
+  it("falta un comprobante: lista lo pendiente y no ofrece ordenar", async () => {
+    s.proponerOrden.mockResolvedValue(
+      propuesta({
+        puede: false,
+        motivo:
+          "Para ordenar, cada pago que no es en efectivo necesita su comprobante. Carga los que faltan:",
+        pagos: [],
+        saldos: [],
+        avisos: [],
+        pendientes: [
+          "Transferencia de $37.500 del 14-12-2025: no tiene comprobante. Cárgalo con «Rectificar» en ese pago.",
+        ],
+      }),
+    );
+    abrir();
+    expect(await screen.findByText(/necesita su comprobante/)).toBeVisible();
+    expect(screen.getByText(/\$37\.500 del 14-12-2025/)).toBeVisible();
+    expect(screen.queryByText("Sí, ordenar")).toBeNull();
+    expect(screen.getByText("Cerrar")).toBeVisible();
+  });
+
   it("409: avisa y vuelve a proponer", async () => {
     s.proponerOrden.mockResolvedValue(propuesta());
     s.aplicarOrden.mockRejectedValue({ response: { status: 409 } });
