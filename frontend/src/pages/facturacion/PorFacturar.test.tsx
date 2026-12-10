@@ -15,7 +15,7 @@ import PorFacturar from "./PorFacturar";
 // «POR FACTURAR» (doc 19 §9.21): los eventos con algo por emitir. Lo
 // facturado fuera de Eventia (§9.24): «Ya está facturado», abajo plegado, y
 // «Devolver». Desde el 08-11 (§9.31): el buscador amplio, la fila solo con
-// sus columnas y «Facturar seleccionados», que abre la revisión.
+// sus columnas y «Emitir seleccionadas», que abre la revisión.
 
 let eventos: unknown[] = [];
 let fuera: unknown[] = [];
@@ -138,7 +138,7 @@ describe("Por facturar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("marca uno o varios y «Facturar seleccionados» abre la revisión con ellos (§9.31)", () => {
+  it("marca uno o varios y «Emitir seleccionadas» abre la revisión con ellos (§9.31)", () => {
     eventos = [501, 502].map((numero) => ({
       id: `ev-${numero}`,
       numero,
@@ -153,11 +153,11 @@ describe("Por facturar", () => {
     }));
     abrir();
     expect(
-      screen.getByRole("button", { name: /Facturar seleccionados/ }),
+      screen.getByRole("button", { name: /Emitir seleccionadas/ }),
     ).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todos" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Facturar seleccionados (2)" }),
+      screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
     );
     expect(screen.getByText("revisar: 501, 502")).toBeInTheDocument();
   });
@@ -275,14 +275,20 @@ describe("Por facturar", () => {
       ],
     });
     abrir();
-    expect(screen.getByText(/BelIA está leyendo 2 OC/)).toBeInTheDocument();
+    // §9.80: sin aviso de BelIA a la vista; el botón espera mientras lee.
+    expect(screen.queryByText(/BelIA está leyendo/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Emitir seleccionadas/ }),
+    ).toHaveAttribute("title", "Preparando las órdenes de compra…");
     await waitFor(() =>
-      expect(screen.queryByText(/BelIA está leyendo/)).not.toBeInTheDocument(),
+      expect(
+        screen.getByRole("button", { name: /Emitir seleccionadas/ }),
+      ).not.toHaveAttribute("title", "Preparando las órdenes de compra…"),
     );
     expect(leerOrdenesPendientes).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("checkbox", { name: "Marcar el #473" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Facturar seleccionados (1)" }),
+      screen.getByRole("button", { name: "Emitir seleccionadas (1)" }),
     );
     expect(
       screen.getByText("revisar: 473 · no leídas: oc.pdf"),
@@ -456,10 +462,10 @@ describe("Por facturar", () => {
     expect(screen.getByText("1 de 2 · Felipe · 11 nov.")).toBeInTheDocument();
     // El que no tiene nada aprobado, como siempre.
     expect(screen.getAllByText("Pendiente")).toHaveLength(1);
-    // Sin botón aparte: se marca y se entra por «Facturar seleccionados».
+    // Sin botón aparte: se marca y se entra por «Emitir seleccionadas».
     fireEvent.click(screen.getByLabelText("Marcar el #473"));
     fireEvent.click(
-      screen.getByRole("button", { name: /Facturar seleccionados/ }),
+      screen.getByRole("button", { name: /Emitir seleccionadas/ }),
     );
     expect(screen.getByText("revisar: 473 · guardadas: 2")).toBeInTheDocument();
   });

@@ -2,16 +2,13 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
-import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
-import { MEDIOS_DE_PAGO, type MedioDePago } from "../../constants/facturacion";
+import type { MedioDePago } from "../../constants/facturacion";
 import {
   boletearReserva,
   marcarYaBoleteada,
   type ReservaPorBoletear,
 } from "../../services/aloha.service";
-import type { Receptor } from "../../services/facturas.service";
-import CamposDelReceptor from "../postventa/facturacion/CamposDelReceptor";
 import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { diasDesde, masAntiguosPrimero } from "./antiguedad";
@@ -19,7 +16,8 @@ import ChipDeDias from "./ChipDeDias";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 import CajaDePendientes, { CLASE_TABLA } from "./CajaDePendientes";
-import EmisionEnTanda from "./EmisionEnTanda";
+import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
+import type { DatosDeLaFila, FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
 import { matchesSearch } from "../../utils/searchMatch";
 
 // «CABAÑAS»: POR BOLETEAR DESDE ALOHA (doc 26 §4 y §5; Felipe, 30-11-2026).
@@ -65,37 +63,57 @@ const esMarcable = (r: ReservaPorBoletear) =>
 const cabanaDe = (r: ReservaPorBoletear) =>
   r.numero ? `Cabaña ${r.numero}` : (r.cabana ?? "Cabaña");
 
+/** §9.80: la reserva como fila de «Emitir seleccionadas»; de fábrica,
+ *  boleta (el 98 % de las cabañas). */
+const filaDe = (r: ReservaPorBoletear): FilaParaEmitir => ({
+  id: r.reserva_id,
+  titulo: cabanaDe(r),
+  detalle: r.codigo,
+  quien: r.huesped,
+  monto: r.por_boletear,
+  inicial: {
+    tipo: "boleta",
+    medio: "",
+    correo: r.correo ?? "",
+    receptor: RECEPTOR_VACIO,
+  },
+});
+
+/** Emite (o solicita) una reserva con el `boletear` de siempre. */
+const emitirReserva = async (
+  id: string,
+  d: DatosDeLaFila,
+): Promise<ResultadoDeLaFila> => {
+  const r = await boletearReserva(id, {
+    correo: d.correo.trim(),
+    medio_de_pago: d.medio as MedioDePago,
+    tipo: d.tipo,
+    ...(d.tipo === "factura" ? { receptor: d.receptor } : {}),
+  });
+  if (r.boleta?.estado === "por_confirmar") return { como: "por_confirmar" };
+  if (r.solicitud) return { como: "solicitada" };
+  return {
+    como: "emitida",
+    folio: (d.tipo === "factura" ? r.factura?.folio : r.boleta?.folio) ?? null,
+    aviso: r.aviso,
+  };
+};
+
 function Fila({
   r,
   solicita,
   marcada = false,
   onMarcar,
-  abierta = false,
-  onAbrir,
 }: {
   readonly r: ReservaPorBoletear;
   readonly solicita: boolean;
   /** §9.77: la casilla de la tanda (sin ella, la fila no se marca). */
   readonly marcada?: boolean;
   readonly onMarcar?: (si: boolean) => void;
-  /** §9.78: el panel de la factura lo abre el botón de arriba. */
-  readonly abierta?: boolean;
-  readonly onAbrir?: (si: boolean) => void;
 }) {
   const queryClient = useQueryClient();
-  const setAbierta = (si: boolean) => onAbrir?.(si);
-  const [medio, setMedio] = useState<MedioDePago | "">("");
-  const [correo, setCorreo] = useState(r.correo ?? "");
   const [enviando, setEnviando] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
-  // §9.78: el panel de la fila se abre desde «Emitir factura» de arriba.
-  const [tipo, setTipo] = useState<"boleta" | "factura">("factura");
   const [marcando, setMarcando] = useState(false);
-  const [receptor, setReceptor] = useState<Receptor>(RECEPTOR_VACIO);
-  const accion = `${solicita ? "Solicitar" : "Emitir"} ${tipo}`;
-  const faltaReceptor =
-    tipo === "factura" &&
-    (!receptor.rut.trim() || !receptor.razon_social.trim());
 
   const alDia = () => {
     void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
@@ -112,36 +130,9 @@ function Fila({
       await marcarYaBoleteada(r.reserva_id);
       toast.success(`${cabanaDe(r)} sale de la lista: ya estaba facturada`);
       setMarcando(false);
-      setAbierta(false);
       alDia();
     } catch (e) {
       toast.error(humanizeApiError(e, "No se pudo marcar la reserva."));
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  const boletear = async () => {
-    if (!medio) return;
-    setEnviando(true);
-    try {
-      const res = await boletearReserva(r.reserva_id, {
-        correo,
-        medio_de_pago: medio,
-        tipo,
-        ...(tipo === "factura" ? { receptor } : {}),
-      });
-      if (res.aviso) toast.warn(res.aviso, { sticky: true });
-      toast.success(
-        solicita
-          ? `Solicitud enviada: ${cabanaDe(r)} por ${clp(r.por_boletear)}`
-          : `${tipo === "factura" ? "Factura emitida" : "Boleta emitida"}: ${cabanaDe(r)} por ${clp(r.por_boletear)}`,
-      );
-      setAbierta(false);
-      setConfirmando(false);
-      alDia();
-    } catch (e) {
-      toast.error(humanizeApiError(e, `No se pudo emitir la ${tipo}.`));
     } finally {
       setEnviando(false);
     }
@@ -260,100 +251,6 @@ function Fila({
           </td>
         </tr>
       )}
-      {abierta && !r.revisar && !r.en_camino && (
-        <tr className={fondo}>
-          <td colSpan={9} className="px-3 pb-3">
-            <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-3">
-              <div role="group" aria-label="Documento">
-                <span className="text-xs text-gray-500">Documento</span>
-                <div className="mt-1 flex overflow-hidden rounded-lg border border-gray-300">
-                  {(["boleta", "factura"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      aria-pressed={tipo === t}
-                      onClick={() => {
-                        setTipo(t);
-                        setConfirmando(false);
-                      }}
-                      className={`px-3 py-1.5 text-sm ${
-                        tipo === t
-                          ? "bg-blue-600 font-semibold text-white"
-                          : "bg-white text-gray-700 hover:bg-gray-50"
-                      }`}
-                    >
-                      {t === "boleta" ? "Boleta" : "Factura"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div role="group" aria-label="Medio de pago" className="w-56">
-                <span className="text-xs text-gray-500">Medio de pago</span>
-                <SelectWithSearch
-                  options={MEDIOS_DE_PAGO.map((m) => ({
-                    value: m.value,
-                    label: m.label,
-                  }))}
-                  value={medio}
-                  onChange={(v) => setMedio((v ?? "") as MedioDePago | "")}
-                  placeholder="Elegir el medio de pago"
-                  tamano="sm"
-                  sinLimpiar
-                  mostrarConteo={false}
-                />
-              </div>
-              <label className="block w-72">
-                <span className="text-xs text-gray-500">
-                  Correo para enviarle la {tipo}
-                </span>
-                <input
-                  type="email"
-                  value={correo}
-                  placeholder="huesped@correo.cl"
-                  onChange={(e) => setCorreo(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
-                />
-              </label>
-              {confirmando ? (
-                <ConfirmInline
-                  question={`¿${accion} de ${cabanaDe(r)} por ${clp(r.por_boletear)}?`}
-                  yesLabel={accion}
-                  tono="normal"
-                  busy={enviando}
-                  onYes={() => void boletear()}
-                  onNo={() => setConfirmando(false)}
-                />
-              ) : (
-                <button
-                  type="button"
-                  disabled={!medio || !correo.trim() || faltaReceptor}
-                  onClick={() => setConfirmando(true)}
-                  className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {accion} por {clp(r.por_boletear)}
-                </button>
-              )}
-              {tipo === "factura" && (
-                <div className="w-full border-t border-gray-100 pt-3">
-                  <p className="mb-2 text-xs text-gray-500">
-                    Aloha no tiene los datos de facturación: escribe el RUT y se
-                    llena el resto.
-                  </p>
-                  <CamposDelReceptor
-                    receptor={receptor}
-                    onChange={(campo, valor) =>
-                      setReceptor((x) => ({ ...x, [campo]: valor }))
-                    }
-                    onLlenar={(datos) =>
-                      setReceptor((x) => ({ ...x, ...datos }))
-                    }
-                  />
-                </div>
-              )}
-            </div>
-          </td>
-        </tr>
-      )}
     </>
   );
 }
@@ -372,7 +269,6 @@ export default function CabanasPorBoletear({
   const queryClient = useQueryClient();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [enTanda, setEnTanda] = useState<ReservaPorBoletear[] | null>(null);
-  const [conPanel, setConPanel] = useState<string | null>(null);
   if (q.isLoading)
     return (
       <p className="text-sm text-gray-500">Cargando las reservas de Aloha…</p>
@@ -419,9 +315,11 @@ export default function CabanasPorBoletear({
   return (
     <div className="space-y-3">
       {enTanda && (
-        <EmisionEnTanda
-          reservas={enTanda}
+        <EmisionDeSeleccionadas
+          filas={enTanda.map(filaDe)}
           solicita={solicita}
+          fuente="Aloha"
+          emitirUna={emitirReserva}
           onCambio={alDia}
           onCerrar={() => {
             setEnTanda(null);
@@ -443,24 +341,11 @@ export default function CabanasPorBoletear({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setConPanel(elegidas[0]?.reserva_id ?? null)}
-              disabled={elegidas.length !== 1}
-              title={
-                elegidas.length !== 1
-                  ? "La factura va de a una: marca una sola cabaña"
-                  : undefined
-              }
-              className="whitespace-nowrap rounded-lg border border-blue-600 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-            >
-              {solicita ? "Solicitar factura" : "Emitir factura"}
-            </button>
-            <button
-              type="button"
               onClick={() => setEnTanda(elegidas)}
               disabled={elegidas.length === 0}
               title={
                 elegidas.length === 0
-                  ? "Marca las cabañas para boletearlas juntas"
+                  ? "Marca las cabañas que vas a emitir"
                   : undefined
               }
               className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
@@ -520,8 +405,6 @@ export default function CabanasPorBoletear({
                 onMarcar={
                   esMarcable(r) ? (si) => marcar(r.reserva_id, si) : undefined
                 }
-                abierta={conPanel === r.reserva_id}
-                onAbrir={(si) => setConPanel(si ? r.reserva_id : null)}
               />
             ))}
           </tbody>

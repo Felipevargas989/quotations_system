@@ -119,21 +119,6 @@ describe("Cabañas por boletear", () => {
     ).toBeInTheDocument();
   });
 
-  it("§9.78: recepción solicita la factura de una cabaña marcada, con el medio y el correo", async () => {
-    pintar(true);
-    await screen.findByText("VDSQ-000623");
-    const factura = screen.getByRole("button", { name: "Solicitar factura" });
-    expect(factura).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
-    fireEvent.click(factura);
-    expect(
-      screen.getByRole("button", { name: "Solicitar factura por $100.000" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByDisplayValue("felipe@valledelsolquillon.cl"),
-    ).toBeInTheDocument();
-  });
-
   it("§9.78: recepción no ve «Ya está facturado»", async () => {
     pintar(true);
     await screen.findByText("VDSQ-000623");
@@ -166,19 +151,13 @@ describe("Cabañas por boletear", () => {
     );
   });
 
-  it("§9.78: la factura va de a una desde arriba y pide el RUT", async () => {
+  it("§9.80: un solo botón arriba, «Emitir seleccionadas»; sin «Emitir factura»", async () => {
     pintar(false);
     await screen.findByText("VDSQ-000623");
-    const factura = screen.getByRole("button", { name: "Emitir factura" });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
-    fireEvent.click(screen.getByText("VDSQ-000700"));
-    expect(factura).toBeDisabled();
-    fireEvent.click(screen.getByText("VDSQ-000700"));
-    fireEvent.click(factura);
+    expect(screen.queryByRole("button", { name: /Emitir factura/ })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Emitir factura por $100.000" }),
-    ).toBeDisabled();
-    expect(screen.getByText(/escribe el RUT/)).toBeInTheDocument();
+      screen.queryByRole("button", { name: /Solicitar factura/ }),
+    ).toBeNull();
   });
 
   it("§9.77: se marcan varias (casilla o fila) y «Emitir seleccionadas» abre la tanda; la de «Revisar» no se marca", async () => {
@@ -192,7 +171,9 @@ describe("Cabañas por boletear", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
     );
-    expect(screen.getByText("¿Emitir 0 boletas por $0?")).toBeInTheDocument();
+    expect(
+      screen.getByText("¿Emitir 0 documentos por $0?"),
+    ).toBeInTheDocument();
     expect(api.boletearReserva).not.toHaveBeenCalled();
   });
 

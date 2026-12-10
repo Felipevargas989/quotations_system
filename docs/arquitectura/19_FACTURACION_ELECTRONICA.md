@@ -4759,3 +4759,39 @@ finanzas también"*.
 - Pruebas: `nomina-sii.spec.ts` (lo que no cambió no se escribe, lo que ya
   no viene se borra al final, «¿hay nómina nueva?», la tarea apagada) y
   `LetreroDelAmbiente.test.tsx` (conexión y folios por separado).
+
+### §9.80 Emitir seleccionadas: un solo flujo en Eventos, Cabañas y Recepción (09-12-2026, solo pantalla, solo en el laboratorio)
+
+Felipe: *"en eventos no debería mostrar qué BelIA está pensando… debería
+ser un proceso interno"*; *"yo dejaría solamente el emitir seleccionadas
+como en eventos y así quedan las dos páginas iguales"*; *"es lo mismo pero
+en 3 fuentes distintas… las mismas piezas gráficas, los mismos
+comportamientos y la misma navegabilidad"*.
+
+- **Un solo botón en las tres pestañas:** «Emitir seleccionadas (N)»
+  («Solicitar seleccionadas» para recepción en Cabañas), sobre lo marcado
+  con la casilla o pinchando la fila. Sale «Emitir factura» de Cabañas y su
+  panel en la fila; sale el «Emitir» de cada solicitud en Recepción
+  («Rechazar» sigue por fila). «Ya está facturado» sigue por fila.
+- **Eventos sin BelIA a la vista:** la lectura de las OC sigue sola por
+  dentro; ya no hay aviso «BelIA está leyendo…». Mientras lee, el botón
+  espera con su ruedita («Preparando las órdenes de compra…»). En la
+  revisión, «Armando el documento…» en vez de «BelIA está armando…».
+- **Una sola ventana para Cabañas y Recepción** (`EmisionDeSeleccionadas`,
+  con la tanda común `tanda.ts`): qué es, a quién, el documento (boleta o
+  factura, se cambia ahí mismo), el monto, el medio de pago (uno para todas
+  y por fila) y el correo; la factura abre debajo de su fila el RUT que
+  llena el resto (`CamposDelReceptor`). La fila incompleta va en ámbar; se
+  emite de a una con la emisión de siempre de su fuente y se detiene en la
+  primera que falla. De fábrica, la cabaña sale boleta.
+- **Lo que quedó distinto, y por qué:**
+  - En Recepción la fila sale **tal como la pidió la recepcionista**: el
+    motor aprueba la solicitud sin datos (`POST /solicitudes/:id/aprobar`),
+    así que cambiar boleta ↔ factura o el medio ahí pediría tocar el motor.
+    Por ahora se rechaza y se pide de nuevo.
+  - Eventos abre su revisión de siempre (`RevisionDeLaFacturacion`: el
+    documento por OC, «Corregir» y «Aprobar» uno por uno, lo aprobado
+    guardado). Meterla en la misma ventana es otro sprint.
+- Pruebas: `tanda.test.ts`, `EmisionDeSeleccionadas.test.tsx` (la factura
+  ahí mismo, la fila fija), `CabanasPorBoletear.test.tsx`,
+  `SolicitudesPorAprobar.test.tsx` y `PorFacturar.test.tsx`.

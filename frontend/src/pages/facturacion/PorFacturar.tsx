@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, FileText, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
@@ -284,27 +284,29 @@ export default function PorFacturar({
         buscar={buscar}
         onBuscar={setBuscar}
         placeholder="Buscar por RUT, cliente, contacto, N° de cotización u OC"
-        aviso={
-          leyendo > 0 && (
-            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">
-              <Sparkles size={13} /> BelIA está leyendo{" "}
-              {leyendo === 1 ? "1 OC" : `${leyendo} OC`}…
-            </span>
-          )
-        }
         accion={
+          // §9.80 (Felipe, 09-12-2026: *"no debería mostrar qué BelIA está
+          // pensando… debería ser un proceso interno"*): la lectura de las
+          // OC va por dentro; mientras dura, el botón espera con su ruedita
+          // en vez de un aviso aparte. El mismo botón que Cabañas y
+          // Recepción.
           <button
             type="button"
             onClick={() => setRevision(elegidos)}
-            disabled={elegidos.length === 0}
+            disabled={elegidos.length === 0 || leyendo > 0}
             title={
-              elegidos.length === 0
-                ? "Marca los eventos que vas a facturar"
-                : undefined
+              leyendo > 0
+                ? "Preparando las órdenes de compra…"
+                : elegidos.length === 0
+                  ? "Marca los eventos que vas a emitir"
+                  : undefined
             }
             className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            <FileText size={15} /> Facturar seleccionados
+            {leyendo > 0 && (
+              <Loader2 size={15} aria-hidden="true" className="animate-spin" />
+            )}
+            Emitir seleccionadas
             {elegidos.length > 0 ? ` (${elegidos.length})` : ""}
           </button>
         }

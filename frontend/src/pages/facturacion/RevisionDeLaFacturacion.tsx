@@ -6,7 +6,7 @@ import {
   ChevronRight,
   FileText,
   Pencil,
-  Sparkles,
+  Loader2,
 } from "lucide-react";
 import Modal from "../../components/Modal";
 import { toast } from "../../components/toast/Toast";
@@ -752,12 +752,14 @@ export default function RevisionDeLaFacturacion({
             <p className="text-sm text-red-600">
               {humanizeApiError(
                 consulta.error,
-                "BelIA no pudo armar este documento.",
+                "No se pudo armar este documento.",
               )}
             </p>
           ) : (
-            <p className="flex items-center gap-2 text-sm text-violet-700">
-              <Sparkles size={14} /> BelIA está armando el documento…
+            // §9.80: sin «BelIA está…» a la vista; solo que se está armando.
+            <p className="flex items-center gap-2 text-sm text-gray-500">
+              <Loader2 size={14} className="animate-spin" /> Armando el
+              documento…
             </p>
           )}
         </div>
