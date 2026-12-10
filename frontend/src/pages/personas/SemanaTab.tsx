@@ -70,6 +70,11 @@ import {
   etiquetaTipoPersona,
 } from "../../utils/estadoPersona";
 import { esPlanificacion } from "./estadoDelPago";
+import {
+  quedaDormida,
+  semanaConUnDiaDeMas,
+  tieneElDiaQuitado,
+} from "./diaDeMas";
 import { filasSinEvento, vaEnLaFila, type FilaSemana } from "./bandasDelStaff";
 import { esDiaLibre } from "../../utils/diaLibre";
 
@@ -511,16 +516,30 @@ export default function SemanaTab({
       await qc.cancelQueries({ queryKey: clave });
       const antes = qc.getQueryData<Asignacion[]>(clave);
       const laFila = antes?.find((a) => a.id === id) ?? null;
+      const persona = personas.find((p) => p.id === laFila?.person_id);
       qc.setQueryData<Asignacion[]>(clave, (viejo = []) =>
         viejo.flatMap((a) => {
           if (a.id !== id) return [a];
-          return a.quotation_id
+          if (a.quotation_id)
+            return [
+              {
+                ...a,
+                person_id: null,
+                people: null,
+                status: "por_confirmar",
+              } as Asignacion,
+            ];
+          // Lo que el motor DUERME no se borra de la memoria: queda como
+          // día quitado, que es lo que mira el buscador del evento (doc 10
+          // §26). Si se borrara, la persona no aparecería en el evento
+          // hasta recargar la semana.
+          return quedaDormida(a, persona)
             ? [
                 {
                   ...a,
-                  person_id: null,
-                  people: null,
-                  status: "por_confirmar",
+                  kind: "planta",
+                  ajuste: "descansa",
+                  amount: null,
                 } as Asignacion,
               ]
             : [];
@@ -1819,9 +1838,15 @@ function CasillaAbierta({
   // casilla— no aparece. En un EVENTO, la planta con turno de
   // restaurante está ocupada aunque su fila no se haya proyectado
   // todavía: se mira su semana laboral, no solo las filas que hay.
+  // SALVO EL DÍA QUE LE QUITARON (Felipe, 10-12-2026, doc 10 §26): manda
+  // su calendario de planta. Sin jornada ese día está libre, y entra al
+  // evento como freelance.
   const esEvento = fila.quotationId !== null;
-  const conTurnoDeRestaurante = (p: Persona) =>
-    p.default_kind === "planta" && !esDiaLibre(p, dia);
+  const conTurnoEl = (p: Persona, d: string) =>
+    p.default_kind === "planta" &&
+    !esDiaLibre(p, d) &&
+    !tieneElDiaQuitado(todoElStaffCrudo, p.id, d);
+  const conTurnoDeRestaurante = (p: Persona) => conTurnoEl(p, dia);
   // Con varios días: libre en TODOS ellos (en ninguno ocupada ni con
   // turno de restaurante). La que ya está en algunos de esos días se
   // ofrece igual: al ponerla se completan los que le faltan.
@@ -1836,11 +1861,7 @@ function CasillaAbierta({
       );
     return (
       !variosDias.every((d) => estaElDia(p.id, d)) &&
-      variosDias.every(
-        (d) =>
-          !ocupadosEn(d).has(p.id) &&
-          !(p.default_kind === "planta" && !esDiaLibre(p, d)),
-      )
+      variosDias.every((d) => !ocupadosEn(d).has(p.id) && !conTurnoEl(p, d))
     );
   };
 
@@ -1883,7 +1904,13 @@ function CasillaAbierta({
   // planta en un día que no le toca.
   const seguirPoniendo = (personId: number, d: string) => {
     const p = personas.find((x) => x.id === personId);
-    if (!esEvento && esDiaExtra(p, d, fila.cargoId || null)) {
+    // También se pregunta cuando vuelve a un día suyo y la semana queda
+    // con un día de más (doc 10 §26): eso decide cómo se le paga.
+    if (
+      !esEvento &&
+      (esDiaExtra(p, d, fila.cargoId || null) ||
+        semanaConUnDiaDeMas(p, d, todoElStaffCrudo))
+    ) {
       setPregunta({ personId, dia: d });
     } else if (d === dia) {
       onPoner(personId);
@@ -2230,6 +2257,7 @@ function CasillaAbierta({
                 <PreguntaDiaExtra
                   persona={p}
                   dia={pregunta.dia}
+                  diaDeMas={!esDiaExtra(p, pregunta.dia, fila.cargoId || null)}
                   onCerrar={() => setPregunta(null)}
                   onElegir={(eleccion) => {
                     setPregunta(null);

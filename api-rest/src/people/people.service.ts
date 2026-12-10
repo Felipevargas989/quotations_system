@@ -30,7 +30,12 @@ import type {
 } from './entities/person.entity';
 import { CreatePerson, UpdatePerson } from './interfaces/people.interfaces';
 import { PeopleRepository } from './people.repository';
-import { cambiosParaRevivir, horarioDelDia } from './utils/alta-de-jornada';
+import {
+  cambiosParaRevivir,
+  DORMIR_EL_DIA,
+  esSuDiaDePatron,
+  horarioDelDia,
+} from './utils/alta-de-jornada';
 import { PROPINA } from './utils/candado-de-nomina';
 import { esDiaLibre, type ConDiasLibres } from './utils/dia-libre';
 import { exigirConfirmacionSiRealizado } from './utils/evento-realizado';
@@ -487,6 +492,13 @@ export class PeopleService {
       // iguales por construcción. El día agregado a mano ('trabaja') y
       // el freelance sí se borran de verdad.
       await this.repo.updateStaff(id, { ajuste: 'descansa' }, companyId);
+    } else if (await esSuDiaDePatron(this.repo, fila, companyId)) {
+      // …SALVO EN UN DÍA DE SU PATRÓN (10-12-2026, doc 10 §26): el día
+      // quitado que volvió (como freelance, o como planta 'trabaja') y
+      // se quita otra vez vuelve a quedar DORMIDO. Borrado, la
+      // proyección le devolvería su jornada de planta sin que nadie lo
+      // decida.
+      await this.repo.updateStaff(id, DORMIR_EL_DIA, companyId);
     } else {
       await this.repo.removeStaff(id, companyId);
     }
