@@ -59,6 +59,9 @@ export class Base {
     monto: number | null;
     fecha: string | null;
     medio: string | null;
+    propina?: number | null;
+    total?: number | null;
+    tarjeta?: string | null;
   }[] = [];
   private siguiente = 1;
   private ok = <T>(data: T) => Promise.resolve({ data, error: null });
