@@ -4,10 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import {
-  CreateOverflowTransactionDto,
-  RectificarPagoDto,
-} from '../dto/create-overflow-transaction.dto';
+import { CreateOverflowTransactionDto } from '../dto/create-overflow-transaction.dto';
 import {
   LoQueSobraService,
   type SobraDeLaVarita,
@@ -115,88 +112,6 @@ export class SobranteAlRegistrarService {
       dto.quotation_id,
     );
     this.logger.info(`registro con sobrante ${dto.quotation_id}: ${frase}`);
-    return { ...resultado, sobrante: frase };
-  }
-
-  /**
-   * RECTIFICAR UN PAGO (Felipe, 11-12-2026, falla del 496). Con el monto
-   * igual (cambiar el medio, la fecha, la nota o cargar el comprobante) se
-   * guarda sin tope. Si el monto sube y pasa el saldo, la misma pregunta y
-   * la misma pieza que «Registrar pago»: sin decidir no se guarda. Con el
-   * mismo candado del evento.
-   */
-  async rectificar(
-    paymentTransactionId: number,
-    dto: RectificarPagoDto,
-    companyId: number,
-    registradoPor?: string,
-  ) {
-    const pago = await this.payments.pagoARectificar(
-      paymentTransactionId,
-      companyId,
-    );
-    return this.payments.conCandado(
-      pago.quotationId,
-      companyId,
-      'registrar',
-      () =>
-        this.rectificarSinCandado(
-          paymentTransactionId,
-          dto,
-          pago,
-          companyId,
-          registradoPor,
-        ),
-    );
-  }
-
-  private async rectificarSinCandado(
-    paymentTransactionId: number,
-    dto: RectificarPagoDto,
-    pago: { quotationId: string; monto: number },
-    companyId: number,
-    registradoPor?: string,
-  ) {
-    const { sobrante, ...cambios } = dto;
-    const nuevo =
-      cambios.amount !== undefined
-        ? Math.round(Number(cambios.amount))
-        : pago.monto;
-    const sube = nuevo - pago.monto;
-    if (sube <= 0) {
-      return this.payments.updatePaymentTransaction(
-        paymentTransactionId,
-        cambios,
-        companyId,
-      );
-    }
-    const sobra = await this.cuantoSobra(pago.quotationId, sube, companyId);
-    if (sobra.porDecidir > 0 && !sobrante) {
-      throw new BadRequestException(
-        `Con este monto sobran $${sobra.porDecidir.toLocaleString('es-CL')}: elige si se devuelven al cliente o si se cobró un adicional.`,
-      );
-    }
-    if (sobrante && sobrante.monto !== sobra.porDecidir) {
-      throw new ConflictException(
-        'Lo que sobra cambió mientras rectificabas: vuelve a revisar el monto.',
-      );
-    }
-    const resultado = await this.payments.updatePaymentTransaction(
-      paymentTransactionId,
-      cambios,
-      companyId,
-    );
-    if (!sobrante || sobra.porDecidir === 0) return resultado;
-    const frase = await this.loQueSobra.decidir(
-      sobrante,
-      sobra.porDecidir,
-      { registro: true, registradoPor },
-      companyId,
-      pago.quotationId,
-    );
-    // Lo decidido ya es plata fuera de las cuotas: el llenado la deja aparte.
-    await this.payments.rellenarCuotas(pago.quotationId, companyId);
-    this.logger.info(`rectificar con sobrante ${pago.quotationId}: ${frase}`);
     return { ...resultado, sobrante: frase };
   }
 }

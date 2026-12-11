@@ -13,7 +13,6 @@ import {
 import { Quotation } from 'src/quotations/entities/quotation.entity';
 import { PaymentTransaction } from '../entities/payment.entity';
 import { SobranteDto } from './ordenar-pagos.dto';
-import { UpdatePaymentTransactionDto } from './update-payment-transaction.dto';
 
 // Registro de pago con "derrame": el monto se reparte en cascada entre las
 // cuotas pendientes/vencidas (de la más próxima hacia adelante), creando una
@@ -63,15 +62,4 @@ export class SobranteDelRegistroDto {
   @IsInt()
   @Min(1)
   amount: number;
-}
-
-/**
- * «Rectificar pago» (Felipe, 11-12-2026): si el monto sube y pasa el saldo,
- * la misma pregunta de «Registrar pago»: qué se hace con lo que sobra.
- */
-export class RectificarPagoDto extends UpdatePaymentTransactionDto {
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => SobranteDto)
-  sobrante?: SobranteDto | null;
 }

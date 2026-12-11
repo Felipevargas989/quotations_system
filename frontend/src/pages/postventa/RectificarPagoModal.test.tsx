@@ -12,18 +12,15 @@ import * as registros from "../../services/paymentTransactions.service";
 import RectificarPagoModal from "./RectificarPagoModal";
 
 // RECTIFICAR UN PAGO (falla del 496, Felipe, 11-12-2026): con el monto
-// igual se guarda sin preguntar; si sube y pasa el saldo, la misma pregunta
-// de «Registrar pago»; el error del motor se lee en español.
+// igual se guarda; el error del motor (el tope) se lee en español.
 
 vi.mock("../../services/paymentTransactions.service", () => ({
   updatePaymentTransaction: vi.fn(),
-  sobranteDelRegistro: vi.fn(),
 }));
 vi.mock("../../services/storage.service", () => ({
   uploadPaymentReceipt: vi.fn(),
 }));
 const guardar = vi.mocked(registros.updatePaymentTransaction);
-const cuantoSobra = vi.mocked(registros.sobranteDelRegistro);
 
 afterEach(() => {
   cleanup();
@@ -54,50 +51,29 @@ const abrir = (onSaved = vi.fn()) => {
 };
 
 describe("Rectificar pago (caso 496)", () => {
-  it("con el monto igual guarda sin preguntar ni pedir lo que sobra", async () => {
+  it("con el monto igual guarda y no manda nada de lo que sobra", async () => {
     guardar.mockResolvedValue({ data: { ok: true } });
     const onSaved = abrir();
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(cuantoSobra).not.toHaveBeenCalled();
     expect(guardar.mock.calls[0][1]).not.toHaveProperty("sobrante");
   });
 
   it("el 400 del motor se lee con sus palabras, no «Request failed…»", async () => {
     guardar.mockRejectedValue({
       message: "Request failed with status code 400",
-      response: { data: { message: "El pago no se puede rectificar." } },
+      response: {
+        data: {
+          message:
+            "El monto supera lo que falta pagar del evento: este pago puede quedar en $925.700 como máximo.",
+        },
+      },
     });
     abrir();
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(
-      await screen.findByText("El pago no se puede rectificar."),
+      await screen.findByText(/este pago puede quedar en \$925\.700/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Request failed/)).not.toBeInTheDocument();
-  });
-
-  it("si sube y pasa el saldo, pregunta y manda la decisión", async () => {
-    cuantoSobra.mockResolvedValue({
-      transferido: 1911450,
-      cuesta: 1814100,
-      sobra: 97350,
-      yaReembolsado: 37350,
-      yaAdicional: 50000,
-      porDecidir: 10000,
-    });
-    guardar.mockResolvedValue({ data: { ok: true } });
-    const onSaved = abrir();
-    const monto = screen.getAllByRole("textbox")[0];
-    fireEvent.change(monto, { target: { value: "935.700" } });
-    fireEvent.blur(monto);
-    await screen.findByText(/Sobran \$10\.000/);
-    expect(cuantoSobra).toHaveBeenCalledWith("q496", 10000);
-    fireEvent.click(screen.getByText("Se cobró un adicional"));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(guardar.mock.calls[0][1]).toMatchObject({
-      amount: 935700,
-      sobrante: { monto: 10000, destino: "adicional" },
-    });
   });
 });

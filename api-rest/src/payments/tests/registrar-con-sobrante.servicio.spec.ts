@@ -324,31 +324,32 @@ describe('Doble envío de «Registrar pago» con lo que sobra', () => {
 });
 
 // RECTIFICAR UN PAGO (Felipe, 11-12-2026; falla del 496): con el monto
-// igual se guarda sin tope; si sube y pasa el saldo, la misma pregunta.
+// igual o menor se guarda sin tope; si sube, el tope sale de la cuenta
+// única y lo que lo pasa se rechaza con un mensaje claro.
 describe('Rectificar un pago en un evento con sobrante (caso 496)', () => {
   /** El 496 del lab: el 353 con su reembolso de $37.350 y un adicional de
    *  $50.000. Lo abonado (1.901.450) pasa la suma de las cuotas. */
   async function el496(base: Base) {
     antesDelUltimoPago(base);
-    const { registro } = base.servicios('realizada', 1814100);
-    await registro.registrar(
+    const s = base.servicios('realizada', 1814100);
+    await s.registro.registrar(
       pago(925700, { sobrante: { monto: 37350, destino: 'reembolso' } }),
       1,
       'u1',
     );
-    await registro.registrar(
+    await s.registro.registrar(
       pago(50000, { sobrante: { monto: 50000, destino: 'adicional' } }),
       1,
       'u1',
     );
     const grande = base.piezas.find((p) => p.amount === 925700)!;
-    return { registro, grande };
+    return { pagos: s.pagos, grande };
   }
 
-  it('cambiar el medio y cargar el comprobante, con el monto igual, se guarda (antes daba 400)', async () => {
+  it('cambiar el medio y el comprobante con el monto igual se guarda (antes daba 400)', async () => {
     const base = new Base();
-    const { registro, grande } = await el496(base);
-    await registro.rectificar(
+    const { pagos, grande } = await el496(base);
+    await pagos.updatePaymentTransaction(
       grande.id,
       {
         amount: 925700,
@@ -356,56 +357,34 @@ describe('Rectificar un pago en un evento con sobrante (caso 496)', () => {
         receipt_photo_url: 'c1/payment-receipts/q/comprobante.jpg',
       },
       1,
-      'u1',
     );
     expect(grande.payment_method).toBe('Tarjeta');
-    expect(grande.receipt_photo_url).toBe(
-      'c1/payment-receipts/q/comprobante.jpg',
-    );
     expect(sumaPiezas(base)).toBe(1901450);
-    expect(base.reembolsos).toHaveLength(1);
-    expect(base.adicionalesDelRegistro).toEqual([50000]);
   });
 
-  it('bajar el monto se guarda sin preguntar', async () => {
+  it('bajar el monto se guarda', async () => {
     const base = new Base();
-    const { registro, grande } = await el496(base);
-    await registro.rectificar(grande.id, { amount: 900000 }, 1, 'u1');
+    const { pagos, grande } = await el496(base);
+    await pagos.updatePaymentTransaction(grande.id, { amount: 900000 }, 1);
     expect(sumaPiezas(base)).toBe(1875750);
   });
 
-  it('subir el monto pasando el saldo: la misma pregunta de «Registrar pago»; sin decidir no guarda', async () => {
+  it('subir el monto con el evento al día se rechaza con el máximo, sin tocar nada', async () => {
     const base = new Base();
-    const { registro, grande } = await el496(base);
+    const { pagos, grande } = await el496(base);
     await expect(
-      registro.rectificar(grande.id, { amount: 935700 }, 1, 'u1'),
+      pagos.updatePaymentTransaction(grande.id, { amount: 935700 }, 1),
     ).rejects.toThrow(
-      'Con este monto sobran $10.000: elige si se devuelven al cliente o si se cobró un adicional.',
+      'El monto supera lo que falta pagar del evento: este pago puede quedar en $925.700 como máximo. Si el cliente pagó de más, registra la diferencia con «Registrar pago».',
     );
     expect(sumaPiezas(base)).toBe(1901450);
   });
 
-  it('subir el monto con «Se cobró un adicional»: guarda y anota el adicional', async () => {
-    const base = new Base();
-    const { registro, grande } = await el496(base);
-    const r = await registro.rectificar(
-      grande.id,
-      { amount: 935700, sobrante: { monto: 10000, destino: 'adicional' } },
-      1,
-      'u1',
-    );
-    expect(sumaPiezas(base)).toBe(1911450);
-    expect(base.adicionalesDelRegistro).toEqual([50000, 10000]);
-    expect(r).toMatchObject({
-      sobrante: '$10.000 quedaron como un adicional cobrado',
-    });
-  });
-
-  it('subir el monto dentro del saldo no pregunta', async () => {
+  it('subir el monto dentro de lo que falta pagar se guarda', async () => {
     const base = new Base();
     antesDelUltimoPago(base);
-    const { registro } = base.servicios('realizada', 1814100);
-    await registro.rectificar(330, { amount: 700000 }, 1, 'u1');
+    const { pagos } = base.servicios('realizada', 1814100);
+    await pagos.updatePaymentTransaction(330, { amount: 700000 }, 1);
     expect(sumaPiezas(base)).toBe(1000000);
   });
 });

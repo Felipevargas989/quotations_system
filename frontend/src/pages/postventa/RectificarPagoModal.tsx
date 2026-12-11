@@ -1,33 +1,22 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "../../components/Modal";
 import { NumberInput } from "../../components/inputs";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { MEDIOS_DE_PAGO as PAYMENT_METHODS } from "../../constants/mediosDePago";
 import {
-  sobranteDelRegistro,
   updatePaymentTransaction,
   type PaymentTransaction,
 } from "../../services/paymentTransactions.service";
 import { uploadPaymentReceipt } from "../../services/storage.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import { hoyEnChile } from "../../utils/dates";
-import PreguntaDelSobrante from "./PreguntaDelSobrante";
-import {
-  decisionDe,
-  eleccionInicial,
-  type EleccionDelSobrante,
-} from "./decisionDelSobrante";
 
 /**
  * RECTIFICAR UN PAGO (fecha, monto, medio, nota, comprobante). Salió de
- * PostVentaPage el 11-12-2026 (falla del 496, Felipe):
- *  - con el monto igual o menor se guarda sin tope (antes un evento con
- *    adicional o reembolso daba 400 aunque solo se cambiara el medio);
- *  - si el monto SUBE y pasa el saldo, la misma pregunta de «Registrar
- *    pago» (`PreguntaDelSobrante`): «¿Se devuelven al cliente o se cobró
- *    un adicional?». El motor dice cuánto sobra con la misma cuenta;
- *  - el error del motor se muestra con sus palabras (`humanizeApiError`),
- *    no «Request failed with status code 400».
+ * PostVentaPage el 11-12-2026 (falla del 496, Felipe), sobre la pieza
+ * `Modal` de la casa. El tope lo pone el motor (con el monto igual o menor
+ * guarda siempre; si sube, hasta lo que falta pagar del evento) y su
+ * mensaje se muestra con sus palabras (`humanizeApiError`), no «Request
+ * failed with status code 400».
  * `tx` es el pago entero (`pagoEntero`), con todas sus piezas sumadas.
  */
 export default function RectificarPagoModal({
@@ -52,51 +41,11 @@ export default function RectificarPagoModal({
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [porDecidir, setPorDecidir] = useState<number | null>(0);
-  const [eleccion, setEleccion] = useState<EleccionDelSobrante>(() =>
-    eleccionInicial(hoyEnChile()),
-  );
-
-  // Solo lo que SUBE puede pasar el saldo: el motor dice cuánto sobra
-  // (descuenta lo que ya es reembolso o adicional). Espera a que se deje
-  // de escribir.
-  const sube = Math.round(amount || 0) - Math.round(tx.amount);
-  useEffect(() => {
-    if (sube <= 0) {
-      setPorDecidir(0);
-      return;
-    }
-    setPorDecidir(null);
-    let vigente = true;
-    const t = setTimeout(() => {
-      sobranteDelRegistro(quotationId, sube)
-        .then((s) => vigente && setPorDecidir(s.porDecidir))
-        .catch(
-          (e: unknown) =>
-            vigente &&
-            setErr(humanizeApiError(e, "No pude calcular lo que sobra")),
-        );
-    }, 400);
-    return () => {
-      vigente = false;
-      clearTimeout(t);
-    };
-  }, [sube, quotationId]);
-
-  const decision =
-    porDecidir && porDecidir > 0 ? decisionDe(porDecidir, eleccion) : null;
-  const listo =
-    !!amount &&
-    amount > 0 &&
-    porDecidir !== null &&
-    (porDecidir === 0 || decision !== null);
-
   const save = async () => {
     if (!amount || amount <= 0) {
       setErr("El monto debe ser mayor que cero.");
       return;
     }
-    if (!listo) return;
     setSaving(true);
     setErr(null);
     try {
@@ -119,7 +68,6 @@ export default function RectificarPagoModal({
         transaction_date: date,
         notes: nota.trim() || undefined,
         receipt_photo_url: receipt,
-        ...(decision ? { sobrante: decision } : {}),
       });
       onSaved();
     } catch (e) {
@@ -146,7 +94,7 @@ export default function RectificarPagoModal({
           <button
             type="button"
             onClick={save}
-            disabled={saving || !listo}
+            disabled={saving}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
           >
             {saving ? "Guardando…" : "Guardar"}
@@ -180,13 +128,6 @@ export default function RectificarPagoModal({
             />
           </div>
         </div>
-        {porDecidir !== null && porDecidir > 0 && (
-          <PreguntaDelSobrante
-            porDecidir={porDecidir}
-            eleccion={eleccion}
-            onCambio={setEleccion}
-          />
-        )}
         <div>
           <label className="text-xs font-semibold text-gray-600">
             Medio de pago
