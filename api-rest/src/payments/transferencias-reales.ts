@@ -136,6 +136,15 @@ export function revisarPorComprobante(
       continue;
     }
     const leido = leidoDe(p);
+    if (leido?.noSeAbre) {
+      // Falla del 496: el archivo no está; apretar de nuevo no lo arregla.
+      pendientes.push({
+        tipo: 'sin_comprobante',
+        grupos: [p.grupo],
+        texto: `${nombre(p)}: su comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con «Rectificar» en ese pago.`,
+      });
+      continue;
+    }
     if (!leido) {
       pendientes.push({
         tipo: 'sin_leer',

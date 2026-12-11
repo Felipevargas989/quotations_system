@@ -322,3 +322,69 @@ describe('Doble envío de «Registrar pago» con lo que sobra', () => {
     expect(base.candados.size).toBe(0);
   });
 });
+
+// RECTIFICAR UN PAGO (Felipe, 11-12-2026; falla del 496): con el monto
+// igual o menor se guarda sin tope; si sube, el tope sale de la cuenta
+// única y lo que lo pasa se rechaza con un mensaje claro.
+describe('Rectificar un pago en un evento con sobrante (caso 496)', () => {
+  /** El 496 del lab: el 353 con su reembolso de $37.350 y un adicional de
+   *  $50.000. Lo abonado (1.901.450) pasa la suma de las cuotas. */
+  async function el496(base: Base) {
+    antesDelUltimoPago(base);
+    const s = base.servicios('realizada', 1814100);
+    await s.registro.registrar(
+      pago(925700, { sobrante: { monto: 37350, destino: 'reembolso' } }),
+      1,
+      'u1',
+    );
+    await s.registro.registrar(
+      pago(50000, { sobrante: { monto: 50000, destino: 'adicional' } }),
+      1,
+      'u1',
+    );
+    const grande = base.piezas.find((p) => p.amount === 925700)!;
+    return { pagos: s.pagos, grande };
+  }
+
+  it('cambiar el medio y el comprobante con el monto igual se guarda (antes daba 400)', async () => {
+    const base = new Base();
+    const { pagos, grande } = await el496(base);
+    await pagos.updatePaymentTransaction(
+      grande.id,
+      {
+        amount: 925700,
+        payment_method: 'Tarjeta',
+        receipt_photo_url: 'c1/payment-receipts/q/comprobante.jpg',
+      },
+      1,
+    );
+    expect(grande.payment_method).toBe('Tarjeta');
+    expect(sumaPiezas(base)).toBe(1901450);
+  });
+
+  it('bajar el monto se guarda', async () => {
+    const base = new Base();
+    const { pagos, grande } = await el496(base);
+    await pagos.updatePaymentTransaction(grande.id, { amount: 900000 }, 1);
+    expect(sumaPiezas(base)).toBe(1875750);
+  });
+
+  it('subir el monto con el evento al día se rechaza con el máximo, sin tocar nada', async () => {
+    const base = new Base();
+    const { pagos, grande } = await el496(base);
+    await expect(
+      pagos.updatePaymentTransaction(grande.id, { amount: 935700 }, 1),
+    ).rejects.toThrow(
+      'El monto supera lo que falta pagar del evento: este pago puede quedar en $925.700 como máximo. Si el cliente pagó de más, registra la diferencia con «Registrar pago».',
+    );
+    expect(sumaPiezas(base)).toBe(1901450);
+  });
+
+  it('subir el monto dentro de lo que falta pagar se guarda', async () => {
+    const base = new Base();
+    antesDelUltimoPago(base);
+    const { pagos } = base.servicios('realizada', 1814100);
+    await pagos.updatePaymentTransaction(330, { amount: 700000 }, 1);
+    expect(sumaPiezas(base)).toBe(1000000);
+  });
+});

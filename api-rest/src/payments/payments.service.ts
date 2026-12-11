@@ -53,7 +53,7 @@ import {
   planEditado,
   tienePlata,
 } from './plan-editado';
-import { plataFueraDeLasCuotas } from './saldo-del-evento';
+import { plataFueraDeLasCuotas, saldoDelEvento } from './saldo-del-evento';
 
 /**
  * Service responsible for managing payment operations including
@@ -1015,8 +1015,16 @@ export class PaymentsService {
    * Rectificar un pago: fecha, medio, nota, comprobante o monto. Desde las
    * cuotas que se llenan (doc 14) se corrige el PAGO ENTERO aunque esté
    * repartido en varias cuotas, y un monto mayor ya no exige borrarlo y
-   * registrarlo de nuevo: lo pagado se vuelve a repartir solo. El tope es
-   * lo que falta pagar del evento.
+   * registrarlo de nuevo: lo pagado se vuelve a repartir solo.
+   *
+   * EL TOPE (Felipe, 11-12-2026; falla del 496): con el monto igual o
+   * menor se guarda siempre (cambiar el medio o cargar el comprobante en un
+   * evento con adicional o reembolso daba 400: el tope viejo no los
+   * contaba). Si el monto sube, el tope sale de la cuenta única
+   * (`saldoDelEvento`): lo que este pago ya tenía más lo que falta pagar del
+   * evento. Si lo pasa, se rechaza con un mensaje claro; la pregunta de lo
+   * que sobra en rectificar quedó en pausa (rama
+   * `pausa/rectificar-pregunta-sobrante`) hasta medir con la historia.
    */
   async updatePaymentTransaction(
     paymentTransactionId: PaymentTransaction['id'],
@@ -1051,17 +1059,24 @@ export class PaymentsService {
     if (nuevoTotal <= 0) {
       throw new BadRequestException('El monto debe ser mayor que cero.');
     }
-    const totalCuotas = cuotas
-      .filter((c) => !c.pagadaPorFuera)
-      .reduce((s, c) => s + Math.round(Number(c.amount)), 0);
-    const pagado = piezas.reduce((s, p) => s + Number(p.amount), 0);
-    const maximo = totalCuotas - pagado + totalGrupo;
-    if (nuevoTotal > maximo) {
-      throw new BadRequestException(
-        `El monto supera lo que falta pagar del evento (máximo $${maximo.toLocaleString('es-CL')}).`,
+    if (nuevoTotal > totalGrupo) {
+      const cuenta = await this.paymentsRepository.cuentaDelEvento(
+        companyId,
+        tx.quotation_id,
       );
+      const { saldo } = saldoDelEvento({
+        total: this.basesDelPlan(cuotas, cuenta.total).total,
+        pagado: piezas.reduce((s, p) => s + Number(p.amount), 0),
+        reembolsado: cuenta.reembolsos,
+        adicional: cuenta.adicional,
+      });
+      const maximo = totalGrupo + Math.max(0, saldo);
+      if (nuevoTotal > maximo) {
+        throw new BadRequestException(
+          `El monto supera lo que falta pagar del evento: este pago puede quedar en $${maximo.toLocaleString('es-CL')} como máximo. Si el cliente pagó de más, registra la diferencia con «Registrar pago».`,
+        );
+      }
     }
-
     // Fecha, medio, nota y comprobante: iguales en todas las piezas.
     const comunes: UpdatePaymentTransactionDto = { ...dto };
     delete comunes.amount;

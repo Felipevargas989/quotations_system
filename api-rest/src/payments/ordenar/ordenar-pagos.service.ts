@@ -13,7 +13,10 @@ import { QuotationFollowupsService } from 'src/quotation-followups/quotation-fol
 import { QuotationStatus } from 'src/quotations/constants/constants';
 import { QuotationsService } from 'src/quotations/quotations.service';
 import type { User } from 'src/users/entities/user.entity';
-import { rutaDelComprobante } from '../comprobantes/leer-comprobante';
+import {
+  rutaDelComprobante,
+  type ResultadoDeLectura,
+} from '../comprobantes/leer-comprobante';
 import { LeerComprobanteService } from '../comprobantes/leer-comprobante.service';
 import { PaymentStatus } from '../constants';
 import { diaDe, hoyEnChile, pesos } from '../cuotas-que-se-llenan';
@@ -100,6 +103,23 @@ export interface PropuestaDeOrden {
   /** Lo que falta para poder ordenar (comprobantes que no están, no se
    *  leen o no calzan con lo cargado), una línea por cosa. */
   pendientes: string[];
+}
+
+/**
+ * Lo que se guarda de una lectura de BelIA: la caché de la varita y la del
+ * simulador en seco (`scripts/simulador-varita`), con la misma regla.
+ */
+export function lecturaParaGuardar(
+  r: ResultadoDeLectura,
+): LeidoDelComprobante & {
+  medio: string | null;
+} {
+  return {
+    es_comprobante: r.propuesta !== null,
+    monto: r.propuesta?.monto ?? null,
+    fecha: r.propuesta?.fecha ?? null,
+    medio: r.propuesta?.medio ?? null,
+  };
 }
 
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
@@ -439,8 +459,22 @@ export class OrdenarPagosService {
     for (let i = 0; i < faltan.length; i += 4) {
       await Promise.all(
         faltan.slice(i, i + 4).map(async (ruta) => {
+          let archivo: Buffer;
           try {
-            const archivo = await this.repo.descargarComprobante(ruta);
+            archivo = await this.repo.descargarComprobante(ruta);
+          } catch (error) {
+            this.logger.warn(
+              `el comprobante ${ruta} no se abre: ${mensajeDe(error)}`,
+            );
+            leidos.set(ruta, {
+              es_comprobante: false,
+              monto: null,
+              fecha: null,
+              noSeAbre: true,
+            });
+            return;
+          }
+          try {
             const r = await this.lector.leer(
               archivo,
               ruta.split('/').pop() ?? ruta,
@@ -448,11 +482,7 @@ export class OrdenarPagosService {
               companyId,
               quotationId,
             );
-            const leido: LeidoDelComprobante = {
-              es_comprobante: r.propuesta !== null,
-              monto: r.propuesta?.monto ?? null,
-              fecha: r.propuesta?.fecha ?? null,
-            };
+            const { medio, ...leido } = lecturaParaGuardar(r);
             leidos.set(ruta, leido);
             await this.repo
               .guardarLectura({
@@ -460,7 +490,7 @@ export class OrdenarPagosService {
                 quotation_id: quotationId,
                 ruta,
                 ...leido,
-                medio: r.propuesta?.medio ?? null,
+                medio,
               })
               .catch((e: unknown) =>
                 this.logger.warn(`guardar lectura: ${mensajeDe(e)}`),

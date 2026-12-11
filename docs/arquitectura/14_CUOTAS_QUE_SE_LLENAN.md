@@ -557,6 +557,42 @@ los demás quedan «sin leer» y el siguiente apretón sigue (lo leído se
 guarda en `lecturas_de_comprobantes`, una caché por ruta). Una lectura que
 falla queda «sin leer» y no bota la propuesta.
 
+#### Rectificar un pago (Felipe, 11-12-2026, falla del 496)
+
+En el #496 del laboratorio (el 353 con su reembolso de $37.350 y un
+adicional de $50.000), «Rectificar pago» daba 400 aunque el monto no
+cambiara: el tope viejo (`total de cuotas − pagado + el pago`) no contaba
+ni el adicional ni lo devuelto (1.814.100 − 1.901.450 + 925.700 = 838.350
+< 925.700).
+
+1. **Con el monto igual o menor, se guarda sin tope** (medio, fecha, nota,
+   comprobante o un monto menor).
+2. **Si el monto sube**, el tope sale de la cuenta única
+   (`saldoDelEvento`): lo que el pago ya tenía más lo que falta pagar del
+   evento (el adicional y los reembolsos adentro). Si lo pasa, se rechaza:
+   «El monto supera lo que falta pagar del evento: este pago puede quedar
+   en $X como máximo. Si el cliente pagó de más, registra la diferencia con
+   «Registrar pago».».
+3. **El error del motor se lee en español** (`humanizeApiError`), nunca
+   «Request failed with status code 400» (`RectificarPagoModal`, que salió
+   de `PostVentaPage`). «Registrar reembolso» y la edición de un reembolso
+   ya mostraban el texto del motor.
+
+**En pausa** (Felipe, 11-12-2026: *«dejemos de inventar casos
+supuestos… veamos la historia, simulemos cómo se comportaría el ordenar
+con los eventos ya cargados y pagados en producción, y luego definimos
+bordes y reglas»*): que rectificar pregunte «¿se devuelve o se cobró un
+adicional?» al pasar el saldo. Lo construido vive en la rama
+`pausa/rectificar-pregunta-sobrante`, sin mezclar.
+
+**Un comprobante que no se abre** (falla del 496, 11-12-2026): si el
+archivo no se puede descargar (no está, o la ruta no sirve), la varita ya
+no dice «vuelve a apretar la varita», que no lo arreglaba nunca: dice «su
+comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con
+«Rectificar» en ese pago.». No queda en la caché de lecturas. «Vuelve a
+apretar» queda solo para lo que de verdad se arregla apretando: el tope de
+lecturas por apretón o una falla del lector.
+
 **El plan acordado.** La foto más antigua es el plan que se acordó con el
 cliente. Bajo el calendario, la línea discreta «Plan acordado: 3 cuotas ·
 ver» lo despliega (comentario, vencimiento y monto), con `GET
@@ -575,8 +611,8 @@ cuota queda sin cubrir).
 | La lectura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (pura) y `leer-comprobante.service.ts` (doc 20 §27) |
 | Rutas | `payments.controller.ts`: `proponerOrden`, `aplicarOrden`, `planAcordado`, `leerElComprobante` |
 | Base | `docs/migrations/240_plan_de_pagos_acordado.sql`, `241_varita_adicional_cobrado.sql` y `242_adicionales_cobrados.sql` (y sus reversas) |
-| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx`, `PreguntaDelSobrante.tsx` y `decisionDelSobrante.ts` (lo que sobra), `RegistrarPagoPanel.tsx` (registrar con lo que sobra), `filasDePostVenta.ts` (`cuentaDeLaFila`, el saldo con `@saldo`), `EventoCajitas.tsx` (el adicional aparte), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
-| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada), `ordenar-pagos-sobrante.servicio.spec.ts` (el 353: reembolso pendiente, devuelto, adicional y comprobante por menos), `registrar-con-sobrante.servicio.spec.ts` (sprint 2: el 353 a mano, 400, 409, reembolso, devuelto, adicional, saldo $0), con la base en memoria en `base-de-la-varita.ts`; en pantalla, `RegistrarPagoPanel.test.tsx` |
+| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx`, `PreguntaDelSobrante.tsx` y `decisionDelSobrante.ts` (lo que sobra), `RegistrarPagoPanel.tsx` (registrar con lo que sobra), `RectificarPagoModal.tsx` (rectificar, con el tope del motor), `filasDePostVenta.ts` (`cuentaDeLaFila`, el saldo con `@saldo`), `EventoCajitas.tsx` (el adicional aparte), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
+| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada), `ordenar-pagos-sobrante.servicio.spec.ts` (el 353: reembolso pendiente, devuelto, adicional y comprobante por menos), `registrar-con-sobrante.servicio.spec.ts` (sprint 2: el 353 a mano, 400, 409, reembolso, devuelto, adicional, saldo $0; y rectificar en el 496, con su tope), con la base en memoria en `base-de-la-varita.ts`; en pantalla, `RegistrarPagoPanel.test.tsx` y `RectificarPagoModal.test.tsx` |
 
 ## El reloj de la noche (error encontrado el 07-10-2026)
 
