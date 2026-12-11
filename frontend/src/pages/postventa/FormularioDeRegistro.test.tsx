@@ -30,7 +30,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function Pantalla({ saldo = 2000000 }: { readonly saldo?: number }) {
+function Pantalla({
+  saldo = 2000000,
+  lee = true,
+}: {
+  readonly saldo?: number;
+  readonly lee?: boolean;
+}) {
   const [campos, setCampos] = useState<CamposDelRegistro>({
     monto: 0,
     fecha: "2026-12-10",
@@ -53,7 +59,7 @@ function Pantalla({ saldo = 2000000 }: { readonly saldo?: number }) {
         error={null}
         onGuardar={() => {}}
         onCerrar={() => {}}
-        leerComprobante={{ quotationId: "q1", saldo }}
+        leerComprobante={lee ? { quotationId: "q1", saldo } : undefined}
       />
       <output data-testid="campos">
         {`${campos.monto}|${campos.fecha}|${campos.medio}`}
@@ -134,5 +140,116 @@ describe("FormularioDeRegistro con BelIA", () => {
     expect(screen.getByTestId("campos")).toHaveTextContent(
       "0|2026-12-10|Transferencia",
     );
+  });
+});
+
+// EL COMPROBANTE PRIMERO (Felipe, 11-12-2026; doc 20 §27.1): mientras BelIA
+// lee, el resto queda achurado y sin escribirse ni enviarse; se suelta
+// siempre y lo leído se puede corregir.
+describe("El comprobante primero", () => {
+  const monto = (c: HTMLElement) =>
+    c.querySelector("input.text-right") as HTMLInputElement;
+  const registrar = () => screen.getByRole("button", { name: "Registrar" });
+  const ordenDe = (c: HTMLElement) => {
+    const texto = c.textContent ?? "";
+    return texto.indexOf("Comprobante") < texto.indexOf("Monto");
+  };
+
+  it("en pagos el comprobante va arriba; en reembolsos sigue abajo", () => {
+    const { container, unmount } = render(<Pantalla />);
+    expect(ordenDe(container)).toBe(true);
+    unmount();
+    const otro = render(<Pantalla lee={false} />);
+    expect(ordenDe(otro.container)).toBe(false);
+  });
+
+  it("mientras lee todo queda bloqueado; al terminar se carga y se corrige", async () => {
+    let responder!: (v: Awaited<ReturnType<typeof leer>>) => void;
+    leer.mockReturnValue(new Promise((r) => (responder = r)));
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(screen.getByText(/BelIA está leyendo/)).toBeInTheDocument(),
+    );
+    expect(monto(container)).toBeDisabled();
+    expect(container.querySelector('input[type="date"]')).toBeDisabled();
+    expect(container.querySelector("fieldset")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(registrar()).toBeDisabled();
+
+    responder({
+      propuesta: { monto: 1376000, fecha: "2026-12-01", medio: "Cheque" },
+      avisos: [],
+    });
+    await waitFor(() => expect(monto(container)).not.toBeDisabled());
+    expect(registrar()).not.toBeDisabled();
+    expect(screen.getByTestId("campos")).toHaveTextContent(
+      "1376000|2026-12-01|Cheque",
+    );
+    // Lo leído se corrige a mano.
+    fireEvent.change(monto(container), { target: { value: "1300000" } });
+    expect(screen.getByTestId("campos")).toHaveTextContent(
+      "1300000|2026-12-01|Cheque",
+    );
+  });
+
+  it("si la lectura falla, se desbloquea y lo dice", async () => {
+    leer.mockRejectedValue(new Error("503"));
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() => expect(toast.warn).toHaveBeenCalled());
+    expect(monto(container)).not.toBeDisabled();
+    expect(registrar()).not.toBeDisabled();
+  });
+
+  it("si no es un comprobante, se desbloquea y avisa", async () => {
+    leer.mockResolvedValue({
+      propuesta: { monto: null, fecha: null, medio: null },
+      avisos: [],
+    });
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(
+        screen.getByText(/no encontró monto, fecha ni medio/),
+      ).toBeInTheDocument(),
+    );
+    expect(monto(container)).not.toBeDisabled();
+  });
+
+  it("si tarda demasiado, se suelta a los 15 s y la respuesta tardía no pisa", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let responder!: (v: Awaited<ReturnType<typeof leer>>) => void;
+      leer.mockReturnValue(new Promise((r) => (responder = r)));
+      const { container } = render(<Pantalla />);
+      elegir(container);
+      await waitFor(() => expect(monto(container)).toBeDisabled());
+      await vi.advanceTimersByTimeAsync(15000);
+      await waitFor(() => expect(monto(container)).not.toBeDisabled());
+      expect(toast.warn).toHaveBeenCalledWith(
+        "BelIA tardó demasiado; llena los datos a mano.",
+      );
+      fireEvent.change(monto(container), { target: { value: "70000" } });
+      responder({
+        propuesta: { monto: 1376000, fecha: "2026-12-01", medio: "Cheque" },
+        avisos: [],
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(screen.getByTestId("campos")).toHaveTextContent(
+        "70000|2026-12-10|Transferencia",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("efectivo se registra sin adjuntar nada", () => {
+    const { container } = render(<Pantalla />);
+    expect(monto(container)).not.toBeDisabled();
+    expect(registrar()).not.toBeDisabled();
+    expect(leer).not.toHaveBeenCalled();
   });
 });
