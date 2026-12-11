@@ -10,7 +10,9 @@ import {
   type PropuestaDeOrden,
 } from "../../services/payments.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import { formatISOUTCDateToString } from "../../utils/dates";
+import { formatISOUTCDateToString, hoyEnChile } from "../../utils/dates";
+import { decisionDe, type EleccionDelSobrante } from "./decisionDelSobrante";
+import SobranteDeLaVarita from "./SobranteDeLaVarita";
 
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 
@@ -22,8 +24,19 @@ const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
  * comprobante leído: si falta uno o no calza, la varita no ordena y lista
  * lo que hay que cargar o corregir. Primero se muestra la propuesta (el motor no cambia nada);
  * «Sí, ordenar» la aplica con la huella: si el plan cambió entretanto, el
- * motor responde 409 y se vuelve a proponer.
+ * motor responde 409 y se vuelve a proponer. Desde el caso 353 (10-12-2026)
+ * el comprobante manda: un pago cargado por otro monto queda en lo que dice
+ * su comprobante, y si los comprobantes suman más que el evento, las cuotas
+ * no pasan del total y la varita pregunta qué se hace con lo que sobra
+ * (`SobranteDeLaVarita`).
  */
+
+const ELECCION_INICIAL: EleccionDelSobrante = {
+  destino: "reembolso",
+  devuelto: false,
+  fecha: "",
+  medio: "Transferencia",
+};
 
 const CHIP: Record<EstadoDelComprobante, { texto: string; clase: string }> = {
   calza: { texto: "calza", clase: "bg-green-100 text-green-700" },
@@ -49,10 +62,13 @@ export default function OrdenarPagos({
   const [propuesta, setPropuesta] = useState<PropuestaDeOrden | null>(null);
   const [cargando, setCargando] = useState(false);
   const [aplicando, setAplicando] = useState(false);
+  const [eleccion, setEleccion] =
+    useState<EleccionDelSobrante>(ELECCION_INICIAL);
 
   const proponer = async () => {
     setCargando(true);
     setPropuesta(null);
+    setEleccion({ ...ELECCION_INICIAL, fecha: hoyEnChile() });
     try {
       setPropuesta(await proponerOrden(quotationId));
     } catch (error) {
@@ -72,9 +88,15 @@ export default function OrdenarPagos({
 
   const ordenar = async () => {
     if (!propuesta) return;
+    const porDecidir = propuesta.sobra?.porDecidir ?? 0;
+    const decision = porDecidir > 0 ? decisionDe(porDecidir, eleccion) : null;
+    if (porDecidir > 0 && !decision) {
+      toast.warn("Falta la fecha o el medio de la devolución.");
+      return;
+    }
     setAplicando(true);
     try {
-      await aplicarOrden(quotationId, propuesta.huella);
+      await aplicarOrden(quotationId, propuesta.huella, decision);
       toast.success("Pagos ordenados. El plan anterior quedó guardado.");
       setAbierto(false);
       void queryClient.invalidateQueries({ queryKey: ["payments"] });
@@ -174,7 +196,26 @@ export default function OrdenarPagos({
                           : `Pago ${pago.numero}`}
                       </td>
                       <td className="py-1.5 px-2 whitespace-nowrap text-right font-semibold text-green-700">
-                        {clp(pago.monto)}
+                        {pago.enLaCuotaDe ? (
+                          <span className="text-xs font-normal text-gray-500">
+                            {clp(pago.transferencia ?? 0)} va a la cuota{" "}
+                            {pago.enLaCuotaDe}
+                          </span>
+                        ) : (
+                          clp(pago.monto)
+                        )}
+                        {!pago.enLaCuotaDe &&
+                          pago.transferencia !== undefined && (
+                            <span className="block text-[11px] font-normal text-violet-700">
+                              de una transferencia de {clp(pago.transferencia)}
+                            </span>
+                          )}
+                        {pago.cargado !== undefined &&
+                          pago.transferencia === undefined && (
+                            <span className="block text-[11px] font-normal text-amber-700">
+                              cargado {clp(pago.cargado)}
+                            </span>
+                          )}
                       </td>
                       <td className="py-1.5 px-2 whitespace-nowrap text-gray-500">
                         {fecha(pago.fecha)}
@@ -228,6 +269,11 @@ export default function OrdenarPagos({
                   </tr>
                 </tbody>
               </table>
+              <SobranteDeLaVarita
+                propuesta={p}
+                eleccion={eleccion}
+                onCambio={setEleccion}
+              />
               {p.avisos.length > 0 && (
                 <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                   {p.avisos.map((a) => (

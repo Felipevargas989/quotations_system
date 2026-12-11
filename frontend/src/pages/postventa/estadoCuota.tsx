@@ -38,3 +38,22 @@ export const statusBadge = (st: string, parcial = false) => {
     </span>
   );
 };
+
+const pesosCL = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
+
+/**
+ * PAGADA CON MÁS DE LO QUE VALE (Felipe, 10-12-2026, caso 353; doc 14): la
+ * cuota recibió más de lo que vale, porque se cobró un adicional que no
+ * está en Eventia o porque lo que sobra es un reembolso. Se marca a la
+ * vista: «pagada $925.700 de $888.350». Sin eso, nada.
+ */
+export const pagadaDeMas = (p: PaymentWithTransactions) => {
+  const pagado = Number(p.paid_amount || 0);
+  const vale = Number(p.amount || 0);
+  if (!(vale > 0) || pagado <= vale) return null;
+  return (
+    <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-800 whitespace-nowrap">
+      pagada {pesosCL(pagado)} de {pesosCL(vale)}
+    </span>
+  );
+};

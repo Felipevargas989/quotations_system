@@ -27,7 +27,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { format } from "date-fns";
-import { cuotaStatus, statusBadge } from "./estadoCuota";
+import { pagadaDeMas, cuotaStatus, statusBadge } from "./estadoCuota";
 import { pagoEntero, preguntaAlBorrar } from "./pagoRepartido";
 import { formatISOUTCDateToString } from "../../utils/dates";
 import { useAuth } from "../../contexts/AuthContext";
@@ -1738,6 +1738,7 @@ function EventModal({
                                   {cp > 0 && cp < 100
                                     ? ` · pendiente ${clp(Math.max(0, Number(pay.amount) - Number(pay.paid_amount || 0)))} de ${clp(pay.amount)}`
                                     : ""}
+                                  {pagadaDeMas(pay)}
                                   {txs.length === 1 && txs[0].notes
                                     ? ` · ${txs[0].notes}`
                                     : ""}
