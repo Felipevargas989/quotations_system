@@ -209,8 +209,9 @@ export default function OrdenarPagos({
                               de una transferencia de {clp(pago.transferencia)}
                             </span>
                           )}
-                        {pago.cargado !== undefined &&
-                          pago.transferencia === undefined && (
+                        {/* Lo cargado se ve siempre que el comprobante lo
+                            corrige, también con tope (mejora 3, 11-12-2026). */}
+                        {pago.cargado !== undefined && (
                             <span className="block text-[11px] font-normal text-amber-700">
                               cargado {clp(pago.cargado)}
                             </span>

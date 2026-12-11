@@ -254,7 +254,8 @@ export default function PostVentaPage() {
       // Las aceptadas, realizadas y anuladas sin cuotas (28-10-2026). Si
       // falla, la lista sale igual, solo sin esas filas.
       getEventosSinPlan().catch(() => []),
-      // Lo cobrado como adicional (doc 14, punto 9); si falla, {}.
+      // Lo cobrado como adicional (doc 14, puntos 9 y 10): si falla, falla
+      // la lista, como con los pagos; nunca saldos sin el adicional.
       getAdicionalesPorEvento(),
     ]);
     return armarFilas({
