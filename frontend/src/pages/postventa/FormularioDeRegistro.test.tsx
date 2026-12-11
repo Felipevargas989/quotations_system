@@ -253,3 +253,88 @@ describe("El comprobante primero", () => {
     expect(leer).not.toHaveBeenCalled();
   });
 });
+
+// EL VOUCHER CON PROPINA (Felipe, 11-12-2026; doc 20 §27.2). Vouchers
+// inventados, sin datos de ninguna tarjeta real.
+describe("Voucher de tarjeta con propina", () => {
+  it("el monto es el consumo y la propina se ve aparte, solo como información", async () => {
+    leer.mockResolvedValue({
+      propuesta: {
+        monto: 50000,
+        fecha: "2026-12-09",
+        medio: "Tarjeta",
+        voucher: { propina: 5000, total: 55000, tarjeta: "Débito" },
+      },
+      avisos: [],
+    });
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(screen.getByTestId("campos")).toHaveTextContent(
+        "50000|2026-12-09|Tarjeta",
+      ),
+    );
+    const linea = screen.getByTestId("linea-del-voucher");
+    expect(linea).toHaveTextContent("Voucher de débito con propina de $5.000");
+    expect(linea).toHaveTextContent("total cobrado $55.000");
+    expect(linea).toHaveTextContent(
+      "la propina es información y no se registra",
+    );
+  });
+
+  it("sin propina lo dice corto", async () => {
+    leer.mockResolvedValue({
+      propuesta: {
+        monto: 120000,
+        fecha: "2026-12-09",
+        medio: "Tarjeta",
+        voucher: { propina: 0, total: 120000, tarjeta: "Crédito" },
+      },
+      avisos: [],
+    });
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(screen.getByTestId("linea-del-voucher")).toHaveTextContent(
+        "Voucher de crédito sin propina.",
+      ),
+    );
+  });
+
+  it("si no cuadra, el aviso de BelIA y el monto queda para corregir a mano", async () => {
+    leer.mockResolvedValue({
+      propuesta: {
+        monto: null,
+        fecha: "2026-12-09",
+        medio: "Tarjeta",
+        voucher: { propina: 0, total: 55000, tarjeta: null },
+      },
+      avisos: [
+        "El voucher cobra $55.000 y no pude separar la propina: escribe a mano el consumo, sin la propina.",
+      ],
+    });
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(
+        screen.getByText(/no pude separar la propina/),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("campos")).toHaveTextContent(
+      "0|2026-12-09|Tarjeta",
+    );
+  });
+
+  it("una transferencia no muestra línea de voucher", async () => {
+    leer.mockResolvedValue({
+      propuesta: { monto: 1000, fecha: "2026-12-01", medio: "Transferencia" },
+      avisos: [],
+    });
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(screen.getByTestId("campos")).toHaveTextContent("1000|"),
+    );
+    expect(screen.queryByTestId("linea-del-voucher")).toBeNull();
+  });
+});

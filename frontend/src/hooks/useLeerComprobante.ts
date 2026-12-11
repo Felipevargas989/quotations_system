@@ -5,7 +5,10 @@ import {
   mezclarLectura,
   type CampoLeido,
 } from "../pages/postventa/lecturaDelComprobante";
-import { leerComprobante } from "../services/payments.service";
+import {
+  leerComprobante,
+  type VoucherLeido,
+} from "../services/payments.service";
 
 /** Lo más que se espera a BelIA antes de soltar el formulario. */
 export const MAXIMO_DE_LECTURA_MS = 15000;
@@ -32,6 +35,8 @@ export function useLeerComprobante(
     new Set(),
   );
   const [avisos, setAvisos] = useState<string[]>([]);
+  // El voucher leído: la propina solo se muestra, nunca se registra.
+  const [voucher, setVoucher] = useState<VoucherLeido | null>(null);
   const [superaElSaldo, setSuperaElSaldo] = useState(false);
   const aMano = useRef(new Set<CampoLeido>());
   // Lo último de la pantalla: la respuesta llega después de varios renders.
@@ -58,6 +63,7 @@ export function useLeerComprobante(
       const mio = ++turno.current;
       setLeyendo(true);
       setAvisos([]);
+      setVoucher(null);
       // Nunca trabado (Felipe, 11-12-2026): si BelIA tarda más que esto,
       // el formulario se suelta y la respuesta tardía ya no cuenta.
       let reloj: ReturnType<typeof setTimeout> | undefined;
@@ -85,6 +91,7 @@ export function useLeerComprobante(
         if (r.propuestos.length > 0) onCampos(r.campos);
         setPropuestos(new Set(r.propuestos));
         setSuperaElSaldo(r.superaElSaldo);
+        setVoucher(lectura.propuesta?.voucher ?? null);
         const avisos = lectura.avisos ?? [];
         setAvisos(
           r.propuestos.length === 0 && avisos.length === 0
@@ -102,5 +109,5 @@ export function useLeerComprobante(
     [opciones, onCampos],
   );
 
-  return { leyendo, propuestos, avisos, superaElSaldo, leer, tocar };
+  return { leyendo, propuestos, avisos, superaElSaldo, voucher, leer, tocar };
 }
