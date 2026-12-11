@@ -1,6 +1,6 @@
 # 19 · Facturación electrónica (boletas y facturas desde Eventia)
 
-> **§9.83 (11-12-2026): lo marcado «No emitir» es una nota de venta en
+> **§9.84 (11-12-2026): lo marcado «No emitir» es una nota de venta en
 > «Emitidos»**, con «✓ Emitir» para volverla a su pendiente. «Por facturar»
 > queda solo con lo pendiente. Motor y pantalla, sin migración, solo en el
 > laboratorio.
@@ -4968,7 +4968,7 @@ definir los límites y que sea del ancho que tiene el modal."*
   el correo en la celda de «A quién», el monto sin partir y el N° en la
   última columna, antes y después de emitir).
 
-### §9.83 Lo que no se emite es una nota de venta en «Emitidos» (11-12-2026, motor y pantalla, sin migración, solo en el laboratorio)
+### §9.84 Lo que no se emite es una nota de venta en «Emitidos» (11-12-2026, motor y pantalla, sin migración, solo en el laboratorio)
 
 Felipe, sobre la maqueta 1: *"yo pondría igual como si fuese una factura, con
 el mismo detalle, mismo todo, pero sin la formalidad (…) sin neto"*; *"debería

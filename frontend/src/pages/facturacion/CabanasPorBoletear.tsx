@@ -295,7 +295,7 @@ export default function CabanasPorBoletear({
   marcar: devuelta = null,
 }: {
   readonly solicita: boolean;
-  /** §9.83: la reserva que volvió de una nota de venta con «✓ Emitir»:
+  /** §9.84: la reserva que volvió de una nota de venta con «✓ Emitir»:
    *  llega marcada, lista para «Emitir seleccionadas». */
   readonly marcar?: string | null;
   /** §9.74: dentro de la franja, la llegada más antigua primero; con

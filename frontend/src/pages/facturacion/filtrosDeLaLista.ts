@@ -9,7 +9,7 @@ import { type PestanaDeOrigen, tiposDeFabricaDe } from "./origenDeLaLista";
 // la 378 de octubre: *"el sistema me borra los filtros de fecha"*).
 
 /** Un tipo de documento del filtro: factura, boleta, NC o ND, y desde el
- *  §9.83 (11-12) la nota de venta, «nv». */
+ *  §9.84 (11-12) la nota de venta, «nv». */
 export type TipoDelFiltro = "33" | "39" | "61" | "56" | "nv";
 export type EstadoDelFiltro = "todos" | Exclude<SituacionEnLaLista, "nota">;
 
@@ -23,7 +23,7 @@ export interface Filtros {
 }
 
 /** De fábrica (Felipe, 09-12): las facturas con sus notas, sin boletas;
- *  §9.83, con las notas de venta. */
+ *  §9.84, con las notas de venta. */
 export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56", "nv"];
 const VALIDOS = new Set<string>(["33", "39", "61", "56", "nv"]);
 

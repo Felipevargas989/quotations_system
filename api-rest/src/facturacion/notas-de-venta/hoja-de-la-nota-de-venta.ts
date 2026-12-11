@@ -5,7 +5,7 @@ import {
 } from '../pro-forma/hoja-de-la-pro-forma';
 
 /**
- * LA HOJA DE LA NOTA DE VENTA (doc 19 §9.83; Felipe, 11-12-2026: *"igual
+ * LA HOJA DE LA NOTA DE VENTA (doc 19 §9.84; Felipe, 11-12-2026: *"igual
  * como si fuese una factura, con el mismo detalle, mismo todo, pero sin la
  * formalidad"*).
  *

@@ -212,7 +212,7 @@ export default function ListaDeDocumentos({
   /** «Anular o rebajar…»: la nota en su pantalla, con este documento ya
    *  elegido (§9.22, sprint 3). */
   readonly onModificar: (doc: DocumentoDeLaLista) => void;
-  /** §9.83: «✓ Emitir» devolvió una nota de venta a su pendiente. */
+  /** §9.84: «✓ Emitir» devolvió una nota de venta a su pendiente. */
   readonly onNotaEmitida?: (n: NotaDeVenta) => void;
 }) {
   const queryClient = useQueryClient();
@@ -246,7 +246,7 @@ export default function ListaDeDocumentos({
     delOrigen(d, origen),
   );
   const visibles = docs.filter((d) => pasa(d, f));
-  // §9.83: lo marcado «No emitir», debajo; no suma en el resumen.
+  // §9.84: lo marcado «No emitir», debajo; no suma en el resumen.
   const notasDeVenta = useNotasDeVenta(f, origen, rangoOk);
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
   // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de

@@ -136,7 +136,7 @@ describe("las solicitudes de recepción (§9.45)", () => {
     expect(screen.getAllByText(/huesped@correo\.cl/).length).toBe(3);
   });
 
-  it("§9.83: «Resueltas» lleva solo las rechazadas por repetida o con error; la aprobada y la de «Ya está facturado», no", async () => {
+  it("§9.84: «Resueltas» lleva solo las rechazadas por repetida o con error; la aprobada y la de «Ya está facturado», no", async () => {
     vi.mocked(api.getSolicitudes).mockResolvedValue({
       pendientes: 0,
       solicitudes: [
@@ -162,7 +162,7 @@ describe("las solicitudes de recepción (§9.45)", () => {
     expect(screen.queryByText("Aprobada")).toBeNull();
   });
 
-  it("§9.83: la solicitud que vuelve de una nota de venta llega marcada", async () => {
+  it("§9.84: la solicitud que vuelve de una nota de venta llega marcada", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <SolicitudesPorAprobar marcar={1} />

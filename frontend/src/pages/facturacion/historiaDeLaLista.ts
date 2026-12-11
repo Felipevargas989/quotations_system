@@ -17,7 +17,7 @@ export const TIPOS: {
   { value: "39", label: "Boletas", dotClass: "bg-teal-600" },
   { value: "61", label: "Notas de crédito", dotClass: "bg-red-600" },
   { value: "56", label: "Notas de débito", dotClass: "bg-amber-600" },
-  // §9.83 (11-12): lo marcado «No emitir», sin folio ni SII.
+  // §9.84 (11-12): lo marcado «No emitir», sin folio ni SII.
   { value: "nv", label: "Notas de venta", dotClass: "bg-indigo-500" },
 ];
 

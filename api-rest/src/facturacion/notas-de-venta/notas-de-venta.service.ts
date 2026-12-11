@@ -31,7 +31,7 @@ import {
 } from './notas-de-venta.repository';
 
 /**
- * LAS NOTAS DE VENTA (doc 19 §9.83; Felipe, 11-12-2026, maqueta 2
+ * LAS NOTAS DE VENTA (doc 19 §9.84; Felipe, 11-12-2026, maqueta 2
  * aprobada). «Por facturar», «Por boletear» y «Por aprobar» muestran solo
  * lo pendiente. Lo que se marcó «No emitir» («Ya está facturado») se ve
  * abajo, en «Emitidos», como una fila «Nota de venta»: «Ver» y «Descargar»

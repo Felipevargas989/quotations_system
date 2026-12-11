@@ -26,7 +26,7 @@ export default function FranjaDePendientes({
   readonly cuantos: number;
   readonly monto: number;
   readonly atrasados: number;
-  /** §9.83: cada vez que cambia (y no es 0) se abre con todo a la vista:
+  /** §9.84: cada vez que cambia (y no es 0) se abre con todo a la vista:
    *  una nota de venta volvió a esta lista con «✓ Emitir», marcada. */
   readonly abrir?: number;
   /** Lo que se ve al abrir: con `limite`, solo los primeros. */

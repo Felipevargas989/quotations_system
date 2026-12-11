@@ -86,7 +86,7 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     PulserasController,
     // «Por boletear» desde Aloha (doc 26 §4).
     BoletasDeAlohaController,
-    // Las notas de venta de «Emitidos» (doc 19 §9.83).
+    // Las notas de venta de «Emitidos» (doc 19 §9.84).
     NotasDeVentaController,
   ],
   providers: [
@@ -123,7 +123,7 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     ProFormaService,
     ProFormaRepository,
     ImpresoraDeProFormas,
-    // Las notas de venta de «Emitidos» (doc 19 §9.83).
+    // Las notas de venta de «Emitidos» (doc 19 §9.84).
     NotasDeVentaService,
     NotasDeVentaRepository,
     // Al encender, las facturas que esperan su PDF siguen esperando

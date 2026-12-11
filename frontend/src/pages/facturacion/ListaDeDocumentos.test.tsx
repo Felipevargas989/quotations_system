@@ -26,7 +26,7 @@ vi.mock("../../services/documentosTributarios.service", () => ({
   pedirPdfDelDocumento: vi.fn(),
   pedirXmlDelDocumento: vi.fn(),
 }));
-// §9.83: las notas de venta de «Emitidos».
+// §9.84: las notas de venta de «Emitidos».
 vi.mock("../../services/notasDeVenta.service", () => ({
   getNotasDeVenta: vi.fn().mockResolvedValue([]),
   pdfDeLaNotaDeVenta: vi.fn(),

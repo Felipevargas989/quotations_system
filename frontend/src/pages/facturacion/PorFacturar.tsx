@@ -159,7 +159,7 @@ export default function PorFacturar({
   /** §9.74: dentro de la franja, lo más antiguo primero; con número, solo
    *  esos. */
   readonly limite?: number | null;
-  /** §9.83: el evento que volvió de una nota de venta con «✓ Emitir»:
+  /** §9.84: el evento que volvió de una nota de venta con «✓ Emitir»:
    *  llega marcado, listo para «Emitir seleccionadas». */
   readonly marcar?: string | null;
 } = {}) {

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
 
 /**
- * LO QUE LEEN LAS NOTAS DE VENTA (doc 19 §9.83). Ninguna tabla nueva: la
+ * LO QUE LEEN LAS NOTAS DE VENTA (doc 19 §9.84). Ninguna tabla nueva: la
  * nota de venta es la marca «No emitir» que ya existe en cada origen, con
  * quién y cuándo.
  *
