@@ -32,6 +32,10 @@ export interface LecturaGuardada {
   monto: number | null;
   fecha: string | null;
   medio: string | null;
+  /** Voucher de tarjeta (migración 245): el monto es el consumo. */
+  propina?: number | null;
+  total?: number | null;
+  tarjeta?: string | null;
 }
 
 @Injectable()
@@ -177,7 +181,9 @@ export class OrdenarPagosRepository {
     if (rutas.length === 0) return [];
     const { data, error } = await this.supabase.client
       .from('lecturas_de_comprobantes')
-      .select('ruta, es_comprobante, monto, fecha, medio')
+      .select(
+        'ruta, es_comprobante, monto, fecha, medio, propina, total, tarjeta',
+      )
       .eq('company_id', companyId)
       .in('ruta', rutas);
     if (error) throw error;

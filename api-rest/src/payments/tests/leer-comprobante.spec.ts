@@ -108,6 +108,96 @@ describe('lecturaDelComprobante', () => {
   });
 });
 
+describe('voucher de tarjeta con propina (Felipe, 11-12-2026)', () => {
+  // Vouchers inventados: ningún dato de una tarjeta real.
+  const voucher = (extra: Record<string, unknown>) =>
+    lecturaDelComprobante(
+      {
+        es_comprobante_de_pago: true,
+        fecha: '2026-12-09',
+        medio: 'Tarjeta',
+        ...extra,
+      },
+      HOY,
+    );
+
+  it('con propina: el monto es el consumo y la propina va aparte', () => {
+    expect(
+      voucher({ monto: 50000, propina: 5000, total: 55000, tarjeta: 'Débito' }),
+    ).toEqual({
+      propuesta: {
+        monto: 50000,
+        fecha: '2026-12-09',
+        medio: 'Tarjeta',
+        voucher: { propina: 5000, total: 55000, tarjeta: 'Débito' },
+      },
+      avisos: [],
+    });
+  });
+
+  it('sin propina: consumo igual al total, sin avisos', () => {
+    const r = voucher({
+      monto: 120000,
+      propina: 0,
+      total: 120000,
+      tarjeta: 'Crédito',
+    });
+    expect(r.propuesta?.voucher).toEqual({
+      propina: 0,
+      total: 120000,
+      tarjeta: 'Crédito',
+    });
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('no cuadra (leyó el total como consumo): lo dice y no corrige', () => {
+    const r = voucher({
+      monto: 55000,
+      propina: 5000,
+      total: 55000,
+      tarjeta: '',
+    });
+    expect(r.propuesta?.monto).toBe(55000);
+    expect(r.propuesta?.voucher?.tarjeta).toBeNull();
+    expect(r.avisos).toEqual([
+      'El voucher no cuadra: consumo $55.000 + propina $5.000 no da el total de $55.000. Revisa el monto: va el consumo, sin la propina.',
+    ]);
+  });
+
+  it('no pudo separar la propina: sin monto y pide el consumo a mano', () => {
+    const r = voucher({
+      monto: 0,
+      propina: 0,
+      total: 55000,
+      tarjeta: 'Débito',
+    });
+    expect(r.propuesta?.monto).toBeNull();
+    expect(r.avisos).toContain(
+      'El voucher cobra $55.000 y no pude separar la propina: escribe a mano el consumo, sin la propina.',
+    );
+  });
+
+  it('una transferencia no trae voucher aunque la IA invente una propina', () => {
+    const r = lecturaDelComprobante(
+      {
+        es_comprobante_de_pago: true,
+        monto: 200000,
+        fecha: '2026-12-01',
+        medio: 'Transferencia',
+        propina: 3000,
+        total: 203000,
+        tarjeta: 'Débito',
+      },
+      HOY,
+    );
+    expect(r.propuesta).toEqual({
+      monto: 200000,
+      fecha: '2026-12-01',
+      medio: 'Transferencia',
+    });
+  });
+});
+
 describe('rutaDelComprobante', () => {
   it('la ruta nueva de la empresa', () => {
     expect(rutaDelComprobante('c7/payment-receipts/q1/p/a.jpg', 7, 'q1')).toBe(
