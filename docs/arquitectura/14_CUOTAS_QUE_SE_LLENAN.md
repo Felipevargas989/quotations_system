@@ -16,23 +16,25 @@
 > **10-12-2026 · Ordenar pagos: la varita** (sección propia más abajo;
 > Felipe aprobó la maqueta ese día): un botón en la cabecera del plan
 > de Post-Venta que, con pagos registrados, deja una cuota por cada pago
-> real y después el saldo de cada cuota por cobrar. **EN EL LABORATORIO,
-> no en producción** (rama `feature/varita-ordenar-pagos`; migración 240,
-> que se corre a mano).
+> real y después el saldo de cada cuota por cobrar. **EN PRODUCCIÓN desde
+> el 11-12-2026, PR #500** (migración 240).
+> La fila de cada pago lleva solo el monto, la fecha y el chip (Felipe,
+> 11-12-2026, tras el 353 real): la transferencia entera y lo cargado
+> quedan en «Lo que dicen los comprobantes».
 >
 > **10-12-2026 · La varita y lo que sobra (caso 353)**: el comprobante
 > manda (un pago cargado por otro monto queda en lo que dice su
 > comprobante) y, si los comprobantes suman más que el evento, las cuotas
 > no pasan del total y la varita pregunta «¿Se devuelve al cliente o se
-> cobró un adicional?». **EN EL LABORATORIO, no en producción** (rama
-> `feature/varita-reembolso`; migración 241, que se corre a mano). Ver
+> cobró un adicional?». **EN PRODUCCIÓN desde el 11-12-2026, PR #500**
+> (migración 241). Ver
 > «Pagaron de más» en la sección de la varita.
 >
 > **11-12-2026 · Lo que sobra al registrar un pago (caso 353, sprint 2)**:
 > «Registrar pago», a mano o con lo que leyó BelIA, anota lo que llegó al
 > banco aunque pase el saldo (también con el evento ya pagado) y pregunta
-> lo mismo que la varita. **EN EL LABORATORIO, no en producción** (rama
-> `feature/varita-sobrante-al-registrar`; migración 242, a mano). Ver
+> lo mismo que la varita. **EN PRODUCCIÓN desde el 11-12-2026, PR #500**
+> (migraciones 242 y 244). Ver
 > «Pagaron de más», punto 8.
 >
 > Reemplaza la regla 2 ("cuadratura de la cuota", 20-07), las reglas 5 y
@@ -228,9 +230,8 @@ pagos.
 
 ## Ordenar pagos: la varita (Felipe, 10-12-2026)
 
-> **EN EL LABORATORIO, no en producción.** Rama
-> `feature/varita-ordenar-pagos`; migración 240 (se corre a mano, antes
-> del motor). Interruptor `pagos_ordenar` (doc 22).
+> **EN PRODUCCIÓN desde el 11-12-2026, PR #500** (migraciones 240, 241,
+> 242 y 244). Interruptor `pagos_ordenar` (doc 22).
 
 **Por qué.** Varias personas cargan pagos y, con la regla 1, una
 transferencia queda repartida entre cuotas. El ejemplo de Felipe: cuotas
@@ -370,7 +371,7 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
 7. **Alcance**: el sprint 1 fue solo la varita; el aviso al registrar un
    pago es el sprint 2 (punto 8), con la misma pieza (Felipe: «Dos
    sprints»).
-8. **Al registrar un pago (sprint 2, 11-12-2026, EN EL LABORATORIO)**:
+8. **Al registrar un pago (sprint 2, 11-12-2026, EN PRODUCCIÓN, PR #500)**:
    «Registrar pago» deja escribir más que el saldo, a mano o con lo que leyó
    BelIA del comprobante (su aviso «supera el saldo» ahora dice «abajo eliges
    qué se hace con lo que sobra»). Se anota lo que llegó al banco, entero, en
