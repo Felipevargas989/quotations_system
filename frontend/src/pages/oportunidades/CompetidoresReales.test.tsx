@@ -95,6 +95,49 @@ const PAN = competidor("76214886-2", "SOCIEDAD COMERCIAL CENTROPAN LTDA.", {
 });
 
 describe("Tus competidores", () => {
+  it("cada uno con lo último que ganó (también compras ágiles) y cuántas en 90 días; arriba, hasta cuándo llegan los datos", async () => {
+    const bpm = competidor("76430926-K", "BPM EVENTOS SPA", {
+      mercado: {
+        ganadas_90_dias: 16,
+        monto_90_dias: 92_284_620,
+        ganadas: 152,
+        monto: 678_648_416,
+        ultima: {
+          codigo: "5043-65-COT26",
+          tipo: "compra_agil",
+          fecha: "2026-11-25",
+          nombre: "Producción técnica",
+          organismo_codigo: "5040",
+          organismo: "ILUSTRE MUNICIPALIDAD DE QUILLON",
+          comuna: "Quillón",
+          region: "Región del Ñuble",
+          monto: 6_100_001,
+          oferentes: 3,
+        },
+      },
+    });
+    s.getCompetencia.mockResolvedValue(
+      estado([bpm, PAN], {
+        hasta: { licitaciones: "2026-12-10", compras_agiles: "2026-11-01" },
+      }),
+    );
+    pintar();
+    const fila = (await screen.findByText("BPM EVENTOS SPA")).closest("li")!;
+    expect(fila).toHaveTextContent(
+      /Última ganada: .* · Compra ágil · Ilustre Municipalidad de Quillon · \$\s?6\.100\.001 · En 90 días: 16 ganadas \(\$\s?92\.284\.620\)/,
+    );
+    // Sin nada ganado en el mercado, no hay línea.
+    const pan = screen
+      .getByText("SOCIEDAD COMERCIAL CENTROPAN LTDA.")
+      .closest("li")!;
+    expect(within(pan).queryByText(/Última ganada/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^Licitaciones al .* · compras ágiles hasta noviembre 2026/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("con quién compitió, quién ganó, el precio solo en las líneas comparables y lo que hace en la zona", async () => {
     s.getCompetencia.mockResolvedValue(estado([SOL, PAN]));
     pintar();
@@ -109,7 +152,7 @@ describe("Tus competidores", () => {
     ).toBeInTheDocument();
     expect(
       within(sol).getByText(
-        /^En tu zona: participó 5 veces, ganó 4 \(\$\s?31\.115\.077\) · más con ILUSTRE MUNICIPALIDAD DE QUILLON$/,
+        /^En las actas de tu zona: participó 5 veces, ganó 4 \(\$\s?31\.115\.077\) · más con ILUSTRE MUNICIPALIDAD DE QUILLON$/,
       ),
     ).toBeInTheDocument();
     const pan = screen

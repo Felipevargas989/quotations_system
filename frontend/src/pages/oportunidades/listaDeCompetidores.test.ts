@@ -87,10 +87,10 @@ describe("La lista de «Tus competidores»", () => {
         }),
       ),
     ).toMatch(
-      /^En tu zona: participó 12 veces, ganó 5 \(\$\s?31\.115\.077\) · más con DAEM Quillón$/,
+      /^En las actas de tu zona: participó 12 veces, ganó 5 \(\$\s?31\.115\.077\) · más con DAEM Quillón$/,
     );
     expect(textoDeMercado(competidor("1-9"))).toBe(
-      "En tu zona: participó 1 vez, ganó 0",
+      "En las actas de tu zona: participó 1 vez, ganó 0",
     );
   });
 
