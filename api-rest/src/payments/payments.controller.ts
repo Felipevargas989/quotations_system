@@ -171,6 +171,20 @@ export class PaymentsController {
     };
   }
 
+  // Lo cobrado como adicional por evento (doc 14 «Pagaron de más», punto
+  // 9, 11-12-2026): Post-Venta lo descuenta del saldo con `saldoDelEvento`,
+  // igual que los reembolsos de `GET /refunds/paid-map`.
+  @Roles(...OPERATIONS_AND_UP)
+  @Permiso('postventa')
+  @Get('adicionales-map')
+  async adicionalesPorEvento(@CurrentUser() user: User) {
+    this.logger.info(`GET /payments/adicionales-map with user ${user.id}`);
+    return this.alcance.soloLasClavesQueVe(
+      user,
+      await this.paymentsService.adicionalesPorEvento(user.company_id),
+    );
+  }
+
   @Roles(...RECEPTION_AND_UP)
   @Derecho(null)
   @Permiso('cotizaciones', 'postventa', 'dashboard')

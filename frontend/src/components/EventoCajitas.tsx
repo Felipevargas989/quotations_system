@@ -27,6 +27,7 @@ export default function EventoCajitas({
   monto,
   pagado,
   saldo,
+  adicional,
   onFechaGuardada,
   // Quien no puede editar la cotización tampoco le mueve la fecha: el
   // servidor rechaza el PATCH con 403 (12-08). Por omisión SÍ se puede,
@@ -43,6 +44,9 @@ export default function EventoCajitas({
   // Solo Post-Venta: la caja de monto lleva la plata viva.
   readonly pagado?: number;
   readonly saldo?: number;
+  /** Lo cobrado como adicional (doc 14 punto 9): va aparte, en violeta,
+   *  y no entra en «Pagado» ni en «Saldo». */
+  readonly adicional?: number;
   readonly onFechaGuardada: () => void;
   readonly puedeEditarFecha?: boolean;
 }) {
@@ -215,6 +219,11 @@ export default function EventoCajitas({
             >
               Saldo {clp(saldo)}
             </span>
+          </p>
+        )}
+        {!!adicional && adicional > 0 && (
+          <p className="text-xs font-semibold text-violet-600">
+            + Adicional cobrado {clp(adicional)}
           </p>
         )}
       </div>

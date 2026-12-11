@@ -35,6 +35,8 @@ export const API_ROUTES = {
   PAYMENTS_TRANSACTIONS_OVERFLOW: "/payments/transactions/overflow",
   // Pagaron de más al registrar (doc 14, caso 353, sprint 2).
   PAYMENTS_TRANSACTIONS_SOBRANTE: "/payments/transactions/sobrante",
+  // Lo cobrado como adicional por evento (doc 14, punto 9).
+  PAYMENTS_ADICIONALES_MAP: "/payments/adicionales-map",
   // La varita «Ordenar pagos», el plan acordado y BelIA que lee el
   // comprobante (doc 14 §Ordenar pagos, 10-12-2026).
   PAYMENTS_ORDENAR: "/payments/ordenar",

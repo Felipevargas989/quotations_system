@@ -39,6 +39,7 @@ import FileViewLink from "../../components/FileViewLink";
 import ConfirmInline from "../../components/ConfirmInline";
 import {
   getPaymentsWithTransactions,
+  getAdicionalesPorEvento,
   updatePaymentTransaction,
   deletePaymentTransaction,
   PaymentTransaction,
@@ -66,7 +67,7 @@ import { useReembolsosDelEvento } from "../../hooks/useReembolsosDelEvento";
 import BarraDelEvento from "./BarraDelEvento";
 import CabeceraDelPlan from "./PlanDePagosDelEvento";
 import PlanAcordado from "./PlanAcordado";
-import { armarFilas, type EventRow } from "./filasDePostVenta";
+import { armarFilas, cuentaDeLaFila, type EventRow } from "./filasDePostVenta";
 import EdificioConvenio from "../../components/clientes/EdificioConvenio";
 import RegistrarReembolsoPanel from "./RegistrarReembolsoPanel";
 import RegistrarPagoPanel from "./RegistrarPagoPanel";
@@ -240,20 +241,28 @@ export default function PostVentaPage() {
   }, [user, filterRestored, eventFilter, moneyFilter]);
 
   const fetchEvents = async (): Promise<EventRow[]> => {
-    const [{ data: payments }, { data: clients }, refundsPaid, sinPlan] =
-      await Promise.all([
-        getPaymentsWithTransactions(),
-        getClients(),
-        getPaidRefundsByQuotation(),
-        // Las aceptadas, realizadas y anuladas sin cuotas (28-10-2026). Si
-        // falla, la lista sale igual, solo sin esas filas.
-        getEventosSinPlan().catch(() => []),
-      ]);
+    const [
+      { data: payments },
+      { data: clients },
+      refundsPaid,
+      sinPlan,
+      adicionales,
+    ] = await Promise.all([
+      getPaymentsWithTransactions(),
+      getClients(),
+      getPaidRefundsByQuotation(),
+      // Las aceptadas, realizadas y anuladas sin cuotas (28-10-2026). Si
+      // falla, la lista sale igual, solo sin esas filas.
+      getEventosSinPlan().catch(() => []),
+      // Lo cobrado como adicional (doc 14, punto 9); si falla, {}.
+      getAdicionalesPorEvento(),
+    ]);
     return armarFilas({
       payments: payments || [],
       sinPlan,
       clients: clients || [],
       refundsPaid,
+      adicionales,
     });
   };
 
@@ -356,9 +365,8 @@ export default function PostVentaPage() {
     let pag = 0;
     rows.forEach((r) => {
       if (r.cancelled) return; // los anulados no cuentan en los totales
-      const net = r.paid - r.refunded;
+      const { neto: net, saldo } = cuentaDeLaFila(r);
       pag += net;
-      const saldo = r.total - net;
       // Vencido = solo lo que falta de las cuotas ya vencidas; el resto
       // del saldo es pendiente. Así las tres cifras no se pisan (17-11).
       if (r.status === "pagado") return;
@@ -443,8 +451,6 @@ export default function PostVentaPage() {
     return [...futuros, ...pasados, ...sinFecha];
   }, [filtered, sortCol, sortDir]);
 
-  const pct = (paid: number, total: number) =>
-    total ? Math.round((paid / total) * 100) : 0;
   const barColor = (p: number) =>
     p >= 100 ? "bg-green-500" : p > 0 ? "bg-blue-500" : "bg-gray-300";
 
@@ -667,8 +673,7 @@ export default function PostVentaPage() {
                 </tr>
               ) : (
                 ordered.map((r) => {
-                  const net = r.paid - r.refunded;
-                  const p = pct(net, r.total);
+                  const { neto: net, porcentaje: p } = cuentaDeLaFila(r);
                   return (
                     <tr
                       key={r.quotationId}
@@ -780,6 +785,11 @@ export default function PostVentaPage() {
                               {r.refunded > 0
                                 ? ` · reemb. ${clp(r.refunded)}`
                                 : ""}
+                              {r.adicional > 0 && (
+                                <span className="text-violet-600">
+                                  {` · adicional ${clp(r.adicional)}`}
+                                </span>
+                              )}
                             </div>
                           </>
                         )}
@@ -937,11 +947,14 @@ function EventModal({
     file_url: string;
     file_name: string;
   } | null>(null);
-  const netPaid = event.paid - event.refunded;
+  // La cuenta única (`@saldo`): lo pagado menos lo devuelto y menos lo
+  // cobrado como adicional (doc 14 «Pagaron de más», punto 9).
+  const cuenta = cuentaDeLaFila(event);
+  const netPaid = cuenta.neto;
   // Un anulado no tiene nada por cobrar (20-10-2026): sin esto, cada
   // reembolso registrado aparecía como «Saldo» que debía el cliente.
-  const saldo = event.cancelled ? 0 : event.total - netPaid;
-  const p = event.total ? Math.round((netPaid / event.total) * 100) : 0;
+  const saldo = event.cancelled ? 0 : cuenta.saldo;
+  const p = cuenta.porcentaje;
   // Anulado con reembolso (20-10-2026): la barra se vuelve roja y se vacía,
   // y arriba manda «Registrar reembolso» en vez de «Registrar pago».
   const reembolsos = useReembolsosDelEvento(event.quotationId);
@@ -1510,6 +1523,7 @@ function EventModal({
             monto={event.total}
             pagado={netPaid}
             saldo={saldo}
+            adicional={event.adicional}
             onFechaGuardada={onDataChanged}
           />
         )}

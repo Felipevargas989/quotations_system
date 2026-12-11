@@ -190,6 +190,48 @@ export class PaymentsRepository {
    * pantalla arme la fila igual. El filtro de las que no tienen cuotas lo
    * hace el servicio: VDS tiene 155 cotizaciones de post-venta (28-10-2026).
    */
+  /**
+   * Lo cobrado como adicional, por cotización y SOLO de la empresa (doc 14
+   * «Pagaron de más» punto 9): lo de la varita (241, la foto) más lo de
+   * «Registrar pago» (242). Sin una de las dos tablas (la base sin la
+   * migración) cuenta lo que haya en la otra.
+   */
+  async adicionalesPorEvento(
+    companyId: Company['id'],
+  ): Promise<Record<string, number>> {
+    const mapa: Record<string, number> = {};
+    const sumar = (qid: string, monto: unknown) => {
+      const n = Number(monto) || 0;
+      if (n > 0) mapa[qid] = (mapa[qid] || 0) + n;
+    };
+    const fotos = await this.supabase.client
+      .from('fotos_del_plan_de_pagos')
+      .select('quotation_id, adicional_cobrado')
+      .eq('company_id', companyId)
+      .gt('adicional_cobrado', 0);
+    if (fotos.error)
+      this.logger.warn(`adicionalesPorEvento fotos: ${fotos.error.message}`);
+    for (const f of (fotos.data ?? []) as {
+      quotation_id: string;
+      adicional_cobrado: number;
+    }[])
+      sumar(f.quotation_id, f.adicional_cobrado);
+    const registro = await this.supabase.client
+      .from('adicionales_cobrados')
+      .select('quotation_id, monto')
+      .eq('company_id', companyId);
+    if (registro.error)
+      this.logger.warn(
+        `adicionalesPorEvento registro: ${registro.error.message}`,
+      );
+    for (const f of (registro.data ?? []) as {
+      quotation_id: string;
+      monto: number;
+    }[])
+      sumar(f.quotation_id, f.monto);
+    return mapa;
+  }
+
   async findEventosSinPlan(companyId: Company['id']) {
     this.logger.info(`findEventosSinPlan with companyId ${companyId}`);
     return this.supabase.client
