@@ -1,4 +1,4 @@
-import { saldoDelEvento } from '../saldo-del-evento';
+import { plataFueraDeLasCuotas, saldoDelEvento } from '../saldo-del-evento';
 
 // EL SALDO DEL EVENTO, UNA SOLA CUENTA (doc 14 «Pagaron de más», puntos 9 y
 // 10; Felipe, 11-12-2026): el adicional cobrado es parte íntegra del evento.
@@ -76,5 +76,42 @@ describe('saldoDelEvento', () => {
         adicional: 0,
       }),
     ).toMatchObject({ neto: 100, saldo: -100, porcentaje: 0 });
+  });
+});
+
+// LA PLATA QUE YA NO ES DE LAS CUOTAS (revisión del 11-12-2026, falla 2).
+describe('plataFueraDeLasCuotas', () => {
+  it('el adicional y lo devuelto quedan fuera de las cuotas', () => {
+    expect(
+      plataFueraDeLasCuotas({
+        cuotas: 1814100,
+        total: 1814100,
+        reembolsos: 37350,
+        adicional: 50000,
+      }),
+    ).toBe(87350);
+  });
+
+  it('la rebaja antigua: el reembolso ya está dentro de las cuotas', () => {
+    expect(
+      plataFueraDeLasCuotas({
+        cuotas: 100000,
+        total: 80000,
+        reembolsos: 20000,
+        adicional: 0,
+      }),
+    ).toBe(0);
+  });
+
+  it('anulado: lo pagado es el 100 % y nada queda fuera', () => {
+    expect(
+      plataFueraDeLasCuotas({
+        cuotas: 80000,
+        total: 100000,
+        reembolsos: 80000,
+        adicional: 0,
+        cancelada: true,
+      }),
+    ).toBe(0);
   });
 });

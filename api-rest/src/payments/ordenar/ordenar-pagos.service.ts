@@ -494,7 +494,23 @@ export class OrdenarPagosService {
    * del paso 1 tiene todo para reponerlo, y la varita no vuelve a ordenar un
    * plan que no cuadra (el portero de `planOrdenado`).
    */
-  async aplicar(
+  /** «Sí, ordenar», con el candado del evento (migración 243): un envío a
+   *  la vez; el segundo recibe 409 y su huella ya no calza. */
+  aplicar(
+    quotationId: string,
+    huella: string,
+    user: User,
+    decision?: DecisionDelSobrante | null,
+  ) {
+    return this.paymentsService.conCandado(
+      quotationId,
+      user.company_id,
+      'ordenar',
+      () => this.aplicarSinCandado(quotationId, huella, user, decision),
+    );
+  }
+
+  private async aplicarSinCandado(
     quotationId: string,
     huella: string,
     user: User,
@@ -681,7 +697,13 @@ export class OrdenarPagosService {
       quotationId,
       plan.pagos.length,
       plan.cuotas.length,
-      r.ajustes.length,
+      // El rastro de cada registro corregido (mejora 3 de la revisión del
+      // 11-12-2026): el monto de antes y el de después.
+      r.ajustes.map((a) => ({
+        numero: plan.pagos.find((p) => p.grupo === a.grupo)?.numero,
+        cargado: a.cargado,
+        comprobante: a.comprobante,
+      })),
       sobrante,
     );
     return {
@@ -698,14 +720,23 @@ export class OrdenarPagosService {
     quotationId: string,
     pagos: number,
     cuotas: number,
-    ajustes = 0,
+    ajustes: {
+      numero?: number;
+      cargado: number;
+      comprobante: number;
+    }[] = [],
     sobrante: string | null = null,
   ) {
     if (!this.bitacora) return;
     const corregidos =
-      ajustes === 0
+      ajustes.length === 0
         ? ''
-        : ` ${ajustes === 1 ? 'Un registro quedó' : `${ajustes} registros quedaron`} con el monto de su comprobante.`;
+        : ` Corregido al comprobante: ${ajustes
+            .map(
+              (a) =>
+                `${a.numero ? `pago ${a.numero}` : 'un pago'} de ${clp(a.cargado)} a ${clp(a.comprobante)}`,
+            )
+            .join('; ')}.`;
     const sobra = sobrante ? ` Sobraba plata: ${sobrante}.` : '';
     try {
       await this.bitacora.create(user, {

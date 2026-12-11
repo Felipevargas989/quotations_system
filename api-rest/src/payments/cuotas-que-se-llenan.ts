@@ -219,11 +219,19 @@ export interface PlanDeLlenado {
  *
  * Si lo pagado supera lo que suman las cuotas (datos viejos), el
  * sobrante queda en la última cuota: la plata nunca se pierde.
+ *
+ * `reserva` (revisión del 11-12-2026, falla 2): la plata que ya no es de
+ * las cuotas (`plataFueraDeLasCuotas`: el adicional y lo que es reembolso).
+ * Son los últimos pesos que entraron; no llenan ninguna cuota y se dejan
+ * en la última cuota ya cubierta (si no hay ninguna, en la última), sin
+ * contar para su estado. Así un alza o un pago borrado deja por cobrar lo
+ * que de verdad falta.
  */
 export const planDeLlenado = (
   todas: CuotaDelPlan[],
   piezas: PiezaDePago[],
   hoy: string,
+  reserva = 0,
 ): PlanDeLlenado => {
   const cuotas = ordenar(todas);
   const montos = cuotas.map((c) => pesos(c.amount));
@@ -261,10 +269,16 @@ export const planDeLlenado = (
   const numeroDe = new Map(cuotas.map((c) => [c.id, c.payment_number]));
   const cubierto = montos.map(() => 0);
   let i = 0;
+  let paraCuotas =
+    suma(pagos.flat().map((p) => pesos(p.amount))) -
+    Math.max(0, pesos(reserva));
   for (const pago of pagos) {
-    let resto = suma(pago.map((p) => pesos(p.amount)));
+    const delPago = suma(pago.map((p) => pesos(p.amount)));
     // Un registro de $0 no llena nada: se deja donde está.
-    if (resto <= 0) continue;
+    if (delPago <= 0) continue;
+    let resto = Math.min(delPago, Math.max(0, paraCuotas));
+    const afuera = delPago - resto;
+    paraCuotas -= resto;
     const destino: { payment_id: string; amount: number }[] = [];
     while (resto > 0) {
       while (i < cuotas.length - 1 && cubierto[i] >= montos[i]) i++;
@@ -277,6 +291,15 @@ export const planDeLlenado = (
       else destino.push({ payment_id: cuotas[i].id, amount: toma });
       cubierto[i] += toma;
       resto -= toma;
+    }
+    if (afuera > 0) {
+      // La plata que ya no es de las cuotas: en la última cubierta.
+      let k = cuotas.length - 1;
+      while (k > 0 && cubierto[k] < montos[k]) k--;
+      if (cubierto[k] < montos[k]) k = cuotas.length - 1;
+      const ultimo = destino[destino.length - 1];
+      if (ultimo && ultimo.payment_id === cuotas[k].id) ultimo.amount += afuera;
+      else destino.push({ payment_id: cuotas[k].id, amount: afuera });
     }
 
     // Reutilizar las piezas existentes, en el orden de sus cuotas.

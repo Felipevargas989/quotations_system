@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { RefundsService } from 'src/refunds/refunds.service';
 import { pesos } from '../cuotas-que-se-llenan';
+import { faltaLaMigracion } from '../falta-la-migracion';
 import { OrdenarPagosRepository } from './ordenar-pagos.repository';
 
 /**
@@ -80,7 +81,9 @@ export class LoQueSobraService {
     try {
       yaAdicional += await this.repo.adicionalCobrado(companyId, quotationId);
     } catch (error) {
-      // Sin la migración 241 todavía no hay adicionales anotados.
+      // Sin la migración 241 todavía no hay adicionales anotados; cualquier
+      // otro error corta (mejora 4 de la revisión del 11-12-2026).
+      if (!faltaLaMigracion(error)) throw error;
       this.logger.warn(`adicional cobrado: ${mensajeDe(error)}`);
     }
     try {
@@ -90,6 +93,7 @@ export class LoQueSobraService {
       );
     } catch (error) {
       // Sin la migración 242 todavía no hay adicionales del registro.
+      if (!faltaLaMigracion(error)) throw error;
       this.logger.warn(`adicional del registro: ${mensajeDe(error)}`);
     }
     return {

@@ -446,6 +446,64 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
    `reembolso-al-anular.spec.ts`, `cobranza-sin-anulados.spec.ts` y
    `filasDePostVenta.test.ts`.
 
+11. **Una sola base para lo que sobra y lo que no es de las cuotas
+   (revisión del 11-12-2026; Felipe: «Sí, corrígelo»; EN EL
+   LABORATORIO)**. Dos fallas de dinero y tres mejoras:
+   - **Falla 1, lo que sobra al registrar después de una rebaja.** Se
+     medía contra la suma de las cuotas, pero los reembolsos nacen contra
+     el total; una rebaja con todo pagado deja las cuotas en lo pagado y
+     las dos bases no calzaban: total $100.000 → $80.000 con $100.000
+     pagados (reembolso pendiente de $20.000) y un pago de $10.000 entraba
+     sin preguntar. Ahora `cuantoPasaDelTotal` mide contra el **total de la
+     cotización menos las cuotas pagadas por fuera** (la misma base de la
+     varita): sobran $30.000, menos los $20.000 del reembolso, y los
+     $10.000 se preguntan.
+   - **Falla 2, la plata que ya no es de las cuotas.** Lo abonado que es
+     adicional o reembolso (pendiente o devuelto) no paga ninguna cuota:
+     `plataFueraDeLasCuotas` (junto a `saldoDelEvento`) = reembolsos +
+     adicional − lo que las cuotas ya traen adentro (el exceso de las
+     cuotas sobre el total, la forma de las rebajas: el reembolso queda
+     dentro de ellas); en un anulado, cero. El llenado (`planDeLlenado`,
+     argumento `reserva`) deja esa plata aparte sobre la última cuota ya
+     cubierta, sin contar para su estado. Antes, un alza después de un
+     adicional o de una devolución creaba una cuota que el llenado pagaba
+     con esa plata (todas «pagado» con saldo de $20.000), y borrar un pago
+     dejaba todo pagado igual. La cascada (`cambiarTotalDelPlan`) calcula
+     con números explícitos, porque el total nuevo se guarda después; al
+     subir recibe lo que la compensación se comió de un reembolso pendiente
+     (`consumido`) y las cuotas crecen igual (siguen al total), salvo lo
+     que ya traían adentro. Tras crear la cuota nueva, `QuotationsService`
+     vuelve a llenar contra el total nuevo (`rellenarCuotas(…, total)`). Se
+     cumple: tras un alza, las cuotas por cobrar suman el saldo de la
+     cuenta única. Medido en producción el 11-12-2026: 3 eventos
+     realizados tienen la forma antigua de la rebaja y 2 anulados tienen
+     reembolso; la fórmula los deja igual.
+   - **Mejora 3, el rastro de la corrección al comprobante.** La bitácora
+     dice «Corregido al comprobante: pago 3 de $888.350 a $925.700» por
+     cada registro, y la propuesta muestra siempre «cargado», también con
+     tope. Confirmar cada corrección o un tope de diferencia lo decide
+     Felipe (no construido).
+   - **Mejora 4, errores que no se tragan.** Solo una tabla o columna
+     inexistente (42P01, 42703, PGRST204, PGRST205: `falta-la-migracion.ts`)
+     se acepta en silencio al leer los adicionales; cualquier otro error
+     corta, en `LoQueSobraService` y en `PaymentsRepository`. En pantalla,
+     `getAdicionalesPorEvento` ya no devuelve `{}`: si falla, falla la lista
+     de Post-Venta, como con los pagos.
+   - **Mejora 5, un envío a la vez (migración 243).** `candados_de_pagos`,
+     una fila por evento: «Sí, ordenar» y «Registrar pago» con sobrante
+     corren con `PaymentsService.conCandado`; el segundo envío simultáneo
+     recibe 409 y, al reintentar, la huella o el monto ya cambiaron. Un
+     candado de más de 2 minutos se da por abandonado; sin la tabla, el
+     motor sigue sin candado y lo avisa en su registro.
+   - De paso, `SobranteDelRegistroDto.amount` es entero, como
+     `SobranteDto.monto`.
+   Pruebas: `registrar-con-sobrante.servicio.spec.ts` (rebaja, base caída,
+   doble envío), `cuotas-que-se-llenan.servicio.spec.ts` (alza con
+   adicional, con devuelto y con reembolso pendiente, rebaja antigua,
+   pago borrado), `saldo-del-evento.spec.ts`,
+   `ordenar-pagos-sobrante.servicio.spec.ts` (rastro y doble envío) y
+   `adicionalesPorEvento.test.ts`.
+
 Si el reembolso o el adicional no se alcanzan a anotar, lo ordenado queda,
 la pantalla lo dice y la varita lo vuelve a proponer. «Sí, ordenar» manda
 el monto que mostró la propuesta: si cambió entretanto, 409. La bitácora

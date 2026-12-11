@@ -59,3 +59,38 @@ export function saldoDelEvento(plata: PlataDelEvento): SaldoDelEvento {
     cubreLaCotizacion: neto - adicional,
   };
 }
+
+/**
+ * LA PLATA QUE YA NO ES DE LAS CUOTAS (revisión del 11-12-2026, falla 2).
+ * Lo abonado que no paga ninguna cuota: lo cobrado como adicional y lo que
+ * es reembolso (pendiente o devuelto), salvo lo que las cuotas ya traen
+ * adentro. Una rebaja con todo pagado deja las cuotas en lo pagado (más
+ * que el total) y su reembolso queda DENTRO de ellas: eso es el exceso de
+ * las cuotas sobre el total. Al anular, lo pagado es el 100 % y no queda
+ * nada fuera. El llenado deja esta plata aparte, sobre una cuota ya
+ * cubierta, para que nunca pague una cuota nueva ni una que creció.
+ */
+export function plataFueraDeLasCuotas(evento: {
+  /** Lo que suman las cuotas vivas (sin las pagadas por fuera). */
+  cuotas: number;
+  /** El total de la cotización, menos las cuotas pagadas por fuera. */
+  total: number;
+  /** Todos los reembolsos de la cotización, pendientes o devueltos. */
+  reembolsos: number;
+  /** Lo cobrado como adicional. */
+  adicional: number;
+  /** Un evento anulado: lo pagado es el 100 %. */
+  cancelada?: boolean;
+}): number {
+  if (evento.cancelada) return 0;
+  const adentro = Math.max(
+    0,
+    (Number(evento.cuotas) || 0) - (Number(evento.total) || 0),
+  );
+  return Math.max(
+    0,
+    (Number(evento.reembolsos) || 0) +
+      (Number(evento.adicional) || 0) -
+      adentro,
+  );
+}

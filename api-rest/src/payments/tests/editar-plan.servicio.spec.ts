@@ -40,6 +40,15 @@ class Base {
   private ok = <T>(data: T) => Promise.resolve({ data, error: null });
 
   repo = {
+    // Sin reembolsos ni adicionales: ninguna plata queda fuera de las cuotas.
+    cuentaDelEvento: jest.fn(() =>
+      Promise.resolve({
+        total: 0,
+        cancelada: false,
+        reembolsos: 0,
+        adicional: 0,
+      }),
+    ),
     findAllPaymentsFromQuotation: jest.fn((ids: string[]) =>
       this.ok(
         this.cuotas

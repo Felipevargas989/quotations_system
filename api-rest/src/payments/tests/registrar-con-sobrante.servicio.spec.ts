@@ -231,3 +231,94 @@ describe('Registrar un pago que pasa el saldo (caso 353, sprint 2)', () => {
     expect(sumaPiezas(base)).toBe(1851450);
   });
 });
+
+// UNA SOLA BASE (revisión del 11-12-2026, falla 1): lo que sobra se mide
+// contra el total de la cotización, no contra la suma de las cuotas. Una
+// rebaja con todo pagado deja las cuotas en lo pagado y un reembolso
+// contra el total: antes las dos bases no calzaban y $10.000 entraban sin
+// preguntar.
+describe('Registrar después de una rebaja (falla 1 de la revisión)', () => {
+  it('total $100.000 → $80.000 con todo pagado: $10.000 más se preguntan', async () => {
+    const base = new Base();
+    base.cuotas = [
+      cuota('k1', 1, 50000, 'pagado'),
+      cuota('k2', 2, 50000, 'pagado'),
+    ];
+    base.piezas = [pieza(1, 'k1', 50000), pieza(2, 'k2', 50000)];
+    base.reembolsos = [{ amount: 20000, is_paid: false }];
+    const { registro } = base.servicios('aceptada', 80000);
+    expect(await registro.cuantoSobra(Q, 10000, 1)).toMatchObject({
+      cuesta: 80000,
+      sobra: 30000,
+      yaReembolsado: 20000,
+      porDecidir: 10000,
+    });
+    await expect(registro.registrar(pago(10000), 1, 'u1')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(base.piezas).toHaveLength(2);
+  });
+});
+
+// ERRORES QUE NO SE TRAGAN (revisión del 11-12-2026, mejora 4): solo la
+// falta de la migración se acepta en silencio.
+describe('Lo que sobra con la base caída', () => {
+  it('un error cualquiera al leer los adicionales corta, no decide de nuevo', async () => {
+    const base = new Base();
+    antesDelUltimoPago(base);
+    base.ordenarRepo.adicionalDelRegistro.mockRejectedValueOnce(
+      Object.assign(new Error('se cortó la conexión'), { code: '08006' }),
+    );
+    const { registro } = base.servicios('realizada', 1814100);
+    await expect(registro.cuantoSobra(Q, 925700, 1)).rejects.toThrow(
+      'se cortó la conexión',
+    );
+  });
+
+  it('sin la migración 242 todavía, sigue como si no hubiera adicionales', async () => {
+    const base = new Base();
+    antesDelUltimoPago(base);
+    base.ordenarRepo.adicionalDelRegistro.mockRejectedValueOnce(
+      Object.assign(new Error('relation does not exist'), { code: '42P01' }),
+    );
+    const { registro } = base.servicios('realizada', 1814100);
+    expect((await registro.cuantoSobra(Q, 925700, 1)).porDecidir).toBe(37350);
+  });
+});
+
+// UN ENVÍO A LA VEZ (revisión del 11-12-2026, mejora 5; migración 243): dos
+// pestañas que registran lo mismo al mismo tiempo no hacen nacer dos
+// reembolsos.
+describe('Doble envío de «Registrar pago» con lo que sobra', () => {
+  it('al mismo tiempo: entra uno, el otro recibe 409 y nace un solo reembolso', async () => {
+    const base = new Base();
+    antesDelUltimoPago(base);
+    const { registro } = base.servicios('realizada', 1814100);
+    const envio = () =>
+      registro.registrar(
+        pago(925700, { sobrante: { monto: 37350, destino: 'reembolso' } }),
+        1,
+        'u1',
+      );
+    const [a, b] = await Promise.allSettled([envio(), envio()]);
+    expect([a.status, b.status].sort()).toEqual(['fulfilled', 'rejected']);
+    const rechazo = [a, b].find((x) => x.status === 'rejected');
+    expect(rechazo?.reason).toBeInstanceOf(ConflictException);
+    expect(base.reembolsos).toEqual([{ amount: 37350, is_paid: false }]);
+    expect(sumaPiezas(base)).toBe(1851450);
+    // El candado se soltó: el reintento ya no tiene nada por decidir.
+    expect(base.candados.size).toBe(0);
+    await expect(envio()).rejects.toThrow(ConflictException);
+    expect(base.reembolsos).toHaveLength(1);
+  });
+
+  it('si el registro falla, el candado se suelta igual', async () => {
+    const base = new Base();
+    antesDelUltimoPago(base);
+    const { registro } = base.servicios('realizada', 1814100);
+    await expect(registro.registrar(pago(925700), 1, 'u1')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(base.candados.size).toBe(0);
+  });
+});

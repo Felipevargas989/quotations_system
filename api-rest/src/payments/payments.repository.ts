@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { PostgrestError } from '@supabase/supabase-js';
 import { PinoLogger } from 'nestjs-pino';
 import { Company } from 'src/companies/entities/company.entity';
+import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { Quotation } from 'src/quotations/entities/quotation.entity';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import { PaymentStatus } from './constants';
 import { hoyEnChile } from './cuotas-que-se-llenan';
 import { UpdatePaymentTransactionDto } from './dto/update-payment-transaction.dto';
 import { Payment, PaymentTransaction } from './entities/payment.entity';
+import { faltaLaMigracion } from './falta-la-migracion';
 import {
   CreatePayment,
   CreatePaymentTransaction,
@@ -209,8 +211,7 @@ export class PaymentsRepository {
       .select('quotation_id, adicional_cobrado')
       .eq('company_id', companyId)
       .gt('adicional_cobrado', 0);
-    if (fotos.error)
-      this.logger.warn(`adicionalesPorEvento fotos: ${fotos.error.message}`);
+    this.siFaltaLaMigracion('adicionalesPorEvento fotos', fotos.error);
     for (const f of (fotos.data ?? []) as {
       quotation_id: string;
       adicional_cobrado: number;
@@ -220,10 +221,7 @@ export class PaymentsRepository {
       .from('adicionales_cobrados')
       .select('quotation_id, monto')
       .eq('company_id', companyId);
-    if (registro.error)
-      this.logger.warn(
-        `adicionalesPorEvento registro: ${registro.error.message}`,
-      );
+    this.siFaltaLaMigracion('adicionalesPorEvento registro', registro.error);
     for (const f of (registro.data ?? []) as {
       quotation_id: string;
       monto: number;
@@ -233,16 +231,116 @@ export class PaymentsRepository {
   }
 
   /**
-   * Lo cobrado como adicional de UNA cotización de la empresa (doc 14
-   * «Pagaron de más», punto 10): lo que la cascada del plan pasa a
-   * `saldoDelEvento` cuando cambia el total.
+   * Solo la falta de la migración 241 o 242 se acepta en silencio (mejora 4
+   * de la revisión del 11-12-2026); cualquier otro error corta.
    */
-  async adicionalDelEvento(
+  private siFaltaLaMigracion(donde: string, error: PostgrestError | null) {
+    if (!error) return;
+    if (!faltaLaMigracion(error)) throw error;
+    this.logger.warn(`${donde}: falta la migración (${mensajeDe(error)})`);
+  }
+
+  /**
+   * La plata de UNA cotización de la empresa (revisión del 11-12-2026,
+   * falla 2): su total, si está anulada, todos sus reembolsos (pendientes
+   * o devueltos) y lo cobrado como adicional. Con esto y las cuotas,
+   * `plataFueraDeLasCuotas` dice qué parte de lo abonado no llena cuotas.
+   */
+  async cuentaDelEvento(
     companyId: Company['id'],
     quotationId: string,
-  ): Promise<number> {
-    const adicionales = await this.adicionalesPorEvento(companyId);
-    return adicionales[quotationId] || 0;
+  ): Promise<{
+    total: number;
+    cancelada: boolean;
+    reembolsos: number;
+    adicional: number;
+  }> {
+    const cotizacion = await this.supabase.client
+      .from('quotations')
+      .select('total_amount, quotation_status')
+      .eq('id', quotationId)
+      .eq('company_id', companyId)
+      .single();
+    if (cotizacion.error) throw cotizacion.error;
+    const reembolsos = await this.supabase.client
+      .from('refunds')
+      .select('amount, quotations!inner(company_id)')
+      .eq('quotation_id', quotationId)
+      .eq('quotations.company_id', companyId);
+    if (reembolsos.error) throw reembolsos.error;
+    const fotos = await this.supabase.client
+      .from('fotos_del_plan_de_pagos')
+      .select('adicional_cobrado')
+      .eq('company_id', companyId)
+      .eq('quotation_id', quotationId)
+      .gt('adicional_cobrado', 0);
+    this.siFaltaLaMigracion('cuentaDelEvento fotos', fotos.error);
+    const registro = await this.supabase.client
+      .from('adicionales_cobrados')
+      .select('monto')
+      .eq('company_id', companyId)
+      .eq('quotation_id', quotationId);
+    this.siFaltaLaMigracion('cuentaDelEvento registro', registro.error);
+    const sumar = (filas: unknown[] | null, campo: string) =>
+      ((filas ?? []) as Record<string, unknown>[]).reduce(
+        (s, f) => s + (Number(f[campo]) || 0),
+        0,
+      );
+    const q = cotizacion.data as {
+      total_amount: unknown;
+      quotation_status: string;
+    };
+    return {
+      total: Number(q.total_amount) || 0,
+      cancelada: q.quotation_status === 'cancelada',
+      reembolsos: sumar(reembolsos.data, 'amount'),
+      adicional:
+        sumar(fotos.data, 'adicional_cobrado') + sumar(registro.data, 'monto'),
+    };
+  }
+
+  /**
+   * EL CANDADO DE LOS PAGOS (migración 243, mejora 5 de la revisión del
+   * 11-12-2026): una sola fila por evento. Devuelve `false` si otro envío lo
+   * tiene; `null` si la tabla todavía no existe (sigue sin candado). Uno de
+   * más de 2 minutos se da por abandonado.
+   */
+  async tomarCandado(
+    companyId: Company['id'],
+    quotationId: string,
+    que: string,
+  ): Promise<boolean | null> {
+    const vencido = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const viejo = await this.supabase.client
+      .from('candados_de_pagos')
+      .delete()
+      .eq('quotation_id', quotationId)
+      .lt('desde', vencido);
+    if (viejo.error) {
+      if (faltaLaMigracion(viejo.error)) {
+        this.logger.warn(`candado: falta la migración 243`);
+        return null;
+      }
+      throw viejo.error;
+    }
+    const { error } = await this.supabase.client
+      .from('candados_de_pagos')
+      .insert({ quotation_id: quotationId, company_id: companyId, que });
+    if (!error) return true;
+    if (error.code === '23505') return false;
+    if (faltaLaMigracion(error)) {
+      this.logger.warn(`candado: falta la migración 243`);
+      return null;
+    }
+    throw error;
+  }
+
+  async soltarCandado(quotationId: string) {
+    const { error } = await this.supabase.client
+      .from('candados_de_pagos')
+      .delete()
+      .eq('quotation_id', quotationId);
+    if (error) this.logger.warn(`soltar el candado: ${error.message}`);
   }
 
   async findEventosSinPlan(companyId: Company['id']) {

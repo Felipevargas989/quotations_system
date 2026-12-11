@@ -59,8 +59,22 @@ export class SobranteAlRegistrarService {
     return this.loQueSobra.calcular(sobra, cuesta, companyId, quotationId);
   }
 
-  /** Registra el pago y, si pasa del total, anota lo que se decidió. */
-  async registrar(
+  /** Registra el pago y, si pasa del total, anota lo que se decidió. Con
+   *  el candado del evento (migración 243): un envío a la vez. */
+  registrar(
+    dto: CreateOverflowTransactionDto,
+    companyId: number,
+    registradoPor?: string,
+  ) {
+    return this.payments.conCandado(
+      dto.quotation_id,
+      companyId,
+      'registrar',
+      () => this.registrarSinCandado(dto, companyId, registradoPor),
+    );
+  }
+
+  private async registrarSinCandado(
     dto: CreateOverflowTransactionDto,
     companyId: number,
     registradoPor?: string,
