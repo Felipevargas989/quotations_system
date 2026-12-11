@@ -1015,9 +1015,40 @@ export class PaymentsService {
    * Rectificar un pago: fecha, medio, nota, comprobante o monto. Desde las
    * cuotas que se llenan (doc 14) se corrige el PAGO ENTERO aunque esté
    * repartido en varias cuotas, y un monto mayor ya no exige borrarlo y
-   * registrarlo de nuevo: lo pagado se vuelve a repartir solo. El tope es
-   * lo que falta pagar del evento.
+   * registrarlo de nuevo: lo pagado se vuelve a repartir solo.
+   *
+   * SIN TOPE ACÁ (Felipe, 11-12-2026; falla del 496): con el monto igual se
+   * guarda siempre (cambiar el medio o cargar el comprobante en un evento
+   * con adicional o reembolso daba 400). Si el monto sube y pasa el saldo,
+   * lo decide `SobranteAlRegistrarService.rectificar` con la misma pregunta
+   * de «Registrar pago» («¿Se devuelve al cliente o se cobró un
+   * adicional?»), antes de llamar a esto.
    */
+  /** El pago entero (todas sus piezas) que se va a rectificar: su
+   *  cotización y su monto de hoy. Solo de la empresa de la sesión. */
+  async pagoARectificar(
+    paymentTransactionId: PaymentTransaction['id'],
+    companyId: Company['id'],
+  ): Promise<{ quotationId: Quotation['id']; monto: number }> {
+    const { data: tx } =
+      await this.paymentsRepository.findPaymentTransactionById(
+        paymentTransactionId,
+      );
+    if (!tx) throw new NotFoundException('Registro de pago no encontrado');
+    const { data: cuota } = await this.paymentsRepository.findPaymentById(
+      tx.payment_id,
+      companyId,
+    );
+    if (!cuota) throw new NotFoundException('Registro de pago no encontrado');
+    const { piezas } = await this.leerPlan(tx.quotation_id, companyId);
+    const monto = piezas
+      .filter((p) =>
+        tx.pago_grupo ? p.pago_grupo === tx.pago_grupo : p.id === tx.id,
+      )
+      .reduce((s, p) => s + Number(p.amount), 0);
+    return { quotationId: tx.quotation_id, monto };
+  }
+
   async updatePaymentTransaction(
     paymentTransactionId: PaymentTransaction['id'],
     dto: UpdatePaymentTransactionDto,
@@ -1039,7 +1070,7 @@ export class PaymentsService {
     );
     if (!cuota) throw new NotFoundException('Registro de pago no encontrado');
 
-    const { cuotas, piezas } = await this.leerPlan(tx.quotation_id, companyId);
+    const { piezas } = await this.leerPlan(tx.quotation_id, companyId);
     const grupo = piezas
       .filter((p) =>
         tx.pago_grupo ? p.pago_grupo === tx.pago_grupo : p.id === tx.id,
@@ -1051,17 +1082,6 @@ export class PaymentsService {
     if (nuevoTotal <= 0) {
       throw new BadRequestException('El monto debe ser mayor que cero.');
     }
-    const totalCuotas = cuotas
-      .filter((c) => !c.pagadaPorFuera)
-      .reduce((s, c) => s + Math.round(Number(c.amount)), 0);
-    const pagado = piezas.reduce((s, p) => s + Number(p.amount), 0);
-    const maximo = totalCuotas - pagado + totalGrupo;
-    if (nuevoTotal > maximo) {
-      throw new BadRequestException(
-        `El monto supera lo que falta pagar del evento (máximo $${maximo.toLocaleString('es-CL')}).`,
-      );
-    }
-
     // Fecha, medio, nota y comprobante: iguales en todas las piezas.
     const comunes: UpdatePaymentTransactionDto = { ...dto };
     delete comunes.amount;

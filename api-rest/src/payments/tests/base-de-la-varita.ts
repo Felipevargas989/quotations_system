@@ -98,6 +98,17 @@ export class Base {
         return this.ok(null);
       },
     ),
+    // «Rectificar pago» (falla del 496, 11-12-2026).
+    findPaymentTransactionById: jest.fn((id: number) =>
+      this.ok(this.piezas.find((p) => p.id === Number(id)) ?? null),
+    ),
+    findPaymentById: jest.fn((id: string) =>
+      this.ok(this.cuotas.find((c) => c.id === id) ?? null),
+    ),
+    updatePaymentTransaction: jest.fn((id: number, cambio: Partial<Pieza>) => {
+      Object.assign(this.piezas.find((p) => p.id === id)!, cambio);
+      return this.ok(null);
+    }),
     removeTransactionsByIds: jest.fn((ids: number[]) => {
       this.piezas = this.piezas.filter((p) => !ids.includes(p.id));
       return this.ok(null);

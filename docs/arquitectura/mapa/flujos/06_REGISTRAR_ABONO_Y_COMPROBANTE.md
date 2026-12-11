@@ -151,7 +151,7 @@ Al cliente le llega "Pago recibido", y a los administradores un aviso cuando el 
     - `paid_date` nunca recibe una fecha en este flujo: la fecha de pago se deduce del último abono (`fechaDelUltimoAbono`, en el mismo archivo).
 
 19. **Rectificar o eliminar un registro.** Pasa por la misma cuadratura.
-    - **Rectificar (lápiz del registro).** Abre `EditRegistroModal`, que puede subir un archivo nuevo con `uploadPaymentReceipt(file, quotationId, tx.payment_id, tx.id)` y luego llama a `PATCH /payments/transactions/:id` → `PaymentsService.updatePaymentTransaction` → `createOrUpdatePaymentTransaction(isUpdate = true)`:
+    - **Rectificar (lápiz del registro).** Abre `RectificarPagoModal` (su archivo desde el 11-12-2026; si el monto sube y pasa el saldo pregunta lo que sobra y el motor va por `SobranteAlRegistrarService.rectificar`), que puede subir un archivo nuevo con `uploadPaymentReceipt(file, quotationId, tx.payment_id, tx.id)` y luego llama a `PATCH /payments/transactions/:id` → `PaymentsService.updatePaymentTransaction` → `createOrUpdatePaymentTransaction(isUpdate = true)`:
       - busca el registro con `findPaymentTransactionById` (sin filtro de empresa) y la cuota con `findPaymentById` (con filtro);
       - valida que no exceda la cuota; si excede, el mensaje sugiere eliminar y volver a registrar para que el pago se derrame;
       - hace `updatePaymentTransaction` y cuadra;

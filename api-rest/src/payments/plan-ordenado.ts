@@ -434,6 +434,10 @@ export interface LeidoDelComprobante {
   es_comprobante: boolean;
   monto: number | null;
   fecha: string | null;
+  /** El archivo no se pudo descargar (no está, o la ruta no sirve):
+   *  volver a apretar la varita no lo arregla; hay que cargarlo de nuevo.
+   *  Falla del 496 (11-12-2026). Nunca se guarda en la caché. */
+  noSeAbre?: boolean;
 }
 
 const ddmm = (dia: string) =>
@@ -452,6 +456,12 @@ export function revisarComprobante(
     return {
       estado: 'sin_comprobante',
       aviso: `Pago ${pago.numero}: no tiene comprobante.`,
+    };
+  }
+  if (leido?.noSeAbre) {
+    return {
+      estado: 'sin_comprobante',
+      aviso: `Pago ${pago.numero}: su comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con «Rectificar».`,
     };
   }
   if (!leido) {

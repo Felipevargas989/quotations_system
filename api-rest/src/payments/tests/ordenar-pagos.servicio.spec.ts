@@ -423,6 +423,23 @@ describe('La varita ordena por el comprobante leído (caso 210)', () => {
     expect(base.fotos).toHaveLength(0);
   });
 
+  it('caso 496: el comprobante cuyo archivo no está pide cargarlo de nuevo, no «vuelve a apretar»', async () => {
+    const base = new Base();
+    caso210(base);
+    base.lecturas = base.lecturas.filter((l) => !l.ruta.endsWith('c.jpeg'));
+    base.ordenarRepo.descargarComprobante.mockRejectedValue(
+      new Error('Object not found'),
+    );
+    const { varita } = base.servicios('realizada', 172500);
+    const r = await varita.proponer(Q, 1);
+    expect(r.puede).toBe(false);
+    expect(r.pendientes).toEqual([
+      'Transferencia de $37.500 del 14-12-2025: su comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con «Rectificar» en ese pago.',
+    ]);
+    expect(base.lector.leer).not.toHaveBeenCalled();
+    expect(base.ordenarRepo.guardarLectura).not.toHaveBeenCalled();
+  });
+
   it('dos registros con el mismo comprobante que no suman lo leído: avisa y no ordena (no hay con qué saber cuál corregir)', async () => {
     const base = new Base();
     caso210(base);

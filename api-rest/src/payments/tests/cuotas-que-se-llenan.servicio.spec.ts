@@ -269,15 +269,9 @@ describe('cuotas que se llenan, de punta a punta', () => {
     expect(base.piezas.every((p) => p.notes === 'Corregido')).toBe(true);
   });
 
-  it('corregir un pago por encima de lo que falta pagar se rechaza', async () => {
-    const base = linde();
-    await pagar(base, 1000000);
-    await expect(
-      base
-        .servicio()
-        .updatePaymentTransaction(base.piezas[0].id, { amount: 7000000 }, 1),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
+  // El tope de «Rectificar pago» pasó a `SobranteAlRegistrarService
+  // .rectificar` (falla del 496, 11-12-2026): la misma pregunta de
+  // «Registrar pago». Ver registrar-con-sobrante.servicio.spec.ts.
 
   it('suben las personas: crecen solo las cuotas por pagar que no han vencido (opción B)', async () => {
     const base = linde();
