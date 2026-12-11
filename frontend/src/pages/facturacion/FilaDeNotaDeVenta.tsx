@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, Download, Eye, FileMinus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import ConfirmInline from "../../components/ConfirmInline";
@@ -119,7 +120,18 @@ export default function FilaDeNotaDeVenta({
     <tr className="border-t border-gray-100 align-top" data-nota-de-venta>
       <td className="py-2 pl-2 pr-2">
         <p className="whitespace-nowrap font-semibold text-gray-900">
-          {n.titulo}
+          {/* §9.84: el evento se abre en Post-Venta, como en las listas
+              plegadas de antes. */}
+          {n.origen === "eventos" ? (
+            <Link
+              to={`/post-venta/${n.id}`}
+              className="hover:text-blue-700 hover:underline"
+            >
+              {n.titulo}
+            </Link>
+          ) : (
+            n.titulo
+          )}
         </p>
         <p className="max-w-[14rem] truncate text-xs text-gray-400" title={sub}>
           {sub}
@@ -176,21 +188,37 @@ export default function FilaDeNotaDeVenta({
             >
               <Download size={14} />
             </button>
-            {/* En el lugar del XML (maqueta 2). */}
-            <button
-              type="button"
-              disabled={!conEmitir || ocupado}
-              onClick={() => setPreguntando(true)}
-              title={
-                conEmitir
-                  ? "Emitir: vuelve a su lista pendiente para emitir la factura o la boleta"
-                  : "Emitir: sin permiso"
-              }
-              aria-label={`Emitir ${n.titulo}`}
-              className={ICONO_EMITIR}
-            >
-              <Check size={14} strokeWidth={3} />
-            </button>
+            {/* En el lugar del XML (maqueta 2). §9.84: solo si de verdad
+                vuelve a su lista; si no, achurado con el porqué (en un span:
+                el botón deshabilitado no muestra su title en todos los
+                navegadores). */}
+            {n.noVuelve ? (
+              <span title={n.noVuelve} data-no-vuelve>
+                <button
+                  type="button"
+                  disabled
+                  aria-label={`Emitir ${n.titulo}: ${n.noVuelve}`}
+                  className={ICONO}
+                >
+                  <Check size={14} strokeWidth={3} />
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={!conEmitir || ocupado}
+                onClick={() => setPreguntando(true)}
+                title={
+                  conEmitir
+                    ? "Emitir: vuelve a su lista pendiente para emitir la factura o la boleta"
+                    : "Emitir: sin permiso"
+                }
+                aria-label={`Emitir ${n.titulo}`}
+                className={ICONO_EMITIR}
+              >
+                <Check size={14} strokeWidth={3} />
+              </button>
+            )}
             {conModificar && (
               // La nota de crédito, achurada: no hay documento que anular.
               <button

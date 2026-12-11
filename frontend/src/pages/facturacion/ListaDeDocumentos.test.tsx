@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as documentos from "../../services/documentosTributarios.service";
 import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
 import * as almacen from "../../services/storage.service";
-import * as notasDeVenta from "../../services/notasDeVenta.service";
 import ListaDeDocumentos from "./ListaDeDocumentos";
 
 // LA LISTA DE FACTURACIÓN COMO LA MAQUETA (doc 19 §9.22, sprint 2): el
