@@ -7,6 +7,7 @@ import { MEDIOS_DE_PAGO } from "../../constants/mediosDePago";
 import { useArrastreDeArchivos } from "../../hooks/useArrastreDeArchivos";
 import { useLeerComprobante } from "../../hooks/useLeerComprobante";
 import type { CampoLeido } from "./lecturaDelComprobante";
+import LineaDelVoucher from "./LineaDelVoucher";
 
 /** El achurado de lo que espera a BelIA: rayas suaves, sin poder tocarlo. */
 const ACHURADO =
@@ -199,6 +200,7 @@ export default function FormularioDeRegistro({
           {a}
         </p>
       ))}
+      {belia.voucher && <LineaDelVoucher voucher={belia.voucher} />}
       {belia.propuestos.size > 0 && (
         <p className="mt-1 text-xs text-blue-700">
           Revisa y corrige si hace falta: nada se guarda hasta que confirmes.
