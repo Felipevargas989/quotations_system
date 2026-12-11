@@ -4926,3 +4926,39 @@ columnas de las tres pestañas para que tengan relación"*.
   bajo el total, el teléfono en la lista, «Revisar» en «Estado», «No
   emitir») y `SolicitudesPorAprobar.test.tsx` (sin «Pago y correo», «No
   emitir» con los tres porqués).
+
+### §9.83 La ventana de «Emitir seleccionadas» cabe a lo ancho (11-12-2026, solo pantalla, solo en el laboratorio)
+
+Felipe, al facturar la #481 (Santo Tomás, dos OC) en producción: la tabla
+de la ventana era más ancha que la ventana, salía una barra para
+desplazarse a lo ancho, el correo se cortaba a la mitad, la columna del
+resultado quedaba fuera de la vista y la barra tapaba la última fila. *"No
+creo que ese modal se pueda ampliar más, tiene un ancho suficiente; hay que
+definir los límites y que sea del ancho que tiene el modal."*
+
+- **La ventana no se ensancha** (`max-w-5xl`, como antes). La tabla de
+  `EmisionDeSeleccionadas` pasa a ancho fijo: cada columna tiene su ancho y
+  «A quién» se queda con lo que sobra. Ya no hay desplazamiento a lo ancho,
+  en el paso previo ni en el resultado, y por eso tampoco se tapa la última
+  fila.
+- **El correo va bajo «A quién»** (la columna se llama «A quién · Correo»):
+  con siete columnas no cabía el número de la OC ni la razón social sin
+  recortarlos. En Eventos es una línea chica gris; en Cabañas y Recepción
+  es el campo para escribirlo, y bajo él sigue el teléfono del huésped
+  cuando falta. No se quitó ningún dato.
+- **Lo largo se recorta con «…» y se lee entero al pasar el mouse**: qué
+  (y su línea chica), a quién, el correo, el medio en palabras y el
+  teléfono. Montos, chips y el selector boleta/factura no se parten. El
+  error largo del resultado ocupa hasta tres líneas (el aviso bajo el N°,
+  dos) y el texto completo queda al pasar el mouse.
+- **Dos repartos de ancho, las mismas columnas**: con selectores (Cabañas,
+  Recepción) las columnas del documento y el medio son más anchas; sin
+  ellos (Eventos) el ancho va al número de la OC y al resultado, que
+  siempre queda a la vista («Revisar», «No se pudo armar», el N°).
+- Medido en una pantalla de notebook (1280 px) con datos simulados: la
+  tabla mide 982 px, lo mismo que el cuerpo de la ventana, con 1, 2 y 8
+  filas y con un error largo.
+- Prueba: `EmisionDeSeleccionadas.test.tsx` (la #481 con razón social y
+  correo largos: tabla de ancho fijo y sin desplazamiento, seis columnas,
+  el correo en la celda de «A quién», el monto sin partir y el N° en la
+  última columna, antes y después de emitir).
