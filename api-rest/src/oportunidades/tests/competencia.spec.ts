@@ -740,3 +740,36 @@ describe('El repositorio de la competencia', () => {
     );
   });
 });
+
+describe('Precios absurdos fuera del promedio (decisión 164)', () => {
+  it('un precio más de 6 veces mayor o menor queda fuera: es una oferta mal tipeada', () => {
+    // Gescom en la 3567-86-L124: $490 M contra $3,5 M daba «3.470 % más caro».
+    expect(
+      diferenciasDePrecio(
+        SOL,
+        VDS,
+        null,
+        { total_ofertado: 490_000_000, lineas: 1 },
+        { total_ofertado: 3_529_400, lineas: 1 },
+      ),
+    ).toEqual([]);
+    expect(
+      diferenciasDePrecio(
+        SOL,
+        VDS,
+        null,
+        { total_ofertado: 100, lineas: 1 },
+        { total_ofertado: 1_000, lineas: 1 },
+      ),
+    ).toEqual([]);
+    // Seis veces justo todavía cuenta: +500 %.
+    const [d] = diferenciasDePrecio(
+      SOL,
+      VDS,
+      null,
+      { total_ofertado: 6_000, lineas: 1 },
+      { total_ofertado: 1_000, lineas: 1 },
+    );
+    expect(d).toBeCloseTo(500);
+  });
+});
