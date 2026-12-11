@@ -282,4 +282,64 @@ describe("«Emitir seleccionadas»", () => {
     expect(emitirUna).toHaveBeenCalledTimes(1);
     expect(emitirUna.mock.calls[0][0]).toBe("b");
   });
+
+  it("11-12-2026: la #481 (razón social y correo largos) cabe en la ventana, antes y después de emitir", async () => {
+    const RAZON = "Corporación Centro de Formación Técnica Santo Tomás";
+    const CORREO = "bgarrido.administracion@santotomas.cl";
+    const oc: FilaParaEmitir = {
+      ...fila("oc", "1", CORREO, 1719500, "Se corrige en «Revisar»"),
+      titulo: "#481 · OC 33000132942",
+      detalle: "Instituto Profesional Santo Tomás",
+      quien: RAZON,
+      inicial: {
+        tipo: "factura",
+        medio: "",
+        correo: CORREO,
+        receptor: RECEPTOR_VACIO,
+      },
+      medioTexto: "Crédito a 30 días",
+      revision: { estado: "aprobada" },
+    };
+    emitirUna.mockResolvedValue({ como: "emitida", folio: 1520 });
+    render(
+      <EmisionDeSeleccionadas
+        filas={[oc]}
+        fuente="los documentos aprobados"
+        emitirUna={emitirUna}
+        onCerrar={vi.fn()}
+        onCambio={vi.fn()}
+        panelDe={() => null}
+      />,
+    );
+    const revisar = () => {
+      const tabla = screen.getByTestId("tabla-de-la-tanda");
+      // Ancho fijo y sin barra de desplazamiento: seis columnas repartidas.
+      expect(tabla).toHaveClass("w-full", "table-fixed");
+      expect(tabla.parentElement?.className).not.toMatch(/overflow-x/);
+      expect(tabla.querySelectorAll("col")).toHaveLength(6);
+      expect(within(tabla).getAllByRole("columnheader")).toHaveLength(6);
+      // Lo largo se recorta y se lee entero al pasar el mouse.
+      const razon = within(tabla).getByText(RAZON);
+      expect(razon).toHaveClass("truncate");
+      expect(razon).toHaveAttribute("title", RAZON);
+      // El correo va bajo «A quién», en la misma celda.
+      const correo = within(tabla).getByText(CORREO);
+      expect(correo).toHaveAttribute("title", CORREO);
+      expect(correo.closest("td")).toBe(razon.closest("td"));
+      // El monto no se parte.
+      expect(within(tabla).getByText("$1.719.500")).toHaveClass(
+        "whitespace-nowrap",
+      );
+    };
+    revisar();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 1 factura" }),
+    );
+    await screen.findByText("Emitir seleccionadas: resultado");
+    revisar();
+    // El resultado de la fila queda en su columna, la última.
+    const celdas = screen.getByTestId("tanda-oc").querySelectorAll("td");
+    expect(celdas).toHaveLength(6);
+    expect(celdas[5]).toHaveTextContent("N° 1520");
+  });
 });

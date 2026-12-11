@@ -41,13 +41,42 @@ const NOMBRE: Record<TipoDeDocumento, string> = {
   factura: "Factura",
 };
 
+// LA TABLA CABE EN LA VENTANA (Felipe, 11-12-2026, con la #481 de Santo
+// Tomás: *"hay que definir los límites y que sea del ancho que tiene el
+// modal"*). Tabla de ancho fijo: cada columna tiene su ancho y «A quién» se
+// queda con lo que sobra. Siete columnas no cabían sin recortar el número
+// de la OC y la razón social, así que el correo va bajo «A quién», en su
+// segunda línea (el campo, en Cabañas y Recepción). Lo largo se recorta con
+// «…» y se lee entero al pasar el mouse; montos, chips y el selector
+// boleta/factura no se parten. Con selectores (Cabañas, Recepción) sus
+// columnas son más anchas; sin ellos (Eventos) el ancho se lo llevan el
+// número de la OC y el resultado, que siempre queda a la vista.
+const ANCHOS_CON_CAMPOS = {
+  que: "w-[9rem]",
+  documento: "w-[8.75rem]",
+  monto: "w-[6.5rem]",
+  medio: "w-[10.5rem]",
+  resultado: "w-[8rem]",
+};
+const ANCHOS_DE_LECTURA = {
+  que: "w-[11.5rem]",
+  documento: "w-[6rem]",
+  monto: "w-[6.5rem]",
+  medio: "w-[8.5rem]",
+  resultado: "w-[9.5rem]",
+};
+const CELDA = "px-2 py-2";
+
 function Resultado({ r }: { readonly r: ResultadoDeLaFila }) {
   if (r.como === "emitida")
     return (
       <span className="whitespace-nowrap text-xs font-semibold text-emerald-700">
         N° {r.folio ?? "—"}
         {r.aviso && (
-          <span className="block whitespace-normal font-normal text-amber-700">
+          <span
+            title={r.aviso}
+            className="line-clamp-2 whitespace-normal font-normal text-amber-700"
+          >
             {r.aviso}
           </span>
         )}
@@ -66,7 +95,10 @@ function Resultado({ r }: { readonly r: ResultadoDeLaFila }) {
       </span>
     );
   return (
-    <span className="block text-xs font-semibold text-red-700" title={r.texto}>
+    <span
+      className="line-clamp-3 text-xs font-semibold text-red-700"
+      title={r.texto}
+    >
       No salió: {r.texto}
     </span>
   );
@@ -141,6 +173,7 @@ export default function EmisionDeSeleccionadas({
   const total = listas.reduce((s, f) => s + f.monto, 0);
   const verbo = solicita ? "Solicitar" : "Emitir";
   const que = cuantos(listas.map((f) => datosDe(f).tipo));
+  const anchos = editables.length > 0 ? ANCHOS_CON_CAMPOS : ANCHOS_DE_LECTURA;
 
   const emitir = async () => {
     setEnviando(true);
@@ -235,19 +268,34 @@ export default function EmisionDeSeleccionadas({
             </div>
           </div>
         )}
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="w-full text-sm">
+        {/* Sin desplazamiento: la tabla mide lo que mide la ventana. */}
+        <div className="rounded-lg border border-gray-200">
+          <table
+            className="w-full table-fixed text-sm"
+            data-testid="tabla-de-la-tanda"
+          >
+            <colgroup>
+              <col className={anchos.que} />
+              <col />
+              <col className={anchos.documento} />
+              <col className={anchos.monto} />
+              <col className={anchos.medio} />
+              <col className={anchos.resultado} />
+            </colgroup>
             <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
               <tr>
-                <th className="whitespace-nowrap px-3 py-2">Qué</th>
-                <th className="whitespace-nowrap px-3 py-2">A quién</th>
-                <th className="whitespace-nowrap px-3 py-2">Documento</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">
+                <th className={`whitespace-nowrap rounded-tl-lg ${CELDA}`}>
+                  Qué
+                </th>
+                <th className={`whitespace-nowrap ${CELDA}`}>
+                  A quién · Correo
+                </th>
+                <th className={`whitespace-nowrap ${CELDA}`}>Documento</th>
+                <th className={`whitespace-nowrap text-right ${CELDA}`}>
                   Monto
                 </th>
-                <th className="whitespace-nowrap px-3 py-2">Medio de pago</th>
-                <th className="whitespace-nowrap px-3 py-2">Correo</th>
-                <th className="whitespace-nowrap px-3 py-2" />
+                <th className={`truncate ${CELDA}`}>Medio de pago</th>
+                <th className={`rounded-tr-lg ${CELDA}`} />
               </tr>
             </thead>
             <tbody>
@@ -266,21 +314,61 @@ export default function EmisionDeSeleccionadas({
                       data-testid={`tanda-${f.id}`}
                       className={`border-t border-gray-100 align-top ${fondo}`}
                     >
-                      <td className="whitespace-nowrap px-3 py-2 text-gray-900">
-                        {f.titulo}
+                      <td className={`${CELDA} text-gray-900`}>
+                        <span title={f.titulo} className="block truncate">
+                          {f.titulo}
+                        </span>
                         {f.detalle && (
                           <span
                             title={f.detalle}
-                            className="block max-w-[16rem] truncate text-xs text-gray-500"
+                            className="block truncate text-xs text-gray-500"
                           >
                             {f.detalle}
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-gray-900">
-                        {f.quien ?? "—"}
+                      <td className={`${CELDA} text-gray-900`}>
+                        <span
+                          title={f.quien ?? undefined}
+                          className="block truncate"
+                        >
+                          {f.quien ?? "—"}
+                        </span>
+                        <div className="mt-0.5">
+                          {f.fija ? (
+                            <span
+                              title={d.correo}
+                              className="block truncate text-xs text-gray-500"
+                            >
+                              {d.correo || "Sin correo"}
+                            </span>
+                          ) : (
+                            <>
+                              <input
+                                type="email"
+                                aria-label={`Correo de ${f.titulo}`}
+                                value={d.correo}
+                                disabled={bloqueada}
+                                title={d.correo || undefined}
+                                placeholder="cliente@correo.cl"
+                                onChange={(e) =>
+                                  cambiar(f.id, { correo: e.target.value })
+                                }
+                                className="w-full min-w-0 rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50"
+                              />
+                            </>
+                          )}
+                          {!d.correo.trim() && f.telefono && (
+                            <span
+                              title={`Tel. ${f.telefono}: pídele el correo`}
+                              className="mt-0.5 block truncate text-xs text-gray-500"
+                            >
+                              Tel. {f.telefono}: pídele el correo
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className={CELDA}>
                         {f.fija ? (
                           <span
                             title={f.fija}
@@ -313,12 +401,17 @@ export default function EmisionDeSeleccionadas({
                           </div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-gray-900">
+                      <td
+                        className={`whitespace-nowrap text-right font-semibold text-gray-900 ${CELDA}`}
+                      >
                         {clp(f.monto)}
                       </td>
-                      <td className="w-48 px-3 py-2">
+                      <td className={CELDA}>
                         {f.fija ? (
-                          <span className="whitespace-nowrap text-gray-900">
+                          <span
+                            title={f.medioTexto ?? medioDe(d.medio)}
+                            className="block truncate text-gray-900"
+                          >
                             {f.medioTexto ?? medioDe(d.medio)}
                           </span>
                         ) : (
@@ -340,36 +433,7 @@ export default function EmisionDeSeleccionadas({
                           </div>
                         )}
                       </td>
-                      <td className="w-64 px-3 py-2">
-                        {f.fija ? (
-                          <span
-                            title={d.correo}
-                            className="block max-w-[14rem] truncate text-gray-900"
-                          >
-                            {d.correo || "Sin correo"}
-                          </span>
-                        ) : (
-                          <>
-                            <input
-                              type="email"
-                              aria-label={`Correo de ${f.titulo}`}
-                              value={d.correo}
-                              disabled={bloqueada}
-                              placeholder="cliente@correo.cl"
-                              onChange={(e) =>
-                                cambiar(f.id, { correo: e.target.value })
-                              }
-                              className="w-full rounded-lg border border-gray-300 px-2 py-1 text-sm disabled:bg-gray-50"
-                            />
-                          </>
-                        )}
-                        {!d.correo.trim() && f.telefono && (
-                          <span className="mt-0.5 block whitespace-nowrap text-xs text-gray-500">
-                            Tel. {f.telefono}: pídele el correo
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
+                      <td className={CELDA}>
                         {res ? (
                           <Resultado r={res} />
                         ) : rev && panelDe && !terminada ? (
@@ -405,7 +469,7 @@ export default function EmisionDeSeleccionadas({
                                   : "Revisar"}
                           </button>
                         ) : le ? (
-                          <span className="whitespace-nowrap text-xs font-semibold text-amber-800">
+                          <span className="block text-xs font-semibold leading-snug text-amber-800">
                             {le}
                           </span>
                         ) : null}
@@ -413,7 +477,7 @@ export default function EmisionDeSeleccionadas({
                     </tr>
                     {abiertaEsta && !res && (
                       <tr className="bg-blue-50/40">
-                        <td colSpan={7} className="px-3 pb-3 pt-1">
+                        <td colSpan={6} className="px-3 pb-3 pt-1">
                           <div className="rounded-lg border border-blue-200 bg-white p-3">
                             {panelDe?.(f.id)}
                           </div>
@@ -422,7 +486,7 @@ export default function EmisionDeSeleccionadas({
                     )}
                     {d.tipo === "factura" && !f.fija && !res && (
                       <tr className={fondo}>
-                        <td colSpan={7} className="px-3 pb-3">
+                        <td colSpan={6} className="px-3 pb-3">
                           <div className="rounded-lg border border-gray-200 bg-white p-3">
                             <p className="mb-2 text-xs text-gray-500">
                               Factura de {f.titulo}: escribe el RUT y se llena
