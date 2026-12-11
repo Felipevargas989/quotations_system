@@ -439,8 +439,22 @@ export class OrdenarPagosService {
     for (let i = 0; i < faltan.length; i += 4) {
       await Promise.all(
         faltan.slice(i, i + 4).map(async (ruta) => {
+          let archivo: Buffer;
           try {
-            const archivo = await this.repo.descargarComprobante(ruta);
+            archivo = await this.repo.descargarComprobante(ruta);
+          } catch (error) {
+            this.logger.warn(
+              `el comprobante ${ruta} no se abre: ${mensajeDe(error)}`,
+            );
+            leidos.set(ruta, {
+              es_comprobante: false,
+              monto: null,
+              fecha: null,
+              noSeAbre: true,
+            });
+            return;
+          }
+          try {
             const r = await this.lector.leer(
               archivo,
               ruta.split('/').pop() ?? ruta,

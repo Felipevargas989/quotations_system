@@ -75,6 +75,30 @@ describe('revisarPorComprobante', () => {
     }
   });
 
+  it('caso 496: el comprobante que no se abre pide cargarlo de nuevo, no «vuelve a apretar»', () => {
+    const r = revisarPorComprobante(
+      [
+        pago('A', 300000, '2026-01-28'),
+        pago('B', 925700, '2026-02-20', 'Transferencia', null),
+      ],
+      con({
+        'A.jpg': {
+          es_comprobante: false,
+          monto: null,
+          fecha: null,
+          noSeAbre: true,
+        },
+      }),
+    );
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.pendientes.map((x) => x.texto)).toEqual([
+      'Transferencia de $300.000 del 28-01-2026: su comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con «Rectificar» en ese pago.',
+      'Transferencia de $925.700 del 20-02-2026: no tiene comprobante. Cárgalo con «Rectificar» en ese pago.',
+    ]);
+    expect(r.pendientes.some((x) => /apretar/.test(x.texto))).toBe(false);
+  });
+
   it('sin comprobante, sin leer, no es comprobante o ilegible: no ordena y dice cuál', () => {
     const r = revisarPorComprobante(
       [
