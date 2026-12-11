@@ -153,6 +153,8 @@ export const updatePaymentTransaction = async (
     transaction_date: string;
     notes?: string;
     receipt_photo_url?: string;
+    /** Si el monto sube y pasa el saldo: qué se hace con lo que sobra. */
+    sobrante?: DecisionDelSobrante | null;
   },
 ) => {
   const response = await apiRequest(
