@@ -60,7 +60,7 @@ export class SobranteAlRegistrarService {
   }
 
   /** Registra el pago y, si pasa del total, anota lo que se decidió. Con
-   *  el candado del evento (migración 243): un envío a la vez. */
+   *  el candado del evento (migración 244): un envío a la vez. */
   registrar(
     dto: CreateOverflowTransactionDto,
     companyId: number,

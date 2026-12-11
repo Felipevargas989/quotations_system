@@ -286,7 +286,7 @@ describe('Lo que sobra con la base caída', () => {
   });
 });
 
-// UN ENVÍO A LA VEZ (revisión del 11-12-2026, mejora 5; migración 243): dos
+// UN ENVÍO A LA VEZ (revisión del 11-12-2026, mejora 5; migración 244): dos
 // pestañas que registran lo mismo al mismo tiempo no hacen nacer dos
 // reembolsos.
 describe('Doble envío de «Registrar pago» con lo que sobra', () => {

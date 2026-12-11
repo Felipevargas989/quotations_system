@@ -120,7 +120,7 @@ export class Base {
           this.adicionalesDelRegistro.reduce((s, x) => s + x, 0),
       }),
     ),
-    // El candado de la migración 243: una fila por evento.
+    // El candado de la migración 244: una fila por evento.
     tomarCandado: jest.fn((_e: number, qid: string) => {
       if (this.candados.has(qid)) return Promise.resolve(false);
       this.candados.add(qid);
@@ -213,7 +213,7 @@ export class Base {
   lector = { leer: jest.fn() };
   correo = { sendEmail: jest.fn() };
 
-  /** Los eventos con el candado de los pagos tomado (migración 243). */
+  /** Los eventos con el candado de los pagos tomado (migración 244). */
   candados = new Set<string>();
 
   /** El total y el estado de la cotización (los fija `servicios`). */

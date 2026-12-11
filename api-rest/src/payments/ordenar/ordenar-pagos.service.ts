@@ -494,7 +494,7 @@ export class OrdenarPagosService {
    * del paso 1 tiene todo para reponerlo, y la varita no vuelve a ordenar un
    * plan que no cuadra (el portero de `planOrdenado`).
    */
-  /** «Sí, ordenar», con el candado del evento (migración 243): un envío a
+  /** «Sí, ordenar», con el candado del evento (migración 244): un envío a
    *  la vez; el segundo recibe 409 y su huella ya no calza. */
   aplicar(
     quotationId: string,

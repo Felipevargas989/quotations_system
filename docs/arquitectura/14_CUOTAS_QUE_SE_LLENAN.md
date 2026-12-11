@@ -489,7 +489,7 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
      corta, en `LoQueSobraService` y en `PaymentsRepository`. En pantalla,
      `getAdicionalesPorEvento` ya no devuelve `{}`: si falla, falla la lista
      de Post-Venta, como con los pagos.
-   - **Mejora 5, un envío a la vez (migración 243).** `candados_de_pagos`,
+   - **Mejora 5, un envío a la vez (migración 244).** `candados_de_pagos`,
      una fila por evento: «Sí, ordenar» y «Registrar pago» con sobrante
      corren con `PaymentsService.conCandado`; el segundo envío simultáneo
      recibe 409 y, al reintentar, la huella o el monto ya cambiaron. Un

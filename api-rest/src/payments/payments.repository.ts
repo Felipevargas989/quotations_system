@@ -300,7 +300,7 @@ export class PaymentsRepository {
   }
 
   /**
-   * EL CANDADO DE LOS PAGOS (migración 243, mejora 5 de la revisión del
+   * EL CANDADO DE LOS PAGOS (migración 244, mejora 5 de la revisión del
    * 11-12-2026): una sola fila por evento. Devuelve `false` si otro envío lo
    * tiene; `null` si la tabla todavía no existe (sigue sin candado). Uno de
    * más de 2 minutos se da por abandonado.
@@ -318,7 +318,7 @@ export class PaymentsRepository {
       .lt('desde', vencido);
     if (viejo.error) {
       if (faltaLaMigracion(viejo.error)) {
-        this.logger.warn(`candado: falta la migración 243`);
+        this.logger.warn(`candado: falta la migración 244`);
         return null;
       }
       throw viejo.error;
@@ -329,7 +329,7 @@ export class PaymentsRepository {
     if (!error) return true;
     if (error.code === '23505') return false;
     if (faltaLaMigracion(error)) {
-      this.logger.warn(`candado: falta la migración 243`);
+      this.logger.warn(`candado: falta la migración 244`);
       return null;
     }
     throw error;

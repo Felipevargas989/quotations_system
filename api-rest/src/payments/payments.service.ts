@@ -958,7 +958,7 @@ export class PaymentsService {
    * saldo del registro.
    */
   /**
-   * UN ENVÍO A LA VEZ POR EVENTO (migración 243, mejora 5 de la revisión del
+   * UN ENVÍO A LA VEZ POR EVENTO (migración 244, mejora 5 de la revisión del
    * 11-12-2026): «Sí, ordenar» y «Registrar pago» con plata que sobra corren
    * con el candado del evento en la base. El segundo envío simultáneo recibe
    * 409 y, al reintentar, la huella o el monto ya cambiaron: no nacen dos

@@ -117,7 +117,7 @@ describe('Pagaron de más: la varita propone el reembolso (caso 353)', () => {
   });
 
   // UN ENVÍO A LA VEZ (mejora 5 de la revisión del 11-12-2026; migración
-  // 243): dos «Sí, ordenar» al mismo tiempo, un solo reembolso.
+  // 244): dos «Sí, ordenar» al mismo tiempo, un solo reembolso.
   it('dos «Sí, ordenar» al mismo tiempo: entra uno y nace un solo reembolso', async () => {
     const base = new Base();
     caso353(base);
