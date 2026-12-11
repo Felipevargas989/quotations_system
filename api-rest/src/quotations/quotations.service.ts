@@ -1453,25 +1453,35 @@ export class QuotationsService {
             }
           }
 
-          // Solo el resto se vuelve deuda: crecen las cuotas por pagar que
-          // NO han vencido (opción B de Felipe: lo nuevo nunca nace
-          // vencido); sin ninguna, cuota nueva. Antes se cargaba entero
-          // en la última cuota.
-          if (amountToCharge > 0) {
-            const { cuotaNueva } =
-              await this.paymentsService.cambiarTotalDelPlan(
-                id,
-                amountToCharge,
-                companyId,
-              );
-            if (cuotaNueva > 0) {
-              const newPayment: CreatePaymentDto = {
-                quotation_id: id,
-                amount: cuotaNueva,
-                notes: 'Pago creado por diferencia de total_amount',
-              };
-              await this.paymentsService.createPayment(newPayment, companyId);
-            }
+          // Crecen las cuotas por pagar que NO han vencido (opción B de
+          // Felipe: lo nuevo nunca nace vencido); sin ninguna, cuota nueva.
+          // UNA SOLA BASE (revisión del 11-12-2026, falla 2): el plan sigue
+          // al total. Lo que el alza se comió de un reembolso pendiente
+          // vuelve a las cuotas (`consumido`): las cuotas crecen igual, salvo
+          // lo que ya traían adentro de una rebaja antigua.
+          const alza = updateQuotationDto.total_amount - quotation.total_amount;
+          const consumido = alza - amountToCharge;
+          const { cuotaNueva } = await this.paymentsService.cambiarTotalDelPlan(
+            id,
+            alza,
+            companyId,
+            ...(consumido > 0 ? [{ consumido }] : []),
+          );
+          if (cuotaNueva > 0) {
+            const newPayment: CreatePaymentDto = {
+              quotation_id: id,
+              amount: cuotaNueva,
+              notes: 'Pago creado por diferencia de total_amount',
+            };
+            await this.paymentsService.createPayment(newPayment, companyId);
+            // La cuota nueva se llena con lo que de verdad es de las cuotas
+            // (nunca con un adicional ni con lo devuelto), contra el total
+            // nuevo, que todavía no se guarda.
+            await this.paymentsService.rellenarCuotas(
+              id,
+              companyId,
+              updateQuotationDto.total_amount,
+            );
           }
         }
       }

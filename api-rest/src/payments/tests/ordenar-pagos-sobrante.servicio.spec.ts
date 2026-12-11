@@ -116,6 +116,27 @@ describe('Pagaron de más: la varita propone el reembolso (caso 353)', () => {
     expect(base.fotos).toHaveLength(0);
   });
 
+  // UN ENVÍO A LA VEZ (mejora 5 de la revisión del 11-12-2026; migración
+  // 243): dos «Sí, ordenar» al mismo tiempo, un solo reembolso.
+  it('dos «Sí, ordenar» al mismo tiempo: entra uno y nace un solo reembolso', async () => {
+    const base = new Base();
+    caso353(base);
+    const { varita } = base.servicios('realizada', TOTAL);
+    const { huella } = await varita.proponer(Q, 1);
+    const envio = () =>
+      varita.aplicar(Q, huella, usuario, {
+        monto: SOBRA,
+        destino: 'reembolso',
+      });
+    const [a, b] = await Promise.allSettled([envio(), envio()]);
+    expect([a.status, b.status].sort()).toEqual(['fulfilled', 'rejected']);
+    expect(base.reembolsos).toEqual([{ amount: SOBRA, is_paid: false }]);
+    expect(base.candados.size).toBe(0);
+    // El reintento: la huella ya no calza.
+    await expect(envio()).rejects.toBeInstanceOf(ConflictException);
+    expect(base.reembolsos).toHaveLength(1);
+  });
+
   it('si lo que sobra cambió mientras se revisaba, 409', async () => {
     const base = new Base();
     caso353(base);
@@ -158,7 +179,8 @@ describe('Pagaron de más: la varita propone el reembolso (caso 353)', () => {
       { note: string },
     ];
     expect(nota.note).toMatch(
-      /Un registro quedó con el monto de su comprobante\. Sobraba plata: nace un reembolso de \$37\.350/,
+      // El rastro: el monto de antes y el de después (mejora 3, 11-12-2026).
+      /Corregido al comprobante: pago 3 de \$888\.350 a \$925\.700\. Sobraba plata: nace un reembolso de \$37\.350/,
     );
 
     const otra = await varita.proponer(Q, 1);

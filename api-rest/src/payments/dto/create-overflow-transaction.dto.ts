@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -57,7 +58,8 @@ export class SobranteDelRegistroDto {
   @IsUUID()
   quotation_id: Quotation['id'];
 
-  @IsNumber()
+  // Pesos enteros, como `SobranteDto.monto` (revisión del 11-12-2026).
+  @IsInt()
   @Min(1)
   amount: number;
 }

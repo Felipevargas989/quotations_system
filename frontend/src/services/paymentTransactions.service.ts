@@ -118,19 +118,16 @@ export const sobranteDelRegistro = async (
   });
 
 /**
- * Lo cobrado como adicional, por evento (doc 14 «Pagaron de más», punto 9):
- * Post-Venta lo descuenta del saldo. Si falla, la lista sale igual, sin
- * descontar.
+ * Lo cobrado como adicional, por evento (doc 14 «Pagaron de más», puntos 9
+ * y 10): es parte del precio del evento. Si falla, el error sube como el de
+ * los pagos (revisión del 11-12-2026, mejora 4): sin el adicional la lista
+ * mostraría saldos falsos, así que no se devuelve {} en silencio.
  */
 export const getAdicionalesPorEvento = async (): Promise<
   Record<string, number>
 > => {
-  try {
-    const data = await apiRequest(API_ROUTES.PAYMENTS_ADICIONALES_MAP, "GET");
-    return (data || {}) as Record<string, number>;
-  } catch {
-    return {};
-  }
+  const data = await apiRequest(API_ROUTES.PAYMENTS_ADICIONALES_MAP, "GET");
+  return (data || {}) as Record<string, number>;
 };
 
 export const deletePaymentTransaction = async (transactionId: number) => {

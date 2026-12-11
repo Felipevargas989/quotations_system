@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -52,7 +53,7 @@ import {
   planEditado,
   tienePlata,
 } from './plan-editado';
-import { saldoDelEvento } from './saldo-del-evento';
+import { plataFueraDeLasCuotas } from './saldo-del-evento';
 
 /**
  * Service responsible for managing payment operations including
@@ -445,8 +446,9 @@ export class PaymentsService {
         Partial<PaymentTransaction>,
         'payment_method' | 'notes' | 'receipt_photo_url' | 'created_by'
       >)[],
+    reserva = 0,
   ) {
-    const plan = planDeLlenado(cuotas, piezas, hoyEnChile());
+    const plan = planDeLlenado(cuotas, piezas, hoyEnChile(), reserva);
     for (const m of plan.actualizar) {
       const { error } = await this.paymentsRepository.moverPieza(m.id, {
         payment_id: m.payment_id,
@@ -495,9 +497,40 @@ export class PaymentsService {
 
   /** Regla 3 sobre el plan actual: después de registrar, corregir o
    *  borrar un pago. */
-  async rellenarCuotas(quotationId: Quotation['id'], companyId: Company['id']) {
+  async rellenarCuotas(
+    quotationId: Quotation['id'],
+    companyId: Company['id'],
+    /** El total nuevo, cuando todavía no se guarda (el alza de la
+     *  cotización crea la cuota antes de guardar el total). */
+    totalNuevo?: number,
+  ) {
     const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
-    return this.aplicarLlenado(quotationId, cuotas, piezas);
+    const cuenta = await this.paymentsRepository.cuentaDelEvento(
+      companyId,
+      quotationId,
+    );
+    const reserva = plataFueraDeLasCuotas({
+      ...this.basesDelPlan(cuotas, totalNuevo ?? cuenta.total),
+      reembolsos: cuenta.reembolsos,
+      adicional: cuenta.adicional,
+      cancelada: cuenta.cancelada,
+    });
+    return this.aplicarLlenado(quotationId, cuotas, piezas, reserva);
+  }
+
+  /** Lo que suman las cuotas vivas y el total sin las pagadas por fuera:
+   *  la base única de lo que sobra y de la plata fuera de las cuotas. */
+  private basesDelPlan(
+    cuotas: { amount: number | string; pagadaPorFuera?: boolean }[],
+    total: number,
+  ) {
+    const vivas = cuotas
+      .filter((c) => !c.pagadaPorFuera)
+      .reduce((s, c) => s + Math.round(Number(c.amount)), 0);
+    const porFuera = cuotas
+      .filter((c) => c.pagadaPorFuera)
+      .reduce((s, c) => s + Math.round(Number(c.amount)), 0);
+    return { cuotas: vivas, total: Math.round(Number(total)) - porFuera };
   }
 
   /**
@@ -546,28 +579,41 @@ export class PaymentsService {
     quotationId: Quotation['id'],
     diferencia: number,
     companyId: Company['id'],
+    /** Al subir: lo que el alza se comió de reembolsos pendientes (la
+     *  compensación de `QuotationsService.update`, ya hecha). */
+    opciones: { consumido?: number } = {},
   ): Promise<{ reembolso: number; cuotaNueva: number }> {
     const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
-    // Lo pagado que va a las cuotas: lo abonado menos lo cobrado como
-    // adicional, con la cuenta única (doc 14 «Pagaron de más», punto 10).
-    // Lo ya devuelto NO se descuenta aquí: las cuotas se cuentan contra lo
-    // abonado bruto (al bajar el total quedan en lo pagado y el reembolso va
-    // aparte), así que restarlo haría que una segunda rebaja no devuelva.
-    // Antes era lo abonado bruto: con un adicional, la rebaja después de un
-    // alza proponía devolver también el adicional.
-    const pagado = saldoDelEvento({
-      total: cuotas.reduce((s, c) => s + Number(c.amount), 0),
-      pagado: piezas.reduce((s, p) => s + Number(p.amount), 0),
-      reembolsado: 0,
-      adicional: await this.paymentsRepository.adicionalDelEvento(
-        companyId,
-        quotationId,
-      ),
-    }).cubreLaCotizacion;
+    // UNA SOLA BASE (revisión del 11-12-2026, falla 2): lo pagado que va a
+    // las cuotas es lo abonado menos la plata que ya no es de ellas (el
+    // adicional y lo que es reembolso, salvo lo que las cuotas ya traen
+    // adentro: `plataFueraDeLasCuotas`, junto a `saldoDelEvento`). El total
+    // nuevo todavía no se guarda: la cuenta va con números explícitos.
+    const cuenta = await this.paymentsRepository.cuentaDelEvento(
+      companyId,
+      quotationId,
+    );
+    const antes = this.basesDelPlan(cuotas, cuenta.total);
+    const fueraAntes = plataFueraDeLasCuotas({
+      ...antes,
+      reembolsos: cuenta.reembolsos,
+      adicional: cuenta.adicional,
+      cancelada: cuenta.cancelada,
+    });
+    const abonado = piezas.reduce((s, p) => s + Number(p.amount), 0);
+    const pagado = abonado - fueraAntes;
+    // Al subir, lo consumido de un reembolso que las cuotas ya traían
+    // adentro (una rebaja antigua) no las hace crecer: esa plata ya está en
+    // ellas. Lo demás del alza sí crece, para que las cuotas sigan al total.
+    const consumido = Math.max(0, Math.round(opciones.consumido ?? 0));
+    const adentro = Math.max(0, antes.cuotas - antes.total);
+    const crece = diferencia - Math.min(consumido, adentro);
     const cambio =
       diferencia < 0
         ? repartirRebaja(cuotas, pagado, -diferencia)
-        : repartirAlza(cuotas, pagado, diferencia, hoyEnChile());
+        : crece > 0
+          ? repartirAlza(cuotas, pagado, crece, hoyEnChile())
+          : { cambios: [], borrar: [], reembolso: 0, cuotaNueva: 0 };
     this.logger.info(
       `cambiarTotalDelPlan ${quotationId} diferencia ${diferencia}: ${JSON.stringify(cambio)}`,
     );
@@ -584,9 +630,22 @@ export class PaymentsService {
         ...c,
         amount: cambio.cambios.find((x) => x.id === c.id)?.amount ?? c.amount,
       }));
+    // La plata fuera de las cuotas, ya con el cambio: el reembolso que nace
+    // de la rebaja (lo crea el llamador) o el pendiente que se comió el alza.
+    const fueraDespues = plataFueraDeLasCuotas({
+      cuotas:
+        quedan.reduce(
+          (s, c) => s + (c.pagadaPorFuera ? 0 : Math.round(Number(c.amount))),
+          0,
+        ) + cambio.cuotaNueva,
+      total: antes.total + diferencia,
+      reembolsos: cuenta.reembolsos + cambio.reembolso,
+      adicional: cuenta.adicional,
+      cancelada: cuenta.cancelada,
+    });
     // Primero se mueven los pagos (la base no deja borrar una cuota con
     // pagos colgando) y recién después se borran las cuotas en $0.
-    await this.aplicarLlenado(quotationId, quedan, piezas);
+    await this.aplicarLlenado(quotationId, quedan, piezas, fueraDespues);
     if (cambio.borrar.length > 0) {
       for (const id of cambio.borrar) {
         const { error } = await this.paymentsRepository.removePayment(id);
@@ -898,6 +957,36 @@ export class PaymentsService {
    * o negativo si cabe). Las «pagadas por fuera» no cuentan, como en el
    * saldo del registro.
    */
+  /**
+   * UN ENVÍO A LA VEZ POR EVENTO (migración 243, mejora 5 de la revisión del
+   * 11-12-2026): «Sí, ordenar» y «Registrar pago» con plata que sobra corren
+   * con el candado del evento en la base. El segundo envío simultáneo recibe
+   * 409 y, al reintentar, la huella o el monto ya cambiaron: no nacen dos
+   * reembolsos ni dos adicionales por lo mismo. Se suelta siempre.
+   */
+  async conCandado<T>(
+    quotationId: Quotation['id'],
+    companyId: Company['id'],
+    que: 'ordenar' | 'registrar',
+    trabajo: () => Promise<T>,
+  ): Promise<T> {
+    const tomado = await this.paymentsRepository.tomarCandado(
+      companyId,
+      quotationId,
+      que,
+    );
+    if (tomado === false) {
+      throw new ConflictException(
+        'Otra persona está registrando u ordenando los pagos de este evento. Espera un momento y vuelve a intentar.',
+      );
+    }
+    try {
+      return await trabajo();
+    } finally {
+      if (tomado) await this.paymentsRepository.soltarCandado(quotationId);
+    }
+  }
+
   /** Lo cobrado como adicional por evento (doc 14, punto 9). */
   adicionalesPorEvento(companyId: Company['id']) {
     return this.paymentsRepository.adicionalesPorEvento(companyId);
@@ -908,10 +997,16 @@ export class PaymentsService {
     companyId: Company['id'],
     monto: number,
   ): Promise<{ cuesta: number; sobra: number }> {
+    // UNA SOLA BASE (revisión del 11-12-2026, falla 1): contra el total de
+    // la cotización, no contra la suma de las cuotas. Los reembolsos nacen
+    // contra el total; una rebaja con todo pagado deja las cuotas en lo
+    // pagado, y medir contra ellas dejaba pasar plata sin preguntar.
     const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
-    const cuesta = cuotas
-      .filter((c) => !c.pagadaPorFuera)
-      .reduce((s, c) => s + Math.round(Number(c.amount)), 0);
+    const { total } = await this.paymentsRepository.cuentaDelEvento(
+      companyId,
+      quotationId,
+    );
+    const cuesta = this.basesDelPlan(cuotas, total).total;
     const pagado = piezas.reduce((s, p) => s + Number(p.amount), 0);
     return { cuesta, sobra: pagado + monto - cuesta };
   }
