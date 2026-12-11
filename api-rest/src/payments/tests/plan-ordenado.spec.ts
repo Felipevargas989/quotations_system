@@ -175,21 +175,83 @@ describe('planOrdenado — los casos', () => {
     expect(r.cuotas[0].payment_type).toBe('Abono viejo');
   });
 
-  it('cada cuota con saldo conserva su fecha, su comentario y su nota (no se funden)', () => {
+  it('la cuota a medias se junta con la que sigue; las pendientes enteras conservan su fecha, comentario y nota (caso 798)', () => {
     const cuotas = [
       cuota('a', 1, 500000, '2026-11-01'),
       cuota('b', 2, 300000, '2027-01-10', { notes: 'nota b' }),
       cuota('c', 3, 200000, '2027-02-10', { payment_type: 'Saldo' }),
+      cuota('d', 4, 100000, '2027-03-10', { notes: 'nota d' }),
     ];
     const piezas = [pieza('a', 600000, 'P', '2026-11-02', '2026-11-02T00:00Z')];
-    const r = planOrdenado(cuotas, piezas, 1000000, HOY);
+    const r = planOrdenado(cuotas, piezas, 1100000, HOY);
     if (!r.ok) throw new Error(r.motivo);
     expect(
       r.cuotas.map((c) => [c.amount, c.due_date, c.payment_type, c.notes]),
     ).toEqual([
       [600000, '2026-11-02', 'Pago 1 · Transferencia', null],
-      [200000, '2027-01-10', 'Cuota 2', 'nota b'],
-      [200000, '2027-02-10', 'Saldo', null],
+      // Los $200.000 que le faltaron a la cuota 2 van a la 3, con su fecha.
+      [400000, '2027-02-10', 'Saldo', null],
+      [100000, '2027-03-10', 'Cuota 4', 'nota d'],
+    ]);
+    // La fila de la cuota corta queda libre: pasa a ser la del pago.
+    expect(r.cuotas.map((c) => c.id)).toEqual(['a', 'c', 'd']);
+    expect(r.borrar).toEqual(['b']);
+  });
+
+  it('caso 798: $200.000 pagados de una cuota de $205.800 → el pago y $486.000 el 15-12', () => {
+    const cuotas = [
+      cuota('c1', 1, 205800, '2026-12-11'),
+      cuota('c2', 2, 480200, '2026-12-15'),
+    ];
+    const piezas = [
+      pieza('c1', 200000, 'P', '2026-12-01', '2026-12-01T12:00Z'),
+    ];
+    const r = planOrdenado(cuotas, piezas, 686000, HOY);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.cuotas.map((c) => [c.amount, c.due_date, c.status, c.id])).toEqual(
+      [
+        [200000, '2026-12-01', 'pagado', 'c1'],
+        [486000, '2026-12-15', 'pendiente', 'c2'],
+      ],
+    );
+    // Aplicada, la varita ya no cambia nada.
+    const ya = aplicado(cuotas, piezas, 686000);
+    const otra = planOrdenado(ya.cuotas, ya.piezas, 686000, HOY);
+    expect(otra.ok && otra.yaOrdenado).toBe(true);
+  });
+
+  it('sin cuota que siga, lo que falta queda en una sola cuota con la fecha de la última', () => {
+    const cuotas = [
+      cuota('c1', 1, 300000, '2026-12-11'),
+      cuota('c2', 2, 205800, '2026-12-20', { notes: 'saldo final' }),
+    ];
+    const piezas = [
+      pieza('c1', 300000, 'P', '2026-12-01', '2026-12-01T12:00Z'),
+      pieza('c2', 200000, 'Q', '2026-12-05', '2026-12-05T12:00Z'),
+    ];
+    const r = planOrdenado(cuotas, piezas, 505800, HOY);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.cuotas.map((c) => [c.amount, c.due_date, c.notes])).toEqual([
+      [300000, '2026-12-01', null],
+      [200000, '2026-12-05', null],
+      [5800, '2026-12-20', 'saldo final'],
+    ]);
+  });
+
+  it('todo pagado: una cuota por pago, sin juntar nada', () => {
+    const cuotas = [
+      cuota('c1', 1, 205800, '2026-12-11'),
+      cuota('c2', 2, 480200, '2026-12-15'),
+    ];
+    const piezas = [
+      pieza('c1', 200000, 'P', '2026-12-01', '2026-12-01T12:00Z'),
+      pieza('c1', 486000, 'Q', '2026-12-09', '2026-12-09T12:00Z'),
+    ];
+    const r = planOrdenado(cuotas, piezas, 686000, HOY);
+    if (!r.ok) throw new Error(r.motivo);
+    expect(r.cuotas.map((c) => [c.amount, c.status])).toEqual([
+      [200000, 'pagado'],
+      [486000, 'pagado'],
     ]);
   });
 

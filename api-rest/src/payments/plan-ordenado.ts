@@ -19,7 +19,9 @@
  *    «Pago N · <medio>», pagada;
  *  - por cada cuota del plan que, tras el llenado (regla 1 del doc 14),
  *    tiene saldo, una cuota por ese SALDO que conserva su fecha, su
- *    comentario y su nota (Felipe: no se funden, para el flujo de caja);
+ *    comentario y su nota (Felipe: no se funden, para el flujo de caja),
+ *    salvo la que quedó a medias: lo que le faltó se junta con la que
+ *    sigue (`juntarLaDiferencia`, caso 798, 11-12-2026);
  *  - todo suma AL PESO el total de la cotización y nunca hay una cuota en
  *    $0.
  * Esta regla ordena con las piezas que recibe: el servicio le pasa las ya
@@ -164,6 +166,27 @@ export function pagosReales(
   });
 }
 
+/**
+ * LA DIFERENCIA SE JUNTA (Felipe, 11-12-2026, caso 798): la cuota que el
+ * pago cubrió a medias no queda como una cuota chica; lo que le faltó se
+ * suma a la primera cuota pendiente que sigue, que conserva su fecha, su
+ * comentario y su fila. Las demás pendientes no se tocan. Sin cuota que
+ * siga, ese saldo queda solo, con la fecha de su cuota (la última del plan
+ * acordado). Sin umbral: siempre se junta. Modifica `saldos`.
+ *
+ * El 798: cuotas de $205.800 (11-12) y $480.200 (15-12) y un pago de
+ * $200.000 → la cuota del pago y $486.000 que vence el 15-12, no $5.800 +
+ * $480.200.
+ */
+function juntarLaDiferencia(montos: readonly number[], saldos: number[]) {
+  const corta = saldos.findIndex((s, i) => s > 0 && s < montos[i]);
+  if (corta < 0) return;
+  const siguiente = saldos.findIndex((s, i) => i > corta && s > 0);
+  if (siguiente < 0) return;
+  saldos[siguiente] += saldos[corta];
+  saldos[corta] = 0;
+}
+
 /** «Pago 2 · Transferencia»; sin medio, «Pago 2». */
 export const comentarioDelPago = (numero: number, medio: string | null) =>
   medio ? `Pago ${numero} · ${medio}` : `Pago ${numero}`;
@@ -234,6 +257,7 @@ export function planOrdenado(
     resto -= cubre;
     return m - cubre;
   });
+  juntarLaDiferencia(montos, saldos);
 
   // Las filas que se reutilizan: las cuotas con saldo conservan la suya
   // (los avisos del móvil deduplican por id de cuota y los comprobantes del
