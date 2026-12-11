@@ -12,6 +12,14 @@ export interface EleccionDelSobrante {
   medio: string;
 }
 
+/** Con lo que parte la pregunta: «Se devuelve», todavía no, Transferencia. */
+export const eleccionInicial = (hoy: string): EleccionDelSobrante => ({
+  destino: "reembolso",
+  devuelto: false,
+  fecha: hoy,
+  medio: "Transferencia",
+});
+
 /** Lo que va al motor; null si falta algo (la fecha o el medio). */
 export const decisionDe = (
   porDecidir: number,

@@ -39,7 +39,6 @@ import FileViewLink from "../../components/FileViewLink";
 import ConfirmInline from "../../components/ConfirmInline";
 import {
   getPaymentsWithTransactions,
-  createOverflowPayment,
   updatePaymentTransaction,
   deletePaymentTransaction,
   PaymentTransaction,
@@ -70,10 +69,8 @@ import PlanAcordado from "./PlanAcordado";
 import { armarFilas, type EventRow } from "./filasDePostVenta";
 import EdificioConvenio from "../../components/clientes/EdificioConvenio";
 import RegistrarReembolsoPanel from "./RegistrarReembolsoPanel";
+import RegistrarPagoPanel from "./RegistrarPagoPanel";
 import ReembolsosDelEvento from "./ReembolsosDelEvento";
-import FormularioDeRegistro, {
-  type CamposDelRegistro,
-} from "./FormularioDeRegistro";
 import { NumberInput } from "../../components/inputs";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { matchesSearch } from "../../utils/searchMatch";
@@ -1911,171 +1908,6 @@ function EventModal({
             ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-// ---- Registrar pago con derrame (vive en la pestaña Pagos) ----
-// El formulario es FormularioDeRegistro, el mismo de «Registrar reembolso»
-// (20-10-2026, Felipe: "mantener todo homogéneo"); acá queda lo propio del
-// pago: el saldo por cuotas y la vista previa del derrame.
-function RegistrarPagoPanel({
-  event,
-  onChanged,
-}: {
-  readonly event: EventRow;
-  readonly onChanged: () => void;
-}) {
-  const vacio = (): CamposDelRegistro => ({
-    monto: 0,
-    fecha: todayISO(),
-    medio: PAYMENT_METHODS[0],
-    notas: "",
-    archivo: null,
-  });
-  const [open, setOpen] = useState(false);
-  const [campos, setCampos] = useState<CamposDelRegistro>(vacio);
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const amount = campos.monto;
-
-  // Cuotas con saldo, de la más próxima (menor número) hacia adelante.
-  const pending = event.payments
-    .map((p) => ({
-      id: p.id,
-      number: p.payment_number,
-      remaining: (p.amount || 0) - (p.paid_amount || 0),
-    }))
-    .filter((p) => p.remaining > 0);
-  const maxAmount = pending.reduce((s, p) => s + p.remaining, 0);
-
-  // Vista previa del derrame: cómo se repartirá el monto entre las
-  // cuotas. Solo se calcula con un monto válido (si excede el saldo, el
-  // panel se esconde en vez de mostrar repartos imposibles).
-  const preview: { number: number; portion: number; fills: boolean }[] = [];
-  let left = Math.min(amount || 0, maxAmount);
-  for (const p of pending) {
-    if (left <= 0) break;
-    const portion = Math.min(p.remaining, left);
-    preview.push({
-      number: p.number,
-      portion,
-      fills: portion === p.remaining,
-    });
-    left -= portion;
-  }
-
-  const reset = () => {
-    setCampos(vacio());
-    setErr(null);
-  };
-
-  // Nada que cobrar, nada que mostrar. OJO: este corte va DESPUÉS de
-  // todos los hooks — un return temprano entre hooks descuadra a React
-  // y da pantalla blanca justo al registrar el pago que deja el saldo
-  // en cero.
-  if (maxAmount <= 0) return null;
-
-  // Monto válido: mayor que cero y hasta el saldo pendiente. Mientras
-  // no lo sea, el botón queda bloqueado (el campo vibra y avisa).
-  const amountValid = !!amount && amount > 0 && amount <= maxAmount;
-
-  const submit = async () => {
-    if (!amountValid) return;
-    setSaving(true);
-    setErr(null);
-    try {
-      let receipt_photo_url: string | undefined;
-      if (campos.archivo) {
-        const up = await uploadPaymentReceipt(
-          campos.archivo,
-          event.quotationId,
-          pending[0].id,
-        );
-        if (!up.success)
-          throw new Error(up.error || "No se pudo subir el comprobante");
-        receipt_photo_url = up.url;
-      }
-      await createOverflowPayment({
-        quotation_id: event.quotationId,
-        amount: Math.round(amount),
-        payment_method: campos.medio,
-        transaction_date: campos.fecha,
-        notes: campos.notas || undefined,
-        receipt_photo_url,
-      });
-      toast.success(
-        `Pago de ${clp(amount)} registrado${
-          preview.length > 1 ? ` (repartido en ${preview.length} cuotas)` : ""
-        }.`,
-      );
-      reset();
-      setOpen(false);
-      onChanged();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "No se pudo registrar el pago");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div>
-      {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700"
-        >
-          + Registrar pago
-        </button>
-      ) : (
-        <FormularioDeRegistro
-          tono="pago"
-          titulo="Registrar pago"
-          campos={campos}
-          onCampos={setCampos}
-          maximo={maxAmount}
-          ayudaMonto={`Saldo pendiente: ${clp(maxAmount)}`}
-          textoBoton={
-            amountValid ? `Registrar ${clp(amount)}` : "Registrar pago"
-          }
-          valido={amountValid}
-          guardando={saving}
-          error={err}
-          onGuardar={() => void submit()}
-          onCerrar={() => setOpen(false)}
-          leerComprobante={{ quotationId: event.quotationId, saldo: maxAmount }}
-          extra={
-            amountValid &&
-            preview.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-lg p-3">
-                <p className="text-[11px] font-bold uppercase text-gray-500 mb-1.5">
-                  Así se repartirá el pago
-                </p>
-                {preview.map((pv) => (
-                  <div
-                    key={pv.number}
-                    className="flex justify-between text-xs py-0.5"
-                  >
-                    <span className="text-gray-600">
-                      Cuota {pv.number}
-                      {pv.fills ? (
-                        <span className="ml-1.5 text-green-600 font-semibold">
-                          → queda pagada
-                        </span>
-                      ) : (
-                        <span className="ml-1.5 text-gray-400">→ abono</span>
-                      )}
-                    </span>
-                    <span className="font-medium">{clp(pv.portion)}</span>
-                  </div>
-                ))}
-              </div>
-            )
-          }
-        />
-      )}
     </div>
   );
 }
