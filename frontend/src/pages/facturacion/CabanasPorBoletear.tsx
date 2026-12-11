@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../../components/toast/Toast";
 import type { MedioDePago } from "../../constants/facturacion";
@@ -12,6 +12,7 @@ import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { masAntiguosPrimero } from "./antiguedad";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
+import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 import CajaDePendientes from "./CajaDePendientes";
 import {
@@ -168,13 +169,16 @@ function Fila({
     void queryClient.invalidateQueries({
       queryKey: ["facturacion", "lista"],
     });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_NOTAS_DE_VENTA });
   };
 
   const yaBoleteada = async () => {
     setEnviando(true);
     try {
       await marcarYaBoleteada(r.reserva_id);
-      toast.success(`${cabanaDe(r)} sale de la lista: ya estaba facturada`);
+      toast.success(
+        `${cabanaDe(r)} quedó como nota de venta: se ve abajo, en «Emitidos»`,
+      );
       setMarcando(false);
       alDia();
     } catch (e) {
@@ -288,8 +292,12 @@ function Fila({
 export default function CabanasPorBoletear({
   solicita,
   limite,
+  marcar: devuelta = null,
 }: {
   readonly solicita: boolean;
+  /** §9.83: la reserva que volvió de una nota de venta con «✓ Emitir»:
+   *  llega marcada, lista para «Emitir seleccionadas». */
+  readonly marcar?: string | null;
   /** §9.74: dentro de la franja, la llegada más antigua primero; con
    *  número, solo esas. */
   readonly limite?: number | null;
@@ -298,6 +306,9 @@ export default function CabanasPorBoletear({
   const [buscar, setBuscar] = useState("");
   const queryClient = useQueryClient();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (devuelta) setMarcadas((m) => new Set(m).add(devuelta));
+  }, [devuelta]);
   const [enTanda, setEnTanda] = useState<ReservaPorBoletear[] | null>(null);
   // §9.81: sin correo, el teléfono del huésped desde Aloha. §9.82: también
   // en la lista, en la línea chica del huésped (solo de las que no traen

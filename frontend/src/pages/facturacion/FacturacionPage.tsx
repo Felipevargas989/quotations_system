@@ -10,7 +10,7 @@ import {
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
-import { useCabanasPorBoletear } from "./cabanas";
+import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import CajaDeRecepcion from "./CajaDeRecepcion";
 import Pulseras from "./Pulseras";
 import { usePorFacturar } from "./consultas";
@@ -39,6 +39,8 @@ import FranjaDePendientes from "./FranjaDePendientes";
 import { resumenDe, sumar } from "./resumenDeLaFranja";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES } from "./solicitudes";
 import MisSolicitudes from "./MisSolicitudes";
+import type { NotaDeVenta } from "../../services/notasDeVenta.service";
+import { toast } from "../../components/toast/Toast";
 
 // LA SECCIÓN «FACTURACIÓN» (doc 19 §9.19 y §9.21). Una sola entrada del
 // menú, justo debajo de Dashboard. Felipe, 06-11: arriba *"un botón de
@@ -99,6 +101,9 @@ interface Abierto {
   tipo: TipoNuevo;
   doc?: DocumentoDeLaLista;
 }
+
+/** El id de la solicitud, como número (nulo si no hay). */
+const numeroSi = (id: string | null) => (id == null ? null : Number(id));
 
 export default function FacturacionPage() {
   const queryClient = useQueryClient();
@@ -242,6 +247,32 @@ export default function FacturacionPage() {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   // El que se acaba de emitir: la lista lo marca (§9.22).
   const [recien, setRecien] = useState<number | null>(null);
+  // §9.83: la nota de venta que volvió a su pendiente con «✓ Emitir»: su
+  // franja se abre con todo a la vista y la fila llega marcada. `vez`
+  // vuelve a abrir la franja si se devuelve otra.
+  const [devuelta, setDevuelta] = useState<{
+    nota: NotaDeVenta;
+    vez: number;
+  } | null>(null);
+  const abrirSi = (p: PestanaDeOrigen) =>
+    devuelta?.nota.pestana === p ? devuelta.vez : 0;
+  const marcarSi = (o: NotaDeVenta["origen"]) =>
+    devuelta?.nota.origen === o ? devuelta.nota.id : null;
+  const notaEmitida = (n: NotaDeVenta) => {
+    void queryClient.invalidateQueries({
+      queryKey: ["facturacion", "por-facturar"],
+    });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
+    setDevuelta((d) => ({ nota: n, vez: (d?.vez ?? 0) + 1 }));
+    toast.success(
+      n.origen === "eventos"
+        ? "Volvió a «Por facturar», marcada para emitir."
+        : n.origen === "cabanas"
+          ? "Volvió a «Por boletear», marcada para emitir."
+          : "Volvió a «Por aprobar», marcada para emitir.",
+    );
+  };
   // Las fechas y los filtros de la lista quedan al ir a anular y volver
   // (Felipe, 08-11: «el sistema me borra los filtros de fecha»).
   // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario; y
@@ -393,8 +424,11 @@ export default function FacturacionPage() {
               key="eventos"
               que="Por facturar"
               {...franjaEventos}
+              abrir={abrirSi("eventos")}
             >
-              {(limite) => <PorFacturar limite={limite} />}
+              {(limite) => (
+                <PorFacturar limite={limite} marcar={marcarSi("eventos")} />
+              )}
             </FranjaDePendientes>
           )}
           {pestana === "cabanas" && (
@@ -402,15 +436,21 @@ export default function FacturacionPage() {
               key="cabanas"
               que="Por boletear"
               {...franjaCabanas}
+              abrir={abrirSi("cabanas")}
             >
               {(limite) => (
                 <>
                   {conBoletas && porBoletear > 0 && (
-                    <CabanasPorBoletear solicita={solicita} limite={limite} />
+                    <CabanasPorBoletear
+                      solicita={solicita}
+                      limite={limite}
+                      marcar={marcarSi("cabanas")}
+                    />
                   )}
                   {deCabanas > 0 && (
                     <SolicitudesPorAprobar
                       origen="cabanas"
+                      marcar={numeroSi(marcarSi("recepcion"))}
                       limite={
                         limite == null
                           ? null
@@ -427,9 +467,14 @@ export default function FacturacionPage() {
               key="recepcion"
               que="Por aprobar"
               {...franjaRecepcion}
+              abrir={abrirSi("recepcion")}
             >
               {(limite) => (
-                <SolicitudesPorAprobar origen="recepcion" limite={limite} />
+                <SolicitudesPorAprobar
+                  origen="recepcion"
+                  limite={limite}
+                  marcar={numeroSi(marcarSi("recepcion"))}
+                />
               )}
             </FranjaDePendientes>
           )}
@@ -469,6 +514,7 @@ export default function FacturacionPage() {
                 filtros={filtros}
                 onFiltros={setFiltros}
                 origen={pestana}
+                onNotaEmitida={notaEmitida}
                 onModificar={(doc) =>
                   setAbierto({
                     tipo: doc.tipo === 61 ? "nota_debito" : "nota_credito",
