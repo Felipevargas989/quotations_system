@@ -255,6 +255,22 @@ transferencias.
    una cuota por ese saldo que conserva su fecha, su comentario y su nota
    (pendiente o vencida según la fecha en Chile). No se funden: el flujo
    de caja sigue viendo cuándo se espera cada peso.
+   **Salvo la cuota que quedó a medias (Felipe, 11-12-2026, caso 798;
+   EN EL LABORATORIO, rama `feature/varita-junta-la-diferencia`)**: lo
+   que le faltó se **suma a la primera cuota pendiente que sigue**, que
+   conserva su fecha, su comentario y su fila; las demás pendientes no se
+   tocan y no hay umbral de «chica» (`juntarLaDiferencia`). Sin cuota que
+   siga, ese saldo queda solo con la fecha de su cuota, que ya es la
+   última del plan acordado. Felipe: *«cuando se ordene y falte plata (…)
+   la diferencia siempre la junte en un pago más, no que genere cuotas
+   pequeñas de 5.000 pesos»*. El 798 (total $686.000; cuotas de $205.800
+   al 11-12 y $480.200 al 15-12; un pago de $200.000 del 01-12) quedaba en
+   $200.000 pagada + $5.800 + $480.200; ahora queda en $200.000 pagada y
+   **$486.000 al 15-12**. Convive con la regla madre (el llenado deja la
+   primera pagada y la segunda por cobrar entera), con el tope del caso
+   353 (con plata de sobra no hay cuota a medias) y con «ya ordenado»
+   (aplicarla dos veces no cambia nada). Pruebas: `plan-ordenado.spec.ts`
+   (798, sin cuota que siga, todo pagado, varias pendientes).
 5. Todo suma **al peso** el total de la cotización (`pesos()`), y nunca
    queda una cuota en $0.
 6. ~~La varita ordena con lo cargado~~ — **reemplazada el 10-12-2026 por
