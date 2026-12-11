@@ -391,6 +391,29 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
    Si el reembolso o el adicional no se alcanzan a anotar, el pago queda y
    la pantalla dice que se apriete la varita. **Fuera de este sprint**:
    confirmar un comprobante del portal sigue con el tope del saldo.
+9. **El adicional no es saldo a favor (Felipe, 11-12-2026, EN EL
+   LABORATORIO)**: con un adicional cobrado (de la varita o de «Registrar
+   pago»), el evento queda en **saldo $0 y 100 %**, no en «Saldo $-50.000»
+   y 103 %, y el adicional se ve aparte en violeta: «+ Adicional cobrado
+   $50.000» bajo «Pagado · Saldo» de la cajita del monto total, y
+   «· adicional $50.000» en la lista. Un saldo negativo queda solo para lo
+   que sobra sin decidir o está por devolver (Felipe: «vamos con tu
+   recomendación»). La cuenta es **una sola función pura**,
+   `saldoDelEvento` (`api-rest/src/payments/saldo-del-evento.ts`): lo
+   pagado, menos lo devuelto, menos lo cobrado como adicional. La usan el
+   portal del cliente (`QuotationsService`, saldo de cada evento y
+   `saldoTotal`) y la pantalla por el alias `@saldo`, como `@dinero`:
+   `cuentaDeLaFila` en Post-Venta (la lista, sus totales de arriba, el
+   estado que leen los filtros de cobranza y la cabecera del evento). El
+   mapa de adicionales por evento es `GET /payments/adicionales-map`
+   (241 + 242). **No cambian**, porque no calculan este saldo: el panel de
+   caja («Cobrado» suma las cuotas pagadas, que no pasan del total), la
+   ficha del cliente (suma las cuotas por cobrar), el PDF (no muestra
+   saldo) y Negocio (sin saldo). **Quedan con lo pagado bruto, a decidir**:
+   la propuesta de reembolso al anular (`MotivoPerdida`, pagado menos
+   devuelto), el aviso de Servicios cuando el total baja de lo pagado y el
+   reembolso de la cascada al bajar el total (`cambiarTotalDelPlan`): los
+   tres contarían el adicional como plata por devolver.
 
 Si el reembolso o el adicional no se alcanzan a anotar, lo ordenado queda,
 la pantalla lo dice y la varita lo vuelve a proponer. «Sí, ordenar» manda
@@ -463,7 +486,7 @@ cuota queda sin cubrir).
 | La lectura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (pura) y `leer-comprobante.service.ts` (doc 20 §27) |
 | Rutas | `payments.controller.ts`: `proponerOrden`, `aplicarOrden`, `planAcordado`, `leerElComprobante` |
 | Base | `docs/migrations/240_plan_de_pagos_acordado.sql`, `241_varita_adicional_cobrado.sql` y `242_adicionales_cobrados.sql` (y sus reversas) |
-| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx`, `PreguntaDelSobrante.tsx` y `decisionDelSobrante.ts` (lo que sobra), `RegistrarPagoPanel.tsx` (registrar con lo que sobra), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
+| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx`, `PreguntaDelSobrante.tsx` y `decisionDelSobrante.ts` (lo que sobra), `RegistrarPagoPanel.tsx` (registrar con lo que sobra), `filasDePostVenta.ts` (`cuentaDeLaFila`, el saldo con `@saldo`), `EventoCajitas.tsx` (el adicional aparte), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
 | Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada), `ordenar-pagos-sobrante.servicio.spec.ts` (el 353: reembolso pendiente, devuelto, adicional y comprobante por menos), `registrar-con-sobrante.servicio.spec.ts` (sprint 2: el 353 a mano, 400, 409, reembolso, devuelto, adicional, saldo $0), con la base en memoria en `base-de-la-varita.ts`; en pantalla, `RegistrarPagoPanel.test.tsx` |
 
 ## El reloj de la noche (error encontrado el 07-10-2026)

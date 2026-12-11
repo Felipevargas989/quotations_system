@@ -23,6 +23,12 @@ export default defineConfig({
       // 08-11-2026 (decisión 119, parte 3b): quién hace cada papel que
       // piden las bases, la misma regla para «Armar postulación» y para
       // «Lo que tienes que presentar».
+      // 11-12-2026 (doc 14 «Pagaron de más», punto 9): el saldo del evento,
+      // la misma cuenta para Post-Venta y para el portal del cliente.
+      "@saldo": path.resolve(
+        __dirname,
+        "../api-rest/src/payments/saldo-del-evento.ts",
+      ),
       "@los-papeles": path.resolve(
         __dirname,
         "../api-rest/src/oportunidades/postulacion/los-papeles.ts",

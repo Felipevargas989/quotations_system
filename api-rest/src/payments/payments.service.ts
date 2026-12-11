@@ -882,6 +882,11 @@ export class PaymentsService {
    * o negativo si cabe). Las «pagadas por fuera» no cuentan, como en el
    * saldo del registro.
    */
+  /** Lo cobrado como adicional por evento (doc 14, punto 9). */
+  adicionalesPorEvento(companyId: Company['id']) {
+    return this.paymentsRepository.adicionalesPorEvento(companyId);
+  }
+
   async cuantoPasaDelTotal(
     quotationId: Quotation['id'],
     companyId: Company['id'],

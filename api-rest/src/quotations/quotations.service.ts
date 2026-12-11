@@ -30,6 +30,7 @@ import { EmailStructure } from 'src/email/types/index';
 import { PaymentStatus } from 'src/payments/constants';
 import { CreatePaymentDto } from 'src/payments/dto/create-payment.dto';
 import { PaymentTransaction } from 'src/payments/entities/payment.entity';
+import { saldoDelEvento } from 'src/payments/saldo-del-evento';
 import { PaymentsService } from 'src/payments/payments.service';
 import {
   TIPO_CAMBIO_DE_ESTADO,
@@ -778,6 +779,15 @@ export class QuotationsService {
         )
       : { data: [] };
     const refundsMap = await this.refundsService.paidMapByCompany(companyId);
+    // Lo cobrado como adicional no es saldo a favor del cliente (doc 14
+    // «Pagaron de más», punto 9): la misma cuenta que Post-Venta.
+    let adicionales: Record<string, number> = {};
+    try {
+      adicionales =
+        (await this.paymentsService.adicionalesPorEvento(companyId)) ?? {};
+    } catch {
+      // Sin el mapa, el portal cuenta como antes (sin descontar adicionales).
+    }
     // Fase 2b: cuotas con comprobante subido esperando confirmación.
     const enRevisionSet =
       await this.portalReceiptsRepository.pendingPaymentIds(confirmadasIds);
@@ -871,13 +881,17 @@ export class QuotationsService {
         continue;
       }
       const cuotas = cuotasDe(q.id);
-      const pagadoBruto = cuotas.reduce((s, c) => s + c.abonado, 0);
-      const pagado = pagadoBruto - Number(refundsMap?.[q.id] || 0);
+      const cuenta = saldoDelEvento({
+        total: q.total_amount,
+        pagado: cuotas.reduce((s, c) => s + c.abonado, 0),
+        reembolsado: Number(refundsMap?.[q.id] || 0),
+        adicional: adicionales[q.id] || 0,
+      });
       const item = {
         ...base(q),
         cuotas,
-        pagado,
-        saldo: q.total_amount - pagado,
+        pagado: cuenta.neto,
+        saldo: cuenta.saldo,
       };
       // Realizado y saldado = historial (plegado); el resto, arriba.
       if (q.quotation_status === QuotationStatus.REALIZADA && item.saldo <= 0) {
