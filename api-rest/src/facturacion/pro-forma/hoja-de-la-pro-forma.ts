@@ -53,7 +53,7 @@ export interface DatosDeLaProForma {
 export const LEYENDA =
   'PRO FORMA · documento sin validez tributaria · no es una factura';
 
-const escapar = (t: string | number | null | undefined) =>
+export const escapar = (t: string | number | null | undefined) =>
   String(t ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
