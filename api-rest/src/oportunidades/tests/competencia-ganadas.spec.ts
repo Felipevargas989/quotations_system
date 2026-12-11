@@ -199,17 +199,18 @@ function armar() {
       compras_agiles: '2026-11-01',
     }),
   };
+  const logger = mockPinoLogger();
   const servicio = new CompetenciaService(
     repo as unknown as CompetenciaRepository,
     oportunidades as unknown as OportunidadesRepository,
     oferente as unknown as OferenteRepository,
     actas as unknown as ActasDeLaZonaService,
     {} as RubroService,
-    mockPinoLogger() as unknown as PinoLogger,
+    logger as unknown as PinoLogger,
     undefined,
     ganadas as unknown as GanadasDelMercadoRepository,
   );
-  return { servicio, repo, ganadas };
+  return { servicio, repo, ganadas, logger };
 }
 
 describe('Tus competidores, también de las compras ágiles', () => {
@@ -262,6 +263,64 @@ describe('La ficha, con lo que ha ganado', () => {
     const { servicio, ganadas } = armar();
     ganadas.ofertasConLaEmpresa.mockResolvedValue([]);
     ganadas.ultimas.mockResolvedValue({ proveedor: null, ganadas: [] });
+    await expect(servicio.ficha(1, BPM)).rejects.toThrow(
+      'No encontramos a ese proveedor',
+    );
+  });
+});
+
+describe('Si el mercado falla, Competidores no se cae (decisión 164)', () => {
+  // Base lenta, PostgREST trabado o el motor sin la migración 242: la lista
+  // y la ficha responden como antes de lo ganado, el error queda en el
+  // registro y la respuesta lo dice (nunca como «no ganó nada»).
+  const CORTE = { message: 'canceling statement due to statement timeout' };
+
+  it('la lista: sin lo ganado ni hasta cuándo, con el aviso, y el error en el registro', async () => {
+    const { servicio, ganadas, logger } = armar();
+    ganadas.resumen.mockRejectedValue(CORTE);
+    const r = await servicio.estado(1);
+    expect(r.competidores).toHaveLength(1);
+    expect(r.competidores[0].rut).toBe(SOL);
+    expect(r.competidores[0]).not.toHaveProperty('mercado');
+    expect(r.hasta).toBeUndefined();
+    expect(r.ganadas_error).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: CORTE }),
+      expect.stringContaining('lo ganado de los competidores'),
+    );
+  });
+
+  it('la lista: si falla dónde compitió la empresa, queda lo de las actas, con el aviso', async () => {
+    const { servicio, ganadas } = armar();
+    ganadas.ofertasConLaEmpresa.mockRejectedValue(CORTE);
+    const r = await servicio.estado(1);
+    expect(r.competidores).toEqual([]);
+    expect(r.ganadas_error).toBe(true);
+  });
+
+  it('la lista: sin falla no hay aviso', async () => {
+    const { servicio } = armar();
+    const r = await servicio.estado(1);
+    expect(r).not.toHaveProperty('ganadas_error');
+  });
+
+  it('la ficha: sale sin «Lo que ha ganado» y con el aviso, y el error en el registro', async () => {
+    const { servicio, ganadas, logger } = armar();
+    ganadas.ultimas.mockRejectedValue(CORTE);
+    const ficha = await servicio.ficha(1, SOL);
+    expect(ficha.ganadas).toBeUndefined();
+    expect(ficha.ganadas_error).toBe(true);
+    expect(ficha.encuentros).toHaveLength(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: CORTE }),
+      expect.stringContaining('lo ganado del competidor'),
+    );
+  });
+
+  it('la ficha: si todo lo del mercado falla y no hay actas, es el 404 de antes y no un 500', async () => {
+    const { servicio, ganadas } = armar();
+    ganadas.ofertasConLaEmpresa.mockRejectedValue(CORTE);
+    ganadas.hastaCuando.mockRejectedValue(CORTE);
     await expect(servicio.ficha(1, BPM)).rejects.toThrow(
       'No encontramos a ese proveedor',
     );

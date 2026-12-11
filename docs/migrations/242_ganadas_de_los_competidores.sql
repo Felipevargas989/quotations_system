@@ -19,7 +19,10 @@ create index if not exists idx_mercado_compras_ganadores_del_rubro
 
 -- Las últimas N ganadas del rubro de cada RUT (licitaciones y compras
 -- ágiles juntas), de la más nueva a la más vieja. La fecha es la del cierre
--- (si no la hay, la de publicación); el monto, lo que ganó ese RUT ahí. El
+-- (si no la hay, la de publicación); el monto, lo que ganó ese RUT ahí, o
+-- nulo si se adjudicó en UF, dólares u otra moneda (la capa no trae el monto
+-- en pesos: así la pantalla dice «—» y no «$0»; los totales suman solo lo
+-- que está en pesos). El
 -- RUT va como lo guarda la capa: sin puntos, con guion y K mayúscula.
 create or replace function public.mercado_ganadas_de(
   p_ruts text[],
@@ -37,7 +40,7 @@ as $$
     c.codigo, c.tipo,
     coalesce(c.fecha_cierre, c.fecha_publicacion), c.nombre,
     c.organismo_codigo, c.organismo, c.comuna, c.region,
-    (select sum(coalesce((g->>'monto_unitario')::numeric, 0)
+    (select sum((g->>'monto_unitario')::numeric
         * coalesce((g->>'cantidad')::numeric, 1))
        from jsonb_array_elements(c.ganadores) g
        where g->>'rut' = r.rut),
@@ -73,7 +76,7 @@ as $$
   from unnest(p_ruts) as r(rut)
   left join lateral (
     select m.codigo, coalesce(m.fecha_cierre, m.fecha_publicacion) as fecha,
-      (select sum(coalesce((g->>'monto_unitario')::numeric, 0)
+      (select sum((g->>'monto_unitario')::numeric
           * coalesce((g->>'cantidad')::numeric, 1))
          from jsonb_array_elements(m.ganadores) g
          where g->>'rut' = r.rut) as monto

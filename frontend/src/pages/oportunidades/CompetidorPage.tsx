@@ -112,7 +112,7 @@ function Ficha({ ficha }: { readonly ficha: FichaDeMercado }) {
         )}
       </div>
 
-      {ficha.ganadas && <LoQueHaGanado ganadas={ficha.ganadas} />}
+      <LoQueHaGanado ganadas={ficha.ganadas} error={ficha.ganadas_error} />
 
       {ficha.encuentros.length > 0 && (
         <section className="bg-white rounded-lg shadow p-5 space-y-2">

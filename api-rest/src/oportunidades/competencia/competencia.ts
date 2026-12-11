@@ -364,6 +364,9 @@ export type FichaDeMercado = {
     ultimas: GanadaDelMercado[];
     hasta: HastaCuando;
   };
+  /** Decisión 164: la consulta al mercado falló (queda en el registro del
+   *  motor); la ficha sale como antes, sin lo ganado, y la pantalla lo dice. */
+  ganadas_error?: true;
 };
 
 /** Lo que ganó en la zona según la adjudicación (la API), con o sin acta. */

@@ -138,6 +138,19 @@ describe("Tus competidores", () => {
     ).toBeInTheDocument();
   });
 
+  it("si la consulta al mercado falló, la lista sale con lo de las actas y lo dice", async () => {
+    s.getCompetencia.mockResolvedValue(
+      estado([SOL, PAN], { ganadas_error: true }),
+    );
+    pintar();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No pudimos traer lo que han ganado",
+    );
+    expect(
+      screen.getByText("SOCIEDAD COMERCIAL CENTROPAN LTDA."),
+    ).toBeInTheDocument();
+  });
+
   it("con quién compitió, quién ganó, el precio solo en las líneas comparables y lo que hace en la zona", async () => {
     s.getCompetencia.mockResolvedValue(estado([SOL, PAN]));
     pintar();

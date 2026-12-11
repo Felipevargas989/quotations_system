@@ -81,6 +81,8 @@ export interface EstadoDeLaCompetencia {
   rut_empresa: string | null;
   actas: EstadoDeLasActas;
   hasta?: HastaCuando;
+  /** Decisión 164: falló la consulta al mercado; la lista sale sin lo ganado. */
+  ganadas_error?: true;
 }
 
 /** Una licitación donde ofertaron los dos. */
@@ -134,6 +136,8 @@ export interface FichaDeMercado {
     ultimas: GanadaDelMercado[];
     hasta: HastaCuando;
   };
+  /** Decisión 164: falló la consulta al mercado; la ficha sale sin lo ganado. */
+  ganadas_error?: true;
 }
 
 /** «Quién gana en tu zona», solo lo de tu rubro, y cuánto va revisado. */
