@@ -14,7 +14,7 @@ import {
 } from '../../src/oportunidades/analisis/comun';
 import { rutaDelComprobante } from '../../src/payments/comprobantes/leer-comprobante';
 import { LeerComprobanteService } from '../../src/payments/comprobantes/leer-comprobante.service';
-import { lecturaParaGuardar } from '../../src/payments/ordenar/ordenar-pagos.service';
+import { lecturaParaGuardar } from '../../src/payments/ordenar/lectura-para-guardar';
 import { BUCKET_PRIVADO } from '../../src/storage/storage.service';
 import type { Evento, Extras } from './foto';
 

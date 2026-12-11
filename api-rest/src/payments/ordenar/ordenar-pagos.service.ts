@@ -13,10 +13,7 @@ import { QuotationFollowupsService } from 'src/quotation-followups/quotation-fol
 import { QuotationStatus } from 'src/quotations/constants/constants';
 import { QuotationsService } from 'src/quotations/quotations.service';
 import type { User } from 'src/users/entities/user.entity';
-import {
-  rutaDelComprobante,
-  type ResultadoDeLectura,
-} from '../comprobantes/leer-comprobante';
+import { rutaDelComprobante } from '../comprobantes/leer-comprobante';
 import { LeerComprobanteService } from '../comprobantes/leer-comprobante.service';
 import { PaymentStatus } from '../constants';
 import { diaDe, hoyEnChile, pesos } from '../cuotas-que-se-llenan';
@@ -45,6 +42,7 @@ import {
   conFechaDelComprobante,
   type PlanListo,
 } from './fecha-del-comprobante';
+import { lecturaParaGuardar } from './lectura-para-guardar';
 import {
   LoQueSobraService,
   type DecisionDelSobrante,
@@ -103,23 +101,6 @@ export interface PropuestaDeOrden {
   /** Lo que falta para poder ordenar (comprobantes que no están, no se
    *  leen o no calzan con lo cargado), una línea por cosa. */
   pendientes: string[];
-}
-
-/**
- * Lo que se guarda de una lectura de BelIA: la caché de la varita y la del
- * simulador en seco (`scripts/simulador-varita`), con la misma regla.
- */
-export function lecturaParaGuardar(
-  r: ResultadoDeLectura,
-): LeidoDelComprobante & {
-  medio: string | null;
-} {
-  return {
-    es_comprobante: r.propuesta !== null,
-    monto: r.propuesta?.monto ?? null,
-    fecha: r.propuesta?.fecha ?? null,
-    medio: r.propuesta?.medio ?? null,
-  };
 }
 
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
