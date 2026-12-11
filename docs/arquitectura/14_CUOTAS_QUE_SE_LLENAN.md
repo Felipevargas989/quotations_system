@@ -20,6 +20,21 @@
 > no en producción** (rama `feature/varita-ordenar-pagos`; migración 240,
 > que se corre a mano).
 >
+> **10-12-2026 · La varita y lo que sobra (caso 353)**: el comprobante
+> manda (un pago cargado por otro monto queda en lo que dice su
+> comprobante) y, si los comprobantes suman más que el evento, las cuotas
+> no pasan del total y la varita pregunta «¿Se devuelve al cliente o se
+> cobró un adicional?». **EN EL LABORATORIO, no en producción** (rama
+> `feature/varita-reembolso`; migración 241, que se corre a mano). Ver
+> «Pagaron de más» en la sección de la varita.
+>
+> **11-12-2026 · Lo que sobra al registrar un pago (caso 353, sprint 2)**:
+> «Registrar pago», a mano o con lo que leyó BelIA, anota lo que llegó al
+> banco aunque pase el saldo (también con el evento ya pagado) y pregunta
+> lo mismo que la varita. **EN EL LABORATORIO, no en producción** (rama
+> `feature/varita-sobrante-al-registrar`; migración 242, a mano). Ver
+> «Pagaron de más», punto 8.
+>
 > Reemplaza la regla 2 ("cuadratura de la cuota", 20-07), las reglas 5 y
 > 6 (rectificar no derrama; borrar no toca otras cuotas) y la regla 16
 > ("si baja el total, desde la última") del mapa
@@ -281,7 +296,17 @@ Reglas aprobadas con la maqueta (10-12-2026):
    necesita su comprobante leído. Si falta, no se alcanzó a leer, no parece
    un comprobante o no se lee el monto o la fecha, la varita **no ordena**
    y lista cuáles faltan (se cargan con «Rectificar» en ese pago).
-4. Si el **monto** leído no calza con lo cargado, avisa y no ordena.
+4. **El comprobante manda** (Felipe, 10-12-2026, caso 353: *«lo que dice
+   el voucher es lo que recibimos y esto es un cruce justamente para
+   validar que estamos anotando correctamente nuestros ingresos»*). Si
+   **un** pago está cargado por otro monto que el de su comprobante, la
+   varita propone dejar el registro en lo que dice el comprobante, por más
+   o por menos, con el aviso «Pago 3: cargado por $888.350, el comprobante
+   dice $925.700. El registro queda en $925.700». Si queda menos, la
+   diferencia sigue por cobrar en su cuota; si queda más, llena lo que
+   sigue. Cuando **varios** pagos dicen la misma transferencia y lo cargado
+   no suma lo leído, no hay con qué saber cuál corregir: avisa y no ordena.
+   Hasta el 353 la varita nunca corregía un monto.
    **La fecha no frena** (Felipe, 10-12-2026, caso 413: *«Sí, que ordene
    igual»*, sin tope de días): si el monto calza y solo difiere la fecha,
    la **cuota** queda con la fecha del comprobante y la propuesta lo avisa
@@ -298,6 +323,192 @@ Reglas aprobadas con la maqueta (10-12-2026):
 5. **Gemelos**: dos pagos cuyos comprobantes dicen el mismo monto y fecha y
    cada uno está cargado por ese monto pueden ser un pantallazo repetido o
    dos pagos iguales: la varita pregunta y no ordena.
+
+### Pagaron de más: lo que sobra (Felipe, 10-12-2026, caso 353)
+
+El **353** (Vicente Castillo, total $1.814.100) tiene tres transferencias:
+$300.000, $625.750 y una cargada por $888.350 cuyo comprobante dice
+$925.700 (la nota: «Se transfieren 37.350 adicional y se devolveran al
+cliente»). Suman $1.851.450: sobran $37.350 y no había ningún reembolso.
+Felipe: *«por reglas de venta no le puedo cargar más que el tope máximo que
+me permite la cotización (…) si la suma de los comprobantes es más de lo
+que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
+
+1. **Se anota exacto lo que llegó al banco.** El registro de $888.350 queda
+   en $925.700 (regla 4). Post-Venta muestra pagado $1.851.450.
+2. **Las cuotas nunca pasan del total.** El pago que cruza el total se
+   queda con lo que cabe ($888.350, «de una transferencia de $925.700») y
+   lo que sobra queda en esa misma cuota; un pago que ya no cabe va a la
+   cuota del último que cupo. El llenado ya dejaba el sobrante en la última
+   cuota («la plata nunca se pierde»), así que `rellenarCuotas` no parte
+   nada.
+3. **La varita pregunta: «¿Se devuelve al cliente o se cobró un
+   adicional?»** (parte marcado «Se devuelve»). Se devuelve: nace un
+   reembolso por lo que sobra en la tabla `refunds` de siempre, y la
+   pregunta «¿Ya se le devolvió?»: No, queda pendiente y se registra
+   después en «Reembolsos»; Sí, se piden la fecha (parte con hoy) y el
+   medio (parte con Transferencia) y queda devuelto, con el mismo
+   `RefundsService.registrar` de Post-Venta. Se cobró un adicional (algo
+   que se cobró y no está en Eventia): sin reembolso; la cuota queda pagada
+   con más de lo que vale y el plan lo marca en violeta, «pagada $925.700
+   de $888.350». El adicional queda anotado en la foto de ese orden
+   (`fotos_del_plan_de_pagos.adicional_cobrado`, migración 241) para que la
+   varita no lo vuelva a preguntar.
+4. **Lo que se pregunta es lo que sobra y todavía no tiene destino**: lo
+   pagado por sobre el total, menos todos los reembolsos de la cotización
+   (pendientes y devueltos), menos lo anotado como adicional. Un evento
+   cuyo total bajó y ya tiene su reembolso (la cascada) se ordena sin
+   preguntar.
+5. **La caja cuadra con el banco**: Post-Venta calcula el saldo como total
+   − (pagado − reembolsos devueltos), así que con el reembolso devuelto el
+   353 queda en $0. El panel de caja («Cobrado», mapa 13) suma el monto de
+   las cuotas pagadas y no lee reembolsos: con las cuotas topadas en el
+   total, ya cuenta lo neto ($1.814.100).
+6. **El permiso**: el reembolso lo crea quien puede ordenar (`pagos_ordenar`,
+   que de fábrica tienen operaciones y administración, los mismos que
+   registran reembolsos en Post-Venta).
+7. **Alcance**: el sprint 1 fue solo la varita; el aviso al registrar un
+   pago es el sprint 2 (punto 8), con la misma pieza (Felipe: «Dos
+   sprints»).
+8. **Al registrar un pago (sprint 2, 11-12-2026, EN EL LABORATORIO)**:
+   «Registrar pago» deja escribir más que el saldo, a mano o con lo que leyó
+   BelIA del comprobante (su aviso «supera el saldo» ahora dice «abajo eliges
+   qué se hace con lo que sobra»). Se anota lo que llegó al banco, entero, en
+   una sola pieza: llena las cuotas con saldo y lo que pasa queda en la
+   última, que se ve violeta «pagada $X de $Y». Debajo, el aviso rojo «Este
+   pago pasa el saldo: se anota $X, lo que llegó al banco» y la misma
+   pregunta de la varita (`PreguntaDelSobrante`, compartida con
+   `SobranteDeLaVarita`). Lo que se pregunta lo calcula el motor
+   (`POST /payments/transactions/sobrante`, sin cambiar nada): lo pagado más
+   este pago, menos lo que cuesta, menos lo que ya es reembolso o adicional.
+   Sin decidir, el motor no registra (400); si cambió mientras se escribía,
+   409. Decisiones de Felipe (11-12-2026): **con el evento ya pagado, el
+   botón sigue** («Sí, dejarlo») y todo el monto va a la pregunta; **lo hace
+   quien registra pagos** (el mismo `postventa` de «Registrar pago», sin
+   permiso nuevo). Un evento anulado sin saldo no ofrece registrar. El
+   adicional del registro no tiene foto de la varita: va a la tabla
+   `adicionales_cobrados` (migración 242), que la varita también descuenta.
+   Si el reembolso o el adicional no se alcanzan a anotar, el pago queda y
+   la pantalla dice que se apriete la varita. **Fuera de este sprint**:
+   confirmar un comprobante del portal sigue con el tope del saldo.
+9. **El adicional no es saldo a favor (Felipe, 11-12-2026, EN EL
+   LABORATORIO)**: con un adicional cobrado (de la varita o de «Registrar
+   pago»), el evento queda en **saldo $0 y 100 %**, no en «Saldo $-50.000»
+   y 103 %, y el adicional se ve aparte en violeta: «+ Adicional cobrado
+   $50.000» bajo «Pagado · Saldo» de la cajita del monto total, y
+   «· adicional $50.000» en la lista. Un saldo negativo queda solo para lo
+   que sobra sin decidir o está por devolver (Felipe: «vamos con tu
+   recomendación»). La cuenta es **una sola función pura**,
+   `saldoDelEvento` (`api-rest/src/payments/saldo-del-evento.ts`): desde
+   el punto 10, el precio es la cotización más lo cobrado como adicional,
+   lo pagado es lo abonado menos lo devuelto y el saldo es precio menos
+   pagado (el mismo $0 que antes). La usan el
+   portal del cliente (`QuotationsService`, saldo de cada evento y
+   `saldoTotal`) y la pantalla por el alias `@saldo`, como `@dinero`:
+   `cuentaDeLaFila` en Post-Venta (la lista, sus totales de arriba, el
+   estado que leen los filtros de cobranza y la cabecera del evento). El
+   mapa de adicionales por evento es `GET /payments/adicionales-map`
+   (241 + 242). **No cambian**, porque no calculan este saldo: el panel de
+   caja («Cobrado» suma las cuotas pagadas, que no pasan del total), la
+   ficha del cliente (suma las cuotas por cobrar), el PDF (no muestra
+   saldo) y Negocio (sin saldo). Los tres lugares que quedaban a decidir
+   los decidió Felipe en el punto 10.
+
+10. **El adicional es parte íntegra del evento (Felipe, 11-12-2026, EN EL
+   LABORATORIO)**: «un cliente que nos pidió una botella de vino, se la
+   vendimos en 30 lucas (…) pasa a ser parte íntegra del evento y se trata
+   con las mismas políticas de reembolsos, de pago y de cobranza (…).
+   Tiremos todo a la misma juguera». Ninguna regla propia del adicional
+   fuera de `saldoDelEvento`:
+   - **Bajar el total** (aviso de Servicios y cascada): sobra lo pagado
+     menos el precio nuevo (cotización nueva + adicional), nunca el
+     adicional. El aviso de `ServiciosTab` recibe la plata del evento
+     (`plata`: abonado, devuelto y adicional) y calcula con
+     `saldoDelEvento`. La cascada (`cambiarTotalDelPlan`) reparte contra
+     las cuotas lo abonado menos el adicional (`cubreLaCotizacion`, con
+     `PaymentsRepository.adicionalDelEvento`); lo ya devuelto NO se
+     descuenta ahí, porque las cuotas se cuentan contra lo abonado bruto
+     (al bajar el total quedan en lo pagado y el reembolso va aparte), y
+     restarlo haría que una segunda rebaja no devuelva nada. Ejemplo: la
+     #496 ($1.814.100, abonado $1.901.450, devuelto $37.350, adicional
+     $50.000) baja a $1.514.100 → reembolso de $300.000, no $350.000.
+   - **Anular**: sin trato especial. Se propone todo lo abonado sin
+     reembolsar, adicional incluido (`reembolsoInicial` = lo pagado neto de
+     `saldoDelEvento`; en el motor, `disponibleParaReembolsar`), y la
+     persona lo baja o responde «No» según la causa. «Lo pagado es el
+     100 %» sigue cuadrando: la cuota que lleva el adicional queda cubierta
+     de más y pagada en su monto (`planAlAnular`).
+   - **Cobranza**: la cuota que lleva el adicional queda pagada; el reloj
+     solo mira las pendientes y vencidas y se salta las que no tienen saldo,
+     así que ningún aviso la cobra ni la da por vencida.
+   Pruebas: `saldo-del-evento.spec.ts`, `cuotas-que-se-llenan.servicio.spec.ts`
+   (rebaja con adicional, alza y rebaja, doble rebaja), `plan-al-anular.spec.ts`,
+   `reembolso-al-anular.spec.ts`, `cobranza-sin-anulados.spec.ts` y
+   `filasDePostVenta.test.ts`.
+
+11. **Una sola base para lo que sobra y lo que no es de las cuotas
+   (revisión del 11-12-2026; Felipe: «Sí, corrígelo»; EN EL
+   LABORATORIO)**. Dos fallas de dinero y tres mejoras:
+   - **Falla 1, lo que sobra al registrar después de una rebaja.** Se
+     medía contra la suma de las cuotas, pero los reembolsos nacen contra
+     el total; una rebaja con todo pagado deja las cuotas en lo pagado y
+     las dos bases no calzaban: total $100.000 → $80.000 con $100.000
+     pagados (reembolso pendiente de $20.000) y un pago de $10.000 entraba
+     sin preguntar. Ahora `cuantoPasaDelTotal` mide contra el **total de la
+     cotización menos las cuotas pagadas por fuera** (la misma base de la
+     varita): sobran $30.000, menos los $20.000 del reembolso, y los
+     $10.000 se preguntan.
+   - **Falla 2, la plata que ya no es de las cuotas.** Lo abonado que es
+     adicional o reembolso (pendiente o devuelto) no paga ninguna cuota:
+     `plataFueraDeLasCuotas` (junto a `saldoDelEvento`) = reembolsos +
+     adicional − lo que las cuotas ya traen adentro (el exceso de las
+     cuotas sobre el total, la forma de las rebajas: el reembolso queda
+     dentro de ellas); en un anulado, cero. El llenado (`planDeLlenado`,
+     argumento `reserva`) deja esa plata aparte sobre la última cuota ya
+     cubierta, sin contar para su estado. Antes, un alza después de un
+     adicional o de una devolución creaba una cuota que el llenado pagaba
+     con esa plata (todas «pagado» con saldo de $20.000), y borrar un pago
+     dejaba todo pagado igual. La cascada (`cambiarTotalDelPlan`) calcula
+     con números explícitos, porque el total nuevo se guarda después; al
+     subir recibe lo que la compensación se comió de un reembolso pendiente
+     (`consumido`) y las cuotas crecen igual (siguen al total), salvo lo
+     que ya traían adentro. Tras crear la cuota nueva, `QuotationsService`
+     vuelve a llenar contra el total nuevo (`rellenarCuotas(…, total)`). Se
+     cumple: tras un alza, las cuotas por cobrar suman el saldo de la
+     cuenta única. Medido en producción el 11-12-2026: 3 eventos
+     realizados tienen la forma antigua de la rebaja y 2 anulados tienen
+     reembolso; la fórmula los deja igual.
+   - **Mejora 3, el rastro de la corrección al comprobante.** La bitácora
+     dice «Corregido al comprobante: pago 3 de $888.350 a $925.700» por
+     cada registro, y la propuesta muestra siempre «cargado», también con
+     tope. Confirmar cada corrección o un tope de diferencia lo decide
+     Felipe (no construido).
+   - **Mejora 4, errores que no se tragan.** Solo una tabla o columna
+     inexistente (42P01, 42703, PGRST204, PGRST205: `falta-la-migracion.ts`)
+     se acepta en silencio al leer los adicionales; cualquier otro error
+     corta, en `LoQueSobraService` y en `PaymentsRepository`. En pantalla,
+     `getAdicionalesPorEvento` ya no devuelve `{}`: si falla, falla la lista
+     de Post-Venta, como con los pagos.
+   - **Mejora 5, un envío a la vez (migración 244).** `candados_de_pagos`,
+     una fila por evento: «Sí, ordenar» y «Registrar pago» con sobrante
+     corren con `PaymentsService.conCandado`; el segundo envío simultáneo
+     recibe 409 y, al reintentar, la huella o el monto ya cambiaron. Un
+     candado de más de 2 minutos se da por abandonado; sin la tabla, el
+     motor sigue sin candado y lo avisa en su registro.
+   - De paso, `SobranteDelRegistroDto.amount` es entero, como
+     `SobranteDto.monto`.
+   Pruebas: `registrar-con-sobrante.servicio.spec.ts` (rebaja, base caída,
+   doble envío), `cuotas-que-se-llenan.servicio.spec.ts` (alza con
+   adicional, con devuelto y con reembolso pendiente, rebaja antigua,
+   pago borrado), `saldo-del-evento.spec.ts`,
+   `ordenar-pagos-sobrante.servicio.spec.ts` (rastro y doble envío) y
+   `adicionalesPorEvento.test.ts`.
+
+Si el reembolso o el adicional no se alcanzan a anotar, lo ordenado queda,
+la pantalla lo dice y la varita lo vuelve a proponer. «Sí, ordenar» manda
+el monto que mostró la propuesta: si cambió entretanto, 409. La bitácora
+dice además «Un registro quedó con el monto de su comprobante. Sobraba
+plata: nace un reembolso de $37.350 por devolver al cliente».
 
 La regla pura vive en `payments/transferencias-reales.ts`
 (`revisarPorComprobante` y `juntarPorComprobante`); el servicio corre
@@ -346,6 +557,42 @@ los demás quedan «sin leer» y el siguiente apretón sigue (lo leído se
 guarda en `lecturas_de_comprobantes`, una caché por ruta). Una lectura que
 falla queda «sin leer» y no bota la propuesta.
 
+#### Rectificar un pago (Felipe, 11-12-2026, falla del 496)
+
+En el #496 del laboratorio (el 353 con su reembolso de $37.350 y un
+adicional de $50.000), «Rectificar pago» daba 400 aunque el monto no
+cambiara: el tope viejo (`total de cuotas − pagado + el pago`) no contaba
+ni el adicional ni lo devuelto (1.814.100 − 1.901.450 + 925.700 = 838.350
+< 925.700).
+
+1. **Con el monto igual o menor, se guarda sin tope** (medio, fecha, nota,
+   comprobante o un monto menor).
+2. **Si el monto sube**, el tope sale de la cuenta única
+   (`saldoDelEvento`): lo que el pago ya tenía más lo que falta pagar del
+   evento (el adicional y los reembolsos adentro). Si lo pasa, se rechaza:
+   «El monto supera lo que falta pagar del evento: este pago puede quedar
+   en $X como máximo. Si el cliente pagó de más, registra la diferencia con
+   «Registrar pago».».
+3. **El error del motor se lee en español** (`humanizeApiError`), nunca
+   «Request failed with status code 400» (`RectificarPagoModal`, que salió
+   de `PostVentaPage`). «Registrar reembolso» y la edición de un reembolso
+   ya mostraban el texto del motor.
+
+**En pausa** (Felipe, 11-12-2026: *«dejemos de inventar casos
+supuestos… veamos la historia, simulemos cómo se comportaría el ordenar
+con los eventos ya cargados y pagados en producción, y luego definimos
+bordes y reglas»*): que rectificar pregunte «¿se devuelve o se cobró un
+adicional?» al pasar el saldo. Lo construido vive en la rama
+`pausa/rectificar-pregunta-sobrante`, sin mezclar.
+
+**Un comprobante que no se abre** (falla del 496, 11-12-2026): si el
+archivo no se puede descargar (no está, o la ruta no sirve), la varita ya
+no dice «vuelve a apretar la varita», que no lo arreglaba nunca: dice «su
+comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con
+«Rectificar» en ese pago.». No queda en la caché de lecturas. «Vuelve a
+apretar» queda solo para lo que de verdad se arregla apretando: el tope de
+lecturas por apretón o una falla del lector.
+
 **El plan acordado.** La foto más antigua es el plan que se acordó con el
 cliente. Bajo el calendario, la línea discreta «Plan acordado: 3 cuotas ·
 ver» lo despliega (comentario, vencimiento y monto), con `GET
@@ -360,12 +607,12 @@ cuota queda sin cubrir).
 | Pieza | Archivo |
 |---|---|
 | La regla, pura | `api-rest/src/payments/plan-ordenado.ts` (`planOrdenado`, `pagosReales`, `huellaDelPlan`, `revisarComprobante`) |
-| El servicio | `api-rest/src/payments/ordenar/ordenar-pagos.service.ts` (`proponer`, `aplicar`, `planAcordado`) y `ordenar-pagos.repository.ts` |
+| El servicio | `api-rest/src/payments/ordenar/ordenar-pagos.service.ts` (`proponer`, `aplicar`, `planAcordado`) y `ordenar-pagos.repository.ts`; lo que sobra en `lo-que-sobra.service.ts` (caso 353) y la fecha del comprobante en `fecha-del-comprobante.ts` (caso 413) |
 | La lectura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (pura) y `leer-comprobante.service.ts` (doc 20 §27) |
 | Rutas | `payments.controller.ts`: `proponerOrden`, `aplicarOrden`, `planAcordado`, `leerElComprobante` |
-| Base | `docs/migrations/240_plan_de_pagos_acordado.sql` (y su reversa) |
-| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx` |
-| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada) |
+| Base | `docs/migrations/240_plan_de_pagos_acordado.sql`, `241_varita_adicional_cobrado.sql` y `242_adicionales_cobrados.sql` (y sus reversas) |
+| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx`, `PreguntaDelSobrante.tsx` y `decisionDelSobrante.ts` (lo que sobra), `RegistrarPagoPanel.tsx` (registrar con lo que sobra), `RectificarPagoModal.tsx` (rectificar, con el tope del motor), `filasDePostVenta.ts` (`cuentaDeLaFila`, el saldo con `@saldo`), `EventoCajitas.tsx` (el adicional aparte), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
+| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada), `ordenar-pagos-sobrante.servicio.spec.ts` (el 353: reembolso pendiente, devuelto, adicional y comprobante por menos), `registrar-con-sobrante.servicio.spec.ts` (sprint 2: el 353 a mano, 400, 409, reembolso, devuelto, adicional, saldo $0; y rectificar en el 496, con su tope), con la base en memoria en `base-de-la-varita.ts`; en pantalla, `RegistrarPagoPanel.test.tsx` y `RectificarPagoModal.test.tsx` |
 
 ## El reloj de la noche (error encontrado el 07-10-2026)
 

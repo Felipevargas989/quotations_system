@@ -55,7 +55,7 @@ const armar = () => {
     mockPinoLogger() as unknown as PinoLogger,
     derechos as unknown as DerechosService,
   );
-  return { reloj, email };
+  return { reloj, email, repositorio };
 };
 
 /** Los N° de cotización a los que salió algún correo. */
@@ -84,5 +84,29 @@ describe('PaymentsCronService: un evento anulado no se cobra', () => {
     );
     expect(cobradas(email)).not.toContain('465');
     expect(cobradas(email)).toHaveLength(2);
+  });
+});
+
+// EL ADICIONAL ES PARTE DEL EVENTO (doc 14 «Pagaron de más», punto 10): la
+// cuota que lleva un adicional queda cubierta de más y ningún aviso la cobra.
+describe('PaymentsCronService: un adicional no deja nada por cobrar', () => {
+  it('la cuota cubierta de más por el adicional no recibe recordatorio', async () => {
+    const { reloj, email, repositorio } = armar();
+    repositorio.findAllPaymentsWithTransactions.mockResolvedValue({
+      data: [
+        {
+          ...pago(496, 'aceptada'),
+          amount: '888350',
+          payment_transactions: [{ amount: '975700' }],
+        },
+      ],
+      error: null,
+    });
+    await reloj.checkUpcomingOrOverduePayments(
+      PaymentStatus.PENDIENTE,
+      [3, 0],
+      EmailStructure.PAYMENT_REMINDER,
+    );
+    expect(email.sendEmail).not.toHaveBeenCalled();
   });
 });

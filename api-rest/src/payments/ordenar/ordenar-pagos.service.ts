@@ -30,13 +30,27 @@ import {
   type PiezaParaOrdenar,
 } from '../plan-ordenado';
 import {
+  ajustarAlComprobante,
   esEfectivo,
   juntarPorComprobante,
   revisarPorComprobante,
+  type AjusteAlComprobante,
   type FechaDelComprobante,
   type Union,
 } from '../transferencias-reales';
+import {
+  conFechaDelComprobante,
+  type PlanListo,
+} from './fecha-del-comprobante';
+import { lecturaParaGuardar } from './lectura-para-guardar';
+import {
+  LoQueSobraService,
+  type DecisionDelSobrante,
+  type SobraDeLaVarita,
+} from './lo-que-sobra.service';
 import { OrdenarPagosRepository } from './ordenar-pagos.repository';
+
+export type { DecisionDelSobrante } from './lo-que-sobra.service';
 
 /** Cuántos comprobantes lee la IA por cada apretón de la varita. Los que
  *  quedan salen «sin leer»; el siguiente apretón sigue con ellos (los ya
@@ -60,9 +74,16 @@ export interface PropuestaDeOrden {
   pagos: Array<{
     numero: number;
     medio: string | null;
+    /** Lo que queda en su cuota (con tope, puede ser menos que el pago). */
     monto: number;
     fecha: string;
     comprobante: EstadoDelComprobante;
+    /** El pago entero, si su cuota se queda con menos (caso 353). */
+    transferencia?: number;
+    /** Lo cargado, si el comprobante dice otro monto (regla 4). */
+    cargado?: number;
+    /** Un pago que ya no cabe: el número de la cuota donde queda. */
+    enLaCuotaDe?: number;
   }>;
   /** Las cuotas que quedan por cobrar, con su saldo. */
   saldos: Array<{
@@ -73,6 +94,10 @@ export interface PropuestaDeOrden {
     status: string;
   }>;
   avisos: string[];
+  /** Pagaron de más (caso 353): lo que dicen los comprobantes contra lo
+   *  que cuesta el evento. `porDecidir` es lo que sobra y todavía no es
+   *  reembolso ni adicional cobrado: «Sí, ordenar» pide decidirlo. */
+  sobra?: SobraDeLaVarita;
   /** Lo que falta para poder ordenar (comprobantes que no están, no se
    *  leen o no calzan con lo cargado), una línea por cosa. */
   pendientes: string[];
@@ -80,45 +105,6 @@ export interface PropuestaDeOrden {
 
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
 const ddmm = (dia: string) => dia.split('-').reverse().join('-');
-
-type PlanListo = Extract<ReturnType<typeof planOrdenado>, { ok: true }>;
-
-/**
- * La fecha del comprobante (Felipe, 10-12-2026, caso 413): cuando el monto
- * calza y solo difiere la fecha, la CUOTA del pago queda con la fecha del
- * comprobante. La pieza (`payment_transactions.transaction_date`) no se
- * toca: la caja, los análisis y el portal siguen con lo cargado. El orden
- * de los pagos sigue siendo el de lo cargado (`pagosReales`), así
- * `rellenarCuotas` no mueve nada. Si el plan ya estaba ordenado pero una
- * cuota de pago tiene otra fecha, deja de estar «ya ordenado» para que la
- * varita la corrija.
- */
-function conFechaDelComprobante(
-  plan: PlanListo,
-  fechas: readonly FechaDelComprobante[],
-  cuotasDeHoy: readonly CuotaParaOrdenar[],
-): PlanListo {
-  if (fechas.length === 0) return plan;
-  const fechaDe = new Map(fechas.map((f) => [f.grupo, f.comprobante]));
-  const pagos = plan.pagos.map((p) =>
-    fechaDe.has(p.grupo) ? { ...p, fecha: fechaDe.get(p.grupo)! } : p,
-  );
-  const cuotas = plan.cuotas.map((c) =>
-    c.tipo === 'pago' && c.grupo && fechaDe.has(c.grupo)
-      ? { ...c, due_date: fechaDe.get(c.grupo)! }
-      : c,
-  );
-  const fechaQueTiene = (id: string | null) => {
-    const hoy = cuotasDeHoy.find((x) => x.id === id);
-    return hoy ? diaDe(hoy.due_date as unknown as string) : null;
-  };
-  const yaOrdenado =
-    plan.yaOrdenado &&
-    cuotas.every(
-      (c) => c.tipo !== 'pago' || fechaQueTiene(c.id) === c.due_date,
-    );
-  return { ...plan, pagos, cuotas, yaOrdenado };
-}
 
 /**
  * LA VARITA «ORDENAR PAGOS» (doc 14 §Ordenar pagos, Felipe 10-12-2026).
@@ -134,6 +120,7 @@ export class OrdenarPagosService {
     @Inject(forwardRef(() => QuotationsService))
     private readonly quotationsService: QuotationsService,
     private readonly lector: LeerComprobanteService,
+    private readonly loQueSobra: LoQueSobraService,
     private readonly logger: PinoLogger,
     @Optional() private readonly bitacora?: QuotationFollowupsService,
   ) {
@@ -227,7 +214,7 @@ export class OrdenarPagosService {
         pendientes: r.pendientes,
       };
     }
-    const { plan, leidos, uniones, fechas } = r;
+    const { plan, leidos, uniones, fechas, ajustes, sobra } = r;
     const avisos: string[] = uniones.map((u) => {
       const n = piezas.filter((x) => u.grupos.includes(x.pago_grupo));
       const montos = n.map((x) => clp(pesos(x.amount))).join(' + ');
@@ -241,15 +228,41 @@ export class OrdenarPagosService {
         `Pago ${p.numero} (${clp(p.monto)}): cargado el ${cargado}, el comprobante dice ${ddmm(f.comprobante)}. La cuota queda con la fecha del comprobante.`,
       );
     }
+    for (const a of ajustes) {
+      const p = plan.pagos.find((x) => x.grupo === a.grupo);
+      if (!p) continue;
+      avisos.push(
+        `Pago ${p.numero}: cargado por ${clp(a.cargado)}, el comprobante dice ${clp(a.comprobante)}. El registro queda en ${clp(a.comprobante)}, lo que dice el comprobante.`,
+      );
+    }
+    // Lo de cada pago en su cuota: con tope, el que cruza se queda con lo
+    // que cabe y los que ya no caben quedan en esa misma cuota.
+    const enSuCuota = (grupo: string) => {
+      const c = plan.cuotas.find((x) => x.tipo === 'pago' && x.grupo === grupo);
+      const destino = plan.cuotas.find(
+        (x) => x.tipo === 'pago' && x.grupo === plan.cuotaDelPago[grupo],
+      );
+      return { monto: c?.amount ?? 0, numeroDestino: destino?.payment_number };
+    };
+    const extra = (p: (typeof plan.pagos)[number]) => {
+      const { monto, numeroDestino } = enSuCuota(p.grupo);
+      const ajuste = ajustes.find((a) => a.grupo === p.grupo);
+      return {
+        monto,
+        ...(monto !== p.monto ? { transferencia: p.monto } : {}),
+        ...(ajuste ? { cargado: ajuste.cargado } : {}),
+        ...(monto === 0 && numeroDestino ? { enLaCuotaDe: numeroDestino } : {}),
+      };
+    };
     const pagos = plan.pagos.map((p) => {
       // Lo que no es efectivo ya pasó la revisión: su comprobante calza.
       if (!esEfectivo(p.medio)) {
         return {
           numero: p.numero,
           medio: p.medio,
-          monto: p.monto,
           fecha: p.fecha,
           comprobante: 'calza' as EstadoDelComprobante,
+          ...extra(p),
         };
       }
       // El efectivo va con lo cargado; si trae comprobante, solo se revisa.
@@ -262,9 +275,9 @@ export class OrdenarPagosService {
       return {
         numero: p.numero,
         medio: p.medio,
-        monto: p.monto,
         fecha: p.fecha,
         comprobante: rev.estado,
+        ...extra(p),
       };
     });
     return {
@@ -283,6 +296,7 @@ export class OrdenarPagosService {
           status: c.status,
         })),
       avisos,
+      ...(sobra ? { sobra } : {}),
       pendientes: [],
     };
   }
@@ -307,10 +321,16 @@ export class OrdenarPagosService {
         leidos: Map<string, LeidoDelComprobante>;
         uniones: Union[];
         fechas: FechaDelComprobante[];
+        ajustes: AjusteAlComprobante[];
+        sobra: SobraDeLaVarita | null;
       }
     | { ok: false; motivo: string; pendientes: string[] }
   > {
-    const crudo = planOrdenado(cuotas, piezas, total, hoyEnChile());
+    // Con tope también aquí: después de ordenar un pago de más (caso 353),
+    // lo cargado ya suma lo que entró al banco, más que el total.
+    const crudo = planOrdenado(cuotas, piezas, total, hoyEnChile(), {
+      tope: true,
+    });
     if (!crudo.ok) return { ok: false, motivo: crudo.motivo, pendientes: [] };
 
     const pagos = pagosReales(piezas).map((p) => ({
@@ -341,19 +361,44 @@ export class OrdenarPagosService {
         pendientes: revision.pendientes.map((x) => x.texto),
       };
     }
+    // El comprobante manda (regla 4) y, si pagaron de más, las cuotas no
+    // pasan del total (caso 353): lo que sobra se decide al ordenar.
     const plan = planOrdenado(
       cuotas,
-      juntarPorComprobante(piezas, revision.uniones),
+      ajustarAlComprobante(
+        juntarPorComprobante(piezas, revision.uniones),
+        revision.ajustes,
+      ),
       total,
       hoyEnChile(),
+      { tope: true },
     );
     if (!plan.ok) return { ok: false, motivo: plan.motivo, pendientes: [] };
+    const sobra =
+      plan.sobrante > 0
+        ? await this.loQueSobra.calcular(
+            plan.sobrante,
+            pesos(total),
+            companyId,
+            quotationId,
+          )
+        : null;
+    const conFecha = conFechaDelComprobante(plan, revision.fechas, cuotas);
     return {
       ok: true,
-      plan: conFechaDelComprobante(plan, revision.fechas, cuotas),
+      plan: {
+        ...conFecha,
+        // Un pago por corregir o plata por decidir: todavía no está ordenado.
+        yaOrdenado:
+          conFecha.yaOrdenado &&
+          revision.ajustes.length === 0 &&
+          (sobra?.porDecidir ?? 0) === 0,
+      },
       leidos,
       uniones: revision.uniones,
       fechas: revision.fechas,
+      ajustes: revision.ajustes,
+      sobra,
     };
   }
 
@@ -395,8 +440,22 @@ export class OrdenarPagosService {
     for (let i = 0; i < faltan.length; i += 4) {
       await Promise.all(
         faltan.slice(i, i + 4).map(async (ruta) => {
+          let archivo: Buffer;
           try {
-            const archivo = await this.repo.descargarComprobante(ruta);
+            archivo = await this.repo.descargarComprobante(ruta);
+          } catch (error) {
+            this.logger.warn(
+              `el comprobante ${ruta} no se abre: ${mensajeDe(error)}`,
+            );
+            leidos.set(ruta, {
+              es_comprobante: false,
+              monto: null,
+              fecha: null,
+              noSeAbre: true,
+            });
+            return;
+          }
+          try {
             const r = await this.lector.leer(
               archivo,
               ruta.split('/').pop() ?? ruta,
@@ -404,11 +463,7 @@ export class OrdenarPagosService {
               companyId,
               quotationId,
             );
-            const leido: LeidoDelComprobante = {
-              es_comprobante: r.propuesta !== null,
-              monto: r.propuesta?.monto ?? null,
-              fecha: r.propuesta?.fecha ?? null,
-            };
+            const { medio, ...leido } = lecturaParaGuardar(r);
             leidos.set(ruta, leido);
             await this.repo
               .guardarLectura({
@@ -416,7 +471,7 @@ export class OrdenarPagosService {
                 quotation_id: quotationId,
                 ruta,
                 ...leido,
-                medio: r.propuesta?.medio ?? null,
+                medio,
               })
               .catch((e: unknown) =>
                 this.logger.warn(`guardar lectura: ${mensajeDe(e)}`),
@@ -450,7 +505,28 @@ export class OrdenarPagosService {
    * del paso 1 tiene todo para reponerlo, y la varita no vuelve a ordenar un
    * plan que no cuadra (el portero de `planOrdenado`).
    */
-  async aplicar(quotationId: string, huella: string, user: User) {
+  /** «Sí, ordenar», con el candado del evento (migración 244): un envío a
+   *  la vez; el segundo recibe 409 y su huella ya no calza. */
+  aplicar(
+    quotationId: string,
+    huella: string,
+    user: User,
+    decision?: DecisionDelSobrante | null,
+  ) {
+    return this.paymentsService.conCandado(
+      quotationId,
+      user.company_id,
+      'ordenar',
+      () => this.aplicarSinCandado(quotationId, huella, user, decision),
+    );
+  }
+
+  private async aplicarSinCandado(
+    quotationId: string,
+    huella: string,
+    user: User,
+    decision?: DecisionDelSobrante | null,
+  ) {
     const companyId = user.company_id;
     const q = await this.eventoVivo(quotationId, companyId);
     const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
@@ -469,14 +545,28 @@ export class OrdenarPagosService {
     if (!r.ok) {
       throw new BadRequestException([r.motivo, ...r.pendientes].join(' '));
     }
-    const { plan } = r;
+    const { plan, sobra } = r;
+    const porDecidir = sobra?.porDecidir ?? 0;
+    if (porDecidir > 0) {
+      if (!decision) {
+        throw new BadRequestException(
+          `Sobran ${clp(porDecidir)}: elige si se devuelven al cliente o si se cobró un adicional.`,
+        );
+      }
+      if (pesos(decision.monto) !== porDecidir) {
+        throw new ConflictException(
+          'Lo que sobra cambió mientras lo revisabas: vuelve a apretar la varita.',
+        );
+      }
+    }
     if (plan.yaOrdenado) {
       return { ordenado: false, yaOrdenado: true, cuotas: cuotas.length };
     }
 
     // 1. La foto.
+    let fotoId: number;
     try {
-      await this.repo.guardarFoto({
+      fotoId = await this.repo.guardarFoto({
         company_id: companyId,
         quotation_id: quotationId,
         cuotas,
@@ -509,9 +599,15 @@ export class OrdenarPagosService {
       });
     }
 
-    // 3. Cada pago a su cuota, en una pieza.
+    // 3. Cada pago a su cuota, en una pieza (un pago que ya no cabe va a
+    //    la cuota del último que cupo: caso 353).
     for (const p of plan.pagos) {
-      const destino = ids[plan.cuotas.findIndex((c) => c.grupo === p.grupo)]!;
+      const destino =
+        ids[
+          plan.cuotas.findIndex(
+            (c) => c.tipo === 'pago' && c.grupo === plan.cuotaDelPago[p.grupo],
+          )
+        ]!;
       const primera = piezas.find((x) => x.id === p.pieza)!;
       const yaEsta =
         primera.payment_id === destino &&
@@ -593,7 +689,34 @@ export class OrdenarPagosService {
       );
     }
 
-    await this.anotar(user, quotationId, plan.pagos.length, plan.cuotas.length);
+    // 7. Lo que sobra (caso 353): el reembolso, pendiente o ya devuelto,
+    //    o el adicional cobrado, anotado en la foto de este orden. Si falla,
+    //    lo ordenado queda y la varita lo vuelve a proponer.
+    let sobrante: string | null = null;
+    if (porDecidir > 0 && decision) {
+      sobrante = await this.loQueSobra.decidir(
+        decision,
+        porDecidir,
+        { fotoId: fotoId },
+        companyId,
+        quotationId,
+      );
+    }
+
+    await this.anotar(
+      user,
+      quotationId,
+      plan.pagos.length,
+      plan.cuotas.length,
+      // El rastro de cada registro corregido (mejora 3 de la revisión del
+      // 11-12-2026): el monto de antes y el de después.
+      r.ajustes.map((a) => ({
+        numero: plan.pagos.find((p) => p.grupo === a.grupo)?.numero,
+        cargado: a.cargado,
+        comprobante: a.comprobante,
+      })),
+      sobrante,
+    );
     return {
       ordenado: true,
       yaOrdenado: false,
@@ -608,12 +731,28 @@ export class OrdenarPagosService {
     quotationId: string,
     pagos: number,
     cuotas: number,
+    ajustes: {
+      numero?: number;
+      cargado: number;
+      comprobante: number;
+    }[] = [],
+    sobrante: string | null = null,
   ) {
     if (!this.bitacora) return;
+    const corregidos =
+      ajustes.length === 0
+        ? ''
+        : ` Corregido al comprobante: ${ajustes
+            .map(
+              (a) =>
+                `${a.numero ? `pago ${a.numero}` : 'un pago'} de ${clp(a.cargado)} a ${clp(a.comprobante)}`,
+            )
+            .join('; ')}.`;
+    const sobra = sobrante ? ` Sobraba plata: ${sobrante}.` : '';
     try {
       await this.bitacora.create(user, {
         quotation_id: quotationId,
-        note: `Se ordenaron los pagos con la varita: ${pagos === 1 ? 'un pago' : `${pagos} pagos`}, ${cuotas === 1 ? 'una cuota' : `${cuotas} cuotas`}. El total no cambió y el plan anterior quedó guardado.`,
+        note: `Se ordenaron los pagos con la varita: ${pagos === 1 ? 'un pago' : `${pagos} pagos`}, ${cuotas === 1 ? 'una cuota' : `${cuotas} cuotas`}. El total no cambió y el plan anterior quedó guardado.${corregidos}${sobra}`,
       });
     } catch (error) {
       this.logger.warn(`anotar la varita: ${mensajeDe(error)}`);

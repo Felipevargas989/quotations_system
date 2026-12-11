@@ -30,6 +30,7 @@ import { PaymentStatus } from 'src/payments/constants';
 import { CreatePaymentDto } from 'src/payments/dto/create-payment.dto';
 import { PaymentTransaction } from 'src/payments/entities/payment.entity';
 import { PaymentsService } from 'src/payments/payments.service';
+import { saldoDelEvento } from 'src/payments/saldo-del-evento';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import { RefundsService } from 'src/refunds/refunds.service';
 import { UploadFileDto } from 'src/storage/dto/upload-file.dto';
@@ -767,6 +768,15 @@ export class QuotationsService {
         )
       : { data: [] };
     const refundsMap = await this.refundsService.paidMapByCompany(companyId);
+    // Lo cobrado como adicional no es saldo a favor del cliente (doc 14
+    // «Pagaron de más», punto 9): la misma cuenta que Post-Venta.
+    let adicionales: Record<string, number> = {};
+    try {
+      adicionales =
+        (await this.paymentsService.adicionalesPorEvento(companyId)) ?? {};
+    } catch {
+      // Sin el mapa, el portal cuenta como antes (sin descontar adicionales).
+    }
     // Fase 2b: cuotas con comprobante subido esperando confirmación.
     const enRevisionSet =
       await this.portalReceiptsRepository.pendingPaymentIds(confirmadasIds);
@@ -860,13 +870,17 @@ export class QuotationsService {
         continue;
       }
       const cuotas = cuotasDe(q.id);
-      const pagadoBruto = cuotas.reduce((s, c) => s + c.abonado, 0);
-      const pagado = pagadoBruto - Number(refundsMap?.[q.id] || 0);
+      const cuenta = saldoDelEvento({
+        total: q.total_amount,
+        pagado: cuotas.reduce((s, c) => s + c.abonado, 0),
+        reembolsado: Number(refundsMap?.[q.id] || 0),
+        adicional: adicionales[q.id] || 0,
+      });
       const item = {
         ...base(q),
         cuotas,
-        pagado,
-        saldo: q.total_amount - pagado,
+        pagado: cuenta.neto,
+        saldo: cuenta.saldo,
       };
       // Realizado y saldado = historial (plegado); el resto, arriba.
       if (q.quotation_status === QuotationStatus.REALIZADA && item.saldo <= 0) {
@@ -1428,25 +1442,35 @@ export class QuotationsService {
             }
           }
 
-          // Solo el resto se vuelve deuda: crecen las cuotas por pagar que
-          // NO han vencido (opción B de Felipe: lo nuevo nunca nace
-          // vencido); sin ninguna, cuota nueva. Antes se cargaba entero
-          // en la última cuota.
-          if (amountToCharge > 0) {
-            const { cuotaNueva } =
-              await this.paymentsService.cambiarTotalDelPlan(
-                id,
-                amountToCharge,
-                companyId,
-              );
-            if (cuotaNueva > 0) {
-              const newPayment: CreatePaymentDto = {
-                quotation_id: id,
-                amount: cuotaNueva,
-                notes: 'Pago creado por diferencia de total_amount',
-              };
-              await this.paymentsService.createPayment(newPayment, companyId);
-            }
+          // Crecen las cuotas por pagar que NO han vencido (opción B de
+          // Felipe: lo nuevo nunca nace vencido); sin ninguna, cuota nueva.
+          // UNA SOLA BASE (revisión del 11-12-2026, falla 2): el plan sigue
+          // al total. Lo que el alza se comió de un reembolso pendiente
+          // vuelve a las cuotas (`consumido`): las cuotas crecen igual, salvo
+          // lo que ya traían adentro de una rebaja antigua.
+          const alza = updateQuotationDto.total_amount - quotation.total_amount;
+          const consumido = alza - amountToCharge;
+          const { cuotaNueva } = await this.paymentsService.cambiarTotalDelPlan(
+            id,
+            alza,
+            companyId,
+            ...(consumido > 0 ? [{ consumido }] : []),
+          );
+          if (cuotaNueva > 0) {
+            const newPayment: CreatePaymentDto = {
+              quotation_id: id,
+              amount: cuotaNueva,
+              notes: 'Pago creado por diferencia de total_amount',
+            };
+            await this.paymentsService.createPayment(newPayment, companyId);
+            // La cuota nueva se llena con lo que de verdad es de las cuotas
+            // (nunca con un adicional ni con lo devuelto), contra el total
+            // nuevo, que todavía no se guarda.
+            await this.paymentsService.rellenarCuotas(
+              id,
+              companyId,
+              updateQuotationDto.total_amount,
+            );
           }
         }
       }

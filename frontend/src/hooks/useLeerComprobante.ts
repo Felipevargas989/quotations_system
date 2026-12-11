@@ -7,11 +7,18 @@ import {
 } from "../pages/postventa/lecturaDelComprobante";
 import { leerComprobante } from "../services/payments.service";
 
+/** Lo más que se espera a BelIA antes de soltar el formulario. */
+export const MAXIMO_DE_LECTURA_MS = 15000;
+
 /**
  * BELIA LEE EL COMPROBANTE DE «REGISTRAR PAGO» (doc 20 §27, Felipe
  * 10-12-2026). Al elegir el archivo lo manda al motor y llena monto, fecha
  * y medio marcados como propuestos, sin pisar lo escrito a mano. Si la IA
  * falla, un aviso suave y la persona sigue a mano. Nada se guarda aquí.
+ * Desde el 11-12-2026 (Felipe: «que primero se suba el comprobante y
+ * mientras BelIA lee (…) se achure todo»), `leyendo` bloquea el resto del
+ * formulario; por eso se suelta siempre: al terminar, al fallar, si no es
+ * un comprobante y a los 15 s.
  *
  * `opciones` vacío: el formulario no lee (los reembolsos).
  */
@@ -51,9 +58,24 @@ export function useLeerComprobante(
       const mio = ++turno.current;
       setLeyendo(true);
       setAvisos([]);
+      // Nunca trabado (Felipe, 11-12-2026): si BelIA tarda más que esto,
+      // el formulario se suelta y la respuesta tardía ya no cuenta.
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const tarde = new Promise<"tarde">((r) => {
+        reloj = setTimeout(() => r("tarde"), MAXIMO_DE_LECTURA_MS);
+      });
       try {
-        const lectura = await leerComprobante(archivo, opciones.quotationId);
+        const lectura = await Promise.race([
+          leerComprobante(archivo, opciones.quotationId),
+          tarde,
+        ]);
         if (mio !== turno.current) return;
+        if (lectura === "tarde") {
+          turno.current++;
+          setLeyendo(false);
+          toast.warn("BelIA tardó demasiado; llena los datos a mano.");
+          return;
+        }
         const r = mezclarLectura(
           ultimos.current,
           lectura,
@@ -63,11 +85,17 @@ export function useLeerComprobante(
         if (r.propuestos.length > 0) onCampos(r.campos);
         setPropuestos(new Set(r.propuestos));
         setSuperaElSaldo(r.superaElSaldo);
-        setAvisos(lectura.avisos ?? []);
+        const avisos = lectura.avisos ?? [];
+        setAvisos(
+          r.propuestos.length === 0 && avisos.length === 0
+            ? ["BelIA no encontró monto, fecha ni medio: llénalos a mano."]
+            : avisos,
+        );
       } catch {
         if (mio !== turno.current) return;
         toast.warn("No pude leer el comprobante; llena los datos a mano.");
       } finally {
+        clearTimeout(reloj);
         if (mio === turno.current) setLeyendo(false);
       }
     },

@@ -49,6 +49,15 @@ const armar = () => {
         .map((p) => ({ ...p })),
     }));
   const repo = {
+    // Sin reembolsos ni adicionales: ninguna plata queda fuera de las cuotas.
+    cuentaDelEvento: jest.fn(() =>
+      Promise.resolve({
+        total: 0,
+        cancelada: false,
+        reembolsos: 0,
+        adicional: 0,
+      }),
+    ),
     findAllPaymentsFromQuotation: jest.fn(() => ok(conPiezas())),
     findAllPaymentsWithTransactions: jest.fn(() => ok(conPiezas())),
     nombresDeQuienesRegistraron: jest.fn(() =>

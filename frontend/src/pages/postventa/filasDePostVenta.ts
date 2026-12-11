@@ -2,6 +2,7 @@ import type { PaymentWithTransactions } from "../../services/paymentTransactions
 import { normalizeText } from "../../utils/searchMatch";
 import { cuotaStatus } from "./estadoCuota";
 import type { MarcaDeConvenio } from "../../types/clients.types";
+import { saldoDelEvento, type SaldoDelEvento } from "@saldo";
 
 // One row per closed event (quotation), aggregated from its payment plan.
 export interface EventRow {
@@ -18,6 +19,9 @@ export interface EventRow {
   total: number;
   paid: number; // bruto: suma de abonos del cliente
   refunded: number; // reembolsos ya devueltos (is_paid = true)
+  /** Lo cobrado como adicional (varita y «Registrar pago», doc 14 punto 9):
+   *  no es saldo a favor del cliente. */
+  adicional: number;
   cuotas: number;
   status: "pagado" | "vencido" | "pendiente";
   /** Lo vencido DE VERDAD: lo que falta de sus cuotas ya vencidas, nunca
@@ -73,16 +77,30 @@ interface ClienteDeLaLista {
  * ninguna cuota (`sinPlan`), con 0 cuotas: la pantalla les pone el aviso
  * «Sin plan de pagos». Sacado de PostVentaPage (techo de tamaño).
  */
+/**
+ * Lo neto, el saldo y el % pagado de una fila: la cuenta única del motor
+ * (`@saldo`), la misma de la lista, sus totales, la cabecera y el portal.
+ */
+export const cuentaDeLaFila = (r: EventRow): SaldoDelEvento =>
+  saldoDelEvento({
+    total: r.total,
+    pagado: r.paid,
+    reembolsado: r.refunded,
+    adicional: r.adicional,
+  });
+
 export function armarFilas({
   payments,
   sinPlan,
   clients,
   refundsPaid,
+  adicionales = {},
 }: {
   payments: PaymentWithTransactions[];
   sinPlan: unknown[];
   clients: ClienteDeLaLista[];
   refundsPaid: Record<string, number>;
+  adicionales?: Record<string, number>;
 }): EventRow[] {
   const clientByName = new Map<string, ClienteDeLaLista>(
     (clients || []).map((c) => [c.name, c]),
@@ -106,12 +124,19 @@ export function armarFilas({
       ps.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const paid = ps.reduce((s, p) => s + (p.paid_amount || 0), 0);
     const refunded = refundsPaid[quotationId] || 0;
+    const adicional = adicionales[quotationId] || 0;
     const client = q?.clients?.name
       ? clientByName.get(q.clients.name)
       : undefined;
 
-    // Saldo neto: lo pagado menos lo ya devuelto al cliente.
-    const saldo = total - (paid - refunded);
+    // Saldo neto: lo pagado menos lo ya devuelto al cliente y menos lo
+    // cobrado como adicional (la cuenta única, `saldoDelEvento`).
+    const { saldo } = saldoDelEvento({
+      total,
+      pagado: paid,
+      reembolsado: refunded,
+      adicional,
+    });
     let status: EventRow["status"] = "pendiente";
     if (saldo <= 0) status = "pagado";
     else if (ps.some((p) => cuotaStatus(p) === "vencido")) status = "vencido";
@@ -162,6 +187,7 @@ export function armarFilas({
       total,
       paid,
       refunded,
+      adicional,
       cuotas: ps.length,
       status,
       overdue,

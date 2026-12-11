@@ -23,7 +23,8 @@
     "paths": {
       "@dinero": ["../api-rest/src/quotations/utils/money.ts"],
       "@consolidacion": ["../api-rest/src/logistics/utils/consolidacion.ts"],
-      "@los-papeles": ["../api-rest/src/oportunidades/postulacion/los-papeles.ts"]
+      "@los-papeles": ["../api-rest/src/oportunidades/postulacion/los-papeles.ts"],
+      "@saldo": ["../api-rest/src/payments/saldo-del-evento.ts"]
     }
   },
   "include": [

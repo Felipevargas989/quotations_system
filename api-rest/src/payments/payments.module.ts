@@ -3,13 +3,16 @@ import { ClientsModule } from 'src/clients/clients.module';
 import { EmailModule } from 'src/email/email.module';
 import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-followups.module';
 import { QuotationsModule } from 'src/quotations/quotations.module';
+import { RefundsModule } from 'src/refunds/refunds.module';
 import { LeerComprobanteService } from './comprobantes/leer-comprobante.service';
+import { LoQueSobraService } from './ordenar/lo-que-sobra.service';
 import { OrdenarPagosRepository } from './ordenar/ordenar-pagos.repository';
 import { OrdenarPagosService } from './ordenar/ordenar-pagos.service';
 import { PaymentsCronService } from './payments-cron.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsRepository } from './payments.repository';
 import { PaymentsService } from './payments.service';
+import { SobranteAlRegistrarService } from './registrar/sobrante-al-registrar.service';
 
 @Module({
   imports: [
@@ -19,6 +22,8 @@ import { PaymentsService } from './payments.service';
     ClientsModule,
     // La nota de la varita en el Seguimiento (doc 14 §Ordenar pagos).
     QuotationFollowupsModule,
+    // El reembolso de lo que sobra al ordenar (caso 353).
+    RefundsModule,
   ],
   controllers: [PaymentsController],
   providers: [
@@ -28,6 +33,8 @@ import { PaymentsService } from './payments.service';
     // La varita «Ordenar pagos» y BelIA que lee el comprobante (doc 14).
     OrdenarPagosService,
     OrdenarPagosRepository,
+    LoQueSobraService,
+    SobranteAlRegistrarService,
     LeerComprobanteService,
   ],
   exports: [PaymentsService],
