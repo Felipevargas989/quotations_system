@@ -596,3 +596,142 @@ describe('La varita ordena por el comprobante leído (caso 210)', () => {
     expect(r.pendientes[0]).toMatch(/el comprobante dice \$40\.000/);
   });
 });
+
+/**
+ * El 413 tal como está en producción (total $2.526.700): tres
+ * transferencias reales. Mayo: $1.271.219 + $104.781 = $1.376.000, cargado
+ * y con comprobante del 07-05. Diciembre: $844.937 + $183.063 = $1.028.000
+ * cargado el 02-12 con comprobante del 01-12. Y $122.700 del 10-12. La
+ * varita frenaba solo por ese día de diferencia (Felipe: «Sí, que ordene
+ * igual»).
+ */
+function caso413(base: Base) {
+  const cuota = (
+    id: string,
+    n: number,
+    amount: number,
+    due_date: string,
+  ): Cuota => ({
+    id,
+    quotation_id: Q,
+    payment_number: n,
+    amount,
+    due_date,
+    status: 'pagado',
+    paid_date: due_date,
+    payment_type: `Cuota ${n}`,
+    notes: null,
+  });
+  base.cuotas = [
+    cuota('k1', 1, 1376000, '2026-05-07'),
+    cuota('k2', 2, 1028000, '2026-12-02'),
+    cuota('k3', 3, 122700, '2026-12-10'),
+  ];
+  const pieza = (
+    id: number,
+    payment_id: string,
+    amount: number,
+    fecha: string,
+    archivo: string,
+  ): Pieza => ({
+    id,
+    payment_id,
+    quotation_id: Q,
+    amount,
+    transaction_date: fecha,
+    created_at: `${fecha}T15:00:${id % 60}Z`,
+    pago_grupo: `G${id}`,
+    payment_method: 'Transferencia',
+    notes: null,
+    receipt_photo_url: `c1/payment-receipts/${Q}/${archivo}`,
+  });
+  base.piezas = [
+    pieza(501, 'k1', 1271219, '2026-05-07', 'm1.jpg'),
+    pieza(502, 'k1', 104781, '2026-05-07', 'm2.jpg'),
+    pieza(601, 'k2', 844937, '2026-12-02', 'd1.jpg'),
+    pieza(602, 'k2', 183063, '2026-12-02', 'd2.jpg'),
+    pieza(701, 'k3', 122700, '2026-12-10', 'e.jpg'),
+  ];
+  const leida = (archivo: string, monto: number, fecha: string) => ({
+    ruta: `c1/payment-receipts/${Q}/${archivo}`,
+    es_comprobante: true,
+    monto,
+    fecha,
+    medio: 'Transferencia',
+  });
+  base.lecturas = [
+    leida('m1.jpg', 1376000, '2026-05-07'),
+    leida('m2.jpg', 1376000, '2026-05-07'),
+    leida('d1.jpg', 1028000, '2026-12-01'),
+    leida('d2.jpg', 1028000, '2026-12-01'),
+    leida('e.jpg', 122700, '2026-12-10'),
+  ];
+}
+
+describe('La fecha no frena si el monto calza (caso 413)', () => {
+  it('propone 3 transferencias y avisa la fecha del comprobante', async () => {
+    const base = new Base();
+    caso413(base);
+    const { varita } = base.servicios('realizada', 2526700);
+    const r = await varita.proponer(Q, 1);
+    expect(r.puede).toBe(true);
+    expect(r.pendientes).toEqual([]);
+    expect(
+      r.pagos.map((p) => [p.numero, p.monto, p.fecha, p.comprobante]),
+    ).toEqual([
+      [1, 1376000, '2026-05-07', 'calza'],
+      [2, 1028000, '2026-12-01', 'calza'],
+      [3, 122700, '2026-12-10', 'calza'],
+    ]);
+    expect(r.avisos).toContain(
+      'Pago 2 ($1.028.000): cargado el 02-12-2026, el comprobante dice 01-12-2026. La cuota queda con la fecha del comprobante.',
+    );
+  });
+
+  it('aplicar: la cuota con la fecha del comprobante y la pieza con la cargada; la segunda vez no toca nada', async () => {
+    const base = new Base();
+    caso413(base);
+    const { varita } = base.servicios('realizada', 2526700);
+    await varita.aplicar(Q, (await varita.proponer(Q, 1)).huella, usuario);
+    expect(base.plan()).toEqual([
+      [1, 1376000, '2026-05-07', 'Pago 1 · Transferencia', 'pagado'],
+      [2, 1028000, '2026-12-01', 'Pago 2 · Transferencia', 'pagado'],
+      [3, 122700, '2026-12-10', 'Pago 3 · Transferencia', 'pagado'],
+    ]);
+    expect(
+      base.piezas.map((p) => [p.id, p.amount, p.transaction_date]),
+    ).toEqual([
+      [501, 1376000, '2026-05-07'],
+      [601, 1028000, '2026-12-02'],
+      [701, 122700, '2026-12-10'],
+    ]);
+    expect(base.cuotas.reduce((s, c) => s + c.amount, 0)).toBe(2526700);
+    expect((await varita.proponer(Q, 1)).yaOrdenado).toBe(true);
+  });
+
+  it('ordenado con la fecha cargada: deja de estar «ya ordenado» y la varita la corrige', async () => {
+    const base = new Base();
+    caso413(base);
+    const { varita } = base.servicios('realizada', 2526700);
+    await varita.aplicar(Q, (await varita.proponer(Q, 1)).huella, usuario);
+    base.cuotas.find((c) => c.payment_number === 2)!.due_date = '2026-12-02';
+    const r = await varita.proponer(Q, 1);
+    expect(r.yaOrdenado).toBe(false);
+    await varita.aplicar(Q, r.huella, usuario);
+    expect(base.plan()[1]).toEqual([
+      2,
+      1028000,
+      '2026-12-01',
+      'Pago 2 · Transferencia',
+      'pagado',
+    ]);
+  });
+
+  it('el 210 sigue dando 2 cuotas', async () => {
+    const base = new Base();
+    caso210(base, true);
+    const { varita } = base.servicios('realizada', 172500);
+    await varita.aplicar(Q, (await varita.proponer(Q, 1)).huella, usuario);
+    expect(base.plan()).toHaveLength(2);
+  });
+});

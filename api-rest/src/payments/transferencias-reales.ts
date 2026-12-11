@@ -16,8 +16,13 @@
  *  3. Todo lo que no es efectivo (transferencia, tarjeta, cheque, otro)
  *     necesita su comprobante leído: si falta, no se pudo leer o no parece
  *     un comprobante, la varita NO ordena y dice cuáles faltan.
- *  4. Si lo leído no calza con lo cargado (monto o fecha), avisa y no
- *     ordena solo.
+ *  4. Si el MONTO leído no calza con lo cargado, avisa y no ordena solo.
+ *     La fecha no frena (Felipe, 10-12-2026, caso 413: «Sí, que ordene
+ *     igual»): si el monto calza y solo difiere la fecha, sin tope de días,
+ *     la línea queda con la fecha del comprobante y la propuesta lo avisa
+ *     (`fechas`). La clave que agrupa sigue siendo monto Y fecha LEÍDOS:
+ *     dos transferencias del mismo monto con comprobantes de días distintos
+ *     nunca se juntan.
  *  5. Dos pagos distintos cuyos comprobantes dicen el mismo monto y la
  *     misma fecha, y cada uno está cargado por ese monto: pueden ser un
  *     pantallazo repetido o dos pagos iguales. La varita pregunta y no
@@ -59,8 +64,22 @@ export interface Union {
   fecha: string;
 }
 
+/** Un pago (o una unión, por su destino) cuyo monto calza y cuya fecha
+ *  cargada no es la del comprobante: la línea queda con la del comprobante. */
+export interface FechaDelComprobante {
+  /** El pago que queda: el destino de la unión o el pago solo. */
+  grupo: string;
+  /** Las fechas cargadas que difieren, sin repetir, en orden. */
+  cargadas: string[];
+  comprobante: string;
+}
+
 export type RevisionPorComprobante =
-  | { readonly ok: true; readonly uniones: Union[] }
+  | {
+      readonly ok: true;
+      readonly uniones: Union[];
+      readonly fechas: FechaDelComprobante[];
+    }
   | { readonly ok: false; readonly pendientes: Pendiente[] };
 
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
@@ -137,14 +156,28 @@ export function revisarPorComprobante(
   }
 
   const uniones: Union[] = [];
+  const fechas: FechaDelComprobante[] = [];
+  /** Si alguna fecha cargada no es la del comprobante, se anota. */
+  const anotarFecha = (
+    grupo: string,
+    t: { fecha: string; pagos: PagoParaRevisar[] },
+  ) => {
+    const cargadas = [
+      ...new Set(t.pagos.map((p) => p.fecha).filter((f) => f !== t.fecha)),
+    ].sort();
+    if (cargadas.length > 0)
+      fechas.push({ grupo, cargadas, comprobante: t.fecha });
+  };
   for (const t of porTransferencia.values()) {
     const cargado = t.pagos.reduce((s, p) => s + p.monto, 0);
-    const fechasCalzan = t.pagos.every((p) => p.fecha === t.fecha);
     const dice = `el comprobante dice ${clp(t.monto)} del ${ddmm(t.fecha)}`;
 
     if (t.pagos.length === 1) {
       const [p] = t.pagos;
-      if (p.monto === t.monto && fechasCalzan) continue;
+      if (p.monto === t.monto) {
+        anotarFecha(p.grupo, t);
+        continue;
+      }
       pendientes.push({
         tipo: 'no_calza',
         grupos: [p.grupo],
@@ -154,7 +187,8 @@ export function revisarPorComprobante(
     }
 
     // Varios pagos con el mismo comprobante leído.
-    if (cargado === t.monto && fechasCalzan) {
+    if (cargado === t.monto) {
+      anotarFecha(t.pagos[0].grupo, t);
       uniones.push({
         destino: t.pagos[0].grupo,
         grupos: t.pagos.map((p) => p.grupo),
@@ -180,7 +214,7 @@ export function revisarPorComprobante(
   }
 
   if (pendientes.length > 0) return { ok: false, pendientes };
-  return { ok: true, uniones };
+  return { ok: true, uniones, fechas };
 }
 
 /** Las piezas con el `pago_grupo` de su unión: así `planOrdenado` junta

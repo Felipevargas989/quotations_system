@@ -51,6 +51,7 @@ describe('revisarPorComprobante', () => {
           fecha: '2025-10-23',
         },
       ],
+      fechas: [],
     });
   });
 
@@ -59,7 +60,7 @@ describe('revisarPorComprobante', () => {
       [pago('A', 80000, '2026-11-05', 'Efectivo', null)],
       con({}),
     );
-    expect(r).toEqual({ ok: true, uniones: [] });
+    expect(r).toEqual({ ok: true, uniones: [], fechas: [] });
   });
 
   it('tarjeta, cheque y «Otro» exigen comprobante como la transferencia', () => {
@@ -98,20 +99,71 @@ describe('revisarPorComprobante', () => {
     );
   });
 
-  it('un comprobante que no calza con lo cargado (monto o fecha) no ordena', () => {
+  it('un comprobante cuyo MONTO no calza con lo cargado no ordena', () => {
     const r = revisarPorComprobante(
       [pago('A', 100000, '2026-01-01'), pago('B', 50000, '2026-01-02')],
       con({
         'A.jpg': leido(90000, '2026-01-01'),
-        'B.jpg': leido(50000, '2026-01-03'),
+        'B.jpg': leido(50000, '2026-01-02'),
       }),
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.pendientes.map((x) => x.tipo)).toEqual(['no_calza', 'no_calza']);
+    expect(r.pendientes.map((x) => x.tipo)).toEqual(['no_calza']);
     expect(r.pendientes[0].texto).toMatch(
       /el comprobante dice \$90\.000 del 01-01-2026/,
     );
+  });
+
+  it('caso 413: el monto calza y solo difiere la fecha → ordena igual, con la fecha del comprobante (sin tope de días)', () => {
+    const r = revisarPorComprobante(
+      [
+        pago('A', 1271219, '2026-05-07'),
+        pago('B', 104781, '2026-05-07'),
+        pago('C', 844937, '2026-12-02'),
+        pago('D', 183063, '2026-12-02'),
+        pago('E', 122700, '2026-12-10'),
+        pago('F', 50000, '2026-12-30'),
+      ],
+      con({
+        'A.jpg': leido(1376000, '2026-05-07'),
+        'B.jpg': leido(1376000, '2026-05-07'),
+        'C.jpg': leido(1028000, '2026-12-01'),
+        'D.jpg': leido(1028000, '2026-12-01'),
+        'E.jpg': leido(122700, '2026-12-10'),
+        // Un pago solo, con 40 días de diferencia: tampoco frena.
+        'F.jpg': leido(50000, '2026-11-20'),
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(
+      r.uniones.map((u) => [u.destino, u.grupos, u.monto, u.fecha]),
+    ).toEqual([
+      ['A', ['A', 'B'], 1376000, '2026-05-07'],
+      ['C', ['C', 'D'], 1028000, '2026-12-01'],
+    ]);
+    expect(r.fechas).toEqual([
+      { grupo: 'C', cargadas: ['2026-12-02'], comprobante: '2026-12-01' },
+      { grupo: 'F', cargadas: ['2026-12-30'], comprobante: '2026-11-20' },
+    ]);
+  });
+
+  it('soltar la fecha no junta dos transferencias del mismo monto con comprobantes de días distintos', () => {
+    const r = revisarPorComprobante(
+      [pago('A', 100000, '2026-03-01'), pago('B', 100000, '2026-03-01')],
+      con({
+        'A.jpg': leido(100000, '2026-03-01'),
+        'B.jpg': leido(100000, '2026-04-01'),
+      }),
+    );
+    expect(r).toEqual({
+      ok: true,
+      uniones: [],
+      fechas: [
+        { grupo: 'B', cargadas: ['2026-03-01'], comprobante: '2026-04-01' },
+      ],
+    });
   });
 
   it('gemelos: dos pagos cargados por el monto del mismo comprobante leído → pregunta y no ordena', () => {
