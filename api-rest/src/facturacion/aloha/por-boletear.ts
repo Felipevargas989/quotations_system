@@ -4,6 +4,16 @@ import type { LineaDeDetalle, Receptor } from '../archivo/tipos';
 import type { DtePedido } from '../facturas/borrador';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
 
+/** Cuánto atrás se miran las reservas: una que salió hace más de dos
+ *  meses ya no se boletea desde aquí. */
+const DIAS_HACIA_ATRAS = 60;
+const DIA = 24 * 60 * 60 * 1000;
+
+/** Desde qué salida mira «Por boletear». §9.84: la nota de venta la usa
+ *  para saber si «✓ Emitir» de verdad devuelve la reserva a la lista. */
+export const desdeDePorBoletear = (ahora: number = Date.now()) =>
+  hoyEnChile(new Date(ahora - DIAS_HACIA_ATRAS * DIA));
+
 /**
  * «POR BOLETEAR» DESDE ALOHA (doc 26 §4; Felipe, 30-11-2026). Puro: no lee
  * la base.

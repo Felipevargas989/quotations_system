@@ -9,8 +9,15 @@ import {
   LEYENDA_DE_LA_NOTA_DE_VENTA,
 } from '../notas-de-venta/hoja-de-la-nota-de-venta';
 import { NotasDeVentaController } from '../notas-de-venta/notas-de-venta.controller';
-import { diaSiguiente } from '../notas-de-venta/notas-de-venta.repository';
-import { NotasDeVentaService } from '../notas-de-venta/notas-de-venta.service';
+import {
+  diaSiguiente,
+  NotasDeVentaRepository,
+} from '../notas-de-venta/notas-de-venta.repository';
+import {
+  NO_VUELVE_EVENTO,
+  NO_VUELVE_RESERVA,
+  NotasDeVentaService,
+} from '../notas-de-venta/notas-de-venta.service';
 import { armar, EVENTO, OC } from './armar-facturas';
 
 /**
@@ -137,6 +144,16 @@ const usuario = (role: UserRole) =>
   ({ id: 'u1', company_id: 1, role, full_name: 'Felipe' }) as never;
 
 describe('Las notas de venta', () => {
+  // §9.84: «hoy» fijo, para las ventanas de «Por facturar» (90 días) y
+  // «Por boletear» (60 días).
+  beforeEach(() =>
+    jest.useFakeTimers({
+      now: new Date('2026-12-11T15:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'queueMicrotask'],
+    }),
+  );
+  afterEach(() => jest.useRealTimers());
+
   it('juntan lo marcado de los tres orígenes, con lo que quedaba por emitir', async () => {
     const { servicio, repo } = armarNotas({ emitido: 1440000 });
     const lista = await servicio.lista(1, '2026-08-01', '2026-12-31');
@@ -269,5 +286,86 @@ describe('Las notas de venta', () => {
   it('el día siguiente cruza el mes y el año', () => {
     expect(diaSiguiente('2026-12-31')).toBe('2027-01-01');
     expect(diaSiguiente('2026-02-28')).toBe('2026-03-01');
+  });
+
+  it('§9.84: «✓ Emitir» solo cuando vuelve a su lista; si no, el motivo', async () => {
+    const { servicio, repo } = armarNotas();
+    repo.eventos.mockResolvedValue([
+      MARCADO, // 11-08: fuera de los 90 días de «Por facturar»
+      { ...MARCADO, quotation_id: 'ev-500', numero: 500, fecha: '2026-11-20' },
+    ]);
+    repo.reservas.mockResolvedValue([
+      RESERVA, // salió el 07-12
+      { ...RESERVA, reserva_id: 'r-2', salida: '2026-09-01' },
+    ]);
+    const lista = await servicio.lista(1, '2026-08-01', '2026-12-31');
+    const de = (id: string) => lista.find((n) => n.id === id)?.noVuelve;
+    expect(de('ev-423')).toBe(NO_VUELVE_EVENTO);
+    expect(de('ev-500')).toBeNull();
+    expect(de('r-1')).toBeNull();
+    expect(de('r-2')).toBe(NO_VUELVE_RESERVA);
+    expect(de('31')).toBeNull();
+  });
+
+  it('§9.84: la reserva que «Por boletear» ya no mostraría no se devuelve', async () => {
+    const { servicio, repo } = armarNotas();
+    repo.reservas.mockResolvedValue([{ ...RESERVA, salida: '2026-09-01' }]);
+    await expect(
+      servicio.emitirReserva(usuario(UserRole.ADMINISTRADOR), 'r-1'),
+    ).rejects.toThrow(NO_VUELVE_RESERVA);
+    expect(repo.devolverReserva).not.toHaveBeenCalled();
+  });
+
+  it('§9.84: la solicitud lleva el día de Chile, en la lista y en el PDF', async () => {
+    const { servicio, repo, html } = armarNotas();
+    // 30-11 a las 22:30 en Chile.
+    const tarde = { ...SOLICITUD, created_at: '2026-12-01T01:30:00Z' };
+    repo.solicitudes.mockResolvedValue([tarde]);
+    const lista = await servicio.lista(1, '2026-11-01', '2026-11-30');
+    expect(lista.find((n) => n.origen === 'recepcion')?.fecha).toBe(
+      '2026-11-30',
+    );
+    await servicio.pdf(1, 'recepcion', '31');
+    expect(html()).toContain('30-11-2026');
+  });
+});
+
+describe('Lo que lee la nota de venta (§9.84)', () => {
+  /** Un cliente de Supabase que anota cada filtro. */
+  const cliente = () => {
+    const llamadas: [string, unknown[]][] = [];
+    const q: Record<string, unknown> = {};
+    for (const m of ['from', 'select', 'eq', 'in', 'gt', 'gte', 'lt', 'limit'])
+      q[m] = (...a: unknown[]) => {
+        llamadas.push([m, a]);
+        return q;
+      };
+    q.then = (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
+    return {
+      repo: new NotasDeVentaRepository({ client: q } as never),
+      llamadas,
+    };
+  };
+
+  it('una cotización anulada después de marcarla no es nota de venta', async () => {
+    const { repo, llamadas } = cliente();
+    await repo.eventos(1, '2026-12-01', '2026-12-31');
+    expect(llamadas).toContainEqual([
+      'in',
+      ['evento.quotation_status', ['aceptada', 'realizada']],
+    ]);
+  });
+
+  it('las solicitudes se piden por el día de Chile, no el de UTC', async () => {
+    const { repo, llamadas } = cliente();
+    await repo.solicitudes(1, '2026-11-30', '2026-11-30');
+    expect(llamadas).toContainEqual([
+      'gte',
+      ['created_at', '2026-11-30T03:00:00.000Z'],
+    ]);
+    expect(llamadas).toContainEqual([
+      'lt',
+      ['created_at', '2026-12-01T03:00:00.000Z'],
+    ]);
   });
 });

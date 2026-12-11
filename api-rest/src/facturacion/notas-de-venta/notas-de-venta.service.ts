@@ -7,11 +7,13 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
+import { desdeDePorBoletear } from '../aloha/por-boletear';
 import { valorDeLaLinea } from '../archivo/comun';
 import { recepcionSolicita } from '../caja/regla';
 import { armarBorrador, type DtePedido } from '../facturas/borrador';
 import { ConexionConFacturacionCl } from '../facturas/conexion';
 import { DocumentosTributariosRepository } from '../facturas/documentos-tributarios.repository';
+import { desdeDePorFacturar } from '../facturas/por-facturar.service';
 // Import de verdad (no `import type`): Nest inyecta por la clase.
 import { FacturasService } from '../facturas/facturas.service';
 import { Cadena } from '../notas/cadena';
@@ -68,9 +70,27 @@ export interface NotaDeVentaDeLaLista {
   total: number;
   marcado_por: string | null;
   marcado_en: string | null;
+  /** §9.84: por qué «✓ Emitir» no la devolvería a su lista (la ventana de
+   *  «Por facturar» o de «Por boletear»); nulo si vuelve. Con motivo, el
+   *  botón va achurado y el motivo se lee al pasar el mouse. */
+  noVuelve: string | null;
 }
 
 const FACTURA = 33;
+
+export const NO_VUELVE_EVENTO =
+  '«Por facturar» muestra los eventos de los últimos 90 días: este ya no volvería ahí.';
+export const NO_VUELVE_RESERVA =
+  '«Por boletear» muestra las reservas que salieron hace menos de 60 días: esta ya no volvería ahí.';
+
+/** ¿«✓ Emitir» la devuelve a su lista? La misma ventana de esa lista. */
+const noVuelveElEvento = (fecha: string | null) =>
+  fecha && fecha >= desdeDePorFacturar() ? null : NO_VUELVE_EVENTO;
+const noVuelveLaReserva = (salida: string | null) =>
+  salida && salida >= desdeDePorBoletear() ? null : NO_VUELVE_RESERVA;
+
+/** El día de Chile de un instante. */
+const diaDeChile = (ts: string) => hoyEnChile(new Date(ts));
 const BOLETA = 39;
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
@@ -178,6 +198,7 @@ export class NotasDeVentaService {
                 total,
                 marcado_por: e.marcado_por,
                 marcado_en: e.marcado_en,
+                noVuelve: noVuelveElEvento(e.fecha),
               },
             ]
           : [];
@@ -201,6 +222,7 @@ export class NotasDeVentaService {
         total: r.monto,
         marcado_por: r.marcado_por,
         marcado_en: r.marcado_en,
+        noVuelve: noVuelveLaReserva(r.salida),
       })),
       ...solicitudes.map((s) => ({
         origen: 'recepcion' as const,
@@ -208,7 +230,7 @@ export class NotasDeVentaService {
           ? ('cabanas' as const)
           : ('recepcion' as const),
         id: String(s.id),
-        fecha: s.created_at.slice(0, 10),
+        fecha: diaDeChile(s.created_at),
         que: queDeLaSolicitud(s),
         titulo: 'Nota de venta · Recepción',
         detalle: [
@@ -223,6 +245,8 @@ export class NotasDeVentaService {
         total: s.total,
         marcado_por: s.marcado_por,
         marcado_en: s.marcado_en,
+        // «Por aprobar» muestra todas las pendientes, de cualquier fecha.
+        noVuelve: null,
       })),
     ].sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? ''));
   }
@@ -366,7 +390,7 @@ export class NotasDeVentaService {
     });
     return {
       que: queDeLaSolicitud(s),
-      fecha: s.created_at.slice(0, 10),
+      fecha: diaDeChile(s.created_at),
       condicion: s.medio_de_pago ? `Contado · ${s.medio_de_pago}` : null,
       destinatario: {
         nombre: r?.razon_social || s.para || 'Consumidor final',
@@ -389,6 +413,12 @@ export class NotasDeVentaService {
    *  no la devuelve: tampoco la marca (doc 26). */
   async emitirReserva(user: User, reservaId: string) {
     recepcionSolicita(user);
+    const [r] = await this.repo.reservas(user.company_id, '', '', reservaId);
+    if (!r)
+      throw new ConflictException('Esa reserva ya no tiene nota de venta');
+    // §9.84: si «Por boletear» no la mostraría, se queda como nota de venta.
+    const motivo = noVuelveLaReserva(r.salida);
+    if (motivo) throw new ConflictException(motivo);
     if (!(await this.repo.devolverReserva(user.company_id, reservaId)))
       throw new ConflictException('Esa reserva ya no tiene nota de venta');
     this.logger.info(`reserva de Aloha ${reservaId}: vuelve a «Por boletear»`);
