@@ -4,10 +4,7 @@ import { PERMISO_KEY } from '../../auth/permiso.decorator';
 import { ROLES_KEY } from '../../auth/roles.decorator';
 import { mockPinoLogger } from '../../testing/mocks';
 import { UserRole } from '../../users/entities/user.entity';
-import {
-  hojaDeLaNotaDeVenta,
-  LEYENDA_DE_LA_NOTA_DE_VENTA,
-} from '../notas-de-venta/hoja-de-la-nota-de-venta';
+import { hojaDeLaNotaDeVenta } from '../notas-de-venta/hoja-de-la-nota-de-venta';
 import { NotasDeVentaController } from '../notas-de-venta/notas-de-venta.controller';
 import {
   diaSiguiente,
@@ -207,8 +204,12 @@ describe('Las notas de venta', () => {
     expect(r.pdf.toString()).toBe('%PDF-nota');
     expect(r.archivo).toBe('Nota de venta evento 423.pdf');
     const hoja = html();
-    expect(hoja).toContain(LEYENDA_DE_LA_NOTA_DE_VENTA);
-    expect(hoja).toContain('Sin folio · sin timbre del SII');
+    // Sin alarma tributaria (Felipe, 11-12-2026): el recuadro dice solo
+    // «NOTA DE VENTA»; sin franjas, sin pie y sin «Sin folio».
+    expect(hoja).toContain('NOTA DE VENTA');
+    expect(hoja).not.toContain('sin validez tributaria');
+    expect(hoja).not.toContain('timbre del SII');
+    expect(hoja).not.toContain('Generada por Eventia');
     expect(hoja).toContain('Total (IVA incluido)');
     expect(hoja).toContain('$3.440.000');
     expect(hoja).toContain(`Orden de compra N° ${OC.numero} · 15-05-2026`);

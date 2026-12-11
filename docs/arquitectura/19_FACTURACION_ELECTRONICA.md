@@ -5005,9 +5005,12 @@ con error.
     solicitud tienen su propio `DELETE` (mapa 04).
 - **El PDF** (`hoja-de-la-nota-de-venta.ts`) es la factura que saldría: el
   mismo detalle de `armarBorrador`, el cliente y la OC como referencia.
-  Lleva la leyenda «documento sin validez tributaria» y «Sin folio · sin
-  timbre del SII», sin neto ni IVA, solo «Total (IVA incluido)». No crea ni
-  guarda nada.
+  El recuadro dice solo «NOTA DE VENTA», sin neto ni IVA, solo «Total (IVA
+  incluido)». No crea ni guarda nada. Desde el 11-12-2026 va **sin alarma
+  tributaria** (Felipe: *"sácale tanta alarma tributaria, la gente sabe que
+  es una nota de venta no más"*): salieron las franjas «documento sin
+  validez tributaria» de arriba y abajo, el pie «Generada por Eventia…» y
+  «Sin folio · sin timbre del SII». La pro forma (§9.63) las conserva.
 - **«Resueltas» de Recepción:** solo las rechazadas por repetida o con
   error. Las aprobadas ya se ven en «Emitidos» con su documento.
 - **«✓ Emitir» solo cuando de verdad vuelve** (revisión antes de subir,

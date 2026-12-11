@@ -15,9 +15,11 @@ import {
  * con el aspecto de la pro forma (§9.63), en índigo: el emisor de «Mi
  * empresa» con su logo, el destinatario, el detalle, las referencias y SOLO
  * el total con IVA (sin neto ni IVA desglosados: no es un documento
- * tributario). Dice arriba y abajo «NOTA DE VENTA · documento sin validez
- * tributaria · no es una factura ni una boleta», y el recuadro dice «sin
- * folio · sin timbre del SII». Todo va escapado.
+ * tributario). Sin alarmas (Felipe, 11-12-2026: *"sácale tanta alarma
+ * tributaria, la gente sabe que es una nota de venta no más"*): sin las
+ * franjas de arriba y abajo, sin el pie «Generada por Eventia…» y sin
+ * «Sin folio · sin timbre del SII» en el recuadro, que dice solo «NOTA DE
+ * VENTA». Todo va escapado.
  */
 
 export interface LineaDeLaNotaDeVenta {
@@ -54,9 +56,6 @@ export interface NotaDeVentaParaImprimir {
   hoy: string;
 }
 
-export const LEYENDA_DE_LA_NOTA_DE_VENTA =
-  'NOTA DE VENTA · documento sin validez tributaria · no es una factura ni una boleta';
-
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
 
 export const fechaDeLaHoja = (f: string) => {
@@ -92,9 +91,7 @@ export function hojaDeLaNotaDeVenta(d: NotaDeVentaParaImprimir): string {
   @page { size: A4; margin: 14mm 14mm 16mm; }
   * { box-sizing: border-box; }
   body { font-family: Helvetica, Arial, sans-serif; color: #1f2937; font-size: 10.5px; margin: 0; }
-  .banda { background: #e0e7ff; border: 1.5px solid #6366f1; color: #3730a3; font-weight: 700;
-    text-align: center; padding: 6px; border-radius: 6px; letter-spacing: .3px; font-size: 11px; }
-  header { display: flex; justify-content: space-between; gap: 16px; margin: 14px 0 12px; }
+  header { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
   .emisor { display: flex; gap: 12px; align-items: flex-start; }
   .emisor img { max-height: 58px; max-width: 120px; object-fit: contain; }
   .emisor h1 { font-size: 15px; margin: 0 0 3px; color: #111827; }
@@ -103,7 +100,6 @@ export function hojaDeLaNotaDeVenta(d: NotaDeVentaParaImprimir): string {
     min-width: 190px; color: #3730a3; }
   .recuadro .rut { font-weight: 700; color: #111827; }
   .recuadro .grande { font-size: 18px; font-weight: 800; letter-spacing: 1px; margin: 3px 0; }
-  .recuadro .chico { font-size: 9px; color: #6366f1; }
   section { margin-top: 10px; }
   h2 { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: #4338ca;
     border-bottom: 1px solid #e0e7ff; padding-bottom: 3px; margin: 0 0 6px; }
@@ -120,10 +116,8 @@ export function hojaDeLaNotaDeVenta(d: NotaDeVentaParaImprimir): string {
   .obs p { margin: 2px 0; }
   .total { width: 240px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 10px;
     display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; }
-  .aviso { margin-top: 14px; color: #6b7280; font-size: 8.5px; text-align: center; }
 </style></head>
 <body>
-  <div class="banda">${LEYENDA_DE_LA_NOTA_DE_VENTA}</div>
   <header>
     <div class="emisor">
       ${e.logo ? `<img src="${escapar(e.logo)}" alt="">` : ''}
@@ -138,7 +132,6 @@ export function hojaDeLaNotaDeVenta(d: NotaDeVentaParaImprimir): string {
       ${e.rut ? `<div class="rut">R.U.T. ${escapar(rutConPuntos(e.rut))}</div>` : ''}
       <div class="grande">NOTA DE VENTA</div>
       <div>${escapar(d.que)}</div>
-      <div class="chico">Sin folio · sin timbre del SII</div>
     </div>
   </header>
 
@@ -181,7 +174,5 @@ export function hojaDeLaNotaDeVenta(d: NotaDeVentaParaImprimir): string {
     <div class="total"><span>Total (IVA incluido)</span><span class="num">${pesos(d.total)}</span></div>
   </div>
 
-  <p class="aviso">Generada por Eventia el ${fechaDeLaHoja(d.hoy)}. Si se necesita, la factura o la boleta electrónica se emite aparte, con su folio y el timbre del SII.</p>
-  <div class="banda" style="margin-top:8px">${LEYENDA_DE_LA_NOTA_DE_VENTA}</div>
 </body></html>`;
 }
