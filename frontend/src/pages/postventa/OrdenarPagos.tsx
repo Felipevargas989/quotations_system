@@ -203,19 +203,10 @@ export default function OrdenarPagos({
                         ) : (
                           clp(pago.monto)
                         )}
-                        {!pago.enLaCuotaDe &&
-                          pago.transferencia !== undefined && (
-                            <span className="block text-[11px] font-normal text-violet-700">
-                              de una transferencia de {clp(pago.transferencia)}
-                            </span>
-                          )}
-                        {/* Lo cargado se ve siempre que el comprobante lo
-                            corrige, también con tope (mejora 3, 11-12-2026). */}
-                        {pago.cargado !== undefined && (
-                            <span className="block text-[11px] font-normal text-amber-700">
-                              cargado {clp(pago.cargado)}
-                            </span>
-                          )}
+                        {/* Sin líneas chicas bajo el monto (Felipe, 11-12-2026,
+                            tras el 353 real): la transferencia entera y lo
+                            cargado ya están en «Lo que dicen los
+                            comprobantes». */}
                       </td>
                       <td className="py-1.5 px-2 whitespace-nowrap text-gray-500">
                         {fecha(pago.fecha)}

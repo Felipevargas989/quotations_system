@@ -166,9 +166,11 @@ describe("OrdenarPagos", () => {
     });
     const onOrdenado = abrir();
     expect(await screen.findByText("Total transferido")).toBeVisible();
-    expect(
-      screen.getByText(/de una transferencia de \$925\.700/),
-    ).toBeVisible();
+    // La fila del pago ya no lleva líneas chicas (Felipe, 11-12-2026): lo
+    // cargado queda solo en «Lo que dicen los comprobantes».
+    expect(screen.queryByText(/de una transferencia de/)).toBeNull();
+    expect(screen.queryByText(/^cargado /)).toBeNull();
+    expect(screen.getByText(/\(cargada \$888\.350\)/)).toBeVisible();
     expect(
       screen.getByText(/Sobran \$37\.350: ¿se devuelven al cliente/),
     ).toBeVisible();
