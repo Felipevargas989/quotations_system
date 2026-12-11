@@ -155,3 +155,95 @@ describe("La ficha de un competidor", () => {
     ).toBeInTheDocument();
   });
 });
+
+// «LO QUE HA GANADO» (decisión 164, 11-12-2026). Felipe: «necesito que
+// muestre el historial, pueden ser las últimas 30 o quizá agruparla de
+// alguna forma». Del mercado: licitaciones y compras ágiles juntas.
+const GANADAS: NonNullable<FichaDeMercado["ganadas"]> = {
+  resumen: {
+    ganadas_90_dias: 3,
+    monto_90_dias: 17_232_920,
+    ganadas: 33,
+    monto: 90_000_000,
+    ultima: null,
+  },
+  hasta: { licitaciones: "2026-12-10", compras_agiles: "2026-11-01" },
+  ultimas: [
+    {
+      codigo: "5040-282-COT26",
+      tipo: "compra_agil",
+      fecha: "2026-11-28",
+      nombre: "Malón de bienvenida",
+      organismo_codigo: "5040",
+      organismo: "ILUSTRE MUNICIPALIDAD DE QUILLON",
+      comuna: "Quillón",
+      region: "Región del Ñuble",
+      monto: 1_400_000,
+      oferentes: 1,
+    },
+    {
+      codigo: "1295444-47-COT26",
+      tipo: "compra_agil",
+      fecha: "2026-11-26",
+      nombre: "Paseo fin de año del Cementerio General",
+      organismo_codigo: "1295444",
+      organismo: "CORPORACION SOCIAL Y CULTURAL DE CONCEPCION",
+      comuna: null,
+      region: "Región del Biobío",
+      monto: 2_479_979,
+      oferentes: 2,
+    },
+    {
+      codigo: "4364-13-LE26",
+      tipo: "licitacion",
+      fecha: "2026-10-19",
+      nombre: "Día del Profesor y Asistentes",
+      organismo_codigo: "5040",
+      organismo: "Ilustre Municipalidad de Quillon",
+      comuna: "Quillón",
+      region: "Región del Ñuble",
+      monto: 13_352_941,
+      oferentes: 2,
+    },
+  ],
+};
+
+describe("Lo que ha ganado", () => {
+  it("las últimas, con compras ágiles, hasta cuándo llegan los datos, y agrupadas por mes o por comprador", async () => {
+    c.getFichaDeMercado.mockResolvedValue({ ...FICHA, ganadas: GANADAS });
+    pintar("77067895-1");
+    const seccion = (
+      await screen.findByRole("heading", { name: "Lo que ha ganado" })
+    ).closest("section") as HTMLElement;
+    const s = within(seccion);
+    expect(s.getByText(/En 90 días: 3 ganadas/)).toBeInTheDocument();
+    expect(s.getByText(/Ganó 33 en 3 años/)).toBeInTheDocument();
+    expect(
+      s.getByText(
+        /compras ágiles hasta noviembre 2026 \(las de diciembre llegan los primeros días de enero\)/,
+      ),
+    ).toBeInTheDocument();
+    // La lista, de la más nueva: la compra ágil del 28-11 primero.
+    const filas = s.getAllByRole("row").slice(1);
+    expect(filas).toHaveLength(3);
+    expect(filas[0]).toHaveTextContent("Compra ágil");
+    expect(filas[0]).toHaveTextContent("Ilustre Municipalidad de Quillon");
+    expect(filas[0]).toHaveTextContent("Malón de bienvenida");
+    expect(filas[2]).toHaveTextContent("Licitación");
+    // El enlace de una compra ágil va al buscador de compras ágiles.
+    expect(s.getByRole("link", { name: /5040-282-COT26/ })).toHaveAttribute(
+      "href",
+      expect.stringContaining("buscador.mercadopublico.cl"),
+    );
+
+    fireEvent.click(s.getByRole("button", { name: "Por comprador" }));
+    // Quillón, escrito de dos formas, es un solo comprador con 2 ganadas.
+    expect(
+      s.getByText(/^Ilustre Municipalidad de Quillon · 2 ganadas/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(s.getByRole("button", { name: "Por mes" }));
+    expect(s.getByText(/^noviembre 2026 · 2 ganadas/)).toBeInTheDocument();
+    expect(s.getByText(/^octubre 2026 · 1 ganada/)).toBeInTheDocument();
+  });
+});

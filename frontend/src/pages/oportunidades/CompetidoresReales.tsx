@@ -25,6 +25,11 @@ import {
   textoDeMercado,
   type VistaDeCompetidores,
 } from "./listaDeCompetidores";
+import {
+  textoDeHastaCuando,
+  textoDeLaUltimaGanada,
+  textoDeLos90Dias,
+} from "./ganadasDelCompetidor";
 import { urlCompetidor } from "./oportunidades.utils";
 
 // «TUS COMPETIDORES» (decisiones 70 y 71 del doc 17). Felipe, 23-10: "mis
@@ -33,7 +38,9 @@ import { urlCompetidor } from "./oportunidades.utils";
 // mercado"). Sale de las actas públicas de adjudicación, que se leen solas:
 // sin botón ("la lectura de actas debería ser automática y debería ser un
 // dato que me lo entregara"). Mientras se leen, la lista se pide cada 15 s.
-// «Parecido a ti» se sacó el 23-10.
+// «Parecido a ti» se sacó el 23-10. Desde la decisión 164 (11-12-2026),
+// también los que cotizaron en tus compras ágiles, y cada uno con lo último
+// que ganó y cuántas en 90 días, del mercado de ChileCompra.
 
 const CLAVE = ["oportunidades", "competencia"];
 
@@ -88,10 +95,15 @@ export default function CompetidoresReales() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-gray-500">
-          Con quién compites de verdad, según las actas de adjudicación: los que
-          ofertaron donde ofertaste tú, ganaras o perdieras, con lo que hacen en
-          tu zona, y los que sigues.
+          Con quién compites de verdad: los que ofertaron donde ofertaste tú, en
+          licitaciones y compras ágiles, ganaras o perdieras, con lo último que
+          ganaron, y los que sigues.
         </p>
+        {textoDeHastaCuando(data.hasta) && (
+          <p className="text-xs text-gray-500">
+            {textoDeHastaCuando(data.hasta)}
+          </p>
+        )}
         <p
           role="status"
           className="inline-flex items-center gap-2 text-sm text-gray-500"
@@ -285,6 +297,15 @@ function FilaDeCompetidor({
         <p className="text-sm text-gray-700">
           {textoDeEncuentros(c)}
           {precio && ` · ${precio}`}
+        </p>
+      )}
+      {c.mercado?.ultima && (
+        <p className="text-sm text-emerald-800">
+          {textoDeLaUltimaGanada(c.mercado)}
+          <span className="text-gray-600">
+            {" "}
+            · {textoDeLos90Dias(c.mercado)}
+          </span>
         </p>
       )}
       {c.participaciones > 0 && (

@@ -26,6 +26,7 @@ import { CompetenciaController } from './competencia/competencia.controller';
 import { CompetenciaRepository } from './competencia/competencia.repository';
 import { CompetenciaService } from './competencia/competencia.service';
 import { CotizantesService } from './competencia/cotizantes.service';
+import { GanadasDelMercadoRepository } from './competencia/ganadas-del-mercado.repository';
 import { OfertasDeLaCompetenciaService } from './competencia/ofertas-de-la-competencia.service';
 import { ResultadosRepository } from './competencia/resultados.repository';
 import { ResultadosDePostuladasService } from './competencia/resultados.service';
@@ -119,6 +120,7 @@ import { SemaforoService } from './semaforo/semaforo.service';
     SemaforoRepository,
     SemaforoService,
     CompetenciaRepository,
+    GanadasDelMercadoRepository,
     CompetenciaService,
     ActasDeLaZonaService,
     RubroService,

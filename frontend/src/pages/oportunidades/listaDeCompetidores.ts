@@ -79,8 +79,9 @@ export const textoDelPrecio = (
   return `Su precio: ${cifra} % ${diferencia < 0 ? "más barato" : "más caro"} que el tuyo${en}`;
 };
 
-/** «En tu zona: participó 12 veces, ganó 5 ($31.115.077) · más con DAEM
- *  Quillón». */
+/** «En las actas de tu zona: participó 12 veces, ganó 5 ($31.115.077) ·
+ *  más con DAEM Quillón». Desde la decisión 164 dice que son las actas: lo
+ *  ganado al día, con las compras ágiles, va en la línea de arriba. */
 export const textoDeMercado = (c: CompetidorReal): string => {
   const ganado =
     c.ganadas > 0 && c.monto_ganado > 0
@@ -89,7 +90,7 @@ export const textoDeMercado = (c: CompetidorReal): string => {
   const donde = c.comprador_principal
     ? ` · más con ${c.comprador_principal.nombre}`
     : "";
-  return `En tu zona: participó ${veces(c.participaciones)}, ganó ${c.ganadas}${ganado}${donde}`;
+  return `En las actas de tu zona: participó ${veces(c.participaciones)}, ganó ${c.ganadas}${ganado}${donde}`;
 };
 
 /** La lista con lo que se acaba de marcar: «Lo sigues» entra o sale, y

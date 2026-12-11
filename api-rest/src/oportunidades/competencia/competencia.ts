@@ -1,5 +1,10 @@
 import type { ActaDeAdjudicacion } from '../historia/acta';
 import { normalizarRut } from '../historia/ganadores';
+import type {
+  GanadaDelMercado,
+  HastaCuando,
+  ResumenDeGanadas,
+} from './ganadas';
 
 // COMPETIDORES REALES (decisiones 70 y 71 del doc 17). Felipe, 22-10: "en mis
 // competidores, podemos hacerle seguimiento a las empresas con las que he
@@ -128,6 +133,9 @@ export type CompetidorReal = {
   comprador_principal: { nombre: string; veces: number } | null;
   seguido: boolean;
   descartado: boolean;
+  /** Lo que ganó en el rubro según el mercado de ChileCompra, licitaciones
+   *  y compras ágiles (decisión 164): la última y cuántas en 90 días. */
+  mercado?: ResumenDeGanadas | null;
 };
 
 /** Una licitación donde ofertaron los dos. */
@@ -339,6 +347,13 @@ export type FichaDeMercado = {
   };
   encuentros: Encuentro[];
   licitaciones: ParticipacionDeMercado[];
+  /** «Lo que ha ganado» (decisión 164): las últimas 30 del rubro, del
+   *  mercado de ChileCompra, con licitaciones y compras ágiles. */
+  ganadas?: {
+    resumen: ResumenDeGanadas | null;
+    ultimas: GanadaDelMercado[];
+    hasta: HastaCuando;
+  };
 };
 
 /** Lo que ganó en la zona según la adjudicación (la API), con o sin acta. */
@@ -366,6 +381,9 @@ export function fichaDeMercado(d: {
   actas: ReadonlyMap<string, ActaDeAdjudicacion | null>;
   marca: MarcaDeCompetidor | null;
   nombreDeLaZona?: string | null;
+  /** Decisión 164: con algo ganado en el mercado igual tiene ficha. */
+  nombreDelMercado?: string | null;
+  ganoEnElMercado?: boolean;
 }): FichaDeMercado | null {
   const rut = normalizarRut(d.rut);
   const empresa = normalizarRut(d.rutEmpresa);
@@ -444,7 +462,9 @@ export function fichaDeMercado(d: {
       contigo: false,
     });
   }
-  if (licitaciones.length === 0 && !d.marca?.seguido) return null;
+  if (licitaciones.length === 0 && !d.marca?.seguido && !d.ganoEnElMercado) {
+    return null;
+  }
 
   const compradores = new Map<string, { veces: number; ganadas: number }>();
   for (const l of licitaciones) {
@@ -461,6 +481,7 @@ export function fichaDeMercado(d: {
     d.marca?.nombre?.trim() ||
     primera?.proveedor?.trim() ||
     d.nombreDeLaZona?.trim() ||
+    d.nombreDelMercado?.trim() ||
     rut;
   for (const l of licitaciones) {
     for (const g of l.ganadores)
