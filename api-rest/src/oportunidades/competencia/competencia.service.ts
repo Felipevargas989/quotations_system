@@ -77,7 +77,7 @@ export class CompetenciaService {
 
   /** Decisión 164: lo que viene del mercado no tumba la pantalla. Si la
    *  consulta falla o se corta (base lenta, PostgREST trabado, el motor sin
-   *  la migración 242), queda en el registro y se responde como antes, sin
+   *  la migración 243), queda en el registro y se responde como antes, sin
    *  lo ganado: `null` es «falló», nunca «no ganó nada». */
   private async delMercado<T>(
     que: string,

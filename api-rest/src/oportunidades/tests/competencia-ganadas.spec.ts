@@ -270,7 +270,7 @@ describe('La ficha, con lo que ha ganado', () => {
 });
 
 describe('Si el mercado falla, Competidores no se cae (decisión 164)', () => {
-  // Base lenta, PostgREST trabado o el motor sin la migración 242: la lista
+  // Base lenta, PostgREST trabado o el motor sin la migración 243: la lista
   // y la ficha responden como antes de lo ganado, el error queda en el
   // registro y la respuesta lo dice (nunca como «no ganó nada»).
   const CORTE = { message: 'canceling statement due to statement timeout' };

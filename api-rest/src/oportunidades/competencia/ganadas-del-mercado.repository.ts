@@ -19,7 +19,7 @@ import {
 } from './ganadas';
 
 // Lo que ganó cada competidor y dónde compitió con la empresa, desde el
-// mercado de ChileCompra (decisión 164 del doc 17; migración 242). Dato
+// mercado de ChileCompra (decisión 164 del doc 17; migración 243). Dato
 // público, sin empresa. Diez minutos en memoria: el mercado cambia de noche,
 // y la lista se vuelve a pedir cada 15 s mientras se leen actas.
 //

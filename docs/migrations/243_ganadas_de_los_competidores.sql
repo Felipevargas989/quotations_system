@@ -1,4 +1,4 @@
--- 242 · Lo que ganó cada competidor, al día (decisión 164 del doc 17).
+-- 243 · Lo que ganó cada competidor, al día (decisión 164 del doc 17).
 --
 -- Felipe, 11-12-2026: «¿Por qué la sección competidores no ha actualizado
 -- al Sol de Quillón sus últimas licitaciones que ha ganado? (…) La idea es
