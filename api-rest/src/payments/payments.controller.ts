@@ -30,7 +30,6 @@ import { MAX_BYTES_COMPROBANTE } from './comprobantes/leer-comprobante';
 import { LeerComprobanteService } from './comprobantes/leer-comprobante.service';
 import {
   CreateOverflowTransactionDto,
-  RectificarPagoDto,
   SobranteDelRegistroDto,
 } from './dto/create-overflow-transaction.dto';
 import { CreatePaymentPlanDto } from './dto/create-payment-plan.dto';
@@ -38,6 +37,7 @@ import { CreatePaymentTransactionDto } from './dto/create-payment-transaction.dt
 import { EditarPlanDto } from './dto/editar-plan.dto';
 import { AplicarOrdenDto, ProponerOrdenDto } from './dto/ordenar-pagos.dto';
 import { UpdatePaymentScheduleDto } from './dto/update-payment-schedule.dto';
+import { UpdatePaymentTransactionDto } from './dto/update-payment-transaction.dto';
 import { Payment, PaymentTransaction } from './entities/payment.entity';
 import { OrdenarPagosService } from './ordenar/ordenar-pagos.service';
 import { PaymentsService } from './payments.service';
@@ -280,17 +280,16 @@ export class PaymentsController {
   @Patch('transactions/:id')
   updatePaymentTransaction(
     @Param('id') paymentTransactionId: PaymentTransaction['id'],
-    @Body() updatePaymentTransactionDto: RectificarPagoDto,
+    @Body() updatePaymentTransactionDto: UpdatePaymentTransactionDto,
     @CurrentUser() user: User,
   ) {
     this.logger.info(
       `PATCH /payments/transactions/${paymentTransactionId} with updatePaymentTransactionDto ${JSON.stringify(updatePaymentTransactionDto)}`,
     );
-    return this.sobranteAlRegistrar.rectificar(
-      Number(paymentTransactionId),
+    return this.paymentsService.updatePaymentTransaction(
+      paymentTransactionId,
       updatePaymentTransactionDto,
       user.company_id,
-      user.id,
     );
   }
   // @Get(':id')
