@@ -135,6 +135,7 @@ Hay 58 tablas vigentes: 57 salen de las migraciones y `client_types` la usa el c
 | `refunds` | Reembolsos: monto, pagado, fecha, medio, comprobante y notas (158). Sin `company_id` | 03 | `0_initial_models.sql`; 7; 158 |
 | `portal_receipts` | Comprobantes que sube el cliente desde el portal, pendientes hasta que el equipo los confirma | 03 | 49 |
 | `fotos_del_plan_de_pagos` | La foto del plan de pagos (cuotas y piezas, jsonb) antes de cada «Ordenar pagos», con quién y cuándo; la más antigua es el plan acordado (doc 14). Solo `select` e `insert` para `service_role`, más `update` de la columna `adicional_cobrado` (241: lo que sobraba y se cobró como adicional, caso 353). EN EL LABORATORIO, no en producción | 03 | 240 y 241 |
+| `adicionales_cobrados` | Lo que sobraba al registrar un pago a mano o con BelIA y se cobró como adicional (doc 14, caso 353, sprint 2); la varita lo descuenta. RLS prendido, solo `select` e `insert` para `service_role`. EN EL LABORATORIO, no en producción | 03 | 242 |
 | `lecturas_de_comprobantes` | Lo que BelIA leyó de cada comprobante de pago, única por empresa y ruta: la caché de la varita (doc 14, doc 20 §27). EN EL LABORATORIO, no en producción | 03 | 240 |
 
 ### Catálogo de servicios
