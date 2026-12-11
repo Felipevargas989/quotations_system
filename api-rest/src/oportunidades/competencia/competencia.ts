@@ -165,7 +165,15 @@ const promedio = (xs: readonly number[]): number | null =>
  *  precio unitario de la MISMA línea: comparar los totales mezclaba líneas
  *  distintas (el 23-10 Centropan salió «3.984 % más caro» por ofertar otra
  *  cosa). Sin acta (una compra ágil), los totales, solo si cada uno ofertó
- *  una sola línea. */
+ *  una sola línea. Un precio más de 6 veces mayor o menor que el otro
+ *  (más de +500 %) se deja fuera: es una oferta mal tipeada (el 11-12-2026
+ *  Gescom salió «3.470 % más caro» por ofertar $490 M contra $3,5 M en una
+ *  sola licitación; decisión 164). */
+export const VECES_MAXIMAS_ENTRE_PRECIOS = 6;
+const comparable = (a: number, b: number): number | null =>
+  a / b > VECES_MAXIMAS_ENTRE_PRECIOS || b / a > VECES_MAXIMAS_ENTRE_PRECIOS
+    ? null
+    : (a / b - 1) * 100;
 export const diferenciasDePrecio = (
   suyo: string,
   tuyo: string,
@@ -187,7 +195,8 @@ export const diferenciasDePrecio = (
         )?.precio_unitario ?? null;
       const a = precio(s);
       const b = precio(t);
-      if (a !== null && b !== null) r.push((a / b - 1) * 100);
+      const d = a !== null && b !== null ? comparable(a, b) : null;
+      if (d !== null) r.push(d);
     }
     return r;
   }
@@ -197,7 +206,8 @@ export const diferenciasDePrecio = (
     su.lineas === 1 &&
     tu.lineas === 1
   ) {
-    return [(su.total_ofertado / tu.total_ofertado - 1) * 100];
+    const d = comparable(su.total_ofertado, tu.total_ofertado);
+    return d === null ? [] : [d];
   }
   return [];
 };
