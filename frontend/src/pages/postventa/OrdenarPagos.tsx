@@ -11,7 +11,11 @@ import {
 } from "../../services/payments.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatISOUTCDateToString, hoyEnChile } from "../../utils/dates";
-import { decisionDe, type EleccionDelSobrante } from "./decisionDelSobrante";
+import {
+  decisionDe,
+  eleccionInicial,
+  type EleccionDelSobrante,
+} from "./decisionDelSobrante";
 import SobranteDeLaVarita from "./SobranteDeLaVarita";
 
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
@@ -31,12 +35,7 @@ const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
  * (`SobranteDeLaVarita`).
  */
 
-const ELECCION_INICIAL: EleccionDelSobrante = {
-  destino: "reembolso",
-  devuelto: false,
-  fecha: "",
-  medio: "Transferencia",
-};
+const ELECCION_INICIAL: EleccionDelSobrante = eleccionInicial("");
 
 const CHIP: Record<EstadoDelComprobante, { texto: string; clase: string }> = {
   calza: { texto: "calza", clase: "bg-green-100 text-green-700" },

@@ -66,6 +66,7 @@ export default function FormularioDeRegistro({
   onCerrar,
   extra,
   leerComprobante,
+  sinTope = false,
 }: {
   readonly tono: keyof typeof TONOS;
   readonly titulo: string;
@@ -84,6 +85,11 @@ export default function FormularioDeRegistro({
   readonly extra?: ReactNode;
   /** «Registrar pago»: BelIA lee el comprobante al elegirlo. */
   readonly leerComprobante?: { quotationId: string; saldo: number };
+  /**
+   * «Registrar pago» desde el caso 353 (sprint 2): el monto puede pasar el
+   * saldo; lo que sobra se decide en `extra`. El reembolso sigue con tope.
+   */
+  readonly sinTope?: boolean;
 }) {
   const t = TONOS[tono];
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
@@ -154,7 +160,7 @@ export default function FormularioDeRegistro({
               value={campos.monto || undefined}
               onChange={(v) => aMano("monto", { monto: v || 0 })}
               min={0}
-              max={maximo}
+              max={sinTope ? undefined : maximo}
               formatThousands
               currency
               placeholder="0"
@@ -164,8 +170,10 @@ export default function FormularioDeRegistro({
           <p className="text-[11px] text-gray-400 mt-0.5">{ayudaMonto}</p>
           {belia.superaElSaldo && deBelia("monto") && (
             <p className="text-[11px] text-amber-700 mt-0.5">
-              BelIA leyó {clp(campos.monto)} y el saldo es {clp(maximo)}: revisa
-              el monto.
+              BelIA leyó {clp(campos.monto)} y el saldo es {clp(maximo)}
+              {sinTope
+                ? ": abajo eliges qué se hace con lo que sobra."
+                : ": revisa el monto."}
             </p>
           )}
         </div>
