@@ -22,7 +22,8 @@ import { urlMercadoPublico } from "./oportunidades.utils";
 // las últimas 30 del rubro, licitaciones y compras ágiles, del mercado de
 // ChileCompra; en una lista, por mes o por comprador. Arriba, hasta cuándo
 // llegan los datos: las compras ágiles del mes en curso llegan los primeros
-// días del mes siguiente.
+// días del mes siguiente. Si la consulta al mercado falló, lo dice en su
+// lugar: no es lo mismo que «no ganó nada».
 
 type Vista = "ultimas" | "mes" | "comprador";
 
@@ -33,10 +34,26 @@ const COLOR_DEL_TIPO: Record<GanadaDelMercado["tipo"], string> = {
 
 export default function LoQueHaGanado({
   ganadas,
+  error = false,
 }: {
-  readonly ganadas: NonNullable<FichaDeMercado["ganadas"]>;
+  readonly ganadas?: FichaDeMercado["ganadas"];
+  readonly error?: boolean;
 }) {
   const [vista, setVista] = useState<Vista>("ultimas");
+  if (!ganadas) {
+    if (!error) return null;
+    return (
+      <section className="bg-white rounded-lg shadow p-5 space-y-1">
+        <h2 className="text-sm font-semibold text-gray-900">
+          Lo que ha ganado
+        </h2>
+        <p role="alert" className="text-sm text-amber-800">
+          No pudimos traer lo que ha ganado. Vuelve a abrir la ficha en un rato;
+          lo de las actas, más abajo, sí está.
+        </p>
+      </section>
+    );
+  }
   const { resumen, ultimas, hasta } = ganadas;
   const hastaCuando = textoDeHastaCuando(hasta);
   const grupos: GrupoDeGanadas[] =

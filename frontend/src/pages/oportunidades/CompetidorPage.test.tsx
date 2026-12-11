@@ -246,4 +246,33 @@ describe("Lo que ha ganado", () => {
     expect(s.getByText(/^noviembre 2026 · 2 ganadas/)).toBeInTheDocument();
     expect(s.getByText(/^octubre 2026 · 1 ganada/)).toBeInTheDocument();
   });
+
+  it("si la consulta al mercado falló, lo dice en su lugar y no como «no ganó nada»", async () => {
+    c.getFichaDeMercado.mockResolvedValue({ ...FICHA, ganadas_error: true });
+    pintar("77067895-1");
+    const seccion = (
+      await screen.findByRole("heading", { name: "Lo que ha ganado" })
+    ).closest("section") as HTMLElement;
+    expect(within(seccion).getByRole("alert")).toHaveTextContent(
+      "No pudimos traer lo que ha ganado",
+    );
+    expect(within(seccion).queryByText(/No ganó nada/)).not.toBeInTheDocument();
+    // El resto de la ficha, de las actas, sigue ahí.
+    expect(screen.getByText(/Todas sus licitaciones/)).toBeInTheDocument();
+  });
+
+  it("una ganada en UF o dólares no trae monto en pesos: «—», no «$0»", async () => {
+    const enUF = { ...GANADAS.ultimas[0], codigo: "2173-67-LE24", monto: null };
+    c.getFichaDeMercado.mockResolvedValue({
+      ...FICHA,
+      ganadas: { ...GANADAS, ultimas: [enUF] },
+    });
+    pintar("77067895-1");
+    const seccion = (
+      await screen.findByRole("heading", { name: "Lo que ha ganado" })
+    ).closest("section") as HTMLElement;
+    const [fila] = within(seccion).getAllByRole("row").slice(1);
+    expect(fila).toHaveTextContent("—");
+    expect(fila).not.toHaveTextContent("$0");
+  });
 });

@@ -104,6 +104,12 @@ export default function CompetidoresReales() {
             {textoDeHastaCuando(data.hasta)}
           </p>
         )}
+        {data.ganadas_error && (
+          <p role="alert" className="text-sm text-amber-800">
+            No pudimos traer lo que han ganado: la lista sale con lo de las
+            actas. Vuelve a abrirla en un rato.
+          </p>
+        )}
         <p
           role="status"
           className="inline-flex items-center gap-2 text-sm text-gray-500"
