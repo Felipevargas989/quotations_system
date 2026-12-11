@@ -12,6 +12,7 @@ import { PaymentsCronService } from './payments-cron.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsRepository } from './payments.repository';
 import { PaymentsService } from './payments.service';
+import { SobranteAlRegistrarService } from './registrar/sobrante-al-registrar.service';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { PaymentsService } from './payments.service';
     OrdenarPagosService,
     OrdenarPagosRepository,
     LoQueSobraService,
+    SobranteAlRegistrarService,
     LeerComprobanteService,
   ],
   exports: [PaymentsService],

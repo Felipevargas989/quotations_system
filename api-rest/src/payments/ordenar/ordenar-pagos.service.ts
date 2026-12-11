@@ -670,7 +670,7 @@ export class OrdenarPagosService {
       sobrante = await this.loQueSobra.decidir(
         decision,
         porDecidir,
-        fotoId,
+        { fotoId: fotoId },
         companyId,
         quotationId,
       );

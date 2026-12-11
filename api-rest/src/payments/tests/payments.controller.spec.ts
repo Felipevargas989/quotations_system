@@ -6,6 +6,7 @@ import { LeerComprobanteService } from '../comprobantes/leer-comprobante.service
 import { OrdenarPagosService } from '../ordenar/ordenar-pagos.service';
 import { PaymentsController } from '../payments.controller';
 import { PaymentsService } from '../payments.service';
+import { SobranteAlRegistrarService } from '../registrar/sobrante-al-registrar.service';
 
 // Esqueleto reparado (Fase 2 Bloque B): el controller se construye con
 // sus servicios mockeados — nunca instanciar servicios reales acá.
@@ -27,6 +28,7 @@ describe('PaymentsController', () => {
         provideMock(PaymentsService),
         // La varita y BelIA que lee el comprobante (doc 14, 10-12-2026).
         provideMock(OrdenarPagosService),
+        provideMock(SobranteAlRegistrarService),
         provideMock(LeerComprobanteService),
         { provide: PinoLogger, useValue: mockPinoLogger() },
       ],

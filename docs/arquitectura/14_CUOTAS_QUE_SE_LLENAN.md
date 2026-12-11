@@ -28,6 +28,13 @@
 > `feature/varita-reembolso`; migración 241, que se corre a mano). Ver
 > «Pagaron de más» en la sección de la varita.
 >
+> **11-12-2026 · Lo que sobra al registrar un pago (caso 353, sprint 2)**:
+> «Registrar pago», a mano o con lo que leyó BelIA, anota lo que llegó al
+> banco aunque pase el saldo (también con el evento ya pagado) y pregunta
+> lo mismo que la varita. **EN EL LABORATORIO, no en producción** (rama
+> `feature/varita-sobrante-al-registrar`; migración 242, a mano). Ver
+> «Pagaron de más», punto 8.
+>
 > Reemplaza la regla 2 ("cuadratura de la cuota", 20-07), las reglas 5 y
 > 6 (rectificar no derrama; borrar no toca otras cuotas) y la regla 16
 > ("si baja el total, desde la última") del mapa
@@ -360,9 +367,30 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
 6. **El permiso**: el reembolso lo crea quien puede ordenar (`pagos_ordenar`,
    que de fábrica tienen operaciones y administración, los mismos que
    registran reembolsos en Post-Venta).
-7. **Alcance**: este sprint es solo la varita. El mismo aviso al registrar
-   un pago a mano y cuando BelIA lee un comprobante es el sprint siguiente,
-   con la misma pieza (Felipe: «Dos sprints»).
+7. **Alcance**: el sprint 1 fue solo la varita; el aviso al registrar un
+   pago es el sprint 2 (punto 8), con la misma pieza (Felipe: «Dos
+   sprints»).
+8. **Al registrar un pago (sprint 2, 11-12-2026, EN EL LABORATORIO)**:
+   «Registrar pago» deja escribir más que el saldo, a mano o con lo que leyó
+   BelIA del comprobante (su aviso «supera el saldo» ahora dice «abajo eliges
+   qué se hace con lo que sobra»). Se anota lo que llegó al banco, entero, en
+   una sola pieza: llena las cuotas con saldo y lo que pasa queda en la
+   última, que se ve violeta «pagada $X de $Y». Debajo, el aviso rojo «Este
+   pago pasa el saldo: se anota $X, lo que llegó al banco» y la misma
+   pregunta de la varita (`PreguntaDelSobrante`, compartida con
+   `SobranteDeLaVarita`). Lo que se pregunta lo calcula el motor
+   (`POST /payments/transactions/sobrante`, sin cambiar nada): lo pagado más
+   este pago, menos lo que cuesta, menos lo que ya es reembolso o adicional.
+   Sin decidir, el motor no registra (400); si cambió mientras se escribía,
+   409. Decisiones de Felipe (11-12-2026): **con el evento ya pagado, el
+   botón sigue** («Sí, dejarlo») y todo el monto va a la pregunta; **lo hace
+   quien registra pagos** (el mismo `postventa` de «Registrar pago», sin
+   permiso nuevo). Un evento anulado sin saldo no ofrece registrar. El
+   adicional del registro no tiene foto de la varita: va a la tabla
+   `adicionales_cobrados` (migración 242), que la varita también descuenta.
+   Si el reembolso o el adicional no se alcanzan a anotar, el pago queda y
+   la pantalla dice que se apriete la varita. **Fuera de este sprint**:
+   confirmar un comprobante del portal sigue con el tope del saldo.
 
 Si el reembolso o el adicional no se alcanzan a anotar, lo ordenado queda,
 la pantalla lo dice y la varita lo vuelve a proponer. «Sí, ordenar» manda
@@ -434,9 +462,9 @@ cuota queda sin cubrir).
 | El servicio | `api-rest/src/payments/ordenar/ordenar-pagos.service.ts` (`proponer`, `aplicar`, `planAcordado`) y `ordenar-pagos.repository.ts`; lo que sobra en `lo-que-sobra.service.ts` (caso 353) y la fecha del comprobante en `fecha-del-comprobante.ts` (caso 413) |
 | La lectura | `api-rest/src/payments/comprobantes/leer-comprobante.ts` (pura) y `leer-comprobante.service.ts` (doc 20 §27) |
 | Rutas | `payments.controller.ts`: `proponerOrden`, `aplicarOrden`, `planAcordado`, `leerElComprobante` |
-| Base | `docs/migrations/240_plan_de_pagos_acordado.sql` y `241_varita_adicional_cobrado.sql` (y sus reversas) |
-| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx` y `decisionDelSobrante.ts` (lo que sobra), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
-| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada), `ordenar-pagos-sobrante.servicio.spec.ts` (el 353: reembolso pendiente, devuelto, adicional y comprobante por menos), con la base en memoria en `base-de-la-varita.ts` |
+| Base | `docs/migrations/240_plan_de_pagos_acordado.sql`, `241_varita_adicional_cobrado.sql` y `242_adicionales_cobrados.sql` (y sus reversas) |
+| Pantalla | `frontend/src/pages/postventa/OrdenarPagos.tsx` (el modal), `SobranteDeLaVarita.tsx`, `PreguntaDelSobrante.tsx` y `decisionDelSobrante.ts` (lo que sobra), `RegistrarPagoPanel.tsx` (registrar con lo que sobra), `PlanAcordado.tsx`, el botón en `PlanDePagosDelEvento.tsx`, `pagadaDeMas` en `estadoCuota.tsx` |
+| Pruebas | `payments/tests/plan-ordenado.spec.ts` (el ejemplo de Felipe, los casos, «ya ordenado» e idempotencia), `ordenar-pagos.servicio.spec.ts` (de punta a punta, la foto primero, 409 y el llenado que no parte nada), `ordenar-pagos-sobrante.servicio.spec.ts` (el 353: reembolso pendiente, devuelto, adicional y comprobante por menos), `registrar-con-sobrante.servicio.spec.ts` (sprint 2: el 353 a mano, 400, 409, reembolso, devuelto, adicional, saldo $0), con la base en memoria en `base-de-la-varita.ts`; en pantalla, `RegistrarPagoPanel.test.tsx` |
 
 ## El reloj de la noche (error encontrado el 07-10-2026)
 

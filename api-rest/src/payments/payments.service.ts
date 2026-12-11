@@ -765,6 +765,12 @@ export class PaymentsService {
     companyId: Company['id'],
     /** Quién lo registra: el usuario de la sesión (10-12-2026). */
     registradoPor?: string,
+    /**
+     * Pagaron de más (doc 14, caso 353, sprint 2): `SobranteAlRegistrar`
+     * ya decidió qué se hace con lo que pasa el saldo. Sin esto, el tope
+     * sigue siendo el saldo (el portal del cliente, por ejemplo).
+     */
+    dejarPasarElSaldo = false,
   ) {
     this.logger.info(
       `createOverflowPaymentTransaction with dto ${JSON.stringify(dto)}`,
@@ -781,7 +787,7 @@ export class PaymentsService {
     const montos = vivas.map((c) => Math.round(Number(c.amount)));
     const pagado = piezas.reduce((s, p) => s + Number(p.amount), 0);
     const saldo = montos.reduce((s, m) => s + m, 0) - pagado;
-    if (dto.amount > saldo) {
+    if (dto.amount > saldo && !dejarPasarElSaldo) {
       throw new BadRequestException(
         `El monto no puede exceder el saldo pendiente total (${saldo})`,
       );
@@ -813,7 +819,9 @@ export class PaymentsService {
     try {
       const { error: txError } =
         await this.paymentsRepository.createPaymentTransaction({
-          payment_id: distribution[0]?.payment_id ?? vivas[0].id,
+          // Con el evento ya pagado, la pieza va a la última cuota (ahí
+          // queda lo que sobra, como en el llenado).
+          payment_id: distribution[0]?.payment_id ?? vivas[vivas.length - 1].id,
           quotation_id: dto.quotation_id,
           amount: dto.amount,
           payment_method: dto.payment_method,
@@ -866,6 +874,25 @@ export class PaymentsService {
     }
 
     return { total: dto.amount, distribution };
+  }
+
+  /**
+   * Cuánto pasa del total este pago (doc 14, caso 353, sprint 2): lo que
+   * cuestan las cuotas vivas y lo que quedaría pagado de más con él (cero
+   * o negativo si cabe). Las «pagadas por fuera» no cuentan, como en el
+   * saldo del registro.
+   */
+  async cuantoPasaDelTotal(
+    quotationId: Quotation['id'],
+    companyId: Company['id'],
+    monto: number,
+  ): Promise<{ cuesta: number; sobra: number }> {
+    const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
+    const cuesta = cuotas
+      .filter((c) => !c.pagadaPorFuera)
+      .reduce((s, c) => s + Math.round(Number(c.amount)), 0);
+    const pagado = piezas.reduce((s, p) => s + Number(p.amount), 0);
+    return { cuesta, sobra: pagado + monto - cuesta };
   }
 
   /**

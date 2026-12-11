@@ -28,7 +28,10 @@ import { Quotation } from 'src/quotations/entities/quotation.entity';
 import type { User } from 'src/users/entities/user.entity';
 import { MAX_BYTES_COMPROBANTE } from './comprobantes/leer-comprobante';
 import { LeerComprobanteService } from './comprobantes/leer-comprobante.service';
-import { CreateOverflowTransactionDto } from './dto/create-overflow-transaction.dto';
+import {
+  CreateOverflowTransactionDto,
+  SobranteDelRegistroDto,
+} from './dto/create-overflow-transaction.dto';
 import { CreatePaymentPlanDto } from './dto/create-payment-plan.dto';
 import { CreatePaymentTransactionDto } from './dto/create-payment-transaction.dto';
 import { EditarPlanDto } from './dto/editar-plan.dto';
@@ -38,6 +41,7 @@ import { UpdatePaymentTransactionDto } from './dto/update-payment-transaction.dt
 import { Payment, PaymentTransaction } from './entities/payment.entity';
 import { OrdenarPagosService } from './ordenar/ordenar-pagos.service';
 import { PaymentsService } from './payments.service';
+import { SobranteAlRegistrarService } from './registrar/sobrante-al-registrar.service';
 
 // El plan de pagos, los abonos y los reembolsos entran con Gestiona y
 // Cobra (paso 3.2, 14-09-2026). La lectura de cuotas de una cotización
@@ -51,6 +55,7 @@ import { PaymentsService } from './payments.service';
 @Controller('payments')
 export class PaymentsController {
   constructor(
+    private readonly sobranteAlRegistrar: SobranteAlRegistrarService,
     private readonly paymentsService: PaymentsService,
     private readonly logger: PinoLogger,
     // Recepción ve las cuotas solo de lo que ve (doc 21).
@@ -224,10 +229,34 @@ export class PaymentsController {
     this.logger.info(
       `POST /payments/transactions/overflow with user ${user.id}`,
     );
-    return this.paymentsService.createOverflowPaymentTransaction(
+    // Desde el sprint 2 del caso 353 (doc 14, «Pagaron de más»), el pago
+    // puede pasar el saldo con la decisión de lo que sobra.
+    return this.sobranteAlRegistrar.registrar(
       createOverflowTransactionDto,
       user.company_id,
       user.id,
+    );
+  }
+
+  /**
+   * «Registrar pago»: cuánto sobraría con este monto y qué falta decidir
+   * (doc 14, caso 353, sprint 2). No cambia nada.
+   */
+  @Roles(...OPERATIONS_AND_UP)
+  @Permiso('postventa')
+  @DelEvento({ body: 'quotation_id' })
+  @Post('transactions/sobrante')
+  sobranteDelRegistro(
+    @Body() dto: SobranteDelRegistroDto,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(
+      `POST /payments/transactions/sobrante with user ${user.id}`,
+    );
+    return this.sobranteAlRegistrar.cuantoSobra(
+      dto.quotation_id,
+      dto.amount,
+      user.company_id,
     );
   }
 

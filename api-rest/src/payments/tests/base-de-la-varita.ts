@@ -12,6 +12,7 @@ import { OrdenarPagosRepository } from '../ordenar/ordenar-pagos.repository';
 import { OrdenarPagosService } from '../ordenar/ordenar-pagos.service';
 import { PaymentsRepository } from '../payments.repository';
 import { PaymentsService } from '../payments.service';
+import { SobranteAlRegistrarService } from '../registrar/sobrante-al-registrar.service';
 
 /**
  * LA BASE EN MEMORIA DE LAS PRUEBAS DE LA VARITA (doc 14 §Ordenar pagos).
@@ -98,7 +99,17 @@ export class Base {
       this.piezas = this.piezas.filter((p) => !ids.includes(p.id));
       return this.ok(null);
     }),
-    createPaymentTransaction: jest.fn(),
+    // Como el de verdad: la pieza nueva entra a la cuota que le dicen.
+    createPaymentTransaction: jest.fn((t: Omit<Pieza, 'id' | 'created_at'>) => {
+      const id = 9000 + this.piezas.length;
+      this.piezas.push({
+        ...{ notes: null, receipt_photo_url: null },
+        ...t,
+        id,
+        created_at: `${t.transaction_date}T18:00:00Z`,
+      } as Pieza);
+      return this.ok({ id });
+    }),
   };
 
   ordenarRepo = {
@@ -126,6 +137,15 @@ export class Base {
       this.adicionales.push(monto);
       return Promise.resolve();
     }),
+    adicionalDelRegistro: jest.fn(() =>
+      Promise.resolve(this.adicionalesDelRegistro.reduce((s, x) => s + x, 0)),
+    ),
+    anotarAdicionalDelRegistro: jest.fn(
+      (_e: number, _q: string, monto: number) => {
+        this.adicionalesDelRegistro.push(monto);
+        return Promise.resolve();
+      },
+    ),
   };
 
   /** Los reembolsos de la cotización (la tabla `refunds`). */
@@ -137,6 +157,8 @@ export class Base {
   }[] = [];
   /** Lo anotado como adicional cobrado en cada orden (migración 241). */
   adicionales: number[] = [];
+  /** Lo anotado como adicional al registrar un pago (migración 242). */
+  adicionalesDelRegistro: number[] = [];
   refunds = {
     findByQuotation: jest.fn(() =>
       Promise.resolve(this.reembolsos.map((r) => ({ ...r }))),
@@ -191,21 +213,27 @@ export class Base {
       this.correo as unknown as EmailService,
       mockPinoLogger() as unknown as PinoLogger,
     );
+    const loQueSobra = new LoQueSobraService(
+      this.ordenarRepo as unknown as OrdenarPagosRepository,
+      this.refunds as unknown as RefundsService,
+      mockPinoLogger() as unknown as PinoLogger,
+    );
     const varita = new OrdenarPagosService(
       this.ordenarRepo as unknown as OrdenarPagosRepository,
       this.repo as unknown as PaymentsRepository,
       pagos,
       quotations,
       this.lector as unknown as LeerComprobanteService,
-      new LoQueSobraService(
-        this.ordenarRepo as unknown as OrdenarPagosRepository,
-        this.refunds as unknown as RefundsService,
-        mockPinoLogger() as unknown as PinoLogger,
-      ),
+      loQueSobra,
       mockPinoLogger() as unknown as PinoLogger,
       this.bitacora as unknown as QuotationFollowupsService,
     );
-    return { pagos, varita };
+    const registro = new SobranteAlRegistrarService(
+      pagos,
+      loQueSobra,
+      mockPinoLogger() as unknown as PinoLogger,
+    );
+    return { pagos, varita, registro };
   }
 
   plan() {
