@@ -111,7 +111,91 @@ describe("OrdenarPagos", () => {
     const onOrdenado = abrir();
     fireEvent.click(await screen.findByText("Sí, ordenar"));
     await waitFor(() => expect(onOrdenado).toHaveBeenCalled());
-    expect(s.aplicarOrden).toHaveBeenCalledWith("q1", "a".repeat(32));
+    expect(s.aplicarOrden).toHaveBeenCalledWith("q1", "a".repeat(32), null);
+  });
+
+  // El 353 (caso del 10-12-2026): los comprobantes suman $37.350 más que el
+  // evento. La varita muestra lo leído, deja las cuotas en el total y
+  // pregunta qué se hace con lo que sobra.
+  const propuesta353 = () =>
+    propuesta({
+      total: 1814100,
+      pagos: [
+        {
+          numero: 1,
+          medio: "Transferencia",
+          monto: 300000,
+          fecha: "2026-01-28",
+          comprobante: "calza",
+        },
+        {
+          numero: 2,
+          medio: "Transferencia",
+          monto: 625750,
+          fecha: "2026-01-30",
+          comprobante: "calza",
+        },
+        {
+          numero: 3,
+          medio: "Transferencia",
+          monto: 888350,
+          fecha: "2026-02-20",
+          comprobante: "calza",
+          transferencia: 925700,
+          cargado: 888350,
+        },
+      ],
+      saldos: [],
+      avisos: [],
+      sobra: {
+        transferido: 1851450,
+        cuesta: 1814100,
+        sobra: 37350,
+        yaReembolsado: 0,
+        yaAdicional: 0,
+        porDecidir: 37350,
+      },
+    });
+
+  it("caso 353: muestra lo que sobra y, por defecto, manda el reembolso pendiente", async () => {
+    s.proponerOrden.mockResolvedValue(propuesta353());
+    s.aplicarOrden.mockResolvedValue({
+      ordenado: true,
+      yaOrdenado: false,
+      cuotas: 3,
+    });
+    const onOrdenado = abrir();
+    expect(await screen.findByText("Total transferido")).toBeVisible();
+    expect(
+      screen.getByText(/de una transferencia de \$925\.700/),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/Sobran \$37\.350: ¿se devuelven al cliente/),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText("Sí, ordenar"));
+    await waitFor(() => expect(onOrdenado).toHaveBeenCalled());
+    expect(s.aplicarOrden).toHaveBeenCalledWith("q1", "a".repeat(32), {
+      monto: 37350,
+      destino: "reembolso",
+    });
+  });
+
+  it("caso 353: «Se cobró un adicional» lo manda sin reembolso", async () => {
+    s.proponerOrden.mockResolvedValue(propuesta353());
+    s.aplicarOrden.mockResolvedValue({
+      ordenado: true,
+      yaOrdenado: false,
+      cuotas: 3,
+    });
+    abrir();
+    fireEvent.click(await screen.findByText("Se cobró un adicional"));
+    fireEvent.click(screen.getByText("Sí, ordenar"));
+    await waitFor(() =>
+      expect(s.aplicarOrden).toHaveBeenCalledWith("q1", "a".repeat(32), {
+        monto: 37350,
+        destino: "adicional",
+      }),
+    );
   });
 
   it("falta un comprobante: lista lo pendiente y no ofrece ordenar", async () => {

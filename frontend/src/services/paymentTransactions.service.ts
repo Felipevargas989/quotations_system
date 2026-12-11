@@ -3,6 +3,7 @@ import { Client } from "../types/clients.types";
 import { Refund } from "../types/refunds.types";
 import { apiRequest } from "./api";
 import { celebrarConBelia } from "../utils/celebrarConBelia";
+import type { DecisionDelSobrante, PropuestaDeOrden } from "./payments.service";
 
 // TODO: Move this to the types folder
 export interface PaymentTransaction {
@@ -84,12 +85,15 @@ export const createOverflowPayment = async (payload: {
   transaction_date: string;
   notes?: string;
   receipt_photo_url?: string;
+  /** Qué se hace con lo que pasa del total (caso 353, sprint 2). */
+  sobrante?: DecisionDelSobrante | null;
 }): Promise<{ data: OverflowPaymentResult }> => {
   try {
+    const { sobrante, ...pago } = payload;
     const response = await apiRequest(
       `${API_ROUTES.PAYMENTS_TRANSACTIONS_OVERFLOW}`,
       "POST",
-      payload,
+      sobrante ? { ...pago, sobrante } : pago,
     );
     // Un abono registrado: BelIA celebra (doc 20 §8b).
     celebrarConBelia();
@@ -98,6 +102,32 @@ export const createOverflowPayment = async (payload: {
     console.error("Error creating overflow payment:", error);
     throw error;
   }
+};
+
+/**
+ * «Registrar pago»: cuánto sobraría con este monto (doc 14, caso 353,
+ * sprint 2). No cambia nada; `porDecidir` es lo que falta decidir.
+ */
+export const sobranteDelRegistro = async (
+  quotationId: string,
+  amount: number,
+): Promise<NonNullable<PropuestaDeOrden["sobra"]>> =>
+  apiRequest(API_ROUTES.PAYMENTS_TRANSACTIONS_SOBRANTE, "POST", {
+    quotation_id: quotationId,
+    amount,
+  });
+
+/**
+ * Lo cobrado como adicional, por evento (doc 14 «Pagaron de más», puntos 9
+ * y 10): es parte del precio del evento. Si falla, el error sube como el de
+ * los pagos (revisión del 11-12-2026, mejora 4): sin el adicional la lista
+ * mostraría saldos falsos, así que no se devuelve {} en silencio.
+ */
+export const getAdicionalesPorEvento = async (): Promise<
+  Record<string, number>
+> => {
+  const data = await apiRequest(API_ROUTES.PAYMENTS_ADICIONALES_MAP, "GET");
+  return (data || {}) as Record<string, number>;
 };
 
 export const deletePaymentTransaction = async (transactionId: number) => {

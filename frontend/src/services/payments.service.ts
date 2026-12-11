@@ -110,9 +110,16 @@ export interface PropuestaDeOrden {
   pagos: {
     numero: number;
     medio: string | null;
+    /** Lo que queda en su cuota (con tope, puede ser menos que el pago). */
     monto: number;
     fecha: string;
     comprobante: EstadoDelComprobante;
+    /** El pago entero, si su cuota se queda con menos (caso 353). */
+    transferencia?: number;
+    /** Lo cargado, si el comprobante dice otro monto. */
+    cargado?: number;
+    /** Un pago que ya no cabe: la cuota donde queda. */
+    enLaCuotaDe?: number;
   }[];
   saldos: {
     payment_number: number;
@@ -122,6 +129,16 @@ export interface PropuestaDeOrden {
     status: string;
   }[];
   avisos: string[];
+  /** Pagaron de más (caso 353, doc 14): lo que dicen los comprobantes
+   *  contra lo que cuesta el evento; `porDecidir` lo pide «Sí, ordenar». */
+  sobra?: {
+    transferido: number;
+    cuesta: number;
+    sobra: number;
+    yaReembolsado: number;
+    yaAdicional: number;
+    porDecidir: number;
+  };
   /** Lo que falta para poder ordenar: comprobantes que no están, no se
    *  leen o no calzan con lo cargado (Felipe, 10-12-2026, caso 210). */
   pendientes?: string[];
@@ -134,13 +151,22 @@ export const proponerOrden = async (
     quotation_id: quotationId,
   }) as Promise<PropuestaDeOrden>;
 
+/** Qué se hace con lo que sobra al ordenar (caso 353). */
+export interface DecisionDelSobrante {
+  monto: number;
+  destino: "reembolso" | "adicional";
+  devuelto?: { fecha: string; medio: string } | null;
+}
+
 export const aplicarOrden = async (
   quotationId: Quotation["id"],
   huella: string,
+  sobrante?: DecisionDelSobrante | null,
 ): Promise<{ ordenado: boolean; yaOrdenado: boolean; cuotas: number }> =>
   apiRequest(API_ROUTES.PAYMENTS_ORDENAR, "POST", {
     quotation_id: quotationId,
     huella,
+    ...(sobrante ? { sobrante } : {}),
   }) as Promise<{ ordenado: boolean; yaOrdenado: boolean; cuotas: number }>;
 
 /** El plan acordado: la foto más antigua del plan (null si nunca se

@@ -1340,6 +1340,42 @@ ventanilla de chat (§7).
 | El servicio | `api-rest/src/payments/comprobantes/leer-comprobante.service.ts` |
 | La pantalla | `frontend/src/hooks/useLeerComprobante.ts`, `frontend/src/pages/postventa/lecturaDelComprobante.ts` (la mezcla, pura) y `FormularioDeRegistro.tsx` |
 | Pruebas | `payments/tests/leer-comprobante.spec.ts`; `frontend/src/pages/postventa/lecturaDelComprobante.test.ts` |
+
+### 27.1 El comprobante primero (Felipe, 11-12-2026; EN EL LABORATORIO)
+
+Felipe: *«para seguir bien el flujo lógico de cuando uno carga un pago, que
+primero se suba el comprobante y mientras BelIA lee los comprobantes, que se
+achure todo y (…) evitemos el error humano y lea sola automáticamente el
+comprobante, se carguen los datos y dé la chance, después de que se cargan,
+de que se puedan corregir»*. Rama `feature/comprobante-primero`.
+
+Antes (medido ese día): el comprobante iba cuarto, después de monto, fecha
+y medio; la lectura ya partía sola al elegirlo, pero mientras leía se podía
+escribir (lo tipeado no se pisaba) y no había tiempo máximo.
+
+Ahora, solo en **«Registrar pago»** (donde BelIA lee):
+
+- El **comprobante va arriba**, antes de monto, fecha y medio.
+- Al adjuntarlo BelIA lo lee sola, sin botón, y el resto del formulario
+  (monto, fecha, medio, notas, la pregunta de lo que sobra) queda
+  **achurado** dentro de un `fieldset` desactivado, con «BelIA está
+  leyendo el comprobante: espera un momento, los datos se cargan solos.»;
+  «Registrar» espera.
+- Se **suelta siempre**: al terminar (lo leído queda cargado, con su chip,
+  y todo se corrige a mano), al fallar (Toast), si no es un comprobante o no
+  encontró nada («BelIA no encontró monto, fecha ni medio: llénalos a
+  mano.») y a los **15 s** (`MAXIMO_DE_LECTURA_MS`; «BelIA tardó demasiado»,
+  y la respuesta tardía ya no cuenta).
+- Efectivo sigue sin exigir comprobante: sin adjuntar, nada se bloquea.
+
+**Registrar y Editar reembolso** (mismo `FormularioDeRegistro`, en rojo)
+siguen en su orden: ahí BelIA no lee y no hay nada que esperar. Si Felipe lo
+quiere homogéneo, es una línea (`primero`).
+
+Pruebas: `frontend/src/pages/postventa/FormularioDeRegistro.test.tsx`
+(«El comprobante primero»: orden, bloqueado mientras lee, suelto al terminar,
+al fallar, sin comprobante y por tiempo, lo leído se corrige, efectivo sin
+adjuntar).
 ## 28. «En el hilo»: el correo a pedido en el último hilo con el cliente (10-12-2026; rama `fix/belia-hilo-del-cliente`, sin fusionar)
 
 **Lo que pasó.** El 10-12-2026, en producción, Felipe le pidió a BelIA que

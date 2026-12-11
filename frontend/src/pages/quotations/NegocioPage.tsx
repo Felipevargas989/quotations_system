@@ -667,7 +667,7 @@ export default function NegocioPage() {
                  hay pagos aún (paidAmount 0). */
               <ServiciosTab
                 quote={detalle}
-                paidAmount={0}
+                plata={{ pagado: 0, reembolsado: 0, adicional: 0 }}
                 onSaved={() => {
                   void queryClient.invalidateQueries({
                     queryKey: ["quotation", id],

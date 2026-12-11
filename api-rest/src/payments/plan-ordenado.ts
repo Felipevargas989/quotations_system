@@ -22,7 +22,12 @@
  *    comentario y su nota (Felipe: no se funden, para el flujo de caja);
  *  - todo suma AL PESO el total de la cotización y nunca hay una cuota en
  *    $0.
- * La varita ordena con LO CARGADO: nunca corrige un monto ni una fecha.
+ * Esta regla ordena con las piezas que recibe: el servicio le pasa las ya
+ * corregidas al comprobante (`transferencias-reales.ts`, regla 4).
+ *
+ * Con `tope` (caso 353, pagaron de más): las cuotas nunca pasan del total;
+ * el pago que cruza el tope se queda con lo que cabe y lo que sobra queda
+ * en esa misma cuota, junto a los pagos que ya no caben (`cuotaDelPago`).
  *
  * «Ya ordenado»: con los pagos en su orden, el pago k ocupa la cuota viva k
  * entera —sus piezas están todas ahí, ninguna pieza de otro pago la toca y
@@ -98,6 +103,12 @@ export type PlanOrdenado =
       /** Las filas de hoy que sobran: se borran al final. */
       readonly borrar: string[];
       readonly total: number;
+      /** Lo pagado por sobre lo que suman las cuotas por cobrar (solo con
+       *  `tope`; si no, 0). Queda en la cuota del último pago que cabe. */
+      readonly sobrante: number;
+      /** La cuota de cada pago, por el grupo del pago que la define: un
+       *  pago que ya no cabe va a la cuota del último que cupo. */
+      readonly cuotaDelPago: Readonly<Record<string, string>>;
     }
   | { readonly ok: false; readonly motivo: string };
 
@@ -162,6 +173,13 @@ export function planOrdenado(
   piezas: readonly PiezaParaOrdenar[],
   totalCrudo: number | string | null | undefined,
   hoy: string,
+  opciones: {
+    /** Pagaron de más (Felipe, 10-12-2026, caso 353): las cuotas nunca
+     *  pasan del total y lo que sobra queda en la cuota del último pago
+     *  que cabe; la varita propone qué hacer con eso. Sin `tope`, pagar de
+     *  más frena como siempre. */
+    tope?: boolean;
+  } = {},
 ): PlanOrdenado {
   const total = pesos(totalCrudo);
   const enOrden = [...cuotas].sort(
@@ -202,13 +220,15 @@ export function planOrdenado(
       motivo: `Las cuotas suman ${clp(planActual)} y la cotización vale ${clp(total)}: arregla el plan antes de ordenar (si el total cambió hace poco, recarga la página).`,
     };
   }
-  if (pagado > suma(montos)) {
+  const cabeEnElPlan = suma(montos);
+  const sobrante = Math.max(0, pagado - cabeEnElPlan);
+  if (sobrante > 0 && (!opciones.tope || cabeEnElPlan <= 0)) {
     return {
       ok: false,
       motivo: `Lo pagado (${clp(pagado)}) supera lo que suman las cuotas por cobrar (${clp(suma(montos))}): revisa los pagos antes de ordenar.`,
     };
   }
-  let resto = pagado;
+  let resto = pagado - sobrante;
   const saldos = montos.map((m) => {
     const cubre = Math.min(m, resto);
     resto -= cubre;
@@ -234,12 +254,25 @@ export function planOrdenado(
       status: 'pagado',
     });
   }
+  // Cada pago, su cuota, hasta donde cabe; el que cruza el tope se queda
+  // con lo que cabe y los que vienen después van a esa misma cuota.
+  const cuotaDelPago: Record<string, string> = {};
+  let cabe = cabeEnElPlan;
+  let ultima = '';
   for (const p of pagos) {
+    if (cabe <= 0) {
+      cuotaDelPago[p.grupo] = ultima;
+      continue;
+    }
+    const monto = Math.min(p.monto, cabe);
+    cabe -= monto;
+    cuotaDelPago[p.grupo] = p.grupo;
+    ultima = p.grupo;
     nuevas.push({
       tipo: 'pago',
       id: libres.shift() ?? null,
       payment_number: 0,
-      amount: p.monto,
+      amount: monto,
       due_date: p.fecha,
       payment_type: comentarioDelPago(p.numero, p.medio),
       notes: null,
@@ -273,11 +306,21 @@ export function planOrdenado(
 
   return {
     ok: true,
-    yaOrdenado: estaOrdenado(porFuera, vivas, piezas, pagos, enOrden),
+    yaOrdenado: estaOrdenado(
+      porFuera,
+      vivas,
+      piezas,
+      nuevas.filter((c) => c.tipo === 'pago'),
+      pagos,
+      cuotaDelPago,
+      enOrden,
+    ),
     pagos,
     cuotas: nuevas,
     borrar: libres,
     total,
+    sobrante,
+    cuotaDelPago,
   };
 }
 
@@ -286,24 +329,32 @@ function estaOrdenado(
   porFuera: readonly CuotaParaOrdenar[],
   vivas: readonly CuotaParaOrdenar[],
   piezas: readonly PiezaParaOrdenar[],
+  cuotasDePago: readonly CuotaOrdenada[],
   pagos: readonly PagoReal[],
+  cuotaDelPago: Readonly<Record<string, string>>,
   enOrden: readonly CuotaParaOrdenar[],
 ): boolean {
   // Las «pagadas por fuera» van primero.
   if (enOrden.slice(0, porFuera.length).some((c) => !c.pagadaPorFuera)) {
     return false;
   }
-  if (vivas.length < pagos.length) return false;
+  if (vivas.length < cuotasDePago.length) return false;
   return vivas.every((c, k) => {
     const suyas = piezas.filter((p) => p.payment_id === c.id);
-    const pago = pagos[k];
-    if (!pago) return suyas.length === 0;
+    const cuota = cuotasDePago[k];
+    if (!cuota) return suyas.length === 0;
+    // Los pagos de esta cuota: el suyo y los que ya no cabían (caso 353).
+    const grupos = new Set(
+      pagos
+        .filter((p) => cuotaDelPago[p.grupo] === cuota.grupo)
+        .map((p) => p.grupo),
+    );
     return (
-      pesos(c.amount) === pago.monto &&
+      pesos(c.amount) === cuota.amount &&
       suyas.length > 0 &&
-      suyas.every((p) => p.pago_grupo === pago.grupo) &&
+      suyas.every((p) => grupos.has(p.pago_grupo)) &&
       piezas
-        .filter((p) => p.pago_grupo === pago.grupo)
+        .filter((p) => grupos.has(p.pago_grupo))
         .every((p) => p.payment_id === c.id)
     );
   });
@@ -359,6 +410,10 @@ export interface LeidoDelComprobante {
   es_comprobante: boolean;
   monto: number | null;
   fecha: string | null;
+  /** El archivo no se pudo descargar (no está, o la ruta no sirve):
+   *  volver a apretar la varita no lo arregla; hay que cargarlo de nuevo.
+   *  Falla del 496 (11-12-2026). Nunca se guarda en la caché. */
+  noSeAbre?: boolean;
 }
 
 const ddmm = (dia: string) =>
@@ -377,6 +432,12 @@ export function revisarComprobante(
     return {
       estado: 'sin_comprobante',
       aviso: `Pago ${pago.numero}: no tiene comprobante.`,
+    };
+  }
+  if (leido?.noSeAbre) {
+    return {
+      estado: 'sin_comprobante',
+      aviso: `Pago ${pago.numero}: su comprobante no se puede abrir (el archivo no está). Cárgalo de nuevo con «Rectificar».`,
     };
   }
   if (!leido) {

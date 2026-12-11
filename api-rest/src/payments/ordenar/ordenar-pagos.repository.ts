@@ -85,6 +85,72 @@ export class OrdenarPagosRepository {
     return (data as { id: number }).id;
   }
 
+  /** Lo cobrado como adicional en esta cotización (caso 353, migración
+   *  241): la suma de lo anotado en cada orden de la varita. */
+  async adicionalCobrado(
+    companyId: number,
+    quotationId: string,
+  ): Promise<number> {
+    const { data, error } = await this.supabase.client
+      .from('fotos_del_plan_de_pagos')
+      .select('adicional_cobrado')
+      .eq('company_id', companyId)
+      .eq('quotation_id', quotationId);
+    if (error) throw error;
+    return ((data as { adicional_cobrado: number | null }[]) ?? []).reduce(
+      (s, f) => s + (Number(f.adicional_cobrado) || 0),
+      0,
+    );
+  }
+
+  /** Lo anotado como adicional al registrar un pago (migración 242). */
+  async adicionalDelRegistro(
+    companyId: number,
+    quotationId: string,
+  ): Promise<number> {
+    const { data, error } = await this.supabase.client
+      .from('adicionales_cobrados')
+      .select('monto')
+      .eq('company_id', companyId)
+      .eq('quotation_id', quotationId);
+    if (error) throw error;
+    return ((data as { monto: number | null }[]) ?? []).reduce(
+      (s, f) => s + (Number(f.monto) || 0),
+      0,
+    );
+  }
+
+  /** «Se cobró un adicional» al registrar un pago (migración 242). */
+  async anotarAdicionalDelRegistro(
+    companyId: number,
+    quotationId: string,
+    monto: number,
+    creadoPor?: string,
+  ) {
+    this.logger.info(`anotarAdicionalDelRegistro ${quotationId} ${monto}`);
+    const { error } = await this.supabase.client
+      .from('adicionales_cobrados')
+      .insert({
+        company_id: companyId,
+        quotation_id: quotationId,
+        monto,
+        origen: 'registro',
+        creado_por: creadoPor ?? null,
+      });
+    if (error) throw error;
+  }
+
+  /** «Se cobró un adicional»: queda en la foto del orden que lo decidió. */
+  async anotarAdicional(companyId: number, fotoId: number, monto: number) {
+    this.logger.info(`anotarAdicional foto ${fotoId} monto ${monto}`);
+    const { error } = await this.supabase.client
+      .from('fotos_del_plan_de_pagos')
+      .update({ adicional_cobrado: monto })
+      .eq('company_id', companyId)
+      .eq('id', fotoId);
+    if (error) throw error;
+  }
+
   /** La foto más antigua: el plan acordado con el cliente. */
   async planAcordado(
     companyId: number,

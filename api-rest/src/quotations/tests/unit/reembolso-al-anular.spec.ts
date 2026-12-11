@@ -40,6 +40,22 @@ describe('disponibleParaReembolsar', () => {
   });
 });
 
+// EL ADICIONAL ES PARTE DEL EVENTO (Felipe, 11-12-2026; doc 14 «Pagaron de
+// más», punto 10): al anular no tiene trato especial. Se propone todo lo
+// abonado sin reembolsar, adicional incluido, y la persona lo baja o
+// responde «No» según la causa. Forma de la #496 del laboratorio.
+describe('disponibleParaReembolsar con un adicional cobrado', () => {
+  it('propone lo abonado menos lo devuelto, con el adicional adentro', () => {
+    const cuotas = [
+      { payment_transactions: [{ amount: '925750' }] },
+      { payment_transactions: [{ amount: '975700' }] },
+    ];
+    expect(disponibleParaReembolsar(cuotas, [{ amount: '37350' }])).toBe(
+      1864100,
+    );
+  });
+});
+
 describe('Anular con reembolso', () => {
   let service: QuotationsService;
   let repo: jest.Mocked<QuotationsRepository>;

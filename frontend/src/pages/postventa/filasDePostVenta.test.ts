@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { armarFilas } from "./filasDePostVenta";
+import { armarFilas, cuentaDeLaFila } from "./filasDePostVenta";
 import type { PaymentWithTransactions } from "../../services/paymentTransactions.service";
 
 /**
@@ -108,5 +108,36 @@ describe("armarFilas", () => {
       paid: 400,
       status: "pendiente",
     });
+  });
+
+  it("un adicional cobrado no deja saldo negativo: $0, 100 % y pagado (doc 14 puntos 9 y 10)", () => {
+    const filas = armarFilas({
+      payments: [cuota("q496", 1, 1000, 1050)],
+      sinPlan: [],
+      clients: [],
+      refundsPaid: {},
+      adicionales: { q496: 50 },
+    });
+    expect(filas[0].adicional).toBe(50);
+    expect(filas[0].status).toBe("pagado");
+    // El adicional es parte del evento (punto 10): precio 1.050, pagado 1.050.
+    expect(cuentaDeLaFila(filas[0])).toEqual({
+      precio: 1050,
+      neto: 1050,
+      saldo: 0,
+      porcentaje: 100,
+      cubreLaCotizacion: 1000,
+    });
+  });
+
+  it("sin el mapa de adicionales, la cuenta de siempre", () => {
+    const filas = armarFilas({
+      payments: [cuota("q1", 1, 1000, 1050)],
+      sinPlan: [],
+      clients: [],
+      refundsPaid: {},
+    });
+    expect(filas[0].adicional).toBe(0);
+    expect(cuentaDeLaFila(filas[0]).saldo).toBe(-50);
   });
 });

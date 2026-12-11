@@ -64,6 +64,8 @@ describe('QuotationsService', () => {
     paymentsServiceMock = {
       findAllPaymentsFromQuotation: jest.fn(),
       createPayment: jest.fn(),
+      // Tras crear la cuota nueva, se vuelve a llenar contra el total nuevo.
+      rellenarCuotas: jest.fn().mockResolvedValue(undefined),
       update: jest.fn(),
       // Cuotas que se llenan (doc 14): el reparto real se prueba en
       // reparto-del-cambio-de-total.spec.ts. Acá basta su contrato: sin
@@ -637,6 +639,11 @@ describe('QuotationsService', () => {
             notes: 'Pago creado por diferencia de total_amount',
           },
           company_id,
+        );
+        expect(paymentsServiceMock.rellenarCuotas).toHaveBeenCalledWith(
+          quotation_id,
+          company_id,
+          newTotalAmount,
         );
 
         // assert quotation update was called

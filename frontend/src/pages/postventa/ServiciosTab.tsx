@@ -6,6 +6,7 @@ import { costoDeRecursos } from "../../utils/costoDeRecursos";
 import { getStaff } from "../../services/people.service";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { computeMoney, resolveFixedServicePrice } from "@dinero";
+import { saldoDelEvento, type PlataDelEvento } from "@saldo";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, X, Trash2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
@@ -56,11 +57,13 @@ import { clp } from "./PostVentaPage";
 const deep = (x: any) => JSON.parse(JSON.stringify(x || []));
 export default function ServiciosTab({
   quote,
-  paidAmount,
+  plata,
   onSaved,
 }: {
   readonly quote: Quotation;
-  readonly paidAmount: number;
+  /** Lo abonado, lo devuelto y el adicional del evento (doc 14, punto 10):
+   *  el aviso al bajar el total usa la cuenta única `saldoDelEvento`. */
+  readonly plata: Omit<PlataDelEvento, "total">;
   readonly onSaved: () => void;
 }) {
   // EL CANDADO, LADO PANTALLA (13-08): el servidor ya rechaza todo
@@ -831,12 +834,16 @@ export default function ServiciosTab({
           text: "Se ajustó el plan de pagos automáticamente: la diferencia se sumó a la última cuota pendiente (o se creó una nueva cuota si no quedaban pendientes).",
         });
       } else if (diff < 0) {
-        const refund = Math.max(0, Math.round(paidAmount) - newTotal);
+        // Lo que sobra con el total nuevo: lo pagado menos el precio
+        // (cotización + adicional), con la cuenta única. El adicional es
+        // parte del evento y no se propone devolver.
+        const cuenta = saldoDelEvento({ ...plata, total: newTotal });
+        const refund = Math.max(0, Math.round(-cuenta.saldo));
         if (refund > 0) {
           setNotice({
             tone: "refund",
             title: `Se generó un reembolso de ${clp(refund)}`,
-            text: `El total bajó ${clp(-diff)} y quedó por debajo de lo ya pagado (${clp(paidAmount)}). Regístralo en la pestaña Comprobantes con su fecha, medio de pago y comprobante.`,
+            text: `El total bajó ${clp(-diff)} y quedó por debajo de lo ya pagado (${clp(cuenta.neto)}). Regístralo en la pestaña Comprobantes con su fecha, medio de pago y comprobante.`,
           });
         } else {
           setNotice({

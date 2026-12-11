@@ -27,7 +27,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { format } from "date-fns";
-import { cuotaStatus, statusBadge } from "./estadoCuota";
+import { pagadaDeMas, cuotaStatus, statusBadge } from "./estadoCuota";
 import { pagoEntero, preguntaAlBorrar } from "./pagoRepartido";
 import { formatISOUTCDateToString } from "../../utils/dates";
 import { useAuth } from "../../contexts/AuthContext";
@@ -39,8 +39,7 @@ import FileViewLink from "../../components/FileViewLink";
 import ConfirmInline from "../../components/ConfirmInline";
 import {
   getPaymentsWithTransactions,
-  createOverflowPayment,
-  updatePaymentTransaction,
+  getAdicionalesPorEvento,
   deletePaymentTransaction,
   PaymentTransaction,
 } from "../../services/paymentTransactions.service";
@@ -62,19 +61,16 @@ import {
 } from "../../services/quotations.service";
 import { Quotation, QuotationWithClient } from "../../types/quotations.types";
 import { cambioDeAnulacion } from "../../utils/reembolsoAlAnular";
-import { MEDIOS_DE_PAGO as PAYMENT_METHODS } from "../../constants/mediosDePago";
 import { useReembolsosDelEvento } from "../../hooks/useReembolsosDelEvento";
 import BarraDelEvento from "./BarraDelEvento";
 import CabeceraDelPlan from "./PlanDePagosDelEvento";
 import PlanAcordado from "./PlanAcordado";
-import { armarFilas, type EventRow } from "./filasDePostVenta";
+import { armarFilas, cuentaDeLaFila, type EventRow } from "./filasDePostVenta";
 import EdificioConvenio from "../../components/clientes/EdificioConvenio";
 import RegistrarReembolsoPanel from "./RegistrarReembolsoPanel";
+import RegistrarPagoPanel from "./RegistrarPagoPanel";
+import RectificarPagoModal from "./RectificarPagoModal";
 import ReembolsosDelEvento from "./ReembolsosDelEvento";
-import FormularioDeRegistro, {
-  type CamposDelRegistro,
-} from "./FormularioDeRegistro";
-import { NumberInput } from "../../components/inputs";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { matchesSearch } from "../../utils/searchMatch";
 import { formatPhone } from "../../utils/phone";
@@ -99,7 +95,6 @@ import {
 } from "../../services/documents.service";
 import { docsQueryOpts } from "./consultaDeDocumentos";
 import {
-  uploadPaymentReceipt,
   uploadEventDocument,
   deleteStorageFileByUrl,
 } from "../../services/storage.service";
@@ -243,20 +238,29 @@ export default function PostVentaPage() {
   }, [user, filterRestored, eventFilter, moneyFilter]);
 
   const fetchEvents = async (): Promise<EventRow[]> => {
-    const [{ data: payments }, { data: clients }, refundsPaid, sinPlan] =
-      await Promise.all([
-        getPaymentsWithTransactions(),
-        getClients(),
-        getPaidRefundsByQuotation(),
-        // Las aceptadas, realizadas y anuladas sin cuotas (28-10-2026). Si
-        // falla, la lista sale igual, solo sin esas filas.
-        getEventosSinPlan().catch(() => []),
-      ]);
+    const [
+      { data: payments },
+      { data: clients },
+      refundsPaid,
+      sinPlan,
+      adicionales,
+    ] = await Promise.all([
+      getPaymentsWithTransactions(),
+      getClients(),
+      getPaidRefundsByQuotation(),
+      // Las aceptadas, realizadas y anuladas sin cuotas (28-10-2026). Si
+      // falla, la lista sale igual, solo sin esas filas.
+      getEventosSinPlan().catch(() => []),
+      // Lo cobrado como adicional (doc 14, puntos 9 y 10): si falla, falla
+      // la lista, como con los pagos; nunca saldos sin el adicional.
+      getAdicionalesPorEvento(),
+    ]);
     return armarFilas({
       payments: payments || [],
       sinPlan,
       clients: clients || [],
       refundsPaid,
+      adicionales,
     });
   };
 
@@ -359,9 +363,8 @@ export default function PostVentaPage() {
     let pag = 0;
     rows.forEach((r) => {
       if (r.cancelled) return; // los anulados no cuentan en los totales
-      const net = r.paid - r.refunded;
+      const { neto: net, saldo } = cuentaDeLaFila(r);
       pag += net;
-      const saldo = r.total - net;
       // Vencido = solo lo que falta de las cuotas ya vencidas; el resto
       // del saldo es pendiente. Así las tres cifras no se pisan (17-11).
       if (r.status === "pagado") return;
@@ -446,8 +449,6 @@ export default function PostVentaPage() {
     return [...futuros, ...pasados, ...sinFecha];
   }, [filtered, sortCol, sortDir]);
 
-  const pct = (paid: number, total: number) =>
-    total ? Math.round((paid / total) * 100) : 0;
   const barColor = (p: number) =>
     p >= 100 ? "bg-green-500" : p > 0 ? "bg-blue-500" : "bg-gray-300";
 
@@ -670,8 +671,7 @@ export default function PostVentaPage() {
                 </tr>
               ) : (
                 ordered.map((r) => {
-                  const net = r.paid - r.refunded;
-                  const p = pct(net, r.total);
+                  const { neto: net, porcentaje: p } = cuentaDeLaFila(r);
                   return (
                     <tr
                       key={r.quotationId}
@@ -783,6 +783,11 @@ export default function PostVentaPage() {
                               {r.refunded > 0
                                 ? ` · reemb. ${clp(r.refunded)}`
                                 : ""}
+                              {r.adicional > 0 && (
+                                <span className="text-violet-600">
+                                  {` · adicional ${clp(r.adicional)}`}
+                                </span>
+                              )}
                             </div>
                           </>
                         )}
@@ -940,11 +945,14 @@ function EventModal({
     file_url: string;
     file_name: string;
   } | null>(null);
-  const netPaid = event.paid - event.refunded;
+  // La cuenta única (`@saldo`): lo pagado menos lo devuelto y menos lo
+  // cobrado como adicional (doc 14 «Pagaron de más», punto 9).
+  const cuenta = cuentaDeLaFila(event);
+  const netPaid = cuenta.neto;
   // Un anulado no tiene nada por cobrar (20-10-2026): sin esto, cada
   // reembolso registrado aparecía como «Saldo» que debía el cliente.
-  const saldo = event.cancelled ? 0 : event.total - netPaid;
-  const p = event.total ? Math.round((netPaid / event.total) * 100) : 0;
+  const saldo = event.cancelled ? 0 : cuenta.saldo;
+  const p = cuenta.porcentaje;
   // Anulado con reembolso (20-10-2026): la barra se vuelve roja y se vacía,
   // y arriba manda «Registrar reembolso» en vez de «Registrar pago».
   const reembolsos = useReembolsosDelEvento(event.quotationId);
@@ -1437,7 +1445,7 @@ function EventModal({
           <MotivoPerdida
             tipo="anulacion"
             quotationId={event.quotationId}
-            reembolsoInicial={event.paid - event.refunded}
+            reembolsoInicial={cuenta.neto}
             guardando={cancelling}
             onCancelar={() => setPidiendoMotivo(false)}
             onConfirmar={(motivo, _c, reembolso) =>
@@ -1513,6 +1521,7 @@ function EventModal({
             monto={event.total}
             pagado={netPaid}
             saldo={saldo}
+            adicional={event.adicional}
             onFechaGuardada={onDataChanged}
           />
         )}
@@ -1738,6 +1747,7 @@ function EventModal({
                                   {cp > 0 && cp < 100
                                     ? ` · pendiente ${clp(Math.max(0, Number(pay.amount) - Number(pay.paid_amount || 0)))} de ${clp(pay.amount)}`
                                     : ""}
+                                  {pagadaDeMas(pay)}
                                   {txs.length === 1 && txs[0].notes
                                     ? ` · ${txs[0].notes}`
                                     : ""}
@@ -1855,7 +1865,7 @@ function EventModal({
                 </div>
               </div>
               {editTx && (
-                <EditRegistroModal
+                <RectificarPagoModal
                   tx={editTx}
                   quotationId={event.quotationId}
                   onClose={() => setEditTx(null)}
@@ -1900,7 +1910,11 @@ function EventModal({
             ) : quote ? (
               <ServiciosTab
                 quote={quote}
-                paidAmount={event.paid}
+                plata={{
+                  pagado: event.paid,
+                  reembolsado: event.refunded,
+                  adicional: event.adicional,
+                }}
                 onSaved={onDataChanged}
               />
             ) : (
@@ -1908,344 +1922,6 @@ function EventModal({
                 No se pudieron cargar los servicios de la cotización.
               </p>
             ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ---- Registrar pago con derrame (vive en la pestaña Pagos) ----
-// El formulario es FormularioDeRegistro, el mismo de «Registrar reembolso»
-// (20-10-2026, Felipe: "mantener todo homogéneo"); acá queda lo propio del
-// pago: el saldo por cuotas y la vista previa del derrame.
-function RegistrarPagoPanel({
-  event,
-  onChanged,
-}: {
-  readonly event: EventRow;
-  readonly onChanged: () => void;
-}) {
-  const vacio = (): CamposDelRegistro => ({
-    monto: 0,
-    fecha: todayISO(),
-    medio: PAYMENT_METHODS[0],
-    notas: "",
-    archivo: null,
-  });
-  const [open, setOpen] = useState(false);
-  const [campos, setCampos] = useState<CamposDelRegistro>(vacio);
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const amount = campos.monto;
-
-  // Cuotas con saldo, de la más próxima (menor número) hacia adelante.
-  const pending = event.payments
-    .map((p) => ({
-      id: p.id,
-      number: p.payment_number,
-      remaining: (p.amount || 0) - (p.paid_amount || 0),
-    }))
-    .filter((p) => p.remaining > 0);
-  const maxAmount = pending.reduce((s, p) => s + p.remaining, 0);
-
-  // Vista previa del derrame: cómo se repartirá el monto entre las
-  // cuotas. Solo se calcula con un monto válido (si excede el saldo, el
-  // panel se esconde en vez de mostrar repartos imposibles).
-  const preview: { number: number; portion: number; fills: boolean }[] = [];
-  let left = Math.min(amount || 0, maxAmount);
-  for (const p of pending) {
-    if (left <= 0) break;
-    const portion = Math.min(p.remaining, left);
-    preview.push({
-      number: p.number,
-      portion,
-      fills: portion === p.remaining,
-    });
-    left -= portion;
-  }
-
-  const reset = () => {
-    setCampos(vacio());
-    setErr(null);
-  };
-
-  // Nada que cobrar, nada que mostrar. OJO: este corte va DESPUÉS de
-  // todos los hooks — un return temprano entre hooks descuadra a React
-  // y da pantalla blanca justo al registrar el pago que deja el saldo
-  // en cero.
-  if (maxAmount <= 0) return null;
-
-  // Monto válido: mayor que cero y hasta el saldo pendiente. Mientras
-  // no lo sea, el botón queda bloqueado (el campo vibra y avisa).
-  const amountValid = !!amount && amount > 0 && amount <= maxAmount;
-
-  const submit = async () => {
-    if (!amountValid) return;
-    setSaving(true);
-    setErr(null);
-    try {
-      let receipt_photo_url: string | undefined;
-      if (campos.archivo) {
-        const up = await uploadPaymentReceipt(
-          campos.archivo,
-          event.quotationId,
-          pending[0].id,
-        );
-        if (!up.success)
-          throw new Error(up.error || "No se pudo subir el comprobante");
-        receipt_photo_url = up.url;
-      }
-      await createOverflowPayment({
-        quotation_id: event.quotationId,
-        amount: Math.round(amount),
-        payment_method: campos.medio,
-        transaction_date: campos.fecha,
-        notes: campos.notas || undefined,
-        receipt_photo_url,
-      });
-      toast.success(
-        `Pago de ${clp(amount)} registrado${
-          preview.length > 1 ? ` (repartido en ${preview.length} cuotas)` : ""
-        }.`,
-      );
-      reset();
-      setOpen(false);
-      onChanged();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "No se pudo registrar el pago");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div>
-      {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700"
-        >
-          + Registrar pago
-        </button>
-      ) : (
-        <FormularioDeRegistro
-          tono="pago"
-          titulo="Registrar pago"
-          campos={campos}
-          onCampos={setCampos}
-          maximo={maxAmount}
-          ayudaMonto={`Saldo pendiente: ${clp(maxAmount)}`}
-          textoBoton={
-            amountValid ? `Registrar ${clp(amount)}` : "Registrar pago"
-          }
-          valido={amountValid}
-          guardando={saving}
-          error={err}
-          onGuardar={() => void submit()}
-          onCerrar={() => setOpen(false)}
-          leerComprobante={{ quotationId: event.quotationId, saldo: maxAmount }}
-          extra={
-            amountValid &&
-            preview.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-lg p-3">
-                <p className="text-[11px] font-bold uppercase text-gray-500 mb-1.5">
-                  Así se repartirá el pago
-                </p>
-                {preview.map((pv) => (
-                  <div
-                    key={pv.number}
-                    className="flex justify-between text-xs py-0.5"
-                  >
-                    <span className="text-gray-600">
-                      Cuota {pv.number}
-                      {pv.fills ? (
-                        <span className="ml-1.5 text-green-600 font-semibold">
-                          → queda pagada
-                        </span>
-                      ) : (
-                        <span className="ml-1.5 text-gray-400">→ abono</span>
-                      )}
-                    </span>
-                    <span className="font-medium">{clp(pv.portion)}</span>
-                  </div>
-                ))}
-              </div>
-            )
-          }
-        />
-      )}
-    </div>
-  );
-}
-
-// ---- Rectificar un registro de pago (fecha, monto, comprobante) ----
-// Regla de cuadratura del backend: si el monto editado deja la cuota a
-// medias, la cuota se divide; si la deja exacta, queda pagada. Un monto
-// mayor que la cuota se rechaza con guia (eliminar y re-registrar).
-function EditRegistroModal({
-  tx,
-  quotationId,
-  onClose,
-  onSaved,
-}: {
-  readonly tx: PaymentTransaction;
-  readonly quotationId: string;
-  readonly onClose: () => void;
-  readonly onSaved: () => void;
-}) {
-  const [amount, setAmount] = useState<number>(tx.amount);
-  const [date, setDate] = useState<string>(
-    String(tx.transaction_date || "").slice(0, 10),
-  );
-  const [method, setMethod] = useState<string>(
-    tx.payment_method || PAYMENT_METHODS[0],
-  );
-  const [nota, setNota] = useState<string>(tx.notes || "");
-  const [file, setFile] = useState<File | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  const save = async () => {
-    if (!amount || amount <= 0) {
-      setErr("El monto debe ser mayor que cero.");
-      return;
-    }
-    setSaving(true);
-    setErr(null);
-    try {
-      let receipt = tx.receipt_photo_url || undefined;
-      if (file) {
-        const up = await uploadPaymentReceipt(
-          file,
-          quotationId,
-          tx.payment_id,
-          tx.id,
-        );
-        if (!up.success || !up.url) {
-          throw new Error(up.error || "No se pudo subir el comprobante");
-        }
-        receipt = up.url;
-      }
-      await updatePaymentTransaction(tx.id, {
-        amount,
-        payment_method: method,
-        transaction_date: date,
-        notes: nota.trim() || undefined,
-        receipt_photo_url: receipt,
-      });
-      onSaved();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "No se pudo guardar.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5 space-y-4"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <h4 className="font-bold text-gray-900">Rectificar pago</h4>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
-            title="Cerrar"
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-semibold text-gray-600">Monto</label>
-            <NumberInput
-              value={amount || undefined}
-              onChange={(v) => setAmount(v || 0)}
-              min={0}
-              formatThousands
-              currency
-              placeholder="0"
-              className="text-right"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-600">
-              Fecha de pago
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm"
-            />
-          </div>
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-gray-600">
-            Medio de pago
-          </label>
-          <SelectWithSearch
-            options={PAYMENT_METHODS.map((m) => ({ value: m, label: m }))}
-            value={method}
-            onChange={setMethod}
-            placeholder="Medio de pago"
-            searchPlaceholder="Buscar medio…"
-            noResultsText="Sin resultados"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-gray-600">Nota</label>
-          <input
-            type="text"
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            placeholder="Información adicional…"
-            className="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-gray-600">
-            Reemplazar comprobante{" "}
-            <span className="font-normal text-gray-400">
-              (opcional · imagen o PDF · máx. 5 MB)
-            </span>
-          </label>
-          <input
-            type="file"
-            accept="image/*,application/pdf"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="w-full text-xs mt-1"
-          />
-          {tx.receipt_photo_url && !file && (
-            <p className="text-[11px] text-gray-400 mt-1">
-              Si no eliges archivo, se conserva el comprobante actual.
-            </p>
-          )}
-        </div>
-        {err && <p className="text-xs text-red-600">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
-          >
-            {saving ? "Guardando…" : "Guardar"}
-          </button>
         </div>
       </div>
     </div>
