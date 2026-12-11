@@ -43,6 +43,8 @@ class BaseSimulada {
   cuotas: Cuota[] = [];
   piezas: Pieza[] = [];
   private siguiente = 100;
+  /** Lo cobrado como adicional (doc 14, punto 10). */
+  adicional = 0;
 
   private conPiezas = (c: Cuota) => ({
     ...c,
@@ -105,6 +107,7 @@ class BaseSimulada {
       this.piezas = this.piezas.filter((p) => !ids.includes(p.id));
       return this.ok(null);
     }),
+    adicionalDelEvento: jest.fn(() => Promise.resolve(this.adicional)),
   };
 
   servicio() {
@@ -274,6 +277,51 @@ describe('cuotas que se llenan, de punta a punta', () => {
     expect(r.reembolso).toBe(637000);
     expect(base.plan().every((c) => c.estado === 'pagado')).toBe(true);
     expect(base.plan().reduce((s, c) => s + c.monto, 0)).toBe(1000000);
+  });
+
+  // EL ADICIONAL ES PARTE DEL EVENTO (Felipe, 11-12-2026; doc 14 «Pagaron
+  // de más», punto 10): al bajar el total se devuelve solo lo que sobra del
+  // precio (cotización + adicional), nunca el adicional.
+  it('con un adicional cobrado, bajar el total devuelve solo la rebaja', async () => {
+    const base = linde();
+    // Todo pagado y $50.000 más, cobrados como adicional.
+    await base.servicio().createOverflowPaymentTransaction(
+      {
+        quotation_id: Q,
+        amount: 6413000,
+        payment_method: 'Transferencia',
+        transaction_date: '2026-10-07',
+      },
+      1,
+      undefined,
+      true,
+    );
+    base.adicional = 50000;
+    const r = await base.servicio().cambiarTotalDelPlan(Q, -300000, 1);
+    expect(r.reembolso).toBe(300000);
+  });
+
+  it('si el adicional quedó por cobrar (un alza después), la rebaja primero baja la deuda', async () => {
+    const base = linde();
+    // Las cuotas suman 6.363.000 y lo abonado también, pero $50.000 de eso
+    // fueron un adicional: de la cotización faltan $50.000.
+    await pagar(base, 6363000);
+    base.adicional = 50000;
+    const r = await base.servicio().cambiarTotalDelPlan(Q, -100000, 1);
+    // Precio 6.413.000 → 6.313.000; pagado 6.363.000: sobran 50.000, no 100.000.
+    expect(r.reembolso).toBe(50000);
+  });
+
+  it('una segunda rebaja después de un reembolso devuelve la rebaja entera', async () => {
+    const base = linde();
+    await pagar(base, 1000000);
+    expect(
+      (await base.servicio().cambiarTotalDelPlan(Q, -6000000, 1)).reembolso,
+    ).toBe(637000);
+    // Las cuotas quedaron en lo pagado ($1.000.000); el total es $363.000.
+    expect(
+      (await base.servicio().cambiarTotalDelPlan(Q, -100000, 1)).reembolso,
+    ).toBe(100000);
   });
 
   it('las cuotas pagadas por fuera (sistema viejo) no se tocan', async () => {

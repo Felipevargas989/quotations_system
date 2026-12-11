@@ -110,7 +110,7 @@ describe("armarFilas", () => {
     });
   });
 
-  it("un adicional cobrado no deja saldo negativo: $0, 100 % y pagado (doc 14 punto 9)", () => {
+  it("un adicional cobrado no deja saldo negativo: $0, 100 % y pagado (doc 14 puntos 9 y 10)", () => {
     const filas = armarFilas({
       payments: [cuota("q496", 1, 1000, 1050)],
       sinPlan: [],
@@ -120,10 +120,13 @@ describe("armarFilas", () => {
     });
     expect(filas[0].adicional).toBe(50);
     expect(filas[0].status).toBe("pagado");
+    // El adicional es parte del evento (punto 10): precio 1.050, pagado 1.050.
     expect(cuentaDeLaFila(filas[0])).toEqual({
-      neto: 1000,
+      precio: 1050,
+      neto: 1050,
       saldo: 0,
       porcentaje: 100,
+      cubreLaCotizacion: 1000,
     });
   });
 

@@ -52,6 +52,7 @@ import {
   planEditado,
   tienePlata,
 } from './plan-editado';
+import { saldoDelEvento } from './saldo-del-evento';
 
 /**
  * Service responsible for managing payment operations including
@@ -547,7 +548,22 @@ export class PaymentsService {
     companyId: Company['id'],
   ): Promise<{ reembolso: number; cuotaNueva: number }> {
     const { cuotas, piezas } = await this.leerPlan(quotationId, companyId);
-    const pagado = piezas.reduce((s, p) => s + Number(p.amount), 0);
+    // Lo pagado que va a las cuotas: lo abonado menos lo cobrado como
+    // adicional, con la cuenta única (doc 14 «Pagaron de más», punto 10).
+    // Lo ya devuelto NO se descuenta aquí: las cuotas se cuentan contra lo
+    // abonado bruto (al bajar el total quedan en lo pagado y el reembolso va
+    // aparte), así que restarlo haría que una segunda rebaja no devuelva.
+    // Antes era lo abonado bruto: con un adicional, la rebaja después de un
+    // alza proponía devolver también el adicional.
+    const pagado = saldoDelEvento({
+      total: cuotas.reduce((s, c) => s + Number(c.amount), 0),
+      pagado: piezas.reduce((s, p) => s + Number(p.amount), 0),
+      reembolsado: 0,
+      adicional: await this.paymentsRepository.adicionalDelEvento(
+        companyId,
+        quotationId,
+      ),
+    }).cubreLaCotizacion;
     const cambio =
       diferencia < 0
         ? repartirRebaja(cuotas, pagado, -diferencia)

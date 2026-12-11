@@ -232,6 +232,19 @@ export class PaymentsRepository {
     return mapa;
   }
 
+  /**
+   * Lo cobrado como adicional de UNA cotización de la empresa (doc 14
+   * «Pagaron de más», punto 10): lo que la cascada del plan pasa a
+   * `saldoDelEvento` cuando cambia el total.
+   */
+  async adicionalDelEvento(
+    companyId: Company['id'],
+    quotationId: string,
+  ): Promise<number> {
+    const adicionales = await this.adicionalesPorEvento(companyId);
+    return adicionales[quotationId] || 0;
+  }
+
   async findEventosSinPlan(companyId: Company['id']) {
     this.logger.info(`findEventosSinPlan with companyId ${companyId}`);
     return this.supabase.client

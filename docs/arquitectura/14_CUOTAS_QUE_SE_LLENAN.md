@@ -399,8 +399,10 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
    «· adicional $50.000» en la lista. Un saldo negativo queda solo para lo
    que sobra sin decidir o está por devolver (Felipe: «vamos con tu
    recomendación»). La cuenta es **una sola función pura**,
-   `saldoDelEvento` (`api-rest/src/payments/saldo-del-evento.ts`): lo
-   pagado, menos lo devuelto, menos lo cobrado como adicional. La usan el
+   `saldoDelEvento` (`api-rest/src/payments/saldo-del-evento.ts`): desde
+   el punto 10, el precio es la cotización más lo cobrado como adicional,
+   lo pagado es lo abonado menos lo devuelto y el saldo es precio menos
+   pagado (el mismo $0 que antes). La usan el
    portal del cliente (`QuotationsService`, saldo de cada evento y
    `saldoTotal`) y la pantalla por el alias `@saldo`, como `@dinero`:
    `cuentaDeLaFila` en Post-Venta (la lista, sus totales de arriba, el
@@ -409,11 +411,40 @@ que cuesta el evento, hay un reembolso»*. Decidido con la maqueta ese día:
    (241 + 242). **No cambian**, porque no calculan este saldo: el panel de
    caja («Cobrado» suma las cuotas pagadas, que no pasan del total), la
    ficha del cliente (suma las cuotas por cobrar), el PDF (no muestra
-   saldo) y Negocio (sin saldo). **Quedan con lo pagado bruto, a decidir**:
-   la propuesta de reembolso al anular (`MotivoPerdida`, pagado menos
-   devuelto), el aviso de Servicios cuando el total baja de lo pagado y el
-   reembolso de la cascada al bajar el total (`cambiarTotalDelPlan`): los
-   tres contarían el adicional como plata por devolver.
+   saldo) y Negocio (sin saldo). Los tres lugares que quedaban a decidir
+   los decidió Felipe en el punto 10.
+
+10. **El adicional es parte íntegra del evento (Felipe, 11-12-2026, EN EL
+   LABORATORIO)**: «un cliente que nos pidió una botella de vino, se la
+   vendimos en 30 lucas (…) pasa a ser parte íntegra del evento y se trata
+   con las mismas políticas de reembolsos, de pago y de cobranza (…).
+   Tiremos todo a la misma juguera». Ninguna regla propia del adicional
+   fuera de `saldoDelEvento`:
+   - **Bajar el total** (aviso de Servicios y cascada): sobra lo pagado
+     menos el precio nuevo (cotización nueva + adicional), nunca el
+     adicional. El aviso de `ServiciosTab` recibe la plata del evento
+     (`plata`: abonado, devuelto y adicional) y calcula con
+     `saldoDelEvento`. La cascada (`cambiarTotalDelPlan`) reparte contra
+     las cuotas lo abonado menos el adicional (`cubreLaCotizacion`, con
+     `PaymentsRepository.adicionalDelEvento`); lo ya devuelto NO se
+     descuenta ahí, porque las cuotas se cuentan contra lo abonado bruto
+     (al bajar el total quedan en lo pagado y el reembolso va aparte), y
+     restarlo haría que una segunda rebaja no devuelva nada. Ejemplo: la
+     #496 ($1.814.100, abonado $1.901.450, devuelto $37.350, adicional
+     $50.000) baja a $1.514.100 → reembolso de $300.000, no $350.000.
+   - **Anular**: sin trato especial. Se propone todo lo abonado sin
+     reembolsar, adicional incluido (`reembolsoInicial` = lo pagado neto de
+     `saldoDelEvento`; en el motor, `disponibleParaReembolsar`), y la
+     persona lo baja o responde «No» según la causa. «Lo pagado es el
+     100 %» sigue cuadrando: la cuota que lleva el adicional queda cubierta
+     de más y pagada en su monto (`planAlAnular`).
+   - **Cobranza**: la cuota que lleva el adicional queda pagada; el reloj
+     solo mira las pendientes y vencidas y se salta las que no tienen saldo,
+     así que ningún aviso la cobra ni la da por vencida.
+   Pruebas: `saldo-del-evento.spec.ts`, `cuotas-que-se-llenan.servicio.spec.ts`
+   (rebaja con adicional, alza y rebaja, doble rebaja), `plan-al-anular.spec.ts`,
+   `reembolso-al-anular.spec.ts`, `cobranza-sin-anulados.spec.ts` y
+   `filasDePostVenta.test.ts`.
 
 Si el reembolso o el adicional no se alcanzan a anotar, lo ordenado queda,
 la pantalla lo dice y la varita lo vuelve a proponer. «Sí, ordenar» manda

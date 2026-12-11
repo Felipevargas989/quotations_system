@@ -1447,7 +1447,7 @@ function EventModal({
           <MotivoPerdida
             tipo="anulacion"
             quotationId={event.quotationId}
-            reembolsoInicial={event.paid - event.refunded}
+            reembolsoInicial={cuenta.neto}
             guardando={cancelling}
             onCancelar={() => setPidiendoMotivo(false)}
             onConfirmar={(motivo, _c, reembolso) =>
@@ -1912,7 +1912,11 @@ function EventModal({
             ) : quote ? (
               <ServiciosTab
                 quote={quote}
-                paidAmount={event.paid}
+                plata={{
+                  pagado: event.paid,
+                  reembolsado: event.refunded,
+                  adicional: event.adicional,
+                }}
                 onSaved={onDataChanged}
               />
             ) : (
