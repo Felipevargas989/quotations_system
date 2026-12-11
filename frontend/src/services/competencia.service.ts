@@ -32,6 +32,40 @@ export interface CompetidorReal {
   comprador_principal: { nombre: string; veces: number } | null;
   seguido: boolean;
   descartado: boolean;
+  /** Lo que ganó en el rubro según el mercado de ChileCompra, licitaciones
+   *  y compras ágiles (decisión 164). */
+  mercado?: ResumenDeGanadas | null;
+}
+
+/** Una compra del rubro que ganó un competidor (decisión 164). */
+export interface GanadaDelMercado {
+  codigo: string;
+  tipo: "licitacion" | "compra_agil";
+  /** La del cierre; si no la hay, la de publicación. */
+  fecha: string | null;
+  nombre: string | null;
+  organismo_codigo: string | null;
+  organismo: string | null;
+  comuna: string | null;
+  region: string | null;
+  monto: number | null;
+  oferentes: number | null;
+}
+
+/** Cuánto ganó en el rubro: en 90 días, en 3 años, y la última. */
+export interface ResumenDeGanadas {
+  ganadas_90_dias: number;
+  monto_90_dias: number;
+  ganadas: number;
+  monto: number;
+  ultima: GanadaDelMercado | null;
+}
+
+/** Hasta cuándo llega el mercado: el día de la última carga de
+ *  licitaciones y el último mes de compras ágiles (AAAA-MM-01). */
+export interface HastaCuando {
+  licitaciones: string | null;
+  compras_agiles: string | null;
 }
 
 /** Las actas de la zona (3 años): cuántas hay y cuántas van leídas. */
@@ -46,6 +80,9 @@ export interface EstadoDeLaCompetencia {
   /** El RUT de «Mi empresa»: sin él no se sabe con quién compitió. */
   rut_empresa: string | null;
   actas: EstadoDeLasActas;
+  hasta?: HastaCuando;
+  /** Decisión 164: falló la consulta al mercado; la lista sale sin lo ganado. */
+  ganadas_error?: true;
 }
 
 /** Una licitación donde ofertaron los dos. */
@@ -93,6 +130,14 @@ export interface FichaDeMercado {
   };
   encuentros: Encuentro[];
   licitaciones: ParticipacionDeMercado[];
+  /** «Lo que ha ganado» (decisión 164): las últimas 30 del rubro. */
+  ganadas?: {
+    resumen: ResumenDeGanadas | null;
+    ultimas: GanadaDelMercado[];
+    hasta: HastaCuando;
+  };
+  /** Decisión 164: falló la consulta al mercado; la ficha sale sin lo ganado. */
+  ganadas_error?: true;
 }
 
 /** «Quién gana en tu zona», solo lo de tu rubro, y cuánto va revisado. */

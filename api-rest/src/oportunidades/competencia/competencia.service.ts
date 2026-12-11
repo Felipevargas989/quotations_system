@@ -21,8 +21,11 @@ import {
   type CompetidorReal,
   type FichaDeMercado,
   fichaDeMercado,
+  type OfertaLeida,
 } from './competencia';
 import { CompetenciaRepository } from './competencia.repository';
+import { type HastaCuando, ULTIMAS_DE_LA_FICHA, unirOfertas } from './ganadas';
+import { GanadasDelMercadoRepository } from './ganadas-del-mercado.repository';
 import { etiquetaDelRubro, rankingDelRubro } from './rubro';
 import { type EstadoDelRubro, RubroService } from './rubro.service';
 
@@ -38,6 +41,11 @@ export type EstadoDeLaCompetencia = {
   /** El RUT de la empresa (de «Mi empresa»): sin él no hay «compitió». */
   rut_empresa: string | null;
   actas: EstadoDeLasActas;
+  /** Hasta cuándo llega el mercado (decisión 164). */
+  hasta?: HastaCuando;
+  /** Decisión 164: la consulta al mercado falló (queda en el registro del
+   *  motor); la lista sale como antes, sin lo ganado, y la pantalla lo dice. */
+  ganadas_error?: true;
 };
 
 export type QuienGanaEnTuZona = {
@@ -60,8 +68,27 @@ export class CompetenciaService {
      *  «Se viene» y la lista de competidores. Opcional: las pruebas de antes
      *  no lo traen. */
     @Optional() private readonly mercado?: MercadoDeLaZonaRepository,
+    /** Decisión 164: lo ganado y dónde compitió con la empresa, del mercado
+     *  (licitaciones y compras ágiles). Opcional por las pruebas de antes. */
+    @Optional() private readonly ganadas?: GanadasDelMercadoRepository,
   ) {
     this.logger.setContext(CompetenciaService.name);
+  }
+
+  /** Decisión 164: lo que viene del mercado no tumba la pantalla. Si la
+   *  consulta falla o se corta (base lenta, PostgREST trabado, el motor sin
+   *  la migración 243), queda en el registro y se responde como antes, sin
+   *  lo ganado: `null` es «falló», nunca «no ganó nada». */
+  private async delMercado<T>(
+    que: string,
+    pedir: () => Promise<T>,
+  ): Promise<{ valor: T } | null> {
+    try {
+      return { valor: await pedir() };
+    } catch (err) {
+      this.logger.error({ err, que }, `No pudimos traer ${que} del mercado`);
+      return null;
+    }
   }
 
   private async rutDeLaEmpresa(companyId: number): Promise<string> {
@@ -72,13 +99,27 @@ export class CompetenciaService {
    *  leyendo por detrás). */
   async estado(companyId: number): Promise<EstadoDeLaCompetencia> {
     const rutEmpresa = await this.rutDeLaEmpresa(companyId);
-    const propias = rutEmpresa ? await this.repo.ofertasDe(rutEmpresa) : [];
+    const g = this.ganadas;
+    const [propias, cruces] = await Promise.all([
+      rutEmpresa
+        ? this.repo.ofertasDe(rutEmpresa)
+        : Promise.resolve<OfertaLeida[]>([]),
+      rutEmpresa && g
+        ? this.delMercado('dónde compitió la empresa', () =>
+            g.ofertasConLaEmpresa(rutEmpresa),
+          )
+        : Promise.resolve({ valor: [] as OfertaLeida[] }),
+    ]);
+    const delMercado = cruces?.valor ?? [];
     const codigos = [...new Set(propias.map((o) => o.codigo))];
-    const [conLaEmpresa, marcas, actas] = await Promise.all([
+    const [deLasActas, marcas, actas] = await Promise.all([
       this.repo.ofertasDeLicitaciones(codigos),
       this.repo.marcas(companyId),
       this.repo.actasDe(codigos),
     ]);
+    // Decisión 164: también donde se cruzaron en el mercado (sobre todo las
+    // compras ágiles, que no tienen acta); manda el acta si están las dos.
+    const conLaEmpresa = unirOfertas(deLasActas, delMercado);
     const ruts = new Set(
       conLaEmpresa.filter((o) => o.rut !== rutEmpresa).map((o) => o.rut),
     );
@@ -91,16 +132,32 @@ export class CompetenciaService {
       ...antes,
       leyendo: this.actas.estaLeyendo(companyId),
     };
+    const competidores = competidoresReales({
+      rutEmpresa,
+      ofertasConLaEmpresa: conLaEmpresa,
+      historial,
+      actas,
+      marcas,
+    });
+    const ganado = g
+      ? await this.delMercado('lo ganado de los competidores', () =>
+          Promise.all([
+            g.resumen(competidores.map((c) => c.rut)),
+            g.hastaCuando(),
+          ]),
+        )
+      : null;
+    const resumen = ganado?.valor[0];
+    const hasta = ganado?.valor[1];
+    const fallo = Boolean(g) && (!cruces || !ganado);
     return {
-      competidores: competidoresReales({
-        rutEmpresa,
-        ofertasConLaEmpresa: conLaEmpresa,
-        historial,
-        actas,
-        marcas,
-      }),
+      competidores: competidores.map((c) =>
+        resumen ? { ...c, mercado: resumen.get(c.rut) ?? null } : c,
+      ),
       rut_empresa: rutEmpresa || null,
       actas: estadoDeLasActas,
+      ...(hasta ? { hasta } : {}),
+      ...(fallo ? { ganadas_error: true as const } : {}),
     };
   }
 
@@ -121,14 +178,46 @@ export class CompetenciaService {
     if (!RUT_VALIDO.test(limpio)) {
       throw new BadRequestException('Ese RUT no es válido.');
     }
-    const [rutEmpresa, ofertas, marcas, config] = await Promise.all([
+    const [rutEmpresa, deLasActas, marcas, config] = await Promise.all([
       this.rutDeLaEmpresa(companyId),
       this.repo.ofertasDe(limpio),
       this.repo.marcas(companyId),
       this.oportunidades.configDe(companyId),
     ]);
-    const enSusLicitaciones = await this.repo.ofertasDeLicitaciones(
-      ofertas.map((o) => o.codigo),
+    // Decisión 164: donde se cruzó con la empresa en el mercado (también
+    // las compras ágiles) y lo que ganó, licitaciones y compras ágiles.
+    const g = this.ganadas;
+    const [cruzadas, ganado] = await Promise.all([
+      rutEmpresa && g
+        ? this.delMercado('dónde compitió la empresa', () =>
+            g.ofertasConLaEmpresa(rutEmpresa),
+          )
+        : Promise.resolve({ valor: [] as OfertaLeida[] }),
+      g
+        ? this.delMercado('lo ganado del competidor', () =>
+            Promise.all([
+              g.resumen([limpio]),
+              g.ultimas(limpio, ULTIMAS_DE_LA_FICHA),
+              g.hastaCuando(),
+            ]),
+          )
+        : Promise.resolve(null),
+    ]);
+    const conLaEmpresaEnElMercado = cruzadas?.valor ?? [];
+    const ganadas = ganado?.valor ?? null;
+    const fallo = Boolean(g) && (!cruzadas || !ganado);
+    const cruces = new Set(
+      conLaEmpresaEnElMercado
+        .filter((o) => o.rut === limpio)
+        .map((o) => o.codigo),
+    );
+    const ofertas = unirOfertas(
+      deLasActas,
+      conLaEmpresaEnElMercado.filter((o) => o.rut === limpio),
+    );
+    const enSusLicitaciones = unirOfertas(
+      await this.repo.ofertasDeLicitaciones(deLasActas.map((o) => o.codigo)),
+      conLaEmpresaEnElMercado.filter((o) => cruces.has(o.codigo)),
     );
     const conLaEmpresa = [
       ...new Set(
@@ -151,11 +240,22 @@ export class CompetenciaService {
       actas,
       marca: marcas.find((m) => normalizarRut(m.rut) === limpio) ?? null,
       nombreDeLaZona: deLaZona?.nombre ?? null,
+      nombreDelMercado: ganadas?.[1].proveedor ?? null,
+      ganoEnElMercado: Boolean(ganadas?.[1].ganadas.length),
     });
     if (!ficha) {
       throw new NotFoundException(
         'No encontramos a ese proveedor en las actas ni en lo adjudicado en tu zona.',
       );
+    }
+    if (fallo) ficha.ganadas_error = true;
+    if (ganadas) {
+      const [resumen, ultimas, hasta] = ganadas;
+      ficha.ganadas = {
+        resumen: resumen.get(limpio) ?? null,
+        ultimas: ultimas.ganadas,
+        hasta,
+      };
     }
     return ficha;
   }

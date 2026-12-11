@@ -1,5 +1,10 @@
 import type { ActaDeAdjudicacion } from '../historia/acta';
 import { normalizarRut } from '../historia/ganadores';
+import type {
+  GanadaDelMercado,
+  HastaCuando,
+  ResumenDeGanadas,
+} from './ganadas';
 
 // COMPETIDORES REALES (decisiones 70 y 71 del doc 17). Felipe, 22-10: "en mis
 // competidores, podemos hacerle seguimiento a las empresas con las que he
@@ -128,6 +133,9 @@ export type CompetidorReal = {
   comprador_principal: { nombre: string; veces: number } | null;
   seguido: boolean;
   descartado: boolean;
+  /** Lo que ganó en el rubro según el mercado de ChileCompra, licitaciones
+   *  y compras ágiles (decisión 164): la última y cuántas en 90 días. */
+  mercado?: ResumenDeGanadas | null;
 };
 
 /** Una licitación donde ofertaron los dos. */
@@ -157,7 +165,15 @@ const promedio = (xs: readonly number[]): number | null =>
  *  precio unitario de la MISMA línea: comparar los totales mezclaba líneas
  *  distintas (el 23-10 Centropan salió «3.984 % más caro» por ofertar otra
  *  cosa). Sin acta (una compra ágil), los totales, solo si cada uno ofertó
- *  una sola línea. */
+ *  una sola línea. Un precio más de 6 veces mayor o menor que el otro
+ *  (más de +500 %) se deja fuera: es una oferta mal tipeada (el 11-12-2026
+ *  Gescom salió «3.470 % más caro» por ofertar $490 M contra $3,5 M en una
+ *  sola licitación; decisión 164). */
+export const VECES_MAXIMAS_ENTRE_PRECIOS = 6;
+const comparable = (a: number, b: number): number | null =>
+  a / b > VECES_MAXIMAS_ENTRE_PRECIOS || b / a > VECES_MAXIMAS_ENTRE_PRECIOS
+    ? null
+    : (a / b - 1) * 100;
 export const diferenciasDePrecio = (
   suyo: string,
   tuyo: string,
@@ -179,7 +195,8 @@ export const diferenciasDePrecio = (
         )?.precio_unitario ?? null;
       const a = precio(s);
       const b = precio(t);
-      if (a !== null && b !== null) r.push((a / b - 1) * 100);
+      const d = a !== null && b !== null ? comparable(a, b) : null;
+      if (d !== null) r.push(d);
     }
     return r;
   }
@@ -189,7 +206,8 @@ export const diferenciasDePrecio = (
     su.lineas === 1 &&
     tu.lineas === 1
   ) {
-    return [(su.total_ofertado / tu.total_ofertado - 1) * 100];
+    const d = comparable(su.total_ofertado, tu.total_ofertado);
+    return d === null ? [] : [d];
   }
   return [];
 };
@@ -339,6 +357,16 @@ export type FichaDeMercado = {
   };
   encuentros: Encuentro[];
   licitaciones: ParticipacionDeMercado[];
+  /** «Lo que ha ganado» (decisión 164): las últimas 30 del rubro, del
+   *  mercado de ChileCompra, con licitaciones y compras ágiles. */
+  ganadas?: {
+    resumen: ResumenDeGanadas | null;
+    ultimas: GanadaDelMercado[];
+    hasta: HastaCuando;
+  };
+  /** Decisión 164: la consulta al mercado falló (queda en el registro del
+   *  motor); la ficha sale como antes, sin lo ganado, y la pantalla lo dice. */
+  ganadas_error?: true;
 };
 
 /** Lo que ganó en la zona según la adjudicación (la API), con o sin acta. */
@@ -366,6 +394,9 @@ export function fichaDeMercado(d: {
   actas: ReadonlyMap<string, ActaDeAdjudicacion | null>;
   marca: MarcaDeCompetidor | null;
   nombreDeLaZona?: string | null;
+  /** Decisión 164: con algo ganado en el mercado igual tiene ficha. */
+  nombreDelMercado?: string | null;
+  ganoEnElMercado?: boolean;
 }): FichaDeMercado | null {
   const rut = normalizarRut(d.rut);
   const empresa = normalizarRut(d.rutEmpresa);
@@ -444,7 +475,9 @@ export function fichaDeMercado(d: {
       contigo: false,
     });
   }
-  if (licitaciones.length === 0 && !d.marca?.seguido) return null;
+  if (licitaciones.length === 0 && !d.marca?.seguido && !d.ganoEnElMercado) {
+    return null;
+  }
 
   const compradores = new Map<string, { veces: number; ganadas: number }>();
   for (const l of licitaciones) {
@@ -461,6 +494,7 @@ export function fichaDeMercado(d: {
     d.marca?.nombre?.trim() ||
     primera?.proveedor?.trim() ||
     d.nombreDeLaZona?.trim() ||
+    d.nombreDelMercado?.trim() ||
     rut;
   for (const l of licitaciones) {
     for (const g of l.ganadores)
