@@ -35,6 +35,9 @@ import { NominaSiiCronService } from './nomina-sii/nomina-sii-cron.service';
 import { NominaSiiController } from './nomina-sii/nomina-sii.controller';
 import { NominaSiiRepository } from './nomina-sii/nomina-sii.repository';
 import { NominaSiiService } from './nomina-sii/nomina-sii.service';
+import { NotasDeVentaController } from './notas-de-venta/notas-de-venta.controller';
+import { NotasDeVentaRepository } from './notas-de-venta/notas-de-venta.repository';
+import { NotasDeVentaService } from './notas-de-venta/notas-de-venta.service';
 import { NotasController } from './notas/notas.controller';
 import { NotasService } from './notas/notas.service';
 import { LeerOrdenDeCompraService } from './ordenes-de-compra/leer-orden-de-compra.service';
@@ -87,6 +90,8 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     PulserasController,
     // «Por boletear» desde Aloha (doc 26 §4).
     BoletasDeAlohaController,
+    // Las notas de venta de «Emitidos» (doc 19 §9.83).
+    NotasDeVentaController,
   ],
   providers: [
     BoletasDeAlohaService,
@@ -124,6 +129,9 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     ProFormaService,
     ProFormaRepository,
     ImpresoraDeProFormas,
+    // Las notas de venta de «Emitidos» (doc 19 §9.83).
+    NotasDeVentaService,
+    NotasDeVentaRepository,
     // Al encender, las facturas que esperan su PDF siguen esperando
     // (doc 19 §9.64).
     RetomarPdfsAlEncender,
