@@ -36,7 +36,12 @@ const diasAntes = (fecha: string, n: number) => {
 const FACTURA = 33;
 const BOLETA = 39;
 // Se factura (y se marca) un evento aceptado o realizado (§9.2).
-const SE_FACTURA = ['aceptada', 'realizada'];
+export const SE_FACTURA = ['aceptada', 'realizada'];
+
+/** Desde qué fecha de evento mira «Por facturar». §9.84: la nota de venta
+ *  la usa para saber si «✓ Emitir» de verdad la devuelve a la lista. */
+export const desdeDePorFacturar = (hoy: string = hoyEnChile()) =>
+  diasAntes(hoy, DIAS_POR_FACTURAR);
 
 /** Cuántos eventos lee BelIA a la vez en la primera lectura de las OC. */
 const EVENTOS_A_LA_VEZ = 3;
@@ -99,7 +104,7 @@ export class PorFacturarService {
    */
   async porFacturar(companyId: number) {
     const conexion = this.conexion.de(companyId);
-    const desde = diasAntes(hoyEnChile(), DIAS_POR_FACTURAR);
+    const desde = desdeDePorFacturar();
     const eventos = await this.repo.eventosDesde(companyId, desde);
     const ids = eventos.map((e) => e.id);
     const [docs, ordenes, fuera, conFactura, sinLeer] = await Promise.all([
@@ -201,7 +206,7 @@ export class PorFacturarService {
    */
   async leerOrdenesPendientes(user: User) {
     const companyId = user.company_id;
-    const desde = diasAntes(hoyEnChile(), DIAS_POR_FACTURAR);
+    const desde = desdeDePorFacturar();
     const eventos = await this.repo.eventosDesde(companyId, desde);
     const sinLeer = await this.repo.ocsSinLeerDeLosEventos(
       companyId,

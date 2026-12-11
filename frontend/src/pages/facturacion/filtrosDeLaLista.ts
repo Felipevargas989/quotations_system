@@ -8,8 +8,9 @@ import { type PestanaDeOrigen, tiposDeFabricaDe } from "./origenDeLaLista";
 // nuevo y antes volvía al mes en curso (Felipe, 08-11, anulando la 377 y
 // la 378 de octubre: *"el sistema me borra los filtros de fecha"*).
 
-/** Un tipo de documento del filtro: factura, boleta, NC o ND. */
-export type TipoDelFiltro = "33" | "39" | "61" | "56";
+/** Un tipo de documento del filtro: factura, boleta, NC o ND, y desde el
+ *  §9.84 (11-12) la nota de venta, «nv». */
+export type TipoDelFiltro = "33" | "39" | "61" | "56" | "nv";
 export type EstadoDelFiltro = "todos" | Exclude<SituacionEnLaLista, "nota">;
 
 export interface Filtros {
@@ -21,9 +22,10 @@ export interface Filtros {
   hasta: string;
 }
 
-/** De fábrica (Felipe, 09-12): las facturas con sus notas, sin boletas. */
-export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56"];
-const VALIDOS = new Set<string>(["33", "39", "61", "56"]);
+/** De fábrica (Felipe, 09-12): las facturas con sus notas, sin boletas;
+ *  §9.84, con las notas de venta. */
+export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56", "nv"];
+const VALIDOS = new Set<string>(["33", "39", "61", "56", "nv"]);
 
 /** §9.68: los tipos marcados se recuerdan por usuario (en este navegador,
  *  como el filtro del Calendario); §9.70, cada pestaña los suyos. «Todo»
@@ -32,6 +34,37 @@ const llaveDeTipos = (usuario: string, p: PestanaDeOrigen) =>
   p === "todo"
     ? `eventia_facturacion_tipos:${usuario}`
     : `eventia_facturacion_tipos:${p}:${usuario}`;
+
+/** §9.84: la marca de que lo guardado ya recibió «nv». Sin ella, quien
+ *  guardó sus tipos antes de las notas de venta no las vería nunca. */
+const llaveDeLaVersion = (usuario: string, p: PestanaDeOrigen) =>
+  `${llaveDeTipos(usuario, p)}:v`;
+const VERSION_CON_NOTAS_DE_VENTA = "nv";
+
+/** §9.84: suma «nv» UNA sola vez a lo guardado antes de las notas de venta.
+ *  Después queda la marca: si la desmarca a propósito, se respeta. Vacío ya
+ *  es «todos», no se toca. */
+const conLasNotasDeVenta = (
+  usuario: string,
+  p: PestanaDeOrigen,
+  tipos: TipoDelFiltro[],
+): TipoDelFiltro[] => {
+  if (
+    localStorage.getItem(llaveDeLaVersion(usuario, p)) ===
+    VERSION_CON_NOTAS_DE_VENTA
+  )
+    return tipos;
+  const nuevos =
+    tipos.length > 0 && !tipos.includes("nv")
+      ? [...tipos, "nv" as const]
+      : tipos;
+  localStorage.setItem(llaveDeTipos(usuario, p), JSON.stringify(nuevos));
+  localStorage.setItem(
+    llaveDeLaVersion(usuario, p),
+    VERSION_CON_NOTAS_DE_VENTA,
+  );
+  return nuevos;
+};
 
 export const tiposGuardados = (
   usuario?: string | null,
@@ -44,7 +77,8 @@ export const tiposGuardados = (
     if (crudo == null) return deFabrica;
     const v: unknown = JSON.parse(crudo);
     if (!Array.isArray(v)) return deFabrica;
-    return v.filter((t): t is TipoDelFiltro => VALIDOS.has(String(t)));
+    const tipos = v.filter((t): t is TipoDelFiltro => VALIDOS.has(String(t)));
+    return conLasNotasDeVenta(usuario, p, tipos);
   } catch {
     return deFabrica;
   }
@@ -58,6 +92,10 @@ export const guardarTipos = (
   if (!usuario) return;
   try {
     localStorage.setItem(llaveDeTipos(usuario, p), JSON.stringify(tipos));
+    localStorage.setItem(
+      llaveDeLaVersion(usuario, p),
+      VERSION_CON_NOTAS_DE_VENTA,
+    );
   } catch {
     /* sin almacenamiento: se usa lo de fábrica la próxima vez */
   }

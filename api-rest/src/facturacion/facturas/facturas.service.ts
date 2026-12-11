@@ -656,7 +656,7 @@ export class FacturasService {
   }
 
   /** Todo lo que el borrador y la revisión necesitan saber del evento. */
-  private async contexto(
+  async contexto(
     quotationId: string,
     companyId: number,
     ordenDeCompraId: number | null,

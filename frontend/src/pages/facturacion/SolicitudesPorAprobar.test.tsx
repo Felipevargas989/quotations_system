@@ -136,6 +136,43 @@ describe("las solicitudes de recepción (§9.45)", () => {
     expect(screen.getAllByText(/huesped@correo\.cl/).length).toBe(3);
   });
 
+  it("§9.84: «Resueltas» lleva solo las rechazadas por repetida o con error; la aprobada y la de «Ya está facturado», no", async () => {
+    vi.mocked(api.getSolicitudes).mockResolvedValue({
+      pendientes: 0,
+      solicitudes: [
+        solicitud({ id: 5, estado: "aprobada", para: "Aprobada 5" }),
+        solicitud({
+          id: 6,
+          estado: "rechazada",
+          motivo_rechazo: "Ya está facturado",
+          para: "Facturada 6",
+        }),
+        solicitud({
+          id: 7,
+          estado: "rechazada",
+          motivo_rechazo: "Está repetida",
+          para: "Repetida 7",
+        }),
+      ],
+    });
+    abrir();
+    expect(await screen.findByText("Resueltas")).toBeInTheDocument();
+    expect(screen.getByText("Está repetida")).toBeInTheDocument();
+    expect(screen.queryByText("Ya está facturado")).toBeNull();
+    expect(screen.queryByText("Aprobada")).toBeNull();
+  });
+
+  it("§9.84: la solicitud que vuelve de una nota de venta llega marcada", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SolicitudesPorAprobar marcar={1} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByRole("button", { name: /Emitir seleccionadas \(1\)/ }),
+    ).toBeInTheDocument();
+  });
+
   it("§9.80: se marcan y «Emitir seleccionadas» abre la misma ventana; salen tal como se pidieron", async () => {
     abrir();
     const boton = await screen.findByRole("button", {

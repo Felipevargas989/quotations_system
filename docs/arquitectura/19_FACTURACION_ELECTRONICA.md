@@ -1,5 +1,10 @@
 # 19 · Facturación electrónica (boletas y facturas desde Eventia)
 
+> **§9.84 (11-12-2026): lo marcado «No emitir» es una nota de venta en
+> «Emitidos»**, con «✓ Emitir» para volverla a su pendiente. «Por facturar»
+> queda solo con lo pendiente. Motor y pantalla, sin migración, solo en el
+> laboratorio.
+>
 > **§9.67 (07-12-2026): se retira la casilla «requiere factura»**
 > (`requires_invoice`, migración 238). «¿Está facturado?» sale de las
 > facturas reales, en «Por facturar». En el laboratorio; producción la
@@ -4962,3 +4967,75 @@ definir los límites y que sea del ancho que tiene el modal."*
   correo largos: tabla de ancho fijo y sin desplazamiento, seis columnas,
   el correo en la celda de «A quién», el monto sin partir y el N° en la
   última columna, antes y después de emitir).
+
+### §9.84 Lo que no se emite es una nota de venta en «Emitidos» (11-12-2026, motor y pantalla, sin migración, solo en el laboratorio)
+
+Felipe, sobre la maqueta 1: *"yo pondría igual como si fuese una factura, con
+el mismo detalle, mismo todo, pero sin la formalidad (…) sin neto"*; *"debería
+existir otro botón o algún botón chiquitito, quizás donde está el XML (…) un
+símbolo para emitir"*; *"el mismo protocolo para cabañas, el mismo protocolo
+para eventos y el mismo protocolo para recepción"*. Sobre la maqueta 2:
+*"Maqueta 2 aprobada"*, con dos dudas resueltas: solo «Ya está facturado» pasa
+a nota de venta, y «Resueltas» queda solo para las rechazadas por repetida o
+con error.
+
+- **«Por facturar» solo con lo pendiente.** Salen los plegados «Facturados en
+  Eventia (N)» y «Facturados fuera de Eventia (N)», con su «Devolver». El
+  motor sigue mandando `facturados` y `facturados_fuera`; la pantalla ya no
+  los usa.
+- **La nota de venta en «Emitidos».** Lo marcado «No emitir» va como una fila
+  más de la lista, en la pestaña de su origen: Eventos (`eventos_facturados_fuera`),
+  Cabañas (`reservas_de_aloha.boleteado_fuera`, y también la solicitud de una
+  cabaña) y Recepción (la solicitud `rechazada` con motivo «Ya está facturado»;
+  «Está repetida» y «Tiene un error» no). Título «Nota de venta · #N»,
+  «· Cabaña X» o «· Recepción».
+  - **Fecha:** la del evento, la llegada o el día en que se pidió.
+  - **Monto:** con IVA. En un evento es lo que queda sin emitir; si no queda
+    nada, no sale.
+  - **Columnas:** «—» en Neto e IVA. Debajo, quién la marcó y cuándo.
+  - **No suma** en el resumen ni en los documentos.
+  - **Filtro:** el tipo «Notas de venta» (punto índigo), prendido de fábrica.
+- **Las acciones.** «Ver» abre el visor de la casa y «Descargar» baja el PDF.
+  El botón de la NC va achurado, y no hay chip «Fuera del SII».
+  - En el lugar del XML va **«✓ Emitir»**, chico y azul. Pregunta al lado
+    «¿Pasarla a emitir? Sí · No» (`ConfirmInline`).
+  - Con el «Sí», la nota sale de la lista y vuelve a su pendiente. Llega
+    marcada y con la franja abierta, lista para «Emitir seleccionadas».
+  - El evento usa el `DELETE …/facturado-fuera` de siempre. La reserva y la
+    solicitud tienen su propio `DELETE` (mapa 04).
+- **El PDF** (`hoja-de-la-nota-de-venta.ts`) es la factura que saldría: el
+  mismo detalle de `armarBorrador`, el cliente y la OC como referencia.
+  Lleva la leyenda «documento sin validez tributaria» y «Sin folio · sin
+  timbre del SII», sin neto ni IVA, solo «Total (IVA incluido)». No crea ni
+  guarda nada.
+- **«Resueltas» de Recepción:** solo las rechazadas por repetida o con
+  error. Las aprobadas ya se ven en «Emitidos» con su documento.
+- **«✓ Emitir» solo cuando de verdad vuelve** (revisión antes de subir,
+  11-12-2026). «Por facturar» mira los eventos de los últimos 90 días y
+  «Por boletear» las reservas que salieron hace menos de 60. La nota de venta
+  pregunta lo mismo con las mismas funciones (`desdeDePorFacturar` en
+  `por-facturar.service.ts`, `desdeDePorBoletear` en `aloha/por-boletear.ts`,
+  que esas listas también usan). Si no volvería, el botón va achurado y al
+  pasar el mouse dice por qué (`noVuelve`). El motor tampoco devuelve una
+  reserva así (409 con el motivo). «Por aprobar» muestra todas las
+  pendientes, así que la solicitud siempre vuelve.
+- **Lo anulado no es nota de venta.** Una cotización marcada «No emitir» y
+  después anulada o rechazada no se lista, y su PDF no se arma. El filtro es
+  el mismo `SE_FACTURA` (aceptada o realizada) de «Por facturar». Emitidos
+  muestra lo anulado porque existe en el SII; una nota de venta no existe en
+  ninguna parte.
+- **Los filtros guardados reciben «nv» una vez.** Quien guardó sus tipos
+  antes de las notas de venta (por ejemplo `["33","61","56"]`) no las vería.
+  Al leerlos se suma «nv» una sola vez, en cada pestaña, y queda una marca
+  (`…:v`). Si después la desmarca a propósito, se respeta. «Todos» (vacío)
+  no se toca.
+- **El día de Chile en Recepción:** la fecha de la solicitud, en la lista y
+  en el PDF, y el rango que se pide, van por el día de Chile, no por el de
+  UTC. Una pedida el 30-11 a las 22:30 es del 30-11.
+- **El título del evento abre Post-Venta** (`/post-venta/:id`), como en las
+  listas plegadas de antes.
+- **Permisos:** la lista y el PDF piden `facturacion_documentos` (el de
+  «Emitidos»). Antes, ver o devolver lo marcado pedía `facturacion_eventos`.
+  Con los permisos de fábrica no cambia nada. «✓ Emitir» sigue pidiendo el
+  permiso de quien emite en cada origen.
+

@@ -25,6 +25,18 @@ vi.mock("../../services/documentosTributarios.service", () => ({
   pedirPdfDelDocumento: vi.fn(),
   pedirXmlDelDocumento: vi.fn(),
 }));
+// §9.84: las notas de venta de «Emitidos».
+vi.mock("../../services/notasDeVenta.service", () => ({
+  getNotasDeVenta: vi.fn().mockResolvedValue([]),
+  pdfDeLaNotaDeVenta: vi.fn(),
+  emitirLaNotaDeVenta: vi.fn().mockResolvedValue({ ok: true }),
+}));
+vi.mock("../../contexts/AuthContext", () => ({
+  useAuth: () => ({
+    permisos: ["facturacion_eventos", "facturacion_documentos"],
+    userRole: "administrador",
+  }),
+}));
 vi.mock("../../services/storage.service", () => ({
   descargarArchivo: vi.fn(),
   resolveStorageUrl: vi.fn(),
@@ -204,7 +216,7 @@ const elegir = (actual: string, opcion: string) => {
 /** §9.68: de fábrica van las facturas con sus notas; «Ver todos» suma
  *  las boletas. */
 const verTodosLosTipos = () => {
-  fireEvent.click(screen.getByRole("button", { name: /Facturas \+2/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Facturas \+3/ }));
   fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
 };
 

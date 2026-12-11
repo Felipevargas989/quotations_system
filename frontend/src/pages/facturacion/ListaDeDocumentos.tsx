@@ -47,6 +47,9 @@ import {
   tiposDeFabricaDe,
 } from "./origenDeLaLista";
 import FechasDeLaLista from "./FechasDeLaLista";
+import FilaDeNotaDeVenta from "./FilaDeNotaDeVenta";
+import { ICONO, NOTA_DE_VENTA, useNotasDeVenta } from "./notasDeVenta";
+import type { NotaDeVenta } from "../../services/notasDeVenta.service";
 import {
   filtrosDeHoy,
   type EstadoDelFiltro,
@@ -170,8 +173,7 @@ const descargarReporte = (f: Filtros, docs: DocumentoDeLaLista[]) => {
   URL.revokeObjectURL(url);
 };
 
-const icono =
-  "inline-flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gray-200 disabled:hover:text-gray-600";
+const icono = ICONO;
 /** «Anular o rebajar…»: el mismo botón, en rojo. */
 const iconoRojo =
   "inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-200 bg-white text-red-600 hover:border-red-400 hover:text-red-700";
@@ -192,6 +194,7 @@ export default function ListaDeDocumentos({
   onFiltros,
   origen = "todo",
   onModificar,
+  onNotaEmitida,
 }: {
   /** El permiso «Tarifario y conexión» (doc 22 §7). Desde el §9.79 la
    *  lista ya no muestra nada con él (la conexión y los folios van en Mi
@@ -209,6 +212,8 @@ export default function ListaDeDocumentos({
   /** «Anular o rebajar…»: la nota en su pantalla, con este documento ya
    *  elegido (§9.22, sprint 3). */
   readonly onModificar: (doc: DocumentoDeLaLista) => void;
+  /** §9.84: «✓ Emitir» devolvió una nota de venta a su pendiente. */
+  readonly onNotaEmitida?: (n: NotaDeVenta) => void;
 }) {
   const queryClient = useQueryClient();
   const [propios, setPropios] = useState<Filtros>(filtrosDeHoy);
@@ -241,6 +246,8 @@ export default function ListaDeDocumentos({
     delOrigen(d, origen),
   );
   const visibles = docs.filter((d) => pasa(d, f));
+  // §9.84: lo marcado «No emitir», debajo; no suma en el resumen.
+  const notasDeVenta = useNotasDeVenta(f, origen, rangoOk);
   // Si alguno se puede anular, todos guardan el lugar del botón rojo.
   // §9.62 (30-11, cambia la §9.41): la nota cuya factura quedó fuera de
   // las fechas (la NC 116 de noviembre anula la 377, de octubre) SÍ va en
@@ -665,7 +672,10 @@ export default function ListaDeDocumentos({
             placeholder="Todos los tipos"
             options={TIPOS.map((t) => ({
               ...t,
-              cantidad: docs.filter((d) => String(d.tipo) === t.value).length,
+              cantidad:
+                t.value === NOTA_DE_VENTA
+                  ? notasDeVenta.todas.length
+                  : docs.filter((d) => String(d.tipo) === t.value).length,
             }))}
             value={f.tipos}
             onChange={(v) => poner({ tipos: v as TipoDelFiltro[] })}
@@ -713,7 +723,7 @@ export default function ListaDeDocumentos({
           <p className="text-sm text-red-600">
             {humanizeApiError(lista.error, "No se pudo cargar la lista.")}
           </p>
-        ) : raices.length === 0 ? (
+        ) : raices.length === 0 && notasDeVenta.visibles.length === 0 ? (
           <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
             No hay documentos con estos filtros.{" "}
             <button
@@ -748,6 +758,14 @@ export default function ListaDeDocumentos({
                     ...notas.map((n) => fila(n, 1, true)),
                   ];
                 })}
+                {notasDeVenta.visibles.map((n) => (
+                  <FilaDeNotaDeVenta
+                    key={`nv-${n.origen}-${n.id}`}
+                    nota={n}
+                    conModificar={conModificar}
+                    onEmitida={(x) => onNotaEmitida?.(x)}
+                  />
+                ))}
               </tbody>
             </table>
           </div>

@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
 import {
-  devolverAPorFacturar,
   leerOrdenesPendientes,
   marcarFacturadoFuera,
   type EstadoDeLaFacturacion,
-  type EventoFacturadoFuera,
   type EventoPorFacturar,
   type FacturaAprobada,
   type OcSinLeer,
@@ -20,6 +18,7 @@ import { fechaCorta } from "../../utils/ordenesDeCompra";
 import { formatearRut } from "../../utils/rut";
 import { matchesSearch } from "../../utils/searchMatch";
 import { LLAVE_POR_FACTURAR, usePorFacturar } from "./consultas";
+import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import { aprobadasDe, porClave } from "./revisables";
 import CajaDePendientes from "./CajaDePendientes";
 import {
@@ -155,10 +154,14 @@ const coincide = (e: EventoPorFacturar, texto: string): boolean =>
 
 export default function PorFacturar({
   limite,
+  marcar: devuelto = null,
 }: {
   /** §9.74: dentro de la franja, lo más antiguo primero; con número, solo
-   *  esos (y sin los facturados plegados de abajo). */
+   *  esos. */
   readonly limite?: number | null;
+  /** §9.84: el evento que volvió de una nota de venta con «✓ Emitir»:
+   *  llega marcado, listo para «Emitir seleccionadas». */
+  readonly marcar?: string | null;
 } = {}) {
   const queryClient = useQueryClient();
   // §9.65 (Felipe, 02-12-2026): «Ya está facturado» saca un evento de la
@@ -175,14 +178,13 @@ export default function PorFacturar({
   const [revision, setRevision] = useState<EventoPorFacturar[] | null>(null);
   const [preguntando, setPreguntando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  const [verFuera, setVerFuera] = useState(false);
-  const [verFacturados, setVerFacturados] = useState(false);
   const [leyendo, setLeyendo] = useState(0);
   const [noLeidas, setNoLeidas] = useState<OcSinLeer[]>([]);
   const yaLeyo = useRef(false);
+  useEffect(() => {
+    if (devuelto) setMarcados((m) => new Set(m).add(devuelto));
+  }, [devuelto]);
   const eventos = lista.data?.eventos ?? [];
-  const facturados = lista.data?.facturados ?? [];
-  const fuera = lista.data?.facturados_fuera ?? [];
   // §9.48: lo aprobado que espera, por lo que se revisa de cada evento.
   const aprobadas = lista.data?.aprobadas ?? [];
   const guardadas = porClave(aprobadas);
@@ -194,9 +196,6 @@ export default function PorFacturar({
           0,
           limite ?? undefined,
         );
-  const conPlegados = limite == null;
-  const facturadosVisibles = facturados.filter((e) => coincide(e, buscar));
-  const fueraVisibles = fuera.filter((e) => coincide(e, buscar));
   const marcar = (id: string, si: boolean) =>
     setMarcados((m) => {
       const n = new Set(m);
@@ -237,23 +236,13 @@ export default function PorFacturar({
       await marcarFacturadoFuera(e.id);
       marcar(e.id, false);
       setPreguntando(null);
-      toast.success(`El #${e.numero} quedó como facturado fuera de Eventia.`);
+      toast.success(
+        `El #${e.numero} quedó como nota de venta: se ve abajo, en «Emitidos».`,
+      );
       recargar();
+      void queryClient.invalidateQueries({ queryKey: LLAVE_NOTAS_DE_VENTA });
     } catch (err) {
       toast.error(humanizeApiError(err, "No se pudo marcar el evento."));
-    } finally {
-      setOcupado(null);
-    }
-  };
-
-  const devolver = async (e: EventoFacturadoFuera) => {
-    setOcupado(e.id);
-    try {
-      await devolverAPorFacturar(e.id);
-      toast.success(`El #${e.numero} volvió a «Por facturar».`);
-      recargar();
-    } catch (err) {
-      toast.error(humanizeApiError(err, "No se pudo devolver el evento."));
     } finally {
       setOcupado(null);
     }
@@ -441,111 +430,6 @@ export default function PorFacturar({
           </tbody>
         </table>
       </CajaDePendientes>
-      {conPlegados && facturadosVisibles.length > 0 && (
-        <div className="rounded-lg border border-gray-200 bg-white">
-          <button
-            type="button"
-            onClick={() => setVerFacturados((v) => !v)}
-            aria-expanded={verFacturados}
-            className="flex w-full items-center gap-1 px-4 py-2 text-left text-xs font-semibold text-gray-600 hover:bg-gray-50"
-          >
-            {verFacturados ? (
-              <ChevronDown size={14} />
-            ) : (
-              <ChevronRight size={14} />
-            )}
-            Facturados en Eventia ({facturadosVisibles.length})
-          </button>
-          {verFacturados && (
-            <div className="overflow-x-auto px-4 pb-3">
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-gray-100">
-                  {facturadosVisibles.map((e) => (
-                    <tr key={e.id} className="align-top">
-                      <td className="py-1.5 pr-2">
-                        <Link
-                          to={`/post-venta/${e.id}`}
-                          className="font-semibold text-blue-700 hover:underline"
-                        >
-                          #{e.numero}
-                        </Link>
-                      </td>
-                      <td className="py-1.5 pr-2 text-gray-700">
-                        {e.cliente ?? "—"}
-                      </td>
-                      <td className="py-1.5 pr-2 whitespace-nowrap text-gray-600">
-                        {e.fecha ? fechaCorta(e.fecha) : "—"}
-                      </td>
-                      <td className="py-1.5 pr-2">
-                        <ChipDeFacturacion estado="facturado" />
-                      </td>
-                      <td className="py-1.5 text-right whitespace-nowrap">
-                        {clp(e.total)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-      {conPlegados && fueraVisibles.length > 0 && (
-        <div className="rounded-lg border border-gray-200 bg-white">
-          <button
-            type="button"
-            onClick={() => setVerFuera((v) => !v)}
-            aria-expanded={verFuera}
-            className="flex w-full items-center gap-1 px-4 py-2 text-left text-xs font-semibold text-gray-600 hover:bg-gray-50"
-          >
-            {verFuera ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            Facturados fuera de Eventia ({fueraVisibles.length})
-          </button>
-          {verFuera && (
-            <div className="overflow-x-auto px-4 pb-3">
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-gray-100">
-                  {fueraVisibles.map((e) => (
-                    <tr key={e.id}>
-                      <td className="py-1.5 pr-2">
-                        <Link
-                          to={`/post-venta/${e.id}`}
-                          className="font-semibold text-blue-700 hover:underline"
-                        >
-                          #{e.numero}
-                        </Link>
-                      </td>
-                      <td className="py-1.5 pr-2 text-gray-700">
-                        {e.cliente ?? "—"}
-                      </td>
-                      <td className="py-1.5 pr-2 whitespace-nowrap text-gray-600">
-                        {e.fecha ? fechaCorta(e.fecha) : "—"}
-                      </td>
-                      <td className="py-1.5 pr-2 text-right whitespace-nowrap">
-                        {clp(e.total)}
-                      </td>
-                      <td className="py-1.5 pr-2 whitespace-nowrap text-xs text-gray-500">
-                        {e.marcado_por ? `${e.marcado_por} · ` : ""}
-                        {formatMomento(e.marcado_en, "diaMes")}
-                      </td>
-                      <td className="py-1.5 text-right">
-                        <button
-                          type="button"
-                          disabled={ocupado === e.id}
-                          onClick={() => void devolver(e)}
-                          className="whitespace-nowrap rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-                        >
-                          Devolver
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

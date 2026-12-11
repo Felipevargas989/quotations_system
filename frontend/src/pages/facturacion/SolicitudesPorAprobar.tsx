@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import FileViewLink from "../../components/FileViewLink";
@@ -14,6 +14,7 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { masAntiguosPrimero } from "./antiguedad";
 import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
+import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import CajaDePendientes from "./CajaDePendientes";
 import {
   BotonNoEmitir,
@@ -120,7 +121,11 @@ const loVendidoConMontos = (s: Solicitud) =>
 export default function SolicitudesPorAprobar({
   origen,
   limite,
+  marcar: devuelta = null,
 }: {
+  /** §9.84: la solicitud que volvió de una nota de venta con «✓ Emitir»:
+   *  llega marcada, lista para «Emitir seleccionadas». */
+  readonly marcar?: number | null;
   /** §9.74: dentro de la franja, la más antigua primero; con número, solo
    *  esas, y sin «Resueltas». */
   readonly limite?: number | null;
@@ -139,6 +144,9 @@ export default function SolicitudesPorAprobar({
   const [rechazando, setRechazando] = useState<number | null>(null);
   const [buscar, setBuscar] = useState("");
   const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    if (devuelta != null) setMarcadas((m) => new Set(m).add(devuelta));
+  }, [devuelta]);
   const [enTanda, setEnTanda] = useState<Solicitud[] | null>(null);
 
   const todas = consulta.data?.solicitudes ?? [];
@@ -166,13 +174,20 @@ export default function SolicitudesPorAprobar({
           limite ?? undefined,
         );
   // La última resuelta arriba (08-12-2026: se pueden aprobar de una vez
-  // pedidas de semanas atrás).
+  // pedidas de semanas atrás). §9.84 (Felipe, 11-12-2026): solo las que
+  // salieron por repetidas o con error, para que recepción vea por qué; las
+  // aprobadas ya se ven en «Emitidos» con su documento, y las de «Ya está
+  // facturado», como nota de venta.
   const resueltas = solicitudes
-    .filter((s) => s.estado === "aprobada" || s.estado === "rechazada")
+    .filter(
+      (s) =>
+        s.estado === "rechazada" && s.motivo_rechazo !== "Ya está facturado",
+    )
     .sort((a, b) => (b.resuelta_en ?? "").localeCompare(a.resuelta_en ?? ""));
   const refrescar = () => {
     void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
     void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_NOTAS_DE_VENTA });
   };
 
   const rechazar = async (s: Solicitud, motivo: MotivoDeNoEmitir) => {
