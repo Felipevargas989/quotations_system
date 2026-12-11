@@ -27,6 +27,7 @@ describe("Las pestañas por origen (§9.70)", () => {
       "eventia_facturacion_tipos:u1",
       JSON.stringify(["39"]),
     );
-    expect(tiposGuardados("u1", "todo")).toEqual(["39"]);
+    // §9.84: lo guardado por la versión de antes recibe «nv» una vez.
+    expect(tiposGuardados("u1", "todo")).toEqual(["39", "nv"]);
   });
 });

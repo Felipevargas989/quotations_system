@@ -12,6 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as documentos from "../../services/documentosTributarios.service";
 import * as notasDeVenta from "../../services/notasDeVenta.service";
+import { MemoryRouter } from "react-router-dom";
 import ListaDeDocumentos from "./ListaDeDocumentos";
 
 // LAS NOTAS DE VENTA EN «EMITIDOS» (doc 19 §9.84; Felipe, 11-12-2026,
@@ -65,7 +66,9 @@ const modificar = vi.fn();
 const abrir = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ListaDeDocumentos recien={null} onModificar={modificar} />
+      <MemoryRouter>
+        <ListaDeDocumentos recien={null} onModificar={modificar} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 
@@ -93,12 +96,14 @@ describe("las notas de venta en «Emitidos» (§9.84)", () => {
     const emitida = vi.fn();
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <ListaDeDocumentos
-          recien={null}
-          origen="eventos"
-          onModificar={modificar}
-          onNotaEmitida={emitida}
-        />
+        <MemoryRouter>
+          <ListaDeDocumentos
+            recien={null}
+            origen="eventos"
+            onModificar={modificar}
+            onNotaEmitida={emitida}
+          />
+        </MemoryRouter>
       </QueryClientProvider>,
     );
     const fila = (await screen.findByText("Nota de venta · #688")).closest(
@@ -152,5 +157,38 @@ describe("las notas de venta en «Emitidos» (§9.84)", () => {
     expect(
       screen.queryByText("Nota de venta · Cabaña 4"),
     ).not.toBeInTheDocument();
+  });
+
+  it("§9.84: el título abre el evento; si no volvería a «Por facturar», «✓ Emitir» va achurado con el porqué", async () => {
+    vi.mocked(notasDeVenta).getNotasDeVenta.mockResolvedValue([
+      {
+        origen: "eventos",
+        pestana: "eventos",
+        id: "ev-301",
+        fecha: "2026-11-03",
+        que: "Evento #301",
+        titulo: "Nota de venta · #301",
+        detalle: "evento",
+        cliente: "Cliente viejo",
+        total: 500000,
+        marcado_por: null,
+        marcado_en: null,
+        noVuelve:
+          "«Por facturar» muestra los eventos de los últimos 90 días: este ya no volvería ahí.",
+      },
+    ]);
+    abrir();
+    const enlace = await screen.findByRole("link", {
+      name: "Nota de venta · #301",
+    });
+    expect(enlace).toHaveAttribute("href", "/post-venta/ev-301");
+    const boton = screen.getByRole("button", {
+      name: /^Emitir Nota de venta · #301:/,
+    });
+    expect(boton).toBeDisabled();
+    expect(boton.closest("[data-no-vuelve]")).toHaveAttribute(
+      "title",
+      expect.stringContaining("90 días"),
+    );
   });
 });

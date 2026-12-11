@@ -26,6 +26,8 @@ export interface NotaDeVenta {
   total: number;
   marcado_por: string | null;
   marcado_en: string | null;
+  /** §9.84: por qué «✓ Emitir» no la devolvería a su lista; nulo si vuelve. */
+  noVuelve?: string | null;
 }
 
 const base = "/facturacion/notas-de-venta";

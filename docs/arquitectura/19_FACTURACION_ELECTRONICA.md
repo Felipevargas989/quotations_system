@@ -4987,7 +4987,32 @@ con error.
   guarda nada.
 - **«Resueltas» de Recepción:** solo las rechazadas por repetida o con
   error. Las aprobadas ya se ven en «Emitidos» con su documento.
-- **Límite conocido:** «Por facturar» mira los eventos de los últimos 90
-  días. Una nota de venta más antigua que vuelve con «✓ Emitir» no aparece
-  ahí, igual que pasaba con el «Devolver» de antes.
+- **«✓ Emitir» solo cuando de verdad vuelve** (revisión antes de subir,
+  11-12-2026). «Por facturar» mira los eventos de los últimos 90 días y
+  «Por boletear» las reservas que salieron hace menos de 60. La nota de venta
+  pregunta lo mismo con las mismas funciones (`desdeDePorFacturar` en
+  `por-facturar.service.ts`, `desdeDePorBoletear` en `aloha/por-boletear.ts`,
+  que esas listas también usan). Si no volvería, el botón va achurado y al
+  pasar el mouse dice por qué (`noVuelve`). El motor tampoco devuelve una
+  reserva así (409 con el motivo). «Por aprobar» muestra todas las
+  pendientes, así que la solicitud siempre vuelve.
+- **Lo anulado no es nota de venta.** Una cotización marcada «No emitir» y
+  después anulada o rechazada no se lista, y su PDF no se arma. El filtro es
+  el mismo `SE_FACTURA` (aceptada o realizada) de «Por facturar». Emitidos
+  muestra lo anulado porque existe en el SII; una nota de venta no existe en
+  ninguna parte.
+- **Los filtros guardados reciben «nv» una vez.** Quien guardó sus tipos
+  antes de las notas de venta (por ejemplo `["33","61","56"]`) no las vería.
+  Al leerlos se suma «nv» una sola vez, en cada pestaña, y queda una marca
+  (`…:v`). Si después la desmarca a propósito, se respeta. «Todos» (vacío)
+  no se toca.
+- **El día de Chile en Recepción:** la fecha de la solicitud, en la lista y
+  en el PDF, y el rango que se pide, van por el día de Chile, no por el de
+  UTC. Una pedida el 30-11 a las 22:30 es del 30-11.
+- **El título del evento abre Post-Venta** (`/post-venta/:id`), como en las
+  listas plegadas de antes.
+- **Permisos:** la lista y el PDF piden `facturacion_documentos` (el de
+  «Emitidos»). Antes, ver o devolver lo marcado pedía `facturacion_eventos`.
+  Con los permisos de fábrica no cambia nada. «✓ Emitir» sigue pidiendo el
+  permiso de quien emite en cada origen.
 
