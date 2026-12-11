@@ -10,6 +10,7 @@ import {
 import { formatCurrency } from "../../utils/currencies";
 import { formatFechaEvento } from "../../utils/dates";
 import { textoDelPrecio } from "./listaDeCompetidores";
+import LoQueHaGanado from "./LoQueHaGanado";
 import { urlMercadoPublico } from "./oportunidades.utils";
 
 // LA FICHA DE UN COMPETIDOR, COMO ESTUDIO DE MERCADO (decisión 71 del doc 17,
@@ -18,7 +19,9 @@ import { urlMercadoPublico } from "./oportunidades.utils";
 // venden... es como un estudio de mercado". Todo sale de las actas leídas de
 // la zona y de lo adjudicado (aunque no tenga acta): cuánto participa y
 // gana, a quién le vende, cuándo compitió contigo y la lista completa, con
-// quién le ganó cuando perdió.
+// quién le ganó cuando perdió. Desde la decisión 164 (11-12-2026), arriba
+// «Lo que ha ganado»: las últimas 30 del mercado, con las compras ágiles, y
+// «Cuando compitió contigo» suma las compras ágiles donde cotizaron los dos.
 
 type Filtro = "todas" | "ganadas" | "perdidas";
 
@@ -108,6 +111,8 @@ function Ficha({ ficha }: { readonly ficha: FichaDeMercado }) {
           </div>
         )}
       </div>
+
+      <LoQueHaGanado ganadas={ficha.ganadas} error={ficha.ganadas_error} />
 
       {ficha.encuentros.length > 0 && (
         <section className="bg-white rounded-lg shadow p-5 space-y-2">
@@ -277,7 +282,11 @@ function Donde({
       {partes.filter(Boolean).join(" · ")}
       {partes.some(Boolean) && " · "}
       <a
-        href={urlMercadoPublico(codigo, "licitacion")}
+        href={urlMercadoPublico(
+          codigo,
+          // Decisión 164: también las compras ágiles (su código lleva «COT»).
+          /-COT\d*$/i.test(codigo) ? "compra_agil" : "licitacion",
+        )}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-0.5 text-blue-700 hover:underline"
