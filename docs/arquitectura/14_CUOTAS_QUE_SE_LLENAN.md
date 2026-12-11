@@ -123,6 +123,23 @@ reciben pagos y su monto no entra en lo que se reparte. Para Valle del
 Sol no se activa nunca (Felipe, 08-10: en el laboratorio "puede no tener
 mucho sentido").
 
+**Una cuota que pierde sus pagos no queda «por fuera» (caso 407, CCU,
+11-12-2026).** Felipe borró el único pago de la cuota 1 para cargarlo de
+nuevo. Esa cuota tenía un `paid_date` de una carga de datos y quedó
+pagada, con la fecha y sin pagos: igual que una por fuera, así que el
+llenado no la reabrió, y el pago registrado otra vez entró entero a la
+cuota 2 (el evento habría mostrado la cuota 1 más el pago: doble). Desde
+ese día, **toda cuota de la que sale un pago suelta su `paid_date`**
+(borrar, rectificar, la varita, el propio llenado): el llenado la ve viva
+y le pone su estado. Las por fuera de verdad nunca tuvieron pagos y no
+cambian. Va en las dos escrituras que sacan pagos de una cuota,
+`PaymentsRepository.moverPieza` y `removeTransactionsByIds`
+(`soltarFechaDePago`), para que ningún camino lo olvide; sin migración.
+Medido en producción ese día (empresa 1): 7 cuotas pagadas con
+`paid_date`, en 6 eventos; todas con pagos salvo la 407, que se corrigió
+a mano. Rama `feature/cuota-reabre-al-borrar-pago`, **EN EL LABORATORIO,
+no en producción**. Prueba: `cuota-reabre-al-borrar-pago.servicio.spec.ts`.
+
 ## Al anular, lo pagado es el 100% (Felipe, 22-10-2026)
 
 *"Cuando un evento se anule, debemos generar una regla de dejar todo como

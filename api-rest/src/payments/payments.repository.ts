@@ -532,7 +532,8 @@ export class PaymentsRepository {
       .eq('pago_grupo', pagoGrupo);
   }
 
-  /** Mueve una pieza de pago a otra cuota y/o cambia su monto. */
+  /** Mueve una pieza de pago a otra cuota y/o cambia su monto. Si sale
+   *  de su cuota, esa cuota suelta su `paid_date` (`soltarFechaDePago`). */
   async moverPieza(
     paymentTransactionId: PaymentTransaction['id'],
     cambio: { payment_id: Payment['id']; amount: number },
@@ -540,18 +541,72 @@ export class PaymentsRepository {
     this.logger.info(
       `moverPieza ${paymentTransactionId} ${JSON.stringify(cambio)}`,
     );
-    return this.supabase.client
+    const origen = await this.cuotasDeLasPiezas([paymentTransactionId]);
+    const r = await this.supabase.client
       .from('payment_transactions')
       .update(cambio)
       .eq('id', paymentTransactionId);
+    if (r.error) return r;
+    const error = await this.soltarFechaDePago(
+      origen.filter((id) => id !== cambio.payment_id),
+    );
+    return error ? { ...r, error } : r;
   }
 
+  /** Borra piezas de pago; sus cuotas sueltan su `paid_date`
+   *  (`soltarFechaDePago`). */
   async removeTransactionsByIds(ids: PaymentTransaction['id'][]) {
     this.logger.info(`removeTransactionsByIds ${JSON.stringify(ids)}`);
-    return this.supabase.client
+    const origen = await this.cuotasDeLasPiezas(ids);
+    const r = await this.supabase.client
       .from('payment_transactions')
       .delete()
       .in('id', ids);
+    if (r.error) return r;
+    const error = await this.soltarFechaDePago(origen);
+    return error ? { ...r, error } : r;
+  }
+
+  /** Las cuotas donde están hoy estas piezas. */
+  private async cuotasDeLasPiezas(
+    ids: PaymentTransaction['id'][],
+  ): Promise<Payment['id'][]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase.client
+      .from('payment_transactions')
+      .select('payment_id')
+      .in('id', ids);
+    if (error) throw error;
+    return [
+      ...new Set(
+        ((data || []) as { payment_id: Payment['id'] }[]).map(
+          (p) => p.payment_id,
+        ),
+      ),
+    ];
+  }
+
+  /**
+   * UNA CUOTA QUE PIERDE SUS PIEZAS NO QUEDA «PAGADA POR FUERA» (caso 407,
+   * 11-12-2026). «Pagada por fuera» es pagada + `paid_date` + sin piezas, y
+   * el llenado no la toca nunca (doc 14). Eventia no escribe `paid_date`:
+   * lo dejó una carga de datos. Si una cuota con esa fecha pierde su único
+   * pago (borrar, rectificar, la varita), quedaba igualita a una por fuera,
+   * pagada sin plata, y el pago registrado de nuevo se iba a la cuota
+   * siguiente. Toda cuota de la que sale una pieza suelta su fecha: el
+   * llenado la ve viva y le pone su estado. Las por fuera de verdad nunca
+   * tuvieron piezas, así que esto no las alcanza. Va aquí, en las dos
+   * únicas escrituras que sacan piezas de una cuota, para que ningún
+   * camino lo olvide.
+   */
+  private async soltarFechaDePago(cuotas: Payment['id'][]) {
+    if (cuotas.length === 0) return null;
+    const { error } = await this.supabase.client
+      .from('payments')
+      .update({ paid_date: null })
+      .in('id', cuotas)
+      .not('paid_date', 'is', null);
+    return error;
   }
 
   async removePaymentTransactionsByPaymentId(paymentId: Payment['id']) {
