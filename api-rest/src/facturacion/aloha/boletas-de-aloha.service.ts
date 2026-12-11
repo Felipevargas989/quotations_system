@@ -21,16 +21,12 @@ import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
   cabanaCorta,
   conLoDeFuera,
+  desdeDePorBoletear,
   facturaDeLaReserva,
   filasPorBoletear,
   lineaDeLaReserva,
   porBoletearDe,
 } from './por-boletear';
-
-/** Cuánto atrás se miran las reservas: una que salió hace más de dos
- *  meses ya no se boletea desde aquí. */
-const DIAS_HACIA_ATRAS = 60;
-const DIA = 24 * 60 * 60 * 1000;
 
 /**
  * «POR BOLETEAR» DESDE ALOHA (doc 26 §4 y §5). Lo pagado en Aloha menos
@@ -56,7 +52,7 @@ export class BoletasDeAlohaService {
 
   async porBoletear(companyId: number) {
     const hoy = hoyEnChile();
-    const desde = hoyEnChile(new Date(Date.now() - DIAS_HACIA_ATRAS * DIA));
+    const desde = desdeDePorBoletear();
     const reservas = await this.reservas.candidatas(companyId, desde);
     const boleteado = await this.boleteado.deLasReservas(
       companyId,

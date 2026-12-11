@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import { inicioDelDiaEnChile } from '../../asistente/herramientas/comun';
+import { SE_FACTURA } from '../facturas/por-facturar.service';
 
 /**
  * LO QUE LEEN LAS NOTAS DE VENTA (doc 19 §9.84). Ninguna tabla nueva: la
@@ -92,7 +94,10 @@ export class NotasDeVentaRepository {
         'quotation_id, marcado_por_nombre, created_at, evento:quotations!inner(quotation_number, event_date, event_type, total_amount, company_id, cliente:clients(name))',
       )
       .eq('company_id', companyId)
-      .eq('evento.company_id', companyId);
+      .eq('evento.company_id', companyId)
+      // §9.84: una cotización anulada (o rechazada) después de marcarla ya
+      // no se factura: no es nota de venta, ni en la lista ni en el PDF.
+      .in('evento.quotation_status', SE_FACTURA);
     q = quotationId
       ? q.eq('quotation_id', quotationId)
       : q
@@ -197,7 +202,11 @@ export class NotasDeVentaRepository {
     q =
       id != null
         ? q.eq('id', id)
-        : q.gte('created_at', desde).lt('created_at', diaSiguiente(hasta));
+        : // §9.84: el día de Chile, no el de UTC (una pedida el 30-11 a las
+          // 22:30 es del 30-11).
+          q
+            .gte('created_at', inicioDelDiaEnChile(desde))
+            .lt('created_at', inicioDelDiaEnChile(diaSiguiente(hasta)));
     const { data, error } = await q.limit(1000);
     if (error) throw error;
     return (
