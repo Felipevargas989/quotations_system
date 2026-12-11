@@ -1,5 +1,6 @@
 import type { LeidoDelComprobante } from '../plan-ordenado';
 import {
+  ajustarAlComprobante,
   esEfectivo,
   juntarPorComprobante,
   revisarPorComprobante,
@@ -52,6 +53,7 @@ describe('revisarPorComprobante', () => {
         },
       ],
       fechas: [],
+      ajustes: [],
     });
   });
 
@@ -60,7 +62,7 @@ describe('revisarPorComprobante', () => {
       [pago('A', 80000, '2026-11-05', 'Efectivo', null)],
       con({}),
     );
-    expect(r).toEqual({ ok: true, uniones: [], fechas: [] });
+    expect(r).toEqual({ ok: true, uniones: [], fechas: [], ajustes: [] });
   });
 
   it('tarjeta, cheque y «Otro» exigen comprobante como la transferencia', () => {
@@ -99,20 +101,56 @@ describe('revisarPorComprobante', () => {
     );
   });
 
-  it('un comprobante cuyo MONTO no calza con lo cargado no ordena', () => {
+  it('el comprobante manda (caso 353): un pago cargado por otro monto queda en lo que dice su comprobante, por más o por menos', () => {
     const r = revisarPorComprobante(
-      [pago('A', 100000, '2026-01-01'), pago('B', 50000, '2026-01-02')],
+      [
+        pago('A', 100000, '2026-01-01'),
+        pago('B', 50000, '2026-01-02'),
+        pago('C', 888350, '2026-02-20'),
+      ],
       con({
         'A.jpg': leido(90000, '2026-01-01'),
         'B.jpg': leido(50000, '2026-01-02'),
+        'C.jpg': leido(925700, '2026-02-20'),
       }),
     );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.pendientes.map((x) => x.tipo)).toEqual(['no_calza']);
-    expect(r.pendientes[0].texto).toMatch(
-      /el comprobante dice \$90\.000 del 01-01-2026/,
-    );
+    expect(r).toEqual({
+      ok: true,
+      uniones: [],
+      fechas: [],
+      ajustes: [
+        { grupo: 'A', cargado: 100000, comprobante: 90000 },
+        { grupo: 'C', cargado: 888350, comprobante: 925700 },
+      ],
+    });
+  });
+
+  it('ajustarAlComprobante: la diferencia va a la primera pieza del pago', () => {
+    const pieza = (
+      id: number,
+      grupo: string,
+      amount: number,
+      creado: string,
+    ) => ({
+      id,
+      pago_grupo: grupo,
+      amount,
+      created_at: creado,
+    });
+    const piezas = [
+      pieza(9, 'C', 500000, '2026-02-20T10:00:00Z'),
+      pieza(7, 'C', 388350, '2026-02-20T10:00:00Z'),
+      pieza(5, 'A', 100000, '2026-01-01T10:00:00Z'),
+    ];
+    expect(
+      ajustarAlComprobante(piezas, [
+        { grupo: 'C', cargado: 888350, comprobante: 925700 },
+      ]).map((p) => [p.id, p.amount]),
+    ).toEqual([
+      [9, 500000],
+      [7, 425700],
+      [5, 100000],
+    ]);
   });
 
   it('caso 413: el monto calza y solo difiere la fecha → ordena igual, con la fecha del comprobante (sin tope de días)', () => {
@@ -163,6 +201,7 @@ describe('revisarPorComprobante', () => {
       fechas: [
         { grupo: 'B', cargadas: ['2026-03-01'], comprobante: '2026-04-01' },
       ],
+      ajustes: [],
     });
   });
 

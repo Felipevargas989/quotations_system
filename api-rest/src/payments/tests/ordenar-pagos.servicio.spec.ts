@@ -1,17 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { PinoLogger } from 'nestjs-pino';
-import { EmailService } from 'src/email/email.service';
-import type { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
-import { QuotationsRepository } from 'src/quotations/quotations.repository';
-import { QuotationsService } from 'src/quotations/quotations.service';
-import type { User } from 'src/users/entities/user.entity';
-import { mockPinoLogger } from '../../testing/mocks';
-import type { LeerComprobanteService } from '../comprobantes/leer-comprobante.service';
 import type { PlanDeLlenado } from '../cuotas-que-se-llenan';
-import { OrdenarPagosRepository } from '../ordenar/ordenar-pagos.repository';
-import { OrdenarPagosService } from '../ordenar/ordenar-pagos.service';
-import { PaymentsRepository } from '../payments.repository';
-import { PaymentsService } from '../payments.service';
 
 /**
  * LA VARITA «ORDENAR PAGOS» — DE PUNTA A PUNTA (doc 14 §Ordenar pagos,
@@ -20,164 +8,14 @@ import { PaymentsService } from '../payments.service';
  * que `rellenarCuotas`, al final, no vuelve a partir nada.
  */
 
-type Cuota = {
-  id: string;
-  quotation_id: string;
-  payment_number: number;
-  amount: number;
-  due_date: string;
-  status: string;
-  paid_date: string | null;
-  payment_type: string | null;
-  notes: string | null;
-};
-type Pieza = {
-  id: number;
-  payment_id: string;
-  quotation_id: string;
-  amount: number;
-  transaction_date: string;
-  created_at: string;
-  pago_grupo: string;
-  payment_method: string;
-  notes: string | null;
-  receipt_photo_url: string | null;
-};
-
-const Q = '11111111-1111-4111-8111-111111111111';
-const HOY_LEJANO = '2026-12-01';
-
-class Base {
-  cuotas: Cuota[] = [];
-  piezas: Pieza[] = [];
-  fotos: unknown[] = [];
-  fallarFoto = false;
-  /** Lo que BelIA ya leyó de cada comprobante (la caché). */
-  lecturas: {
-    ruta: string;
-    es_comprobante: boolean;
-    monto: number | null;
-    fecha: string | null;
-    medio: string | null;
-  }[] = [];
-  private siguiente = 1;
-  private ok = <T>(data: T) => Promise.resolve({ data, error: null });
-
-  repo = {
-    findAllPaymentsFromQuotation: jest.fn((ids: string[]) =>
-      this.ok(
-        this.cuotas
-          .filter((c) => ids.includes(c.quotation_id))
-          .sort((a, b) => a.payment_number - b.payment_number)
-          .map((c) => ({
-            ...c,
-            payment_transactions: this.piezas
-              .filter((p) => p.payment_id === c.id)
-              .map((p) => ({ ...p })),
-          })),
-      ),
-    ),
-    removePayment: jest.fn((id: string) => {
-      if (this.piezas.some((p) => p.payment_id === id))
-        return Promise.reject(new Error('FK: la cuota tiene pagos colgando'));
-      this.cuotas = this.cuotas.filter((c) => c.id !== id);
-      return this.ok(null);
-    }),
-    updatePayment: jest.fn((id: string, cambio: Partial<Cuota>) => {
-      Object.assign(this.cuotas.find((c) => c.id === id)!, cambio);
-      return this.ok(null);
-    }),
-    moverPieza: jest.fn(
-      (id: number, c: { payment_id: string; amount: number }) => {
-        if (!this.cuotas.some((x) => x.id === c.payment_id))
-          return Promise.reject(new Error('FK: la cuota no existe'));
-        Object.assign(this.piezas.find((p) => p.id === id)!, c);
-        return this.ok(null);
-      },
-    ),
-    removeTransactionsByIds: jest.fn((ids: number[]) => {
-      this.piezas = this.piezas.filter((p) => !ids.includes(p.id));
-      return this.ok(null);
-    }),
-    createPaymentTransaction: jest.fn(),
-  };
-
-  ordenarRepo = {
-    guardarFoto: jest.fn((f: unknown) => {
-      if (this.fallarFoto) return Promise.reject(new Error('sin tabla'));
-      this.fotos.push(JSON.parse(JSON.stringify(f)));
-      return Promise.resolve(1);
-    }),
-    crearCuota: jest.fn((c: Omit<Cuota, 'id' | 'paid_date'>) => {
-      const id = `n${this.siguiente++}`;
-      this.cuotas.push({ ...c, id, paid_date: null });
-      return Promise.resolve(id);
-    }),
-    lecturas: jest.fn((_empresa: number, rutas: string[]) =>
-      Promise.resolve(this.lecturas.filter((l) => rutas.includes(l.ruta))),
-    ),
-    guardarLectura: jest.fn().mockResolvedValue(undefined),
-    descargarComprobante: jest.fn(),
-    cotizacionDeLaEmpresa: jest.fn().mockResolvedValue(true),
-    planAcordado: jest.fn(),
-  };
-
-  bitacora = { create: jest.fn().mockResolvedValue({}) };
-  lector = { leer: jest.fn() };
-  correo = { sendEmail: jest.fn() };
-
-  servicios(estado = 'aceptada', total = 2526700) {
-    const quotations = {
-      findOne: jest.fn().mockResolvedValue({
-        data: {
-          id: Q,
-          company_id: 1,
-          quotation_number: 900,
-          total_amount: total,
-          quotation_status: estado,
-        },
-      }),
-      anotarCambioDeEstado: jest.fn(),
-    } as unknown as QuotationsService;
-    const pagos = new PaymentsService(
-      this.repo as unknown as PaymentsRepository,
-      { update: jest.fn() } as unknown as QuotationsRepository,
-      quotations,
-      this.correo as unknown as EmailService,
-      mockPinoLogger() as unknown as PinoLogger,
-    );
-    const varita = new OrdenarPagosService(
-      this.ordenarRepo as unknown as OrdenarPagosRepository,
-      this.repo as unknown as PaymentsRepository,
-      pagos,
-      quotations,
-      this.lector as unknown as LeerComprobanteService,
-      mockPinoLogger() as unknown as PinoLogger,
-      this.bitacora as unknown as QuotationFollowupsService,
-    );
-    return { pagos, varita };
-  }
-
-  plan() {
-    return this.cuotas
-      .slice()
-      .sort((a, b) => a.payment_number - b.payment_number)
-      .map((c) => [
-        c.payment_number,
-        c.amount,
-        c.due_date,
-        c.payment_type,
-        c.status,
-      ]);
-  }
-}
-
-const usuario = {
-  id: 'u1',
-  company_id: 1,
-  full_name: 'Camila',
-  email: 'camila@ejemplo.cl',
-} as unknown as User;
+import {
+  Base,
+  HOY_LEJANO,
+  Q,
+  usuario,
+  type Cuota,
+  type Pieza,
+} from './base-de-la-varita';
 
 /** El ejemplo de Felipe: cuotas 1.271.219 / 949.718 / 305.763, dos
  *  transferencias del 01-12 ($1.376.000 y $1.028.000), total 2.526.700. */
@@ -585,15 +423,16 @@ describe('La varita ordena por el comprobante leído (caso 210)', () => {
     expect(base.fotos).toHaveLength(0);
   });
 
-  it('lo leído no calza con lo cargado: avisa y no ordena', async () => {
+  it('dos registros con el mismo comprobante que no suman lo leído: avisa y no ordena (no hay con qué saber cuál corregir)', async () => {
     const base = new Base();
     caso210(base);
-    base.lecturas[2].monto = 40000;
+    base.lecturas[0].monto = 140000;
+    base.lecturas[1].monto = 140000;
     const { varita } = base.servicios('realizada', 172500);
     const r = await varita.proponer(Q, 1);
     expect(r.puede).toBe(false);
     expect(r.motivo).toMatch(/no calzan/);
-    expect(r.pendientes[0]).toMatch(/el comprobante dice \$40\.000/);
+    expect(r.pendientes[0]).toMatch(/el comprobante dice \$140\.000/);
   });
 });
 

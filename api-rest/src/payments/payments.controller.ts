@@ -99,7 +99,12 @@ export class PaymentsController {
   @Post('ordenar')
   aplicarOrden(@Body() dto: AplicarOrdenDto, @CurrentUser() user: User) {
     this.logger.info(`POST /payments/ordenar with user ${user.id}`);
-    return this.ordenarPagos.aplicar(dto.quotation_id, dto.huella, user);
+    return this.ordenarPagos.aplicar(
+      dto.quotation_id,
+      dto.huella,
+      user,
+      dto.sobrante,
+    );
   }
 
   // El plan acordado: la foto más antigua del plan (migración 240).
