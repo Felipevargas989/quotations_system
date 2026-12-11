@@ -247,7 +247,7 @@ export default function FacturacionPage() {
   const [abierto, setAbierto] = useState<Abierto | null>(null);
   // El que se acaba de emitir: la lista lo marca (§9.22).
   const [recien, setRecien] = useState<number | null>(null);
-  // §9.83: la nota de venta que volvió a su pendiente con «✓ Emitir»: su
+  // §9.84: la nota de venta que volvió a su pendiente con «✓ Emitir»: su
   // franja se abre con todo a la vista y la fila llega marcada. `vez`
   // vuelve a abrir la franja si se devuelve otra.
   const [devuelta, setDevuelta] = useState<{

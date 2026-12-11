@@ -19,7 +19,7 @@ export default function VisorDeLaProForma({
 }: {
   readonly pdf: Blob;
   readonly archivo: string;
-  /** §9.83: también la nota de venta de «Emitidos». */
+  /** §9.84: también la nota de venta de «Emitidos». */
   readonly que?: string;
   readonly onCerrar: () => void;
 }) {

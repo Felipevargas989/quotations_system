@@ -313,7 +313,7 @@ describe("Por facturar", () => {
     expect(leerOrdenesPendientes).not.toHaveBeenCalled();
   });
 
-  it("§9.83: solo lo pendiente; lo facturado y lo marcado ya no van plegados abajo", () => {
+  it("§9.84: solo lo pendiente; lo facturado y lo marcado ya no van plegados abajo", () => {
     facturados = [
       { ...EVENTO, emitido: 1245000, queda: 0, facturacion: "facturado" },
     ];
@@ -335,7 +335,7 @@ describe("Por facturar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("§9.83: el evento que vuelve de una nota de venta llega marcado", () => {
+  it("§9.84: el evento que vuelve de una nota de venta llega marcado", () => {
     eventos = [EVENTO];
     render(
       <QueryClientProvider client={new QueryClient()}>

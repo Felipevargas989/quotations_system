@@ -5,7 +5,7 @@ import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import type { Filtros } from "./filtrosDeLaLista";
 import type { PestanaDeOrigen } from "./origenDeLaLista";
 
-// Las notas de venta de «Emitidos» (doc 19 §9.83): la consulta y lo que
+// Las notas de venta de «Emitidos» (doc 19 §9.84): la consulta y lo que
 // comparten la lista y su fila (aparte para que la fila sea solo un
 // componente).
 

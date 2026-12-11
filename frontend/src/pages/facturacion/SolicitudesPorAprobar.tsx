@@ -123,7 +123,7 @@ export default function SolicitudesPorAprobar({
   limite,
   marcar: devuelta = null,
 }: {
-  /** §9.83: la solicitud que volvió de una nota de venta con «✓ Emitir»:
+  /** §9.84: la solicitud que volvió de una nota de venta con «✓ Emitir»:
    *  llega marcada, lista para «Emitir seleccionadas». */
   readonly marcar?: number | null;
   /** §9.74: dentro de la franja, la más antigua primero; con número, solo
@@ -174,7 +174,7 @@ export default function SolicitudesPorAprobar({
           limite ?? undefined,
         );
   // La última resuelta arriba (08-12-2026: se pueden aprobar de una vez
-  // pedidas de semanas atrás). §9.83 (Felipe, 11-12-2026): solo las que
+  // pedidas de semanas atrás). §9.84 (Felipe, 11-12-2026): solo las que
   // salieron por repetidas o con error, para que recepción vea por qué; las
   // aprobadas ya se ven en «Emitidos» con su documento, y las de «Ya está
   // facturado», como nota de venta.

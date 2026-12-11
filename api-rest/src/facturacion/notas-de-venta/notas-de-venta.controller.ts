@@ -21,7 +21,7 @@ import {
   type OrigenDeLaNotaDeVenta,
 } from './notas-de-venta.service';
 
-// LAS NOTAS DE VENTA DE «EMITIDOS» (doc 19 §9.83). La lista y el PDF son de
+// LAS NOTAS DE VENTA DE «EMITIDOS» (doc 19 §9.84). La lista y el PDF son de
 // quien ve la lista de Facturación (`facturacion_documentos`). «✓ Emitir»
 // es de quien emite en cada origen: Eventos usa la puerta de siempre
 // (`DELETE /facturacion/por-facturar/:quotationId/facturado-fuera`, de

@@ -14,7 +14,7 @@ import * as documentos from "../../services/documentosTributarios.service";
 import * as notasDeVenta from "../../services/notasDeVenta.service";
 import ListaDeDocumentos from "./ListaDeDocumentos";
 
-// LAS NOTAS DE VENTA EN «EMITIDOS» (doc 19 §9.83; Felipe, 11-12-2026,
+// LAS NOTAS DE VENTA EN «EMITIDOS» (doc 19 §9.84; Felipe, 11-12-2026,
 // maqueta 2): lo marcado «No emitir» va como una fila más, sin neto ni
 // IVA, sin sumar arriba, con «Ver», «Descargar» y «✓ Emitir» en el lugar
 // del XML. Aparte de `ListaDeDocumentos.test.tsx` para que no pase las 800
@@ -72,8 +72,8 @@ const abrir = () =>
 const resumen = () =>
   screen.getByRole("region", { name: "Resumen" }).textContent ?? "";
 
-describe("las notas de venta en «Emitidos» (§9.83)", () => {
-  it("§9.83: lo marcado «No emitir» va como nota de venta, sin neto ni IVA ni sumar arriba, y «✓ Emitir» pregunta al lado", async () => {
+describe("las notas de venta en «Emitidos» (§9.84)", () => {
+  it("§9.84: lo marcado «No emitir» va como nota de venta, sin neto ni IVA ni sumar arriba, y «✓ Emitir» pregunta al lado", async () => {
     const nv = vi.mocked(notasDeVenta);
     nv.getNotasDeVenta.mockResolvedValue([
       {
@@ -127,7 +127,7 @@ describe("las notas de venta en «Emitidos» (§9.83)", () => {
     );
   });
 
-  it("§9.83: el tipo «Notas de venta» las muestra o las esconde", async () => {
+  it("§9.84: el tipo «Notas de venta» las muestra o las esconde", async () => {
     vi.mocked(notasDeVenta).getNotasDeVenta.mockResolvedValue([
       {
         origen: "cabanas",

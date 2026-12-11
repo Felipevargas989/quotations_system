@@ -1,7 +1,7 @@
 import { api, apiRequest } from "./api";
 import { devolverAPorFacturar } from "./facturas.service";
 
-// LAS NOTAS DE VENTA DE «EMITIDOS» (doc 19 §9.83; Felipe, 11-12-2026,
+// LAS NOTAS DE VENTA DE «EMITIDOS» (doc 19 §9.84; Felipe, 11-12-2026,
 // maqueta 2 aprobada). Lo marcado «No emitir» en Eventos, Cabañas o
 // Recepción: la lista, su PDF (sin folio, solo el total con IVA) y
 // «✓ Emitir», que lo devuelve a su lista para emitirlo de verdad.

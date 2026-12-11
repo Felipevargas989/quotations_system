@@ -14,7 +14,7 @@ import { NotasDeVentaService } from '../notas-de-venta/notas-de-venta.service';
 import { armar, EVENTO, OC } from './armar-facturas';
 
 /**
- * LAS NOTAS DE VENTA (doc 19 §9.83; Felipe, 11-12-2026, maqueta 2
+ * LAS NOTAS DE VENTA (doc 19 §9.84; Felipe, 11-12-2026, maqueta 2
  * aprobada): lo marcado «No emitir» en Eventos, Cabañas o Recepción se ve
  * en «Emitidos» como una nota de venta, con su PDF sin folio, sin neto ni
  * IVA, y «✓ Emitir» la devuelve a su lista. No crea ningún documento
