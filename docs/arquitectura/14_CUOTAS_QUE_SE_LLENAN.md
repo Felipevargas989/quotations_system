@@ -281,8 +281,20 @@ Reglas aprobadas con la maqueta (10-12-2026):
    necesita su comprobante leído. Si falta, no se alcanzó a leer, no parece
    un comprobante o no se lee el monto o la fecha, la varita **no ordena**
    y lista cuáles faltan (se cargan con «Rectificar» en ese pago).
-4. Si lo leído **no calza** con lo cargado (monto o fecha), avisa y no
-   ordena.
+4. Si el **monto** leído no calza con lo cargado, avisa y no ordena.
+   **La fecha no frena** (Felipe, 10-12-2026, caso 413: *«Sí, que ordene
+   igual»*, sin tope de días): si el monto calza y solo difiere la fecha,
+   la **cuota** queda con la fecha del comprobante y la propuesta lo avisa
+   antes del «Sí, ordenar» («Pago 2 ($1.028.000): cargado el 02-12-2026,
+   el comprobante dice 01-12-2026…»). La **pieza** (`transaction_date`) no
+   se toca: la caja, los análisis y el portal siguen con la fecha cargada,
+   y el orden de los pagos sigue siendo el de lo cargado, así
+   `rellenarCuotas` no mueve nada. Un plan ya ordenado cuya cuota tiene
+   otra fecha deja de estar «ya ordenado» y la varita la corrige. Los
+   comprobantes se siguen agrupando por monto **y fecha leídos**: dos
+   transferencias del mismo monto con comprobantes de días distintos nunca
+   se juntan. El 413 ($844.937 + $183.063 cargados el 02-12, comprobante de
+   $1.028.000 del 01-12) frenaba solo por ese día.
 5. **Gemelos**: dos pagos cuyos comprobantes dicen el mismo monto y fecha y
    cada uno está cargado por ese monto pueden ser un pantallazo repetido o
    dos pagos iguales: la varita pregunta y no ordena.

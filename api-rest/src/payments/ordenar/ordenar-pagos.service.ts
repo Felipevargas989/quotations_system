@@ -33,6 +33,7 @@ import {
   esEfectivo,
   juntarPorComprobante,
   revisarPorComprobante,
+  type FechaDelComprobante,
   type Union,
 } from '../transferencias-reales';
 import { OrdenarPagosRepository } from './ordenar-pagos.repository';
@@ -79,6 +80,45 @@ export interface PropuestaDeOrden {
 
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
 const ddmm = (dia: string) => dia.split('-').reverse().join('-');
+
+type PlanListo = Extract<ReturnType<typeof planOrdenado>, { ok: true }>;
+
+/**
+ * La fecha del comprobante (Felipe, 10-12-2026, caso 413): cuando el monto
+ * calza y solo difiere la fecha, la CUOTA del pago queda con la fecha del
+ * comprobante. La pieza (`payment_transactions.transaction_date`) no se
+ * toca: la caja, los análisis y el portal siguen con lo cargado. El orden
+ * de los pagos sigue siendo el de lo cargado (`pagosReales`), así
+ * `rellenarCuotas` no mueve nada. Si el plan ya estaba ordenado pero una
+ * cuota de pago tiene otra fecha, deja de estar «ya ordenado» para que la
+ * varita la corrija.
+ */
+function conFechaDelComprobante(
+  plan: PlanListo,
+  fechas: readonly FechaDelComprobante[],
+  cuotasDeHoy: readonly CuotaParaOrdenar[],
+): PlanListo {
+  if (fechas.length === 0) return plan;
+  const fechaDe = new Map(fechas.map((f) => [f.grupo, f.comprobante]));
+  const pagos = plan.pagos.map((p) =>
+    fechaDe.has(p.grupo) ? { ...p, fecha: fechaDe.get(p.grupo)! } : p,
+  );
+  const cuotas = plan.cuotas.map((c) =>
+    c.tipo === 'pago' && c.grupo && fechaDe.has(c.grupo)
+      ? { ...c, due_date: fechaDe.get(c.grupo)! }
+      : c,
+  );
+  const fechaQueTiene = (id: string | null) => {
+    const hoy = cuotasDeHoy.find((x) => x.id === id);
+    return hoy ? diaDe(hoy.due_date as unknown as string) : null;
+  };
+  const yaOrdenado =
+    plan.yaOrdenado &&
+    cuotas.every(
+      (c) => c.tipo !== 'pago' || fechaQueTiene(c.id) === c.due_date,
+    );
+  return { ...plan, pagos, cuotas, yaOrdenado };
+}
 
 /**
  * LA VARITA «ORDENAR PAGOS» (doc 14 §Ordenar pagos, Felipe 10-12-2026).
@@ -187,12 +227,20 @@ export class OrdenarPagosService {
         pendientes: r.pendientes,
       };
     }
-    const { plan, leidos, uniones } = r;
+    const { plan, leidos, uniones, fechas } = r;
     const avisos: string[] = uniones.map((u) => {
       const n = piezas.filter((x) => u.grupos.includes(x.pago_grupo));
       const montos = n.map((x) => clp(pesos(x.amount))).join(' + ');
       return `Junta ${n.length} registros (${montos}) en una transferencia de ${clp(u.monto)} del ${ddmm(u.fecha)}: sus comprobantes dicen el mismo pago.`;
     });
+    for (const f of fechas) {
+      const p = plan.pagos.find((x) => x.grupo === f.grupo);
+      if (!p) continue;
+      const cargado = f.cargadas.map(ddmm).join(' y el ');
+      avisos.push(
+        `Pago ${p.numero} (${clp(p.monto)}): cargado el ${cargado}, el comprobante dice ${ddmm(f.comprobante)}. La cuota queda con la fecha del comprobante.`,
+      );
+    }
     const pagos = plan.pagos.map((p) => {
       // Lo que no es efectivo ya pasó la revisión: su comprobante calza.
       if (!esEfectivo(p.medio)) {
@@ -255,9 +303,10 @@ export class OrdenarPagosService {
   ): Promise<
     | {
         ok: true;
-        plan: Extract<ReturnType<typeof planOrdenado>, { ok: true }>;
+        plan: PlanListo;
         leidos: Map<string, LeidoDelComprobante>;
         uniones: Union[];
+        fechas: FechaDelComprobante[];
       }
     | { ok: false; motivo: string; pendientes: string[] }
   > {
@@ -299,7 +348,13 @@ export class OrdenarPagosService {
       hoyEnChile(),
     );
     if (!plan.ok) return { ok: false, motivo: plan.motivo, pendientes: [] };
-    return { ok: true, plan, leidos, uniones: revision.uniones };
+    return {
+      ok: true,
+      plan: conFechaDelComprobante(plan, revision.fechas, cuotas),
+      leidos,
+      uniones: revision.uniones,
+      fechas: revision.fechas,
+    };
   }
 
   /**
