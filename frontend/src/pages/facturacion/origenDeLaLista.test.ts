@@ -14,9 +14,9 @@ describe("Las pestañas por origen (§9.70)", () => {
 
   it("Eventos, Cabañas y Recepción parten con todos los tipos; Todo, como antes", () => {
     expect(tiposDeFabricaDe("eventos")).toEqual([]);
-    expect(tiposDeFabricaDe("todo")).toEqual(["33", "61", "56"]);
+    expect(tiposDeFabricaDe("todo")).toEqual(["33", "61", "56", "nv"]);
     expect(tiposGuardados("u1", "eventos")).toEqual([]);
-    expect(tiposGuardados("u1")).toEqual(["33", "61", "56"]);
+    expect(tiposGuardados("u1")).toEqual(["33", "61", "56", "nv"]);
   });
 
   it("lo desmarcado se guarda por pestaña; Todo sigue con la llave de antes", () => {

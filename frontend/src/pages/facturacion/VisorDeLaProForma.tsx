@@ -14,10 +14,13 @@ import Modal from "../../components/Modal";
 export default function VisorDeLaProForma({
   pdf,
   archivo,
+  que = "la pro forma",
   onCerrar,
 }: {
   readonly pdf: Blob;
   readonly archivo: string;
+  /** §9.83: también la nota de venta de «Emitidos». */
+  readonly que?: string;
   readonly onCerrar: () => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -48,12 +51,12 @@ export default function VisorDeLaProForma({
       {url ? (
         <iframe
           src={url}
-          title="Pro forma"
+          title={que === "la pro forma" ? "Pro forma" : archivo}
           className="h-full min-h-[60vh] w-full"
         />
       ) : (
         <div className="flex h-40 items-center justify-center text-sm text-gray-500">
-          Preparando la pro forma…
+          Preparando {que}…
         </div>
       )}
     </Modal>,

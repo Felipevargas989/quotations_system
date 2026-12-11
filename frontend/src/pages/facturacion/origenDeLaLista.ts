@@ -17,7 +17,7 @@ export const delOrigen = (
 ) => p === "todo" || d.origen === p;
 
 /** Los tipos de fábrica de cada pestaña. Todo, el de antes (facturas con
- *  sus notas, Felipe 09-12). Las demás, todos (Felipe: *"que Evento
+ *  sus notas, Felipe 09-12; y las notas de venta, §9.83). Las demás, todos (Felipe: *"que Evento
  *  muestre todo de entrada"*; en Cabañas y Recepción casi todo es boleta). */
 export const tiposDeFabricaDe = (p: PestanaDeOrigen): TipoDelFiltro[] =>
-  p === "todo" ? ["33", "61", "56"] : [];
+  p === "todo" ? ["33", "61", "56", "nv"] : [];

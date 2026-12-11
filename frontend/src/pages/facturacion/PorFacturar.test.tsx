@@ -313,15 +313,43 @@ describe("Por facturar", () => {
     expect(leerOrdenesPendientes).not.toHaveBeenCalled();
   });
 
-  it("los facturados completos en Eventia van abajo, plegados (§9.26)", () => {
+  it("§9.83: solo lo pendiente; lo facturado y lo marcado ya no van plegados abajo", () => {
     facturados = [
       { ...EVENTO, emitido: 1245000, queda: 0, facturacion: "facturado" },
     ];
+    fuera = [
+      {
+        ...EVENTO,
+        id: "ev-474",
+        marcado_por: "Felipe",
+        marcado_en: "2026-11-07T20:00:00Z",
+      },
+    ];
     abrir();
-    fireEvent.click(
-      screen.getByRole("button", { name: /Facturados en Eventia \(1\)/ }),
+    expect(screen.queryByText(/Facturados en Eventia/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Facturados fuera de Eventia/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Devolver" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("§9.83: el evento que vuelve de una nota de venta llega marcado", () => {
+    eventos = [EVENTO];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PorFacturar marcar="ev-473" />
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
-    expect(screen.getByText("Facturado")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Marcar el #473" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Emitir seleccionadas (1)" }),
+    ).toBeInTheDocument();
   });
 
   it("«No emitir» pide el porqué («Ya está facturado», el único que Eventos guarda) y lo saca de la lista", async () => {
@@ -406,28 +434,6 @@ describe("Por facturar", () => {
     ).toBeInTheDocument();
   });
 
-  it("lo facturado fuera queda abajo, plegado, con quién lo marcó y «Devolver»", async () => {
-    fuera = [
-      {
-        ...EVENTO,
-        marcado_por: "Felipe",
-        marcado_en: "2026-11-07T20:00:00Z",
-      },
-    ];
-    abrir();
-    // Sin pendientes, igual se ve lo facturado fuera.
-    expect(screen.getByText(/están emitidos/)).toBeInTheDocument();
-    const plegado = screen.getByRole("button", {
-      name: /Facturados fuera de Eventia \(1\)/,
-    });
-    expect(screen.queryByText("Felipe · 7 nov.")).not.toBeInTheDocument();
-    fireEvent.click(plegado);
-    expect(screen.getByText("Felipe · 7 nov.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Devolver" }));
-    await waitFor(() =>
-      expect(devolverAPorFacturar).toHaveBeenCalledWith("ev-473"),
-    );
-  });
   it("lo aprobado que espera: la fila dice «Aprobada», con quién y cuándo, y la revisión lo recibe (§9.48)", () => {
     eventos = [
       EVENTO,

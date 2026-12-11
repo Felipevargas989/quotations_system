@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as documentos from "../../services/documentosTributarios.service";
 import type { DocumentoDeLaLista } from "../../services/documentosTributarios.service";
 import * as almacen from "../../services/storage.service";
+import * as notasDeVenta from "../../services/notasDeVenta.service";
 import ListaDeDocumentos from "./ListaDeDocumentos";
 
 // LA LISTA DE FACTURACIÓN COMO LA MAQUETA (doc 19 §9.22, sprint 2): el
@@ -24,6 +25,18 @@ vi.mock("../../services/documentosTributarios.service", () => ({
   comprobarDocumento: vi.fn(),
   pedirPdfDelDocumento: vi.fn(),
   pedirXmlDelDocumento: vi.fn(),
+}));
+// §9.83: las notas de venta de «Emitidos».
+vi.mock("../../services/notasDeVenta.service", () => ({
+  getNotasDeVenta: vi.fn().mockResolvedValue([]),
+  pdfDeLaNotaDeVenta: vi.fn(),
+  emitirLaNotaDeVenta: vi.fn().mockResolvedValue({ ok: true }),
+}));
+vi.mock("../../contexts/AuthContext", () => ({
+  useAuth: () => ({
+    permisos: ["facturacion_eventos", "facturacion_documentos"],
+    userRole: "administrador",
+  }),
 }));
 vi.mock("../../services/storage.service", () => ({
   descargarArchivo: vi.fn(),
@@ -205,7 +218,7 @@ const elegir = (actual: string, opcion: string) => {
 /** §9.68: de fábrica van las facturas con sus notas; «Ver todos» suma
  *  las boletas. */
 const verTodosLosTipos = () => {
-  fireEvent.click(screen.getByRole("button", { name: /Facturas \+2/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Facturas \+3/ }));
   fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
 };
 

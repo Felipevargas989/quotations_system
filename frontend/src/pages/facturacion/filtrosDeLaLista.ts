@@ -8,8 +8,9 @@ import { type PestanaDeOrigen, tiposDeFabricaDe } from "./origenDeLaLista";
 // nuevo y antes volvía al mes en curso (Felipe, 08-11, anulando la 377 y
 // la 378 de octubre: *"el sistema me borra los filtros de fecha"*).
 
-/** Un tipo de documento del filtro: factura, boleta, NC o ND. */
-export type TipoDelFiltro = "33" | "39" | "61" | "56";
+/** Un tipo de documento del filtro: factura, boleta, NC o ND, y desde el
+ *  §9.83 (11-12) la nota de venta, «nv». */
+export type TipoDelFiltro = "33" | "39" | "61" | "56" | "nv";
 export type EstadoDelFiltro = "todos" | Exclude<SituacionEnLaLista, "nota">;
 
 export interface Filtros {
@@ -21,9 +22,10 @@ export interface Filtros {
   hasta: string;
 }
 
-/** De fábrica (Felipe, 09-12): las facturas con sus notas, sin boletas. */
-export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56"];
-const VALIDOS = new Set<string>(["33", "39", "61", "56"]);
+/** De fábrica (Felipe, 09-12): las facturas con sus notas, sin boletas;
+ *  §9.83, con las notas de venta. */
+export const TIPOS_DE_FABRICA: TipoDelFiltro[] = ["33", "61", "56", "nv"];
+const VALIDOS = new Set<string>(["33", "39", "61", "56", "nv"]);
 
 /** §9.68: los tipos marcados se recuerdan por usuario (en este navegador,
  *  como el filtro del Calendario); §9.70, cada pestaña los suyos. «Todo»
