@@ -460,3 +460,40 @@ describe('revisarComprobante — la IA solo revisa', () => {
     expect(revisarComprobante(pago, undefined).estado).toBe('sin_leer');
   });
 });
+
+describe('Con tope: pagaron de más (caso 353)', () => {
+  it('sin tope frena como siempre; con tope las cuotas suman el total, el que cruza se queda con lo que cabe y el que ya no cabe va a esa cuota', () => {
+    const cuotas = [cuota('k1', 1, 100000, '2026-01-01')];
+    const piezas = [
+      pieza('k1', 80000, 'A', '2026-01-01', '2026-01-01T10:00:00Z'),
+      pieza('k1', 30000, 'B', '2026-01-02', '2026-01-02T10:00:00Z'),
+      pieza('k1', 5000, 'C', '2026-01-03', '2026-01-03T10:00:00Z'),
+    ];
+    expect(planOrdenado(cuotas, piezas, 100000, HOY).ok).toBe(false);
+    const r = planOrdenado(cuotas, piezas, 100000, HOY, { tope: true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.sobrante).toBe(15000);
+    expect(r.cuotas.map((c) => [c.amount, c.grupo])).toEqual([
+      [80000, 'A'],
+      [20000, 'B'],
+    ]);
+    expect(r.cuotaDelPago).toEqual({ A: 'A', B: 'B', C: 'B' });
+  });
+
+  it('con tope y sin ninguna cuota por cobrar, frena: no hay dónde dejar la plata', () => {
+    const r = planOrdenado(
+      [
+        cuota('k1', 1, 100000, '2026-01-01', {
+          status: 'pagado',
+          pagadaPorFuera: true,
+        }),
+      ],
+      [pieza('k1', 5000, 'A', '2026-01-03', '2026-01-03T10:00:00Z')],
+      100000,
+      HOY,
+      { tope: true },
+    );
+    expect(r.ok).toBe(false);
+  });
+});

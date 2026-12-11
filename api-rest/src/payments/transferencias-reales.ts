@@ -16,7 +16,13 @@
  *  3. Todo lo que no es efectivo (transferencia, tarjeta, cheque, otro)
  *     necesita su comprobante leído: si falta, no se pudo leer o no parece
  *     un comprobante, la varita NO ordena y dice cuáles faltan.
- *  4. Si el MONTO leído no calza con lo cargado, avisa y no ordena solo.
+ *  4. El comprobante manda (Felipe, 10-12-2026, caso 353: «lo que dice el
+ *     voucher es lo que recibimos y esto es un cruce justamente para validar
+ *     que estamos anotando correctamente nuestros ingresos»): si UN pago
+ *     está cargado por otro monto que el de su comprobante, la varita
+ *     propone dejarlo en lo que dice el comprobante (`ajustes`). Cuando
+ *     varios pagos dicen la misma transferencia y lo cargado no suma lo
+ *     leído, no hay con qué saber cuál corregir: avisa y no ordena.
  *     La fecha no frena (Felipe, 10-12-2026, caso 413: «Sí, que ordene
  *     igual»): si el monto calza y solo difiere la fecha, sin tope de días,
  *     la línea queda con la fecha del comprobante y la propuesta lo avisa
@@ -74,11 +80,20 @@ export interface FechaDelComprobante {
   comprobante: string;
 }
 
+/** Un pago cargado por otro monto que el de su comprobante (regla 4): la
+ *  varita lo deja en lo que dice el comprobante. */
+export interface AjusteAlComprobante {
+  grupo: string;
+  cargado: number;
+  comprobante: number;
+}
+
 export type RevisionPorComprobante =
   | {
       readonly ok: true;
       readonly uniones: Union[];
       readonly fechas: FechaDelComprobante[];
+      readonly ajustes: AjusteAlComprobante[];
     }
   | { readonly ok: false; readonly pendientes: Pendiente[] };
 
@@ -157,6 +172,7 @@ export function revisarPorComprobante(
 
   const uniones: Union[] = [];
   const fechas: FechaDelComprobante[] = [];
+  const ajustes: AjusteAlComprobante[] = [];
   /** Si alguna fecha cargada no es la del comprobante, se anota. */
   const anotarFecha = (
     grupo: string,
@@ -174,15 +190,14 @@ export function revisarPorComprobante(
 
     if (t.pagos.length === 1) {
       const [p] = t.pagos;
-      if (p.monto === t.monto) {
-        anotarFecha(p.grupo, t);
-        continue;
+      anotarFecha(p.grupo, t);
+      if (p.monto !== t.monto) {
+        ajustes.push({
+          grupo: p.grupo,
+          cargado: p.monto,
+          comprobante: t.monto,
+        });
       }
-      pendientes.push({
-        tipo: 'no_calza',
-        grupos: [p.grupo],
-        texto: `${nombre(p)}: ${dice}. Corrige el pago o su comprobante antes de ordenar.`,
-      });
       continue;
     }
 
@@ -214,7 +229,7 @@ export function revisarPorComprobante(
   }
 
   if (pendientes.length > 0) return { ok: false, pendientes };
-  return { ok: true, uniones, fechas };
+  return { ok: true, uniones, fechas, ajustes };
 }
 
 /** Las piezas con el `pago_grupo` de su unión: así `planOrdenado` junta
@@ -230,6 +245,45 @@ export function juntarPorComprobante<T extends { pago_grupo: string }>(
   return piezas.map((p) =>
     destino.has(p.pago_grupo)
       ? { ...p, pago_grupo: destino.get(p.pago_grupo)! }
+      : p,
+  );
+}
+
+/**
+ * Las piezas con el monto que dice el comprobante (regla 4): la diferencia
+ * va a la primera pieza del pago, la misma que `pagosReales` deja al
+ * juntarlo (la registrada antes; a igual hora, la de id menor). Así el pago
+ * suma lo leído y `planOrdenado` lo ordena con ese monto; al aplicar, esa
+ * pieza queda con el total del pago.
+ */
+export function ajustarAlComprobante<
+  T extends {
+    id: number;
+    pago_grupo: string;
+    amount: number | string;
+    created_at: string | null;
+  },
+>(piezas: readonly T[], ajustes: readonly AjusteAlComprobante[]): T[] {
+  if (ajustes.length === 0) return [...piezas];
+  const diferencia = new Map(
+    ajustes.map((a) => [a.grupo, a.comprobante - a.cargado]),
+  );
+  const primeraDe = new Map<string, number>();
+  for (const g of diferencia.keys()) {
+    const [primera] = piezas
+      .filter((p) => p.pago_grupo === g)
+      .sort(
+        (a, b) =>
+          (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id - b.id,
+      );
+    if (primera) primeraDe.set(g, primera.id);
+  }
+  return piezas.map((p) =>
+    primeraDe.get(p.pago_grupo) === p.id
+      ? {
+          ...p,
+          amount: Number(p.amount) + (diferencia.get(p.pago_grupo) ?? 0),
+        }
       : p,
   );
 }
