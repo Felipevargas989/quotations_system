@@ -574,3 +574,57 @@ describe('La fecha no frena si el monto calza (caso 413)', () => {
     expect(base.plan()).toHaveLength(2);
   });
 });
+
+describe('Voucher con propina (Felipe, 11-12-2026, migración 245)', () => {
+  it('un voucher leído antes de la 245 se vuelve a leer y se compara con el consumo, no con el total', async () => {
+    const base = new Base();
+    ejemplo(base);
+    // Leído con la lectura vieja: guardó el total con la propina.
+    base.lecturas[0] = {
+      ...base.lecturas[0],
+      medio: 'Tarjeta',
+      monto: 1400000,
+    };
+    base.piezas[0].payment_method = 'Tarjeta';
+    const { varita } = base.servicios();
+    base.ordenarRepo.descargarComprobante.mockResolvedValue(Buffer.from('x'));
+    base.lector.leer.mockResolvedValue({
+      propuesta: {
+        monto: 1376000,
+        fecha: HOY_LEJANO,
+        medio: 'Tarjeta',
+        voucher: { propina: 24000, total: 1400000, tarjeta: 'Crédito' },
+      },
+      avisos: [],
+    });
+    const r = await varita.proponer(Q, 1);
+    expect(base.lector.leer).toHaveBeenCalledTimes(1);
+    expect(r.pagos[0]).toEqual(
+      expect.objectContaining({ monto: 1376000, comprobante: 'calza' }),
+    );
+    expect(base.ordenarRepo.guardarLectura).toHaveBeenCalledWith(
+      expect.objectContaining({
+        monto: 1376000,
+        propina: 24000,
+        total: 1400000,
+        tarjeta: 'Crédito',
+      }),
+    );
+  });
+
+  it('un voucher ya leído con la 245 no se vuelve a leer', async () => {
+    const base = new Base();
+    ejemplo(base);
+    base.lecturas[0] = {
+      ...base.lecturas[0],
+      medio: 'Tarjeta',
+      propina: 0,
+      total: 1376000,
+      tarjeta: 'Débito',
+    };
+    const { varita } = base.servicios();
+    const r = await varita.proponer(Q, 1);
+    expect(base.lector.leer).not.toHaveBeenCalled();
+    expect(r.pagos[0].comprobante).toBe('calza');
+  });
+});

@@ -426,6 +426,9 @@ export class OrdenarPagosService {
       this.logger.warn(`lecturas guardadas: ${mensajeDe(error)}`);
     }
     for (const g of guardadas) {
+      // Un voucher leído antes de la 245 pudo guardar el total con la
+      // propina como monto: se vuelve a leer (Felipe, 11-12-2026).
+      if (g.medio === 'Tarjeta' && (g.propina ?? null) === null) continue;
       leidos.set(g.ruta, {
         es_comprobante: g.es_comprobante,
         monto: g.monto === null ? null : pesos(g.monto),
@@ -461,6 +464,13 @@ export class OrdenarPagosService {
                 ruta,
                 ...leido,
                 medio: r.propuesta?.medio ?? null,
+                // En un voucher la propina nunca queda vacía (0 si no se
+                // leyó): vacía marca una lectura de antes de la 245.
+                propina: r.propuesta?.voucher
+                  ? (r.propuesta.voucher.propina ?? 0)
+                  : null,
+                total: r.propuesta?.voucher?.total ?? null,
+                tarjeta: r.propuesta?.voucher?.tarjeta ?? null,
               })
               .catch((e: unknown) =>
                 this.logger.warn(`guardar lectura: ${mensajeDe(e)}`),
