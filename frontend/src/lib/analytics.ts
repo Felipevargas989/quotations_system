@@ -3,6 +3,11 @@
 // le llegaban a un desconocido. El ID de medición no es secreto.
 export const GA_TRACKING_ID = "G-95XN3KQF7Z";
 
+// EL LINK DE TURNOS NO SE MIDE (doc 10 §27, 12-12-2026): su dirección lleva
+// el código personal y se iría entera a Google con cada visita.
+export const esLinkDeTurnos = () =>
+  typeof window !== "undefined" && window.location.pathname.startsWith("/t/");
+
 // Solo PRODUCCIÓN reporta: el laboratorio y el desarrollo local no
 // ensucian los datos con nuestras pruebas.
 const esProduccion = () =>
@@ -11,7 +16,7 @@ const esProduccion = () =>
 
 // Initialize Google Analytics
 export const initGA = () => {
-  if (!esProduccion()) return;
+  if (!esProduccion() || esLinkDeTurnos()) return;
   // Load the Google Analytics script
   const script = document.createElement("script");
   script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`;

@@ -1,0 +1,52 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsString,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
+import type { Respuesta } from './turnos';
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+export class RangoDeTurnosDto {
+  @Matches(DIA, { message: 'El día va como 2026-12-13' })
+  desde: string;
+
+  @Matches(DIA, { message: 'El día va como 2026-12-13' })
+  hasta: string;
+}
+
+/** El código viaja en el cuerpo y no en la dirección: así no queda escrito
+ *  en el registro de peticiones del servidor. */
+export class VerTurnosDto {
+  @IsString()
+  codigo: string;
+}
+
+/** Una respuesta: cuál jornada, la firma de lo que la persona tenía en
+ *  pantalla, y sí o no. NO lleva horario ni monto, a propósito: el motor
+ *  rechaza cualquier otro campo. */
+export class RespuestaDeTurnoDto {
+  @IsInt()
+  turno: number;
+
+  @IsString()
+  firma: string;
+
+  @IsIn(['si', 'no'])
+  respuesta: Respuesta;
+}
+
+export class ResponderTurnosDto extends VerTurnosDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => RespuestaDeTurnoDto)
+  respuestas: RespuestaDeTurnoDto[];
+}

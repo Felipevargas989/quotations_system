@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule } from 'src/clients/clients.module';
+import { CompaniesModule } from 'src/companies/companies.module';
 import { AnticipoService } from './anticipo.service';
 import { CandadoDeNominaRepository } from './candado-de-nomina.repository';
 import { PagoEnElBancoRepository } from './pago-en-el-banco.repository';
@@ -15,11 +16,15 @@ import { TareasDelDiaRepository } from './tareas-del-dia.repository';
 import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaRepository } from './tipo-de-persona.repository';
 import { TipoDePersonaService } from './tipo-de-persona.service';
+import { TurnosPublicosController } from './turnos/turnos-publicos.controller';
+import { TurnosController } from './turnos/turnos.controller';
+import { TurnosRepository } from './turnos/turnos.repository';
+import { TurnosService } from './turnos/turnos.service';
 
 // ClientsModule: lo que ve cada cargo según el tipo de cliente (doc 22 §9).
 @Module({
-  imports: [ClientsModule],
-  controllers: [PeopleController],
+  imports: [ClientsModule, CompaniesModule],
+  controllers: [PeopleController, TurnosController, TurnosPublicosController],
   providers: [
     PeopleService,
     PeopleRepository,
@@ -35,6 +40,9 @@ import { TipoDePersonaService } from './tipo-de-persona.service';
     PagoEnElBancoRepository,
     TareasDelDiaService,
     TareasDelDiaRepository,
+    // El link para confirmar turnos (doc 10 §27).
+    TurnosService,
+    TurnosRepository,
   ],
   exports: [PeopleService],
 })

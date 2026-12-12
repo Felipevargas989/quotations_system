@@ -9,6 +9,7 @@ import SemanaTab from "./SemanaTab";
 import FichasTab from "./FichasTab";
 import NominaTab from "./NominaTab";
 import HistoricoTab from "./HistoricoTab";
+import ConfirmacionesTab from "./ConfirmacionesTab";
 import Estrellas from "../../components/Estrellas";
 import CargosModal from "./CargosModal";
 import Modal from "../../components/Modal";
@@ -61,13 +62,19 @@ export default function PersonasPage() {
   const diaPedido = parametros.get("dia") || undefined;
 
   const [pestana, setPestana] = useState<
-    "directorio" | "armar" | "fichas" | "nomina" | "historico"
+    | "directorio"
+    | "armar"
+    | "confirmaciones"
+    | "fichas"
+    | "nomina"
+    | "historico"
   >(() =>
     diaPedido
       ? "armar"
       : ((localStorage.getItem("eventia_personal_pestana") as
           | "directorio"
           | "armar"
+          | "confirmaciones"
           | "fichas"
           | "nomina"
           | null) ?? "armar"),
@@ -184,6 +191,7 @@ export default function PersonasPage() {
       <div className="flex items-center gap-1 mb-4 border-b border-gray-200">
         {([
           ["armar", "Planificación"],
+          ["confirmaciones", "Confirmaciones"],
           ["fichas", "Liquidación"],
           ["nomina", "Nómina"],
           ["historico", "Histórico de pagos"],
@@ -208,6 +216,8 @@ export default function PersonasPage() {
           companyId={Number(company?.id ?? 0)}
           diaInicial={diaPedido}
         />
+      ) : pestana === "confirmaciones" ? (
+        <ConfirmacionesTab />
       ) : pestana === "fichas" ? (
         <FichasTab />
       ) : pestana === "nomina" ? (
