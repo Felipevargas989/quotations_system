@@ -35,8 +35,10 @@ export function useConfirmaciones(
     queryKey: [...CONFIRMACIONES, inicio, hasta, persona ?? null],
     queryFn: () => getConfirmaciones(inicio, hasta, persona),
     enabled: hasta >= inicio,
-    // Las respuestas llegan de afuera: se vuelve a mirar cada minuto.
-    refetchInterval: 60_000,
+    // Las respuestas llegan de afuera: se mira cada 10 segundos con la
+    // pantalla a la vista, y apenas se vuelve a ella (Felipe, 12-12).
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: "always",
   });
 
   // Si alguien respondió, la sábana se vuelve a leer: se pone verde sola.
