@@ -66,6 +66,13 @@ function Tarjeta({
   }, [t.estado, t.firma]);
 
   const elige = t.estado === "pendiente" || cambiando;
+  // Al cambiar, las dos opciones quedan activas: tocar la que ya tenía la
+  // deja como estaba.
+  const elegir = (r: "si" | "no") => {
+    if (t.estado === r) setCambiando(false);
+    else if (r === "no") setSeguro(true);
+    else onResponder("si");
+  };
   const borde =
     t.estado === "si"
       ? "border-l-emerald-500"
@@ -115,16 +122,16 @@ function Tarjeta({
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               type="button"
-              disabled={ocupado || !t.monto || t.estado === "si"}
-              onClick={() => onResponder("si")}
+              disabled={ocupado || !t.monto}
+              onClick={() => elegir("si")}
               className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-base font-semibold text-white active:bg-emerald-700 disabled:opacity-40"
             >
               <Check className="h-5 w-5" /> Confirmo
             </button>
             <button
               type="button"
-              disabled={ocupado || t.estado === "no"}
-              onClick={() => setSeguro(true)}
+              disabled={ocupado}
+              onClick={() => elegir("no")}
               className="min-h-[46px] rounded-xl border border-red-200 bg-red-50 text-base font-semibold text-red-700 active:bg-red-100 disabled:opacity-40"
             >
               No puedo ir
