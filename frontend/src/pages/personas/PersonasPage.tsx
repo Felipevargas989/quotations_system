@@ -2,14 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ChevronRight,
-  Plus,
-  Search,
-  Tags,
-  X,
-} from "lucide-react";
+import { AlertTriangle, ChevronRight, Plus, Search, Tags, X } from "lucide-react";
 import PageSkeleton from "../../components/PageSkeleton";
 import { toast } from "../../components/toast/Toast";
 import SemanaTab from "./SemanaTab";
@@ -68,7 +61,11 @@ export default function PersonasPage() {
   const diaPedido = parametros.get("dia") || undefined;
 
   const [pestana, setPestana] = useState<
-    "directorio" | "armar" | "fichas" | "nomina" | "historico"
+    | "directorio"
+    | "armar"
+    | "fichas"
+    | "nomina"
+    | "historico"
   >(() =>
     diaPedido
       ? "armar"
@@ -189,15 +186,13 @@ export default function PersonasPage() {
 
       {/* Dos mesas de trabajo: la libreta y el armado de eventos. */}
       <div className="flex items-center gap-1 mb-4 border-b border-gray-200">
-        {(
-          [
-            ["armar", "Planificación"],
-            ["fichas", "Liquidación"],
-            ["nomina", "Nómina"],
-            ["historico", "Histórico de pagos"],
-            ["directorio", "Staff"],
-          ] as const
-        ).map(([id, texto]) => (
+        {([
+          ["armar", "Planificación"],
+          ["fichas", "Liquidación"],
+          ["nomina", "Nómina"],
+          ["historico", "Histórico de pagos"],
+          ["directorio", "Staff"],
+        ] as const).map(([id, texto]) => (
           <button
             key={id}
             onClick={() => setPestana(id)}
@@ -224,157 +219,144 @@ export default function PersonasPage() {
       ) : pestana === "historico" ? (
         <HistoricoTab />
       ) : (
-        <>
-          {/* El aviso que evita el problema del viernes */}
-          {sinDatosDePago.length > 0 && (
-            <div className="flex items-start gap-2 mb-4 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm">
-              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>
-                A <strong>{sinDatosDePago.length}</strong>{" "}
-                {sinDatosDePago.length === 1
-                  ? "persona le falta"
-                  : "personas les faltan"}{" "}
-                datos para poder transferirle. Mejor completarlos antes del día
-                de pago.
-              </span>
-            </div>
-          )}
+      <>
 
-          {personas.length > 0 && (
-            <div className="relative mb-4">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por nombre, RUT, teléfono, cargo o banco…"
-                className="w-full pl-9 pr-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-              {busqueda && (
-                <button
-                  onClick={() => setBusqueda("")}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          )}
+      {/* El aviso que evita el problema del viernes */}
+      {sinDatosDePago.length > 0 && (
+        <div className="flex items-start gap-2 mb-4 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>
+            A <strong>{sinDatosDePago.length}</strong>{" "}
+            {sinDatosDePago.length === 1 ? "persona le falta" : "personas les faltan"}{" "}
+            datos para poder transferirle. Mejor completarlos antes del día de
+            pago.
+          </span>
+        </div>
+      )}
 
-          {personas.length === 0 ? (
-            <div className="text-center py-16 text-gray-500">
-              <p className="mb-1">
-                Acá va a vivir la gente que trabaja contigo.
-              </p>
-              <p className="text-sm">
-                Se carga una vez y no hay que volver a pedirle los datos a
-                nadie.
-              </p>
-            </div>
-          ) : visibles.length === 0 ? (
-            <p className="text-center py-12 text-gray-500">
-              Nadie calza con «{busqueda}»
-            </p>
-          ) : (
-            <div className="space-y-5">
-              {/* Agrupada por tipo (Felipe, 15-08): la planta es el equipo
+      {personas.length > 0 && (
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            type="text"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre, RUT, teléfono, cargo o banco…"
+            className="w-full pl-9 pr-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+          {busqueda && (
+            <button
+              onClick={() => setBusqueda("")}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {personas.length === 0 ? (
+        <div className="text-center py-16 text-gray-500">
+          <p className="mb-1">Acá va a vivir la gente que trabaja contigo.</p>
+          <p className="text-sm">
+            Se carga una vez y no hay que volver a pedirle los datos a nadie.
+          </p>
+        </div>
+      ) : visibles.length === 0 ? (
+        <p className="text-center py-12 text-gray-500">
+          Nadie calza con «{busqueda}»
+        </p>
+      ) : (
+        <div className="space-y-5">
+          {/* Agrupada por tipo (Felipe, 15-08): la planta es el equipo
               fijo y los freelance la lista de a quién llamar — son dos
               listas distintas aunque vivan en la misma pantalla. */}
-              {(
-                [
-                  ["planta", "Personal de planta"],
-                  ["freelance", "Freelance"],
-                ] as const
-              ).map(([tipo, titulo]) => {
-                const grupo = visibles.filter(
-                  (p) => (p.default_kind ?? "freelance") === tipo,
-                );
-                if (grupo.length === 0) return null;
-                return (
-                  <section key={tipo}>
-                    <h3 className="text-xs font-semibold uppercase text-gray-500 mb-1.5">
-                      {titulo}
-                      <span className="ml-1.5 font-normal normal-case text-gray-400">
-                        {grupo.length}
-                      </span>
-                    </h3>
-                    {/* TABLA, no tarjetas (Felipe, 15-08): el mismo
+          {([
+            ["planta", "Personal de planta"],
+            ["freelance", "Freelance"],
+          ] as const).map(([tipo, titulo]) => {
+            const grupo = visibles.filter(
+              (p) => (p.default_kind ?? "freelance") === tipo,
+            );
+            if (grupo.length === 0) return null;
+            return (
+              <section key={tipo}>
+                <h3 className="text-xs font-semibold uppercase text-gray-500 mb-1.5">
+                  {titulo}
+                  <span className="ml-1.5 font-normal normal-case text-gray-400">
+                    {grupo.length}
+                  </span>
+                </h3>
+                {/* TABLA, no tarjetas (Felipe, 15-08): el mismo
                     formato de Post-Venta — encabezado de columnas,
                     filas blancas y la flecha centrada a la derecha. */}
-                    <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs uppercase text-gray-500">
-                            <th className="px-4 py-2.5 font-medium">Persona</th>
-                            <th className="px-4 py-2.5 font-medium w-44">
-                              Cargo
-                            </th>
-                            <th className="px-4 py-2.5 font-medium w-40">
-                              Teléfono
-                            </th>
-                            <th className="px-4 py-2.5 font-medium w-36">
-                              Evaluación
-                            </th>
-                            <th className="w-10" />
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                          {grupo.map((p) => {
-                            const completa = datosParaPagarCompletos(p);
-                            return (
-                              <tr
-                                key={p.id}
-                                onClick={() =>
-                                  navegar(`/personas/${String(p.id)}`)
-                                }
-                                className="hover:bg-gray-50 cursor-pointer"
-                              >
-                                <td className="px-4 py-2.5">
-                                  <span className="text-gray-900 font-medium">
-                                    {p.name}
-                                  </span>
-                                  {/* El aviso queda pegado al nombre: es la
+                <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs uppercase text-gray-500">
+                        <th className="px-4 py-2.5 font-medium">Persona</th>
+                        <th className="px-4 py-2.5 font-medium w-44">Cargo</th>
+                        <th className="px-4 py-2.5 font-medium w-40">Teléfono</th>
+                        <th className="px-4 py-2.5 font-medium w-36">Evaluación</th>
+                        <th className="w-10" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {grupo.map((p) => {
+                        const completa = datosParaPagarCompletos(p);
+                        return (
+                          <tr
+                            key={p.id}
+                            onClick={() => navegar(`/personas/${String(p.id)}`)}
+                            className="hover:bg-gray-50 cursor-pointer"
+                          >
+                            <td className="px-4 py-2.5">
+                              <span className="text-gray-900 font-medium">
+                                {p.name}
+                              </span>
+                              {/* El aviso queda pegado al nombre: es la
                                   razón de ser de esta pantalla, y sin la
                                   columna de banco no tenía dónde vivir. */}
-                                  {!completa && (
-                                    <span
-                                      className="ml-2 inline-flex items-center gap-1 text-xs text-amber-700"
-                                      title="Le faltan datos para poder transferirle"
-                                    >
-                                      <AlertTriangle className="w-3.5 h-3.5" />
-                                      faltan datos
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="px-4 py-2.5 text-gray-600">
-                                  {p.management_resources?.name ?? "—"}
-                                </td>
-                                <td className="px-4 py-2.5 text-gray-600 tabular-nums">
-                                  {p.phone ? formatPhone(p.phone) : "—"}
-                                </td>
-                                <td className="px-4 py-2.5">
-                                  <Estrellas
-                                    value={promedioDe(p.id)}
-                                    tamano="sm"
-                                    conNumero
-                                  />
-                                </td>
-                                <td className="px-2 py-2.5 text-center align-middle">
-                                  <ChevronRight className="w-5 h-5 text-gray-300 inline" />
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
-        </>
+                              {!completa && (
+                                <span
+                                  className="ml-2 inline-flex items-center gap-1 text-xs text-amber-700"
+                                  title="Le faltan datos para poder transferirle"
+                                >
+                                  <AlertTriangle className="w-3.5 h-3.5" />
+                                  faltan datos
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5 text-gray-600">
+                              {p.management_resources?.name ?? "—"}
+                            </td>
+                            <td className="px-4 py-2.5 text-gray-600 tabular-nums">
+                              {p.phone ? formatPhone(p.phone) : "—"}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <Estrellas
+                                value={promedioDe(p.id)}
+                                tamano="sm"
+                                conNumero
+                              />
+                            </td>
+                            <td className="px-2 py-2.5 text-center align-middle">
+                              <ChevronRight className="w-5 h-5 text-gray-300 inline" />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      </>
       )}
 
       {viendoCargos && <CargosModal onCerrar={() => setViendoCargos(false)} />}
