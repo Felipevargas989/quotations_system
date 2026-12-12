@@ -39,7 +39,7 @@ export const verMisTurnos = async (codigo: string) =>
 
 export const responderTurnos = async (
   codigo: string,
-  respuestas: { turno: number; firma: string; respuesta: "si" | "no" }[],
+  respuestas: { turno: number; firma: string; respuesta: EstadoDelTurno }[],
 ) =>
   (await apiRequest(`${API_ROUTES.TURNOS_PUBLICOS}/responder`, "POST", {
     codigo,

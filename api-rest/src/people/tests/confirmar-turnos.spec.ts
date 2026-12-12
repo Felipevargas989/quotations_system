@@ -137,7 +137,7 @@ const preparado = async () => {
   const matias = a.codigoDe(16);
   const ver = () => a.turnos.ver(matias);
   const responder = async (
-    cuales: Record<number, 'si' | 'no'>,
+    cuales: Record<number, 'si' | 'no' | 'pendiente'>,
     codigo = matias,
   ) => {
     const { turnos } = await ver();
@@ -216,6 +216,21 @@ describe('El link para confirmar turnos', () => {
     // Apretar dos veces lo mismo no molesta.
     await expect(responder({ 1: 'si' })).resolves.toBeDefined();
     expect(fila(1).status).toBe('confirmado');
+  });
+
+  it('«Cambiar» desconfirma: queda pendiente y la lista no se cierra', async () => {
+    const { responder, fila } = await preparado();
+    await responder({ 1: 'si' });
+    const v = await responder({ 1: 'pendiente' });
+    expect(v.turnos.find((t) => t.turno === 1)?.estado).toBe('pendiente');
+    expect(fila(1).status).toBe('por_confirmar');
+    // Responde el otro: el que cambió sigue faltando.
+    await responder({ 2: 'si' });
+    await responder({ 1: 'si' });
+    expect(fila(1).status).toBe('confirmado');
+    await expect(responder({ 1: 'pendiente' })).rejects.toThrow(
+      'Ya respondiste',
+    );
   });
 
   it('un código no responde por el turno de otra persona ni de otra empresa', async () => {

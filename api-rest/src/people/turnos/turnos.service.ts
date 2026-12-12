@@ -356,6 +356,11 @@ export class TurnosService {
       const status = respuesta === 'si' ? 'confirmado' : 'por_confirmar';
       if (f.j.status !== status)
         await this.people.updateStaff(f.j.id, { status }, e.company_id);
+      // «Cambiar»: queda sin respuesta, como si no hubiera contestado.
+      if (respuesta === 'pendiente') {
+        await this.repo.borrarRespuesta(e.company_id, f.j.id);
+        continue;
+      }
       await this.repo.guardarRespuesta(e.company_id, {
         event_staff_id: f.j.id,
         person_id: e.person_id,

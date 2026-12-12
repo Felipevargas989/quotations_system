@@ -6,6 +6,7 @@ import IconoWhatsApp from "../../components/IconoWhatsApp";
 import {
   responderTurnos,
   verMisTurnos,
+  type EstadoDelTurno,
   type MisTurnos,
   type TurnoDeLaPersona,
 } from "../../services/turnos.service";
@@ -56,23 +57,14 @@ function Tarjeta({
   readonly ocupado: boolean;
   /** Ya respondió todos: no se cambia desde acá. */
   readonly cerrado: boolean;
-  readonly onResponder: (r: "si" | "no") => void;
+  /** «pendiente» = «Cambiar»: desconfirma y vuelve a mostrar las dos. */
+  readonly onResponder: (r: EstadoDelTurno) => void;
 }) {
-  const [cambiando, setCambiando] = useState(false);
   const [seguro, setSeguro] = useState(false);
   useEffect(() => {
-    setCambiando(false);
     setSeguro(false);
   }, [t.estado, t.firma]);
 
-  const elige = t.estado === "pendiente" || cambiando;
-  // Al cambiar, las dos opciones quedan activas: tocar la que ya tenía la
-  // deja como estaba.
-  const elegir = (r: "si" | "no") => {
-    if (t.estado === r) setCambiando(false);
-    else if (r === "no") setSeguro(true);
-    else onResponder("si");
-  };
   const borde =
     t.estado === "si"
       ? "border-l-emerald-500"
@@ -107,7 +99,7 @@ function Tarjeta({
         </p>
       </div>
 
-      {elige ? (
+      {t.estado === "pendiente" ? (
         seguro ? (
           <div className="mt-3">
             <ConfirmInline
@@ -123,7 +115,7 @@ function Tarjeta({
             <button
               type="button"
               disabled={ocupado || !t.monto}
-              onClick={() => elegir("si")}
+              onClick={() => onResponder("si")}
               className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-base font-semibold text-white active:bg-emerald-700 disabled:opacity-40"
             >
               <Check className="h-5 w-5" /> Confirmo
@@ -131,7 +123,7 @@ function Tarjeta({
             <button
               type="button"
               disabled={ocupado}
-              onClick={() => elegir("no")}
+              onClick={() => setSeguro(true)}
               className="min-h-[46px] rounded-xl border border-red-200 bg-red-50 text-base font-semibold text-red-700 active:bg-red-100 disabled:opacity-40"
             >
               No puedo ir
@@ -155,8 +147,9 @@ function Tarjeta({
           {!cerrado && (
             <button
               type="button"
-              onClick={() => setCambiando(true)}
-              className="px-2 py-1 text-sm font-medium text-gray-600 underline"
+              disabled={ocupado}
+              onClick={() => onResponder("pendiente")}
+              className="px-2 py-1 text-sm font-medium text-gray-600 underline disabled:opacity-40"
             >
               Cambiar
             </button>
@@ -215,7 +208,7 @@ export default function MisTurnosPage() {
 
   const responder = async (
     cuales: TurnoDeLaPersona[],
-    respuesta: "si" | "no",
+    respuesta: EstadoDelTurno,
   ) => {
     setAviso(null);
     setOcupado(true);
