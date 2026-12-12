@@ -101,7 +101,7 @@ function Tarjeta({
               : "Horario por definir"}
           </p>
           <p className="mt-0.5 text-sm text-gray-600">
-            {[t.evento, t.cargo].filter(Boolean).join(" · ")}
+            {[t.cargo, t.evento].filter(Boolean).join(" · ")}
           </p>
         </div>
         <p className="shrink-0 whitespace-nowrap text-base font-bold tabular-nums text-gray-900">
@@ -205,7 +205,11 @@ export default function MisTurnosPage() {
 
   // Al salir de la página, los montos se tapan solos.
   useEffect(() => {
-    const tapar = () => document.hidden && setConMonto(false);
+    const tapar = () => {
+      if (!document.hidden) return;
+      setConMonto(false);
+      setAviso(null);
+    };
     document.addEventListener("visibilitychange", tapar);
     return () => document.removeEventListener("visibilitychange", tapar);
   }, []);
