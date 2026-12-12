@@ -17,7 +17,6 @@ export interface TurnoDeLaPersona {
   salida: string | null;
   monto: number | null;
   cargo: string | null;
-  evento: string | null;
   estado: EstadoDelTurno;
 }
 
@@ -29,7 +28,6 @@ export interface MisTurnos {
     whatsapp: string | null;
   };
   nombre: string;
-  nombre_completo: string;
   vence: string;
   turnos: TurnoDeLaPersona[];
 }

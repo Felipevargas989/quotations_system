@@ -2277,7 +2277,7 @@ nada sola.** La persona abre `/t/<código>`, ve sus turnos y responde
 4. **Manda el estado de la jornada.** Lo que el equipo confirmó por teléfono
    aparece confirmado en el link.
 5. **Si cambia, se confirma de nuevo.** Cada respuesta guarda la firma del
-   día, horario, monto y evento que la persona vio. Al cambiar algo de eso
+   día, horario y monto que la persona vio. Al cambiar algo de eso
    desde Eventia, vuelve a `por_confirmar` (`trasElCambio`). Lo confirmado a
    mano por el equipo no se reabre. Y si cambió mientras la persona miraba,
    el motor no acepta la respuesta y le muestra lo nuevo.
@@ -2286,13 +2286,13 @@ nada sola.** La persona abre `/t/<código>`, ve sus turnos y responde
 7. **Un link por persona.** Mientras está vigente conserva el código y se
    alarga con los días nuevos; vencido (el día siguiente al último), el
    próximo nace con otro. Una persona bloqueada no puede abrirlo.
-8. **El evento se ve por el nombre del cliente, salvo los particulares**: ahí
-   sale el tipo de evento, para no repartir nombres de personas.
+8. **La página muestra lo justo** (Felipe, 12-12, al ver la primera
+   versión): primer nombre, día, horario, cargo y monto a la vista. Ni el
+   evento ni el apellido salen del motor hacia esa página; el equipo sí ve el
+   evento en Confirmaciones. Salieron la marca de agua y «Ver montos».
 
-**Las capturas de pantalla no se pueden impedir en una página web.** Se
-desaniman: montos tapados hasta pedirlos (y al primer «Confirmo»: nadie
-confirma un monto que no vio), se tapan al salir, nombre de la persona como
-marca de agua, sin seleccionar ni imprimir.
+**Las capturas de pantalla no se pueden impedir en una página web.** Solo
+queda que no se pueda seleccionar ni imprimir, y que el link vence.
 
 **El código** son 10 letras y números al azar (31 posibles por lugar), con
 límite de intentos. Se guarda tal cual, no su huella, para poder recordar con

@@ -61,7 +61,7 @@ function armar() {
         quotations: {
           event_type: 'Paseo',
           quotation_status: 'aceptada',
-          clients: { name: 'Ferrocarril', client_type: 'Empresas' },
+          clients: { name: 'Ferrocarril' },
         },
       }),
       jornada(2, { day: D2 }),
@@ -74,7 +74,7 @@ function armar() {
         quotations: {
           event_type: 'Matrimonio',
           quotation_status: 'aceptada',
-          clients: { name: 'Juan Soto', client_type: 'Particulares' },
+          clients: { name: 'Juan Soto' },
         },
       }),
       // Lo que NO se confirma: planta, solo propina, evento anulado, pasado.
@@ -116,9 +116,6 @@ function armar() {
         Promise.resolve({
           data: { name: 'Valle del Sol', whatsapp: '+56 9 4058 8585' },
         }),
-    } as never,
-    {
-      particulares: () => Promise.resolve(new Set(['particulares'])),
     } as never,
     { get: () => 'https://www.eventi-app.com/' } as never,
     logger,
@@ -169,13 +166,19 @@ describe('El link para confirmar turnos', () => {
       entrada: '09:00',
       salida: '19:00',
       monto: 40000,
-      evento: 'Ferrocarril',
       estado: 'pendiente',
     });
     const rosa = await turnos.ver(codigoDe(17));
     expect(rosa.turnos.map((t) => t.turno)).toEqual([3, 4]);
-    // El nombre de un particular no se reparte.
-    expect(rosa.turnos[1].evento).toBe('Matrimonio');
+    // Ni el evento ni el apellido salen en la página (Felipe, 12-12).
+    expect(JSON.stringify([v, rosa])).not.toMatch(
+      /Ferrocarril|Juan Soto|Matrimonio|Zapata|Pérez/,
+    );
+    // El equipo sí ve el evento.
+    const { personas } = await turnos.lista(1, HOY, D2);
+    expect(personas.find((p) => p.person_id === 16)?.turnos[0].evento).toBe(
+      'Ferrocarril',
+    );
   });
 
   it('confirmar deja la jornada confirmada, con la foto de lo que vio', async () => {

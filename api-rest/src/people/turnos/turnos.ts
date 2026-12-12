@@ -22,7 +22,7 @@ export interface JornadaParaConfirmar {
   quotations?: {
     event_type?: string | null;
     quotation_status?: string | null;
-    clients?: { name?: string | null; client_type?: string | null } | null;
+    clients?: { name?: string | null } | null;
   } | null;
   management_resources?: { name?: string | null } | null;
   people?: {
@@ -42,7 +42,7 @@ export interface RespuestaGuardada {
 const hora = (h: string | null) => h?.slice(0, 5) ?? null;
 const monto = (m: number | string | null) => (m == null ? null : Number(m));
 
-/** Lo que la persona ve y acepta de una jornada. */
+/** Cómo estaba la jornada al responder: queda guardada con la respuesta. */
 export const fotoDe = (
   j: Pick<
     JornadaParaConfirmar,
@@ -56,13 +56,15 @@ export const fotoDe = (
   quotation_id: j.quotation_id ?? null,
 });
 
-/** La huella de esa foto: si cambia el día, el horario, el monto o el
- *  evento, cambia la firma y lo confirmado deja de valer. */
-export const firmaDe = (j: Parameters<typeof fotoDe>[0]) =>
-  createHash('sha256')
-    .update(JSON.stringify(Object.values(fotoDe(j))))
+/** La huella de lo que la persona VE: si cambia el día, el horario o el
+ *  monto, lo confirmado deja de valer. El evento no entra: no lo ve. */
+export const firmaDe = (j: Parameters<typeof fotoDe>[0]) => {
+  const f = fotoDe(j);
+  return createHash('sha256')
+    .update(JSON.stringify([f.day, f.starts_at, f.ends_at, f.amount]))
     .digest('hex')
     .slice(0, 16);
+};
 
 const EVENTO_CAIDO = new Set(['cancelada', 'rechazada']);
 
