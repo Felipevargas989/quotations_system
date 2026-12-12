@@ -14,6 +14,7 @@ import MiniCalendario, { horarioHabitual } from "./MiniCalendario";
 import PreguntaDiaExtra, { esDiaExtra } from "./PreguntaDiaExtra";
 import { semanaConUnDiaDeMas } from "./diaDeMas";
 import type { EleccionDiaExtra } from "./PreguntaDiaExtra";
+import LinkDeConfirmacion from "./LinkDeConfirmacion";
 import PagosDePersona from "./PagosDePersona";
 import EvaluacionesDePersona from "./EvaluacionesDePersona";
 import HistorialDeTipo from "./HistorialDeTipo";
@@ -356,6 +357,8 @@ export default function PersonaFichaPage() {
               </span>
             </div>
           )}
+
+          <LinkDeConfirmacion personId={personId} />
 
           {/* Las cuatro cajas de datos clave, como en Cotizaciones. */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">

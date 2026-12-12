@@ -2259,10 +2259,14 @@ su monto. No puede editar ni los horarios ni el monto, solamente confirmar
 su asistencia. […] un link cortito que no parezca un virus y que tenga un
 formato para verse por WhatsApp»*. Maqueta aprobada el mismo día.
 
-**Cómo funciona.** Personal → Confirmaciones → «Preparar links» → por
-persona, «Enviar» abre WhatsApp con el mensaje escrito. **Eventia no envía
-nada sola.** La persona abre `/t/<código>`, ve sus turnos y responde
-«Confirmo» o «No puedo ir».
+**Cómo funciona.** El link está en dos partes: la **ficha de la persona** y,
+en **Planificación**, el botón «N por confirmar · N no puede», que abre la
+lista de todos los de esos días. Se prepara solo al mirarlo; «Enviar» abre
+WhatsApp con el mensaje escrito. **Eventia no envía nada sola.** La persona
+abre `/t/<código>`, ve sus turnos y responde «Confirmo» o «No puedo ir». Lo
+confirmado se pone verde en la sábana y el «no puede» en **rojo**: hay que
+buscar reemplazo. Partió como una pestaña aparte; Felipe la sacó el mismo
+día porque repetía lo que ya dice Planificación.
 
 **Las reglas:**
 
@@ -2291,7 +2295,7 @@ nada sola.** La persona abre `/t/<código>`, ve sus turnos y responde
 8. **La página muestra lo justo** (Felipe, 12-12, al ver la primera
    versión): primer nombre, día, horario, cargo y monto a la vista. Ni el
    evento ni el apellido salen del motor hacia esa página; el equipo sí ve el
-   evento en Confirmaciones. Salieron la marca de agua y «Ver montos».
+   evento en Planificación. Salieron la marca de agua y «Ver montos».
 
 **Las capturas de pantalla no se pueden impedir en una página web.** Solo
 queda que no se pueda seleccionar ni imprimir, y que el link vence.

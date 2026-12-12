@@ -46,7 +46,7 @@ export const responderTurnos = async (
     respuestas,
   })) as MisTurnos;
 
-// ---- Lo que ve el equipo, en Personal → Confirmaciones ----
+// ---- Lo que ve el equipo, en la ficha y en Planificación ----
 
 export interface PersonaConTurnos {
   person_id: number;
@@ -75,16 +75,25 @@ interface Confirmaciones {
   personas: PersonaConTurnos[];
 }
 
-export const getConfirmaciones = async (desde: string, hasta: string) =>
+export const getConfirmaciones = async (
+  desde: string,
+  hasta: string,
+  persona?: number,
+) =>
   (await apiRequest(
-    `${API_ROUTES.TURNOS}?desde=${desde}&hasta=${hasta}`,
+    `${API_ROUTES.TURNOS}?desde=${desde}&hasta=${hasta}${persona ? `&persona=${String(persona)}` : ""}`,
     "GET",
   )) as Confirmaciones;
 
-export const prepararEnlaces = async (desde: string, hasta: string) =>
+export const prepararEnlaces = async (
+  desde: string,
+  hasta: string,
+  persona?: number,
+) =>
   (await apiRequest(`${API_ROUTES.TURNOS}/enlaces`, "POST", {
     desde,
     hasta,
+    persona,
   })) as Confirmaciones;
 
 export const marcarEnviado = async (personId: number) =>

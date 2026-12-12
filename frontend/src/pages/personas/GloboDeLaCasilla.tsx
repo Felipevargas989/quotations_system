@@ -19,12 +19,15 @@ export default function GloboDeLaCasilla({
   gente,
   necesita,
   aviso,
+  noPueden,
 }: {
   readonly gente: readonly Asignacion[];
   /** Las sillas del día; 0 en el Staff y en lo ya cerrado. */
   readonly necesita: number;
   /** Una línea arriba, ej: «Evento liquidado…» en una casilla achurada. */
   readonly aviso?: string;
+  /** Las jornadas en que avisaron que no pueden (doc 10 §27). */
+  readonly noPueden?: ReadonlySet<number>;
 }) {
   const r = resumenDelGlobo(gente, necesita);
   return (
@@ -37,6 +40,8 @@ export default function GloboDeLaCasilla({
               {a.people?.name ?? "—"}
               {a.status === "confirmado" ? (
                 <span className="text-emerald-300"> ✓</span>
+              ) : noPueden?.has(a.id) ? (
+                <span className="text-red-300"> · no puede</span>
               ) : (
                 <span className="text-amber-300"> · por confirmar</span>
               )}
@@ -77,11 +82,13 @@ export function ConGlobo({
   gente,
   necesita,
   aviso,
+  noPueden,
   children,
 }: {
   readonly gente: readonly Asignacion[];
   readonly necesita: number;
   readonly aviso?: string;
+  readonly noPueden?: ReadonlySet<number>;
   readonly children: ReactNode;
 }) {
   if (gente.length === 0) return <>{children}</>;
@@ -92,7 +99,12 @@ export function ConGlobo({
       ancho="amplio"
       titulo={textoDelGlobo(gente, necesita, aviso)}
       contenido={
-        <GloboDeLaCasilla gente={gente} necesita={necesita} aviso={aviso} />
+        <GloboDeLaCasilla
+          gente={gente}
+          necesita={necesita}
+          aviso={aviso}
+          noPueden={noPueden}
+        />
       }
     >
       {children}

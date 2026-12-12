@@ -26,6 +26,9 @@ import Modal from "../../components/Modal";
 import ConfirmInline from "../../components/ConfirmInline";
 import { ConGlobo } from "./GloboDeLaCasilla";
 import ResumenDelDia from "./ResumenDelDia";
+import ConfirmacionesDePlanificacion from "./ConfirmacionesDePlanificacion";
+import { jornadasQueNoPueden } from "./confirmaciones";
+import { CONFIRMACIONES, useConfirmaciones } from "./useConfirmaciones";
 import MiniCalendario from "./MiniCalendario";
 import AdvertenciaHorasSemana from "./AdvertenciaHorasSemana";
 import PreguntaDiaExtra, { esDiaExtra } from "./PreguntaDiaExtra";
@@ -344,6 +347,12 @@ export default function SemanaTab({
   const esCerrado = (f: Pick<FilaSemana, "quotationId">) =>
     f.quotationId !== null && eventosCerrados.has(f.quotationId);
   const { data: personas = [] } = useQuery(peopleQueryOptions);
+  // Quién respondió desde su link (doc 10 §27), de los días a la vista.
+  const confirmaciones = useConfirmaciones(domingo, hasta);
+  const noPueden = useMemo(
+    () => jornadasQueNoPueden(confirmaciones.personas),
+    [confirmaciones.personas],
+  );
 
   // Poner o sacar gente NO cambia las necesidades (esas viven en
   // Recursos): se refresca solo el staff de ESTA semana — una consulta,
@@ -352,6 +361,7 @@ export default function SemanaTab({
     qc.invalidateQueries({
       queryKey: ["people", "staff-semana", domingo, RANGO_DATOS],
     });
+    void qc.invalidateQueries({ queryKey: CONFIRMACIONES });
   };
 
   const poner = useMutation({
@@ -1032,12 +1042,20 @@ export default function SemanaTab({
             ))}
           </div>
         </div>
-        {faltan > 0 && (
-          <span className="flex items-center gap-1.5 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
-            <AlertTriangle className="w-4 h-4" />
-            Faltan <strong>{faltan}</strong> por conseguir
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {faltan > 0 && (
+            <span className="flex items-center gap-1.5 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+              <AlertTriangle className="w-4 h-4" />
+              Faltan <strong>{faltan}</strong> por conseguir
+            </span>
+          )}
+          <ConfirmacionesDePlanificacion
+            personas={confirmaciones.personas}
+            sinLink={confirmaciones.sinLink}
+            preparar={confirmaciones.preparar}
+            periodo={`${r0.dia} ${String(r0.num)} ${r0.mes} — ${r6.dia} ${String(r6.num)} ${r6.mes}`}
+          />
+        </div>
       </div>
 
       {sinRepartir > 0 && (
@@ -1213,6 +1231,8 @@ export default function SemanaTab({
                 const porConfirmar = gente.filter(
                   (a) => a.status !== "confirmado",
                 ).length;
+                // Alguien avisó que no puede: rojo, hay que reemplazar.
+                const noPuede = gente.some((a) => noPueden.has(a.id));
                 const listo =
                   tiene >= necesita && necesita > 0 && porConfirmar === 0;
                 // QUIÉN, QUÉ HORARIO Y CUÁNTO, SIN PINCHAR (Felipe,
@@ -1223,7 +1243,12 @@ export default function SemanaTab({
                   sillas: number,
                   aviso?: string,
                 ) => (
-                  <ConGlobo gente={gente} necesita={sillas} aviso={aviso}>
+                  <ConGlobo
+                    gente={gente}
+                    necesita={sillas}
+                    aviso={aviso}
+                    noPueden={noPueden}
+                  >
                     {nodo}
                   </ConGlobo>
                 );
@@ -1273,11 +1298,13 @@ export default function SemanaTab({
                               // y recién con todos confirmados el color
                               // propio — LILA el refuerzo por día, AZUL la
                               // planta. Antes el Staff no distinguía nada.
-                              porConfirmar > 0
-                              ? "bg-amber-50 text-amber-800 hover:bg-amber-100"
-                              : f.ocasional
-                                ? "bg-violet-50 text-violet-800 hover:bg-violet-100"
-                                : "bg-blue-50 text-blue-800 hover:bg-blue-100"
+                              noPuede
+                              ? "bg-red-50 text-red-800 hover:bg-red-100"
+                              : porConfirmar > 0
+                                ? "bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                : f.ocasional
+                                  ? "bg-violet-50 text-violet-800 hover:bg-violet-100"
+                                  : "bg-blue-50 text-blue-800 hover:bg-blue-100"
                       }`}
                     >
                       {tiene > 0 ? tiene : "+"}
@@ -1390,9 +1417,11 @@ export default function SemanaTab({
                                 ? "border-emerald-300"
                                 : "border-transparent"
                             }`
-                          : // Todo lo que no está resuelto va ámbar: suave
-                            // por dentro y el borde más fuerte.
-                            "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                          : noPuede
+                            ? "bg-red-50 text-red-800 border-red-300 hover:bg-red-100"
+                            : // Todo lo que no está resuelto va ámbar: suave
+                              // por dentro y el borde más fuerte.
+                              "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
                     }`}
                   >
                     {necesita === 0
@@ -1511,6 +1540,7 @@ export default function SemanaTab({
               dias={dias}
               fila={fila}
               asignados={enCasilla(fila, casilla.dia)}
+              noPueden={noPueden}
               personas={personas}
               onCerrar={() => setCasilla(null)}
               onPoner={(personId, eleccion) =>
@@ -1648,6 +1678,7 @@ function HorarioDelDia({
 
 /** La casilla abierta: quiénes van ese día, en ese cargo, en ese evento. */
 function CasillaAbierta({
+  noPueden,
   dia,
   dias,
   fila,
@@ -1672,6 +1703,8 @@ function CasillaAbierta({
   puestosVacios,
   onQuitarPuesto,
 }: {
+  /** Las jornadas en que avisaron que no pueden (doc 10 §27). */
+  readonly noPueden: ReadonlySet<number>;
   /** Las sillas vacías de este día (el «Faltan»): se pueden quitar de a
    *  una (30-11-2026). Con varios días elegidos no se ofrece. */
   readonly puestosVacios: number;
@@ -2086,13 +2119,17 @@ function CasillaAbierta({
                         className={`text-xs px-2 py-1 rounded ${
                           a.status === "confirmado"
                             ? "text-emerald-700 hover:bg-emerald-50"
-                            : "text-amber-700 hover:bg-amber-50"
+                            : noPueden.has(a.id)
+                              ? "text-red-700 font-semibold hover:bg-red-50"
+                              : "text-amber-700 hover:bg-amber-50"
                         }`}
                       >
                         {a.status === "confirmado" ? (
                           <span className="inline-flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" /> confirmada
                           </span>
+                        ) : noPueden.has(a.id) ? (
+                          "no puede"
                         ) : (
                           "por confirmar"
                         )}

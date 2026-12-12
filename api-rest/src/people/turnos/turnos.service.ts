@@ -106,10 +106,15 @@ export class TurnosService {
     return !!e && e.hasta >= hoyEnChile();
   }
 
-  async lista(companyId: number, desdePedido: string, hasta: string) {
+  async lista(
+    companyId: number,
+    desdePedido: string,
+    hasta: string,
+    personId?: number,
+  ) {
     const desde = this.exigirRango(desdePedido, hasta);
     if (hasta < desde) return { personas: [] };
-    const filas = await this.conEstado(companyId, desde, hasta);
+    const filas = await this.conEstado(companyId, desde, hasta, personId);
     const porPersona = new Map<number, typeof filas>();
     for (const f of filas) {
       const suyas = porPersona.get(f.j.person_id);
@@ -180,8 +185,14 @@ export class TurnosService {
     desdePedido: string,
     hasta: string,
     usuario: string | null,
+    personId?: number,
   ) {
-    const { personas } = await this.lista(companyId, desdePedido, hasta);
+    const { personas } = await this.lista(
+      companyId,
+      desdePedido,
+      hasta,
+      personId,
+    );
     const faltan = personas.filter((p) => !p.enlace && !p.bloqueada);
     const antes = new Map(
       (
@@ -201,7 +212,8 @@ export class TurnosService {
           person_id: p.person_id,
           codigo: sigue ? e.codigo : nuevoCodigo(),
           desde: sigue ? e.desde : hoy,
-          hasta,
+          // Hasta su último turno: con días nuevos, se alarga.
+          hasta: p.turnos[p.turnos.length - 1].day,
           creado_por: usuario,
           creado_en: new Date().toISOString(),
           // Con días nuevos hay que mandarlo otra vez.
@@ -210,7 +222,7 @@ export class TurnosService {
         };
       }),
     );
-    return this.lista(companyId, desdePedido, hasta);
+    return this.lista(companyId, desdePedido, hasta, personId);
   }
 
   /** Se abrió WhatsApp con el mensaje escrito: lo más cerca que Eventia
