@@ -9,7 +9,7 @@ import {
   Matches,
   ValidateNested,
 } from 'class-validator';
-import type { Respuesta } from './turnos';
+import type { EstadoDelTurno } from './turnos';
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -29,7 +29,7 @@ export class VerTurnosDto {
 }
 
 /** Una respuesta: cuál jornada, la firma de lo que la persona tenía en
- *  pantalla, y sí o no. NO lleva horario ni monto, a propósito: el motor
+ *  pantalla, y sí, no o «pendiente». NO lleva horario ni monto, a propósito: el motor
  *  rechaza cualquier otro campo. */
 export class RespuestaDeTurnoDto {
   @IsInt()
@@ -38,8 +38,9 @@ export class RespuestaDeTurnoDto {
   @IsString()
   firma: string;
 
-  @IsIn(['si', 'no'])
-  respuesta: Respuesta;
+  /** «pendiente» es tocar «Cambiar»: la respuesta que tenía se borra. */
+  @IsIn(['si', 'no', 'pendiente'])
+  respuesta: EstadoDelTurno;
 }
 
 export class ResponderTurnosDto extends VerTurnosDto {

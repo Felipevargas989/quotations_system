@@ -2281,7 +2281,9 @@ nada sola.** La persona abre `/t/<código>`, ve sus turnos y responde
    desde Eventia, vuelve a `por_confirmar` (`trasElCambio`). Lo confirmado a
    mano por el equipo no se reabre. Y si cambió mientras la persona miraba,
    el motor no acepta la respuesta y le muestra lo nuevo.
-6. **Se puede cambiar la respuesta hasta responder todos**; después, escribe
+6. **«Cambiar» desconfirma de verdad** (Felipe, 12-12): la jornada vuelve a
+   `por_confirmar` y a faltar, también para el equipo. **Se puede hasta
+   responder todos**; después, escribe
    por WhatsApp.
 7. **Un link por persona.** Mientras está vigente conserva el código y se
    alarga con los días nuevos; vencido (el día siguiente al último), el
