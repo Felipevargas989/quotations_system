@@ -2270,7 +2270,7 @@ Pruebas: `diaDeMas.test.ts` (la semana real de Alejandra) y
 `alta-de-jornada.spec.ts` (los tres casos de quitar).
 
 
-## 27. EL LINK PARA CONFIRMAR TURNOS (12-12-2026, en el laboratorio; migración 246)
+## 27. EL LINK PARA CONFIRMAR TURNOS (en producción desde el 12-12-2026, PR #506; migración 246)
 
 **El pedido (Felipe, 12-12):** *«crear en Eventia como un link para
 enviarle a la gente y que la gente pueda entrar y confirmar sus horarios y
