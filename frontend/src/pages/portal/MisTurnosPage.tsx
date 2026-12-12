@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Check, CheckCircle2, Eye, EyeOff, X } from "lucide-react";
+import { Check, CheckCircle2, X } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import IconoWhatsApp from "../../components/IconoWhatsApp";
 import {
@@ -18,24 +18,13 @@ import { formatFechaEvento } from "../../utils/dates";
 // Solo puede decir «Confirmo» o «No puedo ir»: el día, el horario y el monto
 // se leen, no se tocan. El nombre, el logo y el color son de la empresa dueña.
 //
-// LAS CAPTURAS: ninguna página web puede impedirlas. Lo que sí se hace es
-// desanimarlas: montos tapados hasta que los pide, se vuelven a tapar al
-// salir de la página, el nombre de la persona repetido de fondo, no se puede
-// seleccionar ni imprimir, y el link vence.
+// Cambios de Felipe (12-12): sin el evento, con los montos a la vista, sin
+// marca de agua y solo con el primer nombre.
 
 const ESTILO = `
   .mis-turnos { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   @media print { .mis-turnos { display: none !important; } }
 `;
-
-/** El nombre repetido en diagonal, encima de todo y sin estorbar el toque. */
-function marcaDeAgua(nombre: string): CSSProperties {
-  const limpio = nombre.replace(/[<>&"']/g, "");
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='240' height='130'><text x='10' y='90' transform='rotate(-24 120 65)' font-family='sans-serif' font-size='15' font-weight='600' fill='#0f172a' fill-opacity='0.07'>${limpio}</text></svg>`;
-  return {
-    backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(svg)}")`,
-  };
-}
 
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const pesos = (n: number) => `$${n.toLocaleString("es-CL")}`;
@@ -59,13 +48,11 @@ function Aviso({
 
 function Tarjeta({
   t,
-  conMonto,
   ocupado,
   cerrado,
   onResponder,
 }: {
   readonly t: TurnoDeLaPersona;
-  readonly conMonto: boolean;
   readonly ocupado: boolean;
   /** Ya respondió todos: no se cambia desde acá. */
   readonly cerrado: boolean;
@@ -100,19 +87,15 @@ function Tarjeta({
               ? `${t.entrada} a ${t.salida}`
               : "Horario por definir"}
           </p>
-          <p className="mt-0.5 text-sm text-gray-600">
-            {[t.cargo, t.evento].filter(Boolean).join(" · ")}
-          </p>
+          <p className="mt-0.5 text-sm text-gray-600">{t.cargo}</p>
         </div>
         <p className="shrink-0 whitespace-nowrap text-base font-bold tabular-nums text-gray-900">
           {!t.monto ? (
             <span className="text-sm font-medium text-gray-500">
               Por definir
             </span>
-          ) : conMonto ? (
-            pesos(t.monto)
           ) : (
-            <span aria-label="Monto oculto">$ ••••</span>
+            pesos(t.monto)
           )}
         </p>
       </div>
@@ -181,7 +164,6 @@ export default function MisTurnosPage() {
   const { codigo = "" } = useParams();
   const [datos, setDatos] = useState<MisTurnos | null>(null);
   const [invalido, setInvalido] = useState<string | null>(null);
-  const [conMonto, setConMonto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   // Para no mostrar «Gracias» a quien solo vuelve a mirar.
@@ -202,17 +184,6 @@ export default function MisTurnosPage() {
       vivo = false;
     };
   }, [codigo]);
-
-  // Al salir de la página, los montos se tapan solos.
-  useEffect(() => {
-    const tapar = () => {
-      if (!document.hidden) return;
-      setConMonto(false);
-      setAviso(null);
-    };
-    document.addEventListener("visibilitychange", tapar);
-    return () => document.removeEventListener("visibilitychange", tapar);
-  }, []);
 
   if (invalido)
     return (
@@ -240,12 +211,6 @@ export default function MisTurnosPage() {
     respuesta: "si" | "no",
   ) => {
     setAviso(null);
-    // Nadie confirma un monto que no ha visto: el primer toque lo muestra.
-    if (respuesta === "si" && !conMonto) {
-      setConMonto(true);
-      setAviso("Revisa los montos y toca de nuevo para confirmar.");
-      return;
-    }
     setOcupado(true);
     try {
       const nuevos = await responderTurnos(
@@ -286,11 +251,6 @@ export default function MisTurnosPage() {
       onContextMenu={(e) => e.preventDefault()}
     >
       <style>{ESTILO}</style>
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 z-30"
-        style={marcaDeAgua(datos.nombre_completo)}
-      />
 
       <header className="text-white" style={{ backgroundColor: empresa.color }}>
         <div className="mx-auto max-w-md px-5 pb-6 pt-5">
@@ -343,27 +303,13 @@ export default function MisTurnosPage() {
         )}
 
         {turnos.length > 0 && (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-gray-700">
-              {pendientes.length === 0
-                ? "Respondiste todo"
-                : pendientes.length === 1
-                  ? "Te falta 1 por responder"
-                  : `Te faltan ${pendientes.length} por responder`}
-            </p>
-            <button
-              type="button"
-              onClick={() => setConMonto(!conMonto)}
-              className="flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-800"
-            >
-              {conMonto ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
-              {conMonto ? "Ocultar montos" : "Ver montos"}
-            </button>
-          </div>
+          <p className="text-sm font-medium text-gray-700">
+            {pendientes.length === 0
+              ? "Respondiste todo"
+              : pendientes.length === 1
+                ? "Te falta 1 por responder"
+                : `Te faltan ${pendientes.length} por responder`}
+          </p>
         )}
 
         <ul className="space-y-3">
@@ -371,7 +317,6 @@ export default function MisTurnosPage() {
             <Tarjeta
               key={t.turno}
               t={t}
-              conMonto={conMonto}
               ocupado={ocupado}
               cerrado={listo}
               onResponder={(r) => void responder([t], r)}

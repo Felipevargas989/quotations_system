@@ -17,7 +17,7 @@ export interface EnlaceDeTurnos {
 }
 
 const JORNADA =
-  'id, person_id, day, starts_at, ends_at, amount, status, quotation_id, solo_propina, ajuste, quotations(event_type, quotation_status, clients(name, client_type)), management_resources(name), people(name, phone, status)';
+  'id, person_id, day, starts_at, ends_at, amount, status, quotation_id, solo_propina, ajuste, quotations(event_type, quotation_status, clients(name)), management_resources(name), people(name, phone, status)';
 
 /** Los links de turnos y sus respuestas (doc 10 §27, migración 246). Todo
  *  filtra por company_id, salvo `porCodigo`: el código ES la puerta, y de él

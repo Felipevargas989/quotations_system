@@ -6,10 +6,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
-import {
-  AlcanceDeRecepcion,
-  esDeLosParticulares,
-} from 'src/clients/alcance-de-recepcion';
 import { CompaniesRepository } from 'src/companies/companies.repository';
 import { marcaDesdeFila } from 'src/marketing/marca';
 import { hoyEnChile } from 'src/payments/cuotas-que-se-llenan';
@@ -20,7 +16,6 @@ import {
   estadoDe,
   firmaDe,
   fotoDe,
-  type JornadaParaConfirmar,
   masDias,
   mensajeDeTurnos,
   nuevoCodigo,
@@ -50,7 +45,6 @@ export class TurnosService {
     private readonly repo: TurnosRepository,
     private readonly people: PeopleService,
     private readonly companies: CompaniesRepository,
-    private readonly alcance: AlcanceDeRecepcion,
     private readonly config: ConfigService,
     private readonly logger: PinoLogger,
   ) {
@@ -86,26 +80,13 @@ export class TurnosService {
     const de = new Map<string, RespuestaGuardada>(
       respuestas.map((r) => [`${r.event_staff_id}·${r.person_id}`, r]),
     );
-    const particulares = await this.alcance.particulares(companyId);
     return jornadas.map((j) => ({
       j,
       estado: estadoDe(j, de.get(`${j.id}·${j.person_id}`)),
-      evento: this.nombreDelEvento(j, particulares),
+      evento: j.quotations
+        ? (j.quotations.clients?.name ?? j.quotations.event_type ?? 'Evento')
+        : null,
     }));
-  }
-
-  /** El evento por el nombre del cliente; si es una persona natural, por el
-   *  tipo de evento: el nombre de un particular no se reparte. */
-  private nombreDelEvento(
-    j: JornadaParaConfirmar,
-    particulares: ReadonlySet<string>,
-  ) {
-    const q = j.quotations;
-    if (!q) return null;
-    const c = q.clients;
-    return esDeLosParticulares(particulares, c?.client_type)
-      ? (q.event_type ?? 'Evento')
-      : (c?.name ?? q.event_type ?? 'Evento');
   }
 
   // ------------------------------------------------------------------
@@ -324,9 +305,8 @@ export class TurnosService {
         whatsapp: whatsappCon(marca.whatsapp),
       },
       nombre: primerNombre(nombre),
-      nombre_completo: nombre,
       vence: diaYMes(masDias(e.hasta, 1)),
-      turnos: filas.map(({ j, estado, evento }) => {
+      turnos: filas.map(({ j, estado }) => {
         const f = fotoDe(j);
         return {
           turno: j.id,
@@ -336,7 +316,6 @@ export class TurnosService {
           salida: f.ends_at,
           monto: f.amount,
           cargo: j.management_resources?.name ?? null,
-          evento,
           estado,
         };
       }),
