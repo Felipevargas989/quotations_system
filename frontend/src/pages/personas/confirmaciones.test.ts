@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PersonaConTurnos } from "../../services/turnos.service";
-import { detalleDe, estadoDePersona } from "./confirmaciones";
+import {
+  detalleDe,
+  estadoDePersona,
+  jornadasQueNoPueden,
+  resumenDeConfirmaciones,
+} from "./confirmaciones";
 
 const persona = (
   estados: ("si" | "no" | "pendiente")[],
@@ -46,5 +51,14 @@ describe("en qué está cada persona con su link", () => {
     const p = persona(["si", "no", "pendiente"], { abierto_en: "x" });
     expect(estadoDePersona(p)).toBe("no_puede");
     expect(detalleDe(p)).toBe("No puede: mar 15 · Falta 1");
+  });
+
+  it("el resumen de Planificación y las casillas en rojo", () => {
+    const ps = [persona(["si", "no", "pendiente"]), persona(["si"])];
+    expect(resumenDeConfirmaciones(ps)).toEqual({
+      porConfirmar: 1,
+      noPueden: 1,
+    });
+    expect([...jornadasQueNoPueden(ps)]).toEqual([1]);
   });
 });

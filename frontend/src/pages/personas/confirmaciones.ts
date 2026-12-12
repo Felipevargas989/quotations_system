@@ -85,3 +85,20 @@ export function detalleDe(p: PersonaConTurnos): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Cuántas personas tienen algo por responder y cuántas avisaron que no. */
+export const resumenDeConfirmaciones = (ps: readonly PersonaConTurnos[]) => ({
+  porConfirmar: ps.filter((p) => p.turnos.some((t) => t.estado === "pendiente"))
+    .length,
+  noPueden: ps.filter((p) => p.turnos.some((t) => t.estado === "no")).length,
+});
+
+/** Las jornadas en que la persona avisó que no puede: van en rojo. */
+export const jornadasQueNoPueden = (
+  ps: readonly PersonaConTurnos[],
+): ReadonlySet<number> =>
+  new Set(
+    ps.flatMap((p) =>
+      p.turnos.filter((t) => t.estado === "no").map((t) => t.id),
+    ),
+  );

@@ -5,6 +5,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Matches,
   ValidateNested,
@@ -19,6 +20,12 @@ export class RangoDeTurnosDto {
 
   @Matches(DIA, { message: 'El día va como 2026-12-13' })
   hasta: string;
+
+  /** Solo esta persona: la ficha. Sin ella, todos: la planificación. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  persona?: number;
 }
 
 /** El código viaja en el cuerpo y no en la dirección: así no queda escrito

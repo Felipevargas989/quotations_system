@@ -1,0 +1,239 @@
+import { Fragment, useState } from "react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import Modal from "../../components/Modal";
+import type {
+  EstadoDelTurno,
+  PersonaConTurnos,
+} from "../../services/turnos.service";
+import { formatFechaEvento } from "../../utils/dates";
+import BotonesDelLink from "./BotonesDelLink";
+import {
+  detalleDe,
+  ESTADOS,
+  estadoDePersona,
+  ORDEN,
+  resumenDeConfirmaciones,
+  type EstadoDePersona,
+} from "./confirmaciones";
+import { usePrepararSolo } from "./useConfirmaciones";
+
+// LAS CONFIRMACIONES, EN PLANIFICACIÓN (doc 10 §27, 12-12-2026)
+//
+// Al lado de «Faltan N por conseguir»: cuántas personas están por confirmar
+// y cuántas no pueden. Al tocarlo, la lista de esas personas con «Enviar» en
+// cada una. Fue una pestaña aparte por un rato: Felipe la sacó, porque lo
+// confirmado ya se ve en la sábana.
+
+const PUNTO: Record<EstadoDelTurno, { texto: string; clase: string }> = {
+  si: { texto: "Confirmado", clase: "text-emerald-700" },
+  no: { texto: "No puede", clase: "text-red-700" },
+  pendiente: { texto: "Por responder", clase: "text-amber-700" },
+};
+
+const pesos = (n: number | null) =>
+  n ? `$${n.toLocaleString("es-CL")}` : "Sin monto";
+
+/** El botón con el resumen; abre la lista. */
+export default function ConfirmacionesDePlanificacion({
+  personas,
+  sinLink,
+  preparar,
+  periodo,
+}: {
+  readonly personas: readonly PersonaConTurnos[];
+  readonly sinLink: number;
+  readonly preparar: () => void;
+  /** Los días que se están mirando, ya escritos. */
+  readonly periodo: string;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  if (personas.length === 0) return null;
+  const { porConfirmar, noPueden } = resumenDeConfirmaciones(personas);
+  const color =
+    noPueden > 0
+      ? "border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
+      : porConfirmar > 0
+        ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+        : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100";
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm ${color}`}
+      >
+        {porConfirmar + noPueden === 0 ? (
+          <>
+            <Check className="h-4 w-4" /> Todos confirmados
+          </>
+        ) : (
+          <span>
+            {porConfirmar > 0 && (
+              <>
+                <strong>{porConfirmar}</strong> por confirmar
+              </>
+            )}
+            {porConfirmar > 0 && noPueden > 0 && " · "}
+            {noPueden > 0 && (
+              <>
+                <strong>{noPueden}</strong> no{" "}
+                {noPueden === 1 ? "puede" : "pueden"}
+              </>
+            )}
+          </span>
+        )}
+        <ChevronRight className="h-4 w-4" />
+      </button>
+      {abierto && (
+        <Modal
+          titulo="Confirmaciones"
+          subtitulo={periodo}
+          ancho="max-w-5xl"
+          onCerrar={() => setAbierto(false)}
+        >
+          <ListaDeConfirmaciones
+            personas={personas}
+            sinLink={sinLink}
+            preparar={preparar}
+          />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function ListaDeConfirmaciones({
+  personas,
+  sinLink,
+  preparar,
+}: {
+  readonly personas: readonly PersonaConTurnos[];
+  readonly sinLink: number;
+  readonly preparar: () => void;
+}) {
+  usePrepararSolo(sinLink, preparar);
+  const [filtro, setFiltro] = useState<EstadoDePersona | null>(null);
+  const [abierta, setAbierta] = useState<number | null>(null);
+
+  const cuantas = (e: EstadoDePersona) =>
+    personas.filter((p) => estadoDePersona(p) === e).length;
+  const visibles = personas
+    .filter((p) => !filtro || estadoDePersona(p) === filtro)
+    .sort(
+      (a, b) =>
+        ORDEN.indexOf(estadoDePersona(a)) - ORDEN.indexOf(estadoDePersona(b)),
+    );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-3">
+        {ORDEN.filter((e) => cuantas(e) > 0).map((e) => (
+          <button
+            key={e}
+            type="button"
+            aria-pressed={filtro === e}
+            onClick={() => setFiltro(filtro === e ? null : e)}
+            className={`min-w-[9rem] rounded-xl border border-l-4 bg-white px-4 py-2.5 text-left hover:bg-gray-50 ${ESTADOS[e].tarjeta} ${
+              filtro === e ? "ring-2 ring-blue-500" : ""
+            }`}
+          >
+            <span className="block text-2xl font-bold tabular-nums">
+              {cuantas(e)}
+            </span>
+            <span className="text-xs text-gray-600">{ESTADOS[e].titulo}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+        <table className="w-full whitespace-nowrap text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase text-gray-500">
+              <th className="w-8" />
+              <th className="px-3 py-2.5 font-medium">Persona</th>
+              <th className="px-3 py-2.5 font-medium">Cargo</th>
+              <th className="px-3 py-2.5 text-right font-medium">Turnos</th>
+              <th className="px-3 py-2.5 font-medium">Respuesta</th>
+              <th className="px-3 py-2.5 font-medium">Detalle</th>
+              <th className="px-3 py-2.5" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {visibles.map((p) => {
+              const e = estadoDePersona(p);
+              const abre = abierta === p.person_id;
+              return (
+                <Fragment key={p.person_id}>
+                  <tr className="hover:bg-gray-50">
+                    <td className="pl-2">
+                      <button
+                        type="button"
+                        aria-expanded={abre}
+                        aria-label={`Ver los turnos de ${p.nombre}`}
+                        onClick={() => setAbierta(abre ? null : p.person_id)}
+                        className="p-1 text-gray-400 hover:text-gray-700"
+                      >
+                        {abre ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2.5 font-medium text-gray-900">
+                      {p.nombre}
+                    </td>
+                    <td className="px-3 py-2.5 text-gray-600">
+                      {p.cargos.join(", ") || "—"}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">
+                      {p.turnos.length}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ESTADOS[e].chip}`}
+                      >
+                        {ESTADOS[e].texto}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-gray-600">
+                      {detalleDe(p)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <BotonesDelLink p={p} />
+                    </td>
+                  </tr>
+                  {abre &&
+                    p.turnos.map((t) => (
+                      <tr key={t.id} className="bg-gray-50/70 text-xs">
+                        <td />
+                        <td className="px-3 py-1.5 text-gray-700">
+                          {formatFechaEvento(t.day, "diaYMes")}
+                        </td>
+                        <td className="px-3 py-1.5 tabular-nums text-gray-600">
+                          {t.starts_at && t.ends_at
+                            ? `${t.starts_at} a ${t.ends_at}`
+                            : "Sin horario"}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-gray-700">
+                          {pesos(t.amount)}
+                        </td>
+                        <td
+                          className={`px-3 py-1.5 font-medium ${PUNTO[t.estado].clase}`}
+                        >
+                          {PUNTO[t.estado].texto}
+                        </td>
+                        <td colSpan={2} className="px-3 py-1.5 text-gray-600">
+                          {t.evento ?? "Staff"}
+                        </td>
+                      </tr>
+                    ))}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

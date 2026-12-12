@@ -325,6 +325,23 @@ describe('El link para confirmar turnos', () => {
     expect(tablas.enlaces_de_turnos).toHaveLength(2);
   });
 
+  it('la ficha prepara solo el link de esa persona, hasta su último turno', async () => {
+    const { turnos, tablas } = armar();
+    const { personas } = await turnos.preparar(
+      1,
+      HOY,
+      masDias(HOY, 60),
+      'u1',
+      16,
+    );
+    expect(personas.map((p) => p.person_id)).toEqual([16]);
+    expect(tablas.enlaces_de_turnos).toHaveLength(1);
+    expect(tablas.enlaces_de_turnos[0]).toMatchObject({
+      person_id: 16,
+      hasta: personas[0].turnos[personas[0].turnos.length - 1].day,
+    });
+  });
+
   it('la lista trae el WhatsApp escrito, y sabe si lo abrió', async () => {
     const { turnos, ver } = await preparado();
     const de = async (id: number) =>

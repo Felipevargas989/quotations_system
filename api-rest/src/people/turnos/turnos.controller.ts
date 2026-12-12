@@ -16,8 +16,8 @@ import type { User } from 'src/users/entities/user.entity';
 import { RangoDeTurnosDto } from './turnos.dto';
 import { TurnosService } from './turnos.service';
 
-/** Confirmar turnos, del lado del equipo: Personal → Confirmaciones (doc 10
- *  §27). El mismo cargo, módulo y permiso que el resto de Personal. */
+/** Confirmar turnos, del lado del equipo: la ficha de la persona y la
+ *  planificación (doc 10 §27). El mismo cargo, módulo y permiso que el resto de Personal. */
 @Roles(...ADMIN_ONLY)
 @Derecho('personal')
 @Controller('turnos')
@@ -27,7 +27,7 @@ export class TurnosController {
   @Permiso('personal')
   @Get()
   lista(@Query() q: RangoDeTurnosDto, @CurrentUser() user: User) {
-    return this.turnos.lista(user.company_id, q.desde, q.hasta);
+    return this.turnos.lista(user.company_id, q.desde, q.hasta, q.persona);
   }
 
   @Permiso('personal')
@@ -39,6 +39,7 @@ export class TurnosController {
       dto.desde,
       dto.hasta,
       user.id ?? null,
+      dto.persona,
     );
   }
 
