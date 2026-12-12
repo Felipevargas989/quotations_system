@@ -9,7 +9,7 @@ import { AuthProvider } from "./contexts/AuthContext";
 import { ToastHost } from "./components/toast/Toast";
 import Layout from "./layout/Layout.tsx";
 import PermissionGuard from "./components/PermissionGuard";
-import { initGA } from "./lib/analytics.ts";
+import { esLinkDeTurnos, initGA } from "./lib/analytics.ts";
 import { usePageViews } from "./hooks/usePageViews.ts";
 
 // CARGA POR PARTES (Fase 3, 28-07). Antes TODAS las pantallas viajaban
@@ -109,6 +109,8 @@ const PortalPage = lazy(() => import("./pages/portal/PortalPage.tsx"));
 const ConvenioPublicoPage = lazy(
   () => import("./pages/portal/ConvenioPublicoPage.tsx"),
 );
+// El link personal para confirmar turnos (doc 10 §27).
+const MisTurnosPage = lazy(() => import("./pages/portal/MisTurnosPage.tsx"));
 // La hoja que imprime el navegador invisible del motor (doc 13).
 const ImprimirCotizacion = lazy(
   () => import("./pages/quotations/ImprimirCotizacion.tsx"),
@@ -147,6 +149,8 @@ function App() {
   // es instantáneo (la pieza ya está). Si algo falla, no pasa nada:
   // la pantalla se descarga normal al visitarla.
   useEffect(() => {
+    // Quien abre su link de turnos no usa el sistema: no se le gastan datos.
+    if (esLinkDeTurnos()) return;
     const precargar = () => {
       [
         importDashboard,
@@ -216,6 +220,9 @@ function App() {
 
             {/* El convenio del cliente: enlace personal, sin clave (doc 24) */}
             <Route path="/convenio/:token" element={<ConvenioPublicoPage />} />
+
+            {/* Confirmar turnos: link personal y corto (doc 10 §27) */}
+            <Route path="/t/:codigo" element={<MisTurnosPage />} />
 
             {/* La hoja del PDF (token firmado de corta vida, doc 13) */}
             <Route path="/imprimir/:token" element={<ImprimirCotizacion />} />

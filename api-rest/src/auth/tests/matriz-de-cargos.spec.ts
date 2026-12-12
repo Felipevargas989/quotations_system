@@ -11,6 +11,7 @@ import { MovilController } from 'src/movil/movil.controller';
 import { OportunidadesController } from 'src/oportunidades/oportunidades.controller';
 import { PaymentsController } from 'src/payments/payments.controller';
 import { PeopleController } from 'src/people/people.controller';
+import { TurnosController } from 'src/people/turnos/turnos.controller';
 import { PortalReceiptsController } from 'src/quotations/portal-receipts.controller';
 import { QuotationsController } from 'src/quotations/quotations.controller';
 import { ServiceGroupCollectionsController } from 'src/service-group-collections/service-group-collections.controller';
@@ -168,6 +169,15 @@ const esperado: [Clase, Record<string, string[]>][] = [
   [
     ServiceGroupCollectionsController,
     { 'GET ': R, 'GET grupos': R, 'POST ': S },
+  ],
+  [
+    // El link para confirmar turnos (doc 10 §27).
+    TurnosController,
+    {
+      'GET ': A,
+      'POST enlaces': A,
+      'POST enlaces/:persona/enviado': A,
+    },
   ],
   [
     PeopleController,

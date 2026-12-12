@@ -4,4 +4,8 @@
 # Instagram intacta: Netlify conserva los parámetros de la dirección.
 /public-quotation/25  /public-quotation/1  301
 
+# El link para confirmar turnos (doc 10 §27): la misma app, con la vista
+# previa que WhatsApp muestra bajo el mensaje (la arma vite.config).
+/t/*  /turnos.html  200
+
 /*  /index.html  200

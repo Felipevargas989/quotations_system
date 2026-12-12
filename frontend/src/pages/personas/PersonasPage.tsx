@@ -61,7 +61,11 @@ export default function PersonasPage() {
   const diaPedido = parametros.get("dia") || undefined;
 
   const [pestana, setPestana] = useState<
-    "directorio" | "armar" | "fichas" | "nomina" | "historico"
+    | "directorio"
+    | "armar"
+    | "fichas"
+    | "nomina"
+    | "historico"
   >(() =>
     diaPedido
       ? "armar"
