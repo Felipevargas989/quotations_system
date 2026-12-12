@@ -17,6 +17,7 @@ import { MovilController } from 'src/movil/movil.controller';
 import { OportunidadesController } from 'src/oportunidades/oportunidades.controller';
 import { PaymentsController } from 'src/payments/payments.controller';
 import { PeopleController } from 'src/people/people.controller';
+import { TurnosController } from 'src/people/turnos/turnos.controller';
 import { PortalReceiptsController } from 'src/quotations/portal-receipts.controller';
 import { QuotationsController } from 'src/quotations/quotations.controller';
 import { RefundsController } from 'src/refunds/refunds.controller';
@@ -153,6 +154,12 @@ const ESPERADO: Array<{
     nombre: 'Eventia Móvil',
     cls: MovilController,
     derecho: 'movil',
+    abiertas: 0,
+  },
+  {
+    nombre: 'Confirmar turnos',
+    cls: TurnosController,
+    derecho: 'personal',
     abiertas: 0,
   },
   {

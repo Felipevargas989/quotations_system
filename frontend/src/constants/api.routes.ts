@@ -99,6 +99,9 @@ export const API_ROUTES = {
   PORTAL: "/portal",
   // La página pública del convenio del cliente (doc 24).
   CONVENIO_PUBLICO: "/convenio-publico",
+  // Confirmar turnos desde un link (doc 10 §27)
+  TURNOS: "/turnos",
+  TURNOS_PUBLICOS: "/turnos-publicos",
   PORTAL_RECEIPTS: "/portal-receipts",
   SECTIONS: "/sections",
   SECTIONS_MENU_ORDER: "/sections/menu-order",

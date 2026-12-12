@@ -2249,3 +2249,61 @@ freelance; en Staff, si la semana se pasa, el sistema pregunta.
 
 Pruebas: `diaDeMas.test.ts` (la semana real de Alejandra) y
 `alta-de-jornada.spec.ts` (los tres casos de quitar).
+
+
+## 27. EL LINK PARA CONFIRMAR TURNOS (12-12-2026, en el laboratorio; migración 246)
+
+**El pedido (Felipe, 12-12):** *«crear en Eventia como un link para
+enviarle a la gente y que la gente pueda entrar y confirmar sus horarios y
+su monto. No puede editar ni los horarios ni el monto, solamente confirmar
+su asistencia. […] un link cortito que no parezca un virus y que tenga un
+formato para verse por WhatsApp»*. Maqueta aprobada el mismo día.
+
+**Cómo funciona.** Personal → Confirmaciones → «Preparar links» → por
+persona, «Enviar» abre WhatsApp con el mensaje escrito. **Eventia no envía
+nada sola.** La persona abre `/t/<código>`, ve sus turnos y responde
+«Confirmo» o «No puedo ir».
+
+**Las reglas:**
+
+1. **Solo freelance, solo lo suyo, solo de hoy en adelante.** Fuera: la
+   planta, la fila de solo propina, el día quitado y los eventos anulados o
+   rechazados.
+2. **Responde sí o no, nada más.** El motor rechaza cualquier otro campo. El
+   horario y el monto salen siempre de `event_staff`.
+3. **Confirmar es `status='confirmado'`**, por `PeopleService.updateStaff`:
+   sin monto no se confirma y lo liquidado no se toca. «No puedo» la deja
+   `por_confirmar` y no borra nada: el reemplazo lo decide el equipo.
+4. **Manda el estado de la jornada.** Lo que el equipo confirmó por teléfono
+   aparece confirmado en el link.
+5. **Si cambia, se confirma de nuevo.** Cada respuesta guarda la firma del
+   día, horario, monto y evento que la persona vio. Al cambiar algo de eso
+   desde Eventia, vuelve a `por_confirmar` (`trasElCambio`). Lo confirmado a
+   mano por el equipo no se reabre. Y si cambió mientras la persona miraba,
+   el motor no acepta la respuesta y le muestra lo nuevo.
+6. **Se puede cambiar la respuesta hasta responder todos**; después, escribe
+   por WhatsApp.
+7. **Un link por persona.** Mientras está vigente conserva el código y se
+   alarga con los días nuevos; vencido (el día siguiente al último), el
+   próximo nace con otro. Una persona bloqueada no puede abrirlo.
+8. **El evento se ve por el nombre del cliente, salvo los particulares**: ahí
+   sale el tipo de evento, para no repartir nombres de personas.
+
+**Las capturas de pantalla no se pueden impedir en una página web.** Se
+desaniman: montos tapados hasta pedirlos (y al primer «Confirmo»: nadie
+confirma un monto que no vio), se tapan al salir, nombre de la persona como
+marca de agua, sin seleccionar ni imprimir.
+
+**El código** son 10 letras y números al azar (31 posibles por lugar), con
+límite de intentos. Se guarda tal cual, no su huella, para poder recordar con
+el mismo link; la tabla es solo del motor. Viaja en el cuerpo (no en la
+dirección) al hablar con el motor, y la página no se mide en Google.
+
+**La vista previa de WhatsApp** sale de `turnos.html`, una copia de la
+portada que arma `vite.config` y que `_redirects` sirve en `/t/*`. Es genérica
+(«Tus turnos»), sin el nombre de la empresa: la página es una sola para todas.
+
+**Orden para producción:** migración 246 ANTES del motor (editar una jornada
+consulta la tabla nueva).
+
+Pruebas: `confirmar-turnos.spec.ts` (motor) y `confirmaciones.test.ts`.

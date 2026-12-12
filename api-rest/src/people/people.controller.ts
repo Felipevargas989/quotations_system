@@ -59,6 +59,7 @@ import { PropinaDeOtrosEventosService } from './propina-de-otros-eventos.service
 import { PropinaRepartidaService } from './propina-repartida.service';
 import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaService } from './tipo-de-persona.service';
+import { TurnosService } from './turnos/turnos.service';
 
 // Cargo de clase (14-09-2026): todo el módulo es de ADMIN_ONLY; las rutas
 // que otras pantallas usan lo bajan una a una con su propio @Roles.
@@ -87,6 +88,8 @@ export class PeopleController {
     private readonly tareas: TareasDelDiaService,
     // El pago sigue al banco: seleccionar y aprobar (doc 10 §22).
     private readonly pagoEnElBanco: PagoEnElBancoService,
+    // El link para confirmar turnos (doc 10 §27).
+    private readonly turnos: TurnosService,
   ) {
     this.logger.setContext(PeopleController.name);
   }
@@ -263,13 +266,19 @@ export class PeopleController {
   @Permiso('postventa', 'personal')
   @DelEvento({ tabla: 'event_staff', param: 'id' })
   @Patch('staff/:id')
-  updateStaff(
+  async updateStaff(
     @Param('id') id: string,
     @Body() dto: UpdateEventStaffDto,
     @CurrentUser() user: User,
   ) {
     this.logger.info(`PATCH /people/staff/${id}`);
-    return this.peopleService.updateStaff(+id, dto, user.company_id);
+    const fila = await this.peopleService.updateStaff(
+      +id,
+      dto,
+      user.company_id,
+    );
+    // Lo que la persona confirmó y cambió, se confirma de nuevo (§27).
+    return this.turnos.trasElCambio(user.company_id, fila, dto);
   }
 
   @Roles(...OPERATIONS_AND_UP)
