@@ -16,6 +16,8 @@ import { TareasDelDiaRepository } from './tareas-del-dia.repository';
 import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaRepository } from './tipo-de-persona.repository';
 import { TipoDePersonaService } from './tipo-de-persona.service';
+import { MisPagosRepository } from './turnos/mis-pagos.repository';
+import { MisPagosService } from './turnos/mis-pagos.service';
 import { TurnosPublicosController } from './turnos/turnos-publicos.controller';
 import { TurnosController } from './turnos/turnos.controller';
 import { TurnosRepository } from './turnos/turnos.repository';
@@ -43,6 +45,8 @@ import { TurnosService } from './turnos/turnos.service';
     // El link para confirmar turnos (doc 10 §27).
     TurnosService,
     TurnosRepository,
+    MisPagosService,
+    MisPagosRepository,
   ],
   exports: [PeopleService],
 })

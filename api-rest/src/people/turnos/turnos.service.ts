@@ -11,8 +11,9 @@ import { marcaDesdeFila } from 'src/marketing/marca';
 import { hoyEnChile } from 'src/payments/cuotas-que-se-llenan';
 import type { UpdateEventStaffDto } from '../dto/event-staff.dto';
 import { PeopleService } from '../people.service';
+import { yaSeTrabajo } from './mis-pagos';
+import { type LoDeLaPersona, MisPagosService } from './mis-pagos.service';
 import {
-  diaYMes,
   estadoDe,
   firmaDe,
   fotoDe,
@@ -46,6 +47,7 @@ export class TurnosService {
     private readonly people: PeopleService,
     private readonly companies: CompaniesRepository,
     private readonly config: ConfigService,
+    private readonly pagos: MisPagosService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(TurnosService.name);
@@ -102,10 +104,6 @@ export class TurnosService {
     return desde < hoy ? hoy : desde;
   }
 
-  private vivo(e: EnlaceDeTurnos | undefined): e is EnlaceDeTurnos {
-    return !!e && e.hasta >= hoyEnChile();
-  }
-
   async lista(
     companyId: number,
     desdePedido: string,
@@ -131,7 +129,9 @@ export class TurnosService {
       const nombre = p?.name ?? '';
       const dias = suyas.map((f) => String(f.j.day).slice(0, 10));
       const e = enlaceDe.get(id);
-      const sirve = this.vivo(e) && e.hasta >= dias[dias.length - 1];
+      // `hasta` es el último turno que el link ya le mostró: si hay uno más
+      // nuevo, hay que prepararlo y mandarlo otra vez.
+      const sirve = !!e && e.hasta >= dias[dias.length - 1];
       const bloqueada = p?.status === 'bloqueada';
       const faltan = suyas.filter((f) => f.estado === 'pendiente').length;
       const url = sirve && !bloqueada ? this.enlaceDe(e.codigo) : null;
@@ -179,7 +179,8 @@ export class TurnosService {
   }
 
   /** Deja listo el link de todos los que tienen turnos en esos días. El que
-   *  sigue vigente conserva su código y solo se alarga. No envía nada. */
+   *  sigue vigente (§27.1) conserva su código y solo se alarga; el vencido
+   *  nace con otro. No envía nada. */
   async preparar(
     companyId: number,
     desdePedido: string,
@@ -203,10 +204,17 @@ export class TurnosService {
       ).map((e) => [e.person_id, e]),
     );
     const hoy = hoyEnChile();
+    const vivos = new Set<number>();
+    await Promise.all(
+      [...antes.values()].map(async (e) => {
+        const lo = await this.pagos.leer(companyId, e.person_id);
+        if (this.pagos.vigente(e, lo, true)) vivos.add(e.person_id);
+      }),
+    );
     await this.repo.guardarEnlaces(
       faltan.map((p) => {
         const e = antes.get(p.person_id);
-        const sigue = this.vivo(e);
+        const sigue = e !== undefined && vivos.has(e.person_id);
         return {
           company_id: companyId,
           person_id: p.person_id,
@@ -278,37 +286,51 @@ export class TurnosService {
     const e = tieneFormaDeCodigo(codigo)
       ? await this.repo.porCodigo(codigo)
       : null;
-    if (!this.vivo(e ?? undefined) || !e) throw new NotFoundException(NO_VALE);
+    if (!e) throw new NotFoundException(NO_VALE);
     const persona = await this.repo.persona(e.company_id, e.person_id);
     if (!persona || persona.status === 'bloqueada')
       throw new NotFoundException(NO_VALE);
-    return { e, persona };
+    const lo = await this.pagos.leer(e.company_id, e.person_id);
+    if (!this.pagos.vigente(e, lo)) throw new NotFoundException(NO_VALE);
+    return { e, persona, lo };
   }
 
-  private suyos(e: EnlaceDeTurnos) {
+  /** Sus jornadas, cada una con en qué quedó: lo de antes y lo que viene. */
+  private suyas(lo: LoDeLaPersona) {
+    return lo.filas.filter(seConfirma).map((j) => ({
+      j,
+      dia: String(j.day).slice(0, 10),
+      estado: estadoDe(j, lo.respuestas.get(j.id)),
+    }));
+  }
+
+  /** Las que todavía se responden: de hoy en adelante. */
+  private porVenir(lo: LoDeLaPersona) {
     const hoy = hoyEnChile();
-    return this.conEstado(
-      e.company_id,
-      e.desde > hoy ? e.desde : hoy,
-      e.hasta,
-      e.person_id,
-    );
+    return this.suyas(lo).filter((f) => f.dia >= hoy);
+  }
+
+  /** «Mis pagos», solo con la clave. */
+  async misPagos(codigo: string, clave: string) {
+    const { e, lo } = await this.porCodigo(codigo);
+    return this.pagos.verConClave(e, clave, lo);
   }
 
   async ver(codigo: string) {
-    const { e, persona } = await this.porCodigo(codigo);
+    const { e, persona, lo } = await this.porCodigo(codigo);
     if (!e.abierto_en)
       await this.repo.marcar(e.company_id, e.person_id, {
         abierto_en: new Date().toISOString(),
       });
-    return this.vista(e, persona.name);
+    return this.vista(e, persona.name, lo);
   }
 
-  private async vista(e: EnlaceDeTurnos, nombre: string) {
-    const [filas, marca] = await Promise.all([
-      this.suyos(e),
+  private async vista(e: EnlaceDeTurnos, nombre: string, lo: LoDeLaPersona) {
+    const [marca, tieneRut] = await Promise.all([
       this.marcaDe(e.company_id),
+      this.pagos.tieneRut(e.company_id, e.person_id),
     ]);
+    const hoy = hoyEnChile();
     return {
       empresa: {
         nombre: marca.nombre,
@@ -317,8 +339,19 @@ export class TurnosService {
         whatsapp: whatsappCon(marca.whatsapp),
       },
       nombre: primerNombre(nombre),
-      vence: diaYMes(masDias(e.hasta, 1)),
-      turnos: filas.map(({ j, estado }) => {
+      hoy,
+      /** Sin RUT en la ficha no hay clave: la página pide completarlo. */
+      tiene_rut: tieneRut,
+      /** Los días que ya pasaron, SIN monto: los montos van con la clave. */
+      trabajados: [
+        ...new Set(
+          this.suyas(lo)
+            .filter((f) => yaSeTrabajo(f.j, lo.respuestas.get(f.j.id), hoy))
+            .map((f) => f.dia)
+            .filter((d) => d < hoy),
+        ),
+      ],
+      turnos: this.porVenir(lo).map(({ j, estado }) => {
         const f = fotoDe(j);
         return {
           turno: j.id,
@@ -335,8 +368,8 @@ export class TurnosService {
   }
 
   async responder(codigo: string, respuestas: RespuestaDeTurnoDto[]) {
-    const { e, persona } = await this.porCodigo(codigo);
-    const suyos = new Map((await this.suyos(e)).map((f) => [f.j.id, f]));
+    const { e, persona, lo } = await this.porCodigo(codigo);
+    const suyos = new Map(this.porVenir(lo).map((f) => [f.j.id, f]));
 
     // Primero se revisa todo; recién después se escribe.
     const pedidas = respuestas.map((r) => {
@@ -384,6 +417,10 @@ export class TurnosService {
     this.logger.info(
       `turnos: la persona ${e.person_id} respondió ${nuevas.length}`,
     );
-    return this.vista(e, persona.name);
+    return this.vista(
+      e,
+      persona.name,
+      await this.pagos.leer(e.company_id, e.person_id),
+    );
   }
 }
