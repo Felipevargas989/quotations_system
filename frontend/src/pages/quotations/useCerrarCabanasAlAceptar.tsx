@@ -34,7 +34,7 @@ export function useCerrarCabanasAlAceptar() {
   }, []);
 
   const ventana = abierta ? (
-    <CerrarCabanasEnAloha quotationId={abierta} onListo={listo} />
+    <CerrarCabanasEnAloha quotationId={abierta} onListo={listo} alAceptar />
   ) : null;
 
   return { abrir, ventana };

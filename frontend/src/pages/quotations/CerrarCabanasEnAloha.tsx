@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BedDouble, CalendarDays, CheckCircle2 } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
@@ -9,14 +9,19 @@ import {
   cerrarCabanas,
   deshacerCierres,
   getCierresDeCabanas,
+  type TipoDeCabana,
 } from "../../services/aloha.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 
 // CERRAR CABAÑAS EN ALOHA (doc 26 §5.4; maqueta aprobada por Felipe el
-// 30-11-2026). Se abre al aceptar una cotización con alojamiento: las
-// noches, cuántas cabañas de cada tipo (sugeridas por las personas,
-// editables) y lo libre en Aloha. Si la cotización no tiene alojamiento o
-// la empresa no está conectada a Aloha, no se muestra y sigue de largo.
+// 30-11-2026). Al aceptar una cotización con alojamiento (`alAceptar`) se
+// abre sola: las noches, cuántas cabañas de cada tipo (sugeridas por las
+// personas, editables) y lo libre en Aloha. Si no tiene alojamiento o la
+// empresa no está conectada, sigue de largo. A mano (botón «Cabañas en
+// Aloha», 01-12-2026) también sirve sin alojamiento —propone la noche del
+// evento— y deja sumar cabañas a las ya cerradas. Las fechas son las del
+// evento y no se editan (Felipe, 13-12-2026): si cambia la fecha del evento,
+// Eventia mueve las cabañas sola.
 
 /** «lunes 14-12» desde «2026-12-14» (fecha del día, sin hora). */
 const diaLargo = (f: string) => {
@@ -31,10 +36,13 @@ const diaLargo = (f: string) => {
 export default function CerrarCabanasEnAloha({
   quotationId,
   onListo,
+  alAceptar = false,
 }: {
   readonly quotationId: string;
   /** Al cerrar la ventana (o al no haber nada que cerrar). */
   readonly onListo: () => void;
+  /** Se abrió sola al aceptar: sin alojamiento, no se muestra. */
+  readonly alAceptar?: boolean;
 }) {
   const q = useQuery({
     queryKey: ["aloha", "cierres", quotationId],
@@ -43,14 +51,19 @@ export default function CerrarCabanasEnAloha({
     retry: false,
   });
   const [cantidades, setCantidades] = useState<Record<string, number>>({});
+  const [agregando, setAgregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [liberando, setLiberando] = useState(false);
 
   const datos = q.data;
+  const p = datos?.propuesta ?? null;
   const activos = (datos?.cierres ?? []).filter((c) => c.estado === "cerrada");
   const nada =
     q.isError ||
-    (datos && (!datos.conectado || (!datos.propuesta && !activos.length)));
+    (datos &&
+      (!datos.conectado ||
+        (!activos.length &&
+          (!p || (alAceptar && datos.desdeAlojamiento === false)))));
 
   useEffect(() => {
     if (nada) onListo();
@@ -60,21 +73,17 @@ export default function CerrarCabanasEnAloha({
     if (datos?.sugerencia) setCantidades(datos.sugerencia);
   }, [datos?.sugerencia]);
 
-  const camas = useMemo(
-    () =>
-      (datos?.tipos ?? []).reduce(
-        (s, t) => s + (cantidades[t.unit_id] ?? 0) * t.capacidad,
-        0,
-      ),
-    [datos?.tipos, cantidades],
-  );
-  const total = Object.values(cantidades).reduce((s, n) => s + n, 0);
+  const tipos: TipoDeCabana[] = datos?.tipos ?? [];
+  const cant = (t: TipoDeCabana) =>
+    Math.min(cantidades[t.unit_id] ?? 0, t.libres);
+
+  const camas = tipos.reduce((s, t) => s + cant(t) * t.capacidad, 0);
+  const total = tipos.reduce((s, t) => s + cant(t), 0);
 
   if (q.isLoading || nada || !datos) return null;
-  const p = datos.propuesta;
   const subtitulo = `C-${datos.cotizacion.numero}${
     datos.cotizacion.cliente ? ` · ${datos.cotizacion.cliente}` : ""
-  }${p ? ` · ${p.personas} personas alojadas` : ""}`;
+  }${p ? ` · ${p.personas} personas${datos.desdeAlojamiento === false ? "" : " alojadas"}` : ""}`;
 
   const cerrar = async () => {
     if (!p) return;
@@ -83,9 +92,9 @@ export default function CerrarCabanasEnAloha({
       const r = await cerrarCabanas(quotationId, {
         llegada: p.llegada,
         salida: p.salida,
-        cantidades: Object.entries(cantidades).map(([unit_id, cantidad]) => ({
-          unit_id,
-          cantidad,
+        cantidades: tipos.map((t) => ({
+          unit_id: t.unit_id,
+          cantidad: cant(t),
         })),
       });
       if (r.aviso) toast.warn(r.aviso, { sticky: true });
@@ -114,7 +123,7 @@ export default function CerrarCabanasEnAloha({
     }
   };
 
-  if (activos.length > 0)
+  if (activos.length > 0 && !agregando)
     return (
       <Modal
         titulo="Cabañas cerradas en Aloha"
@@ -140,13 +149,27 @@ export default function CerrarCabanasEnAloha({
                 Liberar cabañas
               </button>
             )}
-            <button
-              type="button"
-              onClick={onListo}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-            >
-              Listo
-            </button>
+            <div className="flex gap-2">
+              {!liberando && p && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCantidades({});
+                    setAgregando(true);
+                  }}
+                  className="rounded-lg border border-blue-200 px-3 py-2 text-sm text-blue-700 hover:bg-blue-50"
+                >
+                  Agregar cabañas
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onListo}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Listo
+              </button>
+            </div>
           </div>
         }
       >
@@ -174,8 +197,8 @@ export default function CerrarCabanasEnAloha({
     <Modal
       titulo={
         <span className="flex items-center gap-2">
-          <BedDouble size={18} className="text-blue-600" /> Cerrar cabañas en
-          Aloha
+          <BedDouble size={18} className="text-blue-600" />{" "}
+          {agregando ? "Agregar cabañas en Aloha" : "Cerrar cabañas en Aloha"}
         </span>
       }
       subtitulo={subtitulo}
@@ -185,10 +208,10 @@ export default function CerrarCabanasEnAloha({
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            onClick={onListo}
+            onClick={agregando ? () => setAgregando(false) : onListo}
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
           >
-            Ahora no
+            {agregando ? "Volver" : "Ahora no"}
           </button>
           <button
             type="button"
@@ -203,13 +226,20 @@ export default function CerrarCabanasEnAloha({
     >
       <div className="space-y-4">
         <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
-          <CalendarDays size={16} />
-          {p.noches === 1
-            ? `Noche del ${diaLargo(p.llegada)} (sale el ${diaLargo(p.salida)})`
-            : `${p.noches} noches: llega el ${diaLargo(p.llegada)} y sale el ${diaLargo(p.salida)}`}
+          <CalendarDays size={16} className="shrink-0" />
+          <span>
+            Llega el <b>{diaLargo(p.llegada)}</b> y sale el{" "}
+            <b>{diaLargo(p.salida)}</b> ·{" "}
+            {p.noches === 1 ? "1 noche" : `${p.noches} noches`}
+          </span>
         </div>
+        {agregando && (
+          <p className="text-xs text-gray-600">
+            Ya hay {activos.length} cabañas cerradas; estas se suman.
+          </p>
+        )}
         <ul className="divide-y divide-gray-100">
-          {datos.tipos.map((t) => (
+          {tipos.map((t) => (
             <li
               key={t.unit_id}
               className="flex items-center justify-between py-2"
@@ -225,7 +255,7 @@ export default function CerrarCabanasEnAloha({
                 </div>
               </div>
               <QuantitySelector
-                value={cantidades[t.unit_id] ?? 0}
+                value={cant(t)}
                 min={0}
                 max={t.libres}
                 disabled={t.libres === 0}
@@ -236,19 +266,23 @@ export default function CerrarCabanasEnAloha({
             </li>
           ))}
         </ul>
-        <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
-          <span className="text-gray-500">Camas</span>
-          <span className="font-semibold text-gray-900">
-            {camas} de {p.personas} personas
-          </span>
-        </div>
-        <p
-          className={`text-xs ${alcanza ? "text-emerald-700" : "text-amber-700"}`}
-        >
-          {alcanza
-            ? `Alcanza para todos. Se crean ${total} reservas «Eventia C-${datos.cotizacion.numero}» en Aloha, sin correo al huésped.`
-            : `Faltan ${p.personas - camas} camas.`}
-        </p>
+        {!agregando && (
+          <>
+            <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
+              <span className="text-gray-500">Camas</span>
+              <span className="font-semibold text-gray-900">
+                {camas} de {p.personas} personas
+              </span>
+            </div>
+            <p
+              className={`text-xs ${alcanza ? "text-emerald-700" : "text-amber-700"}`}
+            >
+              {alcanza
+                ? `Alcanza para todos. Se crean ${total} reservas «Eventia C-${datos.cotizacion.numero}» en Aloha, sin correo al huésped.`
+                : `Faltan ${p.personas - camas} camas.`}
+            </p>
+          </>
+        )}
       </div>
     </Modal>
   );

@@ -2,9 +2,9 @@
  * CERRAR CABAÑAS EN ALOHA (doc 26 §5.2 y §5.4; Felipe, 30-11-2026). Puro:
  * no lee la base ni Aloha.
  *
- * - Las noches salen de las casillas con alojamiento de la cotización: la
- *   casilla del día N es la noche de la fecha del evento + (N − 1). Se
- *   cierra desde la primera noche hasta la mañana siguiente a la última.
+ * - Las noches son las del evento y no se cambian a mano (Felipe,
+ *   13-12-2026: «si el evento es del 10 al 14, el 10 el check-in y el 14 el
+ *   check-out»). Un evento de un solo día es esa noche.
  * - Las personas alojadas, de la casilla con más personas.
  * - La sugerencia llena primero las cabañas más grandes que haya libres,
  *   hasta alcanzar las camas; quien acepta la corrige en el modal.
@@ -50,19 +50,29 @@ const sumarDias = (fecha: string, dias: number) =>
     .toISOString()
     .slice(0, 10);
 
-export const propuestaDeCabanas = (
-  fechaDelEvento: string | null | undefined,
-  casillas: CasillaDeServicios[] | null | undefined,
-): PropuestaDeCabanas | null => {
-  if (!fechaDelEvento) return null;
-  const conAlojamiento = (casillas ?? []).filter(esAlojamiento);
-  if (conAlojamiento.length === 0) return null;
-  const dias = conAlojamiento.map((c) => Math.max(1, Math.floor(c.day ?? 1)));
-  const primero = Math.min(...dias);
-  const ultimo = Math.max(...dias);
-  const personas = Math.max(
+/** Las noches de un evento: llega el primer día y sale el último. */
+export interface Noches {
+  llegada: string;
+  salida: string;
+}
+
+export const nochesDelEvento = (
+  inicio: string | null | undefined,
+  fin: string | null | undefined,
+): Noches | null => {
+  if (!inicio) return null;
+  const llegada = sumarDias(inicio, 0);
+  const ultimo = fin ? sumarDias(fin, 0) : llegada;
+  return {
+    llegada,
+    salida: ultimo > llegada ? ultimo : sumarDias(inicio, 1),
+  };
+};
+
+const personasAlojadas = (casillas: CasillaDeServicios[]) =>
+  Math.max(
     0,
-    ...conAlojamiento.map((c) =>
+    ...casillas.map((c) =>
       Math.max(
         c.people ?? 0,
         ...(c.items ?? []).map((i) =>
@@ -73,11 +83,31 @@ export const propuestaDeCabanas = (
       ),
     ),
   );
+
+export const tieneAlojamiento = (
+  casillas: CasillaDeServicios[] | null | undefined,
+) => (casillas ?? []).some(esAlojamiento);
+
+/** Las noches del evento y las personas: las alojadas o, sin alojamiento
+ *  en la cotización (un evento con desayuno al que después le suman
+ *  cabañas; Felipe, 01-12-2026), las de la casilla con más. */
+export const propuestaDeCabanas = (
+  inicio: string | null | undefined,
+  fin: string | null | undefined,
+  casillas: CasillaDeServicios[] | null | undefined,
+): PropuestaDeCabanas | null => {
+  const noches = nochesDelEvento(inicio, fin);
+  if (!noches) return null;
+  const todas = casillas ?? [];
+  const conAlojamiento = todas.filter(esAlojamiento);
   return {
-    llegada: sumarDias(fechaDelEvento, primero - 1),
-    salida: sumarDias(fechaDelEvento, ultimo),
-    noches: ultimo - primero + 1,
-    personas,
+    ...noches,
+    noches: Math.round(
+      (Date.parse(noches.salida) - Date.parse(noches.llegada)) / DIA,
+    ),
+    personas: conAlojamiento.length
+      ? personasAlojadas(conAlojamiento)
+      : Math.max(0, ...todas.map((c) => c.people ?? 0)),
   };
 };
 

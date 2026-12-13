@@ -6,7 +6,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Query,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CurrentUser } from 'src/auth';
@@ -29,14 +28,13 @@ export class CierresDeCabanasController {
   }
 
   @Permiso('postventa')
-  @Get('libres')
+  @Get(':quotationId/resumen')
   @Roles(...OPERATIONS_AND_UP)
-  libres(
-    @Query('llegada') llegada: string,
-    @Query('salida') salida: string,
+  resumen(
+    @Param('quotationId', ParseUUIDPipe) quotationId: string,
     @CurrentUser() user: User,
   ) {
-    return this.cierres.libres(user, llegada, salida);
+    return this.cierres.resumen(user, quotationId);
   }
 
   @Permiso('postventa')

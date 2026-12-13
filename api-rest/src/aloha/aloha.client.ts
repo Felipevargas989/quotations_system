@@ -168,11 +168,17 @@ export class AlohaClient {
     if (!esIdDeReserva(creada?.id))
       throw new Error('Aloha no devolvió la reserva creada');
     if (creada.status === 'confirmed') return creada;
-    return this.pedir<ReservaDeAlohaApi>(`/bookings/${creada.id}/confirm`, {
-      metodo: 'POST',
-      llave: `${r.llaveUnica}-confirmar`,
-      cuerpo: {},
-    });
+    try {
+      return await this.pedir<ReservaDeAlohaApi>(
+        `/bookings/${creada.id}/confirm`,
+        { metodo: 'POST', llave: `${r.llaveUnica}-confirmar`, cuerpo: {} },
+      );
+    } catch (e) {
+      // Sin confirmar ya bloquea la cabaña y Eventia no la anota: se
+      // cancela para no dejarla tomada sin que nadie lo sepa.
+      await this.cancelarReserva(creada.id).catch(() => undefined);
+      throw e;
+    }
   }
 
   cancelarReserva(id: string): Promise<ReservaDeAlohaApi> {
