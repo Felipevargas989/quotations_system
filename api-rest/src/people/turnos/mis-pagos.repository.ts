@@ -8,17 +8,17 @@ import type { FilaDePago, MarcaDePago } from './mis-pagos';
 export class MisPagosRepository {
   constructor(private readonly supabase: SupabaseService) {}
 
-  /** Todas sus jornadas freelance, pasadas y por venir. Sin el cliente: la
+  /** Todas sus jornadas, pasadas y por venir, también las de planta: su
+   *  propina puede venir en una transferencia. Sin el cliente: la
    *  página no lo muestra, así que ni se lee. */
   async historial(companyId: number, personId: number) {
     const { data, error } = await this.supabase.client
       .from('event_staff')
       .select(
-        'id, person_id, day, starts_at, ends_at, amount, status, quotation_id, solo_propina, ajuste, tip_amount, payroll_id, tip_payroll_id, monto_pagado, propina_pagada, quotations(quotation_status), management_resources(name)',
+        'id, person_id, kind, day, starts_at, ends_at, amount, status, quotation_id, solo_propina, ajuste, tip_amount, payroll_id, tip_payroll_id, monto_pagado, propina_pagada, quotations(quotation_status), management_resources(name)',
       )
       .eq('company_id', companyId)
       .eq('person_id', personId)
-      .eq('kind', 'freelance')
       .order('day');
     if (error) throw error;
     return (data ?? []) as unknown as FilaDePago[];

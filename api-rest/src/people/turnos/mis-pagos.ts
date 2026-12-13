@@ -16,9 +16,8 @@ import {
  * `payroll_people` (§22), cada una por su lado: la jornada y la propina
  * pueden ir en nóminas distintas.
  */
-export type EstadoDelPago = 'por_pagar' | 'pagado';
-
 export interface FilaDePago extends JornadaParaConfirmar {
+  kind: string;
   tip_amount: number | string | null;
   payroll_id: number | null;
   tip_payroll_id: number | null;
@@ -41,8 +40,15 @@ export interface LineaDePago {
   jornada: number | null;
   propina: number;
   total: number | null;
-  estado: EstadoDelPago;
+}
+
+/** Una transferencia: lo que se le pagó en UNA nómina, para que calce con el
+ *  abono del banco (Felipe, 13-12). */
+export interface Transferencia {
   pagado_el: string | null;
+  total: number;
+  dias: number;
+  lineas: LineaDePago[];
 }
 
 /** Días que el link sigue abierto después de su último pago o turno. */
@@ -62,6 +68,13 @@ export function yaSeTrabajo(
   return !(r?.respuesta === 'no' && r.firma === firmaDe(f));
 }
 
+const enOrden = (ls: LineaDePago[]) =>
+  ls.sort((a, b) => b.dia.localeCompare(a.dia));
+const suma = (ls: readonly LineaDePago[]) =>
+  ls.reduce((t, l) => t + (l.total ?? 0), 0);
+const cuantosDias = (ls: readonly LineaDePago[]) =>
+  new Set(ls.map((l) => l.dia)).size;
+
 export function misPagos(d: {
   filas: readonly FilaDePago[];
   marcas: readonly MarcaDePago[];
@@ -69,7 +82,8 @@ export function misPagos(d: {
   hoy: string;
 }) {
   const marcaDe = new Map(d.marcas.map((m) => [m.payroll_id, m]));
-  const lineas: LineaDePago[] = [];
+  const porPagar: LineaDePago[] = [];
+  const porNomina = new Map<number, LineaDePago[]>();
 
   // Las jornadas antes que las filas de solo propina: así la propina de otro
   // evento del mismo día se junta con la jornada de ese día.
@@ -77,83 +91,76 @@ export function misPagos(d: {
     (a, b) => Number(!!a.solo_propina) - Number(!!b.solo_propina),
   );
   for (const cruda of orden) {
-    if (!sigueEnPie(cruda)) continue;
     const f = conFoto(cruda);
-    const trabajado = yaSeTrabajo(cruda, d.respuestas.get(f.id), d.hoy);
+    const seDebe =
+      f.kind === 'freelance' &&
+      sigueEnPie(cruda) &&
+      yaSeTrabajo(cruda, d.respuestas.get(f.id), d.hoy);
 
-    let suya: LineaDePago | undefined;
-    const enQueQuedo = (
+    /** Dónde va: su transferencia, lo pendiente, o null si no se muestra. Lo
+     *  que está en una nómina va SIEMPRE, también la propina de un día de
+     *  planta: si no, el total no calza con el banco. */
+    const donde = (
       nomina: number | null,
       cual: 'jornada_paid' | 'propina_paid',
-    ): { estado: EstadoDelPago; pagado_el: string | null } | null => {
-      if (nomina != null) {
-        const m = marcaDe.get(nomina);
-        if (!m?.[cual]) return { estado: 'por_pagar', pagado_el: null };
-        return {
-          estado: 'pagado',
-          pagado_el: m.paid_at ? hoyEnChile(new Date(m.paid_at)) : null,
-        };
-      }
-      return trabajado ? { estado: 'por_pagar', pagado_el: null } : null;
-    };
-
-    const meter = (
-      q: { estado: EstadoDelPago; pagado_el: string | null },
-      jornada: number | null,
-      propina: number,
     ) => {
-      const dia = diaDe(f);
-      const misma = lineas.find(
-        (l) =>
-          l.dia === dia &&
-          l.estado === q.estado &&
-          l.pagado_el === q.pagado_el &&
-          propina > 0 &&
-          (f.solo_propina || l === suya),
-      );
-      if (misma) {
-        misma.propina += propina;
-        if (misma.total !== null) misma.total += propina;
-        return misma;
-      }
-      const nueva: LineaDePago = {
-        dia,
-        cargo: f.management_resources?.name ?? null,
-        jornada,
-        propina,
-        total: jornada === null ? null : jornada + propina,
-        ...q,
-      };
-      lineas.push(nueva);
-      return nueva;
+      if (nomina == null) return seDebe ? porPagar : null;
+      if (!marcaDe.get(nomina)?.[cual]) return porPagar;
+      const lista = porNomina.get(nomina) ?? [];
+      porNomina.set(nomina, lista);
+      return lista;
     };
 
+    const dia = diaDe(f);
     const monto = Number(f.amount ?? 0);
     const propina = Number(f.tip_amount ?? 0);
+    let suya: LineaDePago | undefined;
+    const nueva = (jornada: number | null, deOtro: number): LineaDePago => ({
+      dia,
+      cargo: f.management_resources?.name ?? null,
+      jornada,
+      propina: deOtro,
+      total: jornada === null ? null : jornada + deOtro,
+    });
+
     if (!f.solo_propina || monto > 0) {
-      const q = enQueQuedo(f.payroll_id, 'jornada_paid');
+      const lista = donde(f.payroll_id, 'jornada_paid');
       // Sin monto y fuera de una nómina: se muestra «por definir», sin sumar.
-      if (q && (monto > 0 || f.payroll_id == null))
-        suya = meter(q, monto > 0 ? monto : null, 0);
+      if (lista && (monto > 0 || f.payroll_id == null)) {
+        suya = nueva(monto > 0 ? monto : null, 0);
+        lista.push(suya);
+      }
     }
     if (propina > 0) {
-      const q = enQueQuedo(f.tip_payroll_id, 'propina_paid');
-      if (q) meter(q, 0, propina);
+      const lista = donde(f.tip_payroll_id, 'propina_paid');
+      const misma = lista?.find((l) =>
+        f.solo_propina ? l.dia === dia && l.total !== null : l === suya,
+      );
+      if (misma && misma.total !== null) {
+        misma.propina += propina;
+        misma.total += propina;
+      } else lista?.push(nueva(0, propina));
     }
   }
 
-  const del = (estado: EstadoDelPago) =>
-    lineas
-      .filter((l) => l.estado === estado)
-      .sort((a, b) => b.dia.localeCompare(a.dia));
-  const por_pagar = del('por_pagar');
+  const transferencias = [...porNomina.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([nomina, lineas]): Transferencia => {
+      const cuando = marcaDe.get(nomina)?.paid_at;
+      return {
+        pagado_el: cuando ? hoyEnChile(new Date(cuando)) : null,
+        total: suma(lineas),
+        dias: cuantosDias(lineas),
+        lineas: enOrden(lineas),
+      };
+    })
+    .filter((x) => x.lineas.length > 0)
+    .sort((a, b) => (b.pagado_el ?? '').localeCompare(a.pagado_el ?? ''));
   return {
-    saldo: por_pagar.reduce((t, l) => t + (l.total ?? 0), 0),
-    dias: new Set(por_pagar.map((l) => l.dia)).size,
-    por_pagar,
-    // Siempre vacío: lo lee la página anterior, si quedó abierta en un teléfono.
-    en_revision: [] as LineaDePago[],
-    pagado: del('pagado'),
+    saldo: suma(porPagar),
+    dias: cuantosDias(porPagar),
+    por_pagar: enOrden(porPagar),
+    transferencias,
   };
 }
 
@@ -170,7 +177,7 @@ export function sigueVigente(d: {
   if (d.pagos.por_pagar.length > 0) return true;
   const ultimo = [
     d.ultimoTurno ?? '',
-    ...d.pagos.pagado.map((l) => l.pagado_el ?? ''),
+    ...d.pagos.transferencias.map((x) => x.pagado_el ?? ''),
   ].reduce((a, b) => (a > b ? a : b));
   return ultimo !== '' && masDias(ultimo, DIAS_DE_GRACIA) >= d.hoy;
 }

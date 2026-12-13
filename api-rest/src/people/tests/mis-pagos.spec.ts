@@ -163,7 +163,7 @@ const PAGADA = {
 describe('«Mis pagos»: en qué está cada peso', () => {
   it('trabajado con el evento sin liquidar: es deuda y suma', async () => {
     const p = await armar([jornada(1)]).pagos();
-    expect(p).toMatchObject({ saldo: 27000, dias: 1, pagado: [] });
+    expect(p).toMatchObject({ saldo: 27000, dias: 1, transferencias: [] });
     expect(p.por_pagar).toEqual([
       {
         dia: hace(5),
@@ -171,8 +171,6 @@ describe('«Mis pagos»: en qué está cada peso', () => {
         jornada: 27000,
         propina: 0,
         total: 27000,
-        estado: 'por_pagar',
-        pagado_el: null,
       },
     ]);
   });
@@ -209,13 +207,49 @@ describe('«Mis pagos»: en qué está cada peso', () => {
       [PAGADA],
     ).pagos();
     expect(p.saldo).toBe(0);
-    expect(p.pagado).toHaveLength(1);
-    expect(p.pagado[0]).toMatchObject({
-      jornada: 25000,
-      propina: 4000,
-      total: 29000,
-      pagado_el: '2026-12-05',
+    expect(p.transferencias).toMatchObject([
+      {
+        pagado_el: '2026-12-05',
+        total: 29000,
+        dias: 1,
+        lineas: [{ jornada: 25000, propina: 4000, total: 29000 }],
+      },
+    ]);
+  });
+
+  it('una transferencia por nómina: su total calza con el abono', async () => {
+    const en = (n: number, dia: number, mas = {}) => ({
+      day: hace(dia),
+      payroll_id: n,
+      monto_pagado: 30000,
+      ...mas,
     });
+    const p = await armar(
+      [
+        jornada(1, en(7, 10)),
+        jornada(2, en(7, 12)),
+        // Pagado aunque después se quitó el día: el banco ya lo abonó.
+        jornada(3, en(7, 13, { ajuste: 'descansa' })),
+        // La propina de un día de planta, en la misma transferencia.
+        jornada(4, {
+          kind: 'planta',
+          day: hace(14),
+          tip_payroll_id: 7,
+          propina_pagada: 5000,
+        }),
+        // Otra nómina pagada el mismo día es otra transferencia.
+        jornada(5, en(8, 11, { monto_pagado: 10000 })),
+      ],
+      [PAGADA, { ...PAGADA, payroll_id: 8 }],
+    ).pagos();
+    expect(p.transferencias.map((x) => [x.total, x.dias])).toEqual([
+      [10000, 1],
+      [95000, 4],
+    ]);
+    expect(p.transferencias[1].lineas.map((l) => l.dia)).toEqual(
+      [10, 12, 13, 14].map(hace),
+    );
+    expect(p.saldo).toBe(0);
   });
 
   it('la jornada pagada y su propina en otra nómina van por separado', async () => {
@@ -239,7 +273,11 @@ describe('«Mis pagos»: en qué está cada peso', () => {
       ],
       [PAGADA, { payroll_id: 9 }],
     ).pagos();
-    expect(p.pagado.map((l) => [l.jornada, l.propina])).toEqual([
+    expect(
+      p.transferencias.flatMap((x) =>
+        x.lineas.map((l) => [l.jornada, l.propina]),
+      ),
+    ).toEqual([
       [27000, 0],
       [27000, 0],
     ]);
@@ -294,7 +332,7 @@ describe('«Mis pagos»: en qué está cada peso', () => {
       { turno: 7, firma: t.firma, respuesta: 'no' },
     ]);
     const p = await a.pagos();
-    expect([...p.por_pagar, ...p.pagado]).toEqual([]);
+    expect([...p.por_pagar, ...p.transferencias]).toEqual([]);
   });
 
   it('el «no puedo» de un día que ya pasó no se cobra ni sale trabajado', async () => {

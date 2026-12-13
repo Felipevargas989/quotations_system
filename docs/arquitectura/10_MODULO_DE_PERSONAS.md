@@ -2348,6 +2348,13 @@ pago y dos grupos, «Pendiente de pago» y «Pagado».
 trabajado, si se vino, no lo eliminamos, no lo ajustamos, debería aparecer como
 pendiente de pago.»* Salió el grupo «En revisión», que dejaba el saldo en $0.
 
+**Lo pagado va por transferencia** (Felipe, 13-12): *«agruparlo por el pago, para
+que la gente cuando vea el saldo que se transfirió en el banco, pueda ver qué
+días se pagaron y que eso coincida con lo que se abonó.»* Una nómina o anticipo
+pagado es una transferencia, con su fecha, su total y sus días adentro. Para que
+el total calce va **todo lo sellado en esa nómina**, también la propina de un día
+de planta o un día que después se quitó. Dos nóminas del mismo día son dos.
+
 **En qué está cada peso** (`turnos/mis-pagos.ts`; la jornada y la propina por
 separado, porque pueden ir en nóminas distintas):
 
