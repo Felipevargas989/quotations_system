@@ -6,6 +6,7 @@
 // cajas": se replica todo y queda coherente.
 import { useState } from "react";
 import { Pencil } from "lucide-react";
+import { humanizeApiError } from "../utils/apiErrors";
 import { toast } from "./toast/Toast";
 import {
   checkConflictsWithExistingQuotations,
@@ -101,11 +102,11 @@ export default function EventoCajitas({
       setEditando(false);
       onFechaGuardada();
     } catch (error) {
-      toast.error(
-        `No se pudo cambiar la fecha: ${
-          error instanceof Error ? error.message : "error desconocido"
-        }`,
-      );
+      // Con cabañas cerradas en Aloha, el motor avisa si en los días nuevos
+      // están ocupadas (doc 26 §5.5): el porqué tiene que leerse entero.
+      toast.error(humanizeApiError(error, "No se pudo cambiar la fecha."), {
+        sticky: true,
+      });
     } finally {
       setGuardando(false);
     }

@@ -20,8 +20,9 @@ class CantidadDeCabanas {
   cantidad: number;
 }
 
-/** Cerrar cabañas en Aloha (doc 26 §5.4): las noches y cuántas de cada
- *  tipo. */
+/** Cerrar cabañas en Aloha (doc 26 §5.5): cuántas de cada tipo. Las noches
+ *  las pone el evento; las que manda la pantalla solo sirven para avisar si
+ *  la fecha cambió mientras la ventana estaba abierta. */
 export class CerrarCabanasDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   llegada: string;

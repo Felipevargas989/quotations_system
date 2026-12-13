@@ -6,7 +6,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Query,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CurrentUser } from 'src/auth';
@@ -26,17 +25,6 @@ export class CierresDeCabanasController {
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(CierresDeCabanasController.name);
-  }
-
-  @Permiso('postventa')
-  @Get('libres')
-  @Roles(...OPERATIONS_AND_UP)
-  libres(
-    @Query('llegada') llegada: string,
-    @Query('salida') salida: string,
-    @CurrentUser() user: User,
-  ) {
-    return this.cierres.libres(user, llegada, salida);
   }
 
   @Permiso('postventa')

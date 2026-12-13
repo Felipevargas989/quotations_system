@@ -4,6 +4,7 @@ import {
   camas,
   propuestaDeCabanas,
   sugerirCabanas,
+  tieneAlojamiento,
   type TipoDeCabana,
 } from '../propuesta';
 
@@ -26,44 +27,52 @@ const TIPOS: TipoDeCabana[] = [
   { unit_id: 'u6', nombre: 'Cabaña para 6 personas', capacidad: 6, libres: 6 },
 ];
 
-describe('la propuesta sale de las casillas con alojamiento', () => {
-  it('una noche: llega el día del evento y sale a la mañana siguiente', () => {
+describe('las noches son las del evento (Felipe, 13-12-2026)', () => {
+  it('del 10 al 14: llega el 10 y sale el 14', () => {
     expect(
-      propuestaDeCabanas('2026-12-14T00:00:00+00:00', [almuerzo, aloj(1)]),
+      propuestaDeCabanas(
+        '2027-03-10T00:00:00+00:00',
+        '2027-03-14T00:00:00+00:00',
+        [aloj(1), aloj(2), aloj(4, 38)],
+      ),
     ).toEqual({
-      llegada: '2026-12-14',
-      salida: '2026-12-15',
-      noches: 1,
+      llegada: '2027-03-10',
+      salida: '2027-03-14',
+      noches: 4,
       personas: 40,
     });
   });
 
-  it('varias noches, desde la primera hasta la última casilla', () => {
-    expect(
-      propuestaDeCabanas('2026-12-07', [aloj(1), aloj(2), aloj(5, 38)]),
-    ).toMatchObject({
-      llegada: '2026-12-07',
-      salida: '2026-12-12',
-      noches: 5,
-      personas: 40,
-    });
+  it('de un solo día: esa noche', () => {
+    for (const fin of [null, '2026-12-14'])
+      expect(
+        propuestaDeCabanas('2026-12-14', fin, [almuerzo, aloj(1)]),
+      ).toEqual({
+        llegada: '2026-12-14',
+        salida: '2026-12-15',
+        noches: 1,
+        personas: 40,
+      });
   });
 
-  it('sin alojamiento o sin fecha, no hay nada que cerrar', () => {
-    expect(propuestaDeCabanas('2026-12-14', [almuerzo])).toBeNull();
-    expect(propuestaDeCabanas(null, [aloj(1)])).toBeNull();
+  it('sin fecha no hay nada que cerrar; sin alojamiento, las personas', () => {
+    expect(propuestaDeCabanas(null, null, [aloj(1)])).toBeNull();
+    expect(propuestaDeCabanas('2026-12-14', null, [almuerzo])).toMatchObject({
+      personas: 40,
+    });
+    expect(tieneAlojamiento([almuerzo])).toBe(false);
   });
 
   it('también reconoce «Paseo hospedaje» por el nombre del ítem', () => {
+    const paseo = {
+      day: 1,
+      people: 22,
+      category: 'Paseos',
+      items: [{ nombre: 'Paseo hospedaje full', quantity: 1 }],
+    };
+    expect(tieneAlojamiento([paseo])).toBe(true);
     expect(
-      propuestaDeCabanas('2026-12-14', [
-        {
-          day: 1,
-          people: 22,
-          category: 'Paseos',
-          items: [{ nombre: 'Paseo hospedaje full', quantity: 1 }],
-        },
-      ]),
+      propuestaDeCabanas('2026-12-14', null, [almuerzo, paseo]),
     ).toMatchObject({ personas: 22 });
   });
 });
@@ -95,6 +104,7 @@ describe('cerrar y deshacer en Aloha', () => {
           id: QID,
           quotation_number: 447,
           event_date: '2026-12-14',
+          event_end_date: null,
           cliente: 'Club Flor de Vida',
           casillas: [aloj(1)],
         }),
@@ -202,6 +212,17 @@ describe('cerrar y deshacer en Aloha', () => {
     ).rejects.toThrow('Quedan 2');
   });
 
+  it('si la fecha cambió con la ventana abierta, no cierra y avisa', async () => {
+    const { servicio, cliente } = armar();
+    await expect(
+      servicio.cerrar(usuario as unknown as User, QID, {
+        ...dto,
+        salida: '2026-12-16',
+      }),
+    ).rejects.toThrow('Vuelve a abrir la ventana');
+    expect(cliente.cerrarCabana).not.toHaveBeenCalled();
+  });
+
   it('otra empresa no toca Aloha', async () => {
     const { servicio, cliente } = armar([], '99');
     await expect(
@@ -228,6 +249,7 @@ describe('cerrar y deshacer en Aloha', () => {
       id: QID,
       quotation_number: 447,
       event_date: '2026-12-14',
+      event_end_date: null,
       cliente: 'Club Flor de Vida',
       casillas: [{ day: 1, people: 30, category: 'Desayuno', items: [] }],
     });

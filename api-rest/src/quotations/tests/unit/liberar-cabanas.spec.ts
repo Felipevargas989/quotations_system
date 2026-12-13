@@ -15,13 +15,15 @@ import { UsersService } from 'src/users/users.service';
 import { PortalReceiptsRepository } from '../../portal-receipts.controller';
 import { QuotationsService } from '../../quotations.service';
 
-// LAS CABAÑAS SE LIBERAN SOLAS (doc 26 §5.2; Felipe, 01-12-2026): al
-// salir de aceptada o cambiar la fecha, Eventia cancela en Aloha las
-// cabañas que cerró y lo anota en el Seguimiento a nombre de BelIA.
-describe('QuotationsService: las cabañas de Aloha se liberan solas', () => {
+// LAS CABAÑAS DE ALOHA SIGUEN AL EVENTO (doc 26 §5.5): al salir de
+// aceptada se liberan (Felipe, 01-12-2026) y al cambiar la fecha se mueven,
+// o la fecha no cambia (13-12-2026). BelIA lo anota en el Seguimiento.
+describe('QuotationsService: las cabañas de Aloha siguen al evento', () => {
   let service: QuotationsService;
   let liberarSolas: jest.Mock;
   let crearComoBelia: jest.Mock;
+  let mover: jest.Mock;
+  let guardarEnLaBase: jest.Mock;
 
   const camila = {
     id: 'user-camila',
@@ -37,6 +39,13 @@ describe('QuotationsService: las cabañas de Aloha se liberan solas', () => {
       fallidas: 0,
     },
   ) => {
+    guardarEnLaBase = jest.fn().mockResolvedValue({ id: 'q-7' });
+    mover = jest.fn().mockResolvedValue({
+      antes: { llegada: '2026-12-14', salida: '2026-12-15' },
+      ahora: { llegada: '2026-12-21', salida: '2026-12-22' },
+      cerradas: ['VDSQ-000800', 'VDSQ-000801'],
+      sinLiberar: [],
+    });
     const repo = {
       findOne: jest.fn().mockResolvedValue({
         data: {
@@ -47,7 +56,7 @@ describe('QuotationsService: las cabañas de Aloha se liberan solas', () => {
         },
         error: null,
       }),
-      update: jest.fn().mockResolvedValue({ id: 'q-7' }),
+      update: guardarEnLaBase,
       cerrarCompromisosDeLaVenta: jest.fn().mockResolvedValue(0),
       findContactById: jest.fn().mockResolvedValue(null),
       findContactByName: jest.fn().mockResolvedValue(null),
@@ -91,7 +100,7 @@ describe('QuotationsService: las cabañas de Aloha se liberan solas', () => {
             crearComoBelia,
           },
         },
-        { provide: CierresDeCabanasService, useValue: { liberarSolas } },
+        { provide: CierresDeCabanasService, useValue: { liberarSolas, mover } },
         {
           provide: PinoLogger,
           useValue: {
@@ -132,24 +141,83 @@ describe('QuotationsService: las cabañas de Aloha se liberan solas', () => {
     );
   });
 
-  it('al cambiar la fecha también libera', async () => {
+  it('al cambiar la fecha las mueve antes de guardar y lo anota', async () => {
     await armar(QuotationStatus.ACEPTADA);
-    await guardar({ event_date: '2026-12-21' });
-    expect(liberarSolas).toHaveBeenCalledWith(1, 'q-7');
+    await guardar({ event_date: '2026-12-21', event_end_date: null });
+    expect(mover).toHaveBeenCalledWith(
+      1,
+      'q-7',
+      { llegada: '2026-12-21', salida: '2026-12-22' },
+      'user-camila',
+    );
+    expect(mover.mock.invocationCallOrder[0]).toBeLessThan(
+      guardarEnLaBase.mock.invocationCallOrder[0],
+    );
+    expect(liberarSolas).not.toHaveBeenCalled();
     const [, nota] = crearComoBelia.mock.calls[0] as [number, { note: string }];
-    expect(nota.note).toContain('cambió la fecha del evento');
+    expect(nota.note).toBe(
+      'Cambió la fecha: 2 cabañas de Aloha quedaron tomadas del 21-12 al 22-12 (VDSQ-000800, VDSQ-000801); antes, del 14-12 al 15-12.',
+    );
   });
 
-  it('la misma fecha, otro guardado o marcar realizado no liberan', async () => {
+  it('alargar el evento también las mueve', async () => {
     await armar(QuotationStatus.ACEPTADA);
-    await guardar({ event_date: '2026-12-14' });
+    await guardar({ event_end_date: '2026-12-17' });
+    expect(mover).toHaveBeenCalledWith(
+      1,
+      'q-7',
+      { llegada: '2026-12-14', salida: '2026-12-17' },
+      'user-camila',
+    );
+  });
+
+  it('si no hay cabañas libres, la fecha no cambia', async () => {
+    await armar(QuotationStatus.ACEPTADA);
+    mover.mockRejectedValueOnce(new Error('No se puede cambiar la fecha'));
+    await expect(guardar({ event_date: '2026-12-21' })).rejects.toThrow(
+      'No se puede cambiar la fecha',
+    );
+    expect(guardarEnLaBase).not.toHaveBeenCalled();
+    expect(crearComoBelia).not.toHaveBeenCalled();
+  });
+
+  it('si después no se pudo guardar, las cabañas vuelven a su fecha', async () => {
+    await armar(QuotationStatus.ACEPTADA);
+    guardarEnLaBase.mockRejectedValueOnce(new Error('base caída'));
+    await expect(guardar({ event_date: '2026-12-21' })).rejects.toThrow(
+      'base caída',
+    );
+    expect(mover).toHaveBeenLastCalledWith(
+      1,
+      'q-7',
+      { llegada: '2026-12-14', salida: '2026-12-15' },
+      'user-camila',
+    );
+  });
+
+  it('anular y cambiar la fecha a la vez solo libera', async () => {
+    await armar(QuotationStatus.ACEPTADA);
+    await guardar({
+      event_date: '2026-12-21',
+      quotation_status: QuotationStatus.CANCELADA,
+      loss_reason: 'clima',
+    });
+    expect(mover).not.toHaveBeenCalled();
+    expect(liberarSolas).toHaveBeenCalled();
+  });
+
+  it('la misma fecha, otro guardado o volver a aceptar no tocan nada', async () => {
+    await armar(QuotationStatus.ACEPTADA);
+    await guardar({ event_date: '2026-12-14', event_end_date: '2026-12-14' });
     await guardar({ observations: 'Llega a las 10' });
     await guardar({ quotation_status: QuotationStatus.ACEPTADA });
     expect(liberarSolas).not.toHaveBeenCalled();
+    expect(mover).not.toHaveBeenCalled();
   });
 
   it('sin cabañas cerradas no anota nada', async () => {
     await armar(QuotationStatus.ACEPTADA, null);
+    mover.mockResolvedValueOnce(null);
     await guardar({ event_date: '2026-12-21' });
     expect(crearComoBelia).not.toHaveBeenCalled();
   });

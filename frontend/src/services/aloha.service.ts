@@ -153,15 +153,6 @@ export const getResumenDeCabanas = async (
     "GET",
   )) as { conectado: boolean; cerradas: number };
 
-export const getCabanasLibres = async (
-  llegada: string,
-  salida: string,
-): Promise<TipoDeCabana[]> =>
-  (await apiRequest(
-    `${cierres}/libres?llegada=${llegada}&salida=${salida}`,
-    "GET",
-  )) as TipoDeCabana[];
-
 export const cerrarCabanas = async (
   quotationId: string,
   datos: {

@@ -8,7 +8,6 @@ import { toast } from "../../components/toast/Toast";
 import {
   cerrarCabanas,
   deshacerCierres,
-  getCabanasLibres,
   getCierresDeCabanas,
   type TipoDeCabana,
 } from "../../services/aloha.service";
@@ -20,7 +19,9 @@ import { humanizeApiError } from "../../utils/apiErrors";
 // personas, editables) y lo libre en Aloha. Si no tiene alojamiento o la
 // empresa no está conectada, sigue de largo. A mano (botón «Cabañas en
 // Aloha», 01-12-2026) también sirve sin alojamiento —propone la noche del
-// evento—, deja cambiar las fechas y sumar cabañas a las ya cerradas.
+// evento— y deja sumar cabañas a las ya cerradas. Las fechas son las del
+// evento y no se editan (Felipe, 13-12-2026): si cambia la fecha del evento,
+// Eventia mueve las cabañas sola.
 
 /** «lunes 14-12» desde «2026-12-14» (fecha del día, sin hora). */
 const diaLargo = (f: string) => {
@@ -31,10 +32,6 @@ const diaLargo = (f: string) => {
   });
   return `${dia} ${f.slice(8, 10)}-${f.slice(5, 7)}`;
 };
-
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const nochesEntre = (llegada: string, salida: string) =>
-  Math.round((Date.parse(salida) - Date.parse(llegada)) / 86_400_000);
 
 export default function CerrarCabanasEnAloha({
   quotationId,
@@ -54,8 +51,6 @@ export default function CerrarCabanasEnAloha({
     retry: false,
   });
   const [cantidades, setCantidades] = useState<Record<string, number>>({});
-  const [llegada, setLlegada] = useState("");
-  const [salida, setSalida] = useState("");
   const [agregando, setAgregando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [liberando, setLiberando] = useState(false);
@@ -78,29 +73,7 @@ export default function CerrarCabanasEnAloha({
     if (datos?.sugerencia) setCantidades(datos.sugerencia);
   }, [datos?.sugerencia]);
 
-  const propLlegada = p?.llegada;
-  const propSalida = p?.salida;
-  useEffect(() => {
-    if (propLlegada && propSalida) {
-      setLlegada(propLlegada);
-      setSalida(propSalida);
-    }
-  }, [propLlegada, propSalida]);
-
-  const fechasOk =
-    FECHA.test(llegada) && FECHA.test(salida) && llegada < salida;
-  const otrasFechas =
-    !!p && fechasOk && (llegada !== p.llegada || salida !== p.salida);
-  // Lo libre para las fechas corregidas (el motor vuelve a leer Aloha).
-  const libresQ = useQuery({
-    queryKey: ["aloha", "libres", llegada, salida],
-    queryFn: () => getCabanasLibres(llegada, salida),
-    enabled: otrasFechas,
-    retry: false,
-  });
-  const tipos: TipoDeCabana[] = otrasFechas
-    ? (libresQ.data ?? [])
-    : (datos?.tipos ?? []);
+  const tipos: TipoDeCabana[] = datos?.tipos ?? [];
   const cant = (t: TipoDeCabana) =>
     Math.min(cantidades[t.unit_id] ?? 0, t.libres);
 
@@ -113,12 +86,12 @@ export default function CerrarCabanasEnAloha({
   }${p ? ` · ${p.personas} personas${datos.desdeAlojamiento === false ? "" : " alojadas"}` : ""}`;
 
   const cerrar = async () => {
-    if (!fechasOk) return;
+    if (!p) return;
     setEnviando(true);
     try {
       const r = await cerrarCabanas(quotationId, {
-        llegada,
-        salida,
+        llegada: p.llegada,
+        salida: p.salida,
         cantidades: tipos.map((t) => ({
           unit_id: t.unit_id,
           cantidad: cant(t),
@@ -219,9 +192,7 @@ export default function CerrarCabanasEnAloha({
     );
 
   if (!p) return null;
-  const noches = fechasOk ? nochesEntre(llegada, salida) : 0;
   const alcanza = camas >= p.personas;
-  const cargando = otrasFechas && libresQ.isLoading;
   return (
     <Modal
       titulo={
@@ -244,7 +215,7 @@ export default function CerrarCabanasEnAloha({
           </button>
           <button
             type="button"
-            disabled={enviando || total === 0 || !fechasOk || cargando}
+            disabled={enviando || total === 0}
             onClick={() => void cerrar()}
             className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -254,79 +225,47 @@ export default function CerrarCabanasEnAloha({
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
-          <div className="flex flex-wrap items-center gap-2">
-            <CalendarDays size={16} />
-            <label className="flex items-center gap-1">
-              Llega
-              <input
-                type="date"
-                aria-label="Llegada"
-                value={llegada}
-                onChange={(e) => setLlegada(e.target.value)}
-                className="rounded border border-gray-300 px-2 py-1 text-sm"
-              />
-            </label>
-            <label className="flex items-center gap-1">
-              Sale
-              <input
-                type="date"
-                aria-label="Salida"
-                value={salida}
-                onChange={(e) => setSalida(e.target.value)}
-                className="rounded border border-gray-300 px-2 py-1 text-sm"
-              />
-            </label>
-          </div>
-          <div
-            className={`mt-1 text-xs ${fechasOk ? "text-gray-500" : "text-red-600"}`}
-          >
-            {!fechasOk
-              ? "La salida tiene que ser después de la llegada."
-              : noches === 1
-                ? `Noche del ${diaLargo(llegada)}`
-                : `${noches} noches: llega el ${diaLargo(llegada)} y sale el ${diaLargo(salida)}`}
-          </div>
+        <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+          <CalendarDays size={16} className="shrink-0" />
+          <span>
+            Llega el <b>{diaLargo(p.llegada)}</b> y sale el{" "}
+            <b>{diaLargo(p.salida)}</b> ·{" "}
+            {p.noches === 1 ? "1 noche" : `${p.noches} noches`}
+          </span>
         </div>
         {agregando && (
           <p className="text-xs text-gray-600">
             Ya hay {activos.length} cabañas cerradas; estas se suman.
           </p>
         )}
-        {cargando ? (
-          <p className="py-4 text-center text-sm text-gray-500">
-            Viendo lo libre en Aloha…
-          </p>
-        ) : (
-          <ul className="divide-y divide-gray-100">
-            {tipos.map((t) => (
-              <li
-                key={t.unit_id}
-                className="flex items-center justify-between py-2"
-              >
-                <div>
-                  <div className="text-sm text-gray-900">{t.nombre}</div>
-                  <div
-                    className={`text-xs ${t.libres === 0 ? "text-red-600" : "text-gray-500"}`}
-                  >
-                    {t.libres === 0
-                      ? "Sin cupo esas noches"
-                      : `${t.libres} libres esas noches`}
-                  </div>
+        <ul className="divide-y divide-gray-100">
+          {tipos.map((t) => (
+            <li
+              key={t.unit_id}
+              className="flex items-center justify-between py-2"
+            >
+              <div>
+                <div className="text-sm text-gray-900">{t.nombre}</div>
+                <div
+                  className={`text-xs ${t.libres === 0 ? "text-red-600" : "text-gray-500"}`}
+                >
+                  {t.libres === 0
+                    ? "Sin cupo esas noches"
+                    : `${t.libres} libres esas noches`}
                 </div>
-                <QuantitySelector
-                  value={cant(t)}
-                  min={0}
-                  max={t.libres}
-                  disabled={t.libres === 0}
-                  onChange={(n) =>
-                    setCantidades((c) => ({ ...c, [t.unit_id]: n }))
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+              </div>
+              <QuantitySelector
+                value={cant(t)}
+                min={0}
+                max={t.libres}
+                disabled={t.libres === 0}
+                onChange={(n) =>
+                  setCantidades((c) => ({ ...c, [t.unit_id]: n }))
+                }
+              />
+            </li>
+          ))}
+        </ul>
         {!agregando && (
           <>
             <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">

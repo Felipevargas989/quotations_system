@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CierresDeCabanasService } from 'src/aloha/cierres/cierres.service';
+import { nochesDelEvento } from 'src/aloha/cierres/propuesta';
 import {
   assertCupo,
   assertDerecho,
@@ -30,8 +31,8 @@ import { EmailStructure } from 'src/email/types/index';
 import { PaymentStatus } from 'src/payments/constants';
 import { CreatePaymentDto } from 'src/payments/dto/create-payment.dto';
 import { PaymentTransaction } from 'src/payments/entities/payment.entity';
-import { saldoDelEvento } from 'src/payments/saldo-del-evento';
 import { PaymentsService } from 'src/payments/payments.service';
+import { saldoDelEvento } from 'src/payments/saldo-del-evento';
 import {
   TIPO_CAMBIO_DE_ESTADO,
   etiquetaDelEstado,
@@ -81,8 +82,21 @@ export type DerechosDeLaSesion = {
 };
 
 /** «2026-12-14» de una fecha guardada (texto ISO o Date). */
-const fechaDelDia = (f: unknown) =>
-  (f instanceof Date ? f.toISOString() : String(f)).slice(0, 10);
+const fechaDelDia = (f: unknown): string | null => {
+  if (f instanceof Date) return f.toISOString().slice(0, 10);
+  return typeof f === 'string' && f ? f.slice(0, 10) : null;
+};
+
+const ddmm = (f: string) => `${f.slice(8, 10)}-${f.slice(5, 7)}`;
+
+const dejaDeEstarAceptada = (
+  antes: QuotationStatus | null | undefined,
+  estado: QuotationStatus | undefined,
+) =>
+  !!estado &&
+  estado !== antes &&
+  estado !== QuotationStatus.ACEPTADA &&
+  estado !== QuotationStatus.REALIZADA;
 
 @Injectable()
 export class QuotationsService {
@@ -1156,6 +1170,8 @@ export class QuotationsService {
     // 09-11-2026). Sin él (un llamado interno), firma BelIA.
     quien?: User | null,
   ) {
+    // Si algo falla después de mover las cabañas, vuelven a su fecha.
+    let devolverCabanas: (() => Promise<unknown>) | null = null;
     try {
       // 0. Get quotation
       const { data: quotation, error } =
@@ -1382,6 +1398,19 @@ export class QuotationsService {
         }
       }
 
+      // LAS CABAÑAS SIGUEN A LA FECHA (doc 26 §5.5; Felipe, 13-12-2026):
+      // antes de tocar la plata o guardar. Si en los días nuevos no hay
+      // espacio, lanza y no cambia nada.
+      const movida = await this.moverCabanasConLaFecha(
+        companyId,
+        id,
+        quotation,
+        updateQuotationDto,
+        quien,
+      );
+
+      devolverCabanas = movida?.devolver ?? null;
+
       // 1. Check quotation status
       // If quotation_states is accepted, handle update payment plan (payments)
       // CUOTAS QUE SE LLENAN (doc 14, Felipe 07-10-2026): si cambia el
@@ -1544,6 +1573,7 @@ export class QuotationsService {
         updateQuotationDto,
         companyId,
       );
+      devolverCabanas = null;
       // EL CAMBIO DE ESTADO QUEDA EN EL SEGUIMIENTO (Felipe, 09-11-2026):
       // «Cambió el estado de Enviada a Rechazada. Motivo: Precio.», firmado
       // por quien lo hizo. No cuenta como gestión en el semáforo.
@@ -1598,52 +1628,102 @@ export class QuotationsService {
       await this.liberarCabanasSiCorresponde(
         companyId,
         id,
-        quotation,
+        quotation.quotation_status,
         targetStatus,
-        updateQuotationDto.event_date,
       );
+      if (movida) await this.anotarCabanas(companyId, id, movida.nota);
       return guardada;
       // 3. If quotation_status is not accepted, update quotation
     } catch (error) {
+      await devolverCabanas?.().catch((e: unknown) =>
+        this.logger.error({ err: e, quotationId: id }, 'cabañas sin devolver'),
+      );
       this.logger.error(error);
       throw error;
     }
   }
 
+  /** LAS CABAÑAS SIGUEN A LA FECHA (doc 26 §5.5; Felipe, 13-12-2026): si
+   *  cambian los días de un evento con cabañas cerradas en Aloha, se toman
+   *  en los días nuevos y se sueltan las de antes. Devuelve la nota para el
+   *  Seguimiento y cómo devolverlas, o null si no había nada que mover. */
+  private async moverCabanasConLaFecha(
+    companyId: number,
+    id: string,
+    antes: {
+      quotation_status?: QuotationStatus | null;
+      event_date?: unknown;
+      event_end_date?: unknown;
+    },
+    cambio: UpdateQuotationDto,
+    quien?: User | null,
+  ): Promise<{ nota: string; devolver: () => Promise<unknown> } | null> {
+    const { event_date, event_end_date } = cambio;
+    if (
+      !this.cabanas ||
+      (event_date === undefined && event_end_date === undefined) ||
+      dejaDeEstarAceptada(antes.quotation_status, cambio.quotation_status)
+    )
+      return null;
+    const inicio = fechaDelDia(antes.event_date);
+    const fin = fechaDelDia(antes.event_end_date);
+    const hoy = nochesDelEvento(inicio, fin);
+    const nuevas = nochesDelEvento(
+      event_date === undefined ? inicio : fechaDelDia(event_date),
+      event_end_date === undefined ? fin : fechaDelDia(event_end_date),
+    );
+    if (
+      !nuevas ||
+      (hoy?.llegada === nuevas.llegada && hoy?.salida === nuevas.salida)
+    )
+      return null;
+    const r = await this.cabanas.mover(
+      companyId,
+      id,
+      nuevas,
+      quien?.id ?? null,
+    );
+    if (!r) return null;
+    const nota =
+      `Cambió la fecha: ${r.cerradas.length} cabañas de Aloha quedaron tomadas ` +
+      `del ${ddmm(r.ahora.llegada)} al ${ddmm(r.ahora.salida)} ` +
+      `(${r.cerradas.join(', ')}); antes, del ${ddmm(r.antes.llegada)} al ${ddmm(r.antes.salida)}.` +
+      (r.sinLiberar.length
+        ? ` Aloha no soltó ${r.sinLiberar.join(', ')} de la fecha anterior: libéralas a mano.`
+        : '');
+    const cabanas = this.cabanas;
+    return {
+      nota,
+      devolver: () => cabanas.mover(companyId, id, r.antes, quien?.id ?? null),
+    };
+  }
+
   /** LAS CABAÑAS SE LIBERAN SOLAS (doc 26 §5.2; Felipe, 01-12-2026): si
-   *  la cotización deja de estar aceptada (se anula o vuelve atrás) o cambia
-   *  su fecha, Eventia cancela en Aloha las cabañas que cerró y lo anota en
-   *  el Seguimiento. Sin cabañas cerradas no hace nada; si Aloha falla, el
-   *  cambio ya quedó y la nota lo dice. */
+   *  la cotización deja de estar aceptada (se anula o vuelve atrás), Eventia
+   *  cancela en Aloha las cabañas que cerró y lo anota en el Seguimiento.
+   *  Sin cabañas cerradas no hace nada; si Aloha falla, el cambio ya quedó y
+   *  la nota lo dice. */
   private async liberarCabanasSiCorresponde(
     companyId: number,
     id: string,
-    antes: { quotation_status?: QuotationStatus | null; event_date?: unknown },
+    antes: QuotationStatus | null | undefined,
     estado: QuotationStatus | undefined,
-    fecha: string | undefined,
   ) {
-    if (!this.cabanas) return;
-    const salioDeAceptada =
-      !!estado &&
-      estado !== antes.quotation_status &&
-      estado !== QuotationStatus.ACEPTADA &&
-      estado !== QuotationStatus.REALIZADA;
-    const cambioLaFecha =
-      !!fecha &&
-      !!antes.event_date &&
-      fecha.slice(0, 10) !== fechaDelDia(antes.event_date);
-    if (!salioDeAceptada && !cambioLaFecha) return;
+    if (!this.cabanas || !estado || !dejaDeEstarAceptada(antes, estado)) return;
     const r = await this.cabanas.liberarSolas(companyId, id);
     if (!r) return;
-    const por = salioDeAceptada
-      ? `pasó a ${etiquetaDelEstado(estado)}`
-      : 'cambió la fecha del evento';
-    const note =
-      `Se liberaron ${r.liberadas.length} cabañas en Aloha porque ${por}` +
-      (r.liberadas.length ? ` (${r.liberadas.join(', ')}).` : '.') +
-      (r.fallidas
-        ? ` Aloha no respondió en ${r.fallidas}: libéralas a mano.`
-        : '');
+    await this.anotarCabanas(
+      companyId,
+      id,
+      `Se liberaron ${r.liberadas.length} cabañas en Aloha porque pasó a ${etiquetaDelEstado(estado)}` +
+        (r.liberadas.length ? ` (${r.liberadas.join(', ')}).` : '.') +
+        (r.fallidas
+          ? ` Aloha no respondió en ${r.fallidas}: libéralas a mano.`
+          : ''),
+    );
+  }
+
+  private async anotarCabanas(companyId: number, id: string, note: string) {
     await this.bitacora
       ?.crearComoBelia(companyId, {
         quotation_id: id,

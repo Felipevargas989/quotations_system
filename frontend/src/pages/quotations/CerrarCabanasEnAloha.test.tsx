@@ -18,7 +18,6 @@ import CerrarCabanasEnAloha from "./CerrarCabanasEnAloha";
 
 vi.mock("../../services/aloha.service", () => ({
   getCierresDeCabanas: vi.fn(),
-  getCabanasLibres: vi.fn(),
   cerrarCabanas: vi.fn(),
   deshacerCierres: vi.fn(),
 }));
@@ -157,33 +156,21 @@ describe("Cerrar cabañas en Aloha", () => {
     expect(screen.getByText("Cerrar 7 cabañas")).toBeInTheDocument();
   });
 
-  it("al cambiar las fechas lee lo libre de nuevo y las manda", async () => {
-    vi.mocked(api.getCierresDeCabanas).mockResolvedValue(base);
-    vi.mocked(api.getCabanasLibres).mockResolvedValue([
-      { ...base.tipos[2], libres: 1 },
-    ]);
-    vi.mocked(api.cerrarCabanas).mockResolvedValue({
-      cerradas: ["a"],
-      aviso: null,
+  it("las fechas son las del evento y no se editan", async () => {
+    vi.mocked(api.getCierresDeCabanas).mockResolvedValue({
+      ...base,
+      propuesta: {
+        llegada: "2027-03-10",
+        salida: "2027-03-14",
+        noches: 4,
+        personas: 40,
+      },
     });
     pintar();
-    const salida = await screen.findByLabelText("Salida");
-    fireEvent.change(salida, { target: { value: "2026-12-16" } });
-    await waitFor(() =>
-      expect(api.getCabanasLibres).toHaveBeenCalledWith(
-        "2026-12-14",
-        "2026-12-16",
-      ),
-    );
-    expect(await screen.findByText(/2 noches/)).toBeInTheDocument();
-    fireEvent.click(await screen.findByText("Cerrar 1 cabañas"));
-    await waitFor(() =>
-      expect(api.cerrarCabanas).toHaveBeenCalledWith("q", {
-        llegada: "2026-12-14",
-        salida: "2026-12-16",
-        cantidades: [{ unit_id: "u6", cantidad: 1 }],
-      }),
-    );
+    expect(await screen.findByText("miércoles 10-03")).toBeInTheDocument();
+    expect(screen.getByText("domingo 14-03")).toBeInTheDocument();
+    expect(screen.getByText(/4 noches/)).toBeInTheDocument();
+    expect(document.querySelector('input[type="date"]')).toBeNull();
   });
 
   it("con cabañas cerradas deja agregar otras", async () => {
