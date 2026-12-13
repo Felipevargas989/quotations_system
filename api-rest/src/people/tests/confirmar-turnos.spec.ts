@@ -3,6 +3,8 @@ import { hoyEnChile } from 'src/payments/cuotas-que-se-llenan';
 import { CandadoDeNominaRepository } from '../candado-de-nomina.repository';
 import { PeopleRepository } from '../people.repository';
 import { PeopleService } from '../people.service';
+import { MisPagosRepository } from '../turnos/mis-pagos.repository';
+import { MisPagosService } from '../turnos/mis-pagos.service';
 import {
   masDias,
   mensajeDeTurnos,
@@ -100,16 +102,15 @@ function armar() {
     warn: jest.fn(),
   } as never;
   const base = baseEnMemoria(tablas) as never;
-  const people = new PeopleService(
-    new PeopleRepository(
-      base,
-      logger,
-      new CandadoDeNominaRepository(base, logger),
-    ),
+  const personas = new PeopleRepository(
+    base,
     logger,
+    new CandadoDeNominaRepository(base, logger),
   );
+  const people = new PeopleService(personas, logger);
+  const deTurnos = new TurnosRepository(base, logger);
   const turnos = new TurnosService(
-    new TurnosRepository(base, logger),
+    deTurnos,
     people,
     {
       findOne: () =>
@@ -118,6 +119,7 @@ function armar() {
         }),
     } as never,
     { get: () => 'https://www.eventi-app.com/' } as never,
+    new MisPagosService(new MisPagosRepository(base), deTurnos, personas),
     logger,
   );
   const fila = (id: number) => tablas.event_staff.find((f) => f.id === id)!;
@@ -305,8 +307,12 @@ describe('El link para confirmar turnos', () => {
     tablas.people[0].status = 'bloqueada';
     await expect(turnos.ver(matias)).rejects.toThrow('no está');
     tablas.people[0].status = 'activa';
+    // 30 días de gracia después del último turno (§27.1).
     const e = tablas.enlaces_de_turnos.find((x) => x.codigo === matias)!;
-    e.hasta = masDias(HOY, -1);
+    tablas.event_staff = [];
+    e.hasta = masDias(HOY, -30);
+    await expect(turnos.ver(matias)).resolves.toBeDefined();
+    e.hasta = masDias(HOY, -31);
     await expect(turnos.ver(matias)).rejects.toThrow('no está');
   });
 
@@ -319,7 +325,14 @@ describe('El link para confirmar turnos', () => {
     expect(personas.find((p) => p.person_id === 17)?.enlace).not.toBeNull();
     await turnos.preparar(1, HOY, D5, 'u1');
     expect(codigoDe(16)).toBe(matias);
-    tablas.enlaces_de_turnos.forEach((e) => (e.hasta = masDias(HOY, -1)));
+    // Terminó hace poco: sigue vivo y conserva el código.
+    tablas.event_staff = tablas.event_staff.filter((f) => f.id !== 8);
+    const hasta = (n: number) =>
+      tablas.enlaces_de_turnos.forEach((e) => (e.hasta = masDias(HOY, n)));
+    hasta(-30);
+    await turnos.preparar(1, HOY, D5, 'u1');
+    expect(codigoDe(16)).toBe(matias);
+    hasta(-31);
     await turnos.preparar(1, HOY, D5, 'u1');
     expect(codigoDe(16)).not.toBe(matias);
     expect(tablas.enlaces_de_turnos).toHaveLength(2);

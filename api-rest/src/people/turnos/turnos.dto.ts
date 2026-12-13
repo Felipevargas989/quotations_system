@@ -35,6 +35,13 @@ export class VerTurnosDto {
   codigo: string;
 }
 
+/** «Mis pagos» (doc 10 §27.1): los 4 últimos números del RUT, sin el dígito
+ *  verificador. El mensaje no repite lo que se escribió. */
+export class VerPagosDto extends VerTurnosDto {
+  @Matches(/^\d{4}$/, { message: 'Son 4 números' })
+  clave: string;
+}
+
 /** Una respuesta: cuál jornada, la firma de lo que la persona tenía en
  *  pantalla, y sí, no o «pendiente». NO lleva horario ni monto, a propósito: el motor
  *  rechaza cualquier otro campo. */
