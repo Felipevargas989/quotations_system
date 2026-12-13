@@ -353,6 +353,8 @@ export default function PostVentaPage() {
       queryClient.invalidateQueries({ queryKey: ["clientSummary"] });
       queryClient.invalidateQueries({ queryKey: ["quotation"] });
       queryClient.invalidateQueries({ queryKey: ["aloha", "cierres"] });
+      // Al cambiar la fecha, BelIA anota las cabañas que movió.
+      queryClient.invalidateQueries({ queryKey: ["seguimientos"] });
       await queryClient.invalidateQueries({ queryKey: ["postventa"] });
     } catch (error) {
       console.error("Error refrescando post-venta", error);
