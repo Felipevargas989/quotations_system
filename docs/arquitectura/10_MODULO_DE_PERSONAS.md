@@ -2309,8 +2309,8 @@ día porque repetía lo que ya dice Planificación.
    responder todos**; después, escribe
    por WhatsApp.
 7. **Un link por persona.** Mientras está vigente conserva el código y se
-   alarga con los días nuevos; vencido (el día siguiente al último), el
-   próximo nace con otro. Una persona bloqueada no puede abrirlo.
+   alarga con los días nuevos; vencido, el próximo nace con otro. Cuánto dura
+   lo dice el §27.1. Una persona bloqueada no puede abrirlo.
 8. **La página muestra lo justo** (Felipe, 12-12, al ver la primera
    versión): primer nombre, día, horario, cargo y monto a la vista. Ni el
    evento ni el apellido salen del motor hacia esa página; el equipo sí ve el
@@ -2332,3 +2332,51 @@ portada que arma `vite.config` y que `_redirects` sirve en `/t/*`. Es genérica
 consulta la tabla nueva).
 
 Pruebas: `confirmar-turnos.spec.ts` (motor) y `confirmaciones.test.ts`.
+
+### 27.1 El calendario y «Mis pagos» (en producción desde el 13-12-2026, PR #507; migración 247)
+
+**El pedido (Felipe, 13-12, sobre la maqueta):** *«Construye como las maquetas
+y me parece correcto tus dos cambios que haría en el link.»* Los dos cambios
+son la clave y la duración.
+
+La página tiene dos pestañas. **«Mis turnos»**: el mes, de lunes a domingo
+(confirmado verde, por confirmar ámbar, trabajado azul, «no puedo» rojo), y
+abajo la lista de siempre, de hoy en adelante. **«Mis pagos»**: el saldo y tres
+grupos, «Por pagar», «En revisión» y «Pagado».
+
+**En qué está cada peso** (`turnos/mis-pagos.ts`; la jornada y la propina por
+separado, porque pueden ir en nóminas distintas):
+
+| Estado | Cuándo | ¿Suma? |
+|---|---|---|
+| Pagado | Su marca en `payroll_people` (§22), con la foto y el `paid_at` en día de Chile | No |
+| Por pagar | Liquidado (`estaLiquidado`, la regla de la nómina), o ya en una nómina o anticipo sin procesar | **Sí** |
+| En revisión | Trabajado y sin liquidar | No |
+
+1. **Sin evento manda la propina de ese día**, igual que en la nómina: en
+   revisión hasta que quede repartida; después, por pagar.
+2. **Trabajado** es un día que ya pasó, o el de hoy si está confirmado. No
+   cuenta el día que avisó que no podía y nadie volvió a confirmar.
+3. La fila de solo propina va solo si tiene propina, y se junta con la jornada
+   de ese día cuando están en el mismo estado.
+4. Sin monto y sin liquidar dice «Por definir» y no suma.
+5. **Ningún monto trabajado viaja sin la clave.** El calendario recibe solo los
+   días. Sigue valiendo la regla 8: ni evento, ni cliente, ni apellido, y
+   tampoco RUT ni datos bancarios.
+
+**La clave** son los 4 últimos números del RUT, antes del guion. La comprueba
+el motor, no se guarda ni se escribe en los registros, y viaja en el cuerpo.
+Cuatro números son pocos: **5 fallos por link y se bloquea una hora**, contados
+en la base (`gastar_intento_de_clave`). El intento se gasta ANTES de mirar la
+clave, en un solo paso, para que probar muchas a la vez no sirva. Sin RUT en la
+ficha, la página pide que el equipo lo complete y no muestra nada.
+
+**Cuánto dura.** Hasta 30 días después de su último pago o de su último turno,
+lo que sea posterior, y **no vence mientras tenga algo por pagar o en
+revisión**. Se calcula al abrir (`sigueVigente`): los links de antes siguen con
+su mismo código. `enlaces_de_turnos.hasta` quedó como «el último turno que el
+link ya le mostró» y solo decide si hay que prepararlo de nuevo.
+
+**Orden para producción:** migración 247 ANTES del motor.
+
+Pruebas: `mis-pagos.spec.ts` (motor) y `mesDeTurnos.test.ts`.

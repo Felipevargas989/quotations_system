@@ -68,12 +68,14 @@ export const firmaDe = (j: Parameters<typeof fotoDe>[0]) => {
 
 const EVENTO_CAIDO = new Set(['cancelada', 'rechazada']);
 
-/** ¿Se le muestra? Ni la fila de solo propina, ni el día quitado, ni lo de
- *  un evento que ya no va. */
-export const seConfirma = (j: JornadaParaConfirmar) =>
-  !j.solo_propina &&
+/** Fuera el día quitado y lo de un evento que ya no va. */
+export const sigueEnPie = (j: JornadaParaConfirmar) =>
   j.ajuste !== 'descansa' &&
   !EVENTO_CAIDO.has(j.quotations?.quotation_status ?? '');
+
+/** ¿Se confirma? Lo que sigue en pie, menos la fila de solo propina. */
+export const seConfirma = (j: JornadaParaConfirmar) =>
+  !j.solo_propina && sigueEnPie(j);
 
 /**
  * En qué quedó una jornada. Manda `event_staff.status`: confirmada es

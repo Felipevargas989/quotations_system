@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { PinoLogger } from 'nestjs-pino';
 import { Public } from 'src/auth/public.decorator';
-import { ResponderTurnosDto, VerTurnosDto } from './turnos.dto';
+import { ResponderTurnosDto, VerPagosDto, VerTurnosDto } from './turnos.dto';
 import { TurnosService } from './turnos.service';
 
 /** La página de la persona: sin sesión, con su código y límite por IP. */
@@ -28,5 +28,13 @@ export class TurnosPublicosController {
   @HttpCode(200)
   responder(@Body() dto: ResponderTurnosDto) {
     return this.turnos.responder(dto.codigo, dto.respuestas);
+  }
+
+  /** Además del límite por IP, 5 intentos por link, contados en la base. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('pagos')
+  @HttpCode(200)
+  pagos(@Body() dto: VerPagosDto) {
+    return this.turnos.misPagos(dto.codigo, dto.clave);
   }
 }

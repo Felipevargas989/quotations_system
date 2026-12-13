@@ -28,8 +28,33 @@ export interface MisTurnos {
     whatsapp: string | null;
   };
   nombre: string;
-  vence: string;
+  hoy: string;
+  /** Sin RUT en su ficha no hay clave para «Mis pagos». */
+  tiene_rut: boolean;
+  /** Los días que ya trabajó. Sin montos: esos van con la clave. */
+  trabajados: string[];
+  /** De hoy en adelante. */
   turnos: TurnoDeLaPersona[];
+}
+
+/** Una línea de «Mis pagos» (doc 10 §27.1). */
+export interface LineaDePago {
+  dia: string;
+  cargo: string | null;
+  /** null = el monto de ese día todavía no se define. */
+  jornada: number | null;
+  propina: number;
+  total: number | null;
+  estado: "por_pagar" | "en_revision" | "pagado";
+  pagado_el: string | null;
+}
+
+export interface PagosDeLaPersona {
+  saldo: number;
+  dias: number;
+  por_pagar: LineaDePago[];
+  en_revision: LineaDePago[];
+  pagado: LineaDePago[];
 }
 
 export const verMisTurnos = async (codigo: string) =>
@@ -45,6 +70,13 @@ export const responderTurnos = async (
     codigo,
     respuestas,
   })) as MisTurnos;
+
+/** La clave va en el cuerpo, nunca en la dirección. */
+export const verMisPagos = async (codigo: string, clave: string) =>
+  (await apiRequest(`${API_ROUTES.TURNOS_PUBLICOS}/pagos`, "POST", {
+    codigo,
+    clave,
+  })) as PagosDeLaPersona;
 
 // ---- Lo que ve el equipo, en la ficha y en Planificación ----
 

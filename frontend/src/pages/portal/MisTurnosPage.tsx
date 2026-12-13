@@ -8,10 +8,13 @@ import {
   verMisTurnos,
   type EstadoDelTurno,
   type MisTurnos,
+  type PagosDeLaPersona,
   type TurnoDeLaPersona,
 } from "../../services/turnos.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatFechaEvento } from "../../utils/dates";
+import CalendarioDeTurnos from "./CalendarioDeTurnos";
+import MisPagos from "./MisPagos";
 
 // MIS TURNOS (doc 10 §27, 12-12-2026)
 //
@@ -21,6 +24,9 @@ import { formatFechaEvento } from "../../utils/dates";
 //
 // Cambios de Felipe (12-12): sin el evento, con los montos a la vista, sin
 // marca de agua y solo con el primer nombre.
+//
+// Dos pestañas (Felipe, 13-12, §27.1): «Mis turnos», con el calendario del mes
+// arriba de la lista, y «Mis pagos», que se abre con una clave.
 
 const ESTILO = `
   .mis-turnos { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -168,6 +174,9 @@ export default function MisTurnosPage() {
   const [aviso, setAviso] = useState<string | null>(null);
   // Para no mostrar «Gracias» a quien solo vuelve a mirar.
   const [recien, setRecien] = useState(false);
+  const [pestana, setPestana] = useState<"turnos" | "pagos">("turnos");
+  // Acá y no en la pestaña: al ir y volver no se pide la clave otra vez.
+  const [pagos, setPagos] = useState<PagosDeLaPersona | null>(null);
   const arriba = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -274,7 +283,7 @@ export default function MisTurnosPage() {
           </h1>
           <p className="mt-1 text-base">
             {turnos.length === 0
-              ? "No tienes turnos por ahora"
+              ? "No tienes turnos por venir"
               : [
                   turnos.length === 1
                     ? "Tienes 1 turno"
@@ -283,53 +292,88 @@ export default function MisTurnosPage() {
                 ].join(" · ")}
           </p>
         </div>
+        <div role="tablist" className="mx-auto flex max-w-md px-4">
+          {(
+            [
+              ["turnos", "Mis turnos"],
+              ["pagos", "Mis pagos"],
+            ] as const
+          ).map(([id, texto]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={pestana === id}
+              onClick={() => setPestana(id)}
+              className={`min-h-[48px] flex-1 rounded-t-2xl text-base font-bold ${
+                pestana === id ? "bg-slate-100 text-gray-900" : "text-white"
+              }`}
+            >
+              {texto}
+            </button>
+          ))}
+        </div>
       </header>
 
-      <main className="mx-auto max-w-md space-y-3 px-4 pb-36 pt-4">
-        {listo && (
-          <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-            <p className="mt-2 text-base font-bold text-gray-900">
-              {[
-                si > 0 && (si === 1 ? "1 confirmado" : `${si} confirmados`),
-                no > 0 && `${no} no puedes ir`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+      {pestana === "pagos" ? (
+        <main className="mx-auto max-w-md px-4 pb-10 pt-4">
+          <MisPagos
+            codigo={codigo}
+            color={empresa.color}
+            tieneRut={datos.tiene_rut}
+            contacto={contacto}
+            pagos={pagos}
+            onAbrir={setPagos}
+          />
+        </main>
+      ) : (
+        <main className="mx-auto max-w-md space-y-3 px-4 pb-36 pt-4">
+          <CalendarioDeTurnos datos={datos} />
+          {listo && (
+            <div className="rounded-2xl bg-white p-5 text-center shadow-sm">
+              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
+              <p className="mt-2 text-base font-bold text-gray-900">
+                {[
+                  si > 0 && (si === 1 ? "1 confirmado" : `${si} confirmados`),
+                  no > 0 && `${no} no puedes ir`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <p className="mb-3 mt-1 text-sm text-gray-600">¿Cambió algo?</p>
+              {contacto}
+            </div>
+          )}
+
+          {turnos.length > 0 && (
+            <p className="text-sm font-medium text-gray-700">
+              {pendientes.length === 0
+                ? "Respondiste todo"
+                : pendientes.length === 1
+                  ? "Te falta 1 por responder"
+                  : `Te faltan ${pendientes.length} por responder`}
             </p>
-            <p className="mb-3 mt-1 text-sm text-gray-600">¿Cambió algo?</p>
-            {contacto}
-          </div>
-        )}
+          )}
 
-        {turnos.length > 0 && (
-          <p className="text-sm font-medium text-gray-700">
-            {pendientes.length === 0
-              ? "Respondiste todo"
-              : pendientes.length === 1
-                ? "Te falta 1 por responder"
-                : `Te faltan ${pendientes.length} por responder`}
+          <ul className="space-y-3">
+            {turnos.map((t) => (
+              <Tarjeta
+                key={t.turno}
+                t={t}
+                ocupado={ocupado}
+                cerrado={listo}
+                onResponder={(r) => void responder([t], r)}
+              />
+            ))}
+          </ul>
+
+          <p className="pt-2 text-center text-xs text-gray-600">
+            Link personal, no lo compartas.
           </p>
-        )}
+        </main>
+      )}
 
-        <ul className="space-y-3">
-          {turnos.map((t) => (
-            <Tarjeta
-              key={t.turno}
-              t={t}
-              ocupado={ocupado}
-              cerrado={listo}
-              onResponder={(r) => void responder([t], r)}
-            />
-          ))}
-        </ul>
-
-        <p className="pt-2 text-center text-xs text-gray-600">
-          Link personal, no lo compartas. Vence el {datos.vence}.
-        </p>
-      </main>
-
-      {(aviso || porConfirmar.length > 1) && (
+      {pestana === "turnos" && (aviso || porConfirmar.length > 1) && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white">
           <div className="mx-auto max-w-md space-y-2 px-4 py-3">
             {aviso && (
