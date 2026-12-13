@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import {
   verMisPagos,
   type LineaDePago,
   type PagosDeLaPersona,
+  type Transferencia,
 } from "../../services/turnos.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatFechaEvento } from "../../utils/dates";
@@ -17,8 +19,10 @@ const diaCorto = (dia: string) => {
   const semana = formatFechaEvento(dia, "diaYMes").split(" ")[0];
   return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${corta(dia)}`;
 };
-/** Los pagados que se ven de entrada; el resto, con «Ver». */
-const DE_ENTRADA = 8;
+const diasTrabajados = (n: number) =>
+  n === 1 ? "1 día trabajado" : `${String(n)} días trabajados`;
+/** Las transferencias que se ven de entrada; el resto, con «Ver». */
+const DE_ENTRADA = 6;
 
 function detalle(l: LineaDePago) {
   if (l.jornada === null)
@@ -30,14 +34,6 @@ function detalle(l: LineaDePago) {
 }
 
 function Linea({ l }: { readonly l: LineaDePago }) {
-  const chip = {
-    por_pagar: { texto: "Por pagar", clase: "bg-amber-100 text-amber-900" },
-    en_revision: { texto: "En revisión", clase: "bg-sky-100 text-sky-900" },
-    pagado: {
-      texto: l.pagado_el ? `Pagado ${corta(l.pagado_el)}` : "Pagado",
-      clase: "bg-emerald-100 text-emerald-900",
-    },
-  }[l.estado];
   const abajo = detalle(l);
   return (
     <li className="flex items-start justify-between gap-3 px-4 py-3">
@@ -58,46 +54,83 @@ function Linea({ l }: { readonly l: LineaDePago }) {
             pesos(l.total)
           )}
         </p>
-        <span
-          className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${chip.clase}`}
-        >
-          {chip.texto}
-        </span>
       </div>
     </li>
   );
 }
 
-function Grupo({
-  titulo,
-  nota,
-  lineas,
-  tope = Infinity,
+const LISTA = "divide-y divide-gray-100";
+
+/** Un abono del banco: fecha y total a la vista, y adentro los días que suma. */
+function Abono({
+  x,
+  abierto,
 }: {
-  readonly titulo: string;
-  readonly nota?: string;
-  readonly lineas: readonly LineaDePago[];
-  readonly tope?: number;
+  readonly x: Transferencia;
+  readonly abierto: boolean;
 }) {
+  const [ver, setVer] = useState(abierto);
+  return (
+    <li className="overflow-hidden rounded-2xl bg-white shadow-sm">
+      <button
+        type="button"
+        aria-expanded={ver}
+        onClick={() => setVer(!ver)}
+        className="flex w-full items-center justify-between gap-3 bg-emerald-50 px-4 py-3 text-left text-emerald-950"
+      >
+        <span className="min-w-0">
+          <span className="block text-base font-bold">
+            {x.pagado_el ? `Pagado el ${corta(x.pagado_el)}` : "Pagado"}
+          </span>
+          <span className="block text-sm">{diasTrabajados(x.dias)}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="whitespace-nowrap text-lg font-bold tabular-nums">
+            {pesos(x.total)}
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={`h-5 w-5 ${ver ? "rotate-180" : ""}`}
+          />
+        </span>
+      </button>
+      {ver && (
+        <ul className={LISTA}>
+          {x.lineas.map((l, i) => (
+            <Linea key={`${l.dia}-${String(i)}`} l={l} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function Pagado({ lista }: { readonly lista: readonly Transferencia[] }) {
   const [todas, setTodas] = useState(false);
-  if (lineas.length === 0) return null;
-  const visibles = todas ? lineas : lineas.slice(0, tope);
+  if (lista.length === 0) return null;
+  const visibles = todas ? lista : lista.slice(0, DE_ENTRADA);
   return (
     <section>
-      <h2 className="text-base font-bold text-gray-900">{titulo}</h2>
-      {nota && <p className="text-sm text-gray-600">{nota}</p>}
-      <ul className="mt-2 divide-y divide-gray-100 rounded-2xl bg-white shadow-sm">
-        {visibles.map((l, i) => (
-          <Linea key={`${l.dia}-${String(i)}`} l={l} />
+      <h2 className="text-base font-bold text-gray-900">Pagado</h2>
+      <p className="text-sm text-gray-600">
+        Cada cuadro es una transferencia a tu cuenta
+      </p>
+      <ul className="mt-2 space-y-3">
+        {visibles.map((x, i) => (
+          <Abono
+            key={`${x.pagado_el ?? ""}-${String(i)}`}
+            x={x}
+            abierto={i === 0}
+          />
         ))}
       </ul>
-      {visibles.length < lineas.length && (
+      {visibles.length < lista.length && (
         <button
           type="button"
           onClick={() => setTodas(true)}
           className="mt-1 min-h-[44px] w-full text-sm font-semibold text-gray-700 underline"
         >
-          Ver {lineas.length - visibles.length} más
+          Ver {lista.length - visibles.length} más
         </button>
       )}
     </section>
@@ -212,20 +245,16 @@ export default function MisPagos({
     );
   if (!pagos) return <Clave codigo={codigo} color={color} onAbrir={onAbrir} />;
 
-  const vacio =
-    pagos.por_pagar.length + pagos.en_revision.length + pagos.pagado.length ===
-    0;
+  const vacio = pagos.por_pagar.length + pagos.transferencias.length === 0;
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-amber-300 bg-amber-100 p-5 text-amber-950">
-        <p className="text-sm font-semibold">Por pagar</p>
+        <p className="text-sm font-semibold">Pendiente de pago</p>
         <p className="text-3xl font-bold tabular-nums">{pesos(pagos.saldo)}</p>
         <p className="mt-0.5 text-sm">
           {pagos.dias === 0
             ? "Nada pendiente por ahora"
-            : pagos.dias === 1
-              ? "1 día trabajado"
-              : `${String(pagos.dias)} días trabajados`}
+            : diasTrabajados(pagos.dias)}
         </p>
       </div>
       {vacio && (
@@ -233,13 +262,19 @@ export default function MisPagos({
           Cuando trabajes tu primer turno, lo verás acá.
         </p>
       )}
-      <Grupo titulo="Por pagar" lineas={pagos.por_pagar} />
-      <Grupo
-        titulo="En revisión"
-        nota="Aún no suma al saldo"
-        lineas={pagos.en_revision}
-      />
-      <Grupo titulo="Pagado" lineas={pagos.pagado} tope={DE_ENTRADA} />
+      {pagos.por_pagar.length > 0 && (
+        <section>
+          <h2 className="text-base font-bold text-gray-900">
+            Pendiente de pago
+          </h2>
+          <ul className={`mt-2 rounded-2xl bg-white shadow-sm ${LISTA}`}>
+            {pagos.por_pagar.map((l, i) => (
+              <Linea key={`${l.dia}-${String(i)}`} l={l} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <Pagado lista={pagos.transferencias} />
     </div>
   );
 }
