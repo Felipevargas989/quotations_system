@@ -45,15 +45,21 @@ export interface LineaDePago {
   jornada: number | null;
   propina: number;
   total: number | null;
-  estado: "por_pagar" | "pagado";
+}
+
+/** Lo pagado en una nómina: calza con un abono del banco. */
+export interface Transferencia {
   pagado_el: string | null;
+  total: number;
+  dias: number;
+  lineas: LineaDePago[];
 }
 
 export interface PagosDeLaPersona {
   saldo: number;
   dias: number;
   por_pagar: LineaDePago[];
-  pagado: LineaDePago[];
+  transferencias: Transferencia[];
 }
 
 export const verMisTurnos = async (codigo: string) =>

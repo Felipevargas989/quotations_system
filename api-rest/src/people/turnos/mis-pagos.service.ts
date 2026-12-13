@@ -47,7 +47,9 @@ export class MisPagosService {
       respuestas: suyas,
       hoy: hoyEnChile(),
     });
-    return { filas, respuestas: suyas, pagos };
+    // Los turnos y la vigencia, solo con lo freelance.
+    const deTurnos = filas.filter((f) => f.kind === 'freelance');
+    return { filas: deTurnos, respuestas: suyas, pagos };
   }
 
   /** `sinLoQueViene`: ¿estaba vivo antes de sus turnos nuevos? */
