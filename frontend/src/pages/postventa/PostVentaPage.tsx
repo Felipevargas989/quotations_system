@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import BotonCabanasEnAloha from "../quotations/BotonCabanasEnAloha";
 import { toast } from "../../components/toast/Toast";
 import EventoCajitas from "../../components/EventoCajitas";
 import { esEventoCongelado } from "../../utils/eventoCongelado";
@@ -351,6 +352,9 @@ export default function PostVentaPage() {
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
       queryClient.invalidateQueries({ queryKey: ["clientSummary"] });
       queryClient.invalidateQueries({ queryKey: ["quotation"] });
+      queryClient.invalidateQueries({ queryKey: ["aloha", "cierres"] });
+      // Al cambiar la fecha, BelIA anota las cabañas que movió.
+      queryClient.invalidateQueries({ queryKey: ["seguimientos"] });
       await queryClient.invalidateQueries({ queryKey: ["postventa"] });
     } catch (error) {
       console.error("Error refrescando post-venta", error);
@@ -1366,6 +1370,9 @@ function EventModal({
                   Marcar realizado
                 </button>
               ))}
+            {!event.cancelled && (
+              <BotonCabanasEnAloha quotationId={event.quotationId} />
+            )}
             {event.cancelled ? (
               <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-gray-200 text-gray-600">
                 CANCELADO

@@ -23,6 +23,7 @@ import { ReservasDeAlohaRepository } from './reservas.repository';
     PagosDeAlohaRepository,
   ],
   // Facturación las usa para «Por boletear» (doc 26 §4).
-  exports: [AlohaClient, ReservasDeAlohaRepository],
+  // Cotizaciones libera las cabañas al anular o cambiar la fecha (§5.2).
+  exports: [AlohaClient, ReservasDeAlohaRepository, CierresDeCabanasService],
 })
 export class AlohaModule {}

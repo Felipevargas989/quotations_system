@@ -21,6 +21,7 @@ export interface CotizacionParaCerrar {
   id: string;
   quotation_number: number;
   event_date: string | null;
+  event_end_date: string | null;
   cliente: string | null;
   casillas: CasillaDeServicios[];
 }
@@ -45,7 +46,9 @@ export class CierresDeCabanasRepository {
   ): Promise<CotizacionParaCerrar | null> {
     const { data, error } = await this.supabase.client
       .from('quotations')
-      .select('id, quotation_number, event_date, items, clients(name)')
+      .select(
+        'id, quotation_number, event_date, event_end_date, items, clients(name)',
+      )
       .eq('company_id', companyId)
       .eq('id', quotationId)
       .maybeSingle();
@@ -55,6 +58,7 @@ export class CierresDeCabanasRepository {
       id: string;
       quotation_number: number;
       event_date: string | null;
+      event_end_date: string | null;
       items?: { variable_services?: CasillaDeServicios[] } | null;
       clients?: { name?: string | null } | null;
     };
@@ -62,6 +66,7 @@ export class CierresDeCabanasRepository {
       id: fila.id,
       quotation_number: fila.quotation_number,
       event_date: fila.event_date,
+      event_end_date: fila.event_end_date,
       cliente: fila.clients?.name ?? null,
       casillas: fila.items?.variable_services ?? [],
     };
@@ -91,7 +96,7 @@ export class CierresDeCabanasRepository {
       salida: string;
       aloha_reserva_id: string;
       codigo: string | null;
-      creado_por: string;
+      creado_por: string | null;
     },
   ): Promise<void> {
     const { error } = await this.supabase.client

@@ -126,6 +126,9 @@ export interface CierresDeLaCotizacion {
     noches: number;
     personas: number;
   } | null;
+  /** La propuesta sale del alojamiento de la cotización (si no, es la
+   *  noche del evento y al aceptar no se ofrece). */
+  desdeAlojamiento?: boolean;
   tipos: TipoDeCabana[];
   sugerencia: Record<string, number>;
   cierres: CierreDeCabana[];
@@ -141,14 +144,21 @@ export const getCierresDeCabanas = async (
     "GET",
   )) as CierresDeLaCotizacion;
 
-export const getCabanasLibres = async (
-  llegada: string,
-  salida: string,
-): Promise<TipoDeCabana[]> =>
+export interface ResumenDeCabanas {
+  conectado: boolean;
+  conAlojamiento: boolean;
+  cerradas: number;
+}
+
+/** Para el botón «Cabañas en Aloha»: si está conectado, si la cotización
+ *  trae alojamiento y cuántas cerradas. */
+export const getResumenDeCabanas = async (
+  quotationId: string,
+): Promise<ResumenDeCabanas> =>
   (await apiRequest(
-    `${cierres}/libres?llegada=${llegada}&salida=${salida}`,
+    `${cierres}/${encodeURIComponent(quotationId)}/resumen`,
     "GET",
-  )) as TipoDeCabana[];
+  )) as ResumenDeCabanas;
 
 export const cerrarCabanas = async (
   quotationId: string,
