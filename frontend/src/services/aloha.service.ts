@@ -144,14 +144,21 @@ export const getCierresDeCabanas = async (
     "GET",
   )) as CierresDeLaCotizacion;
 
-/** Para el botón «Cabañas en Aloha»: si está conectado y cuántas cerradas. */
+export interface ResumenDeCabanas {
+  conectado: boolean;
+  conAlojamiento: boolean;
+  cerradas: number;
+}
+
+/** Para el botón «Cabañas en Aloha»: si está conectado, si la cotización
+ *  trae alojamiento y cuántas cerradas. */
 export const getResumenDeCabanas = async (
   quotationId: string,
-): Promise<{ conectado: boolean; cerradas: number }> =>
+): Promise<ResumenDeCabanas> =>
   (await apiRequest(
     `${cierres}/${encodeURIComponent(quotationId)}/resumen`,
     "GET",
-  )) as { conectado: boolean; cerradas: number };
+  )) as ResumenDeCabanas;
 
 export const cerrarCabanas = async (
   quotationId: string,

@@ -38,8 +38,9 @@ export interface TipoDeCabana {
 
 const ES_ALOJAMIENTO = /alojamiento|hospedaje/i;
 
+/** Por el nombre del servicio, no por la categoría: «Ticket Diario» (entrada
+ *  por el día) está en «Servicios de alojamiento» y nadie duerme. */
 const esAlojamiento = (c: CasillaDeServicios) =>
-  ES_ALOJAMIENTO.test(c.category ?? '') ||
   (c.items ?? []).some((i) => ES_ALOJAMIENTO.test(i?.nombre ?? ''));
 
 const DIA = 24 * 60 * 60 * 1000;

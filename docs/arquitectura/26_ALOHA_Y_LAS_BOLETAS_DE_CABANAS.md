@@ -268,10 +268,15 @@ mismo, cerrar cabañas"*; *"cambiar las fechas, ok"*.
   operaciones y el administrador, solo si la empresa está conectada
   (`GET /aloha/cierres/:id/resumen`, que no llama a Aloha). Dice cuántas
   hay cerradas.
-- **Sin alojamiento** (el evento con desayuno al que le suman cabañas):
-  propone la noche del evento con las personas de la casilla con más
-  (`propuestaSinAlojamiento`); `desdeAlojamiento: false` hace que al
-  aceptar la ventana siga de largo, como antes.
+- **Solo con alojamiento** (Felipe, 13-12-2026: *"el botón de cabañas en
+  Aloha solo debería aparecer cuando el servicio de alojamiento está"*;
+  reemplaza a lo del 01-12). El botón aparece si algún servicio de la
+  cotización dice «alojamiento» u «hospedaje» en su nombre
+  (`tieneAlojamiento`), también uno escrito a mano. La categoría no cuenta:
+  «Ticket Diario» está en «Servicios de alojamiento» y nadie duerme. Al
+  evento con desayuno al que le suman cabañas se le agrega primero el
+  alojamiento en Servicios, y así también queda cobrado. Si se quita el
+  alojamiento y quedan cabañas cerradas, el botón sigue, para liberarlas.
 - **Las fechas no se editan** (Felipe, 13-12-2026: *"si la fecha del
   evento es del 10 al 14, el 10 el check-in y el 14 el check-out, y eso no
   se debería poder editar"*; reemplaza a *"cambiar las fechas, ok"* del
@@ -306,9 +311,6 @@ mismo, cerrar cabañas"*; *"cambiar las fechas, ok"*.
      todo a como estaba. BelIA lo anota en el Seguimiento.
   - La API de Aloha que conocemos no cambia las fechas de una reserva: cada
     movimiento crea reservas nuevas y cancela las de antes.
-- **Lo pagado de $1 o menos** no aparece en «Cabañas» (`filasPorBoletear`):
-  son cabañas de un grupo cobradas en el evento (Felipe: *"no se boletea 1
-  peso"*).
 
 ### 5.6 Aparece al check-in, no al pagar (Felipe, 02-12-2026)
 

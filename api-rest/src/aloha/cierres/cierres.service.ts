@@ -118,16 +118,21 @@ export class CierresDeCabanasService {
     };
   }
 
-  /** Para el botón «Cabañas en Aloha»: si la empresa está conectada y
-   *  cuántas tiene cerradas. Solo la base, sin llamar a Aloha. */
+  /** Para el botón «Cabañas en Aloha»: si la empresa está conectada, si la
+   *  cotización trae alojamiento y cuántas tiene cerradas. Solo la base,
+   *  sin llamar a Aloha. */
   async resumen(user: User, quotationId: string) {
     const companyId = user.company_id;
     const conectado =
       this.empresaConectada(companyId) && this.cliente.puedeCerrar;
-    if (!conectado) return { conectado, cerradas: 0 };
-    const cierres = await this.repo.deLaCotizacion(companyId, quotationId);
+    if (!conectado) return { conectado, conAlojamiento: false, cerradas: 0 };
+    const [cot, cierres] = await Promise.all([
+      this.cotizacion(companyId, quotationId),
+      this.repo.deLaCotizacion(companyId, quotationId),
+    ]);
     return {
       conectado,
+      conAlojamiento: tieneAlojamiento(cot.casillas),
       cerradas: cierres.filter((c) => c.estado === 'cerrada').length,
     };
   }
