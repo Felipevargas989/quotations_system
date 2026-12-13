@@ -63,6 +63,16 @@ describe('las noches son las del evento (Felipe, 13-12-2026)', () => {
     expect(tieneAlojamiento([almuerzo])).toBe(false);
   });
 
+  it('«Ticket Diario» no es alojamiento, aunque su categoría lo diga', () => {
+    const ticket = {
+      day: 1,
+      people: 10,
+      category: 'Servicios de alojamiento',
+      items: [{ nombre: 'Ticket Diario', quantity: 1 }],
+    };
+    expect(tieneAlojamiento([ticket])).toBe(false);
+  });
+
   it('también reconoce «Paseo hospedaje» por el nombre del ítem', () => {
     const paseo = {
       day: 1,
@@ -272,6 +282,7 @@ describe('cerrar y deshacer en Aloha', () => {
     ]);
     expect(await servicio.resumen(usuario as unknown as User, QID)).toEqual({
       conectado: true,
+      conAlojamiento: true,
       cerradas: 1,
     });
     expect(cliente.unidades).not.toHaveBeenCalled();

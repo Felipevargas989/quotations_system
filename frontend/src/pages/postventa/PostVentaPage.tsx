@@ -352,6 +352,7 @@ export default function PostVentaPage() {
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
       queryClient.invalidateQueries({ queryKey: ["clientSummary"] });
       queryClient.invalidateQueries({ queryKey: ["quotation"] });
+      queryClient.invalidateQueries({ queryKey: ["aloha", "cierres"] });
       await queryClient.invalidateQueries({ queryKey: ["postventa"] });
     } catch (error) {
       console.error("Error refrescando post-venta", error);

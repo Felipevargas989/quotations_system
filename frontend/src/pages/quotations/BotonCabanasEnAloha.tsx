@@ -8,9 +8,10 @@ import CerrarCabanasEnAloha from "./CerrarCabanasEnAloha";
 
 // «CABAÑAS EN ALOHA» A MANO (doc 26 §5.4; Felipe, 01-12-2026): en una
 // cotización ya aceptada, desde Post-Venta o la ficha, para cerrar
-// cabañas (también si no traía alojamiento, como un evento con desayuno al
-// que le suman cabañas), sumar otras o liberarlas. Solo operaciones y el
-// administrador, y solo la empresa conectada a Aloha.
+// cabañas, sumar otras o liberarlas. Aparece solo si la cotización trae un
+// servicio de alojamiento (Felipe, 13-12-2026), o si ya tiene cabañas
+// cerradas, para poder liberarlas. Solo operaciones y el administrador, y
+// solo la empresa conectada a Aloha.
 export default function BotonCabanasEnAloha({
   quotationId,
 }: {
@@ -25,9 +26,11 @@ export default function BotonCabanasEnAloha({
     queryFn: () => getResumenDeCabanas(quotationId),
     enabled: puede,
     retry: false,
+    staleTime: 0,
   });
   if (!puede || !resumen.data?.conectado) return null;
   const n = resumen.data.cerradas;
+  if (!resumen.data.conAlojamiento && n === 0) return null;
   return (
     <>
       <button
