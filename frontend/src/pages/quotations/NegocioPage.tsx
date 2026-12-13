@@ -608,6 +608,11 @@ export default function NegocioPage() {
           onFechaGuardada={() => {
             void queryClient.invalidateQueries({ queryKey: ["quotations"] });
             void queryClient.invalidateQueries({ queryKey: ["quotation", id] });
+            // Si movió cabañas de Aloha, BelIA lo anotó (doc 26 §5.5).
+            refrescarBitacora();
+            void queryClient.invalidateQueries({
+              queryKey: ["aloha", "cierres"],
+            });
           }}
         />
 
