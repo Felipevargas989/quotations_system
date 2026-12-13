@@ -1,5 +1,4 @@
 import { hoyEnChile } from 'src/payments/cuotas-que-se-llenan';
-import { estaLiquidado } from '../people.service';
 import { conFoto } from '../utils/foto-de-lo-pagado';
 import { normalizarRut } from '../utils/rut';
 import {
@@ -11,13 +10,13 @@ import {
 } from './turnos';
 
 /**
- * «MIS PAGOS» (doc 10 §27.1, 13-12-2026): qué se le debe, qué está en
- * revisión y qué se le pagó a un freelance. Reglas puras; «liquidado» es
- * `estaLiquidado` (el de la nómina) y «pagado» son las marcas de
+ * «MIS PAGOS» (doc 10 §27.1, 13-12-2026): qué se le debe y qué se le pagó a
+ * un freelance. Reglas puras: lo trabajado es deuda desde el día siguiente,
+ * esté o no liquidado (Felipe, 13-12). «Pagado» son las marcas de
  * `payroll_people` (§22), cada una por su lado: la jornada y la propina
  * pueden ir en nóminas distintas.
  */
-export type EstadoDelPago = 'por_pagar' | 'en_revision' | 'pagado';
+export type EstadoDelPago = 'por_pagar' | 'pagado';
 
 export interface FilaDePago extends JornadaParaConfirmar {
   tip_amount: number | string | null;
@@ -51,24 +50,21 @@ export const DIAS_DE_GRACIA = 30;
 
 const diaDe = (f: { day: string }) => String(f.day).slice(0, 10);
 
-/** Trabajado: un día que ya pasó, o el de hoy si está confirmado. No cuenta
- *  el día que avisó que no podía y nadie volvió a confirmar. */
+/** Trabajado: un día que ya pasó; el de hoy todavía no. No cuenta el día que
+ *  avisó que no podía y nadie volvió a confirmar. */
 export function yaSeTrabajo(
   f: JornadaParaConfirmar,
   r: RespuestaGuardada | undefined,
   hoy: string,
 ) {
-  const dia = diaDe(f);
-  if (dia > hoy) return false;
+  if (diaDe(f) >= hoy) return false;
   if (f.status === 'confirmado') return true;
-  return dia < hoy && !(r?.respuesta === 'no' && r.firma === firmaDe(f));
+  return !(r?.respuesta === 'no' && r.firma === firmaDe(f));
 }
 
 export function misPagos(d: {
   filas: readonly FilaDePago[];
   marcas: readonly MarcaDePago[];
-  fichasCerradas: ReadonlySet<string>;
-  diasLiquidados: ReadonlySet<string>;
   respuestas: ReadonlyMap<number, RespuestaGuardada>;
   hoy: string;
 }) {
@@ -84,7 +80,6 @@ export function misPagos(d: {
     if (!sigueEnPie(cruda)) continue;
     const f = conFoto(cruda);
     const trabajado = yaSeTrabajo(cruda, d.respuestas.get(f.id), d.hoy);
-    const liquidado = estaLiquidado(f, d.fichasCerradas, d.diasLiquidados);
 
     let suya: LineaDePago | undefined;
     const enQueQuedo = (
@@ -99,11 +94,7 @@ export function misPagos(d: {
           pagado_el: m.paid_at ? hoyEnChile(new Date(m.paid_at)) : null,
         };
       }
-      if (!trabajado) return null;
-      return {
-        estado: liquidado ? 'por_pagar' : 'en_revision',
-        pagado_el: null,
-      };
+      return trabajado ? { estado: 'por_pagar', pagado_el: null } : null;
     };
 
     const meter = (
@@ -141,8 +132,8 @@ export function misPagos(d: {
     const propina = Number(f.tip_amount ?? 0);
     if (!f.solo_propina || monto > 0) {
       const q = enQueQuedo(f.payroll_id, 'jornada_paid');
-      // Sin monto solo se muestra mientras está en revisión: «por definir».
-      if (q && (monto > 0 || q.estado === 'en_revision'))
+      // Sin monto y fuera de una nómina: se muestra «por definir», sin sumar.
+      if (q && (monto > 0 || f.payroll_id == null))
         suya = meter(q, monto > 0 ? monto : null, 0);
     }
     if (propina > 0) {
@@ -160,13 +151,14 @@ export function misPagos(d: {
     saldo: por_pagar.reduce((t, l) => t + (l.total ?? 0), 0),
     dias: new Set(por_pagar.map((l) => l.dia)).size,
     por_pagar,
-    en_revision: del('en_revision'),
+    // Siempre vacío: lo lee la página anterior, si quedó abierta en un teléfono.
+    en_revision: [] as LineaDePago[],
     pagado: del('pagado'),
   };
 }
 
 /**
- * ¿SIRVE TODAVÍA? No vence mientras tenga algo por pagar o en revisión, ni
+ * ¿SIRVE TODAVÍA? No vence mientras tenga algo por pagar, ni
  * hasta 30 días después de su último pago o turno, lo que sea posterior. Se
  * calcula al abrir: los links creados antes siguen con su mismo código.
  */
@@ -175,8 +167,7 @@ export function sigueVigente(d: {
   ultimoTurno: string | null;
   hoy: string;
 }) {
-  if (d.pagos.por_pagar.length > 0 || d.pagos.en_revision.length > 0)
-    return true;
+  if (d.pagos.por_pagar.length > 0) return true;
   const ultimo = [
     d.ultimoTurno ?? '',
     ...d.pagos.pagado.map((l) => l.pagado_el ?? ''),

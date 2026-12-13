@@ -5,7 +5,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { hoyEnChile } from 'src/payments/cuotas-que-se-llenan';
-import { PeopleRepository } from '../people.repository';
 import { claveDelRut, misPagos, sigueVigente } from './mis-pagos';
 import { MisPagosRepository } from './mis-pagos.repository';
 import { type RespuestaGuardada, seConfirma } from './turnos';
@@ -25,34 +24,17 @@ export class MisPagosService {
   constructor(
     private readonly repo: MisPagosRepository,
     private readonly turnos: TurnosRepository,
-    private readonly people: PeopleRepository,
   ) {}
 
   async leer(companyId: number, personId: number) {
     const filas = await this.repo.historial(companyId, personId);
-    const unicos = (xs: (string | null)[]) => [
-      ...new Set(xs.filter((x): x is string => !!x)),
-    ];
-    const [marcas, fichasCerradas, diasLiquidados, respuestas] =
-      await Promise.all([
-        this.repo.marcas(companyId, personId),
-        this.people.fichasCerradas(
-          companyId,
-          unicos(filas.map((f) => f.quotation_id)),
-        ),
-        this.people.diasLiquidados(
-          companyId,
-          unicos(
-            filas.map((f) =>
-              f.quotation_id ? null : String(f.day).slice(0, 10),
-            ),
-          ),
-        ),
-        this.turnos.respuestasDe(
-          companyId,
-          filas.map((f) => f.id),
-        ),
-      ]);
+    const [marcas, respuestas] = await Promise.all([
+      this.repo.marcas(companyId, personId),
+      this.turnos.respuestasDe(
+        companyId,
+        filas.map((f) => f.id),
+      ),
+    ]);
     // Solo las suyas: la silla puede haber cambiado de dueño.
     const suyas = new Map<number, RespuestaGuardada>(
       respuestas
@@ -62,8 +44,6 @@ export class MisPagosService {
     const pagos = misPagos({
       filas,
       marcas,
-      fichasCerradas,
-      diasLiquidados,
       respuestas: suyas,
       hoy: hoyEnChile(),
     });

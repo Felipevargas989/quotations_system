@@ -347,8 +347,7 @@ export class TurnosService {
         ...new Set(
           this.suyas(lo)
             .filter((f) => yaSeTrabajo(f.j, lo.respuestas.get(f.j.id), hoy))
-            .map((f) => f.dia)
-            .filter((d) => d < hoy),
+            .map((f) => f.dia),
         ),
       ],
       turnos: this.porVenir(lo).map(({ j, estado }) => {
