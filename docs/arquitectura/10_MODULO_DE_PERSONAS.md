@@ -2333,7 +2333,7 @@ consulta la tabla nueva).
 
 Pruebas: `confirmar-turnos.spec.ts` (motor) y `confirmaciones.test.ts`.
 
-### 27.1 El calendario y «Mis pagos» (en el LABORATORIO desde el 13-12-2026; migración 247)
+### 27.1 El calendario y «Mis pagos» (en producción desde el 13-12-2026, PR #507; migración 247)
 
 **El pedido (Felipe, 13-12, sobre la maqueta):** *«Construye como las maquetas
 y me parece correcto tus dos cambios que haría en el link.»* Los dos cambios
