@@ -613,7 +613,18 @@ export default function PostVentaPage() {
           </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
+          {/* Anchos fijos: sin ellos las columnas se corrían con cada
+              letra del buscador. Lo que sobra es del cliente. */}
+          <table className="w-full min-w-[1180px] table-fixed divide-y divide-gray-200">
+            <colgroup>
+              <col className="w-[184px]" />
+              <col className="w-[172px]" />
+              <col />
+              <col className="w-[230px]" />
+              <col className="w-[144px]" />
+              <col className="w-[240px]" />
+              <col className="w-[66px]" />
+            </colgroup>
             <thead className="bg-gray-50">
               <tr>
                 {/* N° y Fecha ordenan con la flecha clásica; el resto
@@ -727,7 +738,9 @@ export default function PostVentaPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-1 text-sm font-medium text-gray-900">
-                          {r.clientName}
+                          <span className="min-w-0 break-words">
+                            {r.clientName}
+                          </span>
                           <EdificioConvenio convenio={r.convenio} />
                         </div>
                         <div className="text-xs text-gray-500">
@@ -735,7 +748,7 @@ export default function PostVentaPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm text-gray-900">
+                        <div className="text-sm text-gray-900 break-words">
                           {r.contactPerson || "—"}
                         </div>
                         <div className="text-xs text-gray-500">
