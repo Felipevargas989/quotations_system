@@ -14,7 +14,7 @@ import MiniCalendario, { horarioHabitual } from "./MiniCalendario";
 import PreguntaDiaExtra, { esDiaExtra } from "./PreguntaDiaExtra";
 import { semanaConUnDiaDeMas } from "./diaDeMas";
 import type { EleccionDiaExtra } from "./PreguntaDiaExtra";
-import LinkDeConfirmacion from "./LinkDeConfirmacion";
+import LinkDeConfirmacion, { CopiarLinkDeLaFicha } from "./LinkDeConfirmacion";
 import PagosDePersona from "./PagosDePersona";
 import EvaluacionesDePersona from "./EvaluacionesDePersona";
 import HistorialDeTipo from "./HistorialDeTipo";
@@ -246,7 +246,7 @@ export default function PersonaFichaPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
               <ChipDeEstado
                 value={persona.status ?? "activa"}
                 opciones={ESTADOS_PERSONA.map((e) => ({
@@ -278,6 +278,7 @@ export default function PersonaFichaPage() {
                   WhatsApp
                 </a>
               )}
+              <CopiarLinkDeLaFicha personId={personId} />
               {borrando ? (
                 <ConfirmInline
                   question={`¿Eliminar a ${persona.name}?`}

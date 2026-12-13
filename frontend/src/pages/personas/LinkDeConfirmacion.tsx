@@ -1,5 +1,5 @@
 import { hoyEnChile, hoyEnChileMas } from "../../utils/dates";
-import BotonesDelLink from "./BotonesDelLink";
+import BotonesDelLink, { BotonCopiarLink } from "./BotonesDelLink";
 import { detalleDe, ESTADOS, estadoDePersona } from "./confirmaciones";
 import { useConfirmaciones, usePrepararSolo } from "./useConfirmaciones";
 
@@ -7,16 +7,26 @@ import { useConfirmaciones, usePrepararSolo } from "./useConfirmaciones";
 // enviar debería estar en la ficha de cada persona»). Uno por persona, con
 // todos sus turnos de los próximos 60 días. Sin turnos, no se muestra.
 
+const useLinkDe = (personId: number) =>
+  useConfirmaciones(hoyEnChile(), hoyEnChileMas(60), personId);
+
+/** «Copiar link» en el encabezado de la ficha, entre WhatsApp y el basurero
+ *  (Felipe, 13-12-2026). Es el mismo link de la franja de abajo. */
+export function CopiarLinkDeLaFicha({
+  personId,
+}: {
+  readonly personId: number;
+}) {
+  const p = useLinkDe(personId).personas[0];
+  return p ? <BotonCopiarLink p={p} grande /> : null;
+}
+
 export default function LinkDeConfirmacion({
   personId,
 }: {
   readonly personId: number;
 }) {
-  const { personas, sinLink, preparar } = useConfirmaciones(
-    hoyEnChile(),
-    hoyEnChileMas(60),
-    personId,
-  );
+  const { personas, sinLink, preparar } = useLinkDe(personId);
   usePrepararSolo(sinLink, preparar);
   const p = personas[0];
   if (!p) return null;
@@ -43,7 +53,7 @@ export default function LinkDeConfirmacion({
             .join(" · ")}
         </p>
       </div>
-      <BotonesDelLink p={p} />
+      <BotonesDelLink p={p} sinCopiar />
     </div>
   );
 }
