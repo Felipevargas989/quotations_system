@@ -31,8 +31,7 @@ function detalle(l: LineaDePago) {
 
 function Linea({ l }: { readonly l: LineaDePago }) {
   const chip = {
-    por_pagar: { texto: "Por pagar", clase: "bg-amber-100 text-amber-900" },
-    en_revision: { texto: "En revisión", clase: "bg-sky-100 text-sky-900" },
+    por_pagar: { texto: "Pendiente", clase: "bg-amber-100 text-amber-900" },
     pagado: {
       texto: l.pagado_el ? `Pagado ${corta(l.pagado_el)}` : "Pagado",
       clase: "bg-emerald-100 text-emerald-900",
@@ -70,12 +69,10 @@ function Linea({ l }: { readonly l: LineaDePago }) {
 
 function Grupo({
   titulo,
-  nota,
   lineas,
   tope = Infinity,
 }: {
   readonly titulo: string;
-  readonly nota?: string;
   readonly lineas: readonly LineaDePago[];
   readonly tope?: number;
 }) {
@@ -85,7 +82,6 @@ function Grupo({
   return (
     <section>
       <h2 className="text-base font-bold text-gray-900">{titulo}</h2>
-      {nota && <p className="text-sm text-gray-600">{nota}</p>}
       <ul className="mt-2 divide-y divide-gray-100 rounded-2xl bg-white shadow-sm">
         {visibles.map((l, i) => (
           <Linea key={`${l.dia}-${String(i)}`} l={l} />
@@ -212,13 +208,11 @@ export default function MisPagos({
     );
   if (!pagos) return <Clave codigo={codigo} color={color} onAbrir={onAbrir} />;
 
-  const vacio =
-    pagos.por_pagar.length + pagos.en_revision.length + pagos.pagado.length ===
-    0;
+  const vacio = pagos.por_pagar.length + pagos.pagado.length === 0;
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-amber-300 bg-amber-100 p-5 text-amber-950">
-        <p className="text-sm font-semibold">Por pagar</p>
+        <p className="text-sm font-semibold">Pendiente de pago</p>
         <p className="text-3xl font-bold tabular-nums">{pesos(pagos.saldo)}</p>
         <p className="mt-0.5 text-sm">
           {pagos.dias === 0
@@ -233,12 +227,7 @@ export default function MisPagos({
           Cuando trabajes tu primer turno, lo verás acá.
         </p>
       )}
-      <Grupo titulo="Por pagar" lineas={pagos.por_pagar} />
-      <Grupo
-        titulo="En revisión"
-        nota="Aún no suma al saldo"
-        lineas={pagos.en_revision}
-      />
+      <Grupo titulo="Pendiente de pago" lineas={pagos.por_pagar} />
       <Grupo titulo="Pagado" lineas={pagos.pagado} tope={DE_ENTRADA} />
     </div>
   );

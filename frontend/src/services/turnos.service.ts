@@ -45,7 +45,7 @@ export interface LineaDePago {
   jornada: number | null;
   propina: number;
   total: number | null;
-  estado: "por_pagar" | "en_revision" | "pagado";
+  estado: "por_pagar" | "pagado";
   pagado_el: string | null;
 }
 
@@ -53,7 +53,6 @@ export interface PagosDeLaPersona {
   saldo: number;
   dias: number;
   por_pagar: LineaDePago[];
-  en_revision: LineaDePago[];
   pagado: LineaDePago[];
 }
 

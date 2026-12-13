@@ -2322,8 +2322,12 @@ son la clave y la duración.
 
 La página tiene dos pestañas. **«Mis turnos»**: el mes, de lunes a domingo
 (confirmado verde, por confirmar ámbar, trabajado azul, «no puedo» rojo), y
-abajo la lista de siempre, de hoy en adelante. **«Mis pagos»**: el saldo y tres
-grupos, «Por pagar», «En revisión» y «Pagado».
+abajo la lista de siempre, de hoy en adelante. **«Mis pagos»**: lo pendiente de
+pago y dos grupos, «Pendiente de pago» y «Pagado».
+
+**Lo trabajado es deuda** (Felipe, 13-12, al verla en producción): *«Si está
+trabajado, si se vino, no lo eliminamos, no lo ajustamos, debería aparecer como
+pendiente de pago.»* Salió el grupo «En revisión», que dejaba el saldo en $0.
 
 **En qué está cada peso** (`turnos/mis-pagos.ts`; la jornada y la propina por
 separado, porque pueden ir en nóminas distintas):
@@ -2331,16 +2335,14 @@ separado, porque pueden ir en nóminas distintas):
 | Estado | Cuándo | ¿Suma? |
 |---|---|---|
 | Pagado | Su marca en `payroll_people` (§22), con la foto y el `paid_at` en día de Chile | No |
-| Por pagar | Liquidado (`estaLiquidado`, la regla de la nómina), o ya en una nómina o anticipo sin procesar | **Sí** |
-| En revisión | Trabajado y sin liquidar | No |
+| Pendiente de pago | Trabajado, esté o no liquidado, o ya en una nómina o anticipo sin procesar | **Sí** |
 
-1. **Sin evento manda la propina de ese día**, igual que en la nómina: en
-   revisión hasta que quede repartida; después, por pagar.
-2. **Trabajado** es un día que ya pasó, o el de hoy si está confirmado. No
+1. **La propina** aparece cuando se reparte: hasta entonces no hay monto.
+2. **Trabajado** es un día que ya pasó: el de hoy se debe desde mañana. No
    cuenta el día que avisó que no podía y nadie volvió a confirmar.
 3. La fila de solo propina va solo si tiene propina, y se junta con la jornada
    de ese día cuando están en el mismo estado.
-4. Sin monto y sin liquidar dice «Por definir» y no suma.
+4. Sin monto dice «Por definir» y no suma.
 5. **Ningún monto trabajado viaja sin la clave.** El calendario recibe solo los
    días. Sigue valiendo la regla 8: ni evento, ni cliente, ni apellido, y
    tampoco RUT ni datos bancarios.
@@ -2353,8 +2355,8 @@ clave, en un solo paso, para que probar muchas a la vez no sirva. Sin RUT en la
 ficha, la página pide que el equipo lo complete y no muestra nada.
 
 **Cuánto dura.** Hasta 30 días después de su último pago o de su último turno,
-lo que sea posterior, y **no vence mientras tenga algo por pagar o en
-revisión**. Se calcula al abrir (`sigueVigente`): los links de antes siguen con
+lo que sea posterior, y **no vence mientras tenga algo pendiente de
+pago**. Se calcula al abrir (`sigueVigente`): los links de antes siguen con
 su mismo código. `enlaces_de_turnos.hasta` quedó como «el último turno que el
 link ya le mostró» y solo decide si hay que prepararlo de nuevo.
 

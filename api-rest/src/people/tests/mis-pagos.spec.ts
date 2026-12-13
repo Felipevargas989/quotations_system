@@ -139,7 +139,7 @@ function armar(
       findOne: () => Promise.resolve({ data: { name: 'Valle del Sol' } }),
     } as never,
     { get: () => 'https://www.eventi-app.com' } as never,
-    new MisPagosService(new MisPagosRepository(base), deTurnos, personas),
+    new MisPagosService(new MisPagosRepository(base), deTurnos),
     logger,
   );
   const link = tablas.enlaces_de_turnos[0] as ReturnType<typeof enlace>;
@@ -161,17 +161,17 @@ const PAGADA = {
 };
 
 describe('«Mis pagos»: en qué está cada peso', () => {
-  it('trabajado con el evento sin liquidar: en revisión, no suma', async () => {
+  it('trabajado con el evento sin liquidar: es deuda y suma', async () => {
     const p = await armar([jornada(1)]).pagos();
-    expect(p).toMatchObject({ saldo: 0, dias: 0, por_pagar: [], pagado: [] });
-    expect(p.en_revision).toEqual([
+    expect(p).toMatchObject({ saldo: 27000, dias: 1, pagado: [] });
+    expect(p.por_pagar).toEqual([
       {
         dia: hace(5),
         cargo: 'Garzón',
         jornada: 27000,
         propina: 0,
         total: 27000,
-        estado: 'en_revision',
+        estado: 'por_pagar',
         pagado_el: null,
       },
     ]);
@@ -190,7 +190,7 @@ describe('«Mis pagos»: en qué está cada peso', () => {
     ).pagos();
     expect(p.por_pagar.map((l) => l.total)).toEqual([35000, 30000, 10000]);
     expect(p.por_pagar[0]).toMatchObject({ jornada: 27000, propina: 8000 });
-    expect(p).toMatchObject({ saldo: 75000, dias: 3, en_revision: [] });
+    expect(p).toMatchObject({ saldo: 75000, dias: 3 });
   });
 
   it('lo pagado muestra la foto y su fecha en Chile, no el monto de hoy', async () => {
@@ -229,7 +229,7 @@ describe('«Mis pagos»: en qué está cada peso', () => {
           tip_payroll_id: 9,
           propina_pagada: 8000,
         }),
-        // Anticipo pagado y el evento aún abierto: su propina, en revisión.
+        // Anticipo pagado y el evento aún abierto: su propina, por pagar.
         jornada(2, {
           day: hace(6),
           payroll_id: 7,
@@ -243,9 +243,11 @@ describe('«Mis pagos»: en qué está cada peso', () => {
       [27000, 0],
       [27000, 0],
     ]);
-    expect(p.por_pagar).toMatchObject([{ jornada: 0, propina: 8000 }]);
-    expect(p.en_revision).toMatchObject([{ jornada: 0, propina: 5000 }]);
-    expect(p.saldo).toBe(8000);
+    expect(p.por_pagar).toMatchObject([
+      { jornada: 0, propina: 8000 },
+      { jornada: 0, propina: 5000 },
+    ]);
+    expect(p.saldo).toBe(13000);
   });
 
   it('solo propina: va si tiene propina, junto a la jornada de ese día', async () => {
@@ -260,20 +262,19 @@ describe('«Mis pagos»: en qué está cada peso', () => {
         day: hace(10),
       }),
     ]).pagos();
-    expect(p.en_revision.map((l) => [l.dia, l.total])).toEqual([
+    expect(p.por_pagar.map((l) => [l.dia, l.total])).toEqual([
       [hace(5), 30000],
       [hace(10), 2000],
     ]);
   });
 
-  it('sin evento manda la propina de ese día, como en la nómina', async () => {
+  it('sin evento también es deuda, con la propina repartida o no', async () => {
     const solo = { quotation_id: null, quotations: null };
     const p = await armar([
       jornada(1, { ...solo, day: hace(8) }),
       jornada(2, { ...solo, day: hace(5) }),
     ]).pagos();
-    expect(p.por_pagar.map((l) => l.dia)).toEqual([hace(8)]);
-    expect(p.en_revision.map((l) => l.dia)).toEqual([hace(5)]);
+    expect(p.por_pagar.map((l) => l.dia)).toEqual([hace(5), hace(8)]);
   });
 
   it('fuera: planta, día quitado, evento caído, lo que viene y el «no puedo»', async () => {
@@ -283,7 +284,8 @@ describe('«Mis pagos»: en qué está cada peso', () => {
       jornada(3, { quotations: { quotation_status: 'cancelada' } }),
       jornada(4, { quotations: { quotation_status: 'rechazada' } }),
       jornada(5, { day: masDias(HOY, 1) }),
-      jornada(6, { day: HOY, status: 'por_confirmar' }),
+      // El de hoy, aunque esté confirmado, se debe desde mañana.
+      jornada(6, { day: HOY }),
       jornada(7, { day: masDias(HOY, 2), status: 'por_confirmar' }),
     ]);
     const { turnos } = await a.turnos.ver(ANA);
@@ -292,7 +294,7 @@ describe('«Mis pagos»: en qué está cada peso', () => {
       { turno: 7, firma: t.firma, respuesta: 'no' },
     ]);
     const p = await a.pagos();
-    expect([...p.por_pagar, ...p.en_revision, ...p.pagado]).toEqual([]);
+    expect([...p.por_pagar, ...p.pagado]).toEqual([]);
   });
 
   it('el «no puedo» de un día que ya pasó no se cobra ni sale trabajado', async () => {
@@ -301,17 +303,18 @@ describe('«Mis pagos»: en qué está cada peso', () => {
     await a.turnos.responder(ANA, [{ ...turnos[0], respuesta: 'no' }]);
     // Pasa un día: la jornada y su respuesta quedan atrás.
     a.tablas.event_staff = [jornada(1, { status: 'por_confirmar' })];
-    expect((await a.pagos()).en_revision).toHaveLength(1);
+    expect((await a.pagos()).por_pagar).toHaveLength(1);
     a.tablas.respuestas_de_turnos[0].firma = firmaDe(
       a.tablas.event_staff[0] as never,
     );
-    expect((await a.pagos()).en_revision).toEqual([]);
+    expect((await a.pagos()).por_pagar).toEqual([]);
     expect((await a.turnos.ver(ANA)).trabajados).toEqual([]);
   });
 
   it('trabajó y su monto no está: «por definir», sin sumar', async () => {
     const p = await armar([jornada(1, { amount: null })]).pagos();
-    expect(p.en_revision).toMatchObject([{ jornada: null, total: null }]);
+    expect(p.por_pagar).toMatchObject([{ jornada: null, total: null }]);
+    expect(p.saldo).toBe(0);
   });
 });
 
@@ -367,7 +370,7 @@ describe('La clave de «Mis pagos»', () => {
     ]);
     for (let i = 0; i < 6; i++) await pagos('0000').catch(() => undefined);
     const beto = await pagos('6543', BETO);
-    expect(beto.en_revision.map((l) => l.total)).toEqual([11111]);
+    expect(beto.por_pagar.map((l) => l.total)).toEqual([11111]);
   });
 
   it('cada link ve solo lo suyo y solo lo de su empresa', async () => {
@@ -380,7 +383,7 @@ describe('La clave de «Mis pagos»', () => {
       ],
       [{ ...PAGADA, person_id: 17 }],
     );
-    expect((await pagos()).en_revision.map((l) => l.total)).toEqual([27000]);
+    expect((await pagos()).por_pagar.map((l) => l.total)).toEqual([27000]);
     // La clave de otra persona no abre este link.
     await expect(pagos('6543')).rejects.toThrow('No pudimos mostrar');
     const ceci = await pagos('4321', AJENA);
@@ -421,7 +424,7 @@ describe('Hasta cuándo sirve el link', () => {
     await expect(con(31)).rejects.toThrow('no está');
   });
 
-  it('no vence mientras tenga algo por pagar o en revisión', async () => {
+  it('no vence mientras tenga algo por pagar', async () => {
     for (const q of ['cerrado', 'abierto']) {
       const a = armar([jornada(1, { quotation_id: q, day: hace(200) })]);
       a.link.hasta = hace(200);
