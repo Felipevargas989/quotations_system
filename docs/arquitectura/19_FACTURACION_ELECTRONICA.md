@@ -5042,3 +5042,24 @@ con error.
   Con los permisos de fábrica no cambia nada. «✓ Emitir» sigue pidiendo el
   permiso de quien emite en cada origen.
 
+### 9.85 El PDF de la factura, una sola vez en el evento (14-12-2026)
+
+**El caso (factura N° 421, cotización 429).** Se emitió una sola vez, pero su
+PDF quedó anotado dos veces en los Documentos del evento: el reintento de
+después de emitir (§9.33) y «Ver» en la lista lo pidieron casi a la vez.
+Seis minutos después se quitó una de las dos líneas, y con ella se borró el
+archivo del balde, que era el mismo para ambas. Las facturas 395, 403 y 411
+tenían la misma línea repetida. Felipe: *"arreglemos que quede una sola vez
+en los documentos"*.
+
+- **Se trae una vez.** `guardarCopiaDelPdf` recuerda los PDF que están en
+  camino: el segundo que lo pide espera al primero.
+- **Se anota una vez.** `agregarAlEvento` no repite una línea con el mismo
+  archivo en el mismo evento.
+- **Quitar una línea no borra un archivo que otro usa.** `StorageService.remove`
+  conserva el archivo si hay otra línea de Documentos con él o si es el
+  `pdf_path` de un documento tributario (lo abre también la lista de
+  Facturación). La línea igual se quita. Si la consulta falla, no se borra.
+
+Solo motor, sin migración. Pruebas: `copia-del-pdf.spec.ts` y
+`storage.service.spec.ts`.

@@ -220,7 +220,7 @@ Formas de llegar a Post-Venta:
    - `extraerRuta` y `verificarDueno` revisan que el primer tramo sea `c<empresa>`; en las rutas viejas buscan la empresa de la cotización.
    - Se firma un enlace de 300 s y se muestra en un `iframe` (PDF) o un `img`.
    - "Descargar" agrega `download=` al enlace.
-6. Borrar: `ConfirmInline` → `deleteStorageFileByUrl` (`POST /storage/delete` → `StorageService.remove`) → `deleteDocument` (`DELETE /event-documents/:id` → `EventDocumentsRepository.delete`, que verifica la pertenencia con `quotations!inner(company_id)`).
+6. Borrar: `ConfirmInline` → `deleteStorageFileByUrl` (`POST /storage/delete` → `StorageService.remove`) → `deleteDocument` (`DELETE /event-documents/:id` → `EventDocumentsRepository.delete`, que verifica la pertenencia con `quotations!inner(company_id)`). Desde el 14-12-2026 el archivo se conserva si otra línea de Documentos lo usa o si es el PDF de una factura emitida (doc 19 §9.85); la línea se quita igual.
 
 ### 5.3 Marcar realizado y volver a aceptada
 1. "Marcar realizado" aparece si el evento no está anulado ni realizado, y abre una pregunta en línea. Si `facturasQuery` no trae ningún documento `facturas`, agrega "Ojo: este evento no tiene ninguna factura cargada en Documentos". Avisa, pero no bloquea.
