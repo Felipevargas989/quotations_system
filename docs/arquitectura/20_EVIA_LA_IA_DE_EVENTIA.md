@@ -1376,7 +1376,7 @@ Pruebas: `frontend/src/pages/postventa/FormularioDeRegistro.test.tsx`
 («El comprobante primero»: orden, bloqueado mientras lee, suelto al terminar,
 al fallar, sin comprobante y por tiempo, lo leído se corrige, efectivo sin
 adjuntar).
-### 27.2 El voucher de tarjeta con propina (Felipe, 11-12-2026; EN EL LABORATORIO)
+### 27.2 El voucher de tarjeta con propina (Felipe, 11 y 14-12-2026; EN PRODUCCIÓN desde el 14-12-2026, PR #513)
 
 > Rama `feature/voucher-y-varita`; **migración 245** (se corre a mano,
 > antes del motor). Felipe: *«los pagos con tarjeta a veces llevan propina,

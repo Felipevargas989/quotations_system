@@ -1,5 +1,5 @@
 -- 245 · EL VOUCHER CON PROPINA (doc 20 §27.2, Felipe 11-12-2026).
--- EN EL LABORATORIO, no en producción.
+-- Aplicada en las dos bases; en producción el 14-12-2026 (PR #513).
 --
 -- lecturas_de_comprobantes (migración 240) guarda además lo que BelIA leyó
 -- de un voucher de tarjeta: la propina, el total cobrado y si fue débito o

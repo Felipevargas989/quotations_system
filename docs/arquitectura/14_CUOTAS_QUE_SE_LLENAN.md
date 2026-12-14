@@ -274,7 +274,7 @@ transferencias.
    (pendiente o vencida según la fecha en Chile). No se funden: el flujo
    de caja sigue viendo cuándo se espera cada peso.
    **Salvo la cuota que quedó a medias (Felipe, 11-12-2026, caso 798;
-   EN EL LABORATORIO, rama `feature/varita-junta-la-diferencia`)**: lo
+   EN PRODUCCIÓN desde el 14-12-2026, PR #513)**: lo
    que le faltó se **suma a la primera cuota pendiente que sigue**, que
    conserva su fecha, su comentario y su fila; las demás pendientes no se
    tocan y no hay umbral de «chica» (`juntarLaDiferencia`). Sin cuota que
