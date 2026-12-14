@@ -169,6 +169,31 @@ que llega de Aloha.
   tenían boleta ($2.756.469; Felipe: *"sí"*) y para las de $1 de un grupo
   que se cobra en el evento.
 
+### 4.3 La reserva en dólares (Felipe, 14-12-2026: *"sí, prepáralo"*)
+
+Booking manda las reservas en dólares. Con la VDSQ-000994 Aloha tenía un
+pago de $130.000, pero la API entrega `paid_amount` en la moneda de la
+reserva (126.36) y Eventia lo leía como $126 por boletear.
+
+- **La moneda.** La API trae `currency` (medido el 14-12-2026 en el registro
+  del motor; no trae los pagos). Se guarda en `reservas_de_aloha.moneda`,
+  con lo pagado en ella en `pagado_en_moneda` (migración 249).
+- **En otra moneda, los pesos los escribe quien emite** (`monto`), según el
+  voucher: es la única excepción a «el monto no lo escribe nadie». Recepción
+  también lo escribe, en su solicitud, y quien aprueba lo ve. El motor ataja
+  un cero de más o de menos (US$: entre 500 y 2.000 pesos por dólar) y en
+  una reserva en pesos ignora el monto escrito.
+- **«Ya está facturado»** también pide los pesos del documento: es lo que
+  muestra la nota de venta.
+- **Cuándo vuelve a aparecer.** No se restan pesos de dólares: con un
+  documento, la reserva sale de la lista; si entra un pago después de ese
+  documento, vuelve. Sin nada pagado y con documento, «Revisar».
+- **La caja** (§6) no cuenta un pago en otra moneda.
+- **Lo que no arregla:** el origen. Mientras la propiedad esté en dólares en
+  Booking, cada reserva suya pide los pesos a mano.
+- Las filas de antes de la 249 quedan en CLP hasta que se vuelvan a leer
+  (otro aviso, o al intentar emitir, que se detiene y pide el monto).
+
 ## 5. Boleta al pagar y cierre de cabañas (Felipe aprobó la maqueta el 30-11-2026: *"sí, al lab"*)
 
 Felipe, 30-11-2026: *"cuando reservan cabañas y se registre pago eso se

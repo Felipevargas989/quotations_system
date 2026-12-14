@@ -26,7 +26,14 @@ export interface ReservaPorBoletear {
   pagado: number;
   saldo: number;
   boleteado: number;
+  /** En pesos; 0 si la reserva está en otra moneda. */
   por_boletear: number;
+  /** Doc 26 §4.3: la moneda de la reserva (Booking manda «USD») y lo
+   *  pagado en ella. */
+  moneda?: string;
+  pagado_en_moneda?: number | null;
+  /** Falta boletear y los pesos los escribe quien emite. */
+  pide_monto?: boolean;
   /** Hay una solicitud por aprobar o una boleta enviándose. */
   en_camino: boolean;
   /** Doc 26 §5.6: hizo check-in en Aloha, o pasó su llegada sin
@@ -55,6 +62,8 @@ export const boletearReserva = async (
     /** Doc 26 §4.1: «Emitir DTE», boleta o factura (con su receptor). */
     tipo: "boleta" | "factura";
     receptor?: Receptor;
+    /** §4.3: los pesos cobrados, solo en otra moneda. */
+    monto?: number;
   },
 ): Promise<{
   solicitud?: Solicitud;
@@ -87,11 +96,13 @@ export const getContactoDeReserva = async (
  *  recepción. */
 export const marcarYaBoleteada = async (
   reservaId: string,
+  /** §4.3: los pesos del documento, solo en otra moneda. */
+  monto?: number,
 ): Promise<{ boleteado_fuera: number }> =>
   (await apiRequest(
     `${base}/reservas/${encodeURIComponent(reservaId)}/ya-boleteada`,
     "POST",
-    {},
+    monto ? { monto } : {},
   )) as { boleteado_fuera: number };
 
 /**

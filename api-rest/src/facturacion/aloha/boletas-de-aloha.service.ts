@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
+import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import { ReservasDeAlohaRepository } from 'src/aloha/reservas.repository';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
@@ -22,10 +23,14 @@ import {
   cabanaCorta,
   conLoDeFuera,
   desdeDePorBoletear,
+  enOtraMoneda,
   facturaDeLaReserva,
+  faltaEnOtraMoneda,
   filasPorBoletear,
   lineaDeLaReserva,
   porBoletearDe,
+  problemaDelMonto,
+  type BoleteadoDeLaReserva,
 } from './por-boletear';
 
 /**
@@ -33,7 +38,9 @@ import {
  * lo boleteado, cuando el huésped hace check-in en Aloha (o al día
  * siguiente de su llegada si no lo hizo, doc 26 §5.6). Recepción manda la solicitud
  * (doc 19 §9.45); los demás cargos emiten directo. El monto nunca lo
- * escribe nadie: sale de Aloha, leído de nuevo justo antes de boletear.
+ * escribe nadie: sale de Aloha, leído de nuevo justo antes de boletear. La
+ * excepción es la reserva en otra moneda (doc 26 §4.3): los pesos cobrados
+ * los escribe quien emite.
  */
 @Injectable()
 export class BoletasDeAlohaService {
@@ -94,6 +101,23 @@ export class BoletasDeAlohaService {
     }
   }
 
+  /** Los pesos del documento: lo pagado en Aloha menos lo boleteado; en
+   *  otra moneda (doc 26 §4.3), los que escribió quien emite. */
+  private montoDe(
+    reserva: ReservaDeAloha,
+    b: BoleteadoDeLaReserva,
+    escrito: number | undefined,
+  ): number {
+    const otra = enOtraMoneda(reserva);
+    const pesos = otra ? 0 : porBoletearDe(reserva.pagado, b.monto);
+    if (otra ? !faltaEnOtraMoneda(reserva, b) : pesos <= 0)
+      throw new BadRequestException('Esta reserva no tiene nada por boletear');
+    if (!otra) return pesos;
+    const problema = problemaDelMonto(reserva, escrito, b.monto);
+    if (problema) throw new BadRequestException(problema);
+    return escrito as number;
+  }
+
   async boletear(user: User, reservaId: string, dto: BoletaDeAlohaDto) {
     const companyId = user.company_id;
     if (!(await this.reservas.una(companyId, reservaId)))
@@ -116,9 +140,7 @@ export class BoletasDeAlohaService {
       throw new ConflictException(
         'Esta reserva ya tiene una boleta en camino: espera que se apruebe o se rechace.',
       );
-    const monto = porBoletearDe(reserva.pagado, b.monto);
-    if (monto <= 0)
-      throw new BadRequestException('Esta reserva no tiene nada por boletear');
+    const monto = this.montoDe(reserva, b, dto.monto);
     if (dto.tipo === 'factura') return this.facturar(user, reserva, monto, dto);
 
     const pedido = {
@@ -158,7 +180,7 @@ export class BoletasDeAlohaService {
    * «Cabañas»; si después pagan más, aparece solo la diferencia. Nunca
    * recepción: sacaría una venta de la lista sin documento.
    */
-  async yaBoleteada(user: User, reservaId: string) {
+  async yaBoleteada(user: User, reservaId: string, montoEscrito?: number) {
     recepcionSolicita(user);
     const companyId = user.company_id;
     const reserva = await this.reservas.una(companyId, reservaId);
@@ -174,9 +196,7 @@ export class BoletasDeAlohaService {
       throw new ConflictException(
         'Esta reserva tiene un documento en camino: espera que se apruebe o se rechace.',
       );
-    const monto = porBoletearDe(reserva.pagado, b.monto);
-    if (monto <= 0)
-      throw new BadRequestException('Esta reserva no tiene nada por boletear');
+    const monto = this.montoDe(reserva, b, montoEscrito);
     await this.reservas.boleteadoFuera(
       companyId,
       reservaId,

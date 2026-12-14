@@ -205,4 +205,57 @@ describe("Cabañas por boletear", () => {
       screen.getByRole("button", { name: /Solicitar seleccionadas/ }),
     ).toBeInTheDocument();
   });
+
+  it("doc 26 §4.3: la reserva en dólares muestra US$ y pide los pesos para emitir", async () => {
+    vi.mocked(api.getPorBoletearAloha).mockResolvedValue({
+      conectado: true,
+      reservas: [
+        reserva({
+          pagado: 126,
+          por_boletear: 0,
+          moneda: "USD",
+          pagado_en_moneda: 126.36,
+          pide_monto: true,
+        }),
+      ],
+    });
+    pintar(false);
+    expect(await screen.findByText("US$126,36")).toBeInTheDocument();
+    expect(screen.queryByText(/\$126(?!,)/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Emitir seleccionadas (1)" }),
+    );
+    expect(screen.getByText(/Falta el monto en pesos/)).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Monto en pesos de Cabaña 4" }),
+      { target: { value: "130000" } },
+    );
+    expect(screen.queryByText(/Falta el monto en pesos/)).toBeNull();
+  });
+
+  it("doc 26 §4.3: «Ya está facturado» de una en dólares también pide los pesos", async () => {
+    vi.mocked(api.getPorBoletearAloha).mockResolvedValue({
+      conectado: true,
+      reservas: [
+        reserva({ moneda: "USD", pagado_en_moneda: 126.36, pide_monto: true }),
+      ],
+    });
+    vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
+    pintar(false);
+    await screen.findByText("VDSQ-000623");
+    fireEvent.click(screen.getByRole("button", { name: "No emitir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+    expect(api.marcarYaBoleteada).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Monto del documento/), {
+      target: { value: "130000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+    await waitFor(() =>
+      expect(api.marcarYaBoleteada).toHaveBeenCalledWith(
+        "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
+        130000,
+      ),
+    );
+  });
 });

@@ -50,6 +50,28 @@ describe('el pago de la reserva', () => {
     expect(pagoDeLaReserva(r, 'tx_2')?.medio).toBe('efectivo');
   });
 
+  it('un pago en dólares no entra a la caja como pesos (doc 26 §4.3)', () => {
+    const r = {
+      ...reserva([
+        {
+          id: 'tx_5',
+          amount: { amount: '110.59', currency: 'USD' },
+          method: 'card',
+        },
+        {
+          id: 'tx_6',
+          amount: { amount: '130000', currency: 'CLP' },
+          method: 'card',
+        },
+        { id: 'tx_7', amount: '110.59', method: 'card' },
+      ]),
+      currency: 'USD',
+    };
+    expect(pagoDeLaReserva(r, 'tx_5')).toBeNull();
+    expect(pagoDeLaReserva(r, 'tx_6')?.monto).toBe(130000);
+    expect(pagoDeLaReserva(r, 'tx_7')).toBeNull();
+  });
+
   it('un reembolso o un pago en cero no es cobro', () => {
     const r = reserva([
       { id: 'tx_3', direction: 'out', amount: 1000, method: 'card' },
