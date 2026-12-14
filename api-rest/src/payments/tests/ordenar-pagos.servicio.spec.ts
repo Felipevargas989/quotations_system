@@ -679,3 +679,40 @@ describe('El número de operación (caso 486, migración 248)', () => {
     expect(base.ordenarRepo.guardarLectura).not.toHaveBeenCalled();
   });
 });
+
+describe('El abono visto en el banco (casos 411, 481 y 552)', () => {
+  it('lo rechazado antes se lee otra vez y, si ahora vale, ordena', async () => {
+    const base = new Base();
+    ejemplo(base);
+    Object.assign(base.lecturas[0], {
+      es_comprobante: false,
+      monto: null,
+      fecha: null,
+      medio: null,
+    });
+    base.ordenarRepo.descargarComprobante.mockResolvedValue(Buffer.from('x'));
+    base.lector.leer.mockResolvedValue({
+      propuesta: {
+        monto: 1376000,
+        fecha: HOY_LEJANO,
+        medio: 'Transferencia',
+      },
+      avisos: [],
+    });
+    const r = await base.servicios().varita.proponer(Q, 1);
+    expect(base.lector.leer).toHaveBeenCalledTimes(1);
+    expect(r.puede).toBe(true);
+    expect(r.pagos[0].comprobante).toBe('calza');
+  });
+
+  it('si sigue sin parecer un comprobante, no ordena', async () => {
+    const base = new Base();
+    ejemplo(base);
+    base.lecturas[0].es_comprobante = false;
+    base.ordenarRepo.descargarComprobante.mockResolvedValue(Buffer.from('x'));
+    base.lector.leer.mockResolvedValue({ propuesta: null, avisos: [] });
+    const r = await base.servicios().varita.proponer(Q, 1);
+    expect(r.puede).toBe(false);
+    expect(JSON.stringify(r.pendientes)).toMatch(/no parece un comprobante/);
+  });
+});

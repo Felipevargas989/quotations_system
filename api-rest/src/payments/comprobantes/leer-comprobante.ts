@@ -35,6 +35,8 @@ export type TipoDeTarjeta = (typeof TIPOS_DE_TARJETA)[number];
 export const ESQUEMA_DEL_COMPROBANTE = {
   type: 'object',
   properties: {
+    // Va primero: la IA decide qué es antes de decir si vale.
+    movimiento_del_banco: { type: 'string', enum: ['abono', 'cargo', ''] },
     es_comprobante_de_pago: { type: 'boolean' },
     monto: { type: 'integer' },
     fecha: { type: 'string' },
@@ -46,6 +48,7 @@ export const ESQUEMA_DEL_COMPROBANTE = {
     hora: { type: 'string' },
   },
   required: [
+    'movimiento_del_banco',
     'es_comprobante_de_pago',
     'monto',
     'fecha',
@@ -61,7 +64,9 @@ export const ESQUEMA_DEL_COMPROBANTE = {
 
 export const instruccionesDelComprobante = (): string =>
   [
-    'Lees el comprobante de un pago que un cliente le hizo a una empresa chilena: una transferencia bancaria, un depósito, un voucher de tarjeta, la foto de un cheque o un recibo.',
+    'Lees el comprobante de un pago que un cliente le hizo a una empresa chilena: una transferencia bancaria, un depósito, un voucher de tarjeta, la foto de un cheque, un recibo, o el pantallazo del abono tal como le llegó a la empresa a su banco.',
+    '- movimiento_del_banco: ¿es el pantallazo de un movimiento de la cuenta de la empresa en su banco? Puede ser una línea suelta de la cartola (fecha, monto, glosa, saldo, sucursal y número de documento, aunque no tenga títulos) o la ficha del movimiento en un programa de conciliación como Clay (monto con una flecha, fecha, banco y cuenta, «Contraparte», «Glosa» y las pestañas Match, Notas, Archivos y Asientos). «abono» si la plata ENTRÓ a la empresa (flecha hacia arriba, transferencia de un cliente, pago a proveedor hecho por un cliente); «cargo» si SALIÓ (flecha hacia abajo o monto negativo). En una línea de la cartola sin signo: «Transf. NOMBRE» o «Transf. de NOMBRE» es un abono; «Transf. a NOMBRE», un giro, una compra, un pago de la empresa o una comisión son cargos. El primer monto es el del movimiento y el segundo, el saldo. Que la ficha muestre la factura asociada no la convierte en una factura. Vacío si no es un movimiento del banco.',
+    'Si es un abono: es_comprobante_de_pago es true; monto es el del movimiento, nunca el de la factura asociada ni el saldo de la cuenta; fecha es la del movimiento, nunca la del match; medio es Transferencia si la glosa habla de una transferencia o de un pago a proveedor, y vacío si no se sabe; operacion y hora, vacías.',
     '- es_comprobante_de_pago: false si el documento no es el comprobante de un pago (una cotización, una factura, una orden de compra, una foto cualquiera).',
     '- monto: lo pagado, en pesos chilenos, entero y sin puntos. Si hay varios montos, el que se transfirió o se pagó, nunca un saldo de la cuenta ni una comisión. Si no se lee, 0.',
     '- fecha: el día en que se hizo el pago, tal como lo imprime el comprobante (hora de Chile), en formato AAAA-MM-DD. Nunca la fecha de hoy ni una inventada. Si no se lee, vacía.',
@@ -122,7 +127,13 @@ export function lecturaDelComprobante(
   hoy: string,
 ): ResultadoDeLectura {
   const r = (crudo ?? {}) as Record<string, unknown>;
-  if (r.es_comprobante_de_pago !== true) {
+  // Un abono visto en el banco prueba el pago aunque la IA dude de que sea un
+  // «comprobante»; un cargo, nunca (plata que salió).
+  const delBanco = r.movimiento_del_banco === 'abono';
+  if (
+    r.movimiento_del_banco === 'cargo' ||
+    (r.es_comprobante_de_pago !== true && !delBanco)
+  ) {
     return { propuesta: null, avisos: [NO_ES] };
   }
   const avisos: string[] = [];
@@ -158,8 +169,11 @@ export function lecturaDelComprobante(
   if (monto === null && fecha === null && medio === null) {
     return { propuesta: null, avisos: [NO_ES] };
   }
-  const operacion = operacionLeida(r.operacion);
-  const hora = horaLeida(r.hora);
+  // El movimiento del banco no trae un número propio: lo que se parece (el RUT
+  // dentro de la glosa) se repite en cada pago del mismo cliente, y dos pagos
+  // distintos quedarían como uno repetido.
+  const operacion = delBanco ? null : operacionLeida(r.operacion);
+  const hora = delBanco ? null : horaLeida(r.hora);
   const distintivo = { ...(operacion && { operacion }), ...(hora && { hora }) };
   if (!deTarjeta)
     return { propuesta: { monto, fecha, medio }, avisos, ...distintivo };

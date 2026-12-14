@@ -602,6 +602,17 @@ los demás quedan «sin leer» y el siguiente apretón sigue (lo leído se
 guarda en `lecturas_de_comprobantes`, una caché por ruta). Una lectura que
 falla queda «sin leer» y no bota la propuesta.
 
+**El abono visto en el banco también vale (Felipe, 14-12-2026, casos 411, 481
+y 552; EN PRODUCCIÓN desde el 14-12-2026, PR #515, sin migración).** El equipo respalda muchas
+transferencias con el pantallazo de Clay (la ficha del abono) o con la línea
+de la cartola, y BelIA los rechazaba: «no parece un comprobante». Ahora los
+lee si son un **abono**; un cargo no vale. Toma el monto y la fecha del
+movimiento, nunca los de la factura asociada. No guarda número de operación
+ni hora: la glosa trae el RUT del cliente, que se repite en cada pago, y dos
+pagos distintos parecerían uno repetido. Si coinciden en monto y día con otro,
+la varita avisa y no ordena. Lo que no pareció un comprobante no se da por
+leído: se mira otra vez en cada apretón, después de los que nunca se leyeron.
+
 #### Rectificar un pago (Felipe, 11-12-2026, falla del 496)
 
 En el #496 del laboratorio (el 353 con su reembolso de $37.350 y un
