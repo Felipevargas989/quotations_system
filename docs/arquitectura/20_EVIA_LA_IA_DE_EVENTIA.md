@@ -1376,6 +1376,43 @@ Pruebas: `frontend/src/pages/postventa/FormularioDeRegistro.test.tsx`
 («El comprobante primero»: orden, bloqueado mientras lee, suelto al terminar,
 al fallar, sin comprobante y por tiempo, lo leído se corrige, efectivo sin
 adjuntar).
+### 27.2 El voucher de tarjeta con propina (Felipe, 11 y 14-12-2026; EN PRODUCCIÓN desde el 14-12-2026, PR #513)
+
+> Rama `feature/voucher-y-varita`; **migración 245** (se corre a mano,
+> antes del motor). Felipe: *«los pagos con tarjeta a veces llevan propina,
+> a veces no (…) BelIA debe ser capaz de distinguir la propina del total o
+> del saldo nuestro cuando sea pago con tarjeta, débito o crédito»*.
+
+- **Qué lee.** En un voucher de tarjeta BelIA lee el **consumo** (lo
+  comprado sin propina), la **propina** (0 si no trae), el **total**
+  cobrado y si fue **débito o crédito** (`ESQUEMA_DEL_COMPROBANTE`,
+  `voucherDelComprobante` en `leer-comprobante.ts`).
+- **La propina no entra al pago** (Felipe, 14-12-2026: *«una parte que es
+  propina y una parte que es la cuota (…) que la propina no entre (…) en el
+  registro de pago»*). En «Monto» va solo la cuota; el medio queda
+  «Tarjeta». La propina no es pago, ni sobrante, ni reembolso o adicional,
+  y no se conecta con el módulo de propinas: *«no es necesario anotar en
+  ninguna parte»*. Una línea azul dice cuánto se descontó
+  (`LineaDelVoucher.tsx`); sin propina no hay línea.
+- **Cuadra, se descuenta o se pide a mano.** Cuota + propina tiene que dar
+  el total. Si BelIA leyó el total como cuota, o no leyó la cuota pero sí
+  la propina, el motor resta: total − propina. Si no cuadra de otra forma,
+  no propone monto y pide en ámbar la cuota a mano. Reemplaza el «BelIA
+  nunca corrige sola» del 11-12, que dejaba el monto con la propina.
+- **La varita compara con el consumo.** La caché `lecturas_de_comprobantes`
+  guarda además `propina`, `total` y `tarjeta` (245). Una lectura
+  «Tarjeta» con la propina vacía es de antes de la 245 (su monto pudo ser
+  el total con propina): la varita la vuelve a leer. En las nuevas la
+  propina nunca queda vacía (0 si no se leyó).
+- **El efectivo** sigue sin comprobante. Una transferencia no trae voucher
+  aunque la IA invente una propina.
+- **Pruebas.** Motor: `leer-comprobante.spec.ts` (con y sin propina, no
+  cuadra, no separa, transferencia) y `ordenar-pagos.servicio.spec.ts`
+  (la caché vieja se relee, la nueva no). Pantalla:
+  `FormularioDeRegistro.test.tsx` («Voucher de tarjeta con propina»). Los
+  vouchers de prueba son inventados (comercio y tarjeta de prueba, ****
+  0000); no hay datos de ninguna tarjeta real en el repo.
+
 ## 28. «En el hilo»: el correo a pedido en el último hilo con el cliente (10-12-2026; rama `fix/belia-hilo-del-cliente`, sin fusionar)
 
 **Lo que pasó.** El 10-12-2026, en producción, Felipe le pidió a BelIA que

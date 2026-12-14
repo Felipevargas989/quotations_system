@@ -202,8 +202,18 @@ export interface LecturaDelComprobante {
     monto: number | null;
     fecha: string | null;
     medio: string | null;
+    /** Solo en un voucher de tarjeta: el monto es el consumo sin propina. */
+    voucher?: VoucherLeido;
   } | null;
   avisos: string[];
+}
+
+/** Lo que dice un voucher además del consumo (doc 20 §27.2, 11-12-2026). La
+ *  propina es solo información: no es pago, sobrante ni reembolso. */
+export interface VoucherLeido {
+  propina: number | null;
+  total: number | null;
+  tarjeta: "Débito" | "Crédito" | null;
 }
 
 export const leerComprobante = async (
