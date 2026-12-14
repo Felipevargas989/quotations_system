@@ -153,4 +153,26 @@ describe("imprimirHoja", () => {
     expect(hoja.querySelectorAll("th")).toHaveLength(2);
     expect(hoja.querySelector("td")?.getAttribute("colspan")).toBe("2");
   });
+
+  it("con los colores de la empresa, y unos de la casa si no tiene o vienen malos (14-12-2026)", () => {
+    const hojaCon = (marca?: Parameters<typeof imprimirHoja>[2]) => {
+      let html = "";
+      const abrir = vi.spyOn(window, "open").mockReturnValue({
+        document: {
+          write: (h: string) => {
+            html += h;
+          },
+          close: () => undefined,
+        },
+      } as unknown as Window);
+      imprimirHoja(document.createElement("div"), "Plan del día", marca);
+      abrir.mockRestore();
+      return html;
+    };
+    const propia = hojaCon({ primary: "#213A33", secondary: "#E9E2D3" });
+    expect(propia).toContain("border-bottom:3px solid #213A33");
+    expect(propia).toContain("[data-franja-cargo] { background:#E9E2D3");
+    expect(hojaCon()).toContain("border-bottom:3px solid #1e3a8a");
+    expect(hojaCon({ primary: "red;}</style>" })).not.toContain("red;}");
+  });
 });

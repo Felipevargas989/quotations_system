@@ -20,6 +20,8 @@
 // - Lo marcado con `data-bloque-hoja` salta entero a la hoja siguiente si
 //   no cabe (05-12-2026; desde el 10-12-2026, cada cargo con su gente).
 
+import { estiloDeLaHoja, type MarcaDeLaHoja } from "./estiloDeLaHoja";
+
 const escapar = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -63,7 +65,11 @@ export function cuerpoDeLaHoja(nodo: HTMLElement): string {
 }
 
 /** Abre la hoja en una pestaña nueva, lista para imprimir o guardar en PDF. */
-export function imprimirHoja(nodo: HTMLElement, titulo: string) {
+export function imprimirHoja(
+  nodo: HTMLElement,
+  titulo: string,
+  marca?: MarcaDeLaHoja,
+) {
   // Los mismos estilos de la app (Tailwind ya armado), para que la hoja se
   // vea igual que la pantalla.
   const estilos = [
@@ -112,6 +118,8 @@ ${estilos}
   td[data-hoja-col="persona"] { white-space:normal; }
   /* Las tareas AM y PM con su raya: lo vacío se escribe a mano. */
   td[data-celda-tarea] { border-left:1px dashed #d1d5db; }
+  /* El formato de la casa, con los colores de la empresa (14-12-2026). */
+  ${estiloDeLaHoja(marca)}
   /* La hoja usa todo el ancho del papel, sin el marco de la pantalla. */
   .hoja > * { border:0 !important; border-radius:0 !important;
     padding:0 !important; width:100% !important; max-width:none !important; }

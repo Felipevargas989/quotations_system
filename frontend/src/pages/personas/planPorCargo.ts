@@ -24,19 +24,23 @@ export type Cobertura = ReadonlyMap<string, CupoDelDia>;
 const sinTildes = (t: string) =>
   t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
-/** El lugar del cargo en la lista: cocina, garzón, el resto, aseo y
- *  mantención. Por inclusión, para que «Ayudante de cocina» o «Garzón
+/** El lugar del cargo en la lista (Felipe, 14-12-2026): cocina y, bajo
+ *  ella, desconches; garzón y, bajo él, aseo; el resto; y administración
+ *  con recepción y mantención. Por inclusión, para que «Ayudante de cocina» o «Garzón
  *  extra» queden junto a los suyos. */
 export const lugarDelCargo = (cargo: string): number => {
   const c = sinTildes(cargo);
   if (c.includes("cocina")) return 0;
-  if (c.includes("garz")) return 1;
-  if (c.includes("manten")) return 4;
+  if (c.includes("desconch")) return 1;
+  if (c.includes("garz")) return 2;
   if (c.includes("aseo")) return 3;
-  return 2;
+  if (c.includes("administra")) return 5;
+  if (c.includes("recepci")) return 6;
+  if (c.includes("manten")) return 7;
+  return 4;
 };
 
-/** Cocina, Garzón, el resto por abecedario, Aseo y Mantención. */
+/** Por su lugar; a igual lugar (el resto), por abecedario. */
 export const compararCargos = (a: string, b: string): number =>
   lugarDelCargo(a) - lugarDelCargo(b) || a.localeCompare(b, "es");
 

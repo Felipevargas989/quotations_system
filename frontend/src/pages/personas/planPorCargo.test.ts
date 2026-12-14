@@ -72,21 +72,27 @@ const nombres = (g: { gente: readonly Asignacion[] }) =>
   g.gente.map((a) => a.people?.name ?? "Falta por conseguir");
 
 describe("el orden de los cargos", () => {
-  it("cocina, garzón, el resto por abecedario, aseo y mantención", () => {
+  it("cocina y desconches, garzón y aseo, el resto, administración, recepción y mantención (14-12-2026)", () => {
     const cargos = [
       "Mantención",
       "Recepción",
+      "Salvavidas",
       "Personal aseo",
+      "Guardia",
       "Garzón",
+      "Desconches",
       "Administrador",
       "Cocina",
     ].sort(compararCargos);
     expect(cargos).toEqual([
       "Cocina",
+      "Desconches",
       "Garzón",
+      "Personal aseo",
+      "Guardia",
+      "Salvavidas",
       "Administrador",
       "Recepción",
-      "Personal aseo",
       "Mantención",
     ]);
   });
@@ -105,8 +111,8 @@ describe("agruparPorCargo — el jueves 10-12-2026", () => {
     expect(grupos.map((g) => g.cargo)).toEqual([
       "Cocina",
       "Garzón",
-      "Administrador",
       "Personal aseo",
+      "Administrador",
       "Mantención",
     ]);
   });
@@ -165,11 +171,11 @@ describe("la cobertura sumada entre los eventos del día", () => {
     expect(bartender.necesita).toBe(1);
     expect(bartender.sentados).toBe(0);
     expect(bartender.sinNadie).toEqual(["705"]);
-    // Va en su lugar del abecedario: después de Administrador (A < B).
+    // Un cargo del resto va después de aseo y antes de administración.
     expect(grupos.map((g) => g.cargo).slice(0, 4)).toEqual([
       "Cocina",
       "Garzón",
-      "Administrador",
+      "Personal aseo",
       "Bartender",
     ]);
   });
