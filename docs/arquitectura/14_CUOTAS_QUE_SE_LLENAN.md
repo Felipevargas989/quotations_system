@@ -358,7 +358,7 @@ Reglas aprobadas con la maqueta (10-12-2026):
    cada uno está cargado por ese monto pueden ser un pantallazo repetido o
    dos pagos iguales: la varita pregunta y no ordena.
    **Los distingue el número de operación (Felipe, 14-12-2026, caso 486;
-   EN EL LABORATORIO, migración 248)**: BelIA lee además el código de
+   EN PRODUCCIÓN desde el 14-12-2026, PR #514, migración 248)**: BelIA lee además el código de
    aprobación del voucher, o el número de operación de la transferencia, y
    la hora. Con números distintos son pagos distintos y la varita ordena;
    con el mismo, dice que está cargado más de una vez. Si alguno no se lee,
