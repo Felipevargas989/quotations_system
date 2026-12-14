@@ -322,6 +322,29 @@ describe("Voucher de tarjeta con propina", () => {
     );
   });
 
+  it("al cambiar de archivo, el monto del anterior no queda", async () => {
+    leer.mockResolvedValueOnce({
+      propuesta: { monto: 50000, fecha: "2026-12-09", medio: "Tarjeta" },
+      avisos: [],
+    });
+    const { container } = render(<Pantalla />);
+    elegir(container);
+    await waitFor(() =>
+      expect(screen.getByTestId("campos")).toHaveTextContent("50000|"),
+    );
+    leer.mockResolvedValueOnce({
+      propuesta: { monto: null, fecha: "2026-12-10", medio: "Tarjeta" },
+      avisos: ["no pude separar la propina"],
+    });
+    elegir(container);
+    await waitFor(() =>
+      expect(screen.getByTestId("campos")).toHaveTextContent(
+        "0|2026-12-10|Tarjeta",
+      ),
+    );
+    expect(screen.getByTestId("campos")).not.toHaveTextContent("50000");
+  });
+
   it("una transferencia no muestra línea de voucher", async () => {
     leer.mockResolvedValue({
       propuesta: { monto: 1000, fecha: "2026-12-01", medio: "Transferencia" },

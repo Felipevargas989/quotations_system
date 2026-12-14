@@ -35,13 +35,16 @@ export function useLeerComprobante(
     new Set(),
   );
   const [avisos, setAvisos] = useState<string[]>([]);
-  // El voucher leído: la propina solo se muestra, nunca se registra.
+  // El voucher leído: la propina se descontó, nunca se registra.
   const [voucher, setVoucher] = useState<VoucherLeido | null>(null);
   const [superaElSaldo, setSuperaElSaldo] = useState(false);
   const aMano = useRef(new Set<CampoLeido>());
   // Lo último de la pantalla: la respuesta llega después de varios renders.
   const ultimos = useRef(campos);
   ultimos.current = campos;
+  // Los que puso BelIA, para soltar su monto al cambiar de archivo.
+  const deBelia = useRef(propuestos);
+  deBelia.current = propuestos;
   // Si se elige otro archivo antes de que llegue la lectura, gana el último.
   const turno = useRef(0);
 
@@ -64,6 +67,13 @@ export function useLeerComprobante(
       setLeyendo(true);
       setAvisos([]);
       setVoucher(null);
+      // El monto del archivo anterior no vale para este: si ahora no se lee,
+      // queda vacío y la persona lo escribe.
+      if (deBelia.current.has("monto")) {
+        onCampos({ ...ultimos.current, monto: 0 });
+        setPropuestos(new Set());
+        setSuperaElSaldo(false);
+      }
       // Nunca trabado (Felipe, 11-12-2026): si BelIA tarda más que esto,
       // el formulario se suelta y la respuesta tardía ya no cuenta.
       let reloj: ReturnType<typeof setTimeout> | undefined;
