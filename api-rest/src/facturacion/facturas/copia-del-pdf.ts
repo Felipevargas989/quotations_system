@@ -26,7 +26,34 @@ const EN_EL_NOMBRE: Partial<Record<AmbienteDeFacturacion, string>> = {
   prueba: ' (prueba)',
 };
 
-export async function guardarCopiaDelPdf(
+/** Los PDF que se están trayendo ahora, por documento. El reintento al
+ *  emitir y quien aprieta «Ver» pueden pedir el mismo casi a la vez (la
+ *  421, el 14-12-2026): el segundo espera al primero, y el PDF queda una
+ *  sola vez en los Documentos del evento. */
+const enCamino = new Map<string, Promise<DocumentoTributario>>();
+
+export function guardarCopiaDelPdf(
+  repo: DocumentosTributariosRepository,
+  conexion: FacturacionCl,
+  doc: DocumentoTributario,
+  companyId: number,
+  quotationId: string | null,
+): Promise<DocumentoTributario> {
+  const clave = `${companyId}:${doc.id}`;
+  const ya = enCamino.get(clave);
+  if (ya) return ya;
+  const copia = traerLaCopia(
+    repo,
+    conexion,
+    doc,
+    companyId,
+    quotationId,
+  ).finally(() => enCamino.delete(clave));
+  enCamino.set(clave, copia);
+  return copia;
+}
+
+async function traerLaCopia(
   repo: DocumentosTributariosRepository,
   conexion: FacturacionCl,
   doc: DocumentoTributario,

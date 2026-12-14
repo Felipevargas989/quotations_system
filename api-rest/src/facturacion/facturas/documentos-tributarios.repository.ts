@@ -10,6 +10,7 @@ import {
   type DocumentoDeLaCadena,
 } from '../notas/cadena';
 import type { LineaDeLaOC } from '../ordenes-de-compra/leer-orden-de-compra';
+import { anotarEnElEvento } from './anotar-en-el-evento';
 import type { EventoAFacturar, OrdenAFacturar } from './borrador';
 import {
   COLUMNAS,
@@ -779,16 +780,8 @@ export class DocumentosTributariosRepository {
     if (error) throw error;
   }
 
-  /** El PDF en Documentos → Facturas del evento (§9.2). */
+  /** El PDF en Documentos → Facturas del evento (§9.2), una sola vez. */
   async agregarAlEvento(quotationId: string, nombre: string, ruta: string) {
-    const { error } = await this.supabase.client
-      .from('event_documents')
-      .insert({
-        quotation_id: quotationId,
-        category: 'facturas',
-        file_name: nombre,
-        file_url: ruta,
-      });
-    if (error) throw error;
+    await anotarEnElEvento(this.supabase, quotationId, nombre, ruta);
   }
 }
