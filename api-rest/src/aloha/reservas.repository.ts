@@ -24,15 +24,25 @@ export interface ReservaDeAloha {
   pago_visto_en: string | null;
   /** Pesos dados por boleteados fuera de Eventia (migración 226). */
   boleteado_fuera: number;
+  boleteado_fuera_en?: string | null;
+  /** Doc 26 §4.3 (migración 249): si no es CLP, `total`, `pagado` y `saldo`
+   *  NO son pesos. */
+  moneda: string;
+  /** Lo pagado en esa moneda, con decimales; nulo en pesos. */
+  pagado_en_moneda: number | null;
 }
 
 const COLUMNAS =
-  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en, boleteado_fuera';
+  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en, boleteado_fuera, boleteado_fuera_en, moneda, pagado_en_moneda';
 
 /** «168000.00» → 168000. Los montos de Aloha vienen como texto con
  *  decimales; en Chile se boletea en pesos enteros. */
 const pesos = (v: string | number | null | undefined) =>
   Math.round(Number(v ?? 0)) || 0;
+
+/** La moneda de la reserva; si Aloha no la dice, pesos (como siempre). */
+export const monedaDe = (v: string | null | undefined) =>
+  (v ?? '').trim().toUpperCase().slice(0, 3) || 'CLP';
 
 /** La fila que se guarda, desde lo que entrega la API de Aloha. Pura. */
 export const filaDeLaReserva = (r: ReservaDeAlohaApi) => {
@@ -40,6 +50,7 @@ export const filaDeLaReserva = (r: ReservaDeAlohaApi) => {
     .map((p) => (p ?? '').trim())
     .filter(Boolean)
     .join(' ');
+  const moneda = monedaDe(r.currency);
   return {
     reserva_id: r.id,
     codigo: r.code?.slice(0, 40) ?? null,
@@ -55,6 +66,11 @@ export const filaDeLaReserva = (r: ReservaDeAlohaApi) => {
     total: pesos(r.total_price),
     pagado: pesos(r.paid_amount),
     saldo: pesos(r.balance_due),
+    moneda,
+    pagado_en_moneda:
+      moneda === 'CLP'
+        ? null
+        : Math.round(Number(r.paid_amount ?? 0) * 100) / 100 || 0,
   };
 };
 

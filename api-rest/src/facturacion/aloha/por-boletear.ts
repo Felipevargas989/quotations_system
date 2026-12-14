@@ -31,6 +31,8 @@ export const desdeDePorBoletear = (ahora: number = Date.now()) =>
  * - Si lo boleteado pasa lo pagado (un pago revertido o reembolsado después
  *   de boletear), sale en rojo para revisar: eso se arregla con una nota de
  *   crédito, a mano, nunca solo.
+ * - §4.3 (14-12-2026): la reserva en otra moneda (Booking manda dólares) no
+ *   tiene monto en pesos: lo escribe quien emite, según el voucher.
  */
 
 /** Lo que ya va boleteado de una reserva, y si hay una boleta en camino
@@ -38,6 +40,8 @@ export const desdeDePorBoletear = (ahora: number = Date.now()) =>
 export interface BoleteadoDeLaReserva {
   monto: number;
   enCamino: boolean;
+  /** Cuándo se pidió o emitió el último documento que cuenta. */
+  ultimo?: string | null;
 }
 
 export interface FilaPorBoletear {
@@ -55,7 +59,13 @@ export interface FilaPorBoletear {
   pagado: number;
   saldo: number;
   boleteado: number;
+  /** En pesos; 0 si la reserva está en otra moneda (§4.3). */
   por_boletear: number;
+  /** Doc 26 §4.3: la moneda de la reserva y lo pagado en ella. */
+  moneda: string;
+  pagado_en_moneda: number | null;
+  /** Falta boletear y los pesos los escribe quien emite. */
+  pide_monto: boolean;
   en_camino: boolean;
   /** Por qué está en la lista: hizo check-in, o pasó su llegada sin
    *  check-in (doc 26 §5.6). Nada: aún no llega (solo se ve si tiene un
@@ -109,6 +119,53 @@ export const porBoletearDe = (pagado: number, boleteado: number) => {
   return Math.max(0, diferencia);
 };
 
+/** La reserva está en otra moneda: sus montos no son pesos (doc 26 §4.3). */
+export const enOtraMoneda = (r: Pick<ReservaDeAloha, 'moneda'>) =>
+  (r.moneda || 'CLP') !== 'CLP';
+
+/**
+ * Doc 26 §4.3: ¿falta el documento de una reserva en otra moneda? No se
+ * puede restar pesos de dólares: falta si tiene algo pagado y no hay
+ * documento, o si entró un pago después del último.
+ */
+export const faltaEnOtraMoneda = (
+  r: Pick<ReservaDeAloha, 'pagado' | 'pago_visto_en'>,
+  b: BoleteadoDeLaReserva,
+): boolean => {
+  if (r.pagado <= 0) return false;
+  if (b.monto <= 0) return true;
+  if (!r.pago_visto_en || !b.ultimo) return false;
+  return Date.parse(r.pago_visto_en) > Date.parse(b.ultimo);
+};
+
+/** Cuántos pesos puede valer uno, para atajar un cero de más o de menos. */
+const PESOS_POSIBLES: Record<string, readonly [number, number]> = {
+  USD: [500, 2000],
+  EUR: [500, 2500],
+};
+
+/** Lo que está mal en los pesos escritos, o nada si sirven. */
+export const problemaDelMonto = (
+  r: Pick<ReservaDeAloha, 'moneda' | 'pagado_en_moneda'>,
+  monto: number | null | undefined,
+  yaBoleteado: number,
+): string | null => {
+  const pagado = r.pagado_en_moneda ?? 0;
+  const cuanto = `${r.moneda} ${pagado.toLocaleString('es-CL')}`;
+  if (!monto || monto <= 0)
+    return `Esta reserva está en otra moneda (${cuanto}): escribe el monto cobrado en pesos, el del voucher. Si no ves dónde, recarga la página.`;
+  const rango = PESOS_POSIBLES[r.moneda];
+  if (rango && pagado > 0) {
+    const pesos = `$${monto.toLocaleString('es-CL')}`;
+    if (monto > pagado * rango[1])
+      return `${pesos} es mucho para ${cuanto}: revisa el monto del voucher.`;
+    // Con algo ya boleteado puede ser un pago chico: sin piso.
+    if (yaBoleteado <= 0 && monto < pagado * rango[0])
+      return `${pesos} es muy poco para ${cuanto}: va en pesos, el monto del voucher.`;
+  }
+  return null;
+};
+
 /** La factura de una reserva (doc 26 §4.1): al contado, una sola línea con
  *  el monto con IVA y la marca de la reserva. */
 export const facturaDeLaReserva = (
@@ -141,14 +198,23 @@ export const facturaDeLaReserva = (
   };
 };
 
+export const elMasNuevo = (
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null => {
+  if (!a || !b) return a ?? b ?? null;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
+};
+
 /** Lo boleteado en Eventia más lo dado por boleteado fuera («Ya está
  *  boleteada», doc 26 §4.2, migración 226). */
 export const conLoDeFuera = (
-  r: Pick<ReservaDeAloha, 'boleteado_fuera'>,
+  r: Pick<ReservaDeAloha, 'boleteado_fuera' | 'boleteado_fuera_en'>,
   b: BoleteadoDeLaReserva | undefined,
 ): BoleteadoDeLaReserva => ({
   monto: (b?.monto ?? 0) + (r.boleteado_fuera ?? 0),
   enCamino: b?.enCamino ?? false,
+  ultimo: elMasNuevo(b?.ultimo, r.boleteado_fuera_en),
 });
 
 /** Los estados de Aloha que dicen que el huésped llegó. */
@@ -186,9 +252,14 @@ export const filasPorBoletear = (
     .map((r) => {
       const motivo = motivoDeLaFila(r, hoy);
       const b = conLoDeFuera(r, boleteado.get(r.reserva_id));
-      const porBoletear = porBoletearDe(r.pagado, b.monto);
-      // Boleteado de más, sin contar el $1 del redondeo de una factura.
-      const revisar = b.monto > r.pagado + (porBoletear === 0 ? 1 : 0);
+      const otra = enOtraMoneda(r);
+      const pideMonto = otra && faltaEnOtraMoneda(r, b);
+      const porBoletear = otra ? 0 : porBoletearDe(r.pagado, b.monto);
+      // Boleteado de más, sin contar el $1 del redondeo de una factura. En
+      // otra moneda no se comparan: solo si ya no queda nada pagado.
+      const revisar = otra
+        ? b.monto > 0 && r.pagado <= 0
+        : b.monto > r.pagado + (porBoletear === 0 ? 1 : 0);
       return {
         reserva_id: r.reserva_id,
         codigo: r.codigo,
@@ -205,9 +276,12 @@ export const filasPorBoletear = (
         saldo: r.saldo,
         boleteado: b.monto,
         por_boletear: porBoletear,
+        moneda: r.moneda || 'CLP',
+        pagado_en_moneda: r.pagado_en_moneda ?? null,
+        pide_monto: pideMonto,
         en_camino: b.enCamino,
         motivo,
-        atrasada: porBoletear > 0 && diaDeReferencia(r) < hoy,
+        atrasada: (porBoletear > 0 || pideMonto) && diaDeReferencia(r) < hoy,
         revisar,
       };
     })
@@ -215,5 +289,8 @@ export const filasPorBoletear = (
     // se ve siempre, para no esconder un documento ya pedido.
     .filter(
       (f) =>
-        (f.por_boletear > 0 && f.motivo !== null) || f.revisar || f.en_camino,
+        (f.por_boletear > 0 && f.motivo !== null) ||
+        (f.pide_monto && f.motivo !== null) ||
+        f.revisar ||
+        f.en_camino,
     );

@@ -1,4 +1,5 @@
 import type { ReservaDeAlohaApi } from './aloha.client';
+import { monedaDe } from './reservas.repository';
 
 /**
  * LOS PAGOS DE ALOHA EN LA CAJA DE RECEPCIÓN (doc 26 §6, 05-12-2026). Puro.
@@ -60,6 +61,17 @@ const texto = (v: unknown): string => {
   return typeof crudo === 'string' ? crudo.slice(0, 40) : '';
 };
 
+/** La moneda del pago, si la dice (`amount.currency` o `currency`); si no,
+ *  la de la reserva. Un pago en pesos de una reserva en dólares sí cuenta. */
+const monedaDelPago = (p: Record<string, unknown>, r: ReservaDeAlohaApi) => {
+  const a = p.amount;
+  const suya =
+    a && typeof a === 'object' && 'currency' in a
+      ? (a as { currency: unknown }).currency
+      : p.currency;
+  return monedaDe(typeof suya === 'string' ? suya : r.currency);
+};
+
 type PagoCrudo = Record<string, unknown>;
 
 /** Los pagos de la reserva, como vengan: `payments` o `transactions`. */
@@ -84,6 +96,8 @@ export const pagoDeLaReserva = (
   const p = pagosDe(r).find((x) => x.id === transaccion);
   if (!p) return null;
   if (texto(p.direction) === 'out') return null;
+  // Doc 26 §4.3: US$110 no son $110 en la caja.
+  if (monedaDelPago(p, r) !== 'CLP') return null;
   const metodo =
     texto(p.method) || texto(p.payment_method) || texto(p.type) || '';
   const monto = pesos(p.amount);

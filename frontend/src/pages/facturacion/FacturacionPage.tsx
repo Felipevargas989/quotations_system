@@ -167,8 +167,9 @@ export default function FacturacionPage() {
   const conBoletas = permisos.includes("boletas");
   const cabanas = useCabanasPorBoletear(conBoletas);
   const reservasPorBoletear = conBoletas
-    ? (cabanas.data?.reservas.filter((r) => r.por_boletear > 0 || r.revisar) ??
-      [])
+    ? (cabanas.data?.reservas.filter(
+        (r) => r.por_boletear > 0 || r.pide_monto || r.revisar,
+      ) ?? [])
     : [];
   const porBoletear = reservasPorBoletear.length;
   // Felipe, 09-12-2026: recepción ve la pestaña Recepción para solicitar

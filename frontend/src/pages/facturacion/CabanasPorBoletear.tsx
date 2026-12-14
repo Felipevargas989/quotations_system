@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import NumberInput from "../../components/inputs/NumberInput";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../../components/toast/Toast";
 import type { MedioDePago } from "../../constants/facturacion";
@@ -44,6 +45,8 @@ import { matchesSearch } from "../../utils/searchMatch";
 // factura pide el RUT y los datos del receptor (Aloha no los tiene); el RUT
 // llena el resto, como en «Nuevo DTE». «Ya está boleteada» (§4.2, nunca
 // recepción) la saca de la lista sin emitir: se boleteó fuera de Eventia.
+// La reserva en dólares (doc 26 §4.3; Felipe, 14-12-2026) muestra lo pagado
+// en su moneda y pide los pesos del voucher al emitir o al sacarla.
 
 /** «18-12» desde «2026-12-18»: la fecha de Aloha ya es del día, sin hora. */
 const diaMes = (f: string | null) =>
@@ -98,7 +101,13 @@ function ChipDeLaReserva({ r }: { readonly r: ReservaPorBoletear }) {
 
 /** §9.77: lo que entra a la tanda. */
 const esMarcable = (r: ReservaPorBoletear) =>
-  !r.revisar && !r.en_camino && r.por_boletear > 0;
+  !r.revisar && !r.en_camino && (r.por_boletear > 0 || !!r.pide_monto);
+
+/** «US$126,36», lo pagado en la moneda de la reserva; nulo en pesos. */
+const enSuMoneda = (r: ReservaPorBoletear) =>
+  r.moneda && r.moneda !== "CLP"
+    ? `${r.moneda === "USD" ? "US$" : `${r.moneda} `}${(r.pagado_en_moneda ?? 0).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : null;
 
 const cabanaDe = (r: ReservaPorBoletear) =>
   r.numero ? `Cabaña ${r.numero}` : (r.cabana ?? "Cabaña");
@@ -115,6 +124,7 @@ const filaDe = (
   detalle: r.codigo,
   quien: r.huesped,
   monto: r.por_boletear,
+  pideMonto: r.pide_monto ? enSuMoneda(r) : null,
   inicial: {
     tipo: "boleta",
     medio: "",
@@ -133,6 +143,7 @@ const emitirReserva = async (
     medio_de_pago: d.medio as MedioDePago,
     tipo: d.tipo,
     ...(d.tipo === "factura" ? { receptor: d.receptor } : {}),
+    ...(d.monto ? { monto: d.monto } : {}),
   });
   if (r.boleta?.estado === "por_confirmar") return { como: "por_confirmar" };
   if (r.solicitud) return { como: "solicitada" };
@@ -161,6 +172,8 @@ function Fila({
   const queryClient = useQueryClient();
   const [enviando, setEnviando] = useState(false);
   const [marcando, setMarcando] = useState(false);
+  const [pesos, setPesos] = useState<number | undefined>();
+  const suMoneda = enSuMoneda(r);
 
   const alDia = () => {
     void queryClient.invalidateQueries({ queryKey: LLAVE_CABANAS });
@@ -173,9 +186,15 @@ function Fila({
   };
 
   const yaBoleteada = async () => {
+    if (r.pide_monto && !pesos) {
+      toast.error("Falta el monto del documento, en pesos.");
+      return;
+    }
     setEnviando(true);
     try {
-      await marcarYaBoleteada(r.reserva_id);
+      await (r.pide_monto
+        ? marcarYaBoleteada(r.reserva_id, pesos)
+        : marcarYaBoleteada(r.reserva_id));
       toast.success(
         `${cabanaDe(r)} quedó como nota de venta: se ve abajo, en «Emitidos»`,
       );
@@ -251,8 +270,14 @@ function Fila({
           <ChipDeLaReserva r={r} />
         </td>
         <CeldaDeTotal
-          monto={clp(r.por_boletear)}
-          detalle={`pagado ${clp(r.pagado)} · boleteado ${clp(r.boleteado)}`}
+          monto={suMoneda ?? clp(r.por_boletear)}
+          detalle={
+            suMoneda
+              ? r.boleteado > 0
+                ? `boleteado ${clp(r.boleteado)}`
+                : "pide los pesos al emitir"
+              : `pagado ${clp(r.pagado)} · boleteado ${clp(r.boleteado)}`
+          }
         />
         <td className={`${CELDA} pr-3 text-right`}>
           {!solicita && !r.revisar && !r.en_camino && (
@@ -268,6 +293,21 @@ function Fila({
         <FilaDeLaPregunta>
           {/* En Cabañas solo «Ya está facturado» tiene dónde guardarse
               (boleteado_fuera de la reserva); los otros dos esperan. */}
+          {r.pide_monto && (
+            <label className="mb-2 flex items-center justify-end gap-2 text-xs text-gray-700">
+              Monto del documento, en pesos
+              <span className="w-32">
+                <NumberInput
+                  value={pesos}
+                  min={1}
+                  currency
+                  placeholder="$"
+                  onChange={(v) => setPesos(v ? Math.round(v) : undefined)}
+                  className="!py-1 text-right text-sm"
+                />
+              </span>
+            </label>
+          )}
           <PreguntaDeNoEmitir
             motivos={["Ya está facturado"]}
             ocupado={enviando}
@@ -280,8 +320,8 @@ function Fila({
         <tr className="bg-red-50">
           <td colSpan={7} className="px-3 pb-2 text-xs text-red-700">
             Se boleteó {clp(r.boleteado)} y en Aloha hoy figura pagado{" "}
-            {clp(r.pagado)}: un pago se revirtió o se reembolsó después de
-            boletear. Se arregla con una nota de crédito.
+            {suMoneda ?? clp(r.pagado)}: un pago se revirtió o se reembolsó
+            después de boletear. Se arregla con una nota de crédito.
           </td>
         </tr>
       )}

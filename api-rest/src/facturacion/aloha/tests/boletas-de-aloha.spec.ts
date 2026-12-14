@@ -12,6 +12,7 @@ import {
   filasPorBoletear,
   lineaDeLaReserva,
   porBoletearDe,
+  problemaDelMonto,
   type BoleteadoDeLaReserva,
 } from '../por-boletear';
 
@@ -44,6 +45,8 @@ const reserva = (r: Partial<ReservaDeAloha> = {}): ReservaDeAloha => ({
   leida_en: '2026-12-19T15:00:00Z',
   pago_visto_en: '2026-12-19T15:00:00Z',
   boleteado_fuera: 0,
+  moneda: 'CLP',
+  pagado_en_moneda: null,
   ...r,
 });
 
@@ -371,6 +374,83 @@ describe('boletear una reserva', () => {
     expect(solicitudes.solicitarBoletaDeAloha).toHaveBeenCalled();
   });
 
+  // Doc 26 §4.3 (14-12-2026): la VDSQ-000994 de Booking, US$126,36.
+  describe('en dólares', () => {
+    const usd = reserva({
+      pagado: 126,
+      moneda: 'USD',
+      pagado_en_moneda: 126.36,
+    });
+
+    it('sin los pesos no sale, y nunca por el número en dólares', async () => {
+      const { servicio, boletas } = armar(usd);
+      const admin = usuario(UserRole.ADMINISTRADOR);
+      await expect(servicio.boletear(admin, ID, dto)).rejects.toThrow(
+        'otra moneda',
+      );
+      await expect(
+        servicio.boletear(admin, ID, { ...dto, monto: 126 }),
+      ).rejects.toThrow('muy poco');
+      expect(boletas.emitirSolicitada).not.toHaveBeenCalled();
+    });
+
+    it('sale por los pesos cobrados, también la solicitud de recepción', async () => {
+      const a = armar(usd);
+      await a.servicio.boletear(usuario(UserRole.ADMINISTRADOR), ID, {
+        ...dto,
+        monto: 130000,
+      });
+      const linea = { lineas: [expect.objectContaining({ precio: 130000 })] };
+      expect(a.boletas.emitirSolicitada).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining(linea),
+      );
+      const r = armar(usd);
+      await r.servicio.boletear(usuario(UserRole.RECEPCION), ID, {
+        ...dto,
+        monto: 130000,
+      });
+      expect(r.solicitudes.solicitarBoletaDeAloha).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining(linea),
+      );
+    });
+
+    it('con su documento emitido no sale otra vez', async () => {
+      const { servicio } = armar(usd, { monto: 130000, enCamino: false });
+      await expect(
+        servicio.boletear(usuario(UserRole.ADMINISTRADOR), ID, {
+          ...dto,
+          monto: 130000,
+        }),
+      ).rejects.toThrow('nada por boletear');
+    });
+
+    it('«Ya está facturado» guarda los pesos escritos', async () => {
+      const { servicio, reservas } = armar(usd);
+      const admin = usuario(UserRole.ADMINISTRADOR);
+      await expect(servicio.yaBoleteada(admin, ID)).rejects.toThrow(
+        'otra moneda',
+      );
+      await servicio.yaBoleteada(admin, ID, 130000);
+      expect(reservas.boleteadoFuera).toHaveBeenCalledWith(1, ID, 130000, null);
+    });
+
+    it('en una reserva en pesos, el monto escrito se ignora', async () => {
+      const { servicio, boletas } = armar(reserva());
+      await servicio.boletear(usuario(UserRole.ADMINISTRADOR), ID, {
+        ...dto,
+        monto: 999999,
+      });
+      expect(boletas.emitirSolicitada).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          lineas: [expect.objectContaining({ precio: 100 })],
+        }),
+      );
+    });
+  });
+
   // Doc 26 §4.1 (Felipe, 01-12-2026): «Emitir DTE», boleta o factura.
   const receptor = {
     rut: '76.123.456-7',
@@ -508,5 +588,78 @@ describe('el redondeo de la factura', () => {
         },
       ],
     });
+  });
+});
+
+describe('la reserva en otra moneda (doc 26 §4.3)', () => {
+  const usd = (r: Partial<ReservaDeAloha> = {}) =>
+    reserva({ pagado: 126, moneda: 'USD', pagado_en_moneda: 126.36, ...r });
+  const doc = (ultimo: string) =>
+    new Map<string, BoleteadoDeLaReserva>([
+      [ID, { monto: 130000, enCamino: false, ultimo }],
+    ]);
+
+  it('guarda la moneda que dice Aloha; sin moneda, pesos', () => {
+    expect(
+      filaDeLaReserva({ id: ID, currency: 'USD', paid_amount: '126.36' }),
+    ).toMatchObject({ moneda: 'USD', pagado_en_moneda: 126.36, pagado: 126 });
+    expect(
+      filaDeLaReserva({ id: ID, currency: 'CLP', paid_amount: '130000' }),
+    ).toMatchObject({ moneda: 'CLP', pagado_en_moneda: null, pagado: 130000 });
+    expect(filaDeLaReserva({ id: ID })).toMatchObject({ moneda: 'CLP' });
+  });
+
+  it('aparece pidiendo el monto, sin pesos inventados', () => {
+    expect(filasPorBoletear([usd()], new Map(), HOY)[0]).toMatchObject({
+      pide_monto: true,
+      por_boletear: 0,
+      revisar: false,
+      pagado_en_moneda: 126.36,
+    });
+    expect(filasPorBoletear([usd()], new Map(), '2026-12-20')[0].atrasada).toBe(
+      true,
+    );
+  });
+
+  it('con su documento sale de la lista, sin «Revisar»; otro pago la devuelve', () => {
+    expect(filasPorBoletear([usd()], doc('2026-12-19T16:00:00Z'), HOY)).toEqual(
+      [],
+    );
+    expect(
+      filasPorBoletear(
+        [usd({ pago_visto_en: '2026-12-20T10:00:00Z' })],
+        doc('2026-12-19T16:00:00Z'),
+        HOY,
+      )[0].pide_monto,
+    ).toBe(true);
+    expect(
+      filasPorBoletear(
+        [
+          usd({
+            boleteado_fuera: 130000,
+            boleteado_fuera_en: '2026-12-19T16:00:00Z',
+          }),
+        ],
+        new Map(),
+        HOY,
+      ),
+    ).toEqual([]);
+  });
+
+  it('si se revierte todo el pago después del documento, se revisa', () => {
+    expect(
+      filasPorBoletear(
+        [usd({ pagado: 0 })],
+        doc('2026-12-19T16:00:00Z'),
+        HOY,
+      )[0],
+    ).toMatchObject({ revisar: true, pide_monto: false });
+  });
+
+  it('ataja un cero de más o de menos', () => {
+    expect(problemaDelMonto(usd(), 130000, 0)).toBeNull();
+    expect(problemaDelMonto(usd(), 13000, 0)).toMatch('muy poco');
+    expect(problemaDelMonto(usd(), 1300000, 0)).toMatch('mucho');
+    expect(problemaDelMonto(usd(), 13000, 130000)).toBeNull();
   });
 });
