@@ -28,6 +28,27 @@ describe('lecturaDelComprobante', () => {
     });
   });
 
+  it('el número de operación se limpia para compararlo; la hora, solo si es una hora', () => {
+    const con = (operacion: unknown, hora: unknown) =>
+      lecturaDelComprobante(
+        {
+          es_comprobante_de_pago: true,
+          monto: 5000,
+          fecha: '2026-12-01',
+          medio: 'Transferencia',
+          operacion,
+          hora,
+        },
+        HOY,
+      );
+    expect(con(' 000-153 115 ', '15:41')).toEqual(
+      expect.objectContaining({ operacion: '153115', hora: '15:41' }),
+    );
+    const r = con('08', '25:99');
+    expect(r.operacion).toBeUndefined();
+    expect(r.hora).toBeUndefined();
+  });
+
   it('si no es un comprobante, no propone nada y lo dice', () => {
     const r = lecturaDelComprobante(
       {

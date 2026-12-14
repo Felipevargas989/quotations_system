@@ -36,6 +36,9 @@ export interface LecturaGuardada {
   propina?: number | null;
   total?: number | null;
   tarjeta?: string | null;
+  /** Número de operación y hora (migración 248); nulo: leída antes. */
+  operacion?: string | null;
+  hora?: string | null;
 }
 
 @Injectable()
@@ -182,7 +185,7 @@ export class OrdenarPagosRepository {
     const { data, error } = await this.supabase.client
       .from('lecturas_de_comprobantes')
       .select(
-        'ruta, es_comprobante, monto, fecha, medio, propina, total, tarjeta',
+        'ruta, es_comprobante, monto, fecha, medio, propina, total, tarjeta, operacion, hora',
       )
       .eq('company_id', companyId)
       .in('ruta', rutas);
