@@ -603,7 +603,7 @@ guarda en `lecturas_de_comprobantes`, una caché por ruta). Una lectura que
 falla queda «sin leer» y no bota la propuesta.
 
 **El abono visto en el banco también vale (Felipe, 14-12-2026, casos 411, 481
-y 552; EN EL LABORATORIO, sin migración).** El equipo respalda muchas
+y 552; EN PRODUCCIÓN desde el 14-12-2026, PR #515, sin migración).** El equipo respalda muchas
 transferencias con el pantallazo de Clay (la ficha del abono) o con la línea
 de la cartola, y BelIA los rechazaba: «no parece un comprobante». Ahora los
 lee si son un **abono**; un cargo no vale. Toma el monto y la fecha del
