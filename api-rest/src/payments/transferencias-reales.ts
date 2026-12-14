@@ -31,7 +31,10 @@
  *     nunca se juntan.
  *  5. Dos pagos distintos cuyos comprobantes dicen el mismo monto y la
  *     misma fecha, y cada uno está cargado por ese monto: pueden ser un
- *     pantallazo repetido o dos pagos iguales. La varita pregunta y no
+ *     pantallazo repetido o dos pagos iguales. Los distingue el número de
+ *     operación leído (Felipe, 14-12-2026, caso 486: cuatro vouchers de dos
+ *     montos, todos pagos distintos): con números distintos son pagos
+ *     distintos y ordena; con el mismo, o sin poder leerlo, avisa y no
  *     ordena.
  *
  * La regla es pura: recibe los pagos reales (las piezas ya agrupadas por
@@ -223,10 +226,19 @@ export function revisarPorComprobante(
     }
     const lista = t.pagos.map(nombre).join(' y ');
     if (t.pagos.every((p) => p.monto === t.monto)) {
+      const g = gemelos(t.pagos.map((p) => leidoDe(p)));
+      if (g === 'distintos') {
+        for (const p of t.pagos)
+          anotarFecha(p.grupo, { fecha: t.fecha, pagos: [p] });
+        continue;
+      }
       pendientes.push({
         tipo: 'gemelos',
         grupos: t.pagos.map((p) => p.grupo),
-        texto: `${lista}: los comprobantes parecen la misma transferencia (${clp(t.monto)} del ${ddmm(t.fecha)}). Si fueron pagos distintos, carga el comprobante de cada uno; si es uno solo, borra el repetido.`,
+        texto:
+          g === 'repetidos'
+            ? `${lista}: hay comprobantes con el mismo número de operación, así que es un pago cargado más de una vez. Borra el repetido.`
+            : `${lista}: los comprobantes parecen la misma transferencia (${clp(t.monto)} del ${ddmm(t.fecha)}) y no pude distinguirlos por su número de operación. Si fueron pagos distintos, carga en cada uno un comprobante donde se vea; si es uno solo, borra el repetido.`,
       });
       continue;
     }
@@ -239,6 +251,45 @@ export function revisarPorComprobante(
 
   if (pendientes.length > 0) return { ok: false, pendientes };
   return { ok: true, uniones, fechas, ajustes };
+}
+
+/**
+ * Pagos del mismo monto y día: ¿son el mismo? (regla 5, caso 486).
+ *  - algún número de operación se repite: `repetidos`;
+ *  - todos se leen y son distintos: `distintos`;
+ *  - falta alguno, o dos números distintos traen la misma hora (lo más
+ *    probable es un dígito mal leído del mismo voucher): `no_se_sabe`.
+ */
+function gemelos(
+  leidos: readonly (LeidoDelComprobante | undefined)[],
+): 'distintos' | 'repetidos' | 'no_se_sabe' {
+  const numeros = leidos.map((l) => l?.operacion).filter((n) => !!n);
+  if (new Set(numeros).size < numeros.length) return 'repetidos';
+  if (numeros.length < leidos.length) return 'no_se_sabe';
+  const horas = leidos.map((l) => l?.hora).filter((h) => !!h);
+  return new Set(horas).size < horas.length ? 'no_se_sabe' : 'distintos';
+}
+
+/** Los comprobantes que dicen el mismo monto y día que otro y se leyeron sin
+ *  pedir el número de operación (antes de la migración 248). */
+export function mismoMontoYDiaSinOperacion(
+  leidos: ReadonlyMap<string, LeidoDelComprobante>,
+): string[] {
+  const clave = (l: LeidoDelComprobante) =>
+    l.es_comprobante && l.monto !== null && l.fecha !== null
+      ? `${l.monto}|${l.fecha}`
+      : null;
+  const veces = new Map<string, number>();
+  for (const l of leidos.values()) {
+    const c = clave(l);
+    if (c) veces.set(c, (veces.get(c) ?? 0) + 1);
+  }
+  return [...leidos]
+    .filter(([, l]) => {
+      const c = clave(l);
+      return c !== null && veces.get(c)! > 1 && (l.operacion ?? null) === null;
+    })
+    .map(([ruta]) => ruta);
 }
 
 /** Las piezas con el `pago_grupo` de su unión: así `planOrdenado` junta

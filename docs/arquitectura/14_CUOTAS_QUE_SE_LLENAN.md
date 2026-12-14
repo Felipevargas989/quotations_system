@@ -357,6 +357,17 @@ Reglas aprobadas con la maqueta (10-12-2026):
 5. **Gemelos**: dos pagos cuyos comprobantes dicen el mismo monto y fecha y
    cada uno está cargado por ese monto pueden ser un pantallazo repetido o
    dos pagos iguales: la varita pregunta y no ordena.
+   **Los distingue el número de operación (Felipe, 14-12-2026, caso 486;
+   EN PRODUCCIÓN desde el 14-12-2026, PR #514, migración 248)**: BelIA lee además el código de
+   aprobación del voucher, o el número de operación de la transferencia, y
+   la hora. Con números distintos son pagos distintos y la varita ordena;
+   con el mismo, dice que está cargado más de una vez. Si alguno no se lee,
+   o dos números distintos traen la misma hora (un dígito mal leído), avisa
+   y no ordena. Lo leído antes de la 248 se vuelve a leer solo si coincide
+   en monto y día con otro, y esa relectura suma el número y la hora sin
+   cambiar el monto ni la fecha. El 486 tenía dos vouchers de $20.800 y dos
+   de $10.400 del mismo día, los cuatro de pagos distintos. Los registros que
+   **suman** lo leído (el 210) se siguen juntando sin mirar el número.
 
 ### Pagaron de más: lo que sobra (Felipe, 10-12-2026, caso 353)
 

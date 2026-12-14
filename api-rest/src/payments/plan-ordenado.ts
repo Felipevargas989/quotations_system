@@ -438,6 +438,10 @@ export interface LeidoDelComprobante {
    *  volver a apretar la varita no lo arregla; hay que cargarlo de nuevo.
    *  Falla del 496 (11-12-2026). Nunca se guarda en la caché. */
   noSeAbre?: boolean;
+  /** El número de operación (caso 486, migración 248): vacío si no se lee;
+   *  nulo o ausente, si se leyó antes de pedirlo. */
+  operacion?: string | null;
+  hora?: string | null;
 }
 
 const ddmm = (dia: string) =>

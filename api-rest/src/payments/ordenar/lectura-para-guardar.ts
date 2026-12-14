@@ -15,5 +15,7 @@ export function lecturaParaGuardar(
     monto: r.propuesta?.monto ?? null,
     fecha: r.propuesta?.fecha ?? null,
     medio: r.propuesta?.medio ?? null,
+    operacion: r.operacion ?? '',
+    hora: r.hora ?? null,
   };
 }
