@@ -244,6 +244,62 @@ describe('revisarPorComprobante', () => {
     expect(r.pendientes[0].texto).toMatch(/parecen la misma transferencia/);
   });
 
+  describe('gemelos con número de operación (caso 486)', () => {
+    const DIA = '2026-08-20';
+    const revisar = (...l: Partial<LeidoDelComprobante>[]) =>
+      revisarPorComprobante(
+        l.map((_, i) => pago(`P${i}`, 10400, DIA)),
+        con(
+          Object.fromEntries(
+            l.map((x, i) => [`P${i}.jpg`, { ...leido(10400, DIA), ...x }]),
+          ),
+        ),
+      );
+
+    it('números distintos: son pagos distintos y ordena, sin juntarlos', () => {
+      expect(
+        revisar(
+          { operacion: '153115', hora: '15:41' },
+          { operacion: '303719', hora: '15:43' },
+        ),
+      ).toEqual({ ok: true, uniones: [], fechas: [], ajustes: [] });
+    });
+
+    it('el mismo número: está cargado dos veces, aunque haya un tercero distinto', () => {
+      const r = revisar(
+        { operacion: '153115' },
+        { operacion: '303719' },
+        { operacion: '153115' },
+      );
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.pendientes[0].texto).toMatch(/Borra el repetido/);
+    });
+
+    it('si falta un número, o la hora es la misma, no ordena', () => {
+      for (const r of [
+        revisar({ operacion: '153115' }, { operacion: '' }),
+        revisar(
+          { operacion: '153115', hora: '15:41' },
+          { operacion: '153116', hora: '15:41' },
+        ),
+      ]) {
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.pendientes[0].texto).toMatch(/no pude distinguir/);
+      }
+    });
+
+    it('caso 210 con números mal leídos: igual se juntan, nunca se duplican', () => {
+      const r = revisarPorComprobante(
+        [pago('A', 131250, DIA), pago('B', 3750, DIA)],
+        con({
+          'A.jpg': { ...leido(135000, DIA), operacion: '1234' },
+          'B.jpg': { ...leido(135000, DIA), operacion: '1235' },
+        }),
+      );
+      expect(r.ok && r.uniones).toHaveLength(1);
+    });
+  });
+
   it('varios pagos con el mismo comprobante que no suman lo leído: no calza', () => {
     const r = revisarPorComprobante(
       [pago('A', 100000, '2025-10-23'), pago('B', 3750, '2025-10-23')],

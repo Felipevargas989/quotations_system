@@ -645,3 +645,37 @@ describe('Voucher con propina (Felipe, 11-12-2026, migración 245)', () => {
     expect(r.pagos[0].comprobante).toBe('calza');
   });
 });
+
+describe('El número de operación (caso 486, migración 248)', () => {
+  const gemelos = () => {
+    const base = new Base();
+    ejemplo(base);
+    // Los dos pagos del ejemplo, leídos antes de la 248 con igual monto y día.
+    const [a, b] = base.lecturas;
+    Object.assign(b, { monto: a.monto, fecha: a.fecha });
+    base.ordenarRepo.descargarComprobante.mockResolvedValue(Buffer.from('x'));
+    return base;
+  };
+
+  it('relee solo los que coinciden y guarda el número sin cambiar el monto', async () => {
+    const base = gemelos();
+    const monto = base.lecturas[0].monto;
+    base.lector.leer.mockResolvedValue({
+      propuesta: { monto: 1, fecha: '2020-01-01', medio: 'Transferencia' },
+      avisos: [],
+      operacion: '153115',
+    });
+    await base.servicios().varita.proponer(Q, 1);
+    expect(base.lector.leer).toHaveBeenCalledTimes(2);
+    expect(base.ordenarRepo.guardarLectura).toHaveBeenCalledWith(
+      expect.objectContaining({ monto, operacion: '153115' }),
+    );
+  });
+
+  it('si al releer falla, queda lo que ya se había leído', async () => {
+    const base = gemelos();
+    base.lector.leer.mockRejectedValue(new Error('la IA no responde'));
+    await base.servicios().varita.proponer(Q, 1);
+    expect(base.ordenarRepo.guardarLectura).not.toHaveBeenCalled();
+  });
+});

@@ -42,6 +42,8 @@ export const ESQUEMA_DEL_COMPROBANTE = {
     propina: { type: 'integer' },
     total: { type: 'integer' },
     tarjeta: { type: 'string', enum: [...TIPOS_DE_TARJETA, ''] },
+    operacion: { type: 'string' },
+    hora: { type: 'string' },
   },
   required: [
     'es_comprobante_de_pago',
@@ -51,6 +53,8 @@ export const ESQUEMA_DEL_COMPROBANTE = {
     'propina',
     'total',
     'tarjeta',
+    'operacion',
+    'hora',
   ],
   additionalProperties: false,
 } as const;
@@ -62,6 +66,8 @@ export const instruccionesDelComprobante = (): string =>
     '- monto: lo pagado, en pesos chilenos, entero y sin puntos. Si hay varios montos, el que se transfirió o se pagó, nunca un saldo de la cuenta ni una comisión. Si no se lee, 0.',
     '- fecha: el día en que se hizo el pago, tal como lo imprime el comprobante (hora de Chile), en formato AAAA-MM-DD. Nunca la fecha de hoy ni una inventada. Si no se lee, vacía.',
     '- medio: uno de Transferencia, Efectivo, Cheque, Tarjeta u Otro (un depósito en efectivo en el banco es Otro). Si no se sabe, vacío.',
+    '- operacion: el número que identifica este pago, tal como aparece: en un voucher, el código de aprobación o autorización; en una transferencia o depósito, el número de operación, transacción o comprobante; en un cheque, su número. Nunca un RUT, ni el número de una cuenta, de una tarjeta, de un terminal o de un comercio. Si no está o no se lee completo, vacío.',
+    '- hora: la hora del pago que imprime el comprobante, en formato HH:MM de 24 horas. Si no se lee, vacía.',
     'Si es un voucher de tarjeta (débito o crédito), puede traer propina:',
     '- monto: el CONSUMO, lo comprado sin la propina (en el voucher suele decir monto, consumo, subtotal o venta). Nunca el total con propina. Si no puedes distinguir el consumo de la propina, 0.',
     '- propina: la propina del voucher; 0 si no trae propina.',
@@ -97,6 +103,10 @@ export interface ResultadoDeLectura {
   /** null: no es un comprobante de pago, o no se leyó nada. */
   propuesta: LecturaDeComprobante | null;
   avisos: string[];
+  /** Lo que distingue dos pagos del mismo monto y día (caso 486): solo lo
+   *  usa la varita. Falta si no se lee. */
+  operacion?: string;
+  hora?: string;
 }
 
 const NO_ES =
@@ -148,10 +158,30 @@ export function lecturaDelComprobante(
   if (monto === null && fecha === null && medio === null) {
     return { propuesta: null, avisos: [NO_ES] };
   }
-  if (!deTarjeta) return { propuesta: { monto, fecha, medio }, avisos };
+  const operacion = operacionLeida(r.operacion);
+  const hora = horaLeida(r.hora);
+  const distintivo = { ...(operacion && { operacion }), ...(hora && { hora }) };
+  if (!deTarjeta)
+    return { propuesta: { monto, fecha, medio }, avisos, ...distintivo };
   const { voucher } = deTarjeta;
-  return { propuesta: { monto, fecha, medio, voucher }, avisos };
+  return { propuesta: { monto, fecha, medio, voucher }, avisos, ...distintivo };
 }
+
+/** El número de operación sin espacios, guiones ni ceros a la izquierda, para
+ *  compararlo. Con menos de tres caracteres no identifica un pago. */
+function operacionLeida(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const n = v
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .replace(/^0+/, '');
+  return n.length >= 3 && n.length <= 60 && /\d/.test(n) ? n : null;
+}
+
+const horaLeida = (v: unknown): string | null =>
+  typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.trim())
+    ? v.trim()
+    : null;
 
 const enteroDesde = (v: unknown, minimo: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= minimo ? v : null;

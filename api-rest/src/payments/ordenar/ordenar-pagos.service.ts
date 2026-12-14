@@ -13,10 +13,7 @@ import { QuotationFollowupsService } from 'src/quotation-followups/quotation-fol
 import { QuotationStatus } from 'src/quotations/constants/constants';
 import { QuotationsService } from 'src/quotations/quotations.service';
 import type { User } from 'src/users/entities/user.entity';
-import {
-  rutaDelComprobante,
-  type ResultadoDeLectura,
-} from '../comprobantes/leer-comprobante';
+import { rutaDelComprobante } from '../comprobantes/leer-comprobante';
 import { LeerComprobanteService } from '../comprobantes/leer-comprobante.service';
 import { PaymentStatus } from '../constants';
 import { diaDe, hoyEnChile, pesos } from '../cuotas-que-se-llenan';
@@ -45,6 +42,7 @@ import {
   conFechaDelComprobante,
   type PlanListo,
 } from './fecha-del-comprobante';
+import { leerComprobantes } from './leer-los-comprobantes';
 import {
   LoQueSobraService,
   type DecisionDelSobrante,
@@ -53,11 +51,6 @@ import {
 import { OrdenarPagosRepository } from './ordenar-pagos.repository';
 
 export type { DecisionDelSobrante } from './lo-que-sobra.service';
-
-/** Cuántos comprobantes lee la IA por cada apretón de la varita. Los que
- *  quedan salen «sin leer»; el siguiente apretón sigue con ellos (los ya
- *  leídos están en la caché). */
-export const TOPE_DE_LECTURAS = 12;
 
 const VIVOS = new Set<string>([
   QuotationStatus.ACEPTADA,
@@ -103,23 +96,6 @@ export interface PropuestaDeOrden {
   /** Lo que falta para poder ordenar (comprobantes que no están, no se
    *  leen o no calzan con lo cargado), una línea por cosa. */
   pendientes: string[];
-}
-
-/**
- * Lo que se guarda de una lectura de BelIA: la caché de la varita y la del
- * simulador en seco (`scripts/simulador-varita`), con la misma regla.
- */
-export function lecturaParaGuardar(
-  r: ResultadoDeLectura,
-): LeidoDelComprobante & {
-  medio: string | null;
-} {
-  return {
-    es_comprobante: r.propuesta !== null,
-    monto: r.propuesta?.monto ?? null,
-    fecha: r.propuesta?.fecha ?? null,
-    medio: r.propuesta?.medio ?? null,
-  };
 }
 
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
@@ -359,7 +335,8 @@ export class OrdenarPagosService {
         ? p.comprobante
         : null,
     }));
-    const leidos = await this.leerComprobantes(
+    const leidos = await leerComprobantes(
+      { repo: this.repo, lector: this.lector, logger: this.logger },
       pagos.map((p) => p.comprobante),
       companyId,
       quotationId,
@@ -421,101 +398,6 @@ export class OrdenarPagosService {
     };
   }
 
-  /**
-   * Lo que BelIA leyó de cada comprobante: primero la caché; los que no
-   * están, se leen (hasta `TOPE_DE_LECTURAS` por apretón) y se guardan. Una
-   * lectura que falla queda sin leer: nunca bota la propuesta.
-   */
-  private async leerComprobantes(
-    comprobantes: (string | null)[],
-    companyId: number,
-    quotationId: string,
-  ): Promise<Map<string, LeidoDelComprobante>> {
-    const rutas = [
-      ...new Set(
-        comprobantes
-          .map((c) => rutaDelComprobante(c, companyId, quotationId))
-          .filter((r): r is string => !!r),
-      ),
-    ];
-    const leidos = new Map<string, LeidoDelComprobante>();
-    let guardadas: Awaited<ReturnType<OrdenarPagosRepository['lecturas']>> = [];
-    try {
-      guardadas = await this.repo.lecturas(companyId, rutas);
-    } catch (error) {
-      this.logger.warn(`lecturas guardadas: ${mensajeDe(error)}`);
-    }
-    for (const g of guardadas) {
-      // Un voucher leído antes de la 245 pudo guardar el total con la
-      // propina como monto: se vuelve a leer (Felipe, 11-12-2026).
-      if (g.medio === 'Tarjeta' && (g.propina ?? null) === null) continue;
-      leidos.set(g.ruta, {
-        es_comprobante: g.es_comprobante,
-        monto: g.monto === null ? null : pesos(g.monto),
-        fecha: g.fecha ? diaDe(g.fecha) : null,
-      });
-    }
-    const faltan = rutas
-      .filter((r) => !leidos.has(r))
-      .slice(0, TOPE_DE_LECTURAS);
-    // De a cuatro: el tope de 12 no espera a que terminen todas juntas.
-    for (let i = 0; i < faltan.length; i += 4) {
-      await Promise.all(
-        faltan.slice(i, i + 4).map(async (ruta) => {
-          let archivo: Buffer;
-          try {
-            archivo = await this.repo.descargarComprobante(ruta);
-          } catch (error) {
-            this.logger.warn(
-              `el comprobante ${ruta} no se abre: ${mensajeDe(error)}`,
-            );
-            leidos.set(ruta, {
-              es_comprobante: false,
-              monto: null,
-              fecha: null,
-              noSeAbre: true,
-            });
-            return;
-          }
-          try {
-            const r = await this.lector.leer(
-              archivo,
-              ruta.split('/').pop() ?? ruta,
-              null,
-              companyId,
-              quotationId,
-            );
-            const { medio, ...leido } = lecturaParaGuardar(r);
-            leidos.set(ruta, leido);
-            await this.repo
-              .guardarLectura({
-                company_id: companyId,
-                quotation_id: quotationId,
-                ruta,
-                ...leido,
-                medio,
-                // En un voucher la propina nunca queda vacía (0 si no se
-                // leyó): vacía marca una lectura de antes de la 245.
-                propina: r.propuesta?.voucher
-                  ? (r.propuesta.voucher.propina ?? 0)
-                  : null,
-                total: r.propuesta?.voucher?.total ?? null,
-                tarjeta: r.propuesta?.voucher?.tarjeta ?? null,
-              })
-              .catch((e: unknown) =>
-                this.logger.warn(`guardar lectura: ${mensajeDe(e)}`),
-              );
-          } catch (error) {
-            this.logger.warn(
-              `leer el comprobante ${ruta}: ${mensajeDe(error)}`,
-            );
-          }
-        }),
-      );
-    }
-    return leidos;
-  }
-
   // ───────────────────────── aplicar ─────────────────────────
 
   /**
@@ -534,7 +416,7 @@ export class OrdenarPagosService {
    * del paso 1 tiene todo para reponerlo, y la varita no vuelve a ordenar un
    * plan que no cuadra (el portero de `planOrdenado`).
    */
-  /** «Sí, ordenar», con el candado del evento (migración 243): un envío a
+  /** «Sí, ordenar», con el candado del evento (migración 244): un envío a
    *  la vez; el segundo recibe 409 y su huella ya no calza. */
   aplicar(
     quotationId: string,
