@@ -1378,7 +1378,7 @@ al fallar, sin comprobante y por tiempo, lo leído se corrige, efectivo sin
 adjuntar).
 ### 27.2 El voucher de tarjeta con propina (Felipe, 11-12-2026; EN EL LABORATORIO)
 
-> Rama `feature/voucher-con-propina`; **migración 245** (se corre a mano,
+> Rama `feature/voucher-y-varita`; **migración 245** (se corre a mano,
 > antes del motor). Felipe: *«los pagos con tarjeta a veces llevan propina,
 > a veces no (…) BelIA debe ser capaz de distinguir la propina del total o
 > del saldo nuestro cuando sea pago con tarjeta, débito o crédito»*.
@@ -1387,15 +1387,18 @@ adjuntar).
   comprado sin propina), la **propina** (0 si no trae), el **total**
   cobrado y si fue **débito o crédito** (`ESQUEMA_DEL_COMPROBANTE`,
   `voucherDelComprobante` en `leer-comprobante.ts`).
-- **El pago es el consumo.** En «Monto» va solo el consumo; el medio queda
-  «Tarjeta». La propina **no** es pago, ni sobrante, ni reembolso o
-  adicional, y no se conecta con el módulo de propinas: Felipe, *«no es
-  necesario anotar en ninguna parte»*. Bajo el comprobante una línea azul
-  la muestra como información (`LineaDelVoucher.tsx`).
-- **Cuadra o avisa.** Consumo + propina tiene que dar el total. Si no
-  cuadra, o BelIA no pudo separar la propina (en ese caso no propone
-  monto), lo dice en ámbar y la persona escribe el consumo a mano. BelIA
-  nunca corrige sola.
+- **La propina no entra al pago** (Felipe, 14-12-2026: *«una parte que es
+  propina y una parte que es la cuota (…) que la propina no entre (…) en el
+  registro de pago»*). En «Monto» va solo la cuota; el medio queda
+  «Tarjeta». La propina no es pago, ni sobrante, ni reembolso o adicional,
+  y no se conecta con el módulo de propinas: *«no es necesario anotar en
+  ninguna parte»*. Una línea azul dice cuánto se descontó
+  (`LineaDelVoucher.tsx`); sin propina no hay línea.
+- **Cuadra, se descuenta o se pide a mano.** Cuota + propina tiene que dar
+  el total. Si BelIA leyó el total como cuota, o no leyó la cuota pero sí
+  la propina, el motor resta: total − propina. Si no cuadra de otra forma,
+  no propone monto y pide en ámbar la cuota a mano. Reemplaza el «BelIA
+  nunca corrige sola» del 11-12, que dejaba el monto con la propina.
 - **La varita compara con el consumo.** La caché `lecturas_de_comprobantes`
   guarda además `propina`, `total` y `tarjeta` (245). Una lectura
   «Tarjeta» con la propina vacía es de antes de la 245 (su monto pudo ser

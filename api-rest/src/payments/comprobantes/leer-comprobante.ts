@@ -85,7 +85,7 @@ export interface VoucherLeido {
 
 /** Lo que BelIA propone del comprobante. Cada dato puede faltar. */
 export interface LecturaDeComprobante {
-  /** En un voucher, el consumo sin la propina. */
+  /** En un voucher, la cuota: lo cobrado sin la propina. */
   monto: number | null;
   fecha: string | null;
   medio: MedioDePago | null;
@@ -117,11 +117,20 @@ export function lecturaDelComprobante(
   }
   const avisos: string[] = [];
 
-  const monto =
-    typeof r.monto === 'number' && Number.isInteger(r.monto) && r.monto > 0
-      ? r.monto
+  const medio =
+    typeof r.medio === 'string' &&
+    (MEDIOS_DE_PAGO as readonly string[]).includes(r.medio)
+      ? (r.medio as MedioDePago)
       : null;
-  if (monto === null) avisos.push('No se leyó el monto: complétalo.');
+
+  // En un voucher el monto es la cuota: la propina se descuenta antes.
+  const leido = enteroDesde(r.monto, 1);
+  const deTarjeta =
+    medio === 'Tarjeta' ? voucherDelComprobante(r, leido, avisos) : null;
+  const monto = deTarjeta ? deTarjeta.cuota : leido;
+  if (monto === null && avisos.length === 0) {
+    avisos.push('No se leyó el monto: complétalo.');
+  }
 
   let fecha: string | null =
     typeof r.fecha === 'string' && esFechaDelArchivo(r.fecha.trim())
@@ -136,18 +145,11 @@ export function lecturaDelComprobante(
     avisos.push('No se leyó la fecha: complétala.');
   }
 
-  const medio =
-    typeof r.medio === 'string' &&
-    (MEDIOS_DE_PAGO as readonly string[]).includes(r.medio)
-      ? (r.medio as MedioDePago)
-      : null;
-
   if (monto === null && fecha === null && medio === null) {
     return { propuesta: null, avisos: [NO_ES] };
   }
-  if (medio !== 'Tarjeta')
-    return { propuesta: { monto, fecha, medio }, avisos };
-  const voucher = voucherDelComprobante(r, monto, avisos);
+  if (!deTarjeta) return { propuesta: { monto, fecha, medio }, avisos };
+  const { voucher } = deTarjeta;
   return { propuesta: { monto, fecha, medio, voucher }, avisos };
 }
 
@@ -157,15 +159,19 @@ const enteroDesde = (v: unknown, minimo: number): number | null =>
 const pesosChilenos = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
 /**
- * La propina de un voucher, revisada contra su total: consumo + propina
- * tiene que dar el total. Si no cuadra, o no se pudo separar la propina, lo
- * dice para que la persona corrija el monto a mano (nunca lo corrige sola).
+ * LA PROPINA NO ENTRA AL PAGO (Felipe, 14-12-2026): de un voucher se
+ * registra solo la cuota. La cuota más la propina tiene que dar el total:
+ *  - cuadra: la cuota es el consumo leído;
+ *  - la IA leyó el total como consumo, o no leyó el consumo, pero sí la
+ *    propina: la cuota es el total menos la propina;
+ *  - no cuadra de otra forma: no se propone monto y la persona lo escribe.
+ * Así nunca se propone un monto que se sepa que trae la propina adentro.
  */
 function voucherDelComprobante(
   r: Record<string, unknown>,
   consumo: number | null,
   avisos: string[],
-): VoucherLeido {
+): { cuota: number | null; voucher: VoucherLeido } {
   const propina = enteroDesde(r.propina, 0);
   const total = enteroDesde(r.total, 1);
   const tarjeta =
@@ -173,22 +179,27 @@ function voucherDelComprobante(
     (TIPOS_DE_TARJETA as readonly string[]).includes(r.tarjeta)
       ? (r.tarjeta as TipoDeTarjeta)
       : null;
-  if (total !== null && consumo === null) {
-    avisos.push(
-      `El voucher cobra ${pesosChilenos(total)} y no pude separar la propina: escribe a mano el consumo, sin la propina.`,
-    );
-  } else if (total !== null && consumo !== null && propina !== null) {
-    if (consumo + propina !== total) {
+  const voucher = { propina, total, tarjeta };
+
+  if (total === null) {
+    if (consumo !== null && propina) {
       avisos.push(
-        `El voucher no cuadra: consumo ${pesosChilenos(consumo)} + propina ${pesosChilenos(propina)} no da el total de ${pesosChilenos(total)}. Revisa el monto: va el consumo, sin la propina.`,
+        'No pude leer el total del voucher: revisa que el monto sea la cuota, sin la propina.',
       );
     }
-  } else if (total !== null && consumo !== null && propina === null) {
-    avisos.push(
-      'No pude leer la propina del voucher: revisa que el monto sea el consumo, sin la propina.',
-    );
+    return { cuota: consumo, voucher };
   }
-  return { propina, total, tarjeta };
+  if (consumo !== null && propina !== null && consumo + propina === total) {
+    return { cuota: consumo, voucher };
+  }
+  const traeElTotal = consumo === null || consumo === total;
+  if (traeElTotal && propina && propina < total) {
+    return { cuota: total - propina, voucher };
+  }
+  avisos.push(
+    `El voucher cobra ${pesosChilenos(total)} y no pude separar la propina: escribe a mano la cuota, sin la propina.`,
+  );
+  return { cuota: null, voucher };
 }
 
 /**

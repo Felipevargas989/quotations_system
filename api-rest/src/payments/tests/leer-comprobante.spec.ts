@@ -150,18 +150,40 @@ describe('voucher de tarjeta con propina (Felipe, 11-12-2026)', () => {
     expect(r.avisos).toEqual([]);
   });
 
-  it('no cuadra (leyó el total como consumo): lo dice y no corrige', () => {
+  it('leyó el total como consumo: se descuenta la propina', () => {
     const r = voucher({
       monto: 55000,
       propina: 5000,
       total: 55000,
       tarjeta: '',
     });
-    expect(r.propuesta?.monto).toBe(55000);
+    expect(r.propuesta?.monto).toBe(50000);
     expect(r.propuesta?.voucher?.tarjeta).toBeNull();
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('leyó la propina y el total, pero no el consumo: los resta', () => {
+    const r = voucher({ monto: 0, propina: 5000, total: 55000, tarjeta: '' });
+    expect(r.propuesta?.monto).toBe(50000);
+    expect(r.avisos).toEqual([]);
+  });
+
+  it.each([
+    ['consumo y propina no dan el total', 48000, 5000],
+    ['el consumo es menor que el total y no vio propina', 50000, 0],
+    ['no dice la propina', 55000, undefined],
+  ])('%s: no propone monto y lo avisa', (_caso, monto, propina) => {
+    const r = voucher({ monto, propina, total: 55000, tarjeta: '' });
+    expect(r.propuesta?.monto).toBeNull();
     expect(r.avisos).toEqual([
-      'El voucher no cuadra: consumo $55.000 + propina $5.000 no da el total de $55.000. Revisa el monto: va el consumo, sin la propina.',
+      'El voucher cobra $55.000 y no pude separar la propina: escribe a mano la cuota, sin la propina.',
     ]);
+  });
+
+  it('con propina y sin total: propone la cuota y pide revisarla', () => {
+    const r = voucher({ monto: 50000, propina: 5000, total: 0, tarjeta: '' });
+    expect(r.propuesta?.monto).toBe(50000);
+    expect(r.avisos).toHaveLength(1);
   });
 
   it('no pudo separar la propina: sin monto y pide el consumo a mano', () => {
@@ -173,7 +195,7 @@ describe('voucher de tarjeta con propina (Felipe, 11-12-2026)', () => {
     });
     expect(r.propuesta?.monto).toBeNull();
     expect(r.avisos).toContain(
-      'El voucher cobra $55.000 y no pude separar la propina: escribe a mano el consumo, sin la propina.',
+      'El voucher cobra $55.000 y no pude separar la propina: escribe a mano la cuota, sin la propina.',
     );
   });
 
