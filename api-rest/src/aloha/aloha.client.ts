@@ -18,6 +18,9 @@ export interface ReservaDeAlohaApi {
   end_date?: string | null;
   nights?: number | null;
   adults?: number | null;
+  /** La moneda de los tres montos (medido el 14-12-2026): las de Booking
+   *  llegan en «USD». */
+  currency?: string | null;
   total_price?: string | number | null;
   paid_amount?: string | number | null;
   balance_due?: string | number | null;

@@ -6,7 +6,7 @@ import { Permiso } from 'src/auth/permiso.decorator';
 import { Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { DEL_TARIFARIO } from '../cargos-del-tarifario';
-import { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
+import { BoletaDeAlohaDto, YaBoleteadaDto } from './boletas-de-aloha.dto';
 import { BoletasDeAlohaService } from './boletas-de-aloha.service';
 
 // «POR BOLETEAR» DESDE ALOHA (doc 26 §4). Las dos puertas son de «Boletas y
@@ -56,11 +56,12 @@ export class BoletasDeAlohaController {
   @Roles(...DEL_TARIFARIO)
   yaBoleteada(
     @Param('reservaId') reservaId: string,
+    @Body() dto: YaBoleteadaDto,
     @CurrentUser() user: User,
   ) {
     this.logger.info(
       `POST /facturacion/aloha/reservas/${reservaId}/ya-boleteada`,
     );
-    return this.aloha.yaBoleteada(user, reservaId);
+    return this.aloha.yaBoleteada(user, reservaId, dto?.monto);
   }
 }

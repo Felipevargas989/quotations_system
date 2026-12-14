@@ -18,6 +18,8 @@ export interface DatosDeLaFila {
   correo: string;
   /** Solo la factura: a quién va. */
   receptor: Receptor;
+  /** Doc 26 §4.3: los pesos cobrados, en la fila que los pide. */
+  monto?: number;
 }
 
 /** Una fila de la ventana, venga de donde venga. */
@@ -30,6 +32,9 @@ export interface FilaParaEmitir {
   /** El huésped o el cliente. */
   quien?: string | null;
   monto: number;
+  /** Doc 26 §4.3: la reserva en otra moneda. Con texto («US$126,36»), el
+   *  monto en pesos se escribe en la ventana. */
+  pideMonto?: string | null;
   /** Con lo que abre la fila. */
   inicial: DatosDeLaFila;
   /** Con texto, la fila sale tal como está (lo pidió recepción y el motor
@@ -65,8 +70,17 @@ export const faltaDeLaFila = (
         : f.revision.estado === "error"
           ? "No se pudo armar"
           : "Por revisar";
-  return f.fija ? null : faltaDe(d);
+  if (f.fija) return null;
+  const falta = faltaDe(d);
+  if (!f.pideMonto || d.monto) return falta;
+  return falta
+    ? `Falta el monto en pesos. ${falta}`
+    : "Falta el monto en pesos";
 };
+
+/** Los pesos de la fila: los de su fuente o los escritos (doc 26 §4.3). */
+export const montoDeLaFila = (f: FilaParaEmitir, d: DatosDeLaFila): number =>
+  f.pideMonto ? (d.monto ?? 0) : f.monto;
 
 export type ResultadoDeLaFila =
   | { como: "emitida"; folio: number | null; aviso?: string | null }

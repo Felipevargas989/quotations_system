@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
-import type { BoleteadoDeLaReserva } from './por-boletear';
+import { elMasNuevo, type BoleteadoDeLaReserva } from './por-boletear';
 
 /** Las solicitudes que cuentan como boleteado: todas menos la rechazada
  *  (esa nunca va al SII). */
@@ -29,42 +29,55 @@ export class BoleteadoDeAlohaRepository {
     const [sol, doc] = await Promise.all([
       db
         .from('solicitudes_de_documento')
-        .select('aloha_reserva_id, total, estado')
+        .select('aloha_reserva_id, total, estado, created_at')
         .eq('company_id', companyId)
         .in('aloha_reserva_id', reservas)
         .in('estado', SOLICITUD_QUE_CUENTA),
       db
         .from('documentos_tributarios')
-        .select('aloha_reserva_id, total, estado')
+        .select('aloha_reserva_id, total, estado, created_at')
         .eq('company_id', companyId)
         .in('aloha_reserva_id', reservas)
         .in('estado', BOLETA_QUE_CUENTA),
     ]);
     if (sol.error) throw sol.error;
     if (doc.error) throw doc.error;
-    const sumar = (id: string, total: unknown, enCamino: boolean) => {
-      const antes = mapa.get(id) ?? { monto: 0, enCamino: false };
+    const sumar = (
+      id: string,
+      total: unknown,
+      enCamino: boolean,
+      creado: string | null,
+    ) => {
+      const antes = mapa.get(id) ?? {
+        monto: 0,
+        enCamino: false,
+        ultimo: null,
+      };
       mapa.set(id, {
         monto: antes.monto + (Math.round(Number(total)) || 0),
         enCamino: antes.enCamino || enCamino,
+        ultimo: elMasNuevo(antes.ultimo, creado),
       });
     };
     for (const s of (sol.data ?? []) as {
       aloha_reserva_id: string;
       total: unknown;
       estado: string;
+      created_at: string | null;
     }[])
       sumar(
         s.aloha_reserva_id,
         s.total,
         s.estado === 'pendiente' || s.estado === 'emitiendo',
+        s.created_at,
       );
     for (const d of (doc.data ?? []) as {
       aloha_reserva_id: string;
       total: unknown;
       estado: string;
+      created_at: string | null;
     }[])
-      sumar(d.aloha_reserva_id, d.total, d.estado === 'enviando');
+      sumar(d.aloha_reserva_id, d.total, d.estado === 'enviando', d.created_at);
     return mapa;
   }
 }

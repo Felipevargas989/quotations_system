@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import Modal from "../../components/Modal";
+import NumberInput from "../../components/inputs/NumberInput";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
 import { MEDIOS_DE_PAGO, type MedioDePago } from "../../constants/facturacion";
@@ -11,6 +12,7 @@ import {
   cuantos,
   emitirEnTanda,
   faltaDeLaFila,
+  montoDeLaFila,
   type DatosDeLaFila,
   type FilaParaEmitir,
   type ResultadoDeLaFila,
@@ -170,7 +172,7 @@ export default function EmisionDeSeleccionadas({
   const falta = (f: FilaParaEmitir) => faltaDeLaFila(f, datosDe(f));
   const pendientes = filas.filter((f) => !resultados[f.id]);
   const listas = pendientes.filter((f) => !falta(f));
-  const total = listas.reduce((s, f) => s + f.monto, 0);
+  const total = listas.reduce((s, f) => s + montoDeLaFila(f, datosDe(f)), 0);
   const verbo = solicita ? "Solicitar" : "Emitir";
   const que = cuantos(listas.map((f) => datosDe(f).tipo));
   const anchos = editables.length > 0 ? ANCHOS_CON_CAMPOS : ANCHOS_DE_LECTURA;
@@ -404,7 +406,32 @@ export default function EmisionDeSeleccionadas({
                       <td
                         className={`whitespace-nowrap text-right font-semibold text-gray-900 ${CELDA}`}
                       >
-                        {clp(f.monto)}
+                        {f.pideMonto && !f.fija && !res ? (
+                          <>
+                            <NumberInput
+                              aria-label={`Monto en pesos de ${f.titulo}`}
+                              value={d.monto}
+                              min={1}
+                              currency
+                              disabled={bloqueada}
+                              placeholder="$"
+                              onChange={(v) =>
+                                cambiar(f.id, {
+                                  monto: v ? Math.round(v) : undefined,
+                                })
+                              }
+                              className="!px-2 !py-1 text-right text-sm"
+                            />
+                            <span
+                              title={`En Aloha figura ${f.pideMonto}: escribe los pesos del voucher`}
+                              className="mt-0.5 block truncate text-xs font-normal text-gray-500"
+                            >
+                              {f.pideMonto}
+                            </span>
+                          </>
+                        ) : (
+                          clp(montoDeLaFila(f, d))
+                        )}
                       </td>
                       <td className={CELDA}>
                         {f.fija ? (

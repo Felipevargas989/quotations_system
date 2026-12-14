@@ -2,9 +2,12 @@ import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsOptional,
+  Max,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { ReceptorDeLaFacturaDto } from '../facturas/factura.dto';
@@ -44,4 +47,21 @@ export class BoletaDeAlohaDto {
   @ValidateNested()
   @Type(() => ReceptorDeLaFacturaDto)
   receptor?: ReceptorDeLaFacturaDto;
+
+  // Doc 26 §4.3: los pesos cobrados, solo si la reserva está en otra
+  // moneda. En una reserva en pesos se ignora: el monto es el de Aloha.
+  @IsOptional()
+  @IsInt({ message: 'El monto cobrado va en pesos enteros' })
+  @Min(1, { message: 'Falta el monto cobrado en pesos' })
+  @Max(100_000_000)
+  monto?: number;
+}
+
+/** «Ya está facturado» (doc 26 §4.2): los pesos, como arriba. */
+export class YaBoleteadaDto {
+  @IsOptional()
+  @IsInt({ message: 'El monto cobrado va en pesos enteros' })
+  @Min(1, { message: 'Falta el monto cobrado en pesos' })
+  @Max(100_000_000)
+  monto?: number;
 }
