@@ -8,6 +8,11 @@ import { StorageService } from '../storage.service';
 describe('StorageService', () => {
   let service: StorageService;
   let quotationCompany: number | null;
+  // Las líneas de Documentos y las facturas que usan el archivo.
+  let lineas: { id: number }[];
+  let facturas: { id: number }[];
+  let fallaLaConsulta: Error | null;
+  const borrarDelBalde = jest.fn().mockResolvedValue({ error: null });
 
   const supabaseMock = {
     client: {
@@ -16,16 +21,23 @@ describe('StorageService', () => {
           createSignedUrl: jest
             .fn()
             .mockResolvedValue({ data: { signedUrl: 'https://firmada' } }),
-          remove: jest.fn().mockResolvedValue({ error: null }),
+          remove: borrarDelBalde,
           upload: jest.fn().mockResolvedValue({ error: null }),
           getPublicUrl: jest
             .fn()
             .mockReturnValue({ data: { publicUrl: 'https://publica' } }),
         }),
       },
-      from: jest.fn().mockImplementation(() => ({
+      from: jest.fn().mockImplementation((tabla: string) => ({
         select: jest.fn().mockReturnThis(),
         eq: jest.fn().mockReturnThis(),
+        in: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockImplementation(() =>
+          Promise.resolve({
+            data: tabla === 'event_documents' ? lineas : facturas,
+            error: fallaLaConsulta,
+          }),
+        ),
         single: jest.fn().mockImplementation(() =>
           Promise.resolve({
             data:
@@ -40,6 +52,10 @@ describe('StorageService', () => {
 
   beforeEach(() => {
     quotationCompany = null;
+    lineas = [];
+    facturas = [];
+    fallaLaConsulta = null;
+    borrarDelBalde.mockClear();
     service = new StorageService(
       supabaseMock as unknown as SupabaseService,
       mockPinoLogger(),
@@ -98,6 +114,35 @@ describe('StorageService', () => {
     await expect(
       service.remove('c2/payment-receipts/q/p/a.pdf', 1),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  // La factura N° 421 (14-12-2026): al quitar la línea repetida se borró el
+  // PDF que usaba la otra.
+  const PDF = 'c1/event-documents/q/facturas/F421.pdf';
+
+  it('borra el archivo que solo usa la línea que se quita', async () => {
+    lineas = [{ id: 1 }];
+    expect(await service.remove(PDF, 1)).toEqual({ deleted: true });
+    expect(borrarDelBalde).toHaveBeenCalledWith([PDF]);
+  });
+
+  it('conserva el archivo si otra línea de Documentos lo usa', async () => {
+    lineas = [{ id: 1 }, { id: 2 }];
+    expect(await service.remove(PDF, 1)).toEqual({ deleted: false });
+    expect(borrarDelBalde).not.toHaveBeenCalled();
+  });
+
+  it('conserva el PDF de una factura emitida por Eventia', async () => {
+    lineas = [{ id: 1 }];
+    facturas = [{ id: 109 }];
+    expect(await service.remove(PDF, 1)).toEqual({ deleted: false });
+    expect(borrarDelBalde).not.toHaveBeenCalled();
+  });
+
+  it('si no se puede saber quién lo usa, no borra', async () => {
+    fallaLaConsulta = new Error('sin base');
+    await expect(service.remove(PDF, 1)).rejects.toThrow('sin base');
+    expect(borrarDelBalde).not.toHaveBeenCalled();
   });
 
   it('subir rechaza tipos de archivo no permitidos', async () => {

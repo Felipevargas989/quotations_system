@@ -156,7 +156,7 @@ Baldes de Supabase Storage (no son tablas, pero viven en el mismo proyecto):
 
 3. **Guardar.** Cada pantalla guarda lo que recibió en su propia tabla: comprobantes, documentos y logos viven en los mapas 03, 04, 06, 10, 11 y 15.
 4. **Ver.** `FileViewLink` (o la misma pantalla) llama a `resolveStorageUrl`. Si `esArchivoPrivado` reconoce la ruta (prefijo `c<n>/`, prefijos viejos o URL pública vieja del balde), pide `GET /storage/signed-url` → `extraerRuta` → `verificarDueno` → `createSignedUrl` por 300 segundos. Lo público se usa tal cual.
-5. **Borrar.** `deleteStorageFileByUrl` → `POST /storage/delete` → el mismo candado de dueño → `remove`. Responde `{ deleted: !error }` y no lanza error.
+5. **Borrar.** `deleteStorageFileByUrl` → `POST /storage/delete` → el mismo candado de dueño → `remove`. Responde `{ deleted: !error }` y no lanza error. Desde el 14-12-2026, antes de borrar mira quién más usa el archivo (`loUsaAlguienMas`: otra línea de `event_documents` o el `pdf_path` de `documentos_tributarios`); si alguien lo usa responde `{ deleted: false }`, y si esa consulta falla lanza el error y no borra.
 
 ### 5.4 El respaldo diario de la base
 

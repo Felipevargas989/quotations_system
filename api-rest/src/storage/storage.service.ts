@@ -292,10 +292,43 @@ export class StorageService {
   async remove(src: string, companyId: number): Promise<{ deleted: boolean }> {
     const path = this.extraerRuta(src);
     await this.verificarDueno(path, companyId);
+    if (await this.loUsaAlguienMas(path, src, companyId)) {
+      this.logger.info(`se conserva ${BUCKET_PRIVADO}/${path}: otro lo usa`);
+      return { deleted: false };
+    }
     this.logger.info(`remove ${BUCKET_PRIVADO}/${path}`);
     const { error } = await this.supabase.client.storage
       .from(BUCKET_PRIVADO)
       .remove([path]);
     return { deleted: !error };
+  }
+
+  /** ¿Otro registro usa este archivo? La pantalla borra el archivo y
+   *  después su línea de Documentos, así que la propia línea cuenta una.
+   *  Se conserva si hay otra línea con el mismo archivo, o si es la copia
+   *  del PDF de una factura de Eventia, que también abre Facturación (la
+   *  421, 14-12-2026: al quitar la línea repetida se borró el PDF). Si no
+   *  se puede saber, no se borra. */
+  private async loUsaAlguienMas(
+    path: string,
+    src: string,
+    companyId: number,
+  ): Promise<boolean> {
+    const [lineas, facturas] = await Promise.all([
+      this.supabase.client
+        .from('event_documents')
+        .select('id')
+        .in('file_url', [...new Set([path, src])])
+        .limit(2),
+      this.supabase.client
+        .from('documentos_tributarios')
+        .select('id')
+        .eq('company_id', companyId)
+        .eq('pdf_path', path)
+        .limit(1),
+    ]);
+    if (lineas.error) throw lineas.error;
+    if (facturas.error) throw facturas.error;
+    return (lineas.data?.length ?? 0) > 1 || !!facturas.data?.length;
   }
 }

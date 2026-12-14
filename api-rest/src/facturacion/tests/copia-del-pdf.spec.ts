@@ -1,11 +1,15 @@
+import type { SupabaseService } from 'src/supabase/supabase.service';
+import { mockPinoLogger } from '../../testing/mocks';
 import type { FacturacionCl } from '../facturacion-cl/facturacion-cl';
 import {
+  guardarCopiaDelPdf,
   guardarCopiaDelPdfAlEmitir,
   REINTENTOS_DEL_PDF_MS,
 } from '../facturas/copia-del-pdf';
-import type {
-  DocumentosTributariosRepository,
-  DocumentoTributario,
+import {
+  DocumentosTributariosRepository as Repositorio,
+  type DocumentosTributariosRepository,
+  type DocumentoTributario,
 } from '../facturas/documentos-tributarios.repository';
 
 // EL PDF SE PIDE SOLO (doc 19 §9.33; Felipe, 08-11: *"el PDF lo dejaría
@@ -112,5 +116,61 @@ describe('El PDF al emitir', () => {
     expect(registro.warn).toHaveBeenCalledWith(
       `PDF del documento 381: no llegó en ${REINTENTOS_DEL_PDF_MS.length} intentos; se baja al descargarlo`,
     );
+  });
+});
+
+// La factura N° 421 (14-12-2026): el reintento y «Ver» pidieron el PDF casi
+// a la vez y quedó dos veces en los Documentos del evento.
+describe('El PDF queda una sola vez en el evento', () => {
+  it('dos que lo piden a la vez lo traen y lo anotan una vez', async () => {
+    const { conexion, repo, obtenerPdf } = armar([PDF, PDF]);
+    const [a, b] = await Promise.all([
+      guardarCopiaDelPdf(repo, conexion, DOC, 1, 'ev-429'),
+      guardarCopiaDelPdf(repo, conexion, DOC, 1, 'ev-429'),
+    ]);
+    expect(a.pdf_path).toBe('c1/event-documents/ev-429/facturas/F381.pdf');
+    expect(b.pdf_path).toBe(a.pdf_path);
+    expect(obtenerPdf).toHaveBeenCalledTimes(1);
+    expect(repo.agregarAlEvento).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el primero falla, el siguiente puede volver a pedirlo', async () => {
+    const { conexion, repo, obtenerPdf } = armar([]);
+    obtenerPdf.mockReset();
+    obtenerPdf.mockRejectedValueOnce(new Error('sin respuesta'));
+    obtenerPdf.mockResolvedValueOnce(PDF);
+    await expect(
+      guardarCopiaDelPdf(repo, conexion, DOC, 1, 'ev-429'),
+    ).rejects.toThrow('sin respuesta');
+    const r = await guardarCopiaDelPdf(repo, conexion, DOC, 1, 'ev-429');
+    expect(r.pdf_path).not.toBeNull();
+  });
+
+  const repoReal = (yaAnotado: { id: number }[]) => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    const consulta = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockResolvedValue({ data: yaAnotado, error: null }),
+      insert,
+    };
+    const supabase = { client: { from: () => consulta } };
+    const repo = new Repositorio(
+      supabase as unknown as SupabaseService,
+      mockPinoLogger(),
+    );
+    return { repo, insert };
+  };
+
+  it('el mismo archivo no se anota dos veces', async () => {
+    const { repo, insert } = repoReal([{ id: 499 }]);
+    await repo.agregarAlEvento('ev-429', 'Factura N° 421', 'c1/F421.pdf');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('el que no está se anota', async () => {
+    const { repo, insert } = repoReal([]);
+    await repo.agregarAlEvento('ev-429', 'Factura N° 421', 'c1/F421.pdf');
+    expect(insert).toHaveBeenCalledTimes(1);
   });
 });
