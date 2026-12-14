@@ -47,7 +47,15 @@ export async function leerComprobantes(
   } catch (error) {
     piezas.logger.warn(`lecturas guardadas: ${mensajeDe(error)}`);
   }
+  // Lo que no pareció un comprobante no se da por leído: se mira otra vez en
+  // cada apretón, después de los que nunca se han leído (Felipe, 14-12-2026:
+  // los pantallazos de Clay que BelIA rechazaba antes de aprender a leerlos).
+  const rechazados = new Set<string>();
   for (const g of guardadas) {
+    if (!g.es_comprobante) {
+      rechazados.add(g.ruta);
+      continue;
+    }
     // Un voucher leído antes de la 245 pudo guardar el total con la propina
     // como monto: se vuelve a leer (Felipe, 11-12-2026).
     if (g.medio === 'Tarjeta' && (g.propina ?? null) === null) continue;
@@ -69,8 +77,12 @@ export async function leerComprobantes(
       );
     }
   };
+  const faltan = rutas.filter((r) => !leidos.has(r));
   await leerVarios(
-    rutas.filter((r) => !leidos.has(r)).slice(0, TOPE_DE_LECTURAS),
+    [
+      ...faltan.filter((r) => !rechazados.has(r)),
+      ...faltan.filter((r) => rechazados.has(r)),
+    ].slice(0, TOPE_DE_LECTURAS),
   );
   // Los del mismo monto y día leídos antes de la 248 se leen otra vez: falta
   // el número de operación, que dice si son el mismo pago (caso 486).

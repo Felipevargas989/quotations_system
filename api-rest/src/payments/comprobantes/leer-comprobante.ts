@@ -36,6 +36,7 @@ export const ESQUEMA_DEL_COMPROBANTE = {
   type: 'object',
   properties: {
     es_comprobante_de_pago: { type: 'boolean' },
+    es_movimiento_del_banco: { type: 'boolean' },
     monto: { type: 'integer' },
     fecha: { type: 'string' },
     medio: { type: 'string', enum: [...MEDIOS_DE_PAGO, ''] },
@@ -47,6 +48,7 @@ export const ESQUEMA_DEL_COMPROBANTE = {
   },
   required: [
     'es_comprobante_de_pago',
+    'es_movimiento_del_banco',
     'monto',
     'fecha',
     'medio',
@@ -61,8 +63,10 @@ export const ESQUEMA_DEL_COMPROBANTE = {
 
 export const instruccionesDelComprobante = (): string =>
   [
-    'Lees el comprobante de un pago que un cliente le hizo a una empresa chilena: una transferencia bancaria, un depósito, un voucher de tarjeta, la foto de un cheque o un recibo.',
+    'Lees el comprobante de un pago que un cliente le hizo a una empresa chilena: una transferencia bancaria, un depósito, un voucher de tarjeta, la foto de un cheque, un recibo, o el pantallazo del abono tal como le llegó a la empresa a su banco.',
     '- es_comprobante_de_pago: false si el documento no es el comprobante de un pago (una cotización, una factura, una orden de compra, una foto cualquiera).',
+    '- es_movimiento_del_banco: true si es un pantallazo de un movimiento de la cuenta de la empresa: una línea de la cartola, o la ficha de un abono en un programa de contabilidad o conciliación (trae el banco, la cuenta, la contraparte y la glosa, y puede mostrar facturas asociadas o «match»). Si es un ABONO (plata que entró), es_comprobante_de_pago es true; si es un cargo (plata que salió), es false.',
+    'Si es un movimiento del banco: monto es el del abono, nunca el de una factura asociada ni el saldo de la cuenta; fecha es la del movimiento, nunca la del «match»; medio es Transferencia si la glosa dice que es una transferencia o un pago a proveedor, y vacío si no se sabe; operacion y hora, vacías.',
     '- monto: lo pagado, en pesos chilenos, entero y sin puntos. Si hay varios montos, el que se transfirió o se pagó, nunca un saldo de la cuenta ni una comisión. Si no se lee, 0.',
     '- fecha: el día en que se hizo el pago, tal como lo imprime el comprobante (hora de Chile), en formato AAAA-MM-DD. Nunca la fecha de hoy ni una inventada. Si no se lee, vacía.',
     '- medio: uno de Transferencia, Efectivo, Cheque, Tarjeta u Otro (un depósito en efectivo en el banco es Otro). Si no se sabe, vacío.',
@@ -158,8 +162,12 @@ export function lecturaDelComprobante(
   if (monto === null && fecha === null && medio === null) {
     return { propuesta: null, avisos: [NO_ES] };
   }
-  const operacion = operacionLeida(r.operacion);
-  const hora = horaLeida(r.hora);
+  // El movimiento del banco no trae un número propio: lo que se parece (el RUT
+  // dentro de la glosa) se repite en cada pago del mismo cliente, y dos pagos
+  // distintos quedarían como uno repetido.
+  const delBanco = r.es_movimiento_del_banco === true;
+  const operacion = delBanco ? null : operacionLeida(r.operacion);
+  const hora = delBanco ? null : horaLeida(r.hora);
   const distintivo = { ...(operacion && { operacion }), ...(hora && { hora }) };
   if (!deTarjeta)
     return { propuesta: { monto, fecha, medio }, avisos, ...distintivo };

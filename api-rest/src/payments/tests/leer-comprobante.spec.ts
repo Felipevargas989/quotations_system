@@ -49,6 +49,30 @@ describe('lecturaDelComprobante', () => {
     expect(r.hora).toBeUndefined();
   });
 
+  it('un abono visto en el banco vale, sin el número ni la hora (la glosa trae el RUT)', () => {
+    expect(
+      lecturaDelComprobante(
+        {
+          es_comprobante_de_pago: true,
+          es_movimiento_del_banco: true,
+          monto: 2640600,
+          fecha: '2026-11-13',
+          medio: 'Transferencia',
+          operacion: '0651752396',
+          hora: '10:00',
+        },
+        HOY,
+      ),
+    ).toEqual({
+      propuesta: {
+        monto: 2640600,
+        fecha: '2026-11-13',
+        medio: 'Transferencia',
+      },
+      avisos: [],
+    });
+  });
+
   it('si no es un comprobante, no propone nada y lo dice', () => {
     const r = lecturaDelComprobante(
       {
