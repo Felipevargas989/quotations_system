@@ -200,7 +200,12 @@ export default function FormularioDeRegistro({
           {a}
         </p>
       ))}
-      {belia.voucher && <LineaDelVoucher voucher={belia.voucher} />}
+      {belia.voucher && (
+        <LineaDelVoucher
+          voucher={belia.voucher}
+          sinMonto={!belia.propuestos.has("monto")}
+        />
+      )}
       {belia.propuestos.size > 0 && (
         <p className="mt-1 text-xs text-blue-700">
           Revisa y corrige si hace falta: nada se guarda hasta que confirmes.

@@ -257,7 +257,7 @@ describe("El comprobante primero", () => {
 // EL VOUCHER CON PROPINA (Felipe, 11-12-2026; doc 20 §27.2). Vouchers
 // inventados, sin datos de ninguna tarjeta real.
 describe("Voucher de tarjeta con propina", () => {
-  it("el monto es el consumo y la propina se ve aparte, solo como información", async () => {
+  it("el monto es la cuota y la línea dice qué propina se descontó", async () => {
     leer.mockResolvedValue({
       propuesta: {
         monto: 50000,
@@ -275,14 +275,12 @@ describe("Voucher de tarjeta con propina", () => {
       ),
     );
     const linea = screen.getByTestId("linea-del-voucher");
-    expect(linea).toHaveTextContent("Voucher de débito con propina de $5.000");
-    expect(linea).toHaveTextContent("total cobrado $55.000");
     expect(linea).toHaveTextContent(
-      "la propina es información y no se registra",
+      "Voucher de $55.000: se descontó la propina de $5.000.",
     );
   });
 
-  it("sin propina lo dice corto", async () => {
+  it("sin propina no muestra la línea", async () => {
     leer.mockResolvedValue({
       propuesta: {
         monto: 120000,
@@ -295,10 +293,9 @@ describe("Voucher de tarjeta con propina", () => {
     const { container } = render(<Pantalla />);
     elegir(container);
     await waitFor(() =>
-      expect(screen.getByTestId("linea-del-voucher")).toHaveTextContent(
-        "Voucher de crédito sin propina.",
-      ),
+      expect(screen.getByTestId("campos")).toHaveTextContent("120000|"),
     );
+    expect(screen.queryByTestId("linea-del-voucher")).toBeNull();
   });
 
   it("si no cuadra, el aviso de BelIA y el monto queda para corregir a mano", async () => {
@@ -310,7 +307,7 @@ describe("Voucher de tarjeta con propina", () => {
         voucher: { propina: 0, total: 55000, tarjeta: null },
       },
       avisos: [
-        "El voucher cobra $55.000 y no pude separar la propina: escribe a mano el consumo, sin la propina.",
+        "El voucher cobra $55.000 y no pude separar la propina: escribe a mano la cuota, sin la propina.",
       ],
     });
     const { container } = render(<Pantalla />);
