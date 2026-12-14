@@ -35,8 +35,9 @@ export type TipoDeTarjeta = (typeof TIPOS_DE_TARJETA)[number];
 export const ESQUEMA_DEL_COMPROBANTE = {
   type: 'object',
   properties: {
+    // Va primero: la IA decide qué es antes de decir si vale.
+    movimiento_del_banco: { type: 'string', enum: ['abono', 'cargo', ''] },
     es_comprobante_de_pago: { type: 'boolean' },
-    es_movimiento_del_banco: { type: 'boolean' },
     monto: { type: 'integer' },
     fecha: { type: 'string' },
     medio: { type: 'string', enum: [...MEDIOS_DE_PAGO, ''] },
@@ -47,8 +48,8 @@ export const ESQUEMA_DEL_COMPROBANTE = {
     hora: { type: 'string' },
   },
   required: [
+    'movimiento_del_banco',
     'es_comprobante_de_pago',
-    'es_movimiento_del_banco',
     'monto',
     'fecha',
     'medio',
@@ -64,9 +65,9 @@ export const ESQUEMA_DEL_COMPROBANTE = {
 export const instruccionesDelComprobante = (): string =>
   [
     'Lees el comprobante de un pago que un cliente le hizo a una empresa chilena: una transferencia bancaria, un depósito, un voucher de tarjeta, la foto de un cheque, un recibo, o el pantallazo del abono tal como le llegó a la empresa a su banco.',
+    '- movimiento_del_banco: ¿es el pantallazo de un movimiento de la cuenta de la empresa en su banco? Puede ser una línea suelta de la cartola (fecha, monto, glosa, saldo, sucursal y número de documento, aunque no tenga títulos) o la ficha del movimiento en un programa de conciliación como Clay (monto con una flecha, fecha, banco y cuenta, «Contraparte», «Glosa» y las pestañas Match, Notas, Archivos y Asientos). «abono» si la plata ENTRÓ a la empresa (flecha hacia arriba, transferencia de un cliente, pago a proveedor hecho por un cliente); «cargo» si SALIÓ (flecha hacia abajo o monto negativo). Que la ficha muestre la factura asociada no la convierte en una factura. Vacío si no es un movimiento del banco.',
+    'Si es un abono: es_comprobante_de_pago es true; monto es el del movimiento, nunca el de la factura asociada ni el saldo de la cuenta; fecha es la del movimiento, nunca la del match; medio es Transferencia si la glosa habla de una transferencia o de un pago a proveedor, y vacío si no se sabe; operacion y hora, vacías.',
     '- es_comprobante_de_pago: false si el documento no es el comprobante de un pago (una cotización, una factura, una orden de compra, una foto cualquiera).',
-    '- es_movimiento_del_banco: true si es un pantallazo de un movimiento de la cuenta de la empresa: una línea de la cartola, o la ficha de un abono en un programa de contabilidad o conciliación (trae el banco, la cuenta, la contraparte y la glosa, y puede mostrar facturas asociadas o «match»). Si es un ABONO (plata que entró), es_comprobante_de_pago es true; si es un cargo (plata que salió), es false.',
-    'Si es un movimiento del banco: monto es el del abono, nunca el de una factura asociada ni el saldo de la cuenta; fecha es la del movimiento, nunca la del «match»; medio es Transferencia si la glosa dice que es una transferencia o un pago a proveedor, y vacío si no se sabe; operacion y hora, vacías.',
     '- monto: lo pagado, en pesos chilenos, entero y sin puntos. Si hay varios montos, el que se transfirió o se pagó, nunca un saldo de la cuenta ni una comisión. Si no se lee, 0.',
     '- fecha: el día en que se hizo el pago, tal como lo imprime el comprobante (hora de Chile), en formato AAAA-MM-DD. Nunca la fecha de hoy ni una inventada. Si no se lee, vacía.',
     '- medio: uno de Transferencia, Efectivo, Cheque, Tarjeta u Otro (un depósito en efectivo en el banco es Otro). Si no se sabe, vacío.',
@@ -126,7 +127,13 @@ export function lecturaDelComprobante(
   hoy: string,
 ): ResultadoDeLectura {
   const r = (crudo ?? {}) as Record<string, unknown>;
-  if (r.es_comprobante_de_pago !== true) {
+  // Un abono visto en el banco prueba el pago aunque la IA dude de que sea un
+  // «comprobante»; un cargo, nunca (plata que salió).
+  const delBanco = r.movimiento_del_banco === 'abono';
+  if (
+    r.movimiento_del_banco === 'cargo' ||
+    (r.es_comprobante_de_pago !== true && !delBanco)
+  ) {
     return { propuesta: null, avisos: [NO_ES] };
   }
   const avisos: string[] = [];
@@ -165,7 +172,6 @@ export function lecturaDelComprobante(
   // El movimiento del banco no trae un número propio: lo que se parece (el RUT
   // dentro de la glosa) se repite en cada pago del mismo cliente, y dos pagos
   // distintos quedarían como uno repetido.
-  const delBanco = r.es_movimiento_del_banco === true;
   const operacion = delBanco ? null : operacionLeida(r.operacion);
   const hora = delBanco ? null : horaLeida(r.hora);
   const distintivo = { ...(operacion && { operacion }), ...(hora && { hora }) };

@@ -53,8 +53,8 @@ describe('lecturaDelComprobante', () => {
     expect(
       lecturaDelComprobante(
         {
-          es_comprobante_de_pago: true,
-          es_movimiento_del_banco: true,
+          movimiento_del_banco: 'abono',
+          es_comprobante_de_pago: false,
           monto: 2640600,
           fecha: '2026-11-13',
           medio: 'Transferencia',
@@ -71,6 +71,20 @@ describe('lecturaDelComprobante', () => {
       },
       avisos: [],
     });
+  });
+
+  it('un cargo del banco no vale: es plata que salió', () => {
+    const r = lecturaDelComprobante(
+      {
+        movimiento_del_banco: 'cargo',
+        es_comprobante_de_pago: true,
+        monto: 450000,
+        fecha: '2026-11-14',
+        medio: 'Transferencia',
+      },
+      HOY,
+    );
+    expect(r.propuesta).toBeNull();
   });
 
   it('si no es un comprobante, no propone nada y lo dice', () => {
