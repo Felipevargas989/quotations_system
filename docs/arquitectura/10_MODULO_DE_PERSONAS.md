@@ -2184,7 +2184,8 @@ Solo pantalla, sin migración.
   con «· N personas · N h», el **«n de m»** si algún evento del día pide
   ese cargo (suma lo que piden todos; ámbar si falta) y, a la derecha, el
   **subtotal del cargo** (sin dinero en la hoja).
-- **El orden de los cargos** (`planPorCargo.ts`, `compararCargos`):
+- **El orden de los cargos** (`planPorCargo.ts`, `compararCargos`;
+  **cambió el 14-12-2026, manda el §28**):
   primero lo que contiene «cocina», después «garz», el resto por
   abecedario, penúltimo «aseo» y último «manten» (sin tildes ni
   mayúsculas: «Ayudante de cocina» va junto a Cocina).
@@ -2389,3 +2390,27 @@ link ya le mostró» y solo decide si hay que prepararlo de nuevo.
 **Orden para producción:** migración 247 ANTES del motor.
 
 Pruebas: `mis-pagos.spec.ts` (motor) y `mesDeTurnos.test.ts`.
+
+## 28. LA HOJA DEL PLAN DEL DÍA CON EL FORMATO DE LA CASA (14-12-2026; sin migración)
+
+Felipe: *«quedó como muy plana cuando se imprime»*. Vio tres maquetas; la
+de un color por cargo era *«mucho color»* y *«se escapa mucho de los
+diseños que tenemos»*. Eligió la A: *«es como más acorde a lo que nosotros
+hacemos o a los demás fichas»*.
+
+- **El lenguaje de la Ficha de Cocina**, solo en la hoja: el logo, la raya
+  del color de la marca, «Plan del día» con la fecha a la derecha y los
+  datos del día (personas, jornadas si alguien hace dos, eventos, horas y
+  «por confirmar» en ámbar si queda alguien). Secciones «Eventos del día»
+  (en dos columnas), «Equipo del día» y «Notas del día». Cada cargo va en
+  una franja del color suave de la marca.
+- **Los colores son los de la empresa** (`companies.colors`), con los mismos
+  de respaldo que la Ficha de Cocina si no tiene.
+- **El orden de los cargos, en la pantalla y en la hoja** (reemplaza al del
+  §25): Cocina, Desconches, Garzón, Aseo, el resto por abecedario (guardia,
+  salvavidas…), Administrador, Recepción y Mantención.
+- **Sin cambios:** las columnas, sus anchos, los bloques que saltan enteros,
+  la hoja carta y que salga sin dinero.
+
+Piezas: `utils/estiloDeLaHoja.ts` (los estilos), `EncabezadoDeLaHoja.tsx`,
+`imprimirHoja(nodo, titulo, marca)` y `lugarDelCargo` en `planPorCargo.ts`.
