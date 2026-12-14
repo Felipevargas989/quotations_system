@@ -48,7 +48,11 @@ function EtiquetaDeEvento({
       >
         #{evento.numero}
       </span>
-      <span data-solo-hoja className="hidden tabular-nums whitespace-nowrap">
+      <span
+        data-solo-hoja
+        data-numero-evento
+        className="hidden tabular-nums whitespace-nowrap"
+      >
         #{evento.numero}
       </span>
     </>
@@ -152,10 +156,14 @@ export default function TablaPorCargo({
                 data-ancho-completo
                 className="pt-3 pb-0.5"
               >
-                <div className="flex items-center gap-2 rounded bg-gray-50 px-2 py-1">
+                <div
+                  data-franja-cargo
+                  className="flex items-center gap-2 rounded bg-gray-50 px-2 py-1"
+                >
                   <span className="font-semibold text-gray-900">{g.cargo}</span>
                   <span className="text-xs text-gray-500">
-                    · {g.personas} {g.personas === 1 ? "persona" : "personas"}
+                    <span data-no-imprimir>· </span>
+                    {g.personas} {g.personas === 1 ? "persona" : "personas"}
                     <span data-no-imprimir> · {formatoHoras(g.horas)}</span>
                   </span>
                   {g.necesita !== undefined && (

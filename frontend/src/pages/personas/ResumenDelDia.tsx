@@ -35,6 +35,7 @@ import {
   type Cobertura,
 } from "./planPorCargo";
 import TablaPorCargo from "./TablaPorCargo";
+import EncabezadoDeLaHoja from "./EncabezadoDeLaHoja";
 
 // EL RESUMEN DEL DÍA — LA HOJA DE RUTA DE UNA JORNADA
 //
@@ -115,7 +116,7 @@ export default function ResumenDelDia({
   // esta hoja»). Y las tareas se asignan acá (doc 10 §21): las edita
   // quien tiene el permiso de Personal; el resto las ve.
   const titulo = `Plan del día · ${r.dia} ${String(r.num)} de ${r.mes}`;
-  const { permisos } = useAuth();
+  const { permisos, company } = useAuth();
   // En vivo (06-12-2026, doc 10 §23): quien más tiene abierto el día y lo
   // que va escribiendo, al instante.
   const vivo = usePlanEnVivo(dia);
@@ -180,7 +181,32 @@ export default function ResumenDelDia({
         ref={hoja}
         className="border border-gray-200 rounded-xl p-4 bg-white"
       >
-        <div className="flex items-start justify-between gap-3 mb-3">
+        {/* En la hoja, el encabezado de la Ficha de Cocina (doc 10 §28). */}
+        <EncabezadoDeLaHoja
+          fecha={`${r.dia.charAt(0).toUpperCase()}${r.dia.slice(1)} ${String(r.num)}`}
+          mes={`de ${r.mes} de ${dia.slice(0, 4)}`}
+          datos={[
+            { rotulo: "Personas", valor: String(personasDistintas) },
+            ...(conNombre.length === personasDistintas
+              ? []
+              : [{ rotulo: "Jornadas", valor: String(conNombre.length) }]),
+            { rotulo: "Eventos", valor: String(eventosDelDia.length) },
+            { rotulo: "Horas", valor: formatoHoras(horasTotales) },
+            ...(porConfirmar > 0
+              ? [
+                  {
+                    rotulo: "Por confirmar",
+                    valor: String(porConfirmar),
+                    falta: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <div
+          data-no-imprimir
+          className="flex items-start justify-between gap-3 mb-3"
+        >
           <div>
             <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 flex-wrap">
               {titulo}
@@ -223,6 +249,7 @@ export default function ResumenDelDia({
                   imprimirHoja(
                     hoja.current,
                     `Plan del día - ${r.dia} ${String(r.num)} de ${r.mes}`,
+                    company?.colors,
                   );
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
@@ -265,18 +292,28 @@ export default function ResumenDelDia({
             tarjetas no se imprimen y la hoja perdía a qué corresponde cada
             número (doc 10 §25). */}
           {eventosDelDia.length > 0 && (
-            <div data-solo-hoja className="hidden text-sm text-gray-700">
-              {eventosDelDia.map((e) => (
-                <p key={e.id}>
-                  #{e.numero} · {e.cliente} · {e.personas} personas
-                </p>
-              ))}
+            <div data-solo-hoja className="hidden">
+              <h3 className="hj-seccion">Eventos del día</h3>
+              <div className="hj-eventos">
+                {eventosDelDia.map((e) => (
+                  <div key={e.id} className="hj-evento">
+                    <b>#{e.numero}</b>
+                    <span className="cliente">{e.cliente}</span>
+                    <span className="cuantos">{e.personas} pers.</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
           {/* 2. LA GENTE DEL DÍA, POR CARGO (doc 10 §25). */}
           {(eventosDelDia.length > 0 || vigentes.length > 0) && (
-            <TablaPorCargo grupos={grupos} eventos={etiquetas} />
+            <div>
+              <h3 data-solo-hoja data-titulo-hoja className="hidden hj-seccion">
+                Equipo del día
+              </h3>
+              <TablaPorCargo grupos={grupos} eventos={etiquetas} />
+            </div>
           )}
 
           {huerfanos.length > 0 && (
