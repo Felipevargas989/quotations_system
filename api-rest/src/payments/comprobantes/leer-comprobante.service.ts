@@ -115,7 +115,9 @@ export class LeerComprobanteService {
     try {
       const respuesta = await this.cliente().messages.parse({
         model: MODELO_HAIKU,
-        max_tokens: 500,
+        // Con 500 a veces se cortaba la respuesta y la lectura se perdía
+        // (14-12-2026). Se paga solo lo que escribe.
+        max_tokens: 2000,
         output_config: {
           format: jsonSchemaOutputFormat(ESQUEMA_DEL_COMPROBANTE),
         },
