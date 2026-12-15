@@ -73,13 +73,6 @@ const claveDeLaComparacion = (id: number) => [
   id,
 ];
 
-/** Si el pronóstico acertó, en el título plegado. */
-const ACIERTO = {
-  acerto: " · acertó el ganador",
-  fallo: " · no acertó el ganador",
-  sin_prediccion: "",
-} as const;
-
 export default function ComparacionDeOfertas({
   oportunidadId,
   perdida = false,
@@ -221,17 +214,13 @@ export default function ComparacionDeOfertas({
         </p>
       )}
 
+      {/* Con el acta leída, su cuadro reemplaza al pronóstico: lo que se
+          había pronosticado va al lado de cada número (Felipe, 14-12). */}
       {delActa?.evaluacion ? (
-        <>
-          <ComoFueLaLicitacion evaluacion={delActa.evaluacion} />
-          {pronostico && (
-            <Plegable
-              titulo={`Lo que había pronosticado la IA${ACIERTO[delActa.prediccion]}`}
-            >
-              <div className="space-y-5">{pronostico}</div>
-            </Plegable>
-          )}
-        </>
+        <ComoFueLaLicitacion
+          evaluacion={delActa.evaluacion}
+          prediccion={delActa.prediccion}
+        />
       ) : (
         pronostico
       )}

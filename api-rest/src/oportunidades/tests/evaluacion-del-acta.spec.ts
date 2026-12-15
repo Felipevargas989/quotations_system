@@ -99,7 +99,13 @@ describe('El cuadro de puntajes del acta', () => {
       por_que_fuera: '',
       puntos: [20, 38.6],
       total: 98.6,
-      pronostico: { puntaje: 98.8, probabilidad: 70, cumple_bases: 'dudoso' },
+      pronostico: {
+        puntaje: 98.8,
+        probabilidad: 70,
+        cumple_bases: 'dudoso',
+        // La comparación no trae sus criterios: no se sabe cuál es cuál.
+        puntos: [null, null],
+      },
     });
     // La IA no dijo cuál era: se reconoce por el nombre. Lo que el acta no
     // trae queda en null, uno por criterio: nunca se calcula.
@@ -114,6 +120,57 @@ describe('El cuadro de puntajes del acta', () => {
       total: null,
       pronostico: null,
     });
+  });
+
+  it('pone los puntos pronosticados en cada criterio: nota × peso', () => {
+    // Felipe, 14-12: "una sola matriz que tuviera lo que fue realmente y el
+    // pronóstico, lo que fue punto por punto".
+    const conNotas = {
+      criterios: [
+        { nombre: 'Experiencia del oferente', peso: 20 },
+        { nombre: 'Oferta económica', peso: 40 },
+      ],
+      lineas: [
+        {
+          nombre: '',
+          oferentes: [
+            {
+              ...COMPARACION.lineas[0].oferentes[0],
+              notas: [
+                { criterio: 1, nota: 100 },
+                { criterio: 2, nota: 97 },
+              ],
+            },
+            // Basilic: sin nota del precio.
+            {
+              ...COMPARACION.lineas[0].oferentes[2],
+              notas: [{ criterio: 1, nota: 50 }],
+            },
+          ],
+        },
+      ],
+    };
+    const e = cruzarLaEvaluacion(ACTA, conNotas, null);
+    const [valle, basilic] = e?.lineas[0].oferentes ?? [];
+    expect(valle.pronostico?.puntos).toEqual([20, 38.8]);
+    expect(basilic.pronostico?.puntos).toEqual([10, null]);
+    // Si el acta trae otros criterios que la comparación, no se adivina.
+    const otroActa = {
+      ...ACTA,
+      lineas: [
+        {
+          ...ACTA.lineas[0],
+          criterios: [
+            ...ACTA.lineas[0].criterios,
+            { nombre: 'Plazo', maximo: 5 },
+          ],
+        },
+      ],
+    };
+    expect(
+      cruzarLaEvaluacion(otroActa, conNotas, null)?.lineas[0].oferentes[0]
+        .pronostico?.puntos,
+    ).toEqual([null, null, null]);
   });
 
   it('sin comparación, la empresa se reconoce por su razón social', () => {
