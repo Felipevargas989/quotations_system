@@ -30,6 +30,8 @@ export type Celda = {
   motivo: string;
   /** La explicación larga, al pasar el mouse. */
   detalle: string;
+  /** Lo que había puesto la IA, solo si la comisión puso otra cosa. */
+  ia: number | null;
 };
 
 export type Columna = {
@@ -44,6 +46,8 @@ export type Columna = {
   /** «Fuera de bases», o «En duda» en el pronóstico; vacío si cumple. */
   aviso: "" | "Fuera de bases" | "En duda";
   porQueFuera: string;
+  /** En una columna del acta, el total que había pronosticado la IA. */
+  ia: { total: number; fuera: boolean } | null;
 };
 
 export type CriterioDeLaHoja = {
@@ -59,6 +63,8 @@ export type Hoja = {
   titulo: string;
   /** La única nota, debajo de la tabla: el resumen en una o dos frases. */
   nota: string;
+  /** Con el resultado a la vista: a quién daba la IA y si acertó. */
+  pronostico: { texto: string; acerto: boolean | null } | null;
   tono: "bien" | "mal" | "neutro";
   criterios: CriterioDeLaHoja[];
   columnas: Columna[];
@@ -169,6 +175,7 @@ function columnaDelPronostico(
           ? ""
           : n?.en_corto?.trim() || (pierde ? enPocas(n.fundamento) : ""),
         detalle: n?.fundamento ?? "",
+        ia: null,
       };
     }),
     total: o.puntaje,
@@ -181,6 +188,7 @@ function columnaDelPronostico(
           : "",
     porQueFuera:
       o.cumple_bases === "si" ? "" : o.en_corto?.trim() || enPocas(o.por_que),
+    ia: null,
   };
 }
 
@@ -212,6 +220,10 @@ function columnaDelActa(
             ? ""
             : o.motivos?.[j]?.trim() || (previa?.pierde ? previa.motivo : ""),
         detalle: "",
+        ia:
+          n !== null && previa && previa.puntos !== null && previa.puntos !== n
+            ? previa.puntos
+            : null,
       };
     }),
     total: o.total,
@@ -219,6 +231,13 @@ function columnaDelActa(
     precio: antes?.precio || o.precio,
     aviso: o.estado === "fuera" ? "Fuera de bases" : "",
     porQueFuera: o.por_que_fuera,
+    ia:
+      o.pronostico && o.pronostico.puntaje !== null
+        ? {
+            total: o.pronostico.puntaje,
+            fuera: o.pronostico.cumple_bases === "no",
+          }
+        : null,
   };
 }
 
@@ -343,6 +362,49 @@ function resumenDelPronostico(
 const igual = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** El oferente del acta y el de la comparación son el mismo. */
+const esElMismo = (
+  o: OferenteDelActa,
+  c: Pick<Columna, "clave" | "nombre" | "es_tuya">,
+): boolean =>
+  o.comparado
+    ? igual(c.clave, o.comparado)
+    : (o.es_tuya && c.es_tuya) ||
+      mismoNombre(c.clave, o.nombre) ||
+      mismoNombre(c.nombre, o.nombre);
+
+/** A quién da por ganador la IA: el de mayor probabilidad. Con empate o sin
+ *  probabilidades, el de mayor puntaje si les aceptan todo. */
+function elQueVaGanando(l: LineaComparada): OferenteComparado | null {
+  const mayor = Math.max(0, ...l.oferentes.map((o) => o.probabilidad));
+  const van = l.oferentes.filter((o) => mayor > 0 && o.probabilidad === mayor);
+  return van.length === 1
+    ? van[0]
+    : (l.oferentes.find((o) => o.nombre === l.si_aceptan_todo) ?? null);
+}
+
+/** «La IA daba por ganador a…», y si acertó (null: no se sabe quién ganó). */
+function loQueDijoLaIA(
+  l: LineaComparada | undefined,
+  acta: LineaDelActa | null,
+  perdida: boolean,
+): Hoja["pronostico"] {
+  const va = l ? elQueVaGanando(l) : null;
+  if (!l || !va) return null;
+  const c = { clave: va.nombre, nombre: nombreCorto(va), es_tuya: va.es_tuya };
+  const ganadores = acta?.oferentes.filter((o) => o.estado === "gano") ?? [];
+  const con = va.probabilidad > 0 ? ` (${va.probabilidad} %)` : "";
+  return {
+    texto: `La IA pronosticó que ${va.es_tuya ? "ganabas tú" : `ganaba ${c.nombre}`}${con}`,
+    acerto:
+      ganadores.length > 0
+        ? ganadores.some((o) => esElMismo(o, c))
+        : perdida && l.compites && va.es_tuya
+          ? false
+          : null,
+  };
+}
+
 /** Las tablas de la pestaña, una por línea: primero donde compites. */
 export function hojasDe({
   comparacion: r,
@@ -373,8 +435,9 @@ export function hojasDe({
     const acta = actaDe(l);
     if (!acta) {
       // El acta vino, pero de otras líneas: esta no se puede comparar.
+      const va = elQueVaGanando(l)?.nombre;
       const columnas = enOrden(
-        pronostico.map((c) => ({ ...c, gana: c.clave === l.si_aceptan_todo })),
+        pronostico.map((c) => ({ ...c, gana: c.clave === va })),
       );
       return [
         {
@@ -382,6 +445,8 @@ export function hojasDe({
           criterios,
           columnas,
           ...resumenDelPronostico(l, columnas, perdida),
+          pronostico:
+            perdida && l.compites ? loQueDijoLaIA(l, null, perdida) : null,
         },
       ];
     }
@@ -391,14 +456,7 @@ export function hojasDe({
     usadas.add(acta);
     const quedan = new Set(pronostico);
     const evaluadas = acta.oferentes.map((o) => {
-      const antes =
-        [...quedan].find((c) =>
-          o.comparado
-            ? igual(c.clave, o.comparado)
-            : (o.es_tuya && c.es_tuya) ||
-              mismoNombre(c.clave, o.nombre) ||
-              mismoNombre(c.nombre, o.nombre),
-        ) ?? null;
+      const antes = [...quedan].find((c) => esElMismo(o, c)) ?? null;
       if (antes) quedan.delete(antes);
       return columnaDelActa(o, criterios, acta, orden, antes);
     });
@@ -413,6 +471,7 @@ export function hojasDe({
           perdida && l.compites,
           notaDelActa(acta, evaluadas),
         ),
+        pronostico: loQueDijoLaIA(l, acta, perdida),
       },
     ];
   });
@@ -435,6 +494,11 @@ export function hojasDe({
         criterios,
         columnas,
         ...resumenDelActa(columnas, perdida, notaDelActa(a, evaluadas)),
+        pronostico: loQueDijoLaIA(
+          lineas.find((l) => actaDe(l) === a),
+          a,
+          perdida,
+        ),
       };
     });
   return [...deLaComparacion, ...soloDelActa];

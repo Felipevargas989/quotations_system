@@ -67,6 +67,63 @@ describe("La tabla, con el acta leída (3567-50-LE26)", () => {
   });
 });
 
+describe("Lo que había pronosticado la IA, al lado de lo que pasó", () => {
+  const de = (
+    comparacion: typeof FLORIDA | null,
+    evaluacion: typeof ACTA_FLORIDA | null,
+    perdida = true,
+  ) => hojasDe({ comparacion, evaluacion, perdida })[0];
+
+  it("con el acta: a quién daba, si acertó, y su número solo donde la comisión puso otro", () => {
+    const h = de(FLORIDA, ACTA_FLORIDA);
+    expect(h.pronostico).toEqual({
+      texto: "La IA pronosticó que ganabas tú (58 %)",
+      acerto: false,
+    });
+    const [tu, hacienda] = h.columnas;
+    expect(hacienda.celdas.map((c) => c.ia)).toEqual([
+      null,
+      38.8,
+      null,
+      5,
+      null,
+    ]);
+    expect(hacienda.ia).toEqual({ total: 98.8, fuera: false });
+    expect(tu.ia).toBeNull();
+  });
+
+  it("manda la probabilidad, no el puntaje: acertó si ganó el que daba más probable", () => {
+    const [l] = FLORIDA.lineas ?? [];
+    const otra = {
+      ...FLORIDA,
+      lineas: [
+        {
+          ...l,
+          oferentes: l.oferentes.map((o) => ({
+            ...o,
+            probabilidad: /Hacienda/.test(o.nombre) ? 60 : 20,
+          })),
+        },
+      ],
+    };
+    expect(de(otra, ACTA_FLORIDA).pronostico).toEqual({
+      texto: "La IA pronosticó que ganaba Hacienda del Sol (60 %)",
+      acerto: true,
+    });
+    expect(de(otra, null, false).titulo).toBe(
+      "Pronóstico: gana Hacienda del Sol",
+    );
+    // Perdida sin acta: no se sabe quién ganó.
+    expect(de(otra, null).pronostico?.acerto).toBeNull();
+  });
+
+  it("sin acta: perdida y daba que ganabas tú, no acertó; todavía sin resultado, no se dice", () => {
+    expect(de(FLORIDA, null).pronostico?.acerto).toBe(false);
+    expect(de(FLORIDA, null, false).pronostico).toBeNull();
+    expect(de(null, ACTA_GANADA, false).pronostico).toBeNull();
+  });
+});
+
 describe("Antes del acta, el pronóstico", () => {
   it("quién va ganando y qué lo decide; si ya se perdió, lo dice y que falta el acta", () => {
     const de = (perdida: boolean) =>
