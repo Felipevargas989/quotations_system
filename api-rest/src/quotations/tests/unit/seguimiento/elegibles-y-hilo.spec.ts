@@ -1,4 +1,9 @@
 import {
+  BUZON_DE_ENSAYO,
+  BUZONES_DE_LA_CASA,
+  buzonesDelEntorno,
+} from '../../../seguimiento/buzones-de-la-casa';
+import {
   compromisoVivo,
   esCorreoUtil,
   fechaEnChile,
@@ -15,11 +20,6 @@ import {
   seguimientosSinRespuesta,
 } from '../../../seguimiento/hilo';
 import type { MensajeDelBuzon } from '../../../seguimiento/outlook';
-import {
-  BUZON_DE_ENSAYO,
-  BUZONES_DE_LA_CASA,
-  buzonesDelEntorno,
-} from '../../../seguimiento/seguimiento.service';
 
 // Qué cotizaciones entran al seguimiento con IA y dónde queda el borrador
 // (doc 18, secciones 2 y 3). Datos de prueba, no de clientes reales.

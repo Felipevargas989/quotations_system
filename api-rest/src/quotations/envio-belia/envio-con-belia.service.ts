@@ -34,6 +34,10 @@ import {
 } from '../generar/generar.service';
 import { QuotationsRepository } from '../quotations.repository';
 import { RevisionDelEnvioService } from '../revision-del-envio.service';
+import {
+  BUZON_DE_ENSAYO,
+  buzonesDelEntorno,
+} from '../seguimiento/buzones-de-la-casa';
 import { copiasDelHilo, decidirRespuesta } from '../seguimiento/hilo';
 import {
   aTexto,
@@ -44,11 +48,7 @@ import {
 } from '../seguimiento/outlook';
 import type { Uso } from '../seguimiento/preguntar';
 import { SeguimientoRepository } from '../seguimiento/seguimiento.repository';
-import {
-  BUZON_DE_ENSAYO,
-  buzonesDelEntorno,
-  SeguimientoConIAService,
-} from '../seguimiento/seguimiento.service';
+import { SeguimientoConIAService } from '../seguimiento/seguimiento.service';
 import { FIRMA_DEL_COMPLEJO } from './firma-del-complejo';
 import {
   ESQUEMA_DEL_ENVIO,
