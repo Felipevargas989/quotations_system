@@ -73,3 +73,32 @@ export const ACTA_GANADA: EvaluacionDelActa = {
     },
   ],
 };
+
+/** La 3567-50-LE26 (decisión 166): el acta evalúa una sola oferta y trae los
+ *  criterios en otro orden que las bases, con el precio primero. */
+export const ACTA_FLORIDA: EvaluacionDelActa = {
+  fecha: "2026-12-09",
+  lineas: [
+    {
+      nombre: "",
+      criterios: [
+        { nombre: "Oferta económica", maximo: 40 },
+        { nombre: "Oferta técnica", maximo: 45 },
+        { nombre: "Descentralización y desarrollo local", maximo: 5 },
+        { nombre: "Requisitos formales", maximo: 5 },
+        { nombre: "Programa de integridad", maximo: 5 },
+      ],
+      oferentes: [
+        oferente({
+          nombre: "SOCIEDAD GASTRONOMICA QUILLON SPA.",
+          precio: "$13.445.378",
+          estado: "gano",
+          puntos: [40, 45, 0, 5, 5],
+          motivos: ["", "", "Queda más lejos", "", ""],
+          total: 95,
+        }),
+      ],
+      que_lo_definio: "",
+    },
+  ],
+};

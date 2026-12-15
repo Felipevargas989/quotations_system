@@ -95,7 +95,7 @@ describe("Reclamos: solo si se perdió", () => {
     });
     pintar(respuesta());
     expect(
-      await screen.findByRole("heading", { name: "Reclamos" }),
+      await screen.findByRole("region", { name: "Reclamos" }),
     ).toBeInTheDocument();
     expect(
       screen
@@ -136,7 +136,7 @@ describe("Reclamos: solo si se perdió", () => {
     expect(screen.getByText("Tribunal: hasta el 24-11")).toBeInTheDocument();
     cleanup();
     pintar(respuesta({ reclamo_hasta: null, tribunal_hasta: null }));
-    await screen.findByRole("heading", { name: "Reclamos" });
+    await screen.findByRole("region", { name: "Reclamos" });
     expect(screen.queryByText(/hasta el|venció/)).not.toBeInTheDocument();
   });
 

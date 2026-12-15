@@ -70,6 +70,7 @@ const ACTA: EvaluacionLeida = {
           // Si la IA lo llena sin que corresponda, no se muestra.
           por_que_fuera: 'no aplica',
           puntos: [20, 38.6],
+          motivos: ['', ' Más cara que Basilic '],
           total: 98.6,
         }),
         oferente({ nombre: 'Basilic Banquetería SpA', total: 98.5 }),
@@ -98,7 +99,9 @@ describe('El cuadro de puntajes del acta', () => {
       estado: 'gano',
       por_que_fuera: '',
       puntos: [20, 38.6],
+      motivos: ['', 'Más cara que Basilic'],
       total: 98.6,
+      comparado: 'Valle del Sol Quillon SPA',
       pronostico: {
         puntaje: 98.8,
         probabilidad: 70,
