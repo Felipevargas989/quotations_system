@@ -114,7 +114,7 @@ motor, `REGLAS_DE_CORREO.md` (desde el 04-11-2026, `api-rest/src/cerebro/empresa
   reserva con el abono.
 - Voz: en contacto@, plural de equipo; en felipe@, Felipe en primera
   persona.
-- Sin firma (la pone Outlook al enviar) y sin RUT, datos bancarios,
+- La IA no escribe la firma (la agrega el motor, §10) y va sin RUT, datos bancarios,
   enlaces ni claves del portal.
 
 Cada corrección de Felipe se escribe en ese archivo, en «Lecciones», y la
@@ -306,3 +306,20 @@ Cotizaciones:
 
 Respaldo de la carga: `02_RESPALDOS/cambios_de_datos/2026-10-18_seguimientos_con_ia_carga_del_17-10.json`.
 
+
+## 10. La firma del buzón (14-12-2026)
+
+Felipe, con el borrador de la 607 a la vista: *"¿por qué el seguimiento que
+se generó quedó así? sin firma, sin nada"*, y *"sí, arréglalo"*.
+
+El botón se hizo suponiendo que Outlook agrega la firma al enviar. No lo hace
+con un borrador creado por la API. BelIA ya la ponía (doc 20 §24 y §25); el
+botón había quedado atrás.
+
+Ahora los tres borradores del botón (seguimiento en el hilo, respuesta a
+todos y correo nuevo) llevan la firma del buzón donde quedan, con su logo:
+`firmaDe(buzon)` de `envio-belia/buzones.ts`, la misma de BelIA. Va entre el
+correo y lo citado. El texto de la IA sigue sin despedida: la firma ya trae
+«Con afecto,». En `outlook.ts` la firma es obligatoria, para que ningún
+borrador nuevo se quede sin ella. Sin migración. Rama
+`fix/firma-generar-seguimiento`.

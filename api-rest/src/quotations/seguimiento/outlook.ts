@@ -88,6 +88,9 @@ type MensajeDeGraph = {
   webLink?: string;
 };
 
+/** La firma de un buzón: su html y las imágenes que pide como `cid:`. */
+export type FirmaDelBuzon = { html: string; imagenes: AdjuntoDeOutlook[] };
+
 export type OpcionesDeOutlook = {
   secreto: string;
   inquilino: string;
@@ -366,6 +369,17 @@ export class OutlookDeLaCasa {
     }
   }
 
+  /** El logo y los íconos de la firma, en línea dentro del borrador. */
+  private async ponerImagenes(
+    buzon: string,
+    idBorrador: string,
+    firma: FirmaDelBuzon,
+  ): Promise<void> {
+    for (const imagen of firma.imagenes) {
+      await this.adjuntar(buzon, idBorrador, imagen);
+    }
+  }
+
   /** Seguimiento dentro del hilo de un mensaje de la casa, dirigido al
    *  cliente y no a quien lo envió: la cotización sale de Eventia desde
    *  hola@eventi-app.com y llega en copia oculta, así que un Responder
@@ -376,9 +390,9 @@ export class OutlookDeLaCasa {
     html: string,
     para: string,
     cc: string[],
-    // La firma del dueño del buzón (doc 20 §24): un borrador por API no la
-    // recibe sola. Sin ella, como el botón de siempre.
-    firma?: { html: string; imagenes: AdjuntoDeOutlook[] },
+    // La firma del buzón (doc 20 §24 y doc 18 §10): un borrador por API no
+    // la recibe sola de Outlook.
+    firma: FirmaDelBuzon,
   ): Promise<BorradorCreado> {
     [para, ...cc].forEach((d) => this.destinatarioValido(d));
     const b = this.buzon(buzon);
@@ -398,14 +412,12 @@ export class OutlookDeLaCasa {
           content:
             avisoDelBorrador(this.o.empresa) +
             formatear(html) +
-            (firma?.html ?? '') +
+            firma.html +
             (borrador.body?.content ?? ''),
         },
       },
     );
-    for (const imagen of firma?.imagenes ?? []) {
-      await this.adjuntar(buzon, listo.id, imagen);
-    }
+    await this.ponerImagenes(buzon, listo.id, firma);
     return aBorrador(listo);
   }
 
@@ -414,6 +426,7 @@ export class OutlookDeLaCasa {
     buzon: string,
     idMensaje: string,
     html: string,
+    firma: FirmaDelBuzon,
   ): Promise<BorradorCreado> {
     const b = this.buzon(buzon);
     const borrador = await this.llamar<MensajeDeGraph>(
@@ -430,10 +443,12 @@ export class OutlookDeLaCasa {
           content:
             avisoDelBorrador(this.o.empresa) +
             formatear(html) +
+            firma.html +
             (borrador.body?.content ?? ''),
         },
       },
     );
+    await this.ponerImagenes(buzon, listo.id, firma);
     return aBorrador(listo);
   }
 
@@ -443,6 +458,7 @@ export class OutlookDeLaCasa {
     html: string,
     para: string,
     asunto: string,
+    firma: FirmaDelBuzon,
   ): Promise<BorradorCreado> {
     this.destinatarioValido(para);
     if (!asunto.trim()) {
@@ -456,11 +472,13 @@ export class OutlookDeLaCasa {
         subject: asunto.trim(),
         body: {
           contentType: 'HTML',
-          content: avisoDelBorrador(this.o.empresa) + formatear(html),
+          content:
+            avisoDelBorrador(this.o.empresa) + formatear(html) + firma.html,
         },
         toRecipients: [direccion(para)],
       },
     );
+    await this.ponerImagenes(buzon, listo.id, firma);
     return aBorrador(listo);
   }
 
@@ -478,7 +496,7 @@ export class OutlookDeLaCasa {
     para: string;
     cc: string[];
     asunto: string;
-    firma: { html: string; imagenes: AdjuntoDeOutlook[] };
+    firma: FirmaDelBuzon;
     ensayo?: boolean;
   }): Promise<BorradorCreado> {
     if (p.ensayo) {
@@ -527,9 +545,7 @@ export class OutlookDeLaCasa {
         },
       );
     }
-    for (const imagen of p.firma.imagenes) {
-      await this.adjuntar(p.buzon, listo.id, imagen);
-    }
+    await this.ponerImagenes(p.buzon, listo.id, p.firma);
     return aBorrador(listo);
   }
 

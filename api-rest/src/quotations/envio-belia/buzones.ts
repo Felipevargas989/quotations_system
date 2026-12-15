@@ -1,4 +1,4 @@
-import type { AdjuntoDeOutlook } from '../seguimiento/outlook';
+import type { FirmaDelBuzon } from '../seguimiento/outlook';
 import { FIRMA_DE_CAMILA } from './firma-de-camila';
 import { FIRMA_DE_FELIPE } from './firma-de-felipe';
 import { FIRMA_DEL_COMPLEJO } from './firma-del-complejo';
@@ -24,18 +24,16 @@ import { FIRMA_DEL_COMPLEJO } from './firma-del-complejo';
 
 export const BUZON_DE_CONTACTO = 'contacto@valledelsolquillon.cl';
 
-type Firma = { html: string; imagenes: AdjuntoDeOutlook[] };
-
 // Los tres compartidos llevan la misma firma del complejo (§25, 02-12-2026),
 // de un solo archivo.
-const FIRMAS: Record<string, Firma> = {
+const FIRMAS: Record<string, FirmaDelBuzon> = {
   [BUZON_DE_CONTACTO]: FIRMA_DEL_COMPLEJO,
   'reservas@valledelsolquillon.cl': FIRMA_DEL_COMPLEJO,
   'recepcion@valledelsolquillon.cl': FIRMA_DEL_COMPLEJO,
 };
 
 /** Las firmas de los buzones personales (§24). */
-const FIRMAS_PERSONALES: Record<string, Firma> = {
+const FIRMAS_PERSONALES: Record<string, FirmaDelBuzon> = {
   'felipe@valledelsolquillon.cl': FIRMA_DE_FELIPE,
   'camila@valledelsolquillon.cl': FIRMA_DE_CAMILA,
 };
@@ -62,7 +60,7 @@ export const puedeEnviarDesde = (
 
 /** La firma del buzón (compartido o personal); la del complejo si no tiene
  *  una guardada. */
-export const firmaDe = (buzon: string): Firma =>
+export const firmaDe = (buzon: string): FirmaDelBuzon =>
   FIRMAS[limpio(buzon)] ??
   FIRMAS_PERSONALES[limpio(buzon)] ??
   FIRMA_DEL_COMPLEJO;
