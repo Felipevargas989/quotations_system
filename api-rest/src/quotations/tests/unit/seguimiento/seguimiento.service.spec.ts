@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import type { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
 import { mockPinoLogger } from '../../../../testing/mocks';
 import type { ChoquesDeFechaService } from '../../../choques/choques.service';
+import { firmaDe } from '../../../envio-belia/buzones';
 import type { NotaDeBitacora } from '../../../seguimiento/elegibles';
 import {
   ErrorDeOutlook,
@@ -55,6 +56,7 @@ describe('SeguimientoConIAService', () => {
       escrito.cuerpo_html,
       'cliente@ejemplo.cl',
       [],
+      firmaDe(CONTACTO),
     );
     expect(r).toMatchObject({
       quotation_number: 607,
@@ -114,6 +116,7 @@ describe('SeguimientoConIAService', () => {
       escrito.cuerpo_html,
       'cliente@ejemplo.cl',
       'Cotización Estadía: jueves 15-10-2099',
+      firmaDe(CONTACTO),
     );
     expect(r.modo).toBe('nuevo');
   });
@@ -140,6 +143,7 @@ describe('SeguimientoConIAService', () => {
       CONTACTO,
       'm1',
       escrito.cuerpo_html,
+      firmaDe(CONTACTO),
     );
     const mensaje = parse.mock.calls[0][0].messages[0].content;
     expect(mensaje).toContain('ESTA VEZ NO ES UN SEGUIMIENTO');
@@ -287,7 +291,9 @@ describe('SeguimientoConIAService', () => {
       escrito.cuerpo_html,
       'cliente@ejemplo.cl',
       [],
+      firmaDe(FELIPE),
     );
+    expect(firmaDe(FELIPE)).not.toBe(firmaDe(CONTACTO));
     expect(r).toMatchObject({ buzon: FELIPE, modo: 'seguimiento' });
   });
 

@@ -82,7 +82,8 @@ bitácora y el hilo antes de elegir. En este orden:
 - De preferencia sin cifras: el detalle está en la cotización.
 - Si el evento está a menos de 30 días, recordar con tacto que la fecha se
   reserva contra el abono.
-- Sin firma y sin "Con afecto,": la firma la pone Outlook al enviar.
+- Sin firma y sin "Con afecto,": la firma del buzón se agrega sola al dejar
+  el borrador, y ya trae su despedida.
 
 ## La voz según el buzón
 
@@ -147,4 +148,5 @@ El que aprobó:
 4. **Un poco más amable.** Saludo con «Esperamos que muy bien» y una línea
    cálida de cierre («Sería un gusto recibirlos en Valle del Sol»), más la
    disposición a ayudar («si podemos ayudarles en algo, aquí estamos»).
-   Sigue sin fórmula de despedida ni firma: la firma la pone Outlook.
+   Sigue sin fórmula de despedida ni firma: la firma del buzón se
+   agrega sola.

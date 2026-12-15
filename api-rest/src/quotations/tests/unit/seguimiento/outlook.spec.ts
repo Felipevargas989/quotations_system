@@ -120,6 +120,22 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
     );
   });
 
+  // La firma del buzón (doc 18 §10): va entre el correo y lo citado, y cada
+  // imagen que pide sube en línea al borrador.
+  const FIRMA = {
+    html: '<div>Con afecto,<img src="cid:logo1"></div>',
+    imagenes: [
+      {
+        name: 'logo.png',
+        contentType: 'image/png',
+        contentId: 'logo1',
+        contentBytes: 'AAAA',
+      },
+    ],
+  };
+  const subeElLogo = (llamadas: { url: string; init: RequestInit }[]) =>
+    llamadas.filter((l) => l.url.endsWith('/attachments')).map(cuerpoDe);
+
   it('seguimiento: responde sobre el mensaje pero se dirige al cliente, con el aviso ámbar arriba', async () => {
     const { outlook, llamadas } = armar([
       PERMISO,
@@ -138,6 +154,7 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
           toRecipients: [{ emailAddress: { address: 'cliente@ejemplo.cl' } }],
         },
       ],
+      [/^POST .*\/messages\/borr1\/attachments$/, 201, { id: 'a1' }],
     ]);
     const b = await outlook.borradorDeSeguimiento(
       CONTACTO,
@@ -145,6 +162,7 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
       '<p>¿Cómo está?</p>',
       'cliente@ejemplo.cl',
       ['jefa@ejemplo.cl'],
+      FIRMA,
     );
     const patch = cuerpoDe(llamadas.find((l) => l.init.method === 'PATCH'));
     expect(patch.toRecipients).toEqual([
@@ -155,13 +173,35 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
     ]);
     const html = (patch.body as { content: string }).content;
     expect(html).toMatch(
-      /^<table[\s\S]*SEGUIMIENTO SUGERIDO[\s\S]*<div id="vds-sugerencia"[\s\S]*¿Cómo está\?[\s\S]*<div>el original<\/div>$/,
+      /^<table[\s\S]*SEGUIMIENTO SUGERIDO[\s\S]*<div id="vds-sugerencia"[\s\S]*¿Cómo está\?[\s\S]*<div>Con afecto,<img src="cid:logo1"><\/div><div>el original<\/div>$/,
     );
     expect(b).toMatchObject({
       id: 'borr1',
       enlace: 'https://outlook.office.com/borr1',
       para: ['cliente@ejemplo.cl'],
     });
+    expect(subeElLogo(llamadas)).toEqual([
+      expect.objectContaining({ contentId: 'logo1', isInline: true }),
+    ]);
+  });
+
+  it('responder a todos: la firma va antes de lo citado, con su logo', async () => {
+    const { outlook, llamadas } = armar([
+      PERMISO,
+      [
+        /^POST .*\/messages\/m1\/createReplyAll$/,
+        201,
+        { id: 'borr2', body: { content: '<div>el original</div>' } },
+      ],
+      [/^PATCH .*\/messages\/borr2$/, 200, { id: 'borr2' }],
+      [/^POST .*\/messages\/borr2\/attachments$/, 201, { id: 'a1' }],
+    ]);
+    await outlook.borradorRespuestaATodos(CONTACTO, 'm1', '<p>Hola</p>', FIRMA);
+    const patch = cuerpoDe(llamadas.find((l) => l.init.method === 'PATCH'));
+    expect((patch.body as { content: string }).content).toMatch(
+      /Hola[\s\S]*<div>Con afecto,<img src="cid:logo1"><\/div><div>el original<\/div>$/,
+    );
+    expect(subeElLogo(llamadas)).toHaveLength(1);
   });
 
   it('correo nuevo: queda en Borradores con su asunto', async () => {
@@ -172,18 +212,24 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
         201,
         { id: 'n1', subject: 'Cotización' },
       ],
+      [/^POST .*\/messages\/n1\/attachments$/, 201, { id: 'a1' }],
     ]);
     await outlook.borradorNuevo(
       CONTACTO,
       '<p>Hola</p>',
       'cliente@ejemplo.cl',
       'Cotización Paseo: sábado 20-11',
+      FIRMA,
     );
     const post = cuerpoDe(llamadas[1]);
     expect(post.subject).toBe('Cotización Paseo: sábado 20-11');
     expect(post.toRecipients).toEqual([
       { emailAddress: { address: 'cliente@ejemplo.cl' } },
     ]);
+    expect((post.body as { content: string }).content).toMatch(
+      /Hola[\s\S]*<div>Con afecto,<img src="cid:logo1"><\/div>$/,
+    );
+    expect(subeElLogo(llamadas)).toHaveLength(1);
   });
 
   it('nunca le escribe a la casa', async () => {
@@ -195,6 +241,7 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
         '<p>x</p>',
         'felipe@valledelsolquillon.cl',
         [],
+        FIRMA,
       ),
     ).rejects.toThrow('Destinatario no válido');
     await expect(
@@ -203,6 +250,7 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
         '<p>x</p>',
         'hola@eventi-app.com',
         'Asunto',
+        FIRMA,
       ),
     ).rejects.toThrow('Destinatario no válido');
   });
