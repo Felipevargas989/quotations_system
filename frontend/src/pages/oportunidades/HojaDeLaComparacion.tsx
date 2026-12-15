@@ -4,7 +4,7 @@ import type { Celda, Columna, Hoja } from "./tablaDeLaComparacion";
 // dentro de los cuadros... intentar resumir y condensar esto". Cómo salió, en
 // una frase, y la tabla: cada criterio con cómo se gana, cada oferta con sus
 // puntos y, donde los pierde, el motivo en pocas palabras. La ganadora, en
-// verde. Sin tarjetas adentro.
+// verde. Debajo, una sola nota de resumen. Sin tarjetas adentro.
 
 const enNumero = (n: number | null) =>
   n === null ? "—" : n.toLocaleString("es-CL");
@@ -43,9 +43,6 @@ export default function HojaDeLaComparacion({ hoja }: { readonly hoja: Hoja }) {
         <h3 className={`text-lg font-semibold ${TONO[hoja.tono]}`}>
           {hoja.titulo}
         </h3>
-        {hoja.detalle && (
-          <p className="text-sm text-gray-600">{hoja.detalle}</p>
-        )}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -136,6 +133,7 @@ export default function HojaDeLaComparacion({ hoja }: { readonly hoja: Hoja }) {
           </tbody>
         </table>
       </div>
+      {hoja.nota && <p className="text-sm text-gray-700">{hoja.nota}</p>}
     </article>
   );
 }
