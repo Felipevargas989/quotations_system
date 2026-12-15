@@ -17,6 +17,9 @@ export interface NotaDeCriterio {
   /** De 0 a 100. */
   nota: number;
   fundamento: string;
+  /** Por qué perdió puntaje, en hasta 4 palabras (decisión 166); las
+   *  comparaciones de antes no lo traen. */
+  en_corto?: string;
 }
 
 /** Lo que, según las bases o la ley, deja fuera una oferta (decisión 59). */
@@ -91,9 +94,9 @@ export interface LecturaDeUnaOferta {
 }
 
 export interface ComparacionDeOfertas {
-  /** No se muestra desde la decisión 128: lo lee «Por qué perdiste». */
+  /** No se muestra desde la decisión 128. */
   resumen: string;
-  criterios: Array<{ nombre: string; peso: number }>;
+  criterios: Array<{ nombre: string; peso: number; como_se_gana?: string }>;
   /** El motor las entrega siempre, también para una comparación de antes. */
   lineas: LineaComparada[];
   lectura?: LecturaDeUnaOferta[];
@@ -169,34 +172,6 @@ export const getReclamos = async (id: number) =>
     `${API_ROUTES.OPORTUNIDADES}/${id}/reclamos`,
     "GET",
   )) as ReclamosDeLaOportunidad;
-
-/** Por qué perdimos (decisión 97, 27-10): cuando una postulada queda
- *  perdida, la IA explica por qué y si era razonable, con los criterios de
- *  «Cómo te evalúan». */
-export interface PorQuePerdimos {
-  resumen: string;
-  razonable: "si" | "no" | "dudoso";
-  fundamento: string;
-  en_que_se_perdio: Array<{ criterio: string; que_paso: string }>;
-  para_la_proxima: string[];
-}
-
-export interface TrabajoDePorQue extends Omit<AnalisisDeBases, "resultado"> {
-  tipo: "por_que";
-  resultado: PorQuePerdimos | null;
-}
-
-export const getPorQue = async (id: number) =>
-  ((await apiRequest(`${API_ROUTES.OPORTUNIDADES}/${id}/por-que`, "GET")) as
-    | TrabajoDePorQue
-    | ""
-    | null) || null;
-
-export const pedirPorQue = async (id: number) =>
-  (await apiRequest(
-    `${API_ROUTES.OPORTUNIDADES}/${id}/por-que`,
-    "POST",
-  )) as TrabajoDePorQue;
 
 /** «Traer las ofertas» (decisión 123, 10-11): lo que dejó una vuelta del
  *  motor sobre el cuadro de ofertas público de una licitación. */

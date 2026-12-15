@@ -207,3 +207,85 @@ export const trabajoListo = (resultado: unknown = CASO) => ({
   terminado_en: "2026-11-11T16:44:00.000Z",
   resultado,
 });
+
+const n = (criterio: number, nota: number, fundamento = "", en_corto = "") => ({
+  criterio,
+  nota,
+  fundamento,
+  en_corto,
+});
+
+/** La 3567-50-LE26, el cierre del Programa Mujer de Florida (decisión 166):
+ *  una sola línea, cinco criterios y tres ofertas. */
+export const FLORIDA: ComparacionDeOfertas = {
+  resumen: "",
+  criterios: [
+    {
+      nombre: "Cumplimiento del servicio solicitado",
+      peso: 45,
+      como_se_gana: "Ofrecer el menú igual al pedido",
+    },
+    {
+      nombre: "Precio",
+      peso: 40,
+      como_se_gana: "El más barato se lleva los 40",
+    },
+    { nombre: "Cumplimiento de requisitos formales", peso: 5 },
+    { nombre: "Empresas de descentralización y desarrollo local", peso: 5 },
+    { nombre: "Programa de integridad", peso: 5 },
+  ],
+  lineas: [
+    {
+      nombre: "",
+      tope: "$16.000.000",
+      compites: true,
+      que_lo_decide: "El precio: las dos cumplen todo",
+      ganador_probable: "Valle del Sol Quillon SPA",
+      si_aceptan_todo: "Valle del Sol Quillon SPA",
+      a_la_letra: "Valle del Sol Quillon SPA",
+      oferentes: [
+        oferente({
+          oferta: 1,
+          nombre: "Valle del Sol Quillon SPA",
+          corto: "Valle del Sol Quillon SPA",
+          es_tuya: true,
+          precio: "$15.850.000 IVA incluido",
+          notas: [
+            n(1, 100),
+            n(2, 98),
+            n(3, 100),
+            n(4, 100, "Distancia por verificar.", "Por confirmar"),
+            n(5, 100),
+          ],
+          puntaje: 99.2,
+        }),
+        oferente({
+          oferta: 2,
+          nombre: "Sociedad Gastronómica Quillón (Hacienda del Sol)",
+          corto: "Hacienda del Sol",
+          precio: "$16.000.000 IVA incluido",
+          notas: [n(1, 100), n(2, 97), n(3, 100), n(4, 100), n(5, 100)],
+          puntaje: 98.8,
+        }),
+        oferente({
+          oferta: 3,
+          nombre: "Comercial y Servicios Basilic Ltda.",
+          corto: "BASILIC BANQUETERIA",
+          precio: "$15.470.000 IVA incluido",
+          cumple_bases: "dudoso",
+          en_corto: "Sin ensaladas ni agua saborizada",
+          notas: [
+            n(1, 50, "Menú parecido, sin ensaladas.", "Sin ensaladas"),
+            n(2, 100),
+            n(3, 50, "El total en palabras no coincide con la cifra (falta)."),
+            n(4, 100),
+            n(5, 0, "No presentó programa.", "No lo presentó"),
+          ],
+          puntaje: 70,
+        }),
+      ],
+    },
+  ],
+  ganador_probable: "Valle del Sol Quillon SPA",
+  oferentes: [],
+};

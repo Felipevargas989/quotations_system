@@ -37,6 +37,9 @@ export type EvaluacionLeida = {
       por_que_fuera: string;
       /** En el orden de `criterios`. */
       puntos: Array<number | null>;
+      /** Por qué perdió puntos en cada criterio, en hasta 4 palabras
+       *  (decisión 166). */
+      motivos?: string[];
       total: number | null;
     }>;
     /** Qué criterio separó a la ganadora de las demás, con los números. */
@@ -84,6 +87,7 @@ export const ESQUEMA_DE_LA_EVALUACION = {
                 estado: { type: 'string', enum: [...ESTADOS_EN_EL_ACTA] },
                 por_que_fuera: { type: 'string' },
                 puntos: { type: 'array', items: NUMERO_O_NADA },
+                motivos: { type: 'array', items: { type: 'string' } },
                 total: NUMERO_O_NADA,
               },
               required: [
@@ -93,6 +97,7 @@ export const ESQUEMA_DE_LA_EVALUACION = {
                 'estado',
                 'por_que_fuera',
                 'puntos',
+                'motivos',
                 'total',
               ],
             },
@@ -115,6 +120,7 @@ export const instruccionesDeLaEvaluacion = (nombres: string[]): string[] => [
   '  - criterios: los del cuadro, en su orden, con un nombre corto, y "maximo", el puntaje más alto que se podía sacar en cada uno (null si no se ve).',
   '  - oferentes: todos los que presentaron oferta en esa línea, también los que quedaron fuera. "nombre": como sale en el acta. "precio": el total ofertado, como «$11.890.000», y si el acta lo dice, «neto» o «IVA incluido»; vacío si no se ve. "estado": "gano" si se le adjudicó (o la comisión propone adjudicarle), "fuera" si la declararon inadmisible o no la evaluaron, "evaluada" si la evaluaron y no ganó. "por_que_fuera": en pocas palabras, solo si quedó fuera.',
   '  - puntos: un número por criterio, en el orden de "criterios": los puntos que sumaron al total, ya ponderados. Si el acta solo trae la nota sin ponderar, esa nota. "total": el puntaje final del acta.',
+  '  - motivos: uno por criterio, en el mismo orden: por qué no sacó el máximo, en hasta 4 palabras y solo con lo que dice el acta («Queda a más de 25 km», «Sin respaldo»); vacío si sacó el máximo, si el acta no lo explica o si es el precio.',
   nombres.length > 0
     ? `  - en_la_comparacion: cuál de estos oferentes es, copiado letra por letra; vacío si no está: ${nombres.map((n) => `«${n}»`).join(', ')}.`
     : '  - en_la_comparacion: vacío.',

@@ -40,7 +40,12 @@ export interface OferenteDelActa {
   por_que_fuera: string;
   /** Uno por criterio; null si el acta no lo trae. */
   puntos: Array<number | null>;
+  /** Por qué perdió puntos en cada criterio, en hasta 4 palabras (decisión
+   *  166); vacío si el acta no lo explica. */
+  motivos?: string[];
   total: number | null;
+  /** Cómo se llama en la comparación (decisión 166). */
+  comparado?: string | null;
   pronostico: PronosticoDelOferente | null;
 }
 
