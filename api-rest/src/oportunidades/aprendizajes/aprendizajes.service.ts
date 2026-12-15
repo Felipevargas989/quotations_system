@@ -38,6 +38,7 @@ import {
 } from '../generacion/generacion.repository';
 import { ENLACE_DEL_ACTA } from '../historia/acta';
 import { bajarAnexosDelActa } from '../historia/anexos-del-acta';
+import { OferenteRepository } from '../oferente/oferente.repository';
 import { OportunidadesRepository } from '../oportunidades.repository';
 import {
   type Aprendizaje,
@@ -49,6 +50,11 @@ import {
   unidadDe,
 } from './aprendizajes';
 import { AprendizajesRepository } from './aprendizajes.repository';
+import {
+  type ComparacionParaElActa,
+  cruzarLaEvaluacion,
+  nombresDeLaComparacion,
+} from './cruzar-la-evaluacion';
 
 // «APRENDER DEL ACTA» (decisión 60 del doc 17, 20-10). Felipe: "las que
 // vayamos licitando, vamos a ver si ganamos o perdemos, ir revisando las
@@ -67,6 +73,10 @@ import { AprendizajesRepository } from './aprendizajes.repository';
 //  - y el botón de la pantalla hace lo mismo a pedido: si no hay acta, la
 //    trae y después la lee.
 // Subirla a mano queda para cuando el comprador no la adjuntó.
+//
+// LO QUE EVALUÓ LA COMISIÓN (decisión 165, 14-12). Con la misma lectura se
+// guarda el cuadro de puntajes del acta, y al lado lo que había
+// pronosticado la comparación (`evaluacion.ts`, `cruzar-la-evaluacion.ts`).
 
 export const MODELO_DEL_APRENDIZAJE = MODELO_OPUS;
 
@@ -89,6 +99,9 @@ type Contexto = {
    *  128); null si ya estaba subida. */
   enlace: string | null;
   instrucciones: string;
+  /** La comparación que había al pedirlo: el pronóstico que se muestra
+   *  junto a cada puntaje del acta (decisión 165). */
+  comparacion?: ComparacionParaElActa;
 };
 
 /** El acta pública de una licitación adjudicada; null en una compra ágil,
@@ -156,6 +169,9 @@ export class AprendizajesService {
     /** Las licitaciones resueltas con acta (decisión 128). Opcional: las
      *  pruebas de antes no lo traen. */
     @Optional() private readonly resultados?: ResultadosRepository,
+    /** La razón social, para reconocer a la empresa en el acta cuando no
+     *  hubo comparación (decisión 165). */
+    @Optional() private readonly oferente?: OferenteRepository,
   ) {
     this.logger.setContext(AprendizajesService.name);
   }
@@ -238,6 +254,9 @@ export class AprendizajesService {
     } | null;
     const p = ficha.proceso as unknown as Record<string, unknown>;
     const organismo = (p.organismo as string | null) ?? null;
+    const comparada = (
+      comparacion?.estado === 'listo' ? comparacion.resultado : null
+    ) as ComparacionParaElActa;
 
     await this.generacion.abandonarAntesDe(companyId, oportunidadId, ENCENDIDO);
     const fila = await this.generacion.crearGeneracion({
@@ -281,13 +300,11 @@ export class AprendizajesService {
         ),
         teDejanFuera: resultado?.te_dejan_fuera ?? [],
         prediccion: prediccionEnPalabras(
-          comparacion?.estado === 'listo'
-            ? (comparacion.resultado as Parameters<
-                typeof prediccionEnPalabras
-              >[0])
-            : null,
+          comparada as Parameters<typeof prediccionEnPalabras>[0],
         ),
+        comparados: nombresDeLaComparacion(comparada),
       }),
+      comparacion: comparada,
     });
     return fila;
   }
@@ -342,7 +359,7 @@ export class AprendizajesService {
       );
       const respuesta = await this.cliente().messages.parse({
         model: MODELO_DEL_APRENDIZAJE,
-        max_tokens: 8000,
+        max_tokens: 16_000,
         output_config: {
           effort: 'medium',
           format: jsonSchemaOutputFormat(ESQUEMA_DE_LO_APRENDIDO),
@@ -355,7 +372,7 @@ export class AprendizajesService {
               ...bloques,
               {
                 type: 'text',
-                text: 'Anota cómo decidió la comisión, según el acta.',
+                text: 'Anota cómo decidió la comisión y copia su cuadro de puntajes, según el acta.',
               },
             ],
           },
@@ -388,11 +405,18 @@ export class AprendizajesService {
             filas,
           )
         : 0;
+      const evaluacion = ia
+        ? cruzarLaEvaluacion(
+            ia.evaluacion,
+            c.comparacion ?? null,
+            await this.razonSocial(companyId),
+          )
+        : null;
       await this.generacion.terminar(companyId, id, {
         estado: ia ? 'listo' : 'error',
         ...(ia
           ? {
-              resultado: { ...ia, guardados } as unknown as Record<
+              resultado: { ...ia, evaluacion, guardados } as unknown as Record<
                 string,
                 unknown
               >,
@@ -421,6 +445,17 @@ export class AprendizajesService {
             `no pude anotar el error del aprendizaje ${id}: ${mensajeDe(e)}`,
           ),
         );
+    }
+  }
+
+  /** Nunca lanza: sin ella, el acta se guarda igual. */
+  private async razonSocial(companyId: number): Promise<string | null> {
+    try {
+      const empresa = await this.oferente?.oferente(companyId);
+      return empresa?.razon_social?.trim() || null;
+    } catch (error) {
+      this.logger.warn(`razón social para el acta: ${mensajeDe(error)}`);
+      return null;
     }
   }
 

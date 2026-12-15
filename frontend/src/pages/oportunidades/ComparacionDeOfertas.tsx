@@ -14,6 +14,7 @@ import {
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
 import AprenderDelActa from "./AprenderDelActa";
+import ComoFueLaLicitacion from "./ComoFueLaLicitacion";
 import LineaDeLaComparacion from "./LineaDeLaComparacion";
 import OfertasDeLaComparacion from "./OfertasDeLaComparacion";
 import Plegable from "./Plegable";
@@ -25,6 +26,7 @@ import {
   lineasEnOrden,
 } from "./lineasDeLaComparacion";
 import { textoDeCosto } from "./oportunidades.utils";
+import { useLoAprendido } from "./useLoAprendido";
 import { claveDeLaCompetencia } from "./useTraerOfertas";
 
 // LA COMPARACIÓN DE OFERTAS (decisión 41 del doc 17, 19-10). Felipe: "para
@@ -59,12 +61,24 @@ import { claveDeLaCompetencia } from "./useTraerOfertas";
 //  - El reclamo salió de las tarjetas: `Reclamos`, abajo y solo en una
 //    perdida, después de «Por qué perdiste».
 //  - El acta de evaluación llega sola (`AprenderDelActa`).
+//
+// PRIMERO EL PRONÓSTICO, DESPUÉS EL ACTA (decisión 165, 14-12). Felipe: "una
+// vez que se lee el acta, decir esto fue lo que evaluó la comisión, con los
+// puntajes, con todo". Al leerse el acta, arriba queda «Cómo fue la
+// licitación» (`ComoFueLaLicitacion`) y el pronóstico se pliega debajo.
 
 const claveDeLaComparacion = (id: number) => [
   "oportunidades",
   "comparacion",
   id,
 ];
+
+/** Si el pronóstico acertó, en el título plegado. */
+const ACIERTO = {
+  acerto: " · acertó el ganador",
+  fallo: " · no acertó el ganador",
+  sin_prediccion: "",
+} as const;
 
 export default function ComparacionDeOfertas({
   oportunidadId,
@@ -100,6 +114,12 @@ export default function ComparacionDeOfertas({
       q.state.data?.estado === "procesando" ? 5000 : false,
   });
 
+  const { data: loAprendido } = useLoAprendido(oportunidadId);
+  const delActa =
+    loAprendido?.trabajo?.estado === "listo"
+      ? loAprendido.trabajo.resultado
+      : null;
+
   const comparar = useMutation({
     mutationFn: () => pedirComparacion(oportunidadId),
     onSuccess: (fila) =>
@@ -134,6 +154,17 @@ export default function ComparacionDeOfertas({
   const sinQueComparar = !esLicitacion && competencia.length === 0;
   // Decisión 163: la comparación corrió sin todo lo de los demás.
   const faltan = faltanDeMercadoPublico(r?.lectura);
+
+  const pronostico =
+    r &&
+    lineasEnOrden(r).map((linea) => (
+      <LineaDeLaComparacion
+        key={linea.nombre}
+        linea={linea}
+        criterios={r.criterios}
+        unica={r.lineas.length === 1 && linea.nombre === ""}
+      />
+    ));
 
   return (
     <section className="bg-white rounded-lg shadow p-5 space-y-5">
@@ -190,15 +221,20 @@ export default function ComparacionDeOfertas({
         </p>
       )}
 
-      {r &&
-        lineasEnOrden(r).map((linea) => (
-          <LineaDeLaComparacion
-            key={linea.nombre}
-            linea={linea}
-            criterios={r.criterios}
-            unica={r.lineas.length === 1 && linea.nombre === ""}
-          />
-        ))}
+      {delActa?.evaluacion ? (
+        <>
+          <ComoFueLaLicitacion evaluacion={delActa.evaluacion} />
+          {pronostico && (
+            <Plegable
+              titulo={`Lo que había pronosticado la IA${ACIERTO[delActa.prediccion]}`}
+            >
+              <div className="space-y-5">{pronostico}</div>
+            </Plegable>
+          )}
+        </>
+      ) : (
+        pronostico
+      )}
 
       <OfertasDeLaComparacion
         oportunidadId={oportunidadId}
