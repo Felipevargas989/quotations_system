@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from "react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
 import {
-  getAprendizajes,
   pedirAprendizaje,
   type TipoDeDecision,
 } from "../../services/aprendizajes.service";
@@ -22,7 +21,9 @@ import {
 } from "../../services/oportunidades.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
+import Plegable from "./Plegable";
 import { tamanoLegible, textoDeCosto } from "./oportunidades.utils";
+import { claveDeLoAprendido, useLoAprendido } from "./useLoAprendido";
 
 // LO QUE APRENDEMOS DE LA COMISIÓN (decisión 60 del doc 17, 20-10). Felipe:
 // "las que vayamos licitando, vamos a ver si ganamos o perdemos, ir
@@ -37,6 +38,9 @@ import { tamanoLegible, textoDeCosto } from "./oportunidades.utils";
 // la empresa gana o pierde, o al apretar «Traer el acta y aprender». «Subir
 // el acta» queda para cuando el comprador no la adjuntó, y para las compras
 // ágiles, que no publican acta.
+//
+// Desde la decisión 165 (14-12), los puntajes del acta van arriba, en «Cómo
+// fue la licitación»; aquí quedan las decisiones, plegadas.
 
 const TIPO: Record<TipoDeDecision, { texto: string; clases: string }> = {
   estricta: { texto: "Estricta", clases: "bg-blue-50 text-blue-800" },
@@ -60,7 +64,6 @@ const PREDICCION = {
 const diaYMes = (momento: string) =>
   formatMomento(momento, "corto").slice(0, 5).replace("/", "-");
 
-const claveDelEstado = (id: number) => ["oportunidades", "aprendizajes", id];
 const claveDeLasActas = (id: number) => [
   "oportunidades",
   "adjuntos",
@@ -102,12 +105,7 @@ export default function AprenderDelActa({
   const qc = useQueryClient();
   const elegir = useRef<HTMLInputElement>(null);
   const [borrando, setBorrando] = useState<number | null>(null);
-  const { data: estado } = useQuery({
-    queryKey: claveDelEstado(oportunidadId),
-    queryFn: () => getAprendizajes(oportunidadId),
-    refetchInterval: (q) =>
-      q.state.data?.trabajo?.estado === "procesando" ? 5000 : false,
-  });
+  const { data: estado } = useLoAprendido(oportunidadId);
   const { data: actas = [] } = useQuery({
     queryKey: claveDeLasActas(oportunidadId),
     queryFn: () => getAdjuntos(oportunidadId, "acta"),
@@ -140,7 +138,7 @@ export default function AprenderDelActa({
   const aprender = useMutation({
     mutationFn: () => pedirAprendizaje(oportunidadId),
     onSuccess: () =>
-      qc.invalidateQueries({ queryKey: claveDelEstado(oportunidadId) }),
+      qc.invalidateQueries({ queryKey: claveDeLoAprendido(oportunidadId) }),
     onError: (e) =>
       toast.error(humanizeApiError(e, "No se pudo leer el acta.")),
   });
@@ -310,16 +308,27 @@ export default function AprenderDelActa({
           </p>
           {r.por_que && <p className="text-sm text-gray-700">{r.por_que}</p>}
           <p className="text-sm text-gray-700">{r.resumen}</p>
-          <ul className="space-y-1">
-            {r.aprendizajes.map((a) => (
-              <Decision
-                key={a.situacion}
-                tipo={a.tipo}
-                situacion={a.situacion}
-                decision={a.decision}
-              />
-            ))}
-          </ul>
+          <Plegable
+            titulo={`Cómo decidió la comisión (${r.aprendizajes.length})`}
+            abierto={!r.evaluacion}
+          >
+            <ul className="space-y-1">
+              {r.aprendizajes.map((a) => (
+                <Decision
+                  key={a.situacion}
+                  tipo={a.tipo}
+                  situacion={a.situacion}
+                  decision={a.decision}
+                />
+              ))}
+            </ul>
+          </Plegable>
+          {r.evaluacion === undefined && (
+            <p className="text-sm text-gray-700">
+              Esta lectura es de antes: aprieta «Volver a aprender» para ver los
+              puntajes que puso la comisión.
+            </p>
+          )}
           <p className="text-xs text-gray-400">
             {r.guardados === 1
               ? "Quedó 1 decisión nueva en la base"

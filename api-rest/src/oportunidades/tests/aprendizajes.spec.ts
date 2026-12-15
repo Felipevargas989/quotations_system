@@ -154,6 +154,7 @@ describe('La base de lo aprendido', () => {
       'por_que',
       'resumen',
       'aprendizajes',
+      'evaluacion',
     ]);
   });
 

@@ -22,6 +22,45 @@ export interface Aprendizaje {
   creado_en: string;
 }
 
+/** Lo que había dicho la comparación de un oferente (decisión 165). */
+export interface PronosticoDelOferente {
+  puntaje: number | null;
+  probabilidad: number | null;
+  cumple_bases: "si" | "no" | "dudoso" | null;
+  /** Lo pronosticado en cada criterio del acta, en su orden; ausente en las
+   *  lecturas de antes del 15-12. */
+  puntos?: Array<number | null>;
+}
+
+export interface OferenteDelActa {
+  nombre: string;
+  es_tuya: boolean;
+  precio: string;
+  estado: "gano" | "evaluada" | "fuera";
+  por_que_fuera: string;
+  /** Uno por criterio; null si el acta no lo trae. */
+  puntos: Array<number | null>;
+  total: number | null;
+  pronostico: PronosticoDelOferente | null;
+}
+
+export interface LineaDelActa {
+  /** Vacío si la licitación se adjudica completa. */
+  nombre: string;
+  criterios: Array<{ nombre: string; maximo: number | null }>;
+  oferentes: OferenteDelActa[];
+  que_lo_definio: string;
+}
+
+/** El cuadro de puntajes de la comisión, copiado del acta (decisión 165,
+ *  14-12). Felipe: "decir esto fue lo que evaluó la comisión, con los
+ *  puntajes, con todo". */
+export interface EvaluacionDelActa {
+  /** «2026-12-11»; null si no se ve. */
+  fecha: string | null;
+  lineas: LineaDelActa[];
+}
+
 export interface LoAprendido {
   ganador: string;
   prediccion: "acerto" | "fallo" | "sin_prediccion";
@@ -32,6 +71,9 @@ export interface LoAprendido {
     decision: string;
     tipo: TipoDeDecision;
   }>;
+  /** null: el acta no trae quién ofertó. Las lecturas de antes de la
+   *  decisión 165 no lo tienen. */
+  evaluacion?: EvaluacionDelActa | null;
   /** Cuántas decisiones nuevas quedaron en la base. */
   guardados: number;
 }

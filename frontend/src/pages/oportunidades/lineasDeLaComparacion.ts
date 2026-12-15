@@ -27,7 +27,7 @@ export const montoDe = (precio: string): number | null => {
 export const enOrden = (l: LineaComparada): OferenteComparado[] =>
   [...l.oferentes].sort((a, b) => b.puntaje - a.puntaje);
 
-const puntos = (n: number): string => {
+export const puntos = (n: number): string => {
   const d = Math.round(n * 10) / 10;
   return `${d.toLocaleString("es-CL")} ${d === 1 ? "punto" : "puntos"}`;
 };

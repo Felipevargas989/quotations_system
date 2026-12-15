@@ -14,6 +14,7 @@ import {
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
 import AprenderDelActa from "./AprenderDelActa";
+import ComoFueLaLicitacion from "./ComoFueLaLicitacion";
 import LineaDeLaComparacion from "./LineaDeLaComparacion";
 import OfertasDeLaComparacion from "./OfertasDeLaComparacion";
 import Plegable from "./Plegable";
@@ -25,6 +26,7 @@ import {
   lineasEnOrden,
 } from "./lineasDeLaComparacion";
 import { textoDeCosto } from "./oportunidades.utils";
+import { useLoAprendido } from "./useLoAprendido";
 import { claveDeLaCompetencia } from "./useTraerOfertas";
 
 // LA COMPARACIÓN DE OFERTAS (decisión 41 del doc 17, 19-10). Felipe: "para
@@ -59,6 +61,11 @@ import { claveDeLaCompetencia } from "./useTraerOfertas";
 //  - El reclamo salió de las tarjetas: `Reclamos`, abajo y solo en una
 //    perdida, después de «Por qué perdiste».
 //  - El acta de evaluación llega sola (`AprenderDelActa`).
+//
+// PRIMERO EL PRONÓSTICO, DESPUÉS EL ACTA (decisión 165, 14-12). Felipe: "una
+// vez que se lee el acta, decir esto fue lo que evaluó la comisión, con los
+// puntajes, con todo". Al leerse el acta, arriba queda «Cómo fue la
+// licitación» (`ComoFueLaLicitacion`) y el pronóstico se pliega debajo.
 
 const claveDeLaComparacion = (id: number) => [
   "oportunidades",
@@ -100,6 +107,12 @@ export default function ComparacionDeOfertas({
       q.state.data?.estado === "procesando" ? 5000 : false,
   });
 
+  const { data: loAprendido } = useLoAprendido(oportunidadId);
+  const delActa =
+    loAprendido?.trabajo?.estado === "listo"
+      ? loAprendido.trabajo.resultado
+      : null;
+
   const comparar = useMutation({
     mutationFn: () => pedirComparacion(oportunidadId),
     onSuccess: (fila) =>
@@ -134,6 +147,17 @@ export default function ComparacionDeOfertas({
   const sinQueComparar = !esLicitacion && competencia.length === 0;
   // Decisión 163: la comparación corrió sin todo lo de los demás.
   const faltan = faltanDeMercadoPublico(r?.lectura);
+
+  const pronostico =
+    r &&
+    lineasEnOrden(r).map((linea) => (
+      <LineaDeLaComparacion
+        key={linea.nombre}
+        linea={linea}
+        criterios={r.criterios}
+        unica={r.lineas.length === 1 && linea.nombre === ""}
+      />
+    ));
 
   return (
     <section className="bg-white rounded-lg shadow p-5 space-y-5">
@@ -190,15 +214,16 @@ export default function ComparacionDeOfertas({
         </p>
       )}
 
-      {r &&
-        lineasEnOrden(r).map((linea) => (
-          <LineaDeLaComparacion
-            key={linea.nombre}
-            linea={linea}
-            criterios={r.criterios}
-            unica={r.lineas.length === 1 && linea.nombre === ""}
-          />
-        ))}
+      {/* Con el acta leída, su cuadro reemplaza al pronóstico: lo que se
+          había pronosticado va al lado de cada número (Felipe, 14-12). */}
+      {delActa?.evaluacion ? (
+        <ComoFueLaLicitacion
+          evaluacion={delActa.evaluacion}
+          prediccion={delActa.prediccion}
+        />
+      ) : (
+        pronostico
+      )}
 
       <OfertasDeLaComparacion
         oportunidadId={oportunidadId}

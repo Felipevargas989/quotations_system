@@ -12,6 +12,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as comparacion from "../../services/comparacion.service";
 import * as oportunidades from "../../services/oportunidades.service";
+import * as aprendizajes from "../../services/aprendizajes.service";
+import { ACTA_GANADA } from "./actaDePrueba";
 import ComparacionDeOfertas from "./ComparacionDeOfertas";
 import { CASO, TEXTUM_L1, trabajoListo, VALLE } from "./comparacionDePrueba";
 
@@ -625,5 +627,112 @@ describe("Abajo, después de la resolución (decisión 128)", () => {
     expect(
       screen.getByRole("heading", { name: /Lo que aprendemos de la comisión/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Comparación de ofertas: primero el pronóstico, después el acta (decisión 165)", () => {
+  const conElActa = (resultado: Record<string, unknown>) =>
+    vi.mocked(aprendizajes.getAprendizajes).mockResolvedValue({
+      comision: [],
+      total: 8,
+      trabajo: {
+        id: 215,
+        estado: "listo",
+        tipo: "aprendizaje",
+        terminado_en: "2026-12-14T22:32:00.000Z",
+        costo_usd: 0.06,
+        error: null,
+        resultado: {
+          ganador: "Valle del Sol",
+          prediccion: "acerto",
+          por_que: "",
+          resumen: "Revisó con rigor.",
+          aprendizajes: [
+            {
+              situacion: "Faltó la garantía.",
+              decision: "La dejó fuera.",
+              tipo: "estricta",
+            },
+          ],
+          guardados: 1,
+          ...resultado,
+        },
+      },
+    } as never);
+
+  it("leída el acta, su cuadro trae lo que evaluó la comisión y, al lado, el pronóstico", async () => {
+    conElActa({ evaluacion: ACTA_GANADA });
+    pintar({ esLicitacion: true, trabajo: trabajoListo() });
+    const fue = await screen.findByRole("article", {
+      name: "Cómo fue la licitación",
+    });
+    expect(
+      within(fue).getByText("Según el acta del 11-12"),
+    ).toBeInTheDocument();
+    expect(within(fue).getByText("Ganaste por 0,1 puntos")).toBeInTheDocument();
+    // El puntaje de la comisión (tarjeta y tabla) y el que se pronosticó.
+    expect(within(fue).getAllByText("98,6")).toHaveLength(2);
+    expect(within(fue).getByText("Pronóstico 98,8")).toBeInTheDocument();
+    expect(
+      within(fue).getByText("Pronóstico 100, fuera de bases"),
+    ).toBeInTheDocument();
+    // Una sola tabla: lo de la comisión y, debajo, lo de la IA (si lo hay).
+    const celdas = (fila: RegExp) =>
+      within(within(fue).getByRole("row", { name: fila }))
+        .getAllByRole("cell")
+        .map((x) => x.textContent);
+    expect(celdas(/Experiencia/)).toEqual([
+      "Experiencia de 20",
+      "20IA 20",
+      "20",
+      "10IA 20",
+      "—",
+    ]);
+    expect(celdas(/Puntaje final/)).toEqual([
+      "Puntaje final",
+      "98,6IA 98,8",
+      "98,5IA 95,9",
+      "90IA 100",
+      "—IA 42",
+    ]);
+    expect(celdas(/Fuera de bases/)).toEqual([
+      "Fuera de bases",
+      "NoIA dudoso",
+      "NoIA dudoso",
+      "NoIA sí",
+      "SíIA sí",
+    ]);
+    // Donde la IA erró, en ámbar.
+    expect(within(fue).getAllByText("IA 20")[1]).toHaveClass("text-amber-700");
+    expect(within(fue).getAllByText("IA 20")[0]).toHaveClass("text-gray-400");
+    expect(within(fue).getByText("La IA acertó al ganador.")).toBeInTheDocument();
+
+    // El pronóstico detallado ya no se muestra aparte.
+    expect(
+      screen.queryByRole("button", { name: /Lo que había pronosticado/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("article", { name: "Línea 1 · Alimentación" }),
+    ).not.toBeInTheDocument();
+    // Las decisiones, plegadas abajo.
+    expect(screen.queryByText(/Faltó la garantía/)).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cómo decidió la comisión (1)" }),
+    );
+    expect(screen.getByText(/Faltó la garantía/)).toBeInTheDocument();
+  });
+
+  it("con una lectura de antes, sin puntajes, queda el pronóstico y dice cómo traerlos", async () => {
+    conElActa({});
+    pintar({ esLicitacion: true, trabajo: trabajoListo() });
+    expect(
+      await screen.findByText(/aprieta «Volver a aprender» para ver los/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("article", { name: "Línea 1 · Alimentación" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("article", { name: "Cómo fue la licitación" }),
+    ).not.toBeInTheDocument();
   });
 });
