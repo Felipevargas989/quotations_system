@@ -57,7 +57,8 @@ export type CriterioDeLaHoja = {
 export type Hoja = {
   nombre: string;
   titulo: string;
-  detalle: string;
+  /** La única nota, debajo de la tabla: el resumen en una o dos frases. */
+  nota: string;
   tono: "bien" | "mal" | "neutro";
   criterios: CriterioDeLaHoja[];
   columnas: Columna[];
@@ -231,11 +232,37 @@ const enOrden = (cs: Columna[]): Columna[] =>
 
 const conPunto = (n: number) => `$${n.toLocaleString("es-CL")}`;
 
-/** Qué pasó, en una frase, y una línea chica debajo. */
+/** Las dos primeras frases: un resumen, no un informe. «Ltda. Con» no corta. */
+const enDosFrases = (t: string) =>
+  t
+    .trim()
+    .replace(/(\S+\.)\s+(?=[A-ZÁÉÍÓÚÑ])/g, (todo, fin: string) =>
+      /^(ltda|spa|s\.a|eirl|e\.i\.r\.l|cia|sr|sra)\.$/i.test(fin)
+        ? todo
+        : `${fin}\n`,
+    )
+    .split("\n")
+    .slice(0, 2)
+    .join(" ");
+
+/** Lo que lo definió según el acta, con los nombres de la tabla. */
+const notaDelActa = (
+  acta: LineaDelActa,
+  evaluadas: readonly Columna[],
+): string =>
+  enDosFrases(
+    acta.oferentes.reduce(
+      (t, o, i) => t.split(o.nombre).join(evaluadas[i].nombre),
+      acta.que_lo_definio ?? "",
+    ),
+  );
+
+/** Qué pasó, en una frase, y la nota: la del acta o, sin ella, la calculada. */
 function resumenDelActa(
   columnas: readonly Columna[],
   perdida: boolean,
-): Pick<Hoja, "titulo" | "detalle" | "tono"> {
+  notaDeLaComision: string,
+): Pick<Hoja, "titulo" | "nota" | "tono"> {
   const ganadores = columnas.filter((c) => c.gana);
   const tu = columnas.find((c) => c.es_tuya);
   const evaluadas = columnas.filter((c) => c.fuente === "acta" && !c.aviso);
@@ -243,7 +270,9 @@ function resumenDelActa(
   if (ganadores.length === 0) {
     return {
       titulo: perdida ? "Perdiste." : "El acta no dice quién ganó.",
-      detalle: perdida ? "El acta no dice a quién se adjudicó." : "",
+      nota:
+        notaDeLaComision ||
+        (perdida ? "El acta no dice a quién se adjudicó." : ""),
       tono: perdida ? "mal" : "neutro",
     };
   }
@@ -280,7 +309,8 @@ function resumenDelActa(
       : tu || perdida
         ? `Perdiste. Ganó ${quienes}`
         : `Ganó ${quienes}`,
-    detalle: partes.join(" "),
+    // Quedar fuera de bases manda sobre el resumen de la comisión.
+    nota: (!tu?.aviso && notaDeLaComision) || partes.join(" "),
     tono: ganaste ? "bien" : tu || perdida ? "mal" : "neutro",
   };
 }
@@ -289,24 +319,23 @@ function resumenDelPronostico(
   l: LineaComparada,
   columnas: readonly Columna[],
   perdida: boolean,
-): Pick<Hoja, "titulo" | "detalle" | "tono"> {
+): Pick<Hoja, "titulo" | "nota" | "tono"> {
   if (perdida && l.compites) {
     return {
       titulo: "Perdiste.",
-      detalle:
-        "Falta el acta con los puntajes: esto es lo que se había pronosticado.",
+      nota: "Falta el acta con los puntajes: esto es lo que se había pronosticado.",
       tono: "mal",
     };
   }
   const va = columnas.find((c) => c.gana);
-  const detalle = l.que_lo_decide?.trim() ?? "";
+  const nota = l.que_lo_decide?.trim() ?? "";
   return {
     titulo: !va
       ? "Pronóstico"
       : va.es_tuya
         ? "Pronóstico: ganas tú"
         : `Pronóstico: gana ${va.nombre}`,
-    detalle,
+    nota,
     tono: va?.es_tuya ? "bien" : "neutro",
   };
 }
@@ -379,7 +408,11 @@ export function hojasDe({
         nombre: l.nombre,
         criterios,
         columnas,
-        ...resumenDelActa(columnas, perdida && l.compites),
+        ...resumenDelActa(
+          columnas,
+          perdida && l.compites,
+          notaDelActa(acta, evaluadas),
+        ),
       },
     ];
   });
@@ -393,14 +426,15 @@ export function hojasDe({
         esPrecio: ES_PRECIO.test(c.nombre),
       }));
       const orden = criterios.map((_, i) => i);
-      const columnas = enOrden(
-        a.oferentes.map((o) => columnaDelActa(o, criterios, a, orden, null)),
+      const evaluadas = a.oferentes.map((o) =>
+        columnaDelActa(o, criterios, a, orden, null),
       );
+      const columnas = enOrden(evaluadas);
       return {
         nombre: a.nombre,
         criterios,
         columnas,
-        ...resumenDelActa(columnas, perdida),
+        ...resumenDelActa(columnas, perdida, notaDelActa(a, evaluadas)),
       };
     });
   return [...deLaComparacion, ...soloDelActa];

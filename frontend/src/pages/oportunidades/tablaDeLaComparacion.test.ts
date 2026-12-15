@@ -26,7 +26,8 @@ describe("La tabla, con el acta leída (3567-50-LE26)", () => {
     expect(mas).toEqual([]);
     expect(hoja).toMatchObject({
       titulo: "Perdiste. Ganó Hacienda del Sol",
-      detalle: "La comisión evaluó una sola oferta: la de Hacienda del Sol.",
+      // La del acta, en dos frases y con el nombre de la tabla.
+      nota: "Hacienda del Sol fue la única oferta evaluada en el acta y obtuvo 95 puntos. Solo perdió los 5 del criterio de desarrollo local por estar a más de 25 km.",
       tono: "mal",
     });
   });
@@ -72,11 +73,11 @@ describe("Antes del acta, el pronóstico", () => {
       hojasDe({ comparacion: FLORIDA, evaluacion: null, perdida })[0];
     expect(de(false)).toMatchObject({
       titulo: "Pronóstico: ganas tú",
-      detalle: "El precio: las dos cumplen todo",
+      nota: "El precio: las dos cumplen todo",
       tono: "bien",
     });
     expect(de(true)).toMatchObject({ titulo: "Perdiste.", tono: "mal" });
-    expect(de(true).detalle).toMatch(/Falta el acta/);
+    expect(de(true).nota).toMatch(/Falta el acta/);
   });
 
   it("una tabla por línea, primero donde compites", () => {
@@ -126,8 +127,7 @@ describe("El acta sola, o que no calza con la comparación", () => {
     });
     expect(h).toMatchObject({
       titulo: "Ganaste.",
-      detalle:
-        "Por 0,1 puntos. Ofertaste $57.600 menos que Basilic Banquetería.",
+      nota: "Con Basilic decidió el precio; con BPM, la experiencia.",
       tono: "bien",
     });
     expect(h.columnas.map((c) => [c.total, c.aviso])).toEqual([
@@ -136,6 +136,24 @@ describe("El acta sola, o que no calza con la comparación", () => {
       [90, ""],
       [null, "Fuera de bases"],
     ]);
+  });
+
+  it("sin el resumen del acta, la nota la calcula la pantalla; «Ltda. Con» no corta la frase", () => {
+    const nota = (que_lo_definio: string) =>
+      hojasDe({
+        comparacion: null,
+        perdida: false,
+        evaluacion: {
+          ...ACTA_GANADA,
+          lineas: [{ ...ACTA_GANADA.lineas[0], que_lo_definio }],
+        },
+      })[0].nota;
+    expect(nota("")).toBe(
+      "Por 0,1 puntos. Ofertaste $57.600 menos que Basilic Banquetería.",
+    );
+    expect(nota("Ganó a Basilic Ltda. Con 98,6. BPM, atrás. Sobra.")).toBe(
+      "Ganó a Basilic Ltda. Con 98,6. BPM, atrás.",
+    );
   });
 
   it("quedaste fuera de bases: lo dice con el porqué", () => {
@@ -160,7 +178,7 @@ describe("El acta sola, o que no calza con la comparación", () => {
       },
     });
     expect(h.titulo).toBe("Perdiste. Ganó Basilic Banquetería");
-    expect(h.detalle).toBe("Quedaste fuera de bases: sin garantía.");
+    expect(h.nota).toBe("Quedaste fuera de bases: sin garantía.");
   });
 
   it("si los criterios no calzan, manda el cuadro del acta: no se inventan parejas", () => {

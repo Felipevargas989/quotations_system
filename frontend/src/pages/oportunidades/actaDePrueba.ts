@@ -98,7 +98,8 @@ export const ACTA_FLORIDA: EvaluacionDelActa = {
           total: 95,
         }),
       ],
-      que_lo_definio: "",
+      que_lo_definio:
+        "SOCIEDAD GASTRONOMICA QUILLON SPA. fue la única oferta evaluada en el acta y obtuvo 95 puntos. Solo perdió los 5 del criterio de desarrollo local por estar a más de 25 km. Una tercera frase que ya sobra.",
     },
   ],
 };
