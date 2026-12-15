@@ -1,4 +1,5 @@
 import { Gavel } from "lucide-react";
+import type { ReactNode } from "react";
 import type {
   EvaluacionDelActa,
   LineaDelActa,
@@ -14,6 +15,25 @@ import { enOrdenDelActa, lugarDe, resultadoDe } from "./comoFue";
 // Una tarjeta por línea: el puntaje de la comisión en grande y, debajo, el
 // que se había pronosticado; el resultado en una frase y los puntos de cada
 // criterio. Lo que el acta no trae se dice, no se calcula.
+// 14-12, con la segunda maqueta: "una sola matriz que tuviera lo que fue
+// realmente y el pronóstico, lo que fue punto por punto". La tabla pone
+// bajo cada número de la comisión, en chico, el de la IA; el pronóstico
+// detallado ya no se muestra aparte.
+
+type Prediccion = "acerto" | "fallo" | "sin_prediccion";
+
+const ACIERTO: Record<Prediccion, string> = {
+  acerto: "La IA acertó al ganador.",
+  fallo: "La IA no acertó al ganador.",
+  sin_prediccion: "",
+};
+
+/** Lo que pronosticó la IA de «fuera de bases», en las palabras del acta. */
+const FUERA_SEGUN_LA_IA = { si: "No", no: "Sí", dudoso: "Dudoso" } as const;
+
+/** Dos puntajes distintos, más allá del redondeo. */
+const distintos = (a: number | null, b: number | null | undefined) =>
+  a !== null && b !== null && b !== undefined && Math.abs(a - b) >= 0.05;
 
 const COLUMNAS: Record<number, string> = {
   1: "",
@@ -36,8 +56,10 @@ const diaYMes = (fecha: string) =>
 
 export default function ComoFueLaLicitacion({
   evaluacion,
+  prediccion = "sin_prediccion",
 }: {
   readonly evaluacion: EvaluacionDelActa;
+  readonly prediccion?: Prediccion;
 }) {
   return (
     <>
@@ -47,6 +69,7 @@ export default function ComoFueLaLicitacion({
           linea={l}
           fecha={evaluacion.fecha}
           unica={evaluacion.lineas.length === 1}
+          acierto={ACIERTO[prediccion]}
         />
       ))}
     </>
@@ -57,10 +80,12 @@ function LineaEvaluada({
   linea,
   fecha,
   unica,
+  acierto,
 }: {
   readonly linea: LineaDelActa;
   readonly fecha: string | null;
   readonly unica: boolean;
+  readonly acierto: string;
 }) {
   const oferentes = enOrdenDelActa(linea);
   const r = resultadoDe(linea);
@@ -114,6 +139,7 @@ function LineaEvaluada({
           El acta no trae los puntos de cada criterio.
         </p>
       )}
+      {acierto && <p className="text-xs text-gray-500">{acierto}</p>}
     </article>
   );
 }
@@ -166,7 +192,8 @@ function Oferente({
   );
 }
 
-/** Los puntos que puso la comisión en cada criterio. */
+/** Lo que puso la comisión en cada criterio y, debajo en chico, lo que
+ *  había pronosticado la IA; en ámbar donde no coincide. */
 function TablaDePuntos({
   linea,
   oferentes,
@@ -174,14 +201,21 @@ function TablaDePuntos({
   readonly linea: LineaDelActa;
   readonly oferentes: readonly OferenteDelActa[];
 }) {
-  const celda = "py-1.5 px-2 text-right whitespace-nowrap";
+  const celda = "py-1.5 px-2 text-right whitespace-nowrap align-top";
+  const hayIA = oferentes.some((o) => o.pronostico);
   return (
     <div className="overflow-x-auto">
+      {hayIA && (
+        <p className="mb-1 text-xs text-gray-500">
+          Grande, la comisión; chico, la IA;{" "}
+          <span className="text-amber-700">en ámbar, donde la IA erró</span>.
+        </p>
+      )}
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-gray-200 text-xs text-gray-500">
             <th className="py-1.5 pr-3 text-left font-semibold">
-              Puntos de la comisión
+              {hayIA ? "Acta contra pronóstico" : "Puntos de la comisión"}
             </th>
             {oferentes.map((o) => (
               <th
@@ -205,33 +239,82 @@ function TablaDePuntos({
                   </span>
                 )}
               </td>
-              {oferentes.map((o) => (
-                <td
-                  key={o.nombre}
-                  className={`${celda} ${
-                    // Donde perdió puntos, a la vista.
-                    c.maximo !== null &&
-                    o.puntos[i] !== null &&
-                    o.puntos[i] < c.maximo
-                      ? "font-semibold text-amber-700"
-                      : "text-gray-900"
-                  }`}
-                >
-                  {enNumero(o.puntos[i] ?? null)}
-                </td>
-              ))}
+              {oferentes.map((o) => {
+                const acta = o.puntos[i] ?? null;
+                const ia = o.pronostico?.puntos?.[i];
+                return (
+                  <td
+                    key={o.nombre}
+                    className={`${celda} ${
+                      // Donde perdió puntos, a la vista.
+                      c.maximo !== null && acta !== null && acta < c.maximo
+                        ? "font-semibold text-amber-700"
+                        : "text-gray-900"
+                    }`}
+                  >
+                    {enNumero(acta)}
+                    {ia !== undefined && ia !== null && (
+                      <DeLaIA erro={distintos(acta, ia)}>
+                        IA {enNumero(ia)}
+                      </DeLaIA>
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
           <tr className="font-semibold text-gray-900">
             <td className="py-1.5 pr-3">Puntaje final</td>
-            {oferentes.map((o) => (
-              <td key={o.nombre} className={celda}>
-                {enNumero(o.total)}
-              </td>
-            ))}
+            {oferentes.map((o) => {
+              const ia = o.pronostico?.puntaje ?? null;
+              return (
+                <td key={o.nombre} className={celda}>
+                  {enNumero(o.total)}
+                  {ia !== null && (
+                    <DeLaIA erro={distintos(o.total, ia)}>
+                      IA {enNumero(ia)}
+                    </DeLaIA>
+                  )}
+                </td>
+              );
+            })}
           </tr>
+          {hayIA && (
+            <tr>
+              <td className="py-1.5 pr-3 text-gray-700">Fuera de bases</td>
+              {oferentes.map((o) => {
+                const acta = o.estado === "fuera" ? "Sí" : "No";
+                const cumple = o.pronostico?.cumple_bases ?? null;
+                const ia = cumple ? FUERA_SEGUN_LA_IA[cumple] : null;
+                return (
+                  <td key={o.nombre} className={`${celda} text-gray-900`}>
+                    {acta}
+                    {ia && (
+                      <DeLaIA erro={ia !== acta}>IA {ia.toLowerCase()}</DeLaIA>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function DeLaIA({
+  erro,
+  children,
+}: {
+  readonly erro: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span
+      className={`block text-xs font-normal ${erro ? "text-amber-700" : "text-gray-400"}`}
+    >
+      {children}
+    </span>
   );
 }

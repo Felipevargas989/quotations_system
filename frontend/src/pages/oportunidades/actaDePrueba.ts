@@ -23,7 +23,8 @@ const antes = (
   puntaje: number,
   probabilidad: number,
   cumple_bases: "si" | "no" | "dudoso",
-) => ({ puntaje, probabilidad, cumple_bases });
+  puntos?: Array<number | null>,
+) => ({ puntaje, probabilidad, cumple_bases, puntos });
 
 export const ACTA_GANADA: EvaluacionDelActa = {
   fecha: "2026-12-11",
@@ -49,7 +50,7 @@ export const ACTA_GANADA: EvaluacionDelActa = {
           precio: "$11.499.999",
           puntos: [5, 5, 10, 30, 40],
           total: 90,
-          pronostico: antes(100, 12, "no"),
+          pronostico: antes(100, 12, "no", [5, 5, 20, 30, 40]),
         }),
         oferente({
           nombre: "Basilic Banquetería",
@@ -65,7 +66,7 @@ export const ACTA_GANADA: EvaluacionDelActa = {
           estado: "gano",
           puntos: [5, 5, 20, 30, 38.6],
           total: 98.6,
-          pronostico: antes(98.8, 70, "dudoso"),
+          pronostico: antes(98.8, 70, "dudoso", [5, 5, 20, 30, 38.8]),
         }),
       ],
       que_lo_definio: "Con Basilic decidió el precio; con BPM, la experiencia.",

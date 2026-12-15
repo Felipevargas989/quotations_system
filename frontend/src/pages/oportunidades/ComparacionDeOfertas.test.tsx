@@ -660,7 +660,7 @@ describe("Comparación de ofertas: primero el pronóstico, después el acta (dec
       },
     } as never);
 
-  it("leída el acta, arriba va lo que evaluó la comisión y el pronóstico se pliega", async () => {
+  it("leída el acta, su cuadro trae lo que evaluó la comisión y, al lado, el pronóstico", async () => {
     conElActa({ evaluacion: ACTA_GANADA });
     pintar({ esLicitacion: true, trabajo: trabajoListo() });
     const fue = await screen.findByRole("article", {
@@ -676,25 +676,44 @@ describe("Comparación de ofertas: primero el pronóstico, después el acta (dec
     expect(
       within(fue).getByText("Pronóstico 100, fuera de bases"),
     ).toBeInTheDocument();
-    // Los puntos de cada criterio, con su máximo.
-    const experiencia = within(fue).getByRole("row", { name: /Experiencia/ });
-    expect(
-      within(experiencia)
+    // Una sola tabla: lo de la comisión y, debajo, lo de la IA (si lo hay).
+    const celdas = (fila: RegExp) =>
+      within(within(fue).getByRole("row", { name: fila }))
         .getAllByRole("cell")
-        .map((x) => x.textContent),
-    ).toEqual(["Experiencia de 20", "20", "20", "10", "—"]);
+        .map((x) => x.textContent);
+    expect(celdas(/Experiencia/)).toEqual([
+      "Experiencia de 20",
+      "20IA 20",
+      "20",
+      "10IA 20",
+      "—",
+    ]);
+    expect(celdas(/Puntaje final/)).toEqual([
+      "Puntaje final",
+      "98,6IA 98,8",
+      "98,5IA 95,9",
+      "90IA 100",
+      "—IA 42",
+    ]);
+    expect(celdas(/Fuera de bases/)).toEqual([
+      "Fuera de bases",
+      "NoIA dudoso",
+      "NoIA dudoso",
+      "NoIA sí",
+      "SíIA sí",
+    ]);
+    // Donde la IA erró, en ámbar.
+    expect(within(fue).getAllByText("IA 20")[1]).toHaveClass("text-amber-700");
+    expect(within(fue).getAllByText("IA 20")[0]).toHaveClass("text-gray-400");
+    expect(within(fue).getByText("La IA acertó al ganador.")).toBeInTheDocument();
 
-    // El pronóstico sigue estando, plegado.
-    const plegado = await screen.findByRole("button", {
-      name: "Lo que había pronosticado la IA · acertó el ganador",
-    });
+    // El pronóstico detallado ya no se muestra aparte.
+    expect(
+      screen.queryByRole("button", { name: /Lo que había pronosticado/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("article", { name: "Línea 1 · Alimentación" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(plegado);
-    expect(
-      screen.getByRole("article", { name: "Línea 1 · Alimentación" }),
-    ).toBeInTheDocument();
     // Las decisiones, plegadas abajo.
     expect(screen.queryByText(/Faltó la garantía/)).not.toBeInTheDocument();
     fireEvent.click(

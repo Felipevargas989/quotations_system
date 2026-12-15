@@ -12,6 +12,7 @@ import {
 
 /** Lo que se usa de una comparación de ofertas. */
 export type ComparacionParaElActa = {
+  criterios?: Array<{ nombre: string; peso?: number }>;
   lineas?: Array<{ nombre: string; oferentes: OferenteDeAntes[] }>;
   oferentes?: OferenteDeAntes[];
 } | null;
@@ -23,12 +24,16 @@ type OferenteDeAntes = {
   puntaje?: number;
   probabilidad?: number;
   cumple_bases?: string;
+  notas?: Array<{ criterio: number; nota: number }>;
 };
 
 export type Pronostico = {
   puntaje: number | null;
   probabilidad: number | null;
   cumple_bases: 'si' | 'no' | 'dudoso' | null;
+  /** Los puntos que se pronosticaron en cada criterio del acta (nota × peso),
+   *  en su orden; null donde no se puede saber. Ausente en lecturas de antes. */
+  puntos?: Array<number | null>;
 };
 
 export type OferenteDelActa = {
@@ -75,6 +80,22 @@ const igual = (a: string, b: string) =>
 
 const CUMPLE = ['si', 'no', 'dudoso'] as const;
 
+/** Los puntos pronosticados en cada criterio del acta. Los criterios se
+ *  emparejan por orden solo si son tantos como en la comparación: si no,
+ *  no se sabe cuál es cuál y quedan en null. */
+const puntosPronosticados = (
+  antes: OferenteDeAntes,
+  pesos: Array<number | null>,
+  cuantos: number,
+): Array<number | null> =>
+  Array.from({ length: cuantos }, (_, i) => {
+    const peso = pesos.length === cuantos ? pesos[i] : null;
+    const nota = numero(antes.notas?.find((n) => n.criterio === i + 1)?.nota);
+    return peso === null || nota === null
+      ? null
+      : Math.round(nota * peso) / 100;
+  });
+
 /** El cuadro del acta, limpio y con el pronóstico de cada uno; null si el
  *  acta no dice quién ofertó. `empresa`: su razón social. */
 export function cruzarLaEvaluacion(
@@ -85,6 +106,7 @@ export function cruzarLaEvaluacion(
   const deAntes = lineasDe(comparacion);
   const todos = deAntes.flatMap((l) => l.oferentes);
   const tuya = todos.find((o) => o.es_tuya)?.nombre ?? null;
+  const pesos = (comparacion?.criterios ?? []).map((c) => numero(c.peso));
   const lineas = (leida?.lineas ?? []).flatMap((l) => {
     const criterios = l.criterios
       .filter((c) => c.nombre.trim())
@@ -120,6 +142,7 @@ export function cruzarLaEvaluacion(
                 probabilidad: numero(antes.probabilidad),
                 cumple_bases:
                   CUMPLE.find((x) => x === antes.cumple_bases) ?? null,
+                puntos: puntosPronosticados(antes, pesos, criterios.length),
               }
             : null,
         };

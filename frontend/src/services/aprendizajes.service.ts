@@ -27,6 +27,9 @@ export interface PronosticoDelOferente {
   puntaje: number | null;
   probabilidad: number | null;
   cumple_bases: "si" | "no" | "dudoso" | null;
+  /** Lo pronosticado en cada criterio del acta, en su orden; ausente en las
+   *  lecturas de antes del 15-12. */
+  puntos?: Array<number | null>;
 }
 
 export interface OferenteDelActa {
