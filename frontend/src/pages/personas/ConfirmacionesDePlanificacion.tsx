@@ -88,7 +88,7 @@ export default function ConfirmacionesDePlanificacion({
         <Modal
           titulo="Confirmaciones"
           subtitulo={periodo}
-          ancho="max-w-5xl"
+          ancho="max-w-6xl"
           onCerrar={() => setAbierto(false)}
         >
           <ListaDeConfirmaciones
@@ -155,7 +155,7 @@ function ListaDeConfirmaciones({
               <th className="px-3 py-2.5 text-right font-medium">Turnos</th>
               <th className="px-3 py-2.5 font-medium">Respuesta</th>
               <th className="px-3 py-2.5 font-medium">Detalle</th>
-              <th className="px-3 py-2.5" />
+              <th className="right-0 bg-gray-50 px-3 py-2.5 sm:sticky" />
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -164,7 +164,7 @@ function ListaDeConfirmaciones({
               const abre = abierta === p.person_id;
               return (
                 <Fragment key={p.person_id}>
-                  <tr className="hover:bg-gray-50">
+                  <tr className="group hover:bg-gray-50">
                     <td className="pl-2">
                       <button
                         type="button"
@@ -183,7 +183,10 @@ function ListaDeConfirmaciones({
                     <td className="px-3 py-2.5 font-medium text-gray-900">
                       {p.nombre}
                     </td>
-                    <td className="px-3 py-2.5 text-gray-600">
+                    <td
+                      title={p.cargos.join(", ") || undefined}
+                      className="max-w-[13rem] truncate px-3 py-2.5 text-gray-600"
+                    >
                       {p.cargos.join(", ") || "—"}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-gray-700">
@@ -199,7 +202,8 @@ function ListaDeConfirmaciones({
                     <td className="px-3 py-2.5 text-xs text-gray-600">
                       {detalleDe(p)}
                     </td>
-                    <td className="px-3 py-2">
+                    {/* Fija a la derecha: los botones nunca quedan cortados. */}
+                    <td className="right-0 bg-white px-3 py-2 group-hover:bg-gray-50 sm:sticky">
                       <BotonesDelLink p={p} />
                     </td>
                   </tr>
