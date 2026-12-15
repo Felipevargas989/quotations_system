@@ -38,6 +38,22 @@ describe('Los puntajes los calcula el motor, línea por línea', () => {
     expect(pesoComoNumero('')).toBe(0);
   });
 
+  it('guarda cómo se gana cada criterio, si la IA lo dijo (decisión 166)', () => {
+    const r = conPuntajes(
+      { ...IA, como_se_gana: ['Presentar todo a tiempo ', ''] },
+      CRITERIOS,
+      NOMBRES,
+    );
+    expect(r.criterios.slice(0, 2)).toEqual([
+      {
+        nombre: 'Requisitos formales',
+        peso: 10,
+        como_se_gana: 'Presentar todo a tiempo',
+      },
+      { nombre: 'Programa de integridad', peso: 10 },
+    ]);
+  });
+
   it('suma cada nota por su peso en cada línea; deja fuera lo que no es un criterio y acota a 0–100', () => {
     const r = conPuntajes(IA, CRITERIOS, NOMBRES);
     expect(r.criterios).toEqual([
@@ -281,7 +297,11 @@ describe('Lo que lee la IA', () => {
 
   it('el esquema pide las líneas, y en cada oferente su número de oferta y sus incumplimientos graves', () => {
     const linea = ESQUEMA_DE_LA_COMPARACION.properties.lineas.items;
-    expect(ESQUEMA_DE_LA_COMPARACION.required).toEqual(['resumen', 'lineas']);
+    expect(ESQUEMA_DE_LA_COMPARACION.required).toEqual([
+      'resumen',
+      'como_se_gana',
+      'lineas',
+    ]);
     expect(linea.required).toEqual([
       'nombre',
       'tope',

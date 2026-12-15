@@ -13,9 +13,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as comparacion from "../../services/comparacion.service";
 import * as oportunidades from "../../services/oportunidades.service";
 import * as aprendizajes from "../../services/aprendizajes.service";
-import { ACTA_GANADA } from "./actaDePrueba";
+import { ACTA_FLORIDA } from "./actaDePrueba";
 import ComparacionDeOfertas from "./ComparacionDeOfertas";
-import { CASO, TEXTUM_L1, trabajoListo, VALLE } from "./comparacionDePrueba";
+import { CASO, FLORIDA, trabajoListo } from "./comparacionDePrueba";
 
 // LA COMPARACIÓN DE OFERTAS (decisión 41, 19-10). Felipe: "cargamos ambas
 // ofertas, la mía va a salir de acá, la otra la descargo y la sumo, y que la
@@ -27,6 +27,10 @@ import { CASO, TEXTUM_L1, trabajoListo, VALLE } from "./comparacionDePrueba";
 // ser post resolución, si gano no reclamo, si pierdo sí, y debería ser una
 // sección abajo... el para la próxima, lo eliminaremos, el resumen yo creo
 // que igual".
+//
+// UNA SOLA HOJA (decisión 166, 15-12): "más ejecutiva, mucho texto, mucho
+// desplegable, mucho botón"; con la maqueta, "Sí, constrúyela". El caso es la
+// 3567-50-LE26; cómo se arma la tabla lo prueba `tablaDeLaComparacion.test`.
 
 vi.mock("../../services/comparacion.service", () => ({
   getComparacion: vi.fn(),
@@ -35,11 +39,10 @@ vi.mock("../../services/comparacion.service", () => ({
   getEstadoDeTraerOfertas: vi.fn(),
   traerOfertas: vi.fn(),
   getReclamos: vi.fn(),
-  getPorQue: vi.fn(() => Promise.resolve(null)),
-  pedirPorQue: vi.fn(),
 }));
 vi.mock("../../services/oportunidades.service", () => ({
   getAdjuntos: vi.fn(),
+  getAnalisis: vi.fn(() => Promise.resolve(null)),
   borrarAdjunto: vi.fn(),
   subirAdjunto: vi.fn(),
 }));
@@ -50,12 +53,20 @@ vi.mock("../../services/aprendizajes.service", () => ({
   ),
   pedirAprendizaje: vi.fn(),
 }));
+// «Ver» abre el archivo con un enlace firmado: aquí no se prueba.
+vi.mock("../../components/FileViewLink", () => ({ default: () => null }));
 const c = vi.mocked(comparacion);
 const o = vi.mocked(oportunidades);
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // El acta leída de una prueba no pasa a la siguiente.
+  vi.mocked(aprendizajes.getAprendizajes).mockResolvedValue({
+    comision: [],
+    total: 0,
+    trabajo: null,
+  });
 });
 
 const archivo = (id: number, nombre: string, competidor: string | null) => ({
@@ -75,6 +86,7 @@ const archivo = (id: number, nombre: string, competidor: string | null) => ({
 const pintar = ({
   competencia = [] as unknown[],
   mias = [archivo(1, "Formulario N°5 - firmado.pdf", null)] as unknown[],
+  actas = [] as unknown[],
   trabajo = null as unknown,
   esLicitacion = false,
   perdida = false,
@@ -84,7 +96,7 @@ const pintar = ({
       (seccion === "competencia"
         ? competencia
         : seccion === "acta"
-          ? []
+          ? actas
           : mias) as never,
     ),
   );
@@ -115,68 +127,208 @@ const DE_LA_COMPETENCIA = [
   archivo(34, "Anexo 4.pdf", "BLISS PRODUCCIONES"),
 ];
 
-describe("Comparación de ofertas: en una compra ágil, las ofertas se suben a mano", () => {
-  it("sin competencia no se compara; para subir hay que escribir de quién es", async () => {
-    pintar();
-    expect(await screen.findByText("La competencia (0)")).toBeInTheDocument();
-    const comparar = screen.getByRole("button", { name: /Comparar con IA/ });
-    expect(comparar).toBeDisabled();
-    expect(comparar).toHaveAttribute(
-      "title",
-      "Sube primero la oferta de al menos un competidor",
-    );
-    // No hay cuadro de ofertas que traer.
-    expect(
-      screen.queryByRole("button", { name: /Traer/ }),
-    ).not.toBeInTheDocument();
-    expect(c.getEstadoDeTraerOfertas).not.toHaveBeenCalled();
-    // Subir a mano viene abierto: es la única manera.
-    const elegir = screen.getByRole("button", { name: /Elegir sus archivos/ });
-    expect(elegir).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/De qué oferente es la oferta/), {
-      target: { value: "Sol de Quillón SpA" },
+const abrirMenu = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+const elegir = (nombre: string | RegExp) => {
+  abrirMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: nombre }));
+};
+const opciones = () => {
+  abrirMenu();
+  const textos = screen.getAllByRole("menuitem").map((x) => x.textContent);
+  abrirMenu();
+  return textos;
+};
+
+const conElActa = (resultado: Record<string, unknown>) =>
+  vi.mocked(aprendizajes.getAprendizajes).mockResolvedValue({
+    comision: [],
+    total: 8,
+    trabajo: {
+      id: 217,
+      estado: "listo",
+      tipo: "aprendizaje",
+      resultado: {
+        ganador: "Hacienda del Sol",
+        prediccion: "fallo",
+        por_que: "El acta evalúa una sola oferta.",
+        resumen: "Revisó con rigor.",
+        aprendizajes: [],
+        guardados: 1,
+        ...resultado,
+      },
+    },
+  } as never);
+
+describe("Comparación de ofertas: una sola hoja (decisión 166)", () => {
+  it("con el acta: qué pasó, los criterios con cómo se ganan y los puntos de cada oferta con su motivo", async () => {
+    conElActa({ evaluacion: ACTA_FLORIDA });
+    pintar({
+      esLicitacion: true,
+      perdida: true,
+      trabajo: trabajoListo(FLORIDA),
     });
-    expect(elegir).toBeEnabled();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Perdiste. Ganó Hacienda del Sol",
+      }),
+    ).toBeInTheDocument();
+    const fila = (nombre: RegExp) =>
+      within(screen.getByRole("row", { name: nombre }));
+    const servicio = fila(/Cumplimiento del servicio/);
+    expect(
+      servicio.getByText("Ofrecer el menú igual al pedido"),
+    ).toBeInTheDocument();
+    expect(servicio.getAllByRole("cell").map((x) => x.textContent)).toEqual([
+      "45",
+      "45",
+      "22,5Sin ensaladas",
+    ]);
+    expect(
+      fila(/^Precio/)
+        .getAllByRole("cell")
+        .map((x) => x.textContent),
+    ).toEqual(["39,2$15.850.000", "40$16.000.000", "40$15.470.000"]);
+    expect(screen.getByText("Queda más lejos")).toHaveClass("text-red-700");
+    expect(
+      fila(/^Total · 100/)
+        .getAllByRole("cell")
+        .map((x) => x.textContent),
+    ).toEqual(["99,2", "95", "70En duda"]);
+    expect(screen.getByText("según el acta")).toBeInTheDocument();
+    expect(screen.getAllByText("pronóstico")).toHaveLength(2);
   });
 
-  it("sube los archivos con el nombre del oferente y los muestra por oferente; se pueden eliminar", async () => {
-    c.subirOfertaDeCompetidor.mockResolvedValue({} as never);
-    o.borrarAdjunto.mockResolvedValue(undefined as never);
-    const { container } = pintar({
-      competencia: [
-        archivo(31, "Formulario N°5.pdf", "SOL DE QUILLON SPA"),
-        archivo(32, "Formulario N°4.pdf", "SOL DE QUILLON SPA"),
-        archivo(33, "Oferta.pdf", "BPM EVENTOS SPA"),
-      ],
+  it("no hay más texto ni botones: lo que salió de la pantalla no está", async () => {
+    conElActa({ evaluacion: ACTA_FLORIDA });
+    pintar({
+      esLicitacion: true,
+      perdida: true,
+      trabajo: trabajoListo(FLORIDA),
     });
-    expect(await screen.findByText("La competencia (2)")).toBeInTheDocument();
-    // Sin comparación todavía, cada oferente viene abierto, con sus archivos.
-    const sol = screen
-      .getByRole("button", { name: /SOL DE QUILLON SPA/ })
-      .closest("li") as HTMLElement;
-    expect(within(sol).getByText("2 archivos")).toBeInTheDocument();
-    expect(within(sol).getByText("Formulario N°4.pdf")).toBeInTheDocument();
+    await screen.findByText(/^Perdiste/);
     expect(
-      screen.getByRole("button", { name: /Comparar con IA/ }),
-    ).toBeEnabled();
+      screen.queryByText(
+        /Por qué perdiste|aprendemos|costó|Comparado el|Revisó con rigor/,
+      ),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
 
+  it("antes del acta, el pronóstico: una tabla por línea, sin decir de dónde sale cada columna", async () => {
+    pintar({ esLicitacion: true, trabajo: trabajoListo() });
+    const l1 = await screen.findByRole("article", {
+      name: "Línea 1 · Alimentación",
+    });
+    expect(within(l1).getByText("Pronóstico: gana TEXTUM")).toBeInTheDocument();
+    expect(
+      screen.getByRole("article", { name: "Línea 2 · Técnica" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("según el acta")).not.toBeInTheDocument();
+  });
+});
+
+describe("El menú «⋯»", () => {
+  it("compara de nuevo; el reclamo, solo en una perdida y con su plazo", async () => {
+    c.getReclamos.mockResolvedValue({
+      corresponde: true,
+      sin_adjudicar: null,
+      comparada: true,
+      reclamo_hasta: "2099-12-22",
+      tribunal_hasta: null,
+      maximo: 3500,
+      reclamos: [],
+    } as never);
+    c.pedirComparacion.mockResolvedValue({
+      id: 41,
+      estado: "procesando",
+    } as never);
+    pintar({
+      esLicitacion: true,
+      perdida: true,
+      trabajo: trabajoListo(FLORIDA),
+    });
+    await screen.findByText("Perdiste.");
+    await waitFor(() =>
+      expect(opciones()).toEqual([
+        "Volver a comparar",
+        "Ver los archivos y el acta",
+        "Subir un archivo",
+        "Preparar un reclamo (hasta el 22-12)",
+      ]),
+    );
+    elegir(/Preparar un reclamo/);
+    expect(
+      await screen.findByRole("region", { name: "Reclamos" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    elegir("Volver a comparar");
+    await waitFor(() => expect(c.pedirComparacion).toHaveBeenCalledWith(84));
+    expect(
+      await screen.findByText(/Trayendo las ofertas y comparando/),
+    ).toBeInTheDocument();
+  });
+
+  it("si no se perdió, no hay reclamo ni se pregunta por él", async () => {
+    pintar({ esLicitacion: true, trabajo: trabajoListo(FLORIDA) });
+    await screen.findByText("Pronóstico: ganas tú");
+    expect(opciones()).toHaveLength(3);
+    expect(c.getReclamos).not.toHaveBeenCalled();
+  });
+
+  it("los archivos por oferente, con lo que faltó leer o traer; se pueden eliminar y el acta se lee a pedido", async () => {
+    o.borrarAdjunto.mockResolvedValue(undefined as never);
+    vi.mocked(aprendizajes.pedirAprendizaje).mockResolvedValue({} as never);
+    pintar({
+      esLicitacion: true,
+      competencia: DE_LA_COMPETENCIA,
+      actas: [archivo(50, "ACTA.pdf", null)],
+      trabajo: trabajoListo(),
+    });
+    await screen.findByRole("article", { name: "Línea 1 · Alimentación" });
+    elegir("Ver los archivos y el acta");
+    const bpm = await screen.findByRole("region", { name: "BPM EVENTOS SPA" });
+    expect(
+      within(bpm).getByText(/Sin traer de Mercado Público: EXPERIENCIA/),
+    ).toBeInTheDocument();
+    expect(
+      within(bpm).getByText(/Sin leer: planilla.xlsx/),
+    ).toBeInTheDocument();
+    const textum = screen.getByRole("region", { name: "TEXTUM" });
     fireEvent.click(
-      within(sol).getByRole("button", { name: "Eliminar Formulario N°4.pdf" }),
+      within(textum).getByRole("button", {
+        name: "Eliminar PATENTE TEXTUM.pdf",
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Sí, eliminar" }));
     await waitFor(() => expect(o.borrarAdjunto).toHaveBeenCalledWith(84, 32));
 
-    // En una compra ágil, «a mano» viene siempre abierto.
-    fireEvent.change(screen.getByLabelText(/De qué oferente es la oferta/), {
+    const acta = screen.getByRole("region", { name: "Acta de evaluación" });
+    expect(await within(acta).findByText(/ACTA.pdf/)).toBeInTheDocument();
+    fireEvent.click(within(acta).getByRole("button", { name: "Leer el acta" }));
+    await waitFor(() =>
+      expect(aprendizajes.pedirAprendizaje).toHaveBeenCalledWith(84),
+    );
+  });
+
+  it("subir: la oferta de un competidor pide de quién es; el acta no", async () => {
+    c.subirOfertaDeCompetidor.mockResolvedValue({} as never);
+    o.subirAdjunto.mockResolvedValue({} as never);
+    pintar({ esLicitacion: true, trabajo: trabajoListo() });
+    await screen.findByRole("article", { name: "Línea 1 · Alimentación" });
+    const pdf = new File(["%PDF"], "Oferta.pdf", { type: "application/pdf" });
+    const mandar = () =>
+      fireEvent.change(screen.getByLabelText("Archivos"), {
+        target: { files: [pdf] },
+      });
+    elegir("Subir un archivo");
+    expect(
+      screen.getByRole("button", { name: /Elegir los archivos/ }),
+    ).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/De qué oferente/), {
       target: { value: "  Eventos del Sur " },
     });
-    const input = container.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
-    const pdf = new File(["%PDF"], "Oferta técnica.pdf", {
-      type: "application/pdf",
-    });
-    fireEvent.change(input, { target: { files: [pdf] } });
+    mandar();
     await waitFor(() =>
       expect(c.subirOfertaDeCompetidor).toHaveBeenCalledWith(
         84,
@@ -184,555 +336,85 @@ describe("Comparación de ofertas: en una compra ágil, las ofertas se suben a m
         "Eventos del Sur",
       ),
     );
-  });
-
-  it("pide la comparación y espera mientras la IA trabaja", async () => {
-    c.pedirComparacion.mockResolvedValue({
-      id: 41,
-      estado: "procesando",
-    } as never);
-    pintar({ competencia: [archivo(31, "Oferta.pdf", "BPM EVENTOS SPA")] });
-    const boton = await screen.findByRole("button", {
-      name: /Comparar con IA/,
-    });
-    // Se habilita cuando llega la oferta del competidor.
-    await waitFor(() => expect(boton).toBeEnabled());
-    fireEvent.click(boton);
-    await waitFor(() => expect(c.pedirComparacion).toHaveBeenCalledWith(84));
-    expect(
-      await screen.findByText(/La IA está leyendo las ofertas/),
-    ).toBeInTheDocument();
+    // Al terminar, la ventana se cierra sola.
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    elegir("Subir un archivo");
+    fireEvent.click(screen.getByLabelText("El acta de evaluación"));
+    mandar();
+    await waitFor(() =>
+      expect(o.subirAdjunto).toHaveBeenCalledWith(84, pdf, "acta"),
+    );
   });
 });
 
-describe("Comparación de ofertas: en una licitación, un solo botón (decisión 125)", () => {
-  it("«Traer y comparar» no necesita ofertas subidas: las trae y compara", async () => {
+describe("Antes de comparar, y lo que hay que avisar", () => {
+  it("en una compra ágil se sube primero la oferta; en una licitación se traen solas", async () => {
+    const { unmount } = pintar();
+    expect(
+      await screen.findByRole("button", { name: "Comparar con IA" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Subir una oferta" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    unmount();
     c.pedirComparacion.mockResolvedValue({
       id: 41,
       estado: "procesando",
     } as never);
     pintar({ esLicitacion: true });
-    expect(await screen.findByText("La competencia (0)")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Trae del cuadro de ofertas de Mercado Público/),
-    ).toBeInTheDocument();
-    const boton = screen.getByRole("button", { name: "Traer y comparar" });
-    expect(boton).toBeEnabled();
-    fireEvent.click(boton);
-    await waitFor(() => expect(c.pedirComparacion).toHaveBeenCalledWith(84));
-    expect(
-      await screen.findByText(/Trayendo las ofertas y comparando/),
-    ).toBeInTheDocument();
-    expect(boton).toBeDisabled();
-  });
-
-  it("«Traer las ofertas», sin comparar, queda junto a la lista (decisión 123); subir a mano, plegado", async () => {
-    pintar({ esLicitacion: true });
-    const titulo = await screen.findByText("La competencia (0)");
-    const traer = screen.getByRole("button", { name: /Traer las ofertas/ });
-    expect(titulo.parentElement).toContainElement(traer);
-    await waitFor(() => expect(traer).toBeEnabled());
-    expect(c.getEstadoDeTraerOfertas).toHaveBeenCalledWith(84);
-    expect(
-      screen.queryByLabelText(/De qué oferente es la oferta/),
-    ).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: /Subir una oferta a mano/ }),
+      await screen.findByRole("button", { name: "Traer y comparar" }),
     );
-    expect(
-      screen.getByLabelText(/De qué oferente es la oferta/),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(c.pedirComparacion).toHaveBeenCalledWith(84));
   });
 
-  it("si no hay nada en «Mi postulación», lo avisa; si la comparación falló, dice por qué", async () => {
+  it("si la comparación falló dice por qué y deja reintentar; sin postulación, lo avisa", async () => {
     pintar({
       esLicitacion: true,
       mias: [],
       trabajo: {
         ...trabajoListo(null),
         estado: "error",
-        archivos: [],
-        no_leidos: [],
-        costo_usd: null,
         error: "Solo tu empresa presentó oferta: no hay con quién comparar.",
       },
     });
     expect(
       await screen.findByText(/Solo tu empresa presentó oferta/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Intentado el/)).toBeInTheDocument();
     expect(
       await screen.findByText(/Todavía no hay nada en «Mi postulación»/),
-    ).toBeInTheDocument();
-  });
-});
-
-describe("Comparación de ofertas: el resultado, línea por línea (decisión 125)", () => {
-  it("una tarjeta por línea, la tuya primero: puntaje, precio, estado y los dos desenlaces", async () => {
-    pintar({
-      esLicitacion: true,
-      competencia: DE_LA_COMPETENCIA,
-      trabajo: trabajoListo(),
-    });
-    const l1 = await screen.findByRole("article", {
-      name: "Línea 1 · Alimentación",
-    });
-    const l2 = screen.getByRole("article", { name: "Línea 2 · Técnica" });
-    // La línea en que compites va antes, aunque el motor la entregue después.
-    expect(
-      l1.compareDocumentPosition(l2) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(within(l1).getByText("Compites")).toBeInTheDocument();
-    expect(within(l1).getByText("Tope $17.200.000")).toBeInTheDocument();
-    expect(within(l2).getByText("No compites")).toBeInTheDocument();
-
-    // Solo quienes postularon a la línea, con los números adelante.
-    // (El nombre sale en su tarjeta y en la tabla de notas.)
-    expect(within(l1).getAllByText("TEXTUM")).toHaveLength(2);
-    expect(
-      within(l1).getByText("Valle del Sol Quillon SPA (tú)"),
-    ).toBeInTheDocument();
-    expect(within(l1).queryByText("BPM EVENTOS SPA")).not.toBeInTheDocument();
-    expect(within(l1).getAllByText("99,4")).toHaveLength(2);
-    expect(
-      within(l1).getByText("$16.855.993 IVA incluido"),
-    ).toBeInTheDocument();
-    // El estado en una palabra y el detalle chico debajo.
-    expect(within(l1).getByText("En duda")).toBeInTheDocument();
-    expect(within(l1).getByText("Sin café en la colación")).toBeInTheDocument();
-    expect(within(l1).getByText("Cumple")).toBeInTheDocument();
-    expect(within(l2).getByText("Fuera")).toBeInTheDocument();
-
-    // Los dos desenlaces.
-    expect(within(l1).getByText("Si les aceptan todo")).toBeInTheDocument();
-    expect(
-      within(l1).getByText("Gana TEXTUM por 0,6 puntos"),
-    ).toBeInTheDocument();
-    expect(within(l1).getByText("Ofertó $294.007 menos")).toBeInTheDocument();
-    expect(
-      within(l1).getByText("Si aplican las bases a la letra"),
-    ).toBeInTheDocument();
-    expect(within(l1).getByText("Ganas tú")).toBeInTheDocument();
-    expect(within(l1).getByText("TEXTUM queda fuera")).toBeInTheDocument();
-    expect(within(l2).getByText("Gana TEXTUM")).toBeInTheDocument();
-
-    // La tabla de notas: abierta donde compites, plegada donde no.
-    expect(within(l1).getByText("Oferta económica")).toBeInTheDocument();
-    expect(within(l1).getByText("Probabilidad de ganar")).toBeInTheDocument();
-    expect(within(l2).queryByText("Oferta económica")).not.toBeInTheDocument();
-    fireEvent.click(
-      within(l2).getByRole("button", { name: /Ver las notas de esta línea/ }),
-    );
-    expect(within(l2).getByText("Oferta económica")).toBeInTheDocument();
-
-    // Arriba, cuándo, cuánto leyó y cuánto costó; el botón sigue siendo uno.
-    expect(
-      screen.getByText(
-        /Comparado el .* · leyó 58 de 61 archivos · costó US\$2,30/,
-      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Traer y comparar" }),
     ).toBeEnabled();
   });
 
-  it("lo que decide la línea, con dónde se ve y la regla de las bases; el reclamo ya no va en las tarjetas", async () => {
-    pintar({
-      esLicitacion: true,
-      competencia: DE_LA_COMPETENCIA,
-      trabajo: trabajoListo(),
-    });
-    const l1 = await screen.findByRole("article", {
-      name: "Línea 1 · Alimentación",
-    });
-    expect(
-      within(l1).getByText(
-        "Lo que lo decide: A Textum le falta el café de la colación",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(l1).getByText(
-        "Dónde se ve: FORMULARIO N°4 CALIDAD DE LA OFERTA.docx.pdf, pág. 2",
-      ),
-    ).toBeInTheDocument();
-    expect(within(l1).getByText(/Regla: «…o bien café/)).toBeInTheDocument();
-    // En la línea a la que no postulaste, también se ve qué la decide.
-    const l2 = screen.getByRole("article", { name: "Línea 2 · Técnica" });
-    expect(
-      within(l2).getByText(/Lo que lo decide: Si aceptan el Formulario N°4/),
-    ).toBeInTheDocument();
-    // Decisión 128: antes de la resolución no se reclama, ni se le pregunta
-    // al motor por reclamos.
-    expect(
-      screen.queryByRole("button", { name: /reclamo/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "Reclamos" }),
-    ).not.toBeInTheDocument();
-    expect(c.getReclamos).not.toHaveBeenCalled();
-  });
-
-  it("cada oferta en una fila que se abre: lo que leyó de ella y, adentro, lo suyo de cada línea y sus archivos", async () => {
-    pintar({
-      esLicitacion: true,
-      competencia: DE_LA_COMPETENCIA,
-      trabajo: trabajoListo(),
-    });
-    expect(
-      await screen.findByText("El detalle de cada oferta"),
-    ).toBeInTheDocument();
-    const fila = (nombre: RegExp) =>
-      screen.getByRole("button", { name: nombre }).closest("li") as HTMLElement;
-    // La tuya primero; de cada una, cuánto se leyó.
-    const filas = screen
-      .getAllByRole("button", { expanded: false })
-      .map((b) => b.textContent ?? "")
-      .filter((t) => /leyó \d/.test(t));
-    expect(filas).toEqual([
-      "Valle del Sol Quillon SPA (tú)leyó 15 de 15 archivos",
-      "BLISS PRODUCCIONESleyó 12 de 12 archivos",
-      "BPM EVENTOS SPAleyó 14 de 15 archivos · 2 sin traer",
-      "TEXTUMleyó 15 de 15 archivos",
-    ]);
-    // Plegadas: lo de adentro no se ve hasta abrir.
-    expect(screen.queryByText("Le suma")).not.toBeInTheDocument();
-
-    // Textum postula a las dos líneas: una fila, con lo de cada línea.
-    const textum = fila(/^TEXTUM/);
-    fireEvent.click(within(textum).getByRole("button", { name: /^TEXTUM/ }));
-    expect(
-      within(textum).getByText("Línea 1 · Alimentación"),
-    ).toBeInTheDocument();
-    expect(within(textum).getByText("Línea 2 · Técnica")).toBeInTheDocument();
-    expect(within(textum).getAllByText("Le suma")).toHaveLength(2);
-    expect(within(textum).getAllByText("Le resta")).toHaveLength(2);
-    expect(within(textum).getAllByText("Lo puede dejar fuera")).toHaveLength(2);
-    expect(
-      within(textum).getByText("Menor precio de la línea"),
-    ).toBeInTheDocument();
-    expect(
-      within(textum).getByText("La colación no ofrece café"),
-    ).toBeInTheDocument();
-    // En la Línea 2 no tiene nada en contra: la columna guarda su lugar.
-    expect(
-      within(textum).getAllByText("Nada a la vista").length,
-    ).toBeGreaterThan(0);
-    // Sus archivos, adentro y plegados.
-    fireEvent.click(
-      within(textum).getByRole("button", { name: "Sus archivos (2)" }),
-    );
-    expect(within(textum).getByText("PATENTE TEXTUM.pdf")).toBeInTheDocument();
-
-    // De BPM, lo que la IA no vio: de eso no afirma nada.
-    const bpm = fila(/^BPM EVENTOS SPA/);
-    fireEvent.click(
-      within(bpm).getByRole("button", { name: /^BPM EVENTOS SPA/ }),
-    );
-    expect(
-      within(bpm).getByText(
-        "Sin traer de Mercado Público: EXPERIENCIA DEL OFERENTE OC.rar (viene comprimido); Toda la Documentacion.rar (viene comprimido).",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(bpm).getByText(
-        "Sin leer: planilla.xlsx (la IA lee PDF, Word e imágenes).",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("al final, plegado, lo que la IA no leyó; el resumen y «para la próxima» ya no están (decisión 128)", async () => {
-    // Una comparación de antes los trae guardados: tampoco se muestran.
-    pintar({
-      esLicitacion: true,
-      trabajo: trabajoListo({
-        ...CASO,
-        para_la_proxima: ["Ajustar el precio."],
-      }),
-    });
-    await screen.findByRole("article", { name: "Línea 1 · Alimentación" });
-    expect(
-      screen.queryByRole("button", { name: /El resumen de la IA/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText(CASO.resumen)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /Para la próxima/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText("Ajustar el precio.")).not.toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Lo que la IA no leyó (3)" }),
-    );
-    expect(
-      screen.getByText(
-        "BPM EVENTOS SPA: planilla.xlsx · la IA lee PDF, Word e imágenes",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("si Mercado Público no entregó algo, avisa en ámbar cuánto falta y que se puede apretar de nuevo (decisión 163)", async () => {
-    const [tuya, bliss, bpm, textum] = CASO.lectura ?? [];
+  it("si faltó traer o leer algo, una línea en ámbar (decisión 163)", async () => {
+    const [tuya, bliss] = CASO.lectura ?? [];
     pintar({
       esLicitacion: true,
       trabajo: trabajoListo({
         ...CASO,
         lectura: [
           tuya,
-          bliss,
-          bpm,
           {
-            ...textum,
-            leidos: 13,
-            total: 13,
+            ...bliss,
             sin_traer: [
               {
                 nombre: "Patente.pdf",
                 motivo: "Mercado Público no lo entregó",
               },
-              {
-                nombre: "Anexos técnicos",
-                motivo: "Mercado Público no entregó la lista",
-              },
             ],
           },
         ],
       }),
     });
-    // De los demás: 12 + 15 + 13 guardados y 2 que no llegaron; los .rar
-    // de BPM no cuentan, no se traen a propósito.
     expect(
-      await screen.findByText(
-        "Faltan 2 de 42 archivos de la competencia: Mercado Público no los entregó. Aprieta «Traer y comparar» de nuevo; lo que ya llegó no se repite.",
-      ),
+      await screen.findByText(/Mercado Público no entregó 1 archivo/),
+    ).toHaveClass("text-amber-800");
+    expect(
+      screen.getByText(/La IA no pudo leer 3 archivos/),
     ).toBeInTheDocument();
-  });
-
-  it("una comparación de antes, o una licitación sin líneas: una sola tarjeta, sin «compites»", async () => {
-    pintar({
-      competencia: [archivo(31, "Oferta.pdf", "SOL DE QUILLON SPA")],
-      trabajo: trabajoListo({
-        ...CASO,
-        lectura: undefined,
-        lineas: [
-          {
-            nombre: "",
-            tope: "",
-            compites: true,
-            que_lo_decide: "",
-            ganador_probable: TEXTUM_L1.nombre,
-            si_aceptan_todo: TEXTUM_L1.nombre,
-            a_la_letra: VALLE.nombre,
-            oferentes: [
-              { ...VALLE, oferta: undefined, corto: undefined },
-              { ...TEXTUM_L1, oferta: undefined, corto: undefined },
-            ],
-          },
-        ],
-      }),
-    });
-    const tarjeta = await screen.findByRole("article", {
-      name: "La comparación",
-    });
-    expect(
-      within(tarjeta).getByText("Cómo va la licitación"),
-    ).toBeInTheDocument();
-    expect(within(tarjeta).queryByText("Compites")).not.toBeInTheDocument();
-    expect(within(tarjeta).queryByText(/^Tope/)).not.toBeInTheDocument();
-    // Sin la frase de la IA, lo que decide es lo grave de quien va primero.
-    expect(
-      within(tarjeta).getByText("Lo que lo decide: La colación no ofrece café"),
-    ).toBeInTheDocument();
-    // Los archivos de la competencia que no calzan por nombre siguen a mano.
-    expect(
-      screen.getByRole("button", { name: /SOL DE QUILLON SPA/ }),
-    ).toBeInTheDocument();
-    // En una compra ágil el botón compara de nuevo.
-    expect(
-      screen.getByRole("button", { name: /Volver a comparar/ }),
-    ).toBeEnabled();
-  });
-});
-
-describe("Abajo, después de la resolución (decisión 128)", () => {
-  const RECLAMOS = {
-    corresponde: true,
-    sin_adjudicar: null,
-    comparada: true,
-    adjudicada_el: "2026-11-20",
-    reclamo_hasta: "2099-11-27",
-    tribunal_hasta: "2099-12-02",
-    maximo: 3500,
-    reclamos: [
-      {
-        contra: "TEXTUM BURGOS Y ORTIZ LIMITADA",
-        corto: "TEXTUM",
-        linea: "Línea 1 · Alimentación",
-        adjudicada: true,
-        incumplimientos: 1,
-        sin_lugar: 0,
-        por_ausencia: false,
-        texto: "Señores\nILUSTRE MUNICIPALIDAD DE QUILLON",
-        caracteres: 1076,
-      },
-    ],
-  };
-
-  it("si pierdo sí: «Reclamos» va después de «Por qué perdiste» y antes de lo que aprendemos de la comisión", async () => {
-    c.getReclamos.mockResolvedValue(RECLAMOS as never);
-    pintar({
-      esLicitacion: true,
-      perdida: true,
-      competencia: DE_LA_COMPETENCIA,
-      trabajo: trabajoListo(),
-    });
-    const seccion = await screen.findByRole("region", { name: "Reclamos" });
-    expect(c.getReclamos).toHaveBeenCalledWith(84);
-    expect(
-      within(seccion).getByRole("button", { name: /Generar reclamo/ }),
-    ).toBeInTheDocument();
-    const orden = [
-      screen.getByRole("heading", { name: "Por qué perdiste" }),
-      screen.getByRole("heading", { name: "Reclamos" }),
-      screen.getByRole("heading", {
-        name: /Lo que aprendemos de la comisión/,
-      }),
-    ];
-    for (let i = 0; i < orden.length - 1; i++) {
-      expect(
-        orden[i].compareDocumentPosition(orden[i + 1]) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    }
-    // En las tarjetas de las líneas sigue sin haber reclamo.
-    expect(
-      within(
-        screen.getByRole("article", { name: "Línea 1 · Alimentación" }),
-      ).queryByRole("button", { name: /reclamo/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("si gano no reclamo: ni sección ni «Por qué perdiste»", async () => {
-    pintar({
-      esLicitacion: true,
-      competencia: DE_LA_COMPETENCIA,
-      trabajo: trabajoListo(),
-    });
-    await screen.findByRole("article", { name: "Línea 1 · Alimentación" });
-    expect(
-      screen.queryByRole("region", { name: "Reclamos" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Por qué perdiste" }),
-    ).not.toBeInTheDocument();
-    expect(c.getReclamos).not.toHaveBeenCalled();
-    // Lo que aprendemos de la comisión sí está, gane o pierda.
-    expect(
-      screen.getByRole("heading", { name: /Lo que aprendemos de la comisión/ }),
-    ).toBeInTheDocument();
-  });
-});
-
-describe("Comparación de ofertas: primero el pronóstico, después el acta (decisión 165)", () => {
-  const conElActa = (resultado: Record<string, unknown>) =>
-    vi.mocked(aprendizajes.getAprendizajes).mockResolvedValue({
-      comision: [],
-      total: 8,
-      trabajo: {
-        id: 215,
-        estado: "listo",
-        tipo: "aprendizaje",
-        terminado_en: "2026-12-14T22:32:00.000Z",
-        costo_usd: 0.06,
-        error: null,
-        resultado: {
-          ganador: "Valle del Sol",
-          prediccion: "acerto",
-          por_que: "",
-          resumen: "Revisó con rigor.",
-          aprendizajes: [
-            {
-              situacion: "Faltó la garantía.",
-              decision: "La dejó fuera.",
-              tipo: "estricta",
-            },
-          ],
-          guardados: 1,
-          ...resultado,
-        },
-      },
-    } as never);
-
-  it("leída el acta, su cuadro trae lo que evaluó la comisión y, al lado, el pronóstico", async () => {
-    conElActa({ evaluacion: ACTA_GANADA });
-    pintar({ esLicitacion: true, trabajo: trabajoListo() });
-    const fue = await screen.findByRole("article", {
-      name: "Cómo fue la licitación",
-    });
-    expect(
-      within(fue).getByText("Según el acta del 11-12"),
-    ).toBeInTheDocument();
-    expect(within(fue).getByText("Ganaste por 0,1 puntos")).toBeInTheDocument();
-    // El puntaje de la comisión (tarjeta y tabla) y el que se pronosticó.
-    expect(within(fue).getAllByText("98,6")).toHaveLength(2);
-    expect(within(fue).getByText("Pronóstico 98,8")).toBeInTheDocument();
-    expect(
-      within(fue).getByText("Pronóstico 100, fuera de bases"),
-    ).toBeInTheDocument();
-    // Una sola tabla: lo de la comisión y, debajo, lo de la IA (si lo hay).
-    const celdas = (fila: RegExp) =>
-      within(within(fue).getByRole("row", { name: fila }))
-        .getAllByRole("cell")
-        .map((x) => x.textContent);
-    expect(celdas(/Experiencia/)).toEqual([
-      "Experiencia de 20",
-      "20IA 20",
-      "20",
-      "10IA 20",
-      "—",
-    ]);
-    expect(celdas(/Puntaje final/)).toEqual([
-      "Puntaje final",
-      "98,6IA 98,8",
-      "98,5IA 95,9",
-      "90IA 100",
-      "—IA 42",
-    ]);
-    expect(celdas(/Fuera de bases/)).toEqual([
-      "Fuera de bases",
-      "NoIA dudoso",
-      "NoIA dudoso",
-      "NoIA sí",
-      "SíIA sí",
-    ]);
-    // Donde la IA erró, en ámbar.
-    expect(within(fue).getAllByText("IA 20")[1]).toHaveClass("text-amber-700");
-    expect(within(fue).getAllByText("IA 20")[0]).toHaveClass("text-gray-400");
-    expect(within(fue).getByText("La IA acertó al ganador.")).toBeInTheDocument();
-
-    // El pronóstico detallado ya no se muestra aparte.
-    expect(
-      screen.queryByRole("button", { name: /Lo que había pronosticado/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("article", { name: "Línea 1 · Alimentación" }),
-    ).not.toBeInTheDocument();
-    // Las decisiones, plegadas abajo.
-    expect(screen.queryByText(/Faltó la garantía/)).not.toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Cómo decidió la comisión (1)" }),
-    );
-    expect(screen.getByText(/Faltó la garantía/)).toBeInTheDocument();
-  });
-
-  it("con una lectura de antes, sin puntajes, queda el pronóstico y dice cómo traerlos", async () => {
-    conElActa({});
-    pintar({ esLicitacion: true, trabajo: trabajoListo() });
-    expect(
-      await screen.findByText(/aprieta «Volver a aprender» para ver los/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("article", { name: "Línea 1 · Alimentación" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("article", { name: "Cómo fue la licitación" }),
-    ).not.toBeInTheDocument();
   });
 });

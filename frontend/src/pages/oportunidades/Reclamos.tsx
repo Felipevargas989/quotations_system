@@ -1,13 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import { ClipboardCopy, ExternalLink, FileWarning } from "lucide-react";
 import { useState } from "react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
-import {
-  getReclamos,
-  type ReclamoArmado,
-} from "../../services/comparacion.service";
+import type { ReclamoArmado } from "../../services/comparacion.service";
 import { hoyEnChile } from "../../utils/dates";
+import { useReclamos } from "./useReclamos";
 
 // LOS RECLAMOS, DESPUÉS DE LA RESOLUCIÓN (decisión 128 del doc 17, 11-11).
 // Felipe, viendo «Redactar reclamo» en la tarjeta de la línea antes de que
@@ -19,6 +16,9 @@ import { hoyEnChile } from "../../utils/dates";
 // motor (pide dejar sin efecto la adjudicación), cuánto ocupa de los 3.500
 // caracteres del formulario y hasta cuándo se reclama. Eventia no envía
 // nada: se copia y se pega en reclamos de Mercado Público.
+//
+// Desde la decisión 166 (15-12) se abre desde el menú «⋯» de la pestaña, en su
+// ventana: «Preparar un reclamo (hasta el 22-12)».
 
 export const RECLAMOS_DE_MERCADO_PUBLICO =
   "https://reclamos.mercadopublico.cl/reclamos";
@@ -182,23 +182,13 @@ export default function Reclamos({
   /** La comparación lista: con una nueva, los reclamos se piden de nuevo. */
   readonly comparacionId?: number | null;
 }) {
-  const { data } = useQuery({
-    queryKey: ["oportunidades", "reclamos", oportunidadId, comparacionId],
-    queryFn: () => getReclamos(oportunidadId),
-    // Con una comparación nueva se piden de nuevo, sin que la sección
-    // desaparezca mientras llegan.
-    placeholderData: (anterior) => anterior,
-  });
+  const { data } = useReclamos(oportunidadId, comparacionId);
   // Si gano no reclamo; antes de la resolución, tampoco.
   if (!data?.corresponde) return null;
   const unicaLinea = data.reclamos.every((r) => !r.linea);
   return (
-    <section
-      aria-label="Reclamos"
-      className="rounded-xl border-2 border-red-300 bg-white p-4 space-y-3"
-    >
+    <section aria-label="Reclamos" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900">Reclamos</h3>
         <div className="flex flex-wrap items-center gap-2">
           <Plazo
             que="Reclamo"

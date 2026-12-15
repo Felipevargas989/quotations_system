@@ -44,7 +44,11 @@ export type OferenteDelActa = {
   por_que_fuera: string;
   /** Uno por criterio; null si el acta no lo trae. */
   puntos: Array<number | null>;
+  /** Por qué perdió puntos en cada criterio; vacío si no lo dice. */
+  motivos?: string[];
   total: number | null;
+  /** Cómo se llama en la comparación; null si no estaba (decisión 166). */
+  comparado?: string | null;
   /** null: no estaba en la comparación, o no hubo. */
   pronostico: Pronostico | null;
 };
@@ -135,7 +139,9 @@ export function cruzarLaEvaluacion(
           estado: ESTADOS_EN_EL_ACTA.includes(o.estado) ? o.estado : 'evaluada',
           por_que_fuera: o.estado === 'fuera' ? o.por_que_fuera.trim() : '',
           puntos: criterios.map((_, i) => numero(o.puntos[i])),
+          motivos: criterios.map((_, i) => o.motivos?.[i]?.trim() ?? ''),
           total: numero(o.total),
+          comparado: antes?.nombre ?? null,
           pronostico: antes
             ? {
                 puntaje: numero(antes.puntaje),

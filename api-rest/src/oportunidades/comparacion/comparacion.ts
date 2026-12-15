@@ -27,6 +27,9 @@ export type NotaDeCriterio = {
   /** De 0 a 100, como la pondría la comisión si admite la oferta. */
   nota: number;
   fundamento: string;
+  /** Por qué perdió puntaje, en hasta 4 palabras: lo que se lee en la celda
+   *  (decisión 166). Vacío si no hay nada que decir. */
+  en_corto?: string;
 };
 
 /** Lo que, según las bases o la ley, deja fuera una oferta (decisión 59):
@@ -88,6 +91,9 @@ export type ComparacionDeLaIA = {
   /** No va a la pantalla desde la decisión 128: es la predicción que lee
    *  «Por qué perdiste». */
   resumen: string;
+  /** Cómo se gana cada criterio, en pocas palabras y en su orden (decisión
+   *  166). */
+  como_se_gana?: string[];
   lineas: LineaDeLaIA[];
 };
 
@@ -131,7 +137,7 @@ export type LecturaDeUnaOferta = {
  *  eliminaremos"); las comparaciones de antes los traen y nadie los lee. */
 export type ComparacionDeOfertas = {
   resumen: string;
-  criterios: Array<{ nombre: string; peso: number }>;
+  criterios: Array<{ nombre: string; peso: number; como_se_gana?: string }>;
   lineas: LineaComparada[];
   lectura?: LecturaDeUnaOferta[];
   /** Siempre vacío desde la decisión 128. Se sigue guardando porque una
@@ -184,8 +190,9 @@ const OFERENTE = {
           criterio: { type: 'integer' },
           nota: { type: 'integer' },
           fundamento: { type: 'string' },
+          en_corto: { type: 'string' },
         },
-        required: ['criterio', 'nota', 'fundamento'],
+        required: ['criterio', 'nota', 'fundamento', 'en_corto'],
       },
     },
     probabilidad: { type: 'integer' },
@@ -213,6 +220,7 @@ export const ESQUEMA_DE_LA_COMPARACION = {
   additionalProperties: false,
   properties: {
     resumen: { type: 'string' },
+    como_se_gana: LISTA,
     lineas: {
       type: 'array',
       items: {
@@ -237,7 +245,7 @@ export const ESQUEMA_DE_LA_COMPARACION = {
       },
     },
   },
-  required: ['resumen', 'lineas'],
+  required: ['resumen', 'como_se_gana', 'lineas'],
 } as const;
 
 /** «40%», «40 %», «40 puntos» → 40; sin número, 0. */
@@ -330,7 +338,14 @@ export function conPuntajes(
   const principal = lineaPrincipal(lineas);
   return {
     resumen: ia.resumen,
-    criterios: criterios.map((c, i) => ({ nombre: c.nombre, peso: pesos[i] })),
+    criterios: criterios.map((c, i) => {
+      const como = ia.como_se_gana?.[i]?.trim();
+      return {
+        nombre: c.nombre,
+        peso: pesos[i],
+        ...(como ? { como_se_gana: como } : {}),
+      };
+    }),
     lineas,
     para_la_proxima: [],
     ganador_probable: principal?.ganador_probable ?? '',
@@ -504,7 +519,8 @@ export const instruccionesDeLaComparacion = (c: {
     'QUÉ DEVOLVER',
     '- lineas: una por cada línea de la licitación, en el orden de las bases; sin líneas, una sola con "nombre" vacío. "nombre": como la llaman las bases, corto («Línea 1 · Alimentación»). "tope": el monto disponible de esa línea si las bases lo dicen («$17.200.000»); si no, vacío. "compites": true si LA EMPRESA postuló a esa línea. "que_lo_decide": una frase de hasta 15 palabras con lo que decide esa línea («A Textum le falta el café de la colación»; «El precio: las dos cumplen todo»). "ganador_probable": el "nombre" del que más probablemente se la adjudica.',
     '- oferentes de cada línea: solo los que postularon a ella; si la empresa postuló, va primero. "oferta": el número de su encabezado («OFERTA 2» → 2). "nombre": el del oferente como aparece en su oferta. "es_tuya": true solo para la de la empresa. "precio": el total que ofertó en esa línea, como lo dice su oferta («$15.900.000 IVA incluido»); si no viste su oferta económica y la licitación es de una sola línea, el TOTAL EN EL CUADRO DE OFERTAS de su encabezado («$13.445.378 neto, del cuadro de ofertas»); si no, «no se ve».',
-    '- "notas": una por cada criterio, en su orden: "nota" de 0 a 100 como la pondría la comisión SI ADMITE la oferta, según cómo se evalúa (si el criterio trae una fórmula, aplícala con los datos de las ofertas de esa línea: por ejemplo, el precio más bajo por 100 dividido por el precio de cada una). Si un criterio es de todo o nada (cumple = 100; no cumple = fuera de bases), la nota es 100 y lo que la deja fuera va en "graves": así el puntaje dice cómo queda si la aceptan y "cumple_bases" dice si la aceptarían. "fundamento": una frase con los datos de esa oferta (años o cantidad de experiencia, lo que ofrece, lo que le falta). Si la nota depende de un archivo que no viste, pon la que tendría si el documento es lo que dice su nombre y dilo: «no revisado». Si no hay con qué evaluar un criterio, nota 0 y dilo.',
+    '- "notas": una por cada criterio, en su orden: "nota" de 0 a 100 como la pondría la comisión SI ADMITE la oferta, según cómo se evalúa (si el criterio trae una fórmula, aplícala con los datos de las ofertas de esa línea: por ejemplo, el precio más bajo por 100 dividido por el precio de cada una). Si un criterio es de todo o nada (cumple = 100; no cumple = fuera de bases), la nota es 100 y lo que la deja fuera va en "graves": así el puntaje dice cómo queda si la aceptan y "cumple_bases" dice si la aceptarían. "fundamento": una frase con los datos de esa oferta (años o cantidad de experiencia, lo que ofrece, lo que le falta). Si la nota depende de un archivo que no viste, pon la que tendría si el documento es lo que dice su nombre y dilo: «no revisado». Si no hay con qué evaluar un criterio, nota 0 y dilo. "en_corto": por qué no sacó los 100, en hasta 4 palabras, para la celda de una tabla («Sin ensaladas», «Total mal escrito», «No lo presentó»); si sacó 100 pero depende de algo que no pudiste confirmar, «Por confirmar»; en el criterio del precio, y si sacó 100 sin dudas, vacío.',
+    '- "como_se_gana": uno por cada criterio, en su orden: qué hay que hacer para sacar el puntaje completo, en hasta 8 palabras y como se le explicaría a alguien que no conoce Mercado Público («Ofrecer el menú igual al pedido», «El más barato se lleva los 40», «Estar a menos de 28 km»).',
     '- "graves": lo que, según el texto de las bases o la ley, puede dejar esa oferta fuera en esa línea (inadmisible o fuera de bases); no lo que solo le baja puntaje. Uno por cada incumplimiento, del más claro al menos claro: "que" (una frase con el dato concreto), "prueba" (el archivo y la página de la oferta donde se ve; si es algo que falta, «no está entre lo que presentó»), "regla" (la cita textual de las bases entre «», con su documento y su página, y la consecuencia que dicen las bases; o el artículo de la ley) y "por_ausencia" (true si es porque algo no está). Si a ese oferente le quedaron archivos sin leer o sin traer, lo que parece faltar no va aquí: va en "por_que", como algo que no se pudo revisar. Si no hay, lista vacía.',
     '- "cumple_bases": "si" si no viste nada que la deje fuera; "no" si incumple, a la vista en sus documentos, algo que las bases castigan expresamente con quedar fuera (un documento obligatorio que no es lo que piden, un precio sobre el tope, una exigencia sin alternativa que no ofrece); "dudoso" si la desviación es de detalle o discutible (una comisión estricta podría dejarla fuera y otra aceptarla o pedir aclarar), o si no pudiste revisar algo necesario. En "por_que", qué le falta o la duda (vacío si cumple). "en_corto": lo mismo en hasta 6 palabras, para una etiqueta («Todo en regla», «Sin café en la colación», «La más cara»).',
     '- "probabilidad": de 0 a 100, la de que se adjudique esa línea; la suma de los oferentes de una línea da 100. Quien no cumple las bases tiene 0 o casi 0.',
