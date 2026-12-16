@@ -194,6 +194,12 @@ function Detalle({
                           sencillo + ventas + ingresos − retiros − gastos
                         </span>
                       )}
+                      {/* §9.86: un ingreso con tarjeta o transferencia. */}
+                      {l.medio !== "efectivo" && (l.ingresos ?? 0) > 0 && (
+                        <span className="block text-xs text-green-700">
+                          incluye {clp(l.ingresos ?? 0)} de ingresos
+                        </span>
+                      )}
                       {/* Doc 26 §6: lo que trae de las cabañas. */}
                       {l.medio !== "transferencia" &&
                         (l.medio === "efectivo"
@@ -357,7 +363,7 @@ function Detalle({
             </p>
           </Seccion>
 
-          <MovimientosDelCierre cierre={c} />
+          <MovimientosDelCierre cierre={c} onCambio={alDia} />
 
           {c.estado !== "abierta" && (
             <Seccion titulo="Revisión">

@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -100,6 +101,41 @@ export class CerrarCajaDto {
 }
 
 export class CorregirMedioDto {
+  @IsIn([...MEDIOS_DE_PAGO], {
+    message: 'El medio de pago es efectivo, débito, crédito o transferencia',
+  })
+  medio: MedioDePago;
+}
+
+/** §9.86: lo que anota o corrige quien revisa, con la caja ya cerrada. El
+ *  medio es solo de los ingresos: un retiro o un gasto sale del efectivo. */
+export class MovimientoDelCierreDto {
+  @IsIn(['ingreso', 'retiro', 'gasto'], {
+    message: 'El movimiento es un ingreso, un retiro o un gasto',
+  })
+  tipo: 'ingreso' | 'retiro' | 'gasto';
+
+  @IsInt(PESOS)
+  @Min(1, { message: 'El monto tiene que ser mayor que cero' })
+  monto: number;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Falta el motivo' })
+  @MaxLength(120)
+  motivo: string;
+
+  @IsOptional()
+  @IsIn([...MEDIOS_DE_PAGO], {
+    message: 'El medio de pago es efectivo, débito, crédito o transferencia',
+  })
+  medio?: MedioDePago;
+}
+
+/** §9.86: el pago de un evento que entró por esta caja. */
+export class PagoDeEventoDto {
+  @IsUUID('all', { message: 'Ese pago no existe' })
+  pago_grupo: string;
+
   @IsIn([...MEDIOS_DE_PAGO], {
     message: 'El medio de pago es efectivo, débito, crédito o transferencia',
   })

@@ -282,6 +282,7 @@ const repo = () => ({
     .mockResolvedValue(DOCUMENTOS.map((d) => ({ ...d, turno_de_caja_id: 7 }))),
   cambiarMedio: jest.fn().mockResolvedValue({ medio_antes: 'credito' }),
   anotarCorreccion: jest.fn().mockResolvedValue(undefined),
+  movimientosQuitados: jest.fn().mockResolvedValue([]),
   correcciones: jest.fn().mockResolvedValue([]),
   revisar: jest.fn().mockResolvedValue({ ...TURNO, revisado_en: 'x' }),
   // Sprint 3: el correo del cierre y «Lo vendido».

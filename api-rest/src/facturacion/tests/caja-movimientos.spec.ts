@@ -101,6 +101,7 @@ const repo = () => ({
   documentos: jest
     .fn()
     .mockResolvedValue(DOCUMENTOS.map((d) => ({ ...d, turno_de_caja_id: 7 }))),
+  movimientosQuitados: jest.fn().mockResolvedValue([]),
   correcciones: jest.fn().mockResolvedValue([]),
   correosDe: jest.fn().mockResolvedValue(['camila@example.com']),
   nombreDeLaEmpresa: jest.fn().mockResolvedValue('Valle del Sol Quillón SpA'),

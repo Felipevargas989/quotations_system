@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -20,10 +21,13 @@ import {
   GastoDeCajaDto,
   IngresoDeCajaDto,
   LoVendidoQueryDto,
+  MovimientoDelCierreDto,
+  PagoDeEventoDto,
   RetiroDeCajaDto,
   RevisarCierreDto,
 } from './caja.dto';
 import { CajaService } from './caja.service';
+import { MovimientosDelCierreService } from './movimientos-del-cierre.service';
 
 // LA CAJA DE RECEPCIÓN (doc 19 §9.43, sprint 2). Dos permisos, como los
 // aprobó Felipe el 09-11: operar la caja («Caja de recepción», de fábrica
@@ -42,7 +46,10 @@ const VEN_LA_CAJA_ABIERTA = [
 @Derecho('facturacion')
 @Controller('facturacion/caja')
 export class CajaController {
-  constructor(private readonly caja: CajaService) {}
+  constructor(
+    private readonly caja: CajaService,
+    private readonly movimientos: MovimientosDelCierreService,
+  ) {}
 
   /** El estado de la caja, ciego: quien la opera y, desde el 16-11 (doc 19
    *  §9.55), quien anota movimientos (operaciones de fábrica) o, desde el
@@ -159,6 +166,64 @@ export class CajaController {
     @CurrentUser() user: User,
   ) {
     return this.caja.corregirMedioDeSolicitud(user, id, solicitudId, dto);
+  }
+
+  /** §9.86: lo que recepción no supo, anotado con la caja ya cerrada. */
+  @Permiso('caja_revision')
+  @Post('cierres/:id/movimientos')
+  @Roles(...ADMIN_ONLY)
+  anotarEnElCierre(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: MovimientoDelCierreDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.movimientos.anotarEnElCierre(user, id, dto);
+  }
+
+  @Permiso('caja_revision')
+  @Patch('cierres/:id/movimientos/:movimientoId')
+  @Roles(...ADMIN_ONLY)
+  corregirMovimiento(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('movimientoId', ParseIntPipe) movimientoId: number,
+    @Body() dto: MovimientoDelCierreDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.movimientos.corregirMovimiento(user, id, movimientoId, dto);
+  }
+
+  /** §9.86: no se borra: deja de contar y queda quién lo quitó. */
+  @Permiso('caja_revision')
+  @Delete('cierres/:id/movimientos/:movimientoId')
+  @Roles(...ADMIN_ONLY)
+  quitarMovimiento(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('movimientoId', ParseIntPipe) movimientoId: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.movimientos.quitarMovimiento(user, id, movimientoId);
+  }
+
+  /** §9.86: los pagos de eventos de esos días que no están en una caja. */
+  @Permiso('caja_revision')
+  @Get('cierres/:id/pagos-de-eventos')
+  @Roles(...ADMIN_ONLY)
+  pagosDeEventos(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.movimientos.pagosDeEventos(user, id);
+  }
+
+  @Permiso('caja_revision')
+  @Post('cierres/:id/pagos-de-eventos')
+  @Roles(...ADMIN_ONLY)
+  traerPagoDeEvento(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PagoDeEventoDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.movimientos.traerPagoDeEvento(user, id, dto);
   }
 
   @Permiso('caja_revision')
