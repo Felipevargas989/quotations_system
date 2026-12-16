@@ -79,9 +79,17 @@ export class ConectorDeAlohaService {
     return Number(this.config.get<string>('ALOHA_EMPRESA') ?? '') === companyId;
   }
 
+  /** Aloha solo acepta volver a direcciones de su lista, y la de Eventia
+   *  no está (422, medido el 16-12-2026). Cuando la agreguen, se prende con
+   *  `ALOHA_CONECTOR=si` y aparece «Conectar Aloha». */
+  private get autorizado(): boolean {
+    return (this.config.get<string>('ALOHA_CONECTOR') ?? '').trim() === 'si';
+  }
+
   async estado(companyId: number) {
     const c = await this.repo.de(companyId);
     return {
+      disponible: this.autorizado,
       conectado: !!c?.renovacion_cifrada,
       por: c?.conectado_por_nombre ?? null,
       desde: c?.conectado_en ?? null,
@@ -93,6 +101,10 @@ export class ConectorDeAlohaService {
   async iniciar(user: User): Promise<{ url: string }> {
     if (!this.usaAloha(user.company_id))
       throw new ForbiddenException('Esta empresa no trabaja con Aloha.');
+    if (!this.autorizado)
+      throw new ForbiddenException(
+        'Aloha todavía no autoriza la conexión con Eventia.',
+      );
     const vuelta = this.vuelta;
     const secreto = this.secreto;
     const antes = await this.repo.de(user.company_id);

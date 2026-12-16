@@ -194,6 +194,13 @@ export class AlohaClient {
     });
   }
 
+  /** Las reservas que llegan entre esos días, pagadas o no, en cualquier
+   *  estado (doc 26 §7). Son pocas: 14 cabañas por día a lo más. */
+  llegadas(desde: string, hasta: string): Promise<ReservaDeAlohaApi[]> {
+    const q = new URLSearchParams({ from: desde, to: hasta, per_page: '200' });
+    return this.pedir<ReservaDeAlohaApi[]>(`/bookings?${q.toString()}`);
+  }
+
   async reserva(id: string): Promise<ReservaDeAlohaApi> {
     if (!esIdDeReserva(id))
       throw new Error('Ese no es un id de reserva de Aloha');

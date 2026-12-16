@@ -102,6 +102,8 @@ export const ponerQuienCobra = async (
   })) as CanalDeVenta[];
 
 export interface ConexionConAloha {
+  /** Aloha ya autorizó la dirección de Eventia: se puede conectar. */
+  disponible: boolean;
   conectado: boolean;
   por: string | null;
   desde: string | null;

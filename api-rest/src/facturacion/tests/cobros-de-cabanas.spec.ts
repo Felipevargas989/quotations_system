@@ -205,6 +205,7 @@ describe('registrar y quitar', () => {
       {} as never,
       permisos as never,
       { setContext: jest.fn(), info: jest.fn() } as never,
+      { conectado: false } as never,
     );
     return { servicio, reservas, cobros, caja, permisos };
   };
@@ -283,6 +284,90 @@ describe('registrar y quitar', () => {
     permisos.delUsuario.mockResolvedValue(['caja_revision']);
     await servicio.quitar(user, 1);
     expect(cobros.quitar).toHaveBeenCalledWith(1, 1, 'Rosa');
+  });
+});
+
+describe('las llegadas se traen de Aloha', () => {
+  const api = (r: Record<string, unknown> = {}) => ({
+    id: 'r9',
+    code: 'VDSQ-001040',
+    status: 'confirmed',
+    start_date: '2026-12-20',
+    end_date: '2026-12-21',
+    currency: 'CLP',
+    total_price: '130000.00',
+    paid_amount: '0.00',
+    balance_due: '130000.00',
+    unit: { name: 'Cabaña', inventory: { label: '7' } },
+    ...r,
+  });
+  const armar = (llegan: unknown[], guardadas: ReservaDeAloha[] = []) => {
+    const reservas = {
+      candidatas: jest.fn().mockResolvedValue(guardadas),
+      guardar: jest.fn(),
+    };
+    const aloha = {
+      conectado: true,
+      llegadas: jest.fn().mockResolvedValue(llegan),
+      reserva: jest.fn().mockResolvedValue(api({ id: 'r1' })),
+    };
+    const servicio = new CobrosService(
+      reservas as never,
+      {
+        pagos: jest.fn().mockResolvedValue([]),
+        reglas: jest.fn().mockResolvedValue(new Map()),
+      } as never,
+      { turnoAbierto: jest.fn().mockResolvedValue(null) } as never,
+      { usaAloha: () => true, completar: jest.fn() } as never,
+      {} as never,
+      { setContext: jest.fn(), warn: jest.fn() } as never,
+      aloha as never,
+    );
+    return { servicio, reservas, aloha };
+  };
+  const quien = { company_id: 1 } as never;
+  beforeEach(() =>
+    jest.useFakeTimers({ now: new Date('2026-12-20T15:00:00Z') }),
+  );
+  afterEach(() => jest.useRealTimers());
+
+  it('la que llega sin pagar nada se guarda, y no se pregunta dos veces', async () => {
+    const { servicio, reservas, aloha } = armar([api()]);
+    await servicio.lista(quien);
+    await servicio.lista(quien);
+    expect(aloha.llegadas).toHaveBeenCalledTimes(1);
+    expect(aloha.llegadas).toHaveBeenCalledWith('2026-12-16', '2026-12-20');
+    expect(reservas.guardar).toHaveBeenCalledTimes(1);
+  });
+
+  it('la cancelada que Eventia no conocía no se guarda', async () => {
+    const { servicio, reservas } = armar([api({ status: 'cancelled' })]);
+    await servicio.lista(quien);
+    expect(reservas.guardar).not.toHaveBeenCalled();
+  });
+
+  it('la que cambió de fecha se lee de nuevo', async () => {
+    const { servicio, reservas, aloha } = armar(
+      [],
+      [
+        reserva({
+          estado: 'confirmed',
+          llegada: '2026-12-19',
+          salida: '2026-12-21',
+        }),
+      ],
+    );
+    await servicio.lista(quien);
+    expect(aloha.reserva).toHaveBeenCalledWith('r1');
+    expect(reservas.guardar).toHaveBeenCalledTimes(1);
+  });
+
+  it('si Aloha no responde, la lista sale igual', async () => {
+    const { servicio, aloha } = armar([]);
+    aloha.llegadas.mockRejectedValue(new Error('caída'));
+    await expect(servicio.lista(quien)).resolves.toMatchObject({
+      usa_aloha: true,
+    });
   });
 });
 

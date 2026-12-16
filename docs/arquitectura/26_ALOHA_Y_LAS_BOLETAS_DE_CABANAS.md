@@ -454,5 +454,16 @@ viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
   con 30 días sin uso. Si falla, se elige a mano: nunca frena un cobro.
   ⚠ El cifrado sale de `ALOHA_API_KEY`: si esa llave cambia, hay que
   conectar de nuevo.
+  **APAGADO (medido el 16-12-2026):** Aloha rechaza registrar a Eventia
+  (422, «La URL de redirección no está permitida»): solo acepta volver a
+  direcciones de su lista. Hay que pedirles que agreguen
+  `https://api-rest-production-d404.up.railway.app/aloha/conector/vuelta`;
+  después se prende con `ALOHA_CONECTOR=si` en el motor y aparece «Conectar
+  Aloha». Mientras, el canal sale del correo o lo elige recepción.
+- **Las llegadas se le piden a Aloha** (`GET /bookings?from&to`, con la llave
+  de siempre) al abrir la lista, a lo más una vez por minuto: los avisos solo
+  cuentan los pagos y el check-in, y la cabaña que llega debiendo todo no se
+  conocía (48 guardadas, ninguna sin pago). Si Aloha no responde, la lista
+  sale con lo ya guardado.
 - **Reservas en otra moneda:** los pesos se escriben (los del voucher) y con
   el pago queda cerrada.
