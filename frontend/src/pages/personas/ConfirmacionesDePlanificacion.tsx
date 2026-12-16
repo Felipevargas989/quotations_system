@@ -1,11 +1,12 @@
 import { Fragment, useState } from "react";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import Modal from "../../components/Modal";
 import type {
   EstadoDelTurno,
   PersonaConTurnos,
 } from "../../services/turnos.service";
 import { formatFechaEvento } from "../../utils/dates";
+import { matchesSearch } from "../../utils/searchMatch";
 import BotonesDelLink from "./BotonesDelLink";
 import {
   detalleDe,
@@ -113,12 +114,14 @@ function ListaDeConfirmaciones({
 }) {
   usePrepararSolo(sinLink, preparar);
   const [filtro, setFiltro] = useState<EstadoDePersona | null>(null);
+  const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<number | null>(null);
 
   const cuantas = (e: EstadoDePersona) =>
     personas.filter((p) => estadoDePersona(p) === e).length;
   const visibles = personas
     .filter((p) => !filtro || estadoDePersona(p) === filtro)
+    .filter((p) => matchesSearch(busqueda, p.nombre, ...p.cargos))
     .sort(
       (a, b) =>
         ORDEN.indexOf(estadoDePersona(a)) - ORDEN.indexOf(estadoDePersona(b)),
@@ -145,11 +148,34 @@ function ListaDeConfirmaciones({
         ))}
       </div>
 
+      {/* Los contadores siguen mostrando a todos; la búsqueda acorta la lista. */}
+      <div className="relative sm:max-w-sm">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(ev) => setBusqueda(ev.target.value)}
+          placeholder="Buscar por nombre o cargo"
+          aria-label="Buscar por nombre o cargo"
+          className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        />
+      </div>
+
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-        <table className="w-full whitespace-nowrap text-sm">
+        {/* Anchos fijos: las columnas no se mueven al buscar ni al filtrar. */}
+        <table className="w-full min-w-[60rem] table-fixed whitespace-nowrap text-sm">
+          <colgroup>
+            <col className="w-10" />
+            <col className="w-52" />
+            <col className="w-44" />
+            <col className="w-20" />
+            <col className="w-32" />
+            <col />
+            <col className="w-[13.5rem]" />
+          </colgroup>
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase text-gray-500">
-              <th className="w-8" />
+              <th />
               <th className="px-3 py-2.5 font-medium">Persona</th>
               <th className="px-3 py-2.5 font-medium">Cargo</th>
               <th className="px-3 py-2.5 text-right font-medium">Turnos</th>
@@ -159,6 +185,21 @@ function ListaDeConfirmaciones({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
+            {visibles.length === 0 && busqueda.trim() && (
+              <tr>
+                <td colSpan={7} className="px-3 py-8 text-center text-gray-600">
+                  Nadie con ese nombre o cargo
+                  {filtro && ` en «${ESTADOS[filtro].titulo}»`}.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setBusqueda("")}
+                    className="font-medium text-blue-700 hover:underline"
+                  >
+                    Limpiar búsqueda
+                  </button>
+                </td>
+              </tr>
+            )}
             {visibles.map((p) => {
               const e = estadoDePersona(p);
               const abre = abierta === p.person_id;
@@ -180,12 +221,15 @@ function ListaDeConfirmaciones({
                         )}
                       </button>
                     </td>
-                    <td className="px-3 py-2.5 font-medium text-gray-900">
+                    <td
+                      title={p.nombre}
+                      className="truncate px-3 py-2.5 font-medium text-gray-900"
+                    >
                       {p.nombre}
                     </td>
                     <td
                       title={p.cargos.join(", ") || undefined}
-                      className="max-w-[13rem] truncate px-3 py-2.5 text-gray-600"
+                      className="truncate px-3 py-2.5 text-gray-600"
                     >
                       {p.cargos.join(", ") || "—"}
                     </td>
@@ -199,7 +243,10 @@ function ListaDeConfirmaciones({
                         {ESTADOS[e].texto}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-xs text-gray-600">
+                    <td
+                      title={detalleDe(p) || undefined}
+                      className="truncate px-3 py-2.5 text-xs text-gray-600"
+                    >
                       {detalleDe(p)}
                     </td>
                     {/* Fija a la derecha: los botones nunca quedan cortados. */}
@@ -227,7 +274,11 @@ function ListaDeConfirmaciones({
                         >
                           {PUNTO[t.estado].texto}
                         </td>
-                        <td colSpan={2} className="px-3 py-1.5 text-gray-600">
+                        <td
+                          colSpan={2}
+                          title={t.evento ?? undefined}
+                          className="truncate px-3 py-1.5 text-gray-600"
+                        >
                           {t.evento ?? "Staff"}
                         </td>
                       </tr>
