@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { CompaniesRepository } from './companies.repository';
+import { condicionesLimpias } from './condiciones-de-la-reserva';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 import { Company } from './entities/company.entity';
 
@@ -33,7 +34,25 @@ export class CompaniesService {
       `update company with id ${id} and updateCompanyDto ${JSON.stringify(updateCompanyDto)}`,
     );
     try {
-      return await this.companiesRepository.update(id, updateCompanyDto);
+      if (updateCompanyDto.condiciones_reserva === undefined) {
+        return await this.companiesRepository.update(id, updateCompanyDto);
+      }
+      // Las condiciones de la reserva (migración 252). Al escribirlas por
+      // primera vez, lo ya aceptado queda marcado: ese cliente aceptó sin
+      // ellas y su documento no cambia. Se marca ANTES de guardar el texto.
+      const nuevas = condicionesLimpias(updateCompanyDto.condiciones_reserva);
+      if (nuevas) {
+        const { data: antes, error } =
+          await this.companiesRepository.findOne(id);
+        if (error) return { data: null, error };
+        if (!condicionesLimpias(antes?.condiciones_reserva)) {
+          await this.companiesRepository.marcarAceptadasSinCondiciones(id);
+        }
+      }
+      return await this.companiesRepository.update(id, {
+        ...updateCompanyDto,
+        condiciones_reserva: nuevas,
+      });
     } catch (error) {
       this.logger.error(error);
       throw error;

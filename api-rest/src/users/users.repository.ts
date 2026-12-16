@@ -39,6 +39,7 @@ export class UsersRepository {
           bank_details,
           high_value_threshold,
           abono_reserva_pct,
+          condiciones_reserva,
           banner_url,
           whatsapp,
           instagram,

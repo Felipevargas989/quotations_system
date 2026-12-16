@@ -74,6 +74,9 @@ export interface Quotation {
   // Notas internas del equipo (migración 128, 17-10-2026): nunca salen al
   // cliente. Sin sesión de la empresa, el motor la entrega sin este campo.
   comentario_interno?: string | null;
+  // Aceptada antes de que la empresa tuviera condiciones de la reserva: su
+  // hoja sale sin ellas (migración 252).
+  sin_condiciones?: boolean;
   // Si es lo postulado en una licitación (decisión 35 del doc 17, 19-10):
   // de solo lectura en el cotizador. Solo llega a su empresa.
   de_licitacion?: { id: number; codigo: string } | null;

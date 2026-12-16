@@ -73,4 +73,15 @@ export class CompaniesRepository {
       .select()
       .single();
   }
+
+  /** Lo ya aceptado sale sin la hoja de condiciones (migración 252). */
+  async marcarAceptadasSinCondiciones(companyId: Company['id']) {
+    this.logger.info(`marcarAceptadasSinCondiciones company ${companyId}`);
+    const { error } = await this.supabase.client
+      .from('quotations')
+      .update({ sin_condiciones: true })
+      .eq('company_id', companyId)
+      .in('quotation_status', ['aceptada', 'realizada', 'cancelada']);
+    if (error) throw error;
+  }
 }
