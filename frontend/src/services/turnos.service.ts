@@ -133,5 +133,15 @@ export const prepararEnlaces = async (
     persona,
   })) as Confirmaciones;
 
+/** El link de una persona, tenga o no turnos por venir (§27.2). */
+export const linkDePersona = async (personId: number) =>
+  (
+    (await apiRequest(
+      `${API_ROUTES.TURNOS}/enlaces/${String(personId)}`,
+      "POST",
+      {},
+    )) as { url: string }
+  ).url;
+
 export const marcarEnviado = async (personId: number) =>
   apiRequest(`${API_ROUTES.TURNOS}/enlaces/${personId}/enviado`, "POST", {});

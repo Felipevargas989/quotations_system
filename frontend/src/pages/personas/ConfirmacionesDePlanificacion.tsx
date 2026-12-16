@@ -9,6 +9,7 @@ import { formatFechaEvento } from "../../utils/dates";
 import { matchesSearch } from "../../utils/searchMatch";
 import BotonesDelLink from "./BotonesDelLink";
 import {
+  conAlgoPendiente,
   detalleDe,
   ESTADOS,
   estadoDePersona,
@@ -36,7 +37,7 @@ const pesos = (n: number | null) =>
 
 /** El botón con el resumen; abre la lista. */
 export default function ConfirmacionesDePlanificacion({
-  personas,
+  personas: todas,
   sinLink,
   preparar,
   periodo,
@@ -48,7 +49,10 @@ export default function ConfirmacionesDePlanificacion({
   readonly periodo: string;
 }) {
   const [abierto, setAbierto] = useState(false);
-  if (personas.length === 0) return null;
+  const personas = todas.filter(conAlgoPendiente);
+  // Sin nada pendiente no se muestra; si la ventana está abierta cuando
+  // responde el último, no se cierra de golpe.
+  if (personas.length === 0 && !abierto) return null;
   const { porConfirmar, noPueden } = resumenDeConfirmaciones(personas);
   const color =
     noPueden > 0
@@ -185,21 +189,36 @@ function ListaDeConfirmaciones({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {visibles.length === 0 && busqueda.trim() && (
+            {personas.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-8 text-center text-gray-600">
-                  Nadie con ese nombre o cargo
-                  {filtro && ` en «${ESTADOS[filtro].titulo}»`}.{" "}
-                  <button
-                    type="button"
-                    onClick={() => setBusqueda("")}
-                    className="font-medium text-blue-700 hover:underline"
-                  >
-                    Limpiar búsqueda
-                  </button>
+                <td
+                  colSpan={7}
+                  className="px-3 py-8 text-center font-medium text-emerald-700"
+                >
+                  Todos confirmados
                 </td>
               </tr>
             )}
+            {personas.length > 0 &&
+              visibles.length === 0 &&
+              busqueda.trim() && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-3 py-8 text-center text-gray-600"
+                  >
+                    Nadie con ese nombre o cargo
+                    {filtro && ` en «${ESTADOS[filtro].titulo}»`}.{" "}
+                    <button
+                      type="button"
+                      onClick={() => setBusqueda("")}
+                      className="font-medium text-blue-700 hover:underline"
+                    >
+                      Limpiar búsqueda
+                    </button>
+                  </td>
+                </tr>
+              )}
             {visibles.map((p) => {
               const e = estadoDePersona(p);
               const abre = abierta === p.person_id;

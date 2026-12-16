@@ -32,6 +32,8 @@ import { type EnlaceDeTurnos, TurnosRepository } from './turnos.repository';
 const NO_VALE =
   'Este link ya no está disponible. Escríbenos y te mandamos uno nuevo.';
 const MAXIMO_DE_DIAS = 62;
+/** Lo que mira la ficha hacia adelante. */
+const DIAS_DE_LA_FICHA = 60;
 
 /**
  * EL LINK PARA CONFIRMAR TURNOS (doc 10 §27, 12-12-2026).
@@ -233,11 +235,64 @@ export class TurnosService {
     return this.lista(companyId, desdePedido, hasta, personId);
   }
 
-  /** Se abrió WhatsApp con el mensaje escrito: lo más cerca que Eventia
-   *  puede saber de que se envió. */
+  /**
+   * EL LINK DE CADA UNO (doc 10 §27.2). Lo tiene toda persona no bloqueada,
+   * con o sin turnos por venir: el equipo decide a quién mandárselo. El
+   * vigente conserva su código. No envía nada.
+   */
+  async linkDe(companyId: number, personId: number, usuario: string | null) {
+    const persona = await this.repo.persona(companyId, personId);
+    if (!persona) throw new NotFoundException('No encontramos a esa persona');
+    if (persona.status === 'bloqueada')
+      throw new ConflictException('Está bloqueada: no puede abrir su link');
+    const hoy = hoyEnChile();
+    const hasta = masDias(hoy, DIAS_DE_LA_FICHA);
+    const [conTurnos] = (await this.lista(companyId, hoy, hasta, personId))
+      .personas;
+    if (conTurnos?.enlace) return { url: conTurnos.enlace.url };
+    if (conTurnos) {
+      const { personas } = await this.preparar(
+        companyId,
+        hoy,
+        hasta,
+        usuario,
+        personId,
+      );
+      const url = personas[0]?.enlace?.url;
+      if (url) return { url };
+    }
+    const [e] = await this.repo.enlacesDe(companyId, [personId]);
+    if (e) {
+      const lo = await this.pagos.leer(companyId, personId);
+      if (this.pagos.vigente(e, lo)) return { url: this.enlaceDe(e.codigo) };
+    }
+    const codigo = nuevoCodigo();
+    await this.repo.guardarEnlaces([
+      {
+        company_id: companyId,
+        person_id: personId,
+        codigo,
+        desde: hoy,
+        // Sin turnos, los 30 días de gracia corren desde hoy.
+        hasta: hoy,
+        creado_por: usuario,
+        creado_en: new Date().toISOString(),
+        enviado_en: null,
+        abierto_en: null,
+      },
+    ]);
+    return { url: this.enlaceDe(codigo) };
+  }
+
+  /** Se copió el link o se abrió WhatsApp con el mensaje escrito: lo más
+   *  cerca que Eventia puede saber de que se envió. Enviado hoy, sirve al
+   *  menos 30 días más: que no le llegue uno a punto de vencer. */
   async marcarEnviado(companyId: number, personId: number) {
+    const hoy = hoyEnChile();
+    const [e] = await this.repo.enlacesDe(companyId, [personId]);
     await this.repo.marcar(companyId, personId, {
       enviado_en: new Date().toISOString(),
+      ...(e && e.hasta < hoy ? { hasta: hoy } : {}),
     });
     return { ok: true };
   }

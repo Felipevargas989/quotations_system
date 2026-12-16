@@ -278,7 +278,7 @@ export default function PersonaFichaPage() {
                   WhatsApp
                 </a>
               )}
-              <CopiarLinkDeLaFicha personId={personId} />
+              <CopiarLinkDeLaFicha persona={persona} />
               {borrando ? (
                 <ConfirmInline
                   question={`¿Eliminar a ${persona.name}?`}
