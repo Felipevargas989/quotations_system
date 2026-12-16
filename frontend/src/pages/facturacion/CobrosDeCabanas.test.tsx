@@ -175,6 +175,19 @@ describe("Cobros de cabañas", () => {
     );
   });
 
+  it("pagada: dice cuánto entró de verdad a la caja", async () => {
+    pintar([
+      cobro({
+        estado: "pagada",
+        total: 174738,
+        pagado_antes: 144738,
+        registrado: 30000,
+        falta: 0,
+      }),
+    ]);
+    expect(await screen.findByText("$30.000 en la caja")).toBeInTheDocument();
+  });
+
   it("sin saldo a la vista, «Cobrar un extra» pide el monto en blanco", async () => {
     pintar([
       cobro({
