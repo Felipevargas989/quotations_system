@@ -4,7 +4,9 @@ import type { Celda, Columna, Hoja } from "./tablaDeLaComparacion";
 // dentro de los cuadros... intentar resumir y condensar esto". Cómo salió, en
 // una frase, y la tabla: cada criterio con cómo se gana, cada oferta con sus
 // puntos y, donde los pierde, el motivo en pocas palabras. La ganadora, en
-// verde. Debajo, una sola nota de resumen. Sin tarjetas adentro.
+// verde. Debajo, una sola nota de resumen. Sin tarjetas adentro. Lo que
+// había pronosticado la IA, en violeta: arriba si acertó, y en la columna del
+// acta su número solo donde la comisión puso otro.
 
 const enNumero = (n: number | null) =>
   n === null ? "—" : n.toLocaleString("es-CL");
@@ -43,6 +45,22 @@ export default function HojaDeLaComparacion({ hoja }: { readonly hoja: Hoja }) {
         <h3 className={`text-lg font-semibold ${TONO[hoja.tono]}`}>
           {hoja.titulo}
         </h3>
+        {hoja.pronostico && (
+          <p className="text-sm text-violet-700">
+            {hoja.pronostico.texto}
+            {hoja.pronostico.acerto !== null && (
+              <span
+                className={`ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                  hoja.pronostico.acerto
+                    ? "bg-green-100 text-green-800"
+                    : "bg-red-100 text-red-800"
+                }`}
+              >
+                {hoja.pronostico.acerto ? "Acertó" : "No acertó"}
+              </span>
+            )}
+          </p>
+        )}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -120,6 +138,11 @@ export default function HojaDeLaComparacion({ hoja }: { readonly hoja: Hoja }) {
                   >
                     {enNumero(c.total)}
                   </span>
+                  {c.ia && (
+                    <DeLaIA>
+                      {`${enNumero(c.ia.total)}${c.ia.fuera && c.aviso !== "Fuera de bases" ? ", fuera de bases" : ""}`}
+                    </DeLaIA>
+                  )}
                   {c.aviso && (
                     <span
                       className={`block text-xs font-semibold ${AVISO[c.aviso]}`}
@@ -147,6 +170,13 @@ const Chica = ({ children }: { readonly children: string }) => (
   </span>
 );
 
+/** Lo que había puesto la IA, en violeta, bajo lo que puso la comisión. */
+const DeLaIA = ({ children }: { readonly children: string }) => (
+  <span className="ml-auto block max-w-40 text-xs font-normal text-violet-700">
+    IA: {children}
+  </span>
+);
+
 function CeldaDeLaHoja({
   celda: c,
   fondo,
@@ -168,6 +198,7 @@ function CeldaDeLaHoja({
       >
         {enNumero(c.puntos)}
       </span>
+      {c.ia !== null && <DeLaIA>{enNumero(c.ia)}</DeLaIA>}
       {precio && <Chica>{precio}</Chica>}
       {c.motivo && (
         <span

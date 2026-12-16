@@ -96,6 +96,7 @@ export const ACTA_FLORIDA: EvaluacionDelActa = {
           puntos: [40, 45, 0, 5, 5],
           motivos: ["", "", "Queda más lejos", "", ""],
           total: 95,
+          pronostico: antes(98.8, 38, "si"),
         }),
       ],
       que_lo_definio:

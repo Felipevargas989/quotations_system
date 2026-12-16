@@ -188,13 +188,17 @@ describe("Comparación de ofertas: una sola hoja (decisión 166)", () => {
       fila(/^Precio/)
         .getAllByRole("cell")
         .map((x) => x.textContent),
-    ).toEqual(["39,2$15.850.000", "40$16.000.000", "40$15.470.000"]);
+    ).toEqual(["39,2$15.850.000", "40IA: 38,8$16.000.000", "40$15.470.000"]);
     expect(screen.getByText("Queda más lejos")).toHaveClass("text-red-700");
+    expect(
+      screen.getByText(/La IA pronosticó que ganabas tú \(58 %\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No acertó")).toBeInTheDocument();
     expect(
       fila(/^Total · 100/)
         .getAllByRole("cell")
         .map((x) => x.textContent),
-    ).toEqual(["99,2", "95", "70En duda"]);
+    ).toEqual(["99,2", "95IA: 98,8", "70En duda"]);
     expect(screen.getByText("según el acta")).toBeInTheDocument();
     expect(screen.getAllByText("pronóstico")).toHaveLength(2);
   });

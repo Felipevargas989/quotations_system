@@ -258,6 +258,7 @@ export const FLORIDA: ComparacionDeOfertas = {
             n(5, 100),
           ],
           puntaje: 99.2,
+          probabilidad: 58,
         }),
         oferente({
           oferta: 2,
@@ -266,6 +267,7 @@ export const FLORIDA: ComparacionDeOfertas = {
           precio: "$16.000.000 IVA incluido",
           notas: [n(1, 100), n(2, 97), n(3, 100), n(4, 100), n(5, 100)],
           puntaje: 98.8,
+          probabilidad: 38,
         }),
         oferente({
           oferta: 3,
@@ -282,6 +284,7 @@ export const FLORIDA: ComparacionDeOfertas = {
             n(5, 0, "No presentó programa.", "No lo presentó"),
           ],
           puntaje: 70,
+          probabilidad: 4,
         }),
       ],
     },
