@@ -209,6 +209,19 @@ caja roja con el motivo reemplaza al «Sí, enviar»; con avisos, van en
 `{ sale_igual }` y el motor vuelve a revisar: sin motivo, un grave da
 400 con la lista. Las reglas las cambia solo Felipe.
 
+## La hoja de condiciones (16-12-2026, migración 252)
+
+Felipe: *"cada vez que envíe una cotización venga con esta hoja de disclaimer
+detrás (…) quedan muchas cosas abiertas, muchas cosas como no dichas"*.
+
+- Va al final de la hoja única, en página propia: el adjunto del correo, el
+  botón PDF, el visor y el portal la llevan sin hacer nada más.
+- El texto es de cada empresa y lo edita el administrador en Configuración de
+  empresa → «Condiciones de la reserva». Sin puntos, no sale.
+- El de Valle del Sol lo aprobó Felipe el 16-12-2026 (backfill de la 252).
+- Lo aceptado antes de escribirla sale sin ella (`quotations.sin_condiciones`).
+- La migración se corre ANTES de publicar el motor: el perfil lee la columna.
+
 ## El correo tipo (reglas de la skill, hechas código)
 
 - Asunto: `Cotización {tipo de evento} {cliente} — {día de semana}

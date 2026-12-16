@@ -12,6 +12,7 @@ import { Resend } from 'resend';
 import { ClientContactsRepository } from 'src/clients/client-contacts.controller';
 import { pctDeAbono } from 'src/companies/abono-para-reservar';
 import { CompaniesRepository } from 'src/companies/companies.repository';
+import { condicionesDe } from 'src/companies/condiciones-de-la-reserva';
 import { marcaDesdeFila } from 'src/marketing/marca';
 import { plantillaCampana } from 'src/marketing/plantilla';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
@@ -108,6 +109,8 @@ export class EnvioCotizacionService {
         colors: empresa?.colors || null,
         // El abono para reservar la fecha (migración 160).
         abono_reserva_pct: pctDeAbono(empresa?.abono_reserva_pct),
+        // La hoja «Condiciones de la reserva» (migración 252).
+        condiciones_reserva: condicionesDe(q, empresa?.condiciones_reserva),
       },
       menu: await this.quotationsRepository.cartaDelCatalogo(q.company_id),
     };

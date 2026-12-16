@@ -279,6 +279,7 @@ export class QuotationsRepository {
               | 'colors'
               | 'bank_details'
               | 'abono_reserva_pct'
+              | 'condiciones_reserva'
             > & {
               // Para el candado del portal, que es de Gestiona y Cobra
               // (paso 3.2, 14-09-2026). Acá no hay sesión: el plan se
@@ -301,6 +302,7 @@ export class QuotationsRepository {
           name, company_id,
           companies!inner (
             name, tagline, logo_url, colors, bank_details, abono_reserva_pct,
+            condiciones_reserva,
             plan, estado_plan, modulos_propios
           )
         )`,

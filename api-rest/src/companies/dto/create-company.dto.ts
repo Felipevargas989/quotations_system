@@ -46,6 +46,12 @@ export class CreateCompanyDto {
   @IsOptional()
   abono_reserva_pct?: number | null;
 
+  // Migración 252: la hoja «Condiciones de la reserva» de la cotización. La
+  // limpia el servicio (condiciones-de-la-reserva.ts); null = no sale.
+  @IsObject()
+  @IsOptional()
+  condiciones_reserva?: Company['condiciones_reserva'];
+
   // Migraciones 95 y 96: marca para los correos de marketing.
   @IsString()
   @IsOptional()

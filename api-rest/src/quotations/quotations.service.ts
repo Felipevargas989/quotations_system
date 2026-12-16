@@ -24,6 +24,7 @@ import {
 } from 'src/clients/alcance-de-recepcion';
 import { ClientsService } from 'src/clients/clients.service';
 import { pctDeAbono } from 'src/companies/abono-para-reservar';
+import { condicionesDe } from 'src/companies/condiciones-de-la-reserva';
 import { Company } from 'src/companies/entities/company.entity';
 import { ConsultasService } from 'src/consultas/consultas.service';
 import { EmailService } from 'src/email/email.service';
@@ -980,6 +981,11 @@ export class QuotationsService {
         // El abono para reservar la fecha (migración 160): la hoja lo
         // muestra bajo el TOTAL.
         abono_reserva_pct: pctDeAbono(cliente.companies.abono_reserva_pct),
+        // La hoja «Condiciones de la reserva» (migración 252).
+        condiciones_reserva: condicionesDe(
+          q,
+          cliente.companies.condiciones_reserva,
+        ),
       },
       // La carta del catálogo: sin ella el portal mostraba la lista
       // plana mientras el documento interno iba por secciones
