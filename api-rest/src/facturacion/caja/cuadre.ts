@@ -13,6 +13,9 @@ import {
  *   (§9.51); débito, crédito y transferencia, lo vendido con cada uno.
  * - §9.51: un ingreso (plata que mandan el dueño o la administradora) no es
  *   venta: no entra a lo vendido ni a lo vendido por ítem; solo al efectivo.
+ * - §9.86: un ingreso anotado después del cierre puede ser con débito,
+ *   crédito o transferencia (el pago de un evento): suma a lo esperado de
+ *   ese medio, no al efectivo.
  * - Lo declarado lo anotó quien cerró, sin ver lo esperado (cierre ciego).
  * - La diferencia es declarado menos esperado: positiva sobra, negativa
  *   falta.
@@ -70,6 +73,8 @@ export interface LineaDelCuadre {
   declarado: number | null;
   diferencia: number | null;
   documentos: number;
+  /** §9.86: los ingresos anotados con este medio (no son venta). */
+  ingresos: number;
 }
 
 export interface ItemVendido {
@@ -86,6 +91,8 @@ const IVA = 0.19;
 export interface MovimientoParaCuadrar {
   monto: number;
   tipo?: string | null;
+  /** §9.86: con qué entró un ingreso; sin medio, efectivo. */
+  medio?: string | null;
 }
 
 export const esIngreso = (m: Pick<MovimientoParaCuadrar, 'tipo'>) =>
@@ -247,6 +254,9 @@ export const vendidoPorItem = (
   );
 };
 
+/** §9.86: el medio de un ingreso (los de antes, efectivo). */
+const medioDe = (m: MovimientoParaCuadrar) => m.medio ?? 'efectivo';
+
 export const cuadrar = (
   turno: TurnoParaCuadrar,
   documentos: DocumentoDelTurno[],
@@ -266,9 +276,13 @@ export const cuadrar = (
   const creditoDeEventia = conPlata
     .filter((d) => d.medio_de_pago === 'credito')
     .reduce((s, d) => s + Number(d.total), 0);
+  const ingresosCon = (medio: string) =>
+    movimientos
+      .filter((m) => esIngreso(m) && medioDe(m) === medio)
+      .reduce((s, m) => s + Number(m.monto), 0);
   const tarjetas = repartirTarjetas(
     tarjetasAloha,
-    creditoDeEventia,
+    creditoDeEventia + ingresosCon('credito'),
     turno.declarado_credito == null ? null : Number(turno.declarado_credito),
   );
   const deAloha: Record<MedioDePago, number> = {
@@ -298,10 +312,10 @@ export const cuadrar = (
       medio === 'efectivo'
         ? Number(turno.sencillo_inicial) +
           vendido +
-          totalIngresos -
+          ingresosCon(medio) -
           totalRetiros -
           totalGastos
-        : vendido;
+        : vendido + ingresosCon(medio);
     const dec = declarado[medio];
     return {
       medio,
@@ -310,6 +324,7 @@ export const cuadrar = (
       declarado: dec == null ? null : Number(dec),
       diferencia: dec == null ? null : Number(dec) - esperado,
       documentos: suyos.length,
+      ingresos: ingresosCon(medio),
     };
   });
   const cerrado = lineas.every((l) => l.declarado != null);

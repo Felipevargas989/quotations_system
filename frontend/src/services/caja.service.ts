@@ -25,6 +25,49 @@ export interface MovimientoDeCaja extends RetiroDeCaja {
   tipo: TipoDeMovimiento;
   /** Quién lo anotó; nulo en los de antes del 16-11. */
   creado_por_nombre: string | null;
+  // §9.86, opcionales: el motor de antes no los manda.
+  /** Con qué entró un ingreso; retiros y gastos, siempre efectivo. */
+  medio?: MedioDePago;
+  /** Lo anotó quien revisa, con la caja ya cerrada. */
+  despues_del_cierre?: boolean;
+  /** Es el pago de un evento: solo se corrige el medio. */
+  de_evento?: boolean;
+  cambios?: {
+    antes: {
+      tipo: TipoDeMovimiento;
+      monto: number;
+      motivo: string;
+      medio: MedioDePago;
+    };
+    por: string | null;
+    en: string;
+  }[];
+}
+
+/** §9.86: un movimiento quitado: no cuenta, se muestra tachado. */
+export interface MovimientoQuitado extends MovimientoDeCaja {
+  quitado_por_nombre: string | null;
+  quitado_en: string;
+}
+
+/** §9.86: un pago de evento que todavía no está en ninguna caja. */
+export interface PagoDeEvento {
+  pago_grupo: string;
+  monto: number;
+  numero: number | null;
+  cliente: string | null;
+  creado_en: string;
+  /** Como está en el evento: «Tarjeta», «Efectivo»… */
+  medio_en_eventia: string | null;
+  /** El que se propone; nulo si hay que elegirlo (tarjeta, cheque). */
+  medio: MedioDePago | null;
+}
+
+export interface DatosDelMovimiento {
+  tipo: TipoDeMovimiento;
+  monto: number;
+  motivo: string;
+  medio: MedioDePago;
 }
 
 export interface CajaAbierta {
@@ -89,6 +132,8 @@ export interface LineaDelCuadre {
   declarado: number | null;
   diferencia: number | null;
   documentos: number;
+  /** §9.86: los ingresos anotados con este medio (opcional). */
+  ingresos?: number;
 }
 
 /** Doc 26 §6: un pago de cabaña registrado en Aloha con la caja abierta. */
@@ -153,6 +198,8 @@ export interface CierreDeCaja
   pagos_de_aloha?: PagoDeAlohaDelCierre[];
   /** §9.51: opcional, el motor de antes solo manda `retiros`. */
   movimientos?: MovimientoDeCaja[];
+  /** §9.86: los que se quitaron; no cuentan. */
+  quitados?: MovimientoQuitado[];
   retiros: RetiroDeCaja[];
   correcciones: {
     id: number;
@@ -291,6 +338,54 @@ export const corregirMedioDeSolicitud = async (
     `${base}/cierres/${id}/solicitudes/${solicitudId}`,
     "PATCH",
     { medio },
+  )) as CierreDeCaja;
+
+/** §9.86: lo que recepción no supo, anotado con la caja ya cerrada. */
+export const anotarEnElCierre = async (
+  id: number,
+  datos: DatosDelMovimiento,
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/movimientos`,
+    "POST",
+    datos,
+  )) as CierreDeCaja;
+
+export const corregirMovimiento = async (
+  id: number,
+  movimientoId: number,
+  datos: DatosDelMovimiento,
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/movimientos/${movimientoId}`,
+    "PATCH",
+    datos,
+  )) as CierreDeCaja;
+
+export const quitarMovimiento = async (
+  id: number,
+  movimientoId: number,
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/movimientos/${movimientoId}`,
+    "DELETE",
+  )) as CierreDeCaja;
+
+/** §9.86: los pagos de eventos de esos días que no están en una caja. */
+export const getPagosDeEventos = async (id: number): Promise<PagoDeEvento[]> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/pagos-de-eventos`,
+    "GET",
+  )) as PagoDeEvento[];
+
+export const traerPagoDeEvento = async (
+  id: number,
+  datos: { pago_grupo: string; medio: MedioDePago },
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/pagos-de-eventos`,
+    "POST",
+    datos,
   )) as CierreDeCaja;
 
 export const revisarCierre = async (

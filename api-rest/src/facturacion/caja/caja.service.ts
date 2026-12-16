@@ -50,7 +50,7 @@ import {
 
 /** Quién abre o cierra: el nombre del perfil de la sesión (Felipe, 09-11:
  *  *"que no sea escrito a mano"*), hasta 60 como la base. */
-const nombreDelPerfil = (user: User) =>
+export const nombreDelPerfil = (user: User) =>
   (textoLimpio(user.full_name) || 'Sin nombre').slice(0, 60);
 
 /** §9.51: cada movimiento como lo ve la pantalla. */
@@ -61,6 +61,12 @@ const comoMovimiento = (m: MovimientoDeCaja) => ({
   motivo: m.motivo,
   creado_por_nombre: m.creado_por_nombre,
   creado_en: m.created_at,
+  // §9.86: con qué entró, si se anotó con la caja cerrada, si es el pago de
+  // un evento y lo que decía antes de cada corrección.
+  medio: m.medio ?? ('efectivo' as const),
+  despues_del_cierre: !!m.despues_del_cierre,
+  de_evento: !!m.pago_grupo,
+  cambios: m.cambios ?? [],
 });
 
 /** §9.51: `movimientos` (los dos tipos, por hora) y `retiros` (solo los
@@ -568,15 +574,23 @@ export class CajaService {
     const companyId = user.company_id;
     const turno = await this.repo.turno(companyId, id);
     if (!turno) throw new NotFoundException('Ese cierre no existe');
-    const [documentos, movimientos, correcciones, pulseras, apertura, pagos] =
-      await Promise.all([
-        this.delTurno(companyId, [id]),
-        this.repo.movimientos(companyId, [id]),
-        this.repo.correcciones(companyId, id),
-        this.pulserasDelCierre(companyId, id),
-        this.aperturaDe(companyId, turno),
-        this.repo.pagosDeAloha(companyId, [id]),
-      ]);
+    const [
+      documentos,
+      movimientos,
+      quitados,
+      correcciones,
+      pulseras,
+      apertura,
+      pagos,
+    ] = await Promise.all([
+      this.delTurno(companyId, [id]),
+      this.repo.movimientos(companyId, [id]),
+      this.repo.movimientosQuitados(companyId, id),
+      this.repo.correcciones(companyId, id),
+      this.pulserasDelCierre(companyId, id),
+      this.aperturaDe(companyId, turno),
+      this.repo.pagosDeAloha(companyId, [id]),
+    ]);
     const c = cuadrar(turno, documentos, movimientos, pagos);
     return {
       ...resumen(turno),
@@ -611,6 +625,12 @@ export class CajaService {
         registrado_en: p.registrado_en,
       })),
       ...losMovimientos(movimientos),
+      // §9.86: los que se quitaron (no cuentan), con quién y cuándo.
+      quitados: quitados.map((m) => ({
+        ...comoMovimiento(m),
+        quitado_por_nombre: m.anulado_por_nombre ?? null,
+        quitado_en: m.anulado_en,
+      })),
       correcciones,
     };
   }
