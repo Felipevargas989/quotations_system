@@ -37,6 +37,11 @@ export class RegistrarPagoDto {
   @IsOptional()
   @IsBoolean()
   sin_saldo?: boolean;
+
+  /** Un extra (tinaja, tablita) de una reserva que ya cobró el canal. */
+  @IsOptional()
+  @IsBoolean()
+  extra?: boolean;
 }
 
 /** No se cobra en recepción: ya estaba pagada, o la cobra el canal. */

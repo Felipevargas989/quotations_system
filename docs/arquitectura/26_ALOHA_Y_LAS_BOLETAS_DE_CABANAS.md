@@ -442,10 +442,15 @@ viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
 | P7 | Al cerrar la caja se avisa qué cabañas con check-in no tienen cobro, sin montos y sin frenar el cierre. |
 | P8 | La boleta parte con el medio del pago registrado. |
 | P9 | Solo llegadas desde el 16-12-2026 (`COBRO_DESDE`). El pago se sigue anotando también en Aloha. |
+| P10 | **El canal cobra el alojamiento; los extras, recepción** (16-12-2026, caso 992 de Airbnb: total $174.738, pagado $144.738, debe $30.000). Si el canal ya pagó en Aloha y queda saldo, sale «Registrar pago» por ese saldo. Si Aloha no muestra el pago del canal (Despegar), la ventana trae «Cobrar un extra» y con ese pago queda resuelta. El motor exige `extra` para cobrar una reserva del canal. |
 
 - **De dónde viene la reserva**, en este orden: lo elegido a mano; el
   conector de Aloha; el correo del huésped (`@guest.booking.com` es
   Booking, `expediapartnercentral.com` es Expedia).
+- **Mientras la API no traiga el canal** (16-12-2026: sus 9 permisos no lo
+  incluyen), una tarea en la nube lee el conector con el permiso de Felipe,
+  todos los días a las 07:30, y anota `canal` en `reservas_de_aloha`. Respeta
+  lo elegido a mano; las nuevas quedan con total 0 hasta que Eventia las lee.
 - **El conector** (`aloha/conector/`): `mcp.hospitality.aloha.co` sí trae el
   canal, la nota y los pagos. Una persona de la empresa autoriza a Eventia
   con su usuario de Aloha («Quién cobra cada canal» → «Conectar Aloha»;
