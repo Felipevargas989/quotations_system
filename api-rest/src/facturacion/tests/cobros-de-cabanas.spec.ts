@@ -6,6 +6,7 @@ import { UserRole } from 'src/users/entities/user.entity';
 import {
   filasDeCobro,
   medioCobrado,
+  proximosCheckIn,
   type PagoRegistrado,
 } from '../aloha/cobro';
 import { CobrosService } from '../aloha/cobros.service';
@@ -124,6 +125,53 @@ describe('qué falta cobrar', () => {
   });
 });
 
+describe('los próximos check-in, solo para mirar', () => {
+  const proximas = (rs: Partial<ReservaDeAloha>[]) =>
+    proximosCheckIn(
+      rs.map((r) => reserva({ estado: 'confirmed', ...r })),
+      [],
+      REGLAS,
+      HOY,
+      '2027-01-03',
+    );
+
+  it('desde mañana hasta el día 14, la que llega antes primero', () => {
+    expect(
+      proximas([
+        { codigo: 'D', llegada: '2027-01-03' },
+        { codigo: 'A', llegada: '2026-12-21' },
+        { codigo: 'hoy', llegada: HOY },
+        { codigo: 'lejos', llegada: '2027-01-04' },
+      ]).map((r) => r.codigo),
+    ).toEqual(['A', 'D']);
+  });
+
+  it('sin bloqueos de grupos, sin leer, canceladas ni las que ya están', () => {
+    const llegada = '2026-12-22';
+    expect(
+      proximas([
+        { llegada, total: 0 },
+        { llegada, total: 1 },
+        { llegada, estado: 'cancelled' },
+        { llegada, estado: 'checked_in' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('cuánto falta; en otra moneda no se inventan los pesos', () => {
+    const llegada = '2026-12-22';
+    expect(
+      proximas([{ llegada, total: 130000, pagado_antes: 65000 }])[0],
+    ).toMatchObject({ estado: 'pendiente', falta: 65000 });
+    expect(proximas([{ llegada, pagado_antes: 130000 }])[0].estado).toBe(
+      'ya_pagada',
+    );
+    expect(
+      proximas([{ llegada, total: 289, moneda: 'USD' }])[0].falta,
+    ).toBeNull();
+  });
+});
+
 describe('de dónde viene', () => {
   it('por el correo y por la nota', () => {
     expect(canalDelCorreo('x.1@guest.booking.com')).toBe('booking_com');
@@ -146,7 +194,12 @@ describe('de dónde viene', () => {
       canal: 'booking_com',
       canal_fuente: 'correo',
     });
-    expect(loDelCobro({ canal: 'direct' }, fila, HOY)).toEqual({});
+    const antes = { canal: 'direct', pagado_antes: 65000 };
+    expect(loDelCobro(antes, fila, HOY)).toEqual({});
+    // Aloha devolvió parte de lo pagado antes: ya no está pagado.
+    expect(loDelCobro(antes, { ...fila, pagado: 0 }, HOY)).toEqual({
+      pagado_antes: 0,
+    });
   });
 
   it('la respuesta del conector, como JSON o como flujo de eventos', () => {
@@ -368,7 +421,7 @@ describe('las llegadas se traen de Aloha', () => {
     await servicio.lista(quien);
     await servicio.lista(quien);
     expect(aloha.llegadas).toHaveBeenCalledTimes(1);
-    expect(aloha.llegadas).toHaveBeenCalledWith('2026-12-16', '2026-12-20');
+    expect(aloha.llegadas).toHaveBeenCalledWith('2026-12-16', '2027-01-03');
     expect(reservas.guardar).toHaveBeenCalledTimes(1);
   });
 
@@ -376,6 +429,16 @@ describe('las llegadas se traen de Aloha', () => {
     const { servicio, reservas } = armar([api({ status: 'cancelled' })]);
     await servicio.lista(quien);
     expect(reservas.guardar).not.toHaveBeenCalled();
+  });
+
+  it('las próximas van aparte: no son cobros de hoy', async () => {
+    const { servicio } = armar(
+      [],
+      [reserva({ estado: 'confirmed', llegada: '2026-12-25' })],
+    );
+    const lista = await servicio.lista(quien);
+    expect(lista).toMatchObject({ hoy: '2026-12-20', reservas: [] });
+    expect(lista.proximas.map((r) => r.codigo)).toEqual(['VDSQ-001030']);
   });
 
   it('la que cambió de fecha se lee de nuevo', async () => {

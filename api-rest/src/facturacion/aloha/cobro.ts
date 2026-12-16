@@ -105,6 +105,18 @@ export const leTocaCobro = (r: ReservaDeAloha, hoy: string) => {
   );
 };
 
+/** Cuántos días muestra «Próximos check-in» (Felipe, 16-12-2026). */
+export const DIAS_PROXIMOS = 14;
+
+/** ¿Llega en los próximos días? Solo para mirar. Sin los bloqueos de grupos
+ *  ($0 o $1); la recién anotada en $0 entra cuando se lee en Aloha. */
+export const esProxima = (r: ReservaDeAloha, hoy: string, hasta: string) =>
+  POR_LLEGAR.has(r.estado ?? '') &&
+  !!r.llegada &&
+  r.llegada > hoy &&
+  r.llegada <= hasta &&
+  r.total > 1;
+
 export const filaDeCobro = (
   r: ReservaDeAloha,
   pagos: PagoRegistrado[],
@@ -167,6 +179,23 @@ export const filasDeCobro = (
         (a.llegada ?? '').localeCompare(b.llegada ?? ''),
     );
 };
+
+/** «Próximos check-in», la que llega antes primero. */
+export const proximosCheckIn = (
+  reservas: ReservaDeAloha[],
+  pagos: PagoRegistrado[],
+  reglas: ReadonlyMap<string, QuienCobra>,
+  hoy: string,
+  hasta: string,
+): FilaDeCobro[] =>
+  reservas
+    .filter((r) => esProxima(r, hoy, hasta))
+    .map((r) => filaDeCobro(r, pagos, reglas))
+    .sort(
+      (a, b) =>
+        (a.llegada ?? '').localeCompare(b.llegada ?? '') ||
+        (a.codigo ?? '').localeCompare(b.codigo ?? ''),
+    );
 
 /** El medio de los pagos registrados, si fue uno solo: la boleta parte con
  *  él y no se elige dos veces. */

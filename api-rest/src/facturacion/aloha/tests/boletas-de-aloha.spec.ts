@@ -8,6 +8,7 @@ import { UserRole, type User } from 'src/users/entities/user.entity';
 import { BoletasDeAlohaService } from '../boletas-de-aloha.service';
 import {
   cabanaCorta,
+  conLoRegistrado,
   facturaDeLaReserva,
   filasPorBoletear,
   lineaDeLaReserva,
@@ -224,6 +225,92 @@ describe('qué aparece en «Por boletear»', () => {
   it('con una boleta en camino se ve, sin nada nuevo por boletear', () => {
     const [f] = filasPorBoletear([reserva()], boleteado(100, true), HOY);
     expect(f).toMatchObject({ en_camino: true, por_boletear: 0 });
+  });
+});
+
+describe('el pago que registró recepción, sin sumarlo dos veces (§7.1)', () => {
+  const pago = (monto: number, registrado_en = '2026-12-19T18:00:00Z') => ({
+    reserva_id: ID,
+    monto,
+    registrado_en,
+  });
+  const por = (
+    r: Partial<ReservaDeAloha>,
+    montos: number[],
+    ya = new Map<string, BoleteadoDeLaReserva>(),
+  ) =>
+    filasPorBoletear(
+      [
+        conLoRegistrado(
+          reserva({ total: 130000, pagado: 0, pagado_antes: 0, ...r }),
+          montos.map((m) => pago(m)),
+        ),
+      ],
+      ya,
+      HOY,
+    )[0]?.por_boletear ?? 0;
+
+  it('solo en Eventia, solo en Aloha o en los dos: una vez', () => {
+    expect(por({}, [130000])).toBe(130000);
+    expect(por({ pagado: 130000 }, [])).toBe(130000);
+    expect(por({ pagado: 130000 }, [130000])).toBe(130000);
+  });
+
+  it('ya pedida, anotarla después en Aloha no la trae de vuelta', () => {
+    expect(por({ pagado: 130000 }, [130000], boleteado(130000))).toBe(0);
+  });
+
+  it('parcial: el abono de antes más lo registrado', () => {
+    const abono = { pagado: 65000, pagado_antes: 65000 };
+    expect(por(abono, [30000])).toBe(95000);
+    expect(por({ ...abono, pagado: 95000 }, [30000])).toBe(95000);
+    expect(por(abono, [30000, 35000], boleteado(95000))).toBe(35000);
+  });
+
+  it('la 992 de Airbnb: $144.738 del canal y $30.000 de extras', () => {
+    const r = { total: 174738, pagado: 144738, pagado_antes: 144738 };
+    expect(por(r, [])).toBe(144738);
+    expect(por(r, [30000])).toBe(174738);
+    expect(por({ ...r, pagado: 174738 }, [30000])).toBe(174738);
+    expect(por(r, [30000], boleteado(144738))).toBe(30000);
+  });
+
+  it('un pago solo en Aloha y otro solo en Eventia: el mayor, nunca de más', () => {
+    expect(por({ pagado: 50000 }, [80000])).toBe(80000);
+    expect(por({ pagado: 130000 }, [80000])).toBe(130000);
+  });
+
+  it('nunca pasa del total de la reserva', () => {
+    expect(por({ pagado: 65000, pagado_antes: 65000 }, [130000])).toBe(130000);
+  });
+
+  it('sin check-in todavía no aparece', () => {
+    expect(por({ estado: 'confirmed' }, [130000])).toBe(0);
+  });
+
+  it('en dólares sin abono, los pesos son los registrados', () => {
+    const usd = { moneda: 'USD', total: 289, pagado: 0, pagado_en_moneda: 0 };
+    expect(por(usd, [265000])).toBe(265000);
+    const anotado = { ...usd, pagado: 289, pagado_en_moneda: 289 };
+    expect(por(anotado, [265000])).toBe(265000);
+    expect(por(anotado, [265000], boleteado(265000))).toBe(0);
+  });
+
+  it('en dólares con abono, los pesos los escribe quien emite', () => {
+    const r = conLoRegistrado(
+      reserva({
+        moneda: 'USD',
+        total: 289,
+        pagado: 100,
+        pagado_en_moneda: 100,
+        pagado_antes: 100,
+      }),
+      [pago(180000)],
+    );
+    expect(filasPorBoletear([r], new Map(), HOY)[0]).toMatchObject({
+      pide_monto: true,
+      por_boletear: 0,
+    });
   });
 });
 

@@ -117,7 +117,7 @@ export const pagoVistoEn = (
  * el correo de Booking o Expedia dice de dónde viene, si no se sabía. Pura.
  */
 export const loDelCobro = (
-  antes: Pick<ReservaDeAloha, 'canal'> | null,
+  antes: Pick<ReservaDeAloha, 'canal' | 'pagado_antes'> | null,
   fila: Pick<ReservaDeAloha, 'llegada' | 'pagado' | 'correo'>,
   hoy: string,
 ): Partial<Pick<ReservaDeAloha, 'pagado_antes' | 'canal' | 'canal_fuente'>> => {
@@ -125,7 +125,10 @@ export const loDelCobro = (
   return {
     ...(fila.llegada && hoy < fila.llegada
       ? { pagado_antes: fila.pagado }
-      : {}),
+      : // Aloha devolvió parte de lo pagado antes: eso ya no está pagado.
+        fila.pagado < (antes?.pagado_antes ?? 0)
+        ? { pagado_antes: fila.pagado }
+        : {}),
     ...(canal ? { canal, canal_fuente: 'correo' as const } : {}),
   };
 };

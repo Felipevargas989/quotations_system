@@ -18,7 +18,15 @@ import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import { CajaRepository } from '../caja/caja.repository';
-import { COBRO_DESDE, filaDeCobro, filasDeCobro, leTocaCobro } from './cobro';
+import {
+  COBRO_DESDE,
+  DIAS_PROXIMOS,
+  esProxima,
+  filaDeCobro,
+  filasDeCobro,
+  leTocaCobro,
+  proximosCheckIn,
+} from './cobro';
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
 import {
@@ -32,6 +40,13 @@ const nombreDe = (u: User) => (u.full_name ?? '').trim().slice(0, 60) || null;
 /** Cada cuánto se le preguntan a Aloha las llegadas, y cuántos días atrás. */
 const ESPERA = 60_000;
 const DIAS_ATRAS = 14;
+/** El tope de una lectura de Aloha (`per_page` de `AlohaClient.llegadas`). */
+const TOPE_DE_LLEGADAS = 200;
+/** El día que cae `dias` después de «2026-12-16». */
+const masDias = (dia: string, dias: number) =>
+  new Date(Date.parse(`${dia}T12:00:00Z`) + dias * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
 /**
@@ -56,7 +71,8 @@ export class CobrosService {
   }
 
   /**
-   * Trae de Aloha las que llegan, pagadas o no: los avisos solo cuentan los
+   * Trae de Aloha las que llegan (desde hace dos semanas hasta las próximas
+   * dos, en una sola lectura), pagadas o no: los avisos solo cuentan los
    * pagos y el check-in, así que la que llega debiendo todo no se conocía.
    * Nunca lanza: sin Aloha, la lista sale con lo que ya se sabe.
    */
@@ -66,18 +82,23 @@ export class CobrosService {
     this.leidas.set(companyId, Date.now());
     const atras = hoyEnChile(new Date(Date.now() - DIAS_ATRAS * 86_400_000));
     const desde = atras > COBRO_DESDE ? atras : COBRO_DESDE;
+    const hasta = masDias(hoy, DIAS_PROXIMOS);
     try {
       const [llegan, guardadas] = await Promise.all([
-        this.aloha.llegadas(desde, hoy),
+        this.aloha.llegadas(desde, hasta),
         this.reservas.candidatas(companyId, desde),
       ]);
+      if (llegan.length >= TOPE_DE_LLEGADAS)
+        this.logger.warn(
+          `Aloha trajo ${llegan.length} llegadas: puede haber más sin leer`,
+        );
       const antes = new Map(guardadas.map((r) => [r.reserva_id, r]));
       const estan = new Set(llegan.map((r) => r.id));
       // Estaba en esos días y Aloha ya no la trae: le cambiaron la fecha.
       const movidas = guardadas.filter(
         (r) =>
           (r.llegada ?? '') >= desde &&
-          leTocaCobro(r, hoy) &&
+          (leTocaCobro(r, hoy) || esProxima(r, hoy, hasta)) &&
           !estan.has(r.reserva_id),
       );
       const releidas = await Promise.allSettled(
@@ -105,14 +126,17 @@ export class CobrosService {
       return {
         usa_aloha: false,
         caja_abierta: false,
+        hoy: hoyEnChile(),
         canales: [],
         reservas: [],
+        proximas: [],
       };
     const hoy = hoyEnChile();
+    const hasta = masDias(hoy, DIAS_PROXIMOS);
     await this.traerLlegadas(companyId, hoy);
     const leer = async () =>
       (await this.reservas.candidatas(companyId, desdeDePorBoletear())).filter(
-        (r) => leTocaCobro(r, hoy),
+        (r) => leTocaCobro(r, hoy) || esProxima(r, hoy, hasta),
       );
     let reservas = await leer();
     // Las que aún no dicen de dónde vienen se le preguntan a Aloha.
@@ -134,8 +158,10 @@ export class CobrosService {
     return {
       usa_aloha: true,
       caja_abierta: !!turno,
+      hoy,
       canales: this.losCanales(reglas, reservas),
       reservas: filasDeCobro(reservas, pagos, reglas, hoy, turno?.id ?? null),
+      proximas: proximosCheckIn(reservas, pagos, reglas, hoy, hasta),
     };
   }
 

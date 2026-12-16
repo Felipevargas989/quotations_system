@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CobroDeCabana } from "../../services/cobros.service";
 import { CLASE_TABLA } from "./CajaDePendientes";
+import { diaMes } from "./rotuloDeCabana";
 import { useCobros } from "./cobros";
 import QuienCobraCadaCanal from "./QuienCobraCadaCanal";
 import { clp } from "./solicitudes";
@@ -11,9 +12,6 @@ import VentanaDelPago from "./VentanaDelPago";
 // y las que siguen sin cobro: de dónde viene cada una y UN botón,
 // «Registrar pago», que abre la ventana. Lo registrado entra a la caja
 // abierta; la boleta, como siempre, no suma plata.
-
-const diaMes = (f: string | null) =>
-  f ? `${f.slice(8, 10)}-${f.slice(5, 7)}` : "";
 
 /** El estado, en una palabra; resuelta, el chip abre la ventana. */
 const CHIP = {
