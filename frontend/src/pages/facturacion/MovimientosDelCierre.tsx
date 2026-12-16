@@ -181,7 +181,7 @@ export default function MovimientosDelCierre({
                 {(m.cambios ?? []).map((x) => (
                   <p key={x.en} className="mt-0.5 text-xs text-gray-500">
                     Antes: {loDeAntes(x.antes)}. Lo corrigió {x.por ?? "—"},{" "}
-                    {diaYHora(x.en)}.
+                    {diaYHora(x.en)}
                   </p>
                 ))}
                 {abierto?.que === "quitar" && abierto.id === m.id && (
@@ -207,7 +207,7 @@ export default function MovimientosDelCierre({
           <span className="line-through">
             {TIPO[m.tipo].chip} · {m.motivo} · {clp(m.monto)}
           </span>{" "}
-          Lo quitó {m.quitado_por_nombre ?? "—"}, {diaYHora(m.quitado_en)}.
+          Lo quitó {m.quitado_por_nombre ?? "—"}, {diaYHora(m.quitado_en)}
         </p>
       ))}
       {cerrada &&
