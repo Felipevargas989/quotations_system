@@ -1,0 +1,235 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { CANALES, nombreDelCanal, type QuienCobra } from 'src/aloha/canales';
+import { ConectorDeAlohaService } from 'src/aloha/conector/conector.service';
+import {
+  ReservasDeAlohaRepository,
+  type ReservaDeAloha,
+} from 'src/aloha/reservas.repository';
+import { PermisosService } from 'src/auth/permisos.service';
+import type { User } from 'src/users/entities/user.entity';
+import { hoyEnChile } from '../../oportunidades/analisis/comun';
+import { CajaRepository } from '../caja/caja.repository';
+import { filaDeCobro, filasDeCobro, leTocaCobro } from './cobro';
+import type { RegistrarPagoDto } from './cobros.dto';
+import { CobrosRepository } from './cobros.repository';
+import {
+  cabanaCorta,
+  desdeDePorBoletear,
+  enOtraMoneda,
+  problemaDelMonto,
+} from './por-boletear';
+
+const nombreDe = (u: User) => (u.full_name ?? '').trim().slice(0, 60) || null;
+const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
+
+/**
+ * EL COBRO DE LAS CABAÑAS (doc 26 §7; Felipe, 16-12-2026). Recepción lo
+ * registra con la caja abierta y entra a ese turno. Quitar un pago: mientras
+ * su caja siga abierta, quien la usa; cerrada, solo quien revisa los cierres.
+ */
+@Injectable()
+export class CobrosService {
+  constructor(
+    private readonly reservas: ReservasDeAlohaRepository,
+    private readonly cobros: CobrosRepository,
+    private readonly caja: CajaRepository,
+    private readonly conector: ConectorDeAlohaService,
+    private readonly permisos: PermisosService,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(CobrosService.name);
+  }
+
+  async lista(user: User) {
+    const companyId = user.company_id;
+    if (!this.conector.usaAloha(companyId))
+      return {
+        usa_aloha: false,
+        caja_abierta: false,
+        canales: [],
+        reservas: [],
+      };
+    const hoy = hoyEnChile();
+    const leer = async () =>
+      (await this.reservas.candidatas(companyId, desdeDePorBoletear())).filter(
+        (r) => leTocaCobro(r, hoy),
+      );
+    let reservas = await leer();
+    // Las que aún no dicen de dónde vienen se le preguntan a Aloha.
+    const sinLeer = reservas.filter(
+      (r) => !r.canal_fuente || r.canal_fuente === 'correo',
+    );
+    if (sinLeer.length) {
+      await this.conector.completar(companyId, sinLeer);
+      reservas = await leer();
+    }
+    const [pagos, reglas, turno] = await Promise.all([
+      this.cobros.pagos(
+        companyId,
+        reservas.map((r) => r.reserva_id),
+      ),
+      this.cobros.reglas(companyId),
+      this.caja.turnoAbierto(companyId),
+    ]);
+    return {
+      usa_aloha: true,
+      caja_abierta: !!turno,
+      canales: this.losCanales(reglas, reservas),
+      reservas: filasDeCobro(reservas, pagos, reglas, hoy, turno?.id ?? null),
+    };
+  }
+
+  /** Los canales conocidos y los nuevos que traiga una reserva. */
+  private losCanales(
+    reglas: ReadonlyMap<string, QuienCobra>,
+    reservas: ReservaDeAloha[],
+  ) {
+    const todos = new Set([
+      ...Object.keys(CANALES),
+      ...reglas.keys(),
+      ...reservas.map((r) => r.canal).filter((c): c is string => !!c),
+    ]);
+    return [...todos].map((canal) => ({
+      canal,
+      nombre: nombreDelCanal(canal),
+      quien: reglas.get(canal) ?? null,
+    }));
+  }
+
+  private async una(companyId: number, reservaId: string) {
+    const r = await this.reservas.una(companyId, reservaId);
+    if (!r)
+      throw new NotFoundException('Esa reserva de Aloha no está en Eventia');
+    return r;
+  }
+
+  private async fila(companyId: number, reservaId: string) {
+    const [r, pagos, reglas] = await Promise.all([
+      this.una(companyId, reservaId),
+      this.cobros.pagos(companyId, [reservaId]),
+      this.cobros.reglas(companyId),
+    ]);
+    return filaDeCobro(r, pagos, reglas);
+  }
+
+  async registrar(user: User, reservaId: string, dto: RegistrarPagoDto) {
+    const companyId = user.company_id;
+    const reserva = await this.una(companyId, reservaId);
+    const antes = await this.fila(companyId, reservaId);
+    const regla = (await this.cobros.reglas(companyId)).get(dto.canal);
+    if (regla === 'canal')
+      throw new ConflictException(
+        `${nombreDelCanal(dto.canal)} ya le cobró al huésped: no se cobra en recepción.`,
+      );
+    if (antes.estado === 'pagada' || antes.estado === 'ya_pagada')
+      throw new ConflictException('Esta cabaña ya figura pagada.');
+    const otra = enOtraMoneda(reserva);
+    if (otra) {
+      // Que no pongan los dólares en la casilla de los pesos.
+      const problema = problemaDelMonto(
+        {
+          moneda: reserva.moneda,
+          pagado_en_moneda: reserva.total - (reserva.pagado_antes ?? 0),
+        },
+        dto.monto,
+        0,
+      );
+      if (problema) throw new BadRequestException(problema);
+    } else if (dto.monto > (antes.falta ?? 0))
+      throw new BadRequestException(
+        `Es más de lo que falta (${clp(antes.falta ?? 0)}).`,
+      );
+    const turno = await this.caja.turnoAbierto(companyId);
+    if (!turno)
+      throw new ConflictException(
+        'La caja de recepción está cerrada: ábrela en «Caja» para registrar el pago.',
+      );
+    await this.cobros.registrar({
+      company_id: companyId,
+      pago_id: `eventia:${dto.llave}`,
+      reserva_id: reservaId,
+      codigo: reserva.codigo,
+      huesped: reserva.huesped,
+      cabana: cabanaCorta(reserva),
+      monto: dto.monto,
+      medio: dto.medio,
+      turno_de_caja_id: turno.id,
+      registrado_por: user.id ?? null,
+      registrado_por_nombre: nombreDe(user),
+    });
+    await this.reservas.cambiar(companyId, reservaId, {
+      ...this.canalElegido(reserva, dto.canal),
+      ...(otra || dto.sin_saldo ? this.cerrado(user) : {}),
+    });
+    this.logger.info(
+      `pago de la cabaña ${reserva.codigo ?? reservaId}: ${dto.monto} (${dto.medio}) al turno ${turno.id}`,
+    );
+    return this.fila(companyId, reservaId);
+  }
+
+  /** «No se cobra aquí»: ya estaba pagada, o la cobró el canal. */
+  async sinCobro(user: User, reservaId: string, canal: string) {
+    const reserva = await this.una(user.company_id, reservaId);
+    await this.reservas.cambiar(user.company_id, reservaId, {
+      ...this.canalElegido(reserva, canal),
+      ...this.cerrado(user),
+    });
+    this.logger.info(
+      `cabaña ${reserva.codigo ?? reservaId}: sin cobro en recepción (${canal})`,
+    );
+    return this.fila(user.company_id, reservaId);
+  }
+
+  async volverAPendiente(user: User, reservaId: string) {
+    await this.una(user.company_id, reservaId);
+    await this.reservas.cambiar(user.company_id, reservaId, {
+      cobro_cerrado_en: null,
+      cobro_cerrado_por: null,
+    });
+    return this.fila(user.company_id, reservaId);
+  }
+
+  async quitar(user: User, pagoId: number) {
+    const companyId = user.company_id;
+    const pago = await this.cobros.pago(companyId, pagoId);
+    if (!pago) throw new NotFoundException('Ese pago ya no está');
+    const abierto = await this.caja.turnoAbierto(companyId);
+    if (pago.turno_de_caja_id !== abierto?.id) {
+      const suyos = await this.permisos.delUsuario(
+        companyId,
+        user.role,
+        user.id,
+      );
+      if (!suyos.includes('caja_revision'))
+        throw new ForbiddenException(
+          'Ese pago es de una caja ya cerrada: lo corrige quien revisa los cierres.',
+        );
+    }
+    await this.cobros.quitar(companyId, pagoId, nombreDe(user));
+    this.logger.info(`pago de cabaña ${pagoId} quitado`);
+    return this.volverAPendiente(user, pago.reserva_id);
+  }
+
+  async quienCobra(user: User, canal: string, quien: QuienCobra | null) {
+    await this.cobros.ponerRegla(user.company_id, canal, quien, nombreDe(user));
+    return this.losCanales(await this.cobros.reglas(user.company_id), []);
+  }
+
+  private canalElegido(r: ReservaDeAloha, canal: string) {
+    return r.canal === canal ? {} : { canal, canal_fuente: 'manual' };
+  }
+
+  private cerrado(user: User) {
+    return {
+      cobro_cerrado_en: new Date().toISOString(),
+      cobro_cerrado_por: nombreDe(user),
+    };
+  }
+}

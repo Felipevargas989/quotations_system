@@ -41,6 +41,8 @@ export interface ReservaPorBoletear {
   motivo: "check_in" | "sin_check_in" | null;
   /** Pasó el día de la llegada y sigue sin boletear (ámbar). */
   atrasada: boolean;
+  /** Doc 26 §7: con qué pagó, si recepción ya registró el pago. */
+  medio_cobrado?: MedioDePago | null;
   /** Boleteado de más: un pago revertido después de boletear (rojo). */
   revisar: boolean;
 }

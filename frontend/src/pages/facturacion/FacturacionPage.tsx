@@ -10,6 +10,7 @@ import {
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
+import CobrosDeCabanas from "./CobrosDeCabanas";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import CajaDeRecepcion from "./CajaDeRecepcion";
 import Pulseras from "./Pulseras";
@@ -293,6 +294,15 @@ export default function FacturacionPage() {
       guardarRango(user?.id, f, hoyEnChile());
     ponerFiltros(f);
   };
+  // Doc 26 §7: de vuelta de autorizar a Eventia en Aloha.
+  useEffect(() => {
+    const aloha = new URLSearchParams(window.location.search).get("aloha");
+    if (!aloha) return;
+    if (aloha === "conectado") toast.success("Aloha quedó conectado.");
+    else toast.error("Aloha no quedó conectado. Prueba de nuevo.");
+    setElegida("cabanas");
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const irA = (p: Pestana) => {
     setElegida(p);
     if (esOrigen(p))
@@ -431,6 +441,10 @@ export default function FacturacionPage() {
                 <PorFacturar limite={limite} marcar={marcarSi("eventos")} />
               )}
             </FranjaDePendientes>
+          )}
+          {/* Doc 26 §7: registrar el pago de las que llegan. */}
+          {pestana === "cabanas" && conBoletas && (
+            <CobrosDeCabanas puedeConfigurar={conCierres} />
           )}
           {pestana === "cabanas" && (
             <FranjaDePendientes

@@ -201,14 +201,11 @@ function Detalle({
                         </span>
                       )}
                       {/* Doc 26 §6: lo que trae de las cabañas. */}
-                      {l.medio !== "transferencia" &&
-                        (l.medio === "efectivo"
-                          ? (c.cuadre.aloha?.efectivo ?? 0) > 0
-                          : (c.cuadre.aloha?.tarjetas ?? 0) > 0) && (
-                          <span className="block text-xs text-sky-700">
-                            incluye cabañas de Aloha
-                          </span>
-                        )}
+                      {(l.cabanas ?? 0) > 0 && (
+                        <span className="block text-xs text-sky-700">
+                          incluye {clp(l.cabanas ?? 0)} de cabañas
+                        </span>
+                      )}
                     </td>
                     <td className="py-1.5 text-right">
                       {l.declarado == null ? "—" : clp(l.declarado)}
@@ -274,7 +271,7 @@ function Detalle({
                           ` · ${d.estado.replace("_", " ")}`}
                       {d.de_aloha && (
                         <span className="block text-xs text-sky-700">
-                          cabaña: la plata va por el pago de Aloha
+                          cabaña: la plata va por el pago de la cabaña
                         </span>
                       )}
                     </span>

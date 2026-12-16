@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import { hoyEnChile } from '../oportunidades/analisis/comun';
 import type { ReservaDeAlohaApi } from './aloha.client';
+import { canalDelCorreo } from './canales';
 
 /** Una reserva de Aloha guardada en Eventia (migración 221). */
 export interface ReservaDeAloha {
@@ -30,10 +32,16 @@ export interface ReservaDeAloha {
   moneda: string;
   /** Lo pagado en esa moneda, con decimales; nulo en pesos. */
   pagado_en_moneda: number | null;
+  /** Doc 26 §7 (migración 251): de qué canal viene y cómo se supo. */
+  canal?: string | null;
+  canal_fuente?: 'correo' | 'aloha' | 'manual' | null;
+  /** Lo pagado antes del día de llegada: no se cobra en recepción. */
+  pagado_antes?: number;
+  cobro_cerrado_en?: string | null;
 }
 
 const COLUMNAS =
-  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en, boleteado_fuera, boleteado_fuera_en, moneda, pagado_en_moneda';
+  'reserva_id, codigo, estado, cabana, numero, huesped, correo, llegada, salida, noches, adultos, total, pagado, saldo, leida_en, pago_visto_en, boleteado_fuera, boleteado_fuera_en, moneda, pagado_en_moneda, canal, canal_fuente, pagado_antes, cobro_cerrado_en';
 
 /** «168000.00» → 168000. Los montos de Aloha vienen como texto con
  *  decimales; en Chile se boletea en pesos enteros. */
@@ -85,6 +93,25 @@ export const pagoVistoEn = (
   return antes?.pago_visto_en ?? null;
 };
 
+/**
+ * Doc 26 §7: lo que se aprende de una reserva al leerla. Lo pagado antes del
+ * día de llegada (web, transferencia o el canal) no se cobra en recepción; y
+ * el correo de Booking o Expedia dice de dónde viene, si no se sabía. Pura.
+ */
+export const loDelCobro = (
+  antes: Pick<ReservaDeAloha, 'canal'> | null,
+  fila: Pick<ReservaDeAloha, 'llegada' | 'pagado' | 'correo'>,
+  hoy: string,
+): Partial<Pick<ReservaDeAloha, 'pagado_antes' | 'canal' | 'canal_fuente'>> => {
+  const canal = antes?.canal ? null : canalDelCorreo(fila.correo);
+  return {
+    ...(fila.llegada && hoy < fila.llegada
+      ? { pagado_antes: fila.pagado }
+      : {}),
+    ...(canal ? { canal, canal_fuente: 'correo' as const } : {}),
+  };
+};
+
 /** Lo que Eventia guarda de las reservas de Aloha. Siempre por empresa. */
 @Injectable()
 export class ReservasDeAlohaRepository {
@@ -108,6 +135,7 @@ export class ReservasDeAlohaRepository {
             ...fila,
             leida_en: ahora,
             pago_visto_en: pagoVistoEn(antes, fila.pagado, ahora),
+            ...loDelCobro(antes, fila, hoyEnChile()),
           },
         ],
         { onConflict: 'company_id,reserva_id' },
@@ -151,6 +179,42 @@ export class ReservasDeAlohaRepository {
         boleteado_fuera_por: quien,
         boleteado_fuera_en: new Date().toISOString(),
       })
+      .eq('company_id', companyId)
+      .eq('reserva_id', reservaId);
+    if (error) throw error;
+  }
+
+  /** Doc 26 §7: lo que dice el conector de Aloha. Lo elegido a mano manda;
+   *  lo pagado antes solo sube. */
+  async completar(
+    companyId: number,
+    reservaId: string,
+    canal: string | null,
+    pagadoFuera: number,
+  ): Promise<void> {
+    const r = await this.una(companyId, reservaId);
+    if (!r) return;
+    const cambios = {
+      ...(canal && r.canal_fuente !== 'manual'
+        ? { canal, canal_fuente: 'aloha' }
+        : {}),
+      ...(pagadoFuera > (r.pagado_antes ?? 0)
+        ? { pagado_antes: pagadoFuera }
+        : {}),
+    };
+    if (Object.keys(cambios).length)
+      await this.cambiar(companyId, reservaId, cambios);
+  }
+
+  /** Doc 26 §7: el canal elegido a mano, o el cobro cerrado. */
+  async cambiar(
+    companyId: number,
+    reservaId: string,
+    cambios: Record<string, string | number | null | undefined>,
+  ): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('reservas_de_aloha')
+      .update(cambios)
       .eq('company_id', companyId)
       .eq('reserva_id', reservaId);
     if (error) throw error;

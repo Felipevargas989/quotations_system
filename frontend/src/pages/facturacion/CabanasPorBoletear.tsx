@@ -127,7 +127,8 @@ const filaDe = (
   pideMonto: r.pide_monto ? enSuMoneda(r) : null,
   inicial: {
     tipo: "boleta",
-    medio: "",
+    // Doc 26 §7: el que anotó recepción al registrar el pago.
+    medio: r.medio_cobrado ?? "",
     correo: r.correo ?? "",
     receptor: RECEPTOR_VACIO,
   },
