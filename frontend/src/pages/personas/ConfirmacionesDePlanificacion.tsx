@@ -162,10 +162,20 @@ function ListaDeConfirmaciones({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-        <table className="w-full whitespace-nowrap text-sm">
+        {/* Anchos fijos: las columnas no se mueven al buscar ni al filtrar. */}
+        <table className="w-full min-w-[60rem] table-fixed whitespace-nowrap text-sm">
+          <colgroup>
+            <col className="w-10" />
+            <col className="w-52" />
+            <col className="w-44" />
+            <col className="w-20" />
+            <col className="w-32" />
+            <col />
+            <col className="w-[13.5rem]" />
+          </colgroup>
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs uppercase text-gray-500">
-              <th className="w-8" />
+              <th />
               <th className="px-3 py-2.5 font-medium">Persona</th>
               <th className="px-3 py-2.5 font-medium">Cargo</th>
               <th className="px-3 py-2.5 text-right font-medium">Turnos</th>
@@ -211,12 +221,15 @@ function ListaDeConfirmaciones({
                         )}
                       </button>
                     </td>
-                    <td className="px-3 py-2.5 font-medium text-gray-900">
+                    <td
+                      title={p.nombre}
+                      className="truncate px-3 py-2.5 font-medium text-gray-900"
+                    >
                       {p.nombre}
                     </td>
                     <td
                       title={p.cargos.join(", ") || undefined}
-                      className="max-w-[13rem] truncate px-3 py-2.5 text-gray-600"
+                      className="truncate px-3 py-2.5 text-gray-600"
                     >
                       {p.cargos.join(", ") || "—"}
                     </td>
@@ -230,7 +243,10 @@ function ListaDeConfirmaciones({
                         {ESTADOS[e].texto}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-xs text-gray-600">
+                    <td
+                      title={detalleDe(p) || undefined}
+                      className="truncate px-3 py-2.5 text-xs text-gray-600"
+                    >
                       {detalleDe(p)}
                     </td>
                     {/* Fija a la derecha: los botones nunca quedan cortados. */}
@@ -258,7 +274,11 @@ function ListaDeConfirmaciones({
                         >
                           {PUNTO[t.estado].texto}
                         </td>
-                        <td colSpan={2} className="px-3 py-1.5 text-gray-600">
+                        <td
+                          colSpan={2}
+                          title={t.evento ?? undefined}
+                          className="truncate px-3 py-1.5 text-gray-600"
+                        >
                           {t.evento ?? "Staff"}
                         </td>
                       </tr>
