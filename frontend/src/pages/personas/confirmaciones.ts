@@ -86,6 +86,11 @@ export function detalleDe(p: PersonaConTurnos): string {
     .join(" · ");
 }
 
+/** A quién falta mirar: quien tiene algo por confirmar o avisó que no puede.
+ *  Con todo confirmado no se muestra (Felipe, 15-12): ya está en verde. */
+export const conAlgoPendiente = (p: PersonaConTurnos) =>
+  p.turnos.some((t) => t.estado !== "si");
+
 /** Cuántas personas tienen algo por responder y cuántas avisaron que no. */
 export const resumenDeConfirmaciones = (ps: readonly PersonaConTurnos[]) => ({
   porConfirmar: ps.filter((p) => p.turnos.some((t) => t.estado === "pendiente"))

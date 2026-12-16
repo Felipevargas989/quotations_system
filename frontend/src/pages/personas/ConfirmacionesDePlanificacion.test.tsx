@@ -19,7 +19,7 @@ const persona = (
   person_id: number,
   nombre: string,
   cargo: string,
-  estado: "si" | "pendiente",
+  estado: "si" | "no" | "pendiente",
 ): PersonaConTurnos => ({
   person_id,
   nombre,
@@ -46,8 +46,9 @@ beforeEach(() => {
       <ConfirmacionesDePlanificacion
         personas={[
           persona(1, "José Soto", "Garzón", "pendiente"),
-          persona(2, "Ana Ruiz", "Garzón", "si"),
+          persona(2, "Ana Ruiz", "Garzón", "no"),
           persona(3, "Luis Vera", "Cocina", "pendiente"),
+          persona(4, "Eva Lara", "Garzón", "si"),
         ]}
         sinLink={0}
         preparar={vi.fn()}
@@ -64,7 +65,26 @@ const buscar = (value: string) =>
     target: { value },
   });
 
-describe("el buscador de Confirmaciones", () => {
+describe("Confirmaciones", () => {
+  it("solo muestra a quien le falta o no puede", () => {
+    expect(screen.getByText("José Soto")).toBeInTheDocument();
+    expect(screen.getByText("Ana Ruiz")).toBeInTheDocument();
+    expect(screen.queryByText("Eva Lara")).toBeNull();
+  });
+
+  it("con todo confirmado no aparece", () => {
+    cleanup();
+    const { container } = render(
+      <ConfirmacionesDePlanificacion
+        personas={[persona(4, "Eva Lara", "Garzón", "si")]}
+        sinLink={0}
+        preparar={vi.fn()}
+        periodo="14 al 20 de diciembre"
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("encuentra por nombre sin tilde y no mueve los contadores", () => {
     buscar("jose");
     expect(screen.getByText("José Soto")).toBeInTheDocument();
@@ -78,7 +98,7 @@ describe("el buscador de Confirmaciones", () => {
     buscar("garzon");
     expect(screen.getByText("José Soto")).toBeInTheDocument();
     expect(screen.getByText("Ana Ruiz")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Confirmó todo/ }));
+    fireEvent.click(screen.getByRole("button", { name: /No puede un día/ }));
     expect(screen.queryByText("José Soto")).toBeNull();
     expect(screen.getByText("Ana Ruiz")).toBeInTheDocument();
   });
