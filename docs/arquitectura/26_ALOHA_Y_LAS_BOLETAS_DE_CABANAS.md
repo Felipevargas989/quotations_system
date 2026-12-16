@@ -1,5 +1,9 @@
 # 26 · Aloha y las boletas de las cabañas
 
+> **Estado (16-12-2026):** §7.1, «Cabañas» de recepción en tres bloques y el
+> pago registrado que pasa solo a «Pendientes». Rama `recepcion-tres-bloques`,
+> en el laboratorio; sin migración.
+>
 > **Estado (16-12-2026):** §7, «Registrar pago» de las cabañas en
 > recepción, con el canal de cada reserva (migración 251), rama
 > `feature/pago-de-cabana`. Reemplaza a C1, C2 y C4 del §6.
@@ -472,3 +476,50 @@ viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
   sale con lo ya guardado.
 - **Reservas en otra moneda:** los pesos se escriben (los del voucher) y con
   el pago queda cerrada.
+
+### 7.1 Recepción en tres bloques (Felipe, 16-12-2026)
+
+Felipe: *"debería tener en cabañas como check-in hoy, próximo check-in… y
+dejar una parte como los pendientes de boleta o factura"*. Aprobó la maqueta.
+
+| Bloque | Qué muestra |
+|---|---|
+| **Check-in hoy** (verde) | Las que llegan hoy y, después, las de otros días sin cobro, con «Atrasada». «Registrar pago», o el chip «Pagada» / «Cobra Airbnb». |
+| **Pendientes de boleta o factura** (ámbar) | Lo pagado sin documento, con «Solicitar» (elige boleta o factura) o el chip «Solicitada». Buscador y varias a la vez, como antes. |
+| **Próximos check-in** (azul) | De mañana al día 14, solo para mirar: «Pagada» o «Falta pago» y cuánto. |
+
+- **Solo el cargo recepción** (`CabanasDeRecepcion`). Los demás siguen con
+  «Cobros de cabañas», «Por boletear», los emitidos y quién cobra cada canal.
+- **Próximos:** la misma lectura de Aloha llega ahora hasta hoy + 14 (una vez
+  por minuto; si falla, lo guardado). Van en `proximas`, aparte de
+  `reservas`: el aviso del cierre de caja no los cuenta. Sin los bloqueos de
+  grupos ($0 o $1). En otra moneda se muestra su moneda, sin inventar pesos.
+
+**La regla para no sumar dos veces** (`conLoRegistrado`). El mismo pago puede
+estar en Eventia, en Aloha o en los dos, y nada los une. Entonces no se
+suman; lo pagado es **el mayor** de:
+
+1. lo que Aloha muestra pagado hoy;
+2. lo pagado antes del día de llegada (`pagado_antes`) más lo registrado en
+   Eventia, sin pasar del total de la reserva.
+
+| Caso (total $130.000 salvo la 992) | Lo pagado |
+|---|---|
+| $130.000 solo en Eventia | $130.000 |
+| $130.000 en Eventia y después en Aloha | $130.000 |
+| Abono de $65.000 antes y $30.000 registrados | $95.000 |
+| La 992: $144.738 de Airbnb y $30.000 de extras, antes y después de anotarlos en Aloha | $174.738 |
+| $50.000 solo en Aloha y $80.000 solo en Eventia, el mismo día | $80.000 hasta anotar lo que falta |
+
+- Lo ya boleteado o solicitado se descuenta igual que siempre: anotar después
+  el pago en Aloha no trae la cabaña de vuelta.
+- **Vale para todos los cargos**, en la lista y al emitir: si operaciones
+  mirara solo Aloha, lo solicitado por recepción le saldría en «Revisar».
+- **Cuándo aparece no cambia** (§5.6): con el check-in en Aloha, o al día
+  siguiente de la llegada. Pagada y sin check-in, el primer bloque dice
+  «Falta check-in».
+- **En otra moneda** no se comparan pesos con dólares: sin abono previo, los
+  pesos son los registrados; con abono, los escribe quien emite (§4.3).
+- Si Aloha baja lo pagado antes (un reembolso), `pagado_antes` baja también.
+- **Límite conocido:** se equivoca hacia menos. Un extra cobrado que no está
+  cargado en el total de Aloha no se pide hasta cargarlo allá.

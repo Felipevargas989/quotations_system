@@ -138,6 +138,51 @@ export const faltaEnOtraMoneda = (
   return Date.parse(r.pago_visto_en) > Date.parse(b.ultimo);
 };
 
+/**
+ * LO PAGADO, CON LO QUE REGISTRÓ RECEPCIÓN (doc 26 §7.1; Felipe,
+ * 16-12-2026). El mismo pago puede estar en Eventia, en Aloha o en los dos, y
+ * Aloha no dice cuál es cuál. Nunca se suman: manda EL MAYOR de dos cuentas,
+ *   - lo que Aloha muestra pagado hoy;
+ *   - lo pagado antes de llegar (no pasa por recepción) más lo registrado,
+ *     sin pasar del total de la reserva.
+ * Si un pago del día está solo en Aloha y otro solo en Eventia, se pide el
+ * mayor y el resto aparece al anotarlo en Aloha: se equivoca hacia menos,
+ * nunca hacia más.
+ *
+ * En otra moneda no se comparan pesos con dólares. Sin nada pagado antes, lo
+ * registrado son los pesos del voucher: se boletean esos. Con algo pagado
+ * antes, los pesos los escribe quien emite (§4.3), y vuelve a la lista solo
+ * por un pago registrado después del documento, no al anotarlo en Aloha.
+ */
+export const conLoRegistrado = (
+  r: ReservaDeAloha,
+  pagos: { reserva_id: string; monto: number; registrado_en: string }[],
+): ReservaDeAloha => {
+  const suyos = pagos.filter((p) => p.reserva_id === r.reserva_id);
+  const registrado = suyos.reduce((s, p) => s + p.monto, 0);
+  if (registrado <= 0) return r;
+  const antes = r.pagado_antes ?? 0;
+  if (!enOtraMoneda(r)) {
+    const pagado = Math.max(r.pagado, Math.min(r.total, antes + registrado));
+    return { ...r, pagado, saldo: Math.max(0, r.total - pagado) };
+  }
+  if (antes <= 0)
+    return {
+      ...r,
+      moneda: 'CLP',
+      pagado_en_moneda: null,
+      total: registrado,
+      pagado: registrado,
+      saldo: 0,
+    };
+  return {
+    ...r,
+    pago_visto_en: suyos
+      .map((p) => p.registrado_en)
+      .reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b)),
+  };
+};
+
 /** Cuántos pesos puede valer uno, para atajar un cero de más o de menos. */
 const PESOS_POSIBLES: Record<string, readonly [number, number]> = {
   USD: [500, 2000],

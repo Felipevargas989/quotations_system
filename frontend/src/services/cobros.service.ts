@@ -47,8 +47,12 @@ export interface CanalDeVenta {
 export interface CobrosDeHoy {
   usa_aloha: boolean;
   caja_abierta: boolean;
+  /** El día de hoy en Chile, «2026-12-16». */
+  hoy?: string;
   canales: CanalDeVenta[];
   reservas: CobroDeCabana[];
+  /** Las que llegan en los próximos 14 días: solo para mirar. */
+  proximas?: CobroDeCabana[];
 }
 
 const deLaReserva = (id: string) =>

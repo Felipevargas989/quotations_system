@@ -12,6 +12,7 @@ import {
 import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { masAntiguosPrimero } from "./antiguedad";
+import { diaMes } from "./rotuloDeCabana";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
@@ -26,6 +27,7 @@ import {
   FilaDeLaPregunta,
   PreguntaDeNoEmitir,
 } from "./TablaDePendientes";
+import { FilaDeRecepcion, TablaDeRecepcion } from "./TablaDeRecepcion";
 import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
 import type { DatosDeLaFila, FilaParaEmitir, ResultadoDeLaFila } from "./tanda";
 import { matchesSearch } from "../../utils/searchMatch";
@@ -47,10 +49,6 @@ import { matchesSearch } from "../../utils/searchMatch";
 // recepción) la saca de la lista sin emitir: se boleteó fuera de Eventia.
 // La reserva en dólares (doc 26 §4.3; Felipe, 14-12-2026) muestra lo pagado
 // en su moneda y pide los pesos del voucher al emitir o al sacarla.
-
-/** «18-12» desde «2026-12-18»: la fecha de Aloha ya es del día, sin hora. */
-const diaMes = (f: string | null) =>
-  f ? `${f.slice(8, 10)}-${f.slice(5, 7)}` : "";
 
 /** El chip de por qué está en la lista (doc 26 §5.6): una palabra, con su
  *  color; el detalle va en el `title`. */
@@ -77,7 +75,7 @@ function ChipDeLaReserva({ r }: { readonly r: ReservaPorBoletear }) {
     ? {
         texto: "Revisar",
         clase: "bg-red-100 text-red-800",
-        detalle: "Se boleteó más de lo que hoy figura pagado en Aloha.",
+        detalle: "Se boleteó más de lo que hoy figura pagado.",
       }
     : r.en_camino
       ? {
@@ -317,15 +315,121 @@ function Fila({
           />
         </FilaDeLaPregunta>
       )}
-      {r.revisar && (
-        <tr className="bg-red-50">
-          <td colSpan={7} className="px-3 pb-2 text-xs text-red-700">
-            Se boleteó {clp(r.boleteado)} y en Aloha hoy figura pagado{" "}
-            {suMoneda ?? clp(r.pagado)}: un pago se revirtió o se reembolsó
-            después de boletear. Se arregla con una nota de crédito.
-          </td>
-        </tr>
-      )}
+      <AvisoDeRevisar r={r} columnas={7} />
+    </>
+  );
+}
+
+/** Boleteada de más: por qué está en rojo y cómo se arregla. */
+function AvisoDeRevisar({
+  r,
+  columnas,
+}: {
+  readonly r: ReservaPorBoletear;
+  readonly columnas: number;
+}) {
+  if (!r.revisar) return null;
+  return (
+    <tr className="bg-red-50">
+      <td colSpan={columnas} className="px-4 pb-2 text-xs text-red-700">
+        Se boleteó {clp(r.boleteado)} y hoy figura pagado{" "}
+        {enSuMoneda(r) ?? clp(r.pagado)}: un pago se revirtió, se reembolsó o se
+        quitó después de boletear. Se arregla con una nota de crédito.
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * La fila de recepción (doc 26 §7.1): las mismas columnas de «Check-in hoy» y
+ * «Próximos check-in», con un botón, «Solicitar»; pedida, dice «Solicitada».
+ */
+function FilaPorSolicitar({
+  r,
+  marcada,
+  onMarcar,
+  onSolicitar,
+  telefono,
+}: {
+  readonly r: ReservaPorBoletear;
+  readonly marcada: boolean;
+  readonly onMarcar?: (si: boolean) => void;
+  readonly onSolicitar: () => void;
+  readonly telefono: string | null;
+}) {
+  const suMoneda = enSuMoneda(r);
+  // Ya pedida y sin nada más por pedir: se muestra lo que se pidió.
+  const pedida = r.en_camino && r.por_boletear === 0 && !r.pide_monto;
+  const detalle = r.pide_monto
+    ? "pide los pesos"
+    : pedida
+      ? "pedido"
+      : r.boleteado > 0
+        ? `ya pedido ${clp(r.boleteado)}`
+        : "pagado";
+  return (
+    <>
+      <FilaDeRecepcion
+        fondo={
+          marcada
+            ? "bg-blue-50"
+            : r.revisar
+              ? "bg-red-50"
+              : r.atrasada
+                ? "bg-amber-50"
+                : "bg-white"
+        }
+        casilla={
+          onMarcar && (
+            <input
+              type="checkbox"
+              aria-label={`Marcar ${cabanaDe(r)}`}
+              checked={marcada}
+              onChange={(ev) => onMarcar(ev.target.checked)}
+            />
+          )
+        }
+        reserva={r}
+        correo={r.correo ?? (telefono ? `Tel. ${telefono}` : "Sin correo")}
+        bajoElCanal={
+          r.motivo === "sin_check_in" ? (
+            <span
+              title={CHIP_DEL_MOTIVO.sin_check_in.detalle}
+              className="text-orange-700"
+            >
+              Sin check-in
+            </span>
+          ) : r.motivo ? (
+            <span className="text-emerald-700">Check-in</span>
+          ) : null
+        }
+        monto={
+          pedida
+            ? clp(r.boleteado)
+            : r.pide_monto && suMoneda
+              ? suMoneda
+              : clp(r.por_boletear)
+        }
+        detalle={detalle}
+        accion={
+          r.revisar ? (
+            <ChipDeLaReserva r={r} />
+          ) : r.en_camino ? (
+            <span className="inline-block whitespace-nowrap rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">
+              Solicitada
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onSolicitar}
+              className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Solicitar
+            </button>
+          )
+        }
+      />
+      <AvisoDeRevisar r={r} columnas={6} />
     </>
   );
 }
@@ -409,6 +513,25 @@ export default function CabanasPorBoletear({
     void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
     void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
   };
+  const marcarTodas = (
+    <input
+      type="checkbox"
+      aria-label="Marcar todas"
+      checked={
+        marcables.length > 0 &&
+        marcables.every((r) => marcadas.has(r.reserva_id))
+      }
+      onChange={(ev) =>
+        setMarcadas((m) => {
+          const n = new Set(m);
+          for (const r of marcables)
+            if (ev.target.checked) n.add(r.reserva_id);
+            else n.delete(r.reserva_id);
+          return n;
+        })
+      }
+    />
+  );
   return (
     <div className="space-y-3">
       {enTanda && (
@@ -434,6 +557,13 @@ export default function CabanasPorBoletear({
         buscar={buscar}
         onBuscar={setBuscar}
         placeholder="Buscar por reserva, cabaña, huésped o correo"
+        aviso={
+          solicita && marcables.length > 1 ? (
+            <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-gray-700">
+              {marcarTodas} Todas
+            </label>
+          ) : null
+        }
         accion={
           <div className="flex items-center gap-2">
             <button
@@ -460,43 +590,40 @@ export default function CabanasPorBoletear({
               : null
         }
       >
-        <table className={CLASE_TABLA_DE_PENDIENTES}>
-          <CabeceraDePendientes
-            casilla={
-              <input
-                type="checkbox"
-                aria-label="Marcar todas"
-                checked={
-                  marcables.length > 0 &&
-                  marcables.every((r) => marcadas.has(r.reserva_id))
-                }
-                onChange={(ev) =>
-                  setMarcadas((m) => {
-                    const n = new Set(m);
-                    for (const r of marcables)
-                      if (ev.target.checked) n.add(r.reserva_id);
-                      else n.delete(r.reserva_id);
-                    return n;
-                  })
-                }
-              />
-            }
-          />
-          <tbody>
+        {solicita ? (
+          <TablaDeRecepcion titulo="Pendientes de boleta o factura">
             {reservas.map((r) => (
-              <Fila
+              <FilaPorSolicitar
                 key={r.reserva_id}
                 r={r}
                 telefono={telefonoDe(r.reserva_id)}
-                solicita={solicita}
                 marcada={marcadas.has(r.reserva_id)}
                 onMarcar={
                   esMarcable(r) ? (si) => marcar(r.reserva_id, si) : undefined
                 }
+                onSolicitar={() => setEnTanda([r])}
               />
             ))}
-          </tbody>
-        </table>
+          </TablaDeRecepcion>
+        ) : (
+          <table className={CLASE_TABLA_DE_PENDIENTES}>
+            <CabeceraDePendientes casilla={marcarTodas} />
+            <tbody>
+              {reservas.map((r) => (
+                <Fila
+                  key={r.reserva_id}
+                  r={r}
+                  telefono={telefonoDe(r.reserva_id)}
+                  solicita={solicita}
+                  marcada={marcadas.has(r.reserva_id)}
+                  onMarcar={
+                    esMarcable(r) ? (si) => marcar(r.reserva_id, si) : undefined
+                  }
+                />
+              ))}
+            </tbody>
+          </table>
+        )}
       </CajaDePendientes>
     </div>
   );
