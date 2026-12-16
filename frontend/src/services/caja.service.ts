@@ -134,16 +134,18 @@ export interface LineaDelCuadre {
   documentos: number;
   /** §9.86: los ingresos anotados con este medio (opcional). */
   ingresos?: number;
+  /** Doc 26 §7: cuánto de lo vendido son pagos de cabañas. */
+  cabanas?: number;
 }
 
-/** Doc 26 §6: un pago de cabaña registrado en Aloha con la caja abierta. */
+/** Doc 26 §6: un pago de cabaña registrado con la caja abierta. */
 export interface PagoDeAlohaDelCierre {
   id: number;
   codigo: string | null;
   huesped: string | null;
   cabana: string | null;
   monto: number;
-  medio: "efectivo" | "tarjeta";
+  medio: MedioDePago | "tarjeta";
   registrado_en: string;
 }
 

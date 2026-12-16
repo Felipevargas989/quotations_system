@@ -1,5 +1,9 @@
 # 26 · Aloha y las boletas de las cabañas
 
+> **Estado (16-12-2026):** §7, «Registrar pago» de las cabañas en
+> recepción, con el canal de cada reserva (migración 251), rama
+> `feature/pago-de-cabana`. Reemplaza a C1, C2 y C4 del §6.
+>
 > **Estado (02-12-2026):** §5.6, «Cabañas» aparece al check-in y no al
 > pagar: **en producción desde el 02-12-2026** (rama
 > `feature/cabanas-al-check-in`, sin migración). El §5.5 (cabañas a mano,
@@ -414,3 +418,52 @@ prográmalo"*.
   `amount.amount`, `method`). El lector acepta varias formas; si no
   encuentra el pago, el motor anota un aviso con los campos que trae la
   reserva y la caja no lo cuenta. Se confirma con el primer pago real.
+
+**Medido el 16-12-2026:** la API externa de Aloha **no trae los pagos** ni
+el canal de la reserva. `pagos_de_aloha` quedó vacía y la caja no contó
+ninguna cabaña (seis pagos con tarjeta por $569.000 desde el 06-12). Lo
+reemplaza el §7.
+
+## 7. «Registrar pago»: recepción cobra la cabaña en Eventia (Felipe, 16-12-2026)
+
+Felipe, al ver la primera maqueta: *"demasiados botones… debe ser registrar
+pago… un modal que se abra. Y en ese modal identificar desde qué OTA
+viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
+*"me gustó el modal, me gustó cómo funciona… probemos en producción"*.
+
+| # | Decisión |
+|---|---|
+| P1 | «Cobros de cabañas», arriba en la pestaña Cabañas: las que llegan hoy y las que siguen sin cobro, con **un solo botón**, «Registrar pago». Resuelta, el chip («Pagada», «Cobra Airbnb») abre la misma ventana para corregir. |
+| P2 | La ventana: de dónde viene la reserva, el monto (lo que falta) y con qué pagó. **Exige la caja abierta** y el pago entra a ese turno. |
+| P3 | **Quién cobra cada canal** es una lista editable (`cobro_por_canal`), para quien revisa los cierres: nosotros, el canal, o tarjeta virtual. Dicho por Felipe: **Expedia la cobramos nosotros**. Sin definir, la ventana lo avisa y se cobra normal. |
+| P4 | Lo pagado en Aloha **antes del día de llegada** (`pagado_antes`) no se cobra de nuevo ni entra a la caja. |
+| P5 | La caja cuenta **solo** lo registrado en Eventia (`origen = 'eventia'`): si algún día Aloha manda los pagos, no se suman dos veces. |
+| P6 | Quitar un pago: con su caja abierta, recepción; cerrada, solo con «Revisar cierres». No se borra: queda quién y cuándo. |
+| P7 | Al cerrar la caja se avisa qué cabañas con check-in no tienen cobro, sin montos y sin frenar el cierre. |
+| P8 | La boleta parte con el medio del pago registrado. |
+| P9 | Solo llegadas desde el 16-12-2026 (`COBRO_DESDE`). El pago se sigue anotando también en Aloha. |
+
+- **De dónde viene la reserva**, en este orden: lo elegido a mano; el
+  conector de Aloha; el correo del huésped (`@guest.booking.com` es
+  Booking, `expediapartnercentral.com` es Expedia).
+- **El conector** (`aloha/conector/`): `mcp.hospitality.aloha.co` sí trae el
+  canal, la nota y los pagos. Una persona de la empresa autoriza a Eventia
+  con su usuario de Aloha («Quién cobra cada canal» → «Conectar Aloha»;
+  OAuth con PKCE). El motor llama UNA herramienta, `get_bookings`, que solo
+  lee. Los permisos se guardan cifrados (`conexion_con_aloha`). Se caduca
+  con 30 días sin uso. Si falla, se elige a mano: nunca frena un cobro.
+  ⚠ El cifrado sale de `ALOHA_API_KEY`: si esa llave cambia, hay que
+  conectar de nuevo.
+  **APAGADO (medido el 16-12-2026):** Aloha rechaza registrar a Eventia
+  (422, «La URL de redirección no está permitida»): solo acepta volver a
+  direcciones de su lista. Hay que pedirles que agreguen
+  `https://api-rest-production-d404.up.railway.app/aloha/conector/vuelta`;
+  después se prende con `ALOHA_CONECTOR=si` en el motor y aparece «Conectar
+  Aloha». Mientras, el canal sale del correo o lo elige recepción.
+- **Las llegadas se le piden a Aloha** (`GET /bookings?from&to`, con la llave
+  de siempre) al abrir la lista, a lo más una vez por minuto: los avisos solo
+  cuentan los pagos y el check-in, y la cabaña que llega debiendo todo no se
+  conocía (48 guardadas, ninguna sin pago). Si Aloha no responde, la lista
+  sale con lo ya guardado.
+- **Reservas en otra moneda:** los pesos se escriben (los del voucher) y con
+  el pago queda cerrada.
