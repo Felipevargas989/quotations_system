@@ -6,9 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AlohaClient } from 'src/aloha/aloha.client';
 import { CANALES, nombreDelCanal, type QuienCobra } from 'src/aloha/canales';
 import { ConectorDeAlohaService } from 'src/aloha/conector/conector.service';
 import {
+  cambioEnAloha,
   ReservasDeAlohaRepository,
   type ReservaDeAloha,
 } from 'src/aloha/reservas.repository';
@@ -16,7 +18,7 @@ import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import { CajaRepository } from '../caja/caja.repository';
-import { filaDeCobro, filasDeCobro, leTocaCobro } from './cobro';
+import { COBRO_DESDE, filaDeCobro, filasDeCobro, leTocaCobro } from './cobro';
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
 import {
@@ -27,6 +29,9 @@ import {
 } from './por-boletear';
 
 const nombreDe = (u: User) => (u.full_name ?? '').trim().slice(0, 60) || null;
+/** Cada cuánto se le preguntan a Aloha las llegadas, y cuántos días atrás. */
+const ESPERA = 60_000;
+const DIAS_ATRAS = 14;
 const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
 /**
@@ -36,6 +41,8 @@ const clp = (n: number) => `$${n.toLocaleString('es-CL')}`;
  */
 @Injectable()
 export class CobrosService {
+  private readonly leidas = new Map<number, number>();
+
   constructor(
     private readonly reservas: ReservasDeAlohaRepository,
     private readonly cobros: CobrosRepository,
@@ -43,8 +50,53 @@ export class CobrosService {
     private readonly conector: ConectorDeAlohaService,
     private readonly permisos: PermisosService,
     private readonly logger: PinoLogger,
+    private readonly aloha: AlohaClient,
   ) {
     this.logger.setContext(CobrosService.name);
+  }
+
+  /**
+   * Trae de Aloha las que llegan, pagadas o no: los avisos solo cuentan los
+   * pagos y el check-in, así que la que llega debiendo todo no se conocía.
+   * Nunca lanza: sin Aloha, la lista sale con lo que ya se sabe.
+   */
+  private async traerLlegadas(companyId: number, hoy: string): Promise<void> {
+    if (!this.aloha.conectado || hoy < COBRO_DESDE) return;
+    if ((this.leidas.get(companyId) ?? 0) > Date.now() - ESPERA) return;
+    this.leidas.set(companyId, Date.now());
+    const atras = hoyEnChile(new Date(Date.now() - DIAS_ATRAS * 86_400_000));
+    const desde = atras > COBRO_DESDE ? atras : COBRO_DESDE;
+    try {
+      const [llegan, guardadas] = await Promise.all([
+        this.aloha.llegadas(desde, hoy),
+        this.reservas.candidatas(companyId, desde),
+      ]);
+      const antes = new Map(guardadas.map((r) => [r.reserva_id, r]));
+      const estan = new Set(llegan.map((r) => r.id));
+      // Estaba en esos días y Aloha ya no la trae: le cambiaron la fecha.
+      const movidas = guardadas.filter(
+        (r) =>
+          (r.llegada ?? '') >= desde &&
+          leTocaCobro(r, hoy) &&
+          !estan.has(r.reserva_id),
+      );
+      const releidas = await Promise.allSettled(
+        movidas.map((r) => this.aloha.reserva(r.reserva_id)),
+      );
+      const todas = [
+        ...llegan,
+        ...releidas.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : [])),
+      ];
+      await Promise.all(
+        todas
+          .filter((r) => cambioEnAloha(r, antes.get(r.id)))
+          .map((r) => this.reservas.guardar(companyId, r)),
+      );
+    } catch (e) {
+      this.logger.warn(
+        `no se pudieron leer las llegadas de Aloha: ${(e as Error)?.message ?? 'error'}`,
+      );
+    }
   }
 
   async lista(user: User) {
@@ -57,6 +109,7 @@ export class CobrosService {
         reservas: [],
       };
     const hoy = hoyEnChile();
+    await this.traerLlegadas(companyId, hoy);
     const leer = async () =>
       (await this.reservas.candidatas(companyId, desdeDePorBoletear())).filter(
         (r) => leTocaCobro(r, hoy),

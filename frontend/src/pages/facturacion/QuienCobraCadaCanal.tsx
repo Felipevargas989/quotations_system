@@ -76,33 +76,35 @@ export default function QuienCobraCadaCanal({
       onCerrar={onCerrar}
     >
       <div className="space-y-4 text-sm">
-        <div
-          className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
-            c?.conectado
-              ? "bg-emerald-50 text-emerald-800"
-              : "bg-amber-50 text-amber-800"
-          }`}
-        >
-          <span className="min-w-0 flex-1">
-            <strong className="block">
-              {c?.conectado ? "Aloha conectado" : "Aloha sin conectar"}
-            </strong>
-            <span className="block text-xs">
-              {c?.conectado
-                ? "De dónde viene cada reserva llega solo."
-                : (c?.error ??
-                  "Sin conectar, recepción elige de dónde viene cada reserva.")}
-            </span>
-          </span>
-          <button
-            type="button"
-            disabled={guardando === "aloha"}
-            onClick={() => void conectar()}
-            className="shrink-0 rounded-lg border border-current px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+        {(c?.disponible || c?.conectado) && (
+          <div
+            className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
+              c?.conectado
+                ? "bg-emerald-50 text-emerald-800"
+                : "bg-amber-50 text-amber-800"
+            }`}
           >
-            {c?.conectado ? "Conectar de nuevo" : "Conectar Aloha"}
-          </button>
-        </div>
+            <span className="min-w-0 flex-1">
+              <strong className="block">
+                {c?.conectado ? "Aloha conectado" : "Aloha sin conectar"}
+              </strong>
+              <span className="block text-xs">
+                {c?.conectado
+                  ? "De dónde viene cada reserva llega solo."
+                  : (c?.error ??
+                    "Sin conectar, recepción elige de dónde viene cada reserva.")}
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={guardando === "aloha"}
+              onClick={() => void conectar()}
+              className="shrink-0 rounded-lg border border-current px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            >
+              {c?.conectado ? "Conectar de nuevo" : "Conectar Aloha"}
+            </button>
+          </div>
+        )}
         <ul className="divide-y divide-gray-100">
           {canales.map((x) => (
             <li key={x.canal} className="flex items-center gap-3 py-2">

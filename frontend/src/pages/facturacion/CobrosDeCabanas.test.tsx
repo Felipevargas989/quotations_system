@@ -28,7 +28,13 @@ vi.mock("../../services/cobros.service", () => ({
   quitarPago: vi.fn(() => Promise.resolve({})),
   ponerQuienCobra: vi.fn(() => Promise.resolve([])),
   getConexionConAloha: vi.fn(() =>
-    Promise.resolve({ conectado: false, por: null, desde: null, error: null }),
+    Promise.resolve({
+      disponible: true,
+      conectado: false,
+      por: null,
+      desde: null,
+      error: null,
+    }),
   ),
   conectarConAloha: vi.fn(),
 }));

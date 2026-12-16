@@ -82,6 +82,24 @@ export const filaDeLaReserva = (r: ReservaDeAlohaApi) => {
   };
 };
 
+/** ¿Lo que dice Aloha es distinto de lo guardado? Una cancelada que Eventia
+ *  nunca tuvo no se guarda. Pura (doc 26 §7). */
+export const cambioEnAloha = (
+  r: ReservaDeAlohaApi,
+  antes: ReservaDeAloha | undefined,
+): boolean => {
+  const f = filaDeLaReserva(r);
+  if (!antes) return !['cancelled', 'no_show'].includes(f.estado ?? '');
+  return (
+    f.estado !== antes.estado ||
+    f.total !== antes.total ||
+    f.pagado !== antes.pagado ||
+    f.numero !== antes.numero ||
+    f.llegada !== antes.llegada ||
+    f.salida !== antes.salida
+  );
+};
+
 /** Cuándo se vio el pago: ahora si lo pagado subió (o es la primera vez
  *  con algo pagado); si no, lo que ya estaba. Pura. */
 export const pagoVistoEn = (
