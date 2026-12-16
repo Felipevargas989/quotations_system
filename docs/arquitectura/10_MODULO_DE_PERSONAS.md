@@ -2372,6 +2372,28 @@ link ya le mostró» y solo decide si hay que prepararlo de nuevo.
 
 Pruebas: `mis-pagos.spec.ts` (motor) y `mesDeTurnos.test.ts`.
 
+### 27.2 El link de cada uno, siempre a la vista (15-12-2026; sin migración)
+
+**El pedido (Felipe, 15-12):** *«¿No todos deberían tener el botón con su
+propio link y yo decidir a quién enviárselo? […] Y que en la parte donde dice
+por confirmar aparecieran solamente cuando hay por confirmar.»*
+
+1. **«Copiar link» sale junto con la ficha**, sin esperar al link: si todavía
+   viene en camino, el clic lo espera. Lo tiene toda persona freelance no
+   bloqueada, con o sin turnos por venir. La planta, solo si tiene un turno
+   freelance por venir.
+2. **Lo crea `TurnosService.linkDe`** (POST `/turnos/enlaces/:persona`). El
+   vigente conserva su código. Sin turnos, los 30 días de gracia del §27.1
+   corren desde hoy; y enviarlo (copiar o WhatsApp) le da al menos 30 más.
+3. **La ficha lo pide en un solo lugar.** Si lo crearan dos a la vez, el
+   copiado podría no ser el que quedó guardado.
+4. **La franja de la ficha y la lista de Planificación muestran solo lo que
+   falta:** quien tiene algo por confirmar o avisó que no puede
+   (`conAlgoPendiente`). Sin nadie pendiente, el botón de Planificación no sale.
+
+Pruebas: `confirmar-turnos.spec.ts`, `LinkDeConfirmacion.test.tsx` y
+`ConfirmacionesDePlanificacion.test.tsx`.
+
 ## 28. LA HOJA DEL PLAN DEL DÍA CON EL FORMATO DE LA CASA (14-12-2026; sin migración)
 
 Felipe: *«quedó como muy plana cuando se imprime»*. Vio tres maquetas; la

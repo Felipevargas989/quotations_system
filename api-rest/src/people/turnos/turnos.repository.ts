@@ -69,7 +69,9 @@ export class TurnosRepository {
   async marcar(
     companyId: number,
     personId: number,
-    cambios: Partial<Pick<EnlaceDeTurnos, 'enviado_en' | 'abierto_en'>>,
+    cambios: Partial<
+      Pick<EnlaceDeTurnos, 'enviado_en' | 'abierto_en' | 'hasta'>
+    >,
   ) {
     const { error } = await this.enlaces
       .update(cambios)

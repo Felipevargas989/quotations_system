@@ -355,6 +355,47 @@ describe('El link para confirmar turnos', () => {
     });
   });
 
+  it('todos tienen link, también sin turnos, y no cambia al pedirlo de nuevo', async () => {
+    const { turnos, tablas, codigoDe } = armar();
+    tablas.people.push({
+      id: 18,
+      company_id: 1,
+      status: 'activa',
+      name: 'Ana Ruiz',
+      phone: null,
+    });
+    const { url } = await turnos.linkDe(1, 18, 'u1');
+    expect(url).toBe(`https://www.eventi-app.com/t/${codigoDe(18)}`);
+    expect((await turnos.linkDe(1, 18, 'u1')).url).toBe(url);
+    const v = await turnos.ver(codigoDe(18));
+    expect(v).toMatchObject({ nombre: 'Ana', turnos: [], trabajados: [] });
+    // Enviarlo le da 30 días desde hoy; vencido, nace otro.
+    const e = tablas.enlaces_de_turnos.find((x) => x.person_id === 18)!;
+    e.hasta = masDias(HOY, -29);
+    await turnos.marcarEnviado(1, 18);
+    expect(e.hasta).toBe(HOY);
+    e.hasta = masDias(HOY, -31);
+    expect((await turnos.linkDe(1, 18, 'u1')).url).not.toBe(url);
+    // Con turnos, es el mismo link de la planificación, hasta el último.
+    const deMatias = await turnos.linkDe(1, 16, 'u1');
+    expect(deMatias.url).toContain(codigoDe(16));
+    expect(
+      tablas.enlaces_de_turnos.find((x) => x.person_id === 16)?.hasta,
+    ).toBe(D2);
+    await turnos.marcarEnviado(1, 16);
+    expect(
+      tablas.enlaces_de_turnos.find((x) => x.person_id === 16)?.hasta,
+    ).toBe(D2);
+  });
+
+  it('sin link para alguien bloqueado ni de otra empresa', async () => {
+    const { turnos, tablas } = armar();
+    tablas.people[0].status = 'bloqueada';
+    await expect(turnos.linkDe(1, 16, 'u1')).rejects.toThrow('bloqueada');
+    await expect(turnos.linkDe(1, 90, 'u1')).rejects.toThrow('No encontramos');
+    expect(tablas.enlaces_de_turnos).toHaveLength(0);
+  });
+
   it('la lista trae el WhatsApp escrito, y sabe si lo abrió', async () => {
     const { turnos, ver } = await preparado();
     const de = async (id: number) =>

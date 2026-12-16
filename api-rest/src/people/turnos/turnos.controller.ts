@@ -43,6 +43,17 @@ export class TurnosController {
     );
   }
 
+  /** El link de una persona, tenga o no turnos por venir. */
+  @Permiso('personal')
+  @Post('enlaces/:persona')
+  @HttpCode(200)
+  linkDe(
+    @Param('persona', ParseIntPipe) persona: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.turnos.linkDe(user.company_id, persona, user.id ?? null);
+  }
+
   @Permiso('personal')
   @Post('enlaces/:persona/enviado')
   @HttpCode(200)
