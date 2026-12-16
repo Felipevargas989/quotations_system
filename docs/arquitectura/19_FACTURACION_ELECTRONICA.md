@@ -5037,3 +5037,40 @@ en los documentos"*.
 
 Solo motor, sin migración. Pruebas: `copia-del-pdf.spec.ts` y
 `storage.service.spec.ts`.
+
+### 9.86 Movimientos de caja después del cierre (16-12-2026; migración 250)
+
+Felipe, 15-12: *"en caja debería poder meter un editar, por ejemplo hoy pagué
+un evento con la caja de recepción y la chica no sabía, entonces podría yo
+editarlo e ingresar los montos… para meter los ingresos, gastos o retiros al
+final del día que recepción no sabe que pasaron"*.
+
+El caso medido: recepción declaró $501.300 en débito y Eventia esperaba
+$22.500. De la diferencia, $348.800 son el monto del pago con tarjeta del
+evento 798, registrado ese día.
+
+1. En el cierre, «Movimientos del turno» trae **«Anotar movimiento»** y
+   **«Traer pago de un evento»**, y cada movimiento se **corrige** o se
+   **quita**. Solo con la caja cerrada y solo quien revisa
+   (`caja_revision`). Con la caja abierta se anota en la caja, como siempre.
+2. **Lo que declaró recepción no se toca.** Cambia lo esperado, y con él la
+   diferencia. Un cierre ya revisado sigue revisado.
+3. **Un ingreso puede ser con efectivo, débito, crédito o transferencia** y
+   suma a lo esperado de ese medio (`cuadrar`). No es venta. Un retiro o un
+   gasto sale siempre del efectivo.
+4. **El pago de un evento se elige, no se escribe:** los registrados en
+   Eventia con fecha de los días del turno (hora de Chile), uno por
+   `pago_grupo`. Entra una sola vez a una caja (índice único). «Tarjeta» no
+   dice si fue débito o crédito: se pregunta. De él se corrige solo el medio.
+5. **Todo queda escrito:** la corrección guarda lo que decía antes, quién y
+   cuándo (`cambios`); lo quitado deja de contar y se ve tachado con quién lo
+   quitó.
+
+**Ojo:** si recepción ya boleteó o facturó ese mismo pago en el turno, la
+plata ya cuenta por el documento; traerlo además la contaría dos veces.
+
+**Dónde vive:** `MovimientosDelCierreService`, `CajaRepository`
+(`movimientos` deja fuera lo quitado), `MovimientosDelCierre`,
+`FormularioDelMovimiento`, `TraerPagoDeEvento` y `BotonesDelMedio`. Pruebas:
+`caja-despues-del-cierre.spec.ts` y los casos «§9.86» de
+`CierresDeCaja.test.tsx`. La 250 va ANTES del motor.

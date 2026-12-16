@@ -18,6 +18,7 @@ import { CajaService } from './caja/caja.service';
 import { FacturasAnterioresController } from './facturas-anteriores/facturas-anteriores.controller';
 import { FacturasAnterioresRepository } from './facturas-anteriores/facturas-anteriores.repository';
 import { FacturasAnterioresService } from './facturas-anteriores/facturas-anteriores.service';
+import { MovimientosDelCierreService } from './caja/movimientos-del-cierre.service';
 import { FacturasTraidasController } from './facturas-traidas/facturas-traidas.controller';
 import { FacturasTraidasRepository } from './facturas-traidas/facturas-traidas.repository';
 import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.service';
@@ -97,6 +98,7 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     BoletasDeAlohaService,
     BoleteadoDeAlohaRepository,
     CajaService,
+    MovimientosDelCierreService,
     CajaRepository,
     PulserasService,
     PulserasRepository,

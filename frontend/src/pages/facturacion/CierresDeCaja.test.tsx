@@ -28,6 +28,11 @@ vi.mock("../../services/caja.service", () => ({
   getCierre: vi.fn(),
   corregirMedio: vi.fn(),
   revisarCierre: vi.fn(),
+  anotarEnElCierre: vi.fn(),
+  corregirMovimiento: vi.fn(),
+  quitarMovimiento: vi.fn(),
+  getPagosDeEventos: vi.fn(),
+  traerPagoDeEvento: vi.fn(),
 }));
 const c = vi.mocked(caja);
 
@@ -238,6 +243,152 @@ describe("los cierres de la caja (§9.43)", () => {
     expect(
       screen.getByText("sencillo + ventas + ingresos − retiros − gastos"),
     ).toBeInTheDocument();
+  });
+
+  // §9.86: lo que recepción no supo, con la caja ya cerrada.
+  const losMovimientos = async () => {
+    abrir();
+    fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
+    return (await screen.findByText("Movimientos del turno"))
+      .parentElement as HTMLElement;
+  };
+
+  it("§9.86: trae el pago de un evento; con «Tarjeta» hay que elegir débito o crédito", async () => {
+    c.getPagosDeEventos.mockResolvedValue([
+      {
+        pago_grupo: "g1",
+        monto: 348800,
+        numero: 798,
+        cliente: "Club de Adulto Mayor",
+        creado_en: "2026-11-09T22:32:00Z",
+        medio_en_eventia: "Tarjeta",
+        medio: null,
+      },
+    ]);
+    c.traerPagoDeEvento.mockResolvedValue({
+      ...CIERRE,
+      cuadre: {
+        ...CIERRE.cuadre,
+        lineas: CIERRE.cuadre.lineas.map((l) =>
+          l.medio === "debito" ? { ...l, ingresos: 348800 } : l,
+        ),
+      },
+      movimientos: [
+        {
+          id: 9,
+          tipo: "ingreso",
+          monto: 348800,
+          motivo: "Evento 798 · Club de Adulto Mayor",
+          creado_por_nombre: "Felipe Vargas",
+          creado_en: "2026-11-10T12:00:00Z",
+          medio: "debito",
+          despues_del_cierre: true,
+          de_evento: true,
+        },
+      ],
+    });
+    const s = within(await losMovimientos());
+    fireEvent.click(s.getByRole("button", { name: "Traer pago de un evento" }));
+    fireEvent.click(await s.findByRole("button", { name: /798 · Club/ }));
+    const traer = s.getByRole("button", { name: "Traer a la caja" });
+    expect(traer).toBeDisabled();
+    fireEvent.click(s.getByRole("button", { name: "Débito" }));
+    fireEvent.click(traer);
+    expect(await s.findByText("Después del cierre")).toBeVisible();
+    expect(c.traerPagoDeEvento).toHaveBeenCalledWith(7, {
+      pago_grupo: "g1",
+      medio: "debito",
+    });
+    expect(screen.getByText("incluye $348.800 de ingresos")).toBeVisible();
+    // Del pago de un evento se corrige solo el medio.
+    fireEvent.click(s.getByRole("button", { name: /Corregir Evento 798/ }));
+    expect(s.queryByText("Monto")).toBeNull();
+    expect(s.getByRole("button", { name: "Crédito" })).toBeVisible();
+  });
+
+  it("§9.86: anota un gasto (siempre efectivo), corrige y quita con confirmación", async () => {
+    c.anotarEnElCierre.mockResolvedValue(CIERRE);
+    c.corregirMovimiento.mockResolvedValue(CIERRE);
+    c.quitarMovimiento.mockResolvedValue(CIERRE);
+    const s = within(await losMovimientos());
+    fireEvent.click(s.getByRole("button", { name: "Anotar movimiento" }));
+    fireEvent.click(s.getByRole("button", { name: "Gasto" }));
+    expect(s.queryByRole("group", { name: "Medio" })).toBeNull();
+    fireEvent.change(s.getByLabelText("Monto"), { target: { value: "5000" } });
+    fireEvent.change(s.getByLabelText("En qué se gastó"), {
+      target: { value: "Hielo" },
+    });
+    fireEvent.click(s.getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(c.anotarEnElCierre).toHaveBeenCalledWith(7, {
+        tipo: "gasto",
+        medio: "efectivo",
+        monto: 5000,
+        motivo: "Hielo",
+      }),
+    );
+    fireEvent.click(
+      await s.findByRole("button", { name: /Corregir Entregado/ }),
+    );
+    fireEvent.change(s.getByLabelText("Motivo"), {
+      target: { value: "Entregado a Camila" },
+    });
+    fireEvent.click(s.getByRole("button", { name: "Guardar cambio" }));
+    await waitFor(() =>
+      expect(c.corregirMovimiento).toHaveBeenCalledWith(
+        7,
+        1,
+        expect.objectContaining({ motivo: "Entregado a Camila", monto: 50000 }),
+      ),
+    );
+    fireEvent.click(await s.findByRole("button", { name: /Quitar Entregado/ }));
+    expect(c.quitarMovimiento).not.toHaveBeenCalled();
+    fireEvent.click(s.getByRole("button", { name: "Sí, quitar" }));
+    await waitFor(() => expect(c.quitarMovimiento).toHaveBeenCalledWith(7, 1));
+  });
+
+  it("§9.86: lo quitado y lo corregido quedan a la vista; con la caja abierta no hay botones", async () => {
+    const [retiro, ingreso] = CIERRE.movimientos!;
+    c.getCierre.mockResolvedValue({
+      ...CIERRE,
+      movimientos: [
+        {
+          ...retiro,
+          cambios: [
+            {
+              antes: {
+                tipo: "retiro",
+                monto: 40000,
+                motivo: "Entregado",
+                medio: "efectivo",
+              },
+              por: "Felipe Vargas",
+              en: "2026-11-10T12:00:00Z",
+            },
+          ],
+        },
+      ],
+      quitados: [
+        {
+          ...ingreso,
+          quitado_por_nombre: "Camila Carvajal",
+          quitado_en: "2026-11-10T12:30:00Z",
+        },
+      ],
+    });
+    const s = within(await losMovimientos());
+    expect(
+      s.getByText(/Antes: Retiro · \$40\.000 · Entregado\. Lo corrigió Felipe/),
+    ).toBeVisible();
+    expect(s.getByText(/Lo quitó Camila Carvajal/)).toBeVisible();
+    cleanup();
+    c.getCierre.mockResolvedValue({
+      ...CIERRE,
+      estado: "abierta",
+      cerrada_en: null,
+    });
+    const abierta = within(await losMovimientos());
+    expect(abierta.queryByRole("button")).toBeNull();
   });
 
   // Felipe, 09-11: *"que diga las dos"*. La hora sale en la zona y el

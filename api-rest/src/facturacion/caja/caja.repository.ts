@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { MedioDePago } from '../facturas/pago-de-la-factura';
 import type { DocumentoDelTurno } from './cuadre';
 
 /** Un turno de la caja de recepción, como se guarda (migración 199). */
@@ -37,6 +38,36 @@ export interface MovimientoDeCaja {
   motivo: string;
   creado_por_nombre: string | null;
   created_at: string;
+  // §9.86 (migración 250); opcionales: las pruebas de antes no los traen.
+  medio?: MedioDePago;
+  despues_del_cierre?: boolean;
+  pago_grupo?: string | null;
+  cambios?: CambioDeMovimiento[];
+  anulado_en?: string | null;
+  anulado_por_nombre?: string | null;
+}
+
+/** §9.86: una corrección, con lo que el movimiento decía antes. */
+export interface CambioDeMovimiento {
+  antes: {
+    tipo: TipoDeMovimiento;
+    monto: number;
+    motivo: string;
+    medio: MedioDePago;
+  };
+  por: string | null;
+  en: string;
+}
+
+/** §9.86: una parte de un pago de evento (un pago puede llenar varias
+ *  cuotas: todas llevan el mismo `pago_grupo`). */
+export interface ParteDePago {
+  pago_grupo: string;
+  monto: number;
+  medio: string | null;
+  creado_en: string;
+  numero: number | null;
+  cliente: string | null;
 }
 
 export interface CorreccionDeCaja {
@@ -85,6 +116,17 @@ const enTrozos = <T>(xs: T[]) =>
   Array.from({ length: Math.ceil(xs.length / TROZO) }, (_, i) =>
     xs.slice(i * TROZO, (i + 1) * TROZO),
   );
+
+const MOVIMIENTO =
+  'id, turno_id, tipo, monto, motivo, creado_por_nombre, created_at, medio, despues_del_cierre, pago_grupo, cambios, anulado_en, anulado_por_nombre';
+
+const comoMovimiento = (r: MovimientoDeCaja): MovimientoDeCaja => ({
+  ...r,
+  // Sin tipo (antes de la 208), retiro. §9.56: el gasto, aparte.
+  tipo: r.tipo === 'ingreso' || r.tipo === 'gasto' ? r.tipo : 'retiro',
+  monto: Number(r.monto),
+  creado_por_nombre: r.creado_por_nombre ?? null,
+});
 
 const TURNO =
   'id, company_id, caja, abierta_por, abierta_por_nombre, abierta_en, sencillo_inicial, cerrada_por, cerrada_por_nombre, cerrada_en, declarado_efectivo, declarado_debito, declarado_credito, declarado_transferencia, comentario, revisado_por, revisado_por_nombre, revisado_en, nota_revision';
@@ -231,7 +273,8 @@ export class CajaRepository {
     return data ? numeros(data as TurnoDeCaja) : null;
   }
 
-  /** Los ingresos y retiros de esos turnos, por hora (§9.51). */
+  /** Los ingresos y retiros de esos turnos, por hora (§9.51). Sin los
+   *  quitados (§9.86): lo que sale de acá es lo que cuenta. */
   async movimientos(
     companyId: number,
     turnoIds: number[],
@@ -239,20 +282,114 @@ export class CajaRepository {
     if (!turnoIds.length) return [];
     const { data, error } = await this.db
       .from('retiros_de_caja')
-      .select(
-        'id, turno_id, tipo, monto, motivo, creado_por_nombre, created_at',
-      )
+      .select(MOVIMIENTO)
       .eq('company_id', companyId)
       .in('turno_id', turnoIds)
+      .is('anulado_en', null)
       .order('created_at', { ascending: true });
     if (error) throw error;
-    return ((data ?? []) as MovimientoDeCaja[]).map((r) => ({
-      ...r,
-      // Sin tipo (antes de la 208), retiro. §9.56: el gasto, aparte.
-      tipo: r.tipo === 'ingreso' || r.tipo === 'gasto' ? r.tipo : 'retiro',
-      monto: Number(r.monto),
-      creado_por_nombre: r.creado_por_nombre ?? null,
+    return ((data ?? []) as MovimientoDeCaja[]).map(comoMovimiento);
+  }
+
+  /** §9.86: los quitados de un turno. No cuentan; se muestran tachados. */
+  async movimientosQuitados(
+    companyId: number,
+    turnoId: number,
+  ): Promise<MovimientoDeCaja[]> {
+    const { data, error } = await this.db
+      .from('retiros_de_caja')
+      .select(MOVIMIENTO)
+      .eq('company_id', companyId)
+      .eq('turno_id', turnoId)
+      .not('anulado_en', 'is', null)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return ((data ?? []) as MovimientoDeCaja[]).map(comoMovimiento);
+  }
+
+  /** §9.86: corrige o quita un movimiento que sigue contando; falso si no
+   *  es de ese turno o ya se quitó. */
+  async cambiarMovimiento(
+    companyId: number,
+    turnoId: number,
+    id: number,
+    cambio: Partial<
+      Pick<
+        MovimientoDeCaja,
+        | 'tipo'
+        | 'monto'
+        | 'motivo'
+        | 'medio'
+        | 'cambios'
+        | 'anulado_en'
+        | 'anulado_por_nombre'
+      >
+    > & { anulado_por?: string | null },
+  ): Promise<boolean> {
+    const { data, error } = await this.db
+      .from('retiros_de_caja')
+      .update(cambio)
+      .eq('company_id', companyId)
+      .eq('turno_id', turnoId)
+      .eq('id', id)
+      .is('anulado_en', null)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  /** §9.86: los pagos de eventos con fecha entre esos días (o solo uno). */
+  async pagosDeEventos(
+    companyId: number,
+    q: { desde: string; hasta: string; grupo?: string },
+  ): Promise<ParteDePago[]> {
+    let consulta = this.db
+      .from('payment_transactions')
+      .select(
+        'pago_grupo, amount, payment_method, created_at, quotations!inner(company_id, quotation_number, clients(name))',
+      )
+      .eq('quotations.company_id', companyId)
+      .gte('transaction_date', q.desde)
+      .lte('transaction_date', q.hasta)
+      .not('pago_grupo', 'is', null)
+      .order('created_at', { ascending: true });
+    if (q.grupo) consulta = consulta.eq('pago_grupo', q.grupo);
+    const { data, error } = await consulta;
+    if (error) throw error;
+    return (
+      (data ?? []) as unknown as {
+        pago_grupo: string;
+        amount: number | string;
+        payment_method: string | null;
+        created_at: string;
+        quotations: {
+          quotation_number: number | null;
+          clients: { name: string | null } | null;
+        };
+      }[]
+    ).map((p) => ({
+      pago_grupo: p.pago_grupo,
+      monto: Number(p.amount),
+      medio: p.payment_method,
+      creado_en: p.created_at,
+      numero: p.quotations.quotation_number,
+      cliente: p.quotations.clients?.name ?? null,
     }));
+  }
+
+  /** §9.86: cuáles de esos pagos ya están en alguna caja. */
+  async pagosEnCaja(companyId: number, grupos: string[]): Promise<Set<string>> {
+    if (!grupos.length) return new Set();
+    const { data, error } = await this.db
+      .from('retiros_de_caja')
+      .select('pago_grupo')
+      .eq('company_id', companyId)
+      .in('pago_grupo', grupos)
+      .is('anulado_en', null);
+    if (error) throw error;
+    return new Set(
+      ((data ?? []) as { pago_grupo: string }[]).map((r) => r.pago_grupo),
+    );
   }
 
   async agregarMovimiento(fila: {
@@ -263,6 +400,9 @@ export class CajaRepository {
     motivo: string;
     creado_por: string | null;
     creado_por_nombre: string;
+    medio?: MedioDePago;
+    despues_del_cierre?: boolean;
+    pago_grupo?: string | null;
   }): Promise<void> {
     const { error } = await this.db.from('retiros_de_caja').insert([fila]);
     if (error) throw error;
