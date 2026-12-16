@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
-import type { DocumentoDelTurno } from './cuadre';
+import type { DocumentoDelTurno, PagoParaCuadrar } from './cuadre';
 
 /** Un turno de la caja de recepción, como se guarda (migración 199). */
 export interface TurnoDeCaja {
@@ -91,7 +91,7 @@ export interface PagoDeAlohaDelTurno {
   cabana: string | null;
   monto: number;
   metodo: string;
-  medio: 'efectivo' | 'tarjeta';
+  medio: PagoParaCuadrar['medio'];
   registrado_en: string;
 }
 
@@ -442,6 +442,9 @@ export class CajaRepository {
       )
       .eq('company_id', companyId)
       .in('turno_de_caja_id', turnoIds)
+      // Doc 26 §7: cuenta lo que una persona registró en Eventia; un pago
+      // que algún día llegue en un aviso de Aloha no se suma otra vez.
+      .eq('origen', 'eventia')
       .not('medio', 'is', null)
       .is('revertido_en', null)
       .order('registrado_en', { ascending: true });

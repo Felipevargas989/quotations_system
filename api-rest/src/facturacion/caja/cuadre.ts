@@ -75,6 +75,8 @@ export interface LineaDelCuadre {
   documentos: number;
   /** §9.86: los ingresos anotados con este medio (no son venta). */
   ingresos: number;
+  /** Doc 26 §7: cuánto de lo vendido son pagos de cabañas. */
+  cabanas: number;
 }
 
 export interface ItemVendido {
@@ -119,11 +121,12 @@ export interface SolicitudDelTurno {
   aloha_reserva_id?: string | null;
 }
 
-/** Doc 26 §6: un pago de cabaña registrado en Aloha con la caja abierta
- *  (sin los revertidos). */
+/** Doc 26 §6 y §7: un pago de cabaña registrado con la caja abierta (sin
+ *  los quitados). En Eventia se elige uno de los cuatro medios; «tarjeta»
+ *  es el de Aloha, que no distingue débito de crédito. */
 export interface PagoParaCuadrar {
   monto: number;
-  medio: 'efectivo' | 'tarjeta';
+  medio: MedioDePago | 'tarjeta';
 }
 
 /** La boleta de una cabaña de Aloha: su plata va por el pago de Aloha. */
@@ -267,12 +270,10 @@ export const cuadrar = (
   const emitidos = documentos.filter(cuentaEnLaCaja);
   // Doc 26 §6: la plata de las cabañas va por sus pagos de Aloha.
   const conPlata = emitidos.filter((d) => !esDeAloha(d));
-  const efectivoAloha = pagosDeAloha
-    .filter((p) => p.medio === 'efectivo')
-    .reduce((s, p) => s + Number(p.monto), 0);
-  const tarjetasAloha = pagosDeAloha
-    .filter((p) => p.medio === 'tarjeta')
-    .reduce((s, p) => s + Number(p.monto), 0);
+  const pagosCon = (medio: PagoParaCuadrar['medio']) =>
+    pagosDeAloha
+      .filter((p) => p.medio === medio)
+      .reduce((s, p) => s + Number(p.monto), 0);
   const creditoDeEventia = conPlata
     .filter((d) => d.medio_de_pago === 'credito')
     .reduce((s, d) => s + Number(d.total), 0);
@@ -281,15 +282,15 @@ export const cuadrar = (
       .filter((m) => esIngreso(m) && medioDe(m) === medio)
       .reduce((s, m) => s + Number(m.monto), 0);
   const tarjetas = repartirTarjetas(
-    tarjetasAloha,
-    creditoDeEventia + ingresosCon('credito'),
+    pagosCon('tarjeta'),
+    creditoDeEventia + ingresosCon('credito') + pagosCon('credito'),
     turno.declarado_credito == null ? null : Number(turno.declarado_credito),
   );
   const deAloha: Record<MedioDePago, number> = {
-    efectivo: efectivoAloha,
-    debito: tarjetas.debito,
-    credito: tarjetas.credito,
-    transferencia: 0,
+    efectivo: pagosCon('efectivo'),
+    debito: pagosCon('debito') + tarjetas.debito,
+    credito: pagosCon('credito') + tarjetas.credito,
+    transferencia: pagosCon('transferencia'),
   };
   const suma = (lista: MovimientoParaCuadrar[]) =>
     lista.reduce((s, m) => s + Number(m.monto), 0);
@@ -325,6 +326,7 @@ export const cuadrar = (
       diferencia: dec == null ? null : Number(dec) - esperado,
       documentos: suyos.length,
       ingresos: ingresosCon(medio),
+      cabanas: deAloha[medio],
     };
   });
   const cerrado = lineas.every((l) => l.declarado != null);
@@ -337,12 +339,11 @@ export const cuadrar = (
     lineas,
     vendido:
       conPlata.reduce((s, d) => s + Number(d.total), 0) +
-      efectivoAloha +
-      tarjetasAloha,
+      pagosDeAloha.reduce((s, p) => s + Number(p.monto), 0),
     // Doc 26 §6: lo que entró por los pagos de cabañas de Aloha.
     aloha: {
-      efectivo: efectivoAloha,
-      tarjetas: tarjetasAloha,
+      efectivo: deAloha.efectivo,
+      tarjetas: deAloha.debito + deAloha.credito,
       pagos: pagosDeAloha.length,
     },
     ingresos: totalIngresos,

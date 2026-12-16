@@ -136,6 +136,7 @@ vi.mock("./cabanas", () => ({
       : undefined,
   }),
 }));
+vi.mock("./CobrosDeCabanas", () => ({ default: () => null }));
 vi.mock("./CabanasPorBoletear", () => ({
   default: () => <p>Las cabañas de Aloha por boletear</p>,
 }));

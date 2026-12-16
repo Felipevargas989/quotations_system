@@ -1,10 +1,11 @@
 import type { CierreDeCaja } from "../../services/caja.service";
+import { nombreDelMedio } from "../../constants/facturacion";
 import { Seccion } from "./PiezasDelDocumento";
 
 // LOS PAGOS DE CABAÑAS QUE ENTRARON A LA CAJA (doc 26 §6, 05-12-2026).
-// Recepción cobra la cabaña en Aloha; el aviso de Aloha lo deja en la caja
-// abierta. Cada pago con su reserva, el huésped, la cabaña, el medio y la
-// hora. Aloha anota «tarjeta» sin decir si es débito o crédito.
+// Desde el 16-12 (doc 26 §7) los registra recepción en «Cabañas», con la
+// caja abierta. Cada pago con su reserva, el huésped, la cabaña, el medio y
+// la hora.
 
 const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
 const hora = (iso: string) =>
@@ -15,6 +16,9 @@ const hora = (iso: string) =>
 
 const CHIP = {
   efectivo: "border-green-200 bg-green-50 text-green-700",
+  debito: "border-sky-200 bg-sky-50 text-sky-700",
+  credito: "border-violet-200 bg-violet-50 text-violet-700",
+  transferencia: "border-amber-200 bg-amber-50 text-amber-700",
   tarjeta: "border-sky-200 bg-sky-50 text-sky-700",
 } as const;
 
@@ -27,14 +31,14 @@ export default function PagosDeAlohaDelCierre({
   if (pagos.length === 0) return null;
   const total = pagos.reduce((s, p) => s + p.monto, 0);
   return (
-    <Seccion titulo="Pagos de cabañas (Aloha)">
+    <Seccion titulo="Pagos de cabañas">
       <ul className="divide-y divide-gray-100 text-sm">
         {pagos.map((p) => (
           <li key={p.id} className="flex items-center gap-2 py-1.5">
             <span
               className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${CHIP[p.medio]}`}
             >
-              {p.medio === "efectivo" ? "Efectivo" : "Tarjeta"}
+              {nombreDelMedio(p.medio) ?? "Tarjeta"}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate">

@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
@@ -19,6 +20,8 @@ import { normalizada } from '../facturas/normalizada';
 import { SolicitudesService } from '../solicitudes/solicitudes.service';
 import type { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
+import { medioCobrado } from './cobro';
+import { CobrosRepository } from './cobros.repository';
 import {
   cabanaCorta,
   conLoDeFuera,
@@ -53,6 +56,8 @@ export class BoletasDeAlohaService {
     private readonly solicitudes: SolicitudesService,
     private readonly caja: CajaRepository,
     private readonly logger: PinoLogger,
+    // Doc 26 §7: con qué pagó, si recepción ya lo registró.
+    @Optional() private readonly cobros?: CobrosRepository,
   ) {
     this.logger.setContext(BoletasDeAlohaService.name);
   }
@@ -65,9 +70,20 @@ export class BoletasDeAlohaService {
       companyId,
       reservas.map((r) => r.reserva_id),
     );
+    const filas = filasPorBoletear(reservas, boleteado, hoy);
+    const pagos =
+      (await this.cobros?.pagos(
+        companyId,
+        filas.map((f) => f.reserva_id),
+      )) ?? [];
     return {
       conectado: this.cliente.conectado,
-      reservas: filasPorBoletear(reservas, boleteado, hoy),
+      reservas: filas.map((f) => ({
+        ...f,
+        medio_cobrado: medioCobrado(
+          pagos.filter((p) => p.reserva_id === f.reserva_id),
+        ),
+      })),
     };
   }
 

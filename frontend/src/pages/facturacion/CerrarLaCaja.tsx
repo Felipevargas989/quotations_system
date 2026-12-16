@@ -6,6 +6,7 @@ import { toast } from "../../components/toast/Toast";
 import type { MedioDePago } from "../../constants/facturacion";
 import { cerrarCaja } from "../../services/caja.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import AvisoDeCobros from "./AvisoDeCobros";
 import { Seccion } from "./PiezasDelDocumento";
 
 // EL CIERRE DE LA CAJA (doc 19 §9.43; desde el §9.55, dentro del panel de la
@@ -294,6 +295,7 @@ export default function CerrarLaCaja({
           className={casilla}
         />
       </label>
+      <AvisoDeCobros />
       {confirmando ? (
         <div className="flex justify-end">
           <ConfirmInline

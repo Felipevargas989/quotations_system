@@ -6,6 +6,9 @@ import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-foll
 import { BoletasDeAlohaController } from './aloha/boletas-de-aloha.controller';
 import { BoletasDeAlohaService } from './aloha/boletas-de-aloha.service';
 import { BoleteadoDeAlohaRepository } from './aloha/boleteado.repository';
+import { CobrosController } from './aloha/cobros.controller';
+import { CobrosRepository } from './aloha/cobros.repository';
+import { CobrosService } from './aloha/cobros.service';
 import { FacturasAprobadasController } from './aprobadas/facturas-aprobadas.controller';
 import { FacturasAprobadasRepository } from './aprobadas/facturas-aprobadas.repository';
 import { FacturasAprobadasService } from './aprobadas/facturas-aprobadas.service';
@@ -91,12 +94,16 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     PulserasController,
     // «Por boletear» desde Aloha (doc 26 §4).
     BoletasDeAlohaController,
+    // El cobro de las cabañas en recepción (doc 26 §7).
+    CobrosController,
     // Las notas de venta de «Emitidos» (doc 19 §9.84).
     NotasDeVentaController,
   ],
   providers: [
     BoletasDeAlohaService,
     BoleteadoDeAlohaRepository,
+    CobrosService,
+    CobrosRepository,
     CajaService,
     MovimientosDelCierreService,
     CajaRepository,
