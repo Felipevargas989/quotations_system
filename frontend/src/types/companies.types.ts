@@ -11,6 +11,16 @@ export interface BankDetails {
   correo_pagos?: string;
 }
 
+/** Un punto de la hoja «Condiciones de la reserva» (migración 252). */
+export interface PuntoDeCondiciones {
+  titulo: string;
+  texto: string;
+}
+export interface CondicionesDeLaReserva {
+  puntos: PuntoDeCondiciones[];
+  cierre: PuntoDeCondiciones | null;
+}
+
 export interface Company {
   id: number;
   name: string;
@@ -29,6 +39,9 @@ export interface Company {
   // bajo el TOTAL de la hoja de la cotización; vacío o 0 = no sale. Llega
   // como texto desde la base: se lee con pctDeAbono (utils/abonoParaReservar).
   abono_reserva_pct?: number | string | null;
+  // Migración 252 (16-12-2026): la hoja que va al final de cada cotización.
+  // Vacío = no sale.
+  condiciones_reserva?: CondicionesDeLaReserva | null;
   // Migraciones 95-96: marca de los correos de marketing (WhatsApp,
   // redes y banner). Vacío = no aparece; el banner reemplaza el
   // encabezado del correo cuando existe.

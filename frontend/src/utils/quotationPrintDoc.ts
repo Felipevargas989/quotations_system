@@ -8,6 +8,8 @@
 
 import { lineaDelAbono } from "./abonoParaReservar";
 import { cssDelCirculoDeMarca } from "./circuloDeMarca";
+import { cssDeCondiciones, hojaDeCondiciones } from "./hojaDeCondiciones";
+import type { CondicionesDeLaReserva } from "../types/companies.types";
 
 export interface PrintQuotationItems {
   variable_services?: unknown[];
@@ -29,6 +31,8 @@ export interface PrintQuotation {
   contact_name?: string | null;
   items?: PrintQuotationItems | null;
   clients?: { name?: string | null } | null;
+  /** Aceptada antes de que hubiera condiciones: su hoja no las lleva. */
+  sin_condiciones?: boolean | null;
 }
 
 export interface PrintCompany {
@@ -37,6 +41,8 @@ export interface PrintCompany {
   colors?: { primary?: string; secondary?: string } | null;
   /** % de abono para reservar la fecha (migración 160). */
   abono_reserva_pct?: number | string | null;
+  /** La hoja «Condiciones de la reserva» (migración 252). */
+  condiciones_reserva?: CondicionesDeLaReserva | null;
 }
 
 export interface PrintMenu {
@@ -296,6 +302,7 @@ export function buildQuotationPrintDoc(
     .qv-obs { margin-top:24px; background:${brandS || "#f9fafb"}; border-radius:8px; padding:12px 14px; font-size:12px; color:#4b5563; }
     .qv-obs b { display:block; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:#9ca3af; margin-bottom:4px; }
     .qv-pie { margin-top:28px; border-top:1px solid #e5e7eb; padding-top:12px; font-size:10.5px; color:#9ca3af; display:flex; justify-content:space-between; }
+    ${cssDeCondiciones(brandP, onBrandP, brandS)}
     /* COSTURAS A NIVEL SUPERIOR (06-08, corregido en la revisión): la
        paginación arma las hojas ANTES de imprimir — o sea trabajando en
        modo PANTALLA —, así que estas reglas NO pueden vivir dentro de
@@ -586,6 +593,7 @@ export function buildQuotationPrintDoc(
         <span>${esc(company?.name || "")}</span>
         <span>Cotización N° ${quotation.quotation_number} · válida por 30 días</span>
       </div>
+      ${quotation.sin_condiciones ? "" : hojaDeCondiciones(company?.condiciones_reserva, quotation.quotation_number)}
     </div>
   `;
 

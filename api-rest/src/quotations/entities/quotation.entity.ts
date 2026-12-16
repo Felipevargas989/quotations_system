@@ -41,6 +41,9 @@ export interface Quotation {
   // cliente. La puerta pública GET /quotations/:id las quita
   // (comentario-interno.ts).
   comentario_interno?: string | null;
+  // Aceptada antes de que la empresa tuviera condiciones de la reserva: su
+  // hoja sale sin ellas (migración 252).
+  sin_condiciones?: boolean;
   created_at: Date;
   client_id: string;
   event_type: string;

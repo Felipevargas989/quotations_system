@@ -1,4 +1,5 @@
 import { EmailStructure } from 'src/email/types';
+import type { CondicionesDeLaReserva } from '../condiciones-de-la-reserva';
 
 export class Company {
   id: number;
@@ -19,6 +20,9 @@ export class Company {
   // la cotización. NULL o 0 = la línea no sale. Supabase lo entrega como
   // texto: se lee con `pctDeAbono` (companies/abono-para-reservar.ts).
   abono_reserva_pct?: number | string | null;
+  // Migración 252 (16-12-2026): las condiciones de la reserva, la hoja al
+  // final de cada cotización. NULL = no sale.
+  condiciones_reserva?: CondicionesDeLaReserva | null;
   // Migraciones 95 y 96: marca para los correos de marketing. Vacío =
   // esa pieza no aparece. El banner (96) reemplaza el encabezado.
   banner_url?: string | null;

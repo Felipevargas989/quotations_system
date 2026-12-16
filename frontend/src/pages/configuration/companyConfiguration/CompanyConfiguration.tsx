@@ -5,7 +5,11 @@ import { NumberInput } from "../../../components/inputs";
 import { pctDeAbono } from "../../../utils/abonoParaReservar";
 import { updateCompany } from "../../../services/companies.service";
 import { uploadCompanyBanner, uploadCompanyLogo } from "../../../services/storage.service";
-import { BankDetails } from "../../../types/companies.types";
+import { BankDetails, CondicionesDeLaReserva } from "../../../types/companies.types";
+import { condicionesEscritas } from "../../../utils/hojaDeCondiciones";
+import EditorDeCondiciones from "./EditorDeCondiciones";
+
+const SIN_CONDICIONES: CondicionesDeLaReserva = { puntos: [], cierre: null };
 
 /** El % guardado (llega como texto, "30.00") como texto de la caja. */
 const abonoComoTexto = (v: unknown) => {
@@ -30,6 +34,10 @@ export default function CompanyConfiguration() {
   // ese botón/enlace simplemente no aparece.
   // El abono para reservar la fecha (migración 160): vacío = no sale.
   const [abono, setAbono] = useState(abonoComoTexto(company?.abono_reserva_pct));
+  // La hoja de condiciones de la cotización (migración 252).
+  const [condiciones, setCondiciones] = useState<CondicionesDeLaReserva>(
+    company?.condiciones_reserva ?? SIN_CONDICIONES,
+  );
   const [whatsapp, setWhatsapp] = useState(company?.whatsapp || "");
   const [instagram, setInstagram] = useState(company?.instagram || "");
   const [facebook, setFacebook] = useState(company?.facebook || "");
@@ -64,6 +72,7 @@ export default function CompanyConfiguration() {
       company?.high_value_threshold ? String(company.high_value_threshold) : "",
     );
     setAbono(abonoComoTexto(company?.abono_reserva_pct));
+    setCondiciones(company?.condiciones_reserva ?? SIN_CONDICIONES);
     setWhatsapp(company?.whatsapp || "");
     setInstagram(company?.instagram || "");
     setFacebook(company?.facebook || "");
@@ -169,6 +178,7 @@ export default function CompanyConfiguration() {
         bank_details: bank,
         high_value_threshold: umbral.trim() ? Number(umbral) : null,
         abono_reserva_pct: abono.trim() ? Number(abono) : null,
+        condiciones_reserva: condicionesEscritas(condiciones),
         whatsapp: whatsapp.trim() || null,
         instagram: instagram.trim() || null,
         facebook: facebook.trim() || null,
@@ -544,6 +554,9 @@ export default function CompanyConfiguration() {
               con IVA, sin la propina sugerida.
             </p>
           </div>
+
+          {/* LAS CONDICIONES DE LA RESERVA (Felipe, 16-12-2026). */}
+          <EditorDeCondiciones valor={condiciones} onChange={setCondiciones} />
 
           <div className="flex gap-4">
           <button
