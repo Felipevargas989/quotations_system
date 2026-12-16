@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
+import { nombreDelCanal } from 'src/aloha/canales';
 import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import { ReservasDeAlohaRepository } from 'src/aloha/reservas.repository';
 import { UserRole, type User } from 'src/users/entities/user.entity';
@@ -25,6 +26,7 @@ import { CobrosRepository } from './cobros.repository';
 import {
   cabanaCorta,
   conLoDeFuera,
+  conLoRegistrado,
   desdeDePorBoletear,
   enOtraMoneda,
   facturaDeLaReserva,
@@ -36,12 +38,16 @@ import {
   type BoleteadoDeLaReserva,
 } from './por-boletear';
 
+const nombreDelCanalSi = (c: string | null | undefined) =>
+  c ? nombreDelCanal(c) : null;
+
 /**
  * «POR BOLETEAR» DESDE ALOHA (doc 26 §4 y §5). Lo pagado en Aloha menos
  * lo boleteado, cuando el huésped hace check-in en Aloha (o al día
  * siguiente de su llegada si no lo hizo, doc 26 §5.6). Recepción manda la solicitud
  * (doc 19 §9.45); los demás cargos emiten directo. El monto nunca lo
- * escribe nadie: sale de Aloha, leído de nuevo justo antes de boletear. La
+ * escribe nadie: sale de Aloha, leído de nuevo justo antes de boletear, y de
+ * los pagos que registró recepción (§7.1). La
  * excepción es la reserva en otra moneda (doc 26 §4.3): los pesos cobrados
  * los escribe quien emite.
  */
@@ -70,16 +76,22 @@ export class BoletasDeAlohaService {
       companyId,
       reservas.map((r) => r.reserva_id),
     );
-    const filas = filasPorBoletear(reservas, boleteado, hoy);
     const pagos =
       (await this.cobros?.pagos(
         companyId,
-        filas.map((f) => f.reserva_id),
+        reservas.map((r) => r.reserva_id),
       )) ?? [];
+    const filas = filasPorBoletear(
+      reservas.map((r) => conLoRegistrado(r, pagos)),
+      boleteado,
+      hoy,
+    );
+    const canalDe = new Map(reservas.map((r) => [r.reserva_id, r.canal]));
     return {
       conectado: this.cliente.conectado,
       reservas: filas.map((f) => ({
         ...f,
+        canal_nombre: nombreDelCanalSi(canalDe.get(f.reserva_id)),
         medio_cobrado: medioCobrado(
           pagos.filter((p) => p.reserva_id === f.reserva_id),
         ),
@@ -117,7 +129,14 @@ export class BoletasDeAlohaService {
     }
   }
 
-  /** Los pesos del documento: lo pagado en Aloha menos lo boleteado; en
+  /** La reserva con lo que registró recepción (doc 26 §7.1): la lista y el
+   *  documento salen de la misma cuenta. */
+  private async conSusPagos(companyId: number, r: ReservaDeAloha) {
+    const pagos = await this.cobros?.pagos(companyId, [r.reserva_id]);
+    return conLoRegistrado(r, pagos ?? []);
+  }
+
+  /** Los pesos del documento: lo pagado menos lo boleteado; en
    *  otra moneda (doc 26 §4.3), los que escribió quien emite. */
   private montoDe(
     reserva: ReservaDeAloha,
@@ -144,8 +163,9 @@ export class BoletasDeAlohaService {
         companyId,
         await this.cliente.reserva(reservaId),
       );
-    const reserva = await this.reservas.una(companyId, reservaId);
-    if (!reserva) throw new NotFoundException('Esa reserva de Aloha no está');
+    const leida = await this.reservas.una(companyId, reservaId);
+    if (!leida) throw new NotFoundException('Esa reserva de Aloha no está');
+    const reserva = await this.conSusPagos(companyId, leida);
     const b = conLoDeFuera(
       reserva,
       (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
@@ -199,9 +219,10 @@ export class BoletasDeAlohaService {
   async yaBoleteada(user: User, reservaId: string, montoEscrito?: number) {
     recepcionSolicita(user);
     const companyId = user.company_id;
-    const reserva = await this.reservas.una(companyId, reservaId);
-    if (!reserva)
+    const guardada = await this.reservas.una(companyId, reservaId);
+    if (!guardada)
       throw new NotFoundException('Esa reserva de Aloha no está en Eventia');
+    const reserva = await this.conSusPagos(companyId, guardada);
     const b = conLoDeFuera(
       reserva,
       (await this.boleteado.deLasReservas(companyId, [reservaId])).get(

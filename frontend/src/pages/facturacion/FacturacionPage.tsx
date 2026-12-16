@@ -10,6 +10,7 @@ import {
 import { LLAVE_HOY, useEmitidasHoy } from "../boletas/consultas";
 import BoletaNueva from "./BoletaNueva";
 import CabanasPorBoletear from "./CabanasPorBoletear";
+import CabanasDeRecepcion from "./CabanasDeRecepcion";
 import CobrosDeCabanas from "./CobrosDeCabanas";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import CajaDeRecepcion from "./CajaDeRecepcion";
@@ -167,6 +168,8 @@ export default function FacturacionPage() {
   // Doc 26 §4: lo pagado en Aloha por boletear, con el permiso de boletas.
   const conBoletas = permisos.includes("boletas");
   const cabanas = useCabanasPorBoletear(conBoletas);
+  // Doc 26 §7.1: recepción ve sus cabañas en tres bloques; los demás, igual.
+  const deTresBloques = solicita && conBoletas;
   const reservasPorBoletear = conBoletas
     ? (cabanas.data?.reservas.filter(
         (r) => r.por_boletear > 0 || r.pide_monto || r.revisar,
@@ -195,17 +198,18 @@ export default function FacturacionPage() {
     (e) => e.queda,
     (e) => e.fecha,
   );
+  const franjaDeSolicitudes = resumenDe(
+    solicitudesDe("cabanas"),
+    (x) => x.total,
+    (x) => x.created_at,
+  );
   const franjaCabanas = sumar(
     resumenDe(
       reservasPorBoletear,
       (r) => r.por_boletear,
       (r) => r.llegada,
     ),
-    resumenDe(
-      solicitudesDe("cabanas"),
-      (x) => x.total,
-      (x) => x.created_at,
-    ),
+    franjaDeSolicitudes,
   );
   const franjaRecepcion = resumenDe(
     solicitudesDe("recepcion"),
@@ -442,20 +446,23 @@ export default function FacturacionPage() {
               )}
             </FranjaDePendientes>
           )}
+          {/* Doc 26 §7.1: recepción, en tres bloques: check-in hoy,
+              pendientes de boleta y próximos check-in. */}
+          {pestana === "cabanas" && deTresBloques && <CabanasDeRecepcion />}
           {/* Doc 26 §7: registrar el pago de las que llegan. */}
-          {pestana === "cabanas" && conBoletas && (
+          {pestana === "cabanas" && conBoletas && !deTresBloques && (
             <CobrosDeCabanas puedeConfigurar={conCierres} />
           )}
-          {pestana === "cabanas" && (
+          {pestana === "cabanas" && !(deTresBloques && deCabanas === 0) && (
             <FranjaDePendientes
               key="cabanas"
-              que="Por boletear"
-              {...franjaCabanas}
+              que={deTresBloques ? "Por aprobar" : "Por boletear"}
+              {...(deTresBloques ? franjaDeSolicitudes : franjaCabanas)}
               abrir={abrirSi("cabanas")}
             >
               {(limite) => (
                 <>
-                  {conBoletas && porBoletear > 0 && (
+                  {conBoletas && !deTresBloques && porBoletear > 0 && (
                     <CabanasPorBoletear
                       solicita={solicita}
                       limite={limite}
@@ -469,7 +476,10 @@ export default function FacturacionPage() {
                       limite={
                         limite == null
                           ? null
-                          : Math.max(0, limite - porBoletear)
+                          : Math.max(
+                              0,
+                              limite - (deTresBloques ? 0 : porBoletear),
+                            )
                       }
                     />
                   )}

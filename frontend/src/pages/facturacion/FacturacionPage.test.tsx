@@ -137,6 +137,9 @@ vi.mock("./cabanas", () => ({
   }),
 }));
 vi.mock("./CobrosDeCabanas", () => ({ default: () => null }));
+vi.mock("./CabanasDeRecepcion", () => ({
+  default: () => <p>Los tres bloques de recepción</p>,
+}));
 vi.mock("./CabanasPorBoletear", () => ({
   default: () => <p>Las cabañas de Aloha por boletear</p>,
 }));
@@ -213,15 +216,13 @@ describe("la sección Facturación", () => {
     expect(screen.queryByRole("tab", { name: "Pulseras" })).toBeNull();
   });
 
-  it("recepción: Cabañas con lo de Aloha por boletear y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
+  it("recepción: Cabañas en tres bloques (doc 26 §7.1) y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
     abrir();
     expect(pestanas()).toEqual(["Cabañas", "Recepción", "Caja"]);
-    // §9.74: lo pendiente parte plegado en su franja.
-    expect(screen.queryByText("Las cabañas de Aloha por boletear")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Por boletear: 1/ }));
     expect(
-      screen.getByText("Las cabañas de Aloha por boletear"),
+      screen.getByText("Los tres bloques de recepción"),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Por boletear/ })).toBeNull();
     expect(screen.queryByText("lista de documentos")).toBeNull();
     expect(numero("Cabañas")).toBe("1");
     expect(screen.queryByText("Boleta suelta")).not.toBeInTheDocument();
@@ -263,6 +264,7 @@ describe("la sección Facturación", () => {
     await waitFor(() => expect(numero("Cabañas")).toBe("3"));
     expect(numero("Recepción")).toBe("1");
     fireEvent.click(screen.getByRole("tab", { name: /^Cabañas/ }));
+    expect(screen.queryByText("Los tres bloques de recepción")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Por boletear: 3/ }));
     expect(
       screen.getByText("Las cabañas de Aloha por boletear"),

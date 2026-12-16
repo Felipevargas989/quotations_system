@@ -94,7 +94,7 @@ afterEach(() => {
 
 describe("Cabañas por boletear", () => {
   it("muestra cada reserva con la cabaña, lo pagado y lo que falta boletear", async () => {
-    pintar();
+    pintar(false);
     expect(await screen.findByText("VDSQ-000623")).toBeInTheDocument();
     expect(
       screen.getAllByText(/^Cabaña 4 · Cabaña para 2 Personas$/).length,
@@ -121,7 +121,7 @@ describe("Cabañas por boletear", () => {
   });
 
   it("cada fila dice si hizo check-in o si pasó su llegada sin check-in", async () => {
-    pintar();
+    pintar(false);
     await screen.findByText("VDSQ-000623");
     // El estado va en la columna «Estado»: «Revisar» manda sobre el check-in.
     expect(screen.getAllByText("Check-in").length).toBe(1);
@@ -135,9 +135,9 @@ describe("Cabañas por boletear", () => {
 
   it("la atrasada va en ámbar y la boleteada de más en rojo, sin botón", async () => {
     pintar();
-    const atrasada = (await screen.findByText("VDSQ-000700")).closest("tr");
+    const atrasada = (await screen.findByText(/^VDSQ-000700/)).closest("tr");
     expect(atrasada).toHaveClass("bg-amber-50");
-    const revisar = screen.getByText("VDSQ-000701").closest("tr");
+    const revisar = screen.getByText(/^VDSQ-000701/).closest("tr");
     expect(revisar).toHaveClass("bg-red-50");
     expect(
       screen.getByText(/Se arregla con una nota de crédito/),
@@ -146,7 +146,7 @@ describe("Cabañas por boletear", () => {
 
   it("§9.78: recepción no ve «No emitir»", async () => {
     pintar(true);
-    await screen.findByText("VDSQ-000623");
+    await screen.findByText(/^VDSQ-000623/);
     expect(
       screen.queryByRole("button", { name: "No emitir" }),
     ).not.toBeInTheDocument();
@@ -200,7 +200,7 @@ describe("Cabañas por boletear", () => {
 
   it("§9.77: recepción ve «Solicitar seleccionadas»", async () => {
     pintar(true);
-    await screen.findByText("VDSQ-000623");
+    await screen.findByText(/^VDSQ-000623/);
     expect(
       screen.getByRole("button", { name: /Solicitar seleccionadas/ }),
     ).toBeInTheDocument();
