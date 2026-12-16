@@ -31,6 +31,8 @@ export const updateCompany = async (
     high_value_threshold?: Company["high_value_threshold"];
     // Migración 160: el % de abono para reservar la fecha.
     abono_reserva_pct?: number | null;
+    // Migración 252: la hoja de condiciones de la cotización.
+    condiciones_reserva?: Company["condiciones_reserva"];
     bank_details?: Company["bank_details"];
     // Marca de los correos de marketing (migraciones 95-96).
     banner_url?: Company["banner_url"];
@@ -65,6 +67,9 @@ export const updateCompany = async (
       : {}),
     ...(extras?.abono_reserva_pct !== undefined
       ? { abono_reserva_pct: extras.abono_reserva_pct }
+      : {}),
+    ...(extras?.condiciones_reserva !== undefined
+      ? { condiciones_reserva: extras.condiciones_reserva }
       : {}),
   });
   return { data: response };

@@ -280,6 +280,10 @@ El otro camino de Solicitada a Enviada, desde la ventanilla de BelIA y no desde 
 - **El abono para reservar la fecha** (Felipe, 22-10-2026; migración 160):
   - Qué: si la empresa configuró su % en Configuración de empresa (`companies.abono_reserva_pct`), la hoja dice bajo el TOTAL «La fecha queda reservada solo al recibir el abono del X%: $Y.», calculado sobre el total con IVA SIN la propina sugerida. Vacío o 0: no sale. Sale igual en el visor, la impresión, el PDF del correo y el portal, porque las tres puertas mandan el % en `empresa`.
   - Evidencia: `lineaDelAbono` (`utils/abonoParaReservar.ts`, con su prueba) en `buildQuotationPrintDoc`; `pctDeAbono` (`companies/abono-para-reservar.ts`) en `hojaParaImprimir` y `getPortalQuotation`; el visor lo lee de `useAuth().company`.
+- **La hoja «Condiciones de la reserva»** (Felipe, 16-12-2026; migración 252):
+  - Qué: la última hoja de toda cotización, parte íntegra de ella, con el texto de cada empresa (`companies.condiciones_reserva`, se edita en Configuración de empresa). Sin puntos escritos, no sale. Sale igual en el visor, la impresión, el PDF del correo y el portal. Lo que ya estaba aceptado, realizado o cancelado al escribirla por primera vez queda con `quotations.sin_condiciones = true` y sale sin ella: ese cliente aceptó sin verla.
+  - Límite: el texto se lee al abrir, no queda copiado en cada cotización; si se edita, cambia también en lo ya enviado.
+  - Evidencia: `hojaDeCondiciones` (`utils/hojaDeCondiciones.ts`, con su prueba) en `buildQuotationPrintDoc`; `condicionesDe` (`companies/condiciones-de-la-reserva.ts`) en `hojaParaImprimir` y `getPortalQuotation`; `CompaniesService.update` marca lo aceptado.
 - **La letra viaja con la hoja** (05-09):
   - Qué: Inter declarada dentro de la hoja (`@font-face` que baja los archivos de Google Fonts), y la fecha de emisión en hora de Chile.
   - Evidencia: `INTER_FONT_FACES` y `emittedLabel` en `quotationPrintDoc.ts`.
