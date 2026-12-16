@@ -139,13 +139,55 @@ describe("Cobros de cabañas", () => {
     ]);
     await abrir("Cobra Airbnb");
     expect(
-      screen.getByText("Airbnb ya le cobró al huésped."),
+      screen.getByText("Airbnb ya cobró el alojamiento."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Pagó con")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() =>
       expect(m.marcarSinCobro).toHaveBeenCalledWith("r1", "airbnb"),
     );
+  });
+
+  it("Airbnb con saldo: se cobran los extras", async () => {
+    pintar([
+      cobro({
+        canal: "airbnb",
+        canal_nombre: "Airbnb",
+        quien: "canal",
+        total: 174738,
+        pagado_antes: 144738,
+        falta: 30000,
+      }),
+    ]);
+    await abrir();
+    expect(screen.getByText(/solo los extras/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Débito" }));
+    fireEvent.click(enLaVentana("Registrar pago"));
+    await waitFor(() =>
+      expect(m.registrarPago).toHaveBeenCalledWith(
+        "r1",
+        expect.objectContaining({
+          canal: "airbnb",
+          monto: 30000,
+          extra: true,
+        }),
+      ),
+    );
+  });
+
+  it("sin saldo a la vista, «Cobrar un extra» pide el monto en blanco", async () => {
+    pintar([
+      cobro({
+        canal: "airbnb",
+        canal_nombre: "Airbnb",
+        quien: "canal",
+        estado: "canal",
+      }),
+    ]);
+    await abrir("Cobra Airbnb");
+    fireEvent.click(screen.getByRole("button", { name: /Cobrar un extra/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    expect(enLaVentana("Registrar pago")).toBeDisabled();
   });
 
   it("la pagada muestra su pago y se puede quitar", async () => {

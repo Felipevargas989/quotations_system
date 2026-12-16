@@ -26,6 +26,8 @@ const detalleDe = (c: CobroDeCabana) => {
   if (c.estado === "parcial") return `falta ${clp(c.falta ?? 0)}`;
   if (c.estado === "pagada") return "en la caja";
   if (c.estado === "ya_pagada") return "no pasa por la caja";
+  if (c.quien === "canal" && c.estado === "pendiente")
+    return `extras · ${c.canal_nombre} cobró ${clp(c.pagado_antes)}`;
   if (c.pagado_antes > 0 && c.falta != null)
     return `total ${clp(c.total)} · pagó ${clp(c.pagado_antes)}`;
   return null;

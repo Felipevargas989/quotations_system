@@ -66,6 +66,8 @@ export const registrarPago = async (
     /** Una por ventana: dos clics no registran dos pagos. */
     llave: string;
     sin_saldo?: boolean;
+    /** Un extra de una reserva que ya cobró el canal. */
+    extra?: boolean;
   },
 ): Promise<CobroDeCabana> =>
   (await apiRequest(

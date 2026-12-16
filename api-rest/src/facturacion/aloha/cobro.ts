@@ -35,7 +35,7 @@ export type EstadoDelCobro =
   | 'pagada'
   /** Pagada antes de llegar, o marcada así. */
   | 'ya_pagada'
-  /** Se la cobra el canal al huésped. */
+  /** Se la cobra el canal al huésped, y no quedan extras a la vista. */
   | 'canal';
 
 export interface FilaDeCobro {
@@ -61,6 +61,12 @@ export interface FilaDeCobro {
   pagos: Omit<PagoRegistrado, 'reserva_id'>[];
 }
 
+/** El canal cobró el alojamiento y quedó un saldo: son los extras (tinaja,
+ *  tablita) y los cobra recepción. En otra moneda no se sabe: la diferencia
+ *  puede ser el cambio. Sin nada pagado en Aloha, el saldo es del canal. */
+const quedanExtras = (antes: number, falta: number | null) =>
+  antes > 0 && (falta ?? 0) > 0;
+
 export const estadoDelCobro = (
   r: ReservaDeAloha,
   registrado: number,
@@ -78,7 +84,7 @@ export const estadoDelCobro = (
         : 'parcial'
       : cerrado || antes >= r.total
         ? 'ya_pagada'
-        : quien === 'canal'
+        : quien === 'canal' && !quedanExtras(antes, falta)
           ? 'canal'
           : 'pendiente';
   return { estado, falta };

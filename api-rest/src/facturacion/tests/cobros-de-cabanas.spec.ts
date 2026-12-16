@@ -78,6 +78,18 @@ describe('qué falta cobrar', () => {
     });
   });
 
+  it('el canal cobró el alojamiento: lo que queda son extras de recepción', () => {
+    // La 992 de Airbnb: $144.738 del canal y $30.000 de tinaja y tablita.
+    const r = { canal: 'airbnb', total: 174738, pagado_antes: 144738 };
+    expect(estado(r)).toMatchObject({ estado: 'pendiente', falta: 30000 });
+    expect(estado(r, [pago({ monto: 30000 })])).toMatchObject({
+      estado: 'pagada',
+      falta: 0,
+    });
+    expect(estado({ ...r, pagado_antes: 174738 }).estado).toBe('ya_pagada');
+    expect(estado({ ...r, moneda: 'USD' }).estado).toBe('canal');
+  });
+
   it('en otra moneda los pesos se escriben, y con el pago queda cerrada', () => {
     const usd = { moneda: 'USD', total: 289 };
     expect(estado(usd)).toMatchObject({ estado: 'pendiente', falta: null });
@@ -247,10 +259,30 @@ describe('registrar y quitar', () => {
     ).rejects.toThrow('más de lo que falta');
     await expect(
       armar().servicio.registrar(user, 'r1', { ...dto, canal: 'airbnb' }),
-    ).rejects.toThrow('no se cobra');
+    ).rejects.toThrow('solo se cobran los extras');
     await expect(
       armar(reserva(), [pago()]).servicio.registrar(user, 'r1', dto),
     ).rejects.toThrow('ya figura pagada');
+  });
+
+  it('el extra de una del canal entra a la caja; sin saldo a la vista, queda resuelta', async () => {
+    const extra = { ...dto, canal: 'airbnb', monto: 30000, extra: true };
+    const conSaldo = armar(
+      reserva({ canal: 'airbnb', total: 174738, pagado_antes: 144738 }),
+    );
+    await conSaldo.servicio.registrar(user, 'r1', extra);
+    expect(conSaldo.cobros.registrar).toHaveBeenCalledTimes(1);
+    expect(conSaldo.reservas.cambiar).toHaveBeenCalledWith(1, 'r1', {});
+    await expect(
+      conSaldo.servicio.registrar(user, 'r1', { ...extra, monto: 30001 }),
+    ).rejects.toThrow('más de lo que falta');
+    const sinSaldo = armar(reserva({ canal: 'airbnb' }));
+    await sinSaldo.servicio.registrar(user, 'r1', extra);
+    expect(sinSaldo.reservas.cambiar).toHaveBeenCalledWith(
+      1,
+      'r1',
+      expect.objectContaining({ cobro_cerrado_por: 'Rosa' }),
+    );
   });
 
   it('en dólares no acepta los dólares en la casilla de los pesos', async () => {

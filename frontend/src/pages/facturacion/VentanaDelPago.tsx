@@ -22,7 +22,8 @@ import { clp } from "./solicitudes";
 // pago… un modal que se abra. Y en ese modal identificar desde qué OTA
 // viene… dependiendo de la OTA se cobra o no se cobra"*). De dónde viene la
 // reserva decide: si la cobra el canal, no hay nada que cobrar; si no,
-// monto y medio, y entra a la caja abierta.
+// monto y medio, y entra a la caja abierta. El canal cobra el alojamiento;
+// los extras (tinaja, tablita) los cobra recepción.
 
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-CL", {
@@ -50,6 +51,7 @@ export default function VentanaDelPago({
   const [monto, setMonto] = useState<number | undefined>(c.falta || undefined);
   const [medio, setMedio] = useState<MedioDePago | null>(null);
   const [sinSaldo, setSinSaldo] = useState(false);
+  const [otroExtra, setOtroExtra] = useState(false);
   const [quitando, setQuitando] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
   // Una por ventana: dos clics no registran dos pagos.
@@ -57,11 +59,20 @@ export default function VentanaDelPago({
 
   const elegido = canales.find((x) => x.canal === canal);
   const loCobraElCanal = elegido?.quien === "canal";
+  // Lo que quedó debiendo después de lo que cobró el canal son extras.
+  const quedanExtras = loCobraElCanal && c.pagado_antes > 0 && !!c.falta;
+  const cobraAqui = !loCobraElCanal || quedanExtras || otroExtra;
   const resuelta = c.estado === "pagada" || c.estado === "ya_pagada";
   const otraMoneda = c.falta == null;
   const menos = !otraMoneda && !!monto && monto < (c.falta ?? 0);
   const deMas = !otraMoneda && (monto ?? 0) > (c.falta ?? 0);
   const nombre = c.numero ? `Cabaña ${c.numero}` : (c.cabana ?? "Cabaña");
+
+  const elegirCanal = (nuevo: string) => {
+    setCanal(nuevo);
+    setOtroExtra(false);
+    setMonto(c.falta || undefined);
+  };
 
   const hacer = async (
     que: () => Promise<unknown>,
@@ -92,6 +103,7 @@ export default function VentanaDelPago({
           medio,
           llave,
           ...(menos && sinSaldo ? { sin_saldo: true } : {}),
+          ...(loCobraElCanal ? { extra: true } : {}),
         }),
       `${nombre}: ${clp(monto)} registrados en la caja`,
     );
@@ -103,7 +115,7 @@ export default function VentanaDelPago({
     <button type="button" onClick={onCerrar} className={BLANCO}>
       Cerrar
     </button>
-  ) : loCobraElCanal ? (
+  ) : !cobraAqui ? (
     <>
       <button type="button" onClick={onCerrar} className={BLANCO}>
         Cancelar
@@ -164,7 +176,7 @@ export default function VentanaDelPago({
                 label: x.nombre,
               }))}
               value={canal}
-              onChange={setCanal}
+              onChange={elegirCanal}
               placeholder="Elige de dónde viene"
               tamano="sm"
               sinLimpiar
@@ -240,12 +252,26 @@ export default function VentanaDelPago({
           </ul>
         )}
 
+        {!resuelta && loCobraElCanal && (
+          <p className="rounded-lg bg-violet-50 px-3 py-2 text-violet-800">
+            <strong>{elegido?.nombre} ya cobró el alojamiento.</strong>{" "}
+            {cobraAqui
+              ? "Aquí se cobran solo los extras."
+              : "No se cobra aquí ni entra a la caja."}
+          </p>
+        )}
         {!resuelta &&
-          (loCobraElCanal ? (
-            <p className="rounded-lg bg-violet-50 px-3 py-2 text-violet-800">
-              <strong>{elegido?.nombre} ya le cobró al huésped.</strong> No se
-              cobra aquí ni entra a la caja.
-            </p>
+          (!cobraAqui ? (
+            <button
+              type="button"
+              onClick={() => {
+                setOtroExtra(true);
+                setMonto(undefined);
+              }}
+              className="text-sm font-semibold text-blue-700 hover:underline"
+            >
+              Cobrar un extra (tinaja, tablita)
+            </button>
           ) : (
             <>
               {elegido?.quien === "tarjeta_virtual" && (
@@ -264,7 +290,9 @@ export default function VentanaDelPago({
                 <span className="mb-1 block text-xs text-gray-500">
                   {otraMoneda
                     ? `Monto en pesos, el del voucher (reserva por ${c.moneda} ${c.total.toLocaleString("es-CL")})`
-                    : "Monto"}
+                    : loCobraElCanal
+                      ? "Monto de los extras"
+                      : "Monto"}
                 </span>
                 <NumberInput
                   value={monto}
@@ -279,7 +307,7 @@ export default function VentanaDelPago({
                   Es más de lo que falta ({clp(c.falta ?? 0)}).
                 </p>
               )}
-              {menos && (
+              {menos && !otroExtra && (
                 <label className="flex items-center gap-2 text-gray-700">
                   <input
                     type="checkbox"
