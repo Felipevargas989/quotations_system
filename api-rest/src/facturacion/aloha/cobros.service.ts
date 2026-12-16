@@ -177,9 +177,10 @@ export class CobrosService {
     const reserva = await this.una(companyId, reservaId);
     const antes = await this.fila(companyId, reservaId);
     const regla = (await this.cobros.reglas(companyId)).get(dto.canal);
-    if (regla === 'canal')
+    const delCanal = regla === 'canal';
+    if (delCanal && !dto.extra)
       throw new ConflictException(
-        `${nombreDelCanal(dto.canal)} ya le cobró al huésped: no se cobra en recepción.`,
+        `${nombreDelCanal(dto.canal)} ya cobró el alojamiento: aquí solo se cobran los extras.`,
       );
     if (antes.estado === 'pagada' || antes.estado === 'ya_pagada')
       throw new ConflictException('Esta cabaña ya figura pagada.');
@@ -192,7 +193,8 @@ export class CobrosService {
           pagado_en_moneda: reserva.total - (reserva.pagado_antes ?? 0),
         },
         dto.monto,
-        0,
+        // Un extra es una parte chica: no se compara con el total.
+        delCanal ? 1 : 0,
       );
       if (problema) throw new BadRequestException(problema);
     } else if (dto.monto > (antes.falta ?? 0))
@@ -219,7 +221,10 @@ export class CobrosService {
     });
     await this.reservas.cambiar(companyId, reservaId, {
       ...this.canalElegido(reserva, dto.canal),
-      ...(otra || dto.sin_saldo ? this.cerrado(user) : {}),
+      // Sin lo pagado al canal en Aloha, lo que queda es del canal.
+      ...(otra || dto.sin_saldo || (delCanal && !reserva.pagado_antes)
+        ? this.cerrado(user)
+        : {}),
     });
     this.logger.info(
       `pago de la cabaña ${reserva.codigo ?? reservaId}: ${dto.monto} (${dto.medio}) al turno ${turno.id}`,
