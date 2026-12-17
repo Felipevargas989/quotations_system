@@ -29,6 +29,12 @@ const DOCUMENTO: Record<
   },
 };
 
+const diaDe = (iso: string) =>
+  new Date(iso).toLocaleDateString("es-CL", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+
 const pastilla = (clase: string, texto: string) => (
   <span
     className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${clase}`}
@@ -70,6 +76,9 @@ export default function ListaDelTurno({
     })),
   ].sort((a, b) => a.en.localeCompare(b.en));
 
+  // Un turno de más de un día lleva la fecha sobre la hora.
+  const conDia = new Set(filas.map((f) => diaDe(f.en))).size > 1;
+
   return (
     <>
       {abierta.entradas === null && (
@@ -106,6 +115,11 @@ export default function ListaDelTurno({
               {filas.map((f) => (
                 <tr key={f.id}>
                   <td className="whitespace-nowrap py-1.5 text-xs text-gray-500">
+                    {conDia && (
+                      <span className="block font-medium text-gray-700">
+                        {diaDe(f.en)}
+                      </span>
+                    )}
                     {horaDe(f.en)}
                   </td>
                   <td className="py-1.5">{f.chip}</td>
