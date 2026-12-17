@@ -1,3 +1,4 @@
+import { textoDeLosConceptos } from '../aloha/conceptos';
 import { documentoDeLaReserva } from '../aloha/por-boletear';
 import type { PagoDeAlohaDelTurno } from './caja.repository';
 import { esDeAloha, type DocumentoDelTurno } from './cuadre';
@@ -62,7 +63,8 @@ export const entradasDelTurno = (
         id: `cabana-${p.id}`,
         clase: 'cabana',
         titulo: [p.cabana, p.huesped].filter(Boolean).join(' · ') || 'Cabaña',
-        detalle: p.codigo,
+        // Doc 26 §7.3: qué se cobró; sin extras, la reserva.
+        detalle: textoDeLosConceptos(p.conceptos) ?? p.codigo,
         monto: p.monto,
         medio: p.medio,
         creado_en: p.registrado_en,

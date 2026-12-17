@@ -7,12 +7,30 @@ const base = "/facturacion/aloha/cobros";
 /** Quién le cobra al huésped, según de dónde viene la reserva. */
 export type QuienCobra = "recepcion" | "canal" | "tarjeta_virtual";
 
+/** Doc 26 §7.3: un extra cobrado, con IVA. */
+export interface ConceptoCobrado {
+  nombre: string;
+  cantidad: number;
+  precio: number;
+  tarifario_id: number | null;
+}
+
+/** Del tarifario por su cantidad, u «Otro» con su nombre y su monto. */
+export interface ConceptoPedido {
+  tarifario_id?: number;
+  cantidad?: number;
+  nombre?: string;
+  monto?: number;
+}
+
 export interface PagoDeCabana {
   id: number;
   monto: number;
   medio: MedioDePago;
   registrado_en: string;
   registrado_por_nombre: string | null;
+  /** Los extras; lo demás es alojamiento. */
+  conceptos?: ConceptoCobrado[] | null;
 }
 
 export interface CobroDeCabana {
@@ -89,6 +107,8 @@ export const registrarPago = async (
     sin_saldo?: boolean;
     /** Un extra de una reserva que ya cobró el canal. */
     extra?: boolean;
+    /** Qué se cobró además del alojamiento (§7.3). */
+    conceptos?: ConceptoPedido[];
   },
 ): Promise<CobroDeCabana> =>
   (await apiRequest(

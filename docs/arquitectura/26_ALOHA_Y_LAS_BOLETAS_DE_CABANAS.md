@@ -559,3 +559,35 @@ Aprobó la maqueta, con el medio y el documento en listas desplegables. Rama
 cobros entrega en `documento` con el `correo`; `VentanaDelPago` (con
 `solicita`), `CamposDelDocumento` y `documentoDelPago.ts`. Pruebas:
 `entradas-del-turno.spec.ts` y `CabanasDeRecepcion.test.tsx`.
+
+### 7.3 «Qué se cobró»: tinaja, vino o tour (Felipe, 17-12-2026)
+
+Felipe, por los $30.000 de la 992: *"¿cómo podemos identificar a qué
+corresponden esos 30? ¿si son un vino, un tour o una tinaja?"*. La API de
+Aloha entrega el saldo, nunca los cargos: lo dice recepción al cobrar. Rama
+`pago-y-documento`, migración 253, en el laboratorio.
+
+1. **Lista «Qué se cobró»** en la ventana del pago, con los ítems activos del
+   tarifario, su cantidad y su precio. Se puede elegir más de uno. «Otro» es
+   para lo que no está (los tours): se escribe qué es y su monto.
+2. **Si el canal ya cobró el alojamiento, es obligatoria** y el pago es lo que
+   suman los extras. Si no calza con lo que falta en Aloha, avisa; si pasa de
+   eso, no deja.
+3. **En las demás es opcional:** el monto se escribe y lo que no sea extra es
+   alojamiento.
+4. **La boleta o factura separa las líneas:** «Alojamiento Cabaña 4 · …
+   $144.738» y «Tinaja… · Cabaña 4 $30.000». Siempre suman el monto del motor
+   (§7.1). Solo van los extras de los pagos posteriores al último documento; si
+   no caben en el monto, sale una sola línea, como antes.
+5. **La caja lo muestra** en «Movimientos del turno» y en el cierre.
+
+- El nombre y el precio los pone el motor desde el tarifario y quedan
+  copiados en el pago: cambiar el tarifario no cambia lo cobrado.
+- Los extras del tarifario cuentan en «Lo vendido» y en las pulseras, como en
+  cualquier venta.
+- Pendiente: traerlo solo desde Aloha (el conector sí ve los cargos, pero
+  falta que Felipe lo autorice).
+
+**Dónde vive:** `aloha/conceptos.ts` (puro), `pagos_de_aloha.conceptos`;
+`QueSeCobro` y `extrasDelPago.ts`. Pruebas: `que-se-cobro.spec.ts` y los casos
+«§7.3» de `CobrosDeCabanas.test.tsx`.

@@ -109,4 +109,14 @@ describe('lo registrado en el turno, uno por uno (§9.87)', () => {
     ]);
     expect(e[2].folio).toBe(812);
   });
+
+  it('dice qué se cobró en la cabaña; sin extras, la reserva (§7.3)', () => {
+    const conceptos = [
+      { nombre: 'Tinaja', cantidad: 1, precio: 30000, tarifario_id: 1 },
+    ];
+    const detalle = (p: PagoDeAlohaDelTurno) =>
+      entradasDelTurno([p], [], () => 'solicitada')[0].detalle;
+    expect(detalle({ ...pago, conceptos })).toBe('Tinaja');
+    expect(detalle(pago)).toBe('VDSQ-000992');
+  });
 });

@@ -1,5 +1,6 @@
 import type { CierreDeCaja } from "../../services/caja.service";
 import { nombreDelMedio } from "../../constants/facturacion";
+import { textoDeLosConceptos } from "./extrasDelPago";
 import { Seccion } from "./PiezasDelDocumento";
 
 // LOS PAGOS DE CABAÑAS QUE ENTRARON A LA CAJA (doc 26 §6, 05-12-2026).
@@ -45,6 +46,11 @@ export default function PagosDeAlohaDelCierre({
                 {p.huesped ?? "Huésped"}
                 {p.cabana ? ` · ${p.cabana}` : ""}
               </span>
+              {!!p.conceptos?.length && (
+                <span className="block text-xs text-gray-700">
+                  {textoDeLosConceptos(p.conceptos)}
+                </span>
+              )}
               <span className="block text-xs text-gray-500">
                 {hora(p.registrado_en)}
                 {p.codigo ? ` · reserva ${p.codigo}` : ""}

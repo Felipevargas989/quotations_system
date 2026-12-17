@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { QuienCobra } from 'src/aloha/canales';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import type { PagoRegistrado } from './cobro';
+import type { ConceptoCobrado } from './conceptos';
 
 const COLUMNAS =
-  'id, reserva_id, monto, medio, registrado_en, registrado_por_nombre, turno_de_caja_id';
+  'id, reserva_id, monto, medio, registrado_en, registrado_por_nombre, turno_de_caja_id, conceptos';
 
 export interface PagoNuevo {
   company_id: number;
@@ -18,6 +19,8 @@ export interface PagoNuevo {
   turno_de_caja_id: number;
   registrado_por: string | null;
   registrado_por_nombre: string | null;
+  /** Qué se cobró (migración 253); nulo, todo alojamiento. */
+  conceptos: ConceptoCobrado[] | null;
 }
 
 /** Los pagos de cabañas que registra recepción (`pagos_de_aloha` con origen

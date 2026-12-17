@@ -1,6 +1,7 @@
 import { nombreDelCanal, type QuienCobra } from 'src/aloha/canales';
 import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
+import type { ConceptoCobrado } from './conceptos';
 import { enOtraMoneda } from './por-boletear';
 
 /**
@@ -24,6 +25,8 @@ export interface PagoRegistrado {
   registrado_en: string;
   registrado_por_nombre: string | null;
   turno_de_caja_id: number | null;
+  /** Qué se cobró además del alojamiento (§7.3). */
+  conceptos?: ConceptoCobrado[] | null;
 }
 
 export type EstadoDelCobro =
@@ -149,6 +152,7 @@ export const filaDeCobro = (
       registrado_en: p.registrado_en,
       registrado_por_nombre: p.registrado_por_nombre,
       turno_de_caja_id: p.turno_de_caja_id,
+      conceptos: p.conceptos ?? null,
     })),
   };
 };
