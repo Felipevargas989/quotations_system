@@ -118,6 +118,8 @@ export interface Quotation {
   discount_percentage: number;
   discount_amount: number;
   subtotal_amount: number;
+  // Lo que se cobra aunque cambien los servicios (doc 27, migración 254).
+  monto_cerrado?: number | null;
   items: QuotationItem;
   company_id: number;
   // Lo que recepción ve de una cotización que no es de particulares (doc
@@ -139,6 +141,7 @@ export interface QuotationFormData
     | "subtotal_amount"
     | "discount_percentage"
     | "discount_amount"
+    | "monto_cerrado"
     | "total_amount"
     | "value_per_person"
     | "fixed_value"

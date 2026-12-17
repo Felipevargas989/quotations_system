@@ -32,6 +32,7 @@ export class PropuestasRepository {
          event_end_date, people_count, children_count, items,
          subtotal_amount, discount_percentage, discount_amount,
          tip_percentage, tip_amount, total_amount, value_per_person,
+         monto_cerrado,
          fixed_value, clients ( name, client_type )`,
       )
       .eq('company_id', companyId);

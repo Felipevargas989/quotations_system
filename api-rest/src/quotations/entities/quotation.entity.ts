@@ -74,6 +74,8 @@ export interface Quotation {
   discount_percentage: number;
   discount_amount?: number;
   subtotal_amount: number;
+  // Lo que se cobra aunque cambien los servicios (doc 27, migración 254).
+  monto_cerrado?: number | null;
   items: QuotationItem;
   company_id: number;
   // Motivo al rechazar o anular (migración 61).

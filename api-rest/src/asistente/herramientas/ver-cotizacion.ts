@@ -161,6 +161,10 @@ export const fichaComoLaVePersona = (
         n(q.discount_amount) > 0
           ? `${pesos(q.discount_amount)}${n(q.discount_percentage) > 0 ? ` (${n(q.discount_percentage)} %)` : ''}`
           : undefined,
+      monto_cerrado:
+        n(q.monto_cerrado) > 0
+          ? `${pesos(q.monto_cerrado)}: se cobra esto aunque cambien los servicios o las personas`
+          : undefined,
       propina: n(q.tip_amount) > 0 ? pesos(q.tip_amount) : undefined,
       total: pesos(q.total_amount),
       valor_por_persona: pesos(q.value_per_person),
