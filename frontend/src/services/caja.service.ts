@@ -169,7 +169,7 @@ export interface PagoDeAlohaDelCierre {
   medio: MedioDePago | "tarjeta";
   registrado_en: string;
   /** Qué se cobró (doc 26 §7.3). */
-  conceptos?: { nombre: string; cantidad: number }[] | null;
+  conceptos?: { nombre: string; cantidad: number; precio: number }[] | null;
 }
 
 export interface CierreDeCaja

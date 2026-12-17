@@ -24,7 +24,7 @@ import type { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import { medioCobrado } from './cobro';
 import { CobrosRepository } from './cobros.repository';
-import { conceptosSinDocumento, lineasDeLaReserva } from './conceptos';
+import { conceptosSinDocumento } from './conceptos';
 import {
   cabanaCorta,
   conLoDeFuera,
@@ -34,6 +34,7 @@ import {
   facturaDeLaReserva,
   faltaEnOtraMoneda,
   filasPorBoletear,
+  lineasDeLaReserva,
   porBoletearDe,
   problemaDelMonto,
   type BoleteadoDeLaReserva,

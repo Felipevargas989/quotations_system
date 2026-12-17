@@ -24,20 +24,28 @@ export const pideLosPesos = (c: CobroDeCabana, cobrando: boolean) =>
 /**
  * De cuánto sale el documento: todo lo pagado que aún no tiene uno, con lo
  * que se cobra ahora. La misma cuenta del motor (`conLoRegistrado`), que es
- * el que manda al pedirlo.
+ * el que manda al pedirlo. Lo comprado en recepción (§7.3) se suma aparte:
+ * no está en el total de Aloha.
  */
 export const montoDelDocumento = (
   c: CobroDeCabana,
   cobrando: number,
+  comprando = 0,
 ): number => {
   const d = c.documento;
   if (!d) return 0;
-  if (cobrando <= 0) return d.por_pedir;
-  const registrado = c.registrado + cobrando;
+  if (cobrando + comprando <= 0) return d.por_pedir;
+  const aparte = c.aparte ?? 0;
+  const deLaReserva = c.registrado - aparte + cobrando;
   const pagado =
     c.moneda === "CLP"
-      ? Math.max(d.pagado, Math.min(c.total, c.pagado_antes + registrado))
-      : registrado;
+      ? Math.max(
+          d.pagado - aparte,
+          Math.min(c.total, c.pagado_antes + deLaReserva),
+        ) +
+        aparte +
+        comprando
+      : deLaReserva + aparte + comprando;
   return Math.max(0, pagado - d.boleteado);
 };
 

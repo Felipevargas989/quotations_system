@@ -105,12 +105,14 @@ const pagoCon = (medio: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Elige cómo pagó" }));
   fireEvent.click(screen.getByRole("button", { name: medio }));
 };
-const ELEGIR_EXTRA = "Tinaja, vino, otro…";
-const cobrar = async (que: RegExp) => {
-  fireEvent.click(
-    (await screen.findAllByRole("button", { name: ELEGIR_EXTRA }))[0],
-  );
-  fireEvent.click(await screen.findByRole("button", { name: que }));
+const LO_PENDIENTE = "Míralo en Aloha y elígelo";
+const LO_COMPRADO = "Tinaja, vino, otro…";
+const COMPRO = /Compró algo más aquí/;
+const elegir = async (donde: string, que: RegExp) => {
+  fireEvent.click(await screen.findByRole("button", { name: donde }));
+  // La última: lo ya elegido arriba se llama igual.
+  const opciones = await screen.findAllByRole("button", { name: que });
+  fireEvent.click(opciones[opciones.length - 1]);
 };
 const enLaVentana = (nombre: string) =>
   within(screen.getByRole("dialog")).getByRole("button", { name: nombre });
@@ -181,13 +183,12 @@ describe("Cobros de cabañas", () => {
       }),
     ]);
     await abrir();
-    expect(screen.getByText(/solo los extras/)).toBeInTheDocument();
+    expect(screen.getByText(/solo lo que falta/)).toBeInTheDocument();
     pagoCon("Débito");
     // Sin decir qué fue no se registra (§7.3).
-    expect(screen.getByText("En Aloha faltan $30.000.")).toBeInTheDocument();
     expect(enLaVentana("Registrar pago")).toBeDisabled();
-    await cobrar(/Tinaja con tabla/);
-    expect(screen.queryByText(/En Aloha faltan/)).toBeNull();
+    // El vino vale $11.000: igual se cobra lo que dice Aloha.
+    await elegir(LO_PENDIENTE, /Vino moscatel/);
     fireEvent.click(enLaVentana("Registrar pago"));
     await waitFor(() =>
       expect(m.registrarPago).toHaveBeenCalledWith(
@@ -196,7 +197,7 @@ describe("Cobros de cabañas", () => {
           canal: "airbnb",
           monto: 30000,
           extra: true,
-          conceptos: [{ tarifario_id: 1, cantidad: 1 }],
+          conceptos: [{ tarifario_id: 2, monto: 30000 }],
         }),
       ),
     );
@@ -212,13 +213,13 @@ describe("Cobros de cabañas", () => {
       falta: 30000,
     });
 
-  it("§7.3: «Otro» parte con el saldo y pide qué es", async () => {
+  it("§7.3: lo pendiente, «Otro», pide qué es", async () => {
     pintar([conSaldo()]);
     await abrir();
     pagoCon("Débito");
-    await cobrar(/^Otro/);
+    await elegir(LO_PENDIENTE, /^Otro/);
     expect(enLaVentana("Registrar pago")).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Qué es"), {
+    fireEvent.change(screen.getByLabelText("Qué es lo pendiente"), {
       target: { value: "Tour a la viña" },
     });
     fireEvent.click(enLaVentana("Registrar pago"));
@@ -233,38 +234,61 @@ describe("Cobros de cabañas", () => {
     );
   });
 
-  it("§7.3: varios suman el pago, y avisa si no calza con Aloha", async () => {
+  it("§7.3: debía una tinaja y compra otra: $60.000 en un solo pago", async () => {
     pintar([conSaldo()]);
     await abrir();
-    await cobrar(/Vino moscatel/);
-    expect(
-      screen.getByText("En Aloha faltan $30.000: no calza con lo elegido."),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Agregar otro" }));
-    await cobrar(/Tinaja con tabla/);
-    // $41.000 pasa de lo que falta.
-    expect(screen.getByText(/Es más de lo que falta/)).toBeInTheDocument();
     pagoCon("Débito");
+    await elegir(LO_PENDIENTE, /Tinaja con tabla/);
+    fireEvent.click(screen.getByRole("button", { name: COMPRO }));
     expect(enLaVentana("Registrar pago")).toBeDisabled();
-  });
-
-  it("§7.3: en una directa es opcional y el resto es alojamiento", async () => {
-    pintar([cobro()]);
-    await abrir();
-    pagoCon("Débito");
-    fireEvent.click(screen.getByRole("button", { name: /Incluye un extra/ }));
-    await cobrar(/Tinaja con tabla/);
-    expect(
-      screen.getByText("Los otros $100.000 son alojamiento."),
-    ).toBeInTheDocument();
+    await elegir(LO_COMPRADO, /Tinaja con tabla/);
+    expect(screen.getByText("Total a cobrar").parentElement).toHaveTextContent(
+      "$60.000",
+    );
     fireEvent.click(enLaVentana("Registrar pago"));
     await waitFor(() =>
       expect(m.registrarPago).toHaveBeenCalledWith(
         "r1",
         expect.objectContaining({
-          monto: 130000,
-          conceptos: [{ tarifario_id: 1, cantidad: 1 }],
+          monto: 60000,
+          conceptos: [
+            { tarifario_id: 1, monto: 30000 },
+            { tarifario_id: 1, cantidad: 1, aparte: true },
+          ],
         }),
+      ),
+    );
+  });
+
+  it("§7.3: en una directa lo pendiente parte en alojamiento", async () => {
+    pintar([cobro()]);
+    await abrir();
+    pagoCon("Débito");
+    fireEvent.click(screen.getByRole("button", { name: COMPRO }));
+    await elegir(LO_COMPRADO, /Tinaja con tabla/);
+    fireEvent.click(enLaVentana("Registrar pago"));
+    await waitFor(() =>
+      expect(m.registrarPago).toHaveBeenCalledWith(
+        "r1",
+        expect.objectContaining({
+          monto: 160000,
+          conceptos: [{ tarifario_id: 1, cantidad: 1, aparte: true }],
+        }),
+      ),
+    );
+  });
+
+  it("§7.3: la ya pagada también puede comprar algo", async () => {
+    pintar([cobro({ estado: "ya_pagada", pagado_antes: 130000, falta: 0 })]);
+    await abrir("Pagada");
+    fireEvent.click(screen.getByRole("button", { name: COMPRO }));
+    await elegir(LO_COMPRADO, /Vino moscatel/);
+    pagoCon("Débito");
+    fireEvent.click(enLaVentana("Registrar pago"));
+    await waitFor(() =>
+      expect(m.registrarPago).toHaveBeenCalledWith(
+        "r1",
+        expect.objectContaining({ monto: 11000 }),
       ),
     );
   });
@@ -282,7 +306,7 @@ describe("Cobros de cabañas", () => {
     expect(await screen.findByText("$30.000 en la caja")).toBeInTheDocument();
   });
 
-  it("sin saldo a la vista, «Cobrar un extra» pide el monto en blanco", async () => {
+  it("§7.3: sin saldo en Aloha, se cobra solo lo que compró aquí", async () => {
     pintar([
       cobro({
         canal: "airbnb",
@@ -292,9 +316,20 @@ describe("Cobros de cabañas", () => {
       }),
     ]);
     await abrir("Cobra Airbnb");
-    fireEvent.click(screen.getByRole("button", { name: /Cobrar un extra/ }));
+    fireEvent.click(screen.getByRole("button", { name: COMPRO }));
     pagoCon("Efectivo");
     expect(enLaVentana("Registrar pago")).toBeDisabled();
+    await elegir(LO_COMPRADO, /Tinaja con tabla/);
+    fireEvent.click(enLaVentana("Registrar pago"));
+    await waitFor(() =>
+      expect(m.registrarPago).toHaveBeenCalledWith(
+        "r1",
+        expect.objectContaining({
+          monto: 30000,
+          conceptos: [{ tarifario_id: 1, cantidad: 1, aparte: true }],
+        }),
+      ),
+    );
   });
 
   it("la pagada muestra su pago y se puede quitar", async () => {
@@ -323,7 +358,9 @@ describe("Cobros de cabañas", () => {
       }),
     ]);
     await abrir("Pagada");
-    expect(screen.getByText("2 × Vino moscatel")).toBeInTheDocument();
+    expect(
+      screen.getByText("Alojamiento, 2 × Vino moscatel"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
     fireEvent.click(screen.getByRole("button", { name: "Sí, quitar" }));
     await waitFor(() => expect(m.quitarPago).toHaveBeenCalledWith(9));

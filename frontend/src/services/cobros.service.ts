@@ -7,20 +7,24 @@ const base = "/facturacion/aloha/cobros";
 /** Quién le cobra al huésped, según de dónde viene la reserva. */
 export type QuienCobra = "recepcion" | "canal" | "tarjeta_virtual";
 
-/** Doc 26 §7.3: un extra cobrado, con IVA. */
+/** Doc 26 §7.3: algo cobrado que no es alojamiento, con IVA. */
 export interface ConceptoCobrado {
   nombre: string;
   cantidad: number;
   precio: number;
   tarifario_id: number | null;
+  /** Comprado en recepción: no está en Aloha. */
+  aparte?: boolean;
 }
 
-/** Del tarifario por su cantidad, u «Otro» con su nombre y su monto. */
+/** Del tarifario, u «Otro» con su nombre. `monto`, en «Otro» y en lo
+ *  pendiente en Aloha. */
 export interface ConceptoPedido {
   tarifario_id?: number;
   cantidad?: number;
   nombre?: string;
   monto?: number;
+  aparte?: boolean;
 }
 
 export interface PagoDeCabana {
@@ -50,6 +54,8 @@ export interface CobroDeCabana {
   moneda: string;
   pagado_antes: number;
   registrado: number;
+  /** De lo registrado, lo comprado en recepción: no paga la reserva. */
+  aparte?: number;
   /** Nulo en otra moneda: los pesos los escribe quien cobra. */
   falta: number | null;
   estado: "pendiente" | "parcial" | "pagada" | "ya_pagada" | "canal";
@@ -107,7 +113,7 @@ export const registrarPago = async (
     sin_saldo?: boolean;
     /** Un extra de una reserva que ya cobró el canal. */
     extra?: boolean;
-    /** Qué se cobró además del alojamiento (§7.3). */
+    /** Qué es lo pendiente en Aloha y lo comprado aquí (§7.3). */
     conceptos?: ConceptoPedido[];
   },
 ): Promise<CobroDeCabana> =>

@@ -3,55 +3,44 @@ import NumberInput from "../../components/inputs/NumberInput";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import type { ItemDelTarifario } from "../../services/boletas.service";
 import {
-  extraNuevo,
+  compraNueva,
   OTRO,
-  sumaDeLosExtras,
-  valorDelExtra,
-  type ExtraElegido,
+  valorDeLaCompra,
+  type CompraElegida,
 } from "./extrasDelPago";
 import { clp } from "./solicitudes";
 
-// «QUÉ SE COBRÓ», EN LA VENTANA DEL PAGO (doc 26 §7.3): los extras del
-// tarifario, uno por línea, con su cantidad y su total; «Otro» para lo que no
-// está. Sale en la caja y como línea aparte en la boleta o factura.
+// «COMPRÓ ALGO MÁS AQUÍ», EN LA VENTANA DEL PAGO (doc 26 §7.3): lo que el
+// huésped compra en recepción, del tarifario, una cosa por línea; «Otro»
+// para lo que no está. Se suma al cobro y sale en su línea de la boleta. No
+// paga lo pendiente en Aloha ni se carga allá: se cobraría dos veces.
 
-export default function QueSeCobro({
-  extras,
+export default function ComproAqui({
+  compras,
   tarifario,
   onCambiar,
-  saldo,
 }: {
-  readonly extras: ExtraElegido[];
+  readonly compras: CompraElegida[];
   /** Solo los activos. */
   readonly tarifario: ItemDelTarifario[];
-  readonly onCambiar: (extras: ExtraElegido[]) => void;
-  /** Lo que falta en Aloha cuando se cobran solo extras: «Otro» parte con
-   *  lo que queda. */
-  readonly saldo?: number | null;
+  readonly onCambiar: (compras: CompraElegida[]) => void;
 }) {
-  const poner = (clave: string, cambio: Partial<ExtraElegido>) =>
-    onCambiar(extras.map((e) => (e.clave === clave ? { ...e, ...cambio } : e)));
-  const elegir = (e: ExtraElegido, que: string) => {
-    const queda =
-      (saldo ?? 0) -
-      sumaDeLosExtras(
-        extras.filter((x) => x.clave !== e.clave),
-        tarifario,
-      );
-    poner(e.clave, {
-      que,
-      cantidad: 1,
-      nombre: "",
-      monto: que === OTRO && queda > 0 ? queda : undefined,
-    });
-  };
+  const poner = (clave: string, cambio: Partial<CompraElegida>) =>
+    onCambiar(
+      compras.map((e) => (e.clave === clave ? { ...e, ...cambio } : e)),
+    );
 
   return (
     <div className="space-y-2">
-      {extras.length > 0 && (
-        <p className="-mb-1 text-xs text-gray-500">Qué se cobró</p>
+      {compras.length > 0 && (
+        <div>
+          <p className="font-semibold text-gray-900">Compró aquí</p>
+          <p className="text-xs text-gray-500">
+            Se cobra ahora. No lo cargues también en Aloha.
+          </p>
+        </div>
       )}
-      {extras.map((e) => (
+      {compras.map((e) => (
         <div key={e.clave} className="space-y-2">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
@@ -65,7 +54,14 @@ export default function QueSeCobro({
                   { value: OTRO, label: "Otro", hint: "tour, lo que sea" },
                 ]}
                 value={e.que}
-                onChange={(v) => elegir(e, v ?? "")}
+                onChange={(v) =>
+                  poner(e.clave, {
+                    que: v ?? "",
+                    cantidad: 1,
+                    nombre: "",
+                    monto: undefined,
+                  })
+                }
                 placeholder="Tinaja, vino, otro…"
                 tamano="sm"
                 sinLimpiar
@@ -85,14 +81,14 @@ export default function QueSeCobro({
               </div>
             )}
             <span className="w-16 shrink-0 whitespace-nowrap text-right font-medium text-gray-900">
-              {valorDelExtra(e, tarifario) > 0 &&
-                clp(valorDelExtra(e, tarifario))}
+              {valorDeLaCompra(e, tarifario) > 0 &&
+                clp(valorDeLaCompra(e, tarifario))}
             </span>
             <button
               type="button"
-              aria-label="Quitar el extra"
+              aria-label="Quitar la compra"
               onClick={() =>
-                onCambiar(extras.filter((x) => x.clave !== e.clave))
+                onCambiar(compras.filter((x) => x.clave !== e.clave))
               }
               className="shrink-0 text-gray-400 hover:text-red-600"
             >
@@ -113,7 +109,7 @@ export default function QueSeCobro({
               <div
                 className="w-28 shrink-0"
                 role="group"
-                aria-label="Monto del extra"
+                aria-label="Monto de la compra"
               >
                 <NumberInput
                   value={e.monto}
@@ -130,14 +126,16 @@ export default function QueSeCobro({
           )}
         </div>
       ))}
-      {extras.length < 10 && (
+      {compras.length < 9 && (
         <button
           type="button"
-          onClick={() => onCambiar([...extras, extraNuevo()])}
+          onClick={() => onCambiar([...compras, compraNueva()])}
           className="flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
         >
           <Plus size={13} />
-          {extras.length ? "Agregar otro" : "Incluye un extra (tinaja, vino…)"}
+          {compras.length
+            ? "Agregar otro"
+            : "Compró algo más aquí (tinaja, vino…)"}
         </button>
       )}
     </div>

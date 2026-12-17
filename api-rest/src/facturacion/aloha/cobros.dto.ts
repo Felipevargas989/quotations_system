@@ -22,7 +22,7 @@ import {
 
 const CANAL = /^[a-z0-9_]{2,40}$/;
 
-/** Un extra del pago (doc 26 §7.3): del tarifario, o «Otro» escrito. */
+/** Qué se cobró (doc 26 §7.3): del tarifario, o «Otro» escrito. */
 export class ConceptoDelPagoDto {
   @IsOptional()
   @IsInt()
@@ -44,6 +44,11 @@ export class ConceptoDelPagoDto {
   @Min(1)
   @Max(100_000_000)
   monto?: number;
+
+  /** Comprado en recepción: no está en Aloha. */
+  @IsOptional()
+  @IsBoolean()
+  aparte?: boolean;
 }
 
 /** «Registrar pago» (doc 26 §7). */
@@ -73,7 +78,7 @@ export class RegistrarPagoDto {
   @IsBoolean()
   extra?: boolean;
 
-  /** Qué se cobró además del alojamiento (§7.3). */
+  /** Qué es lo pendiente en Aloha y lo comprado aquí (§7.3). */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)

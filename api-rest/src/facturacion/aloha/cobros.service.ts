@@ -34,7 +34,7 @@ import {
 } from './cobro';
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
-import { conceptosDelPago } from './conceptos';
+import { conceptosDelPago, sumaAparte } from './conceptos';
 import {
   cabanaCorta,
   desdeDePorBoletear,
@@ -247,29 +247,6 @@ export class CobrosService {
     const antes = await this.fila(companyId, reservaId);
     const regla = (await this.cobros.reglas(companyId)).get(dto.canal);
     const delCanal = regla === 'canal';
-    if (delCanal && !dto.extra)
-      throw new ConflictException(
-        `${nombreDelCanal(dto.canal)} ya cobró el alojamiento: aquí solo se cobran los extras.`,
-      );
-    if (antes.estado === 'pagada' || antes.estado === 'ya_pagada')
-      throw new ConflictException('Esta cabaña ya figura pagada.');
-    const otra = enOtraMoneda(reserva);
-    if (otra) {
-      // Que no pongan los dólares en la casilla de los pesos.
-      const problema = problemaDelMonto(
-        {
-          moneda: reserva.moneda,
-          pagado_en_moneda: reserva.total - (reserva.pagado_antes ?? 0),
-        },
-        dto.monto,
-        // Un extra es una parte chica: no se compara con el total.
-        delCanal ? 1 : 0,
-      );
-      if (problema) throw new BadRequestException(problema);
-    } else if (dto.monto > (antes.falta ?? 0))
-      throw new BadRequestException(
-        `Es más de lo que falta (${clp(antes.falta ?? 0)}).`,
-      );
     const conceptos = conceptosDelPago(
       dto.conceptos,
       dto.conceptos?.some((c) => c.tarifario_id != null)
@@ -278,6 +255,35 @@ export class CobrosService {
       dto.monto,
       delCanal,
     );
+    // §7.3: lo comprado aquí no paga la reserva ni mira su saldo.
+    const deLaReserva = dto.monto - sumaAparte(conceptos);
+    const pagaLaReserva = deLaReserva > 0;
+    if (pagaLaReserva && delCanal && !dto.extra)
+      throw new ConflictException(
+        `${nombreDelCanal(dto.canal)} ya cobró el alojamiento: aquí solo se cobran los extras.`,
+      );
+    if (
+      pagaLaReserva &&
+      (antes.estado === 'pagada' || antes.estado === 'ya_pagada')
+    )
+      throw new ConflictException('Esta cabaña ya figura pagada.');
+    const otra = enOtraMoneda(reserva);
+    if (pagaLaReserva && otra) {
+      // Que no pongan los dólares en la casilla de los pesos.
+      const problema = problemaDelMonto(
+        {
+          moneda: reserva.moneda,
+          pagado_en_moneda: reserva.total - (reserva.pagado_antes ?? 0),
+        },
+        deLaReserva,
+        // Un extra es una parte chica: no se compara con el total.
+        delCanal ? 1 : 0,
+      );
+      if (problema) throw new BadRequestException(problema);
+    } else if (pagaLaReserva && deLaReserva > (antes.falta ?? 0))
+      throw new BadRequestException(
+        `Es más de lo que falta (${clp(antes.falta ?? 0)}).`,
+      );
     const turno = await this.caja.turnoAbierto(companyId);
     if (!turno)
       throw new ConflictException(
@@ -300,7 +306,8 @@ export class CobrosService {
     await this.reservas.cambiar(companyId, reservaId, {
       ...this.canalElegido(reserva, dto.canal),
       // Sin lo pagado al canal en Aloha, lo que queda es del canal.
-      ...(otra || dto.sin_saldo || (delCanal && !reserva.pagado_antes)
+      ...(pagaLaReserva &&
+      (otra || dto.sin_saldo || (delCanal && !reserva.pagado_antes))
         ? this.cerrado(user)
         : {}),
     });
@@ -350,6 +357,9 @@ export class CobrosService {
     }
     await this.cobros.quitar(companyId, pagoId, nombreDe(user));
     this.logger.info(`pago de cabaña ${pagoId} quitado`);
+    // §7.3: quitar una compra no reabre la reserva que ya estaba pagada.
+    if (sumaAparte(pago.conceptos) >= pago.monto)
+      return this.fila(companyId, pago.reserva_id);
     return this.volverAPendiente(user, pago.reserva_id);
   }
 
