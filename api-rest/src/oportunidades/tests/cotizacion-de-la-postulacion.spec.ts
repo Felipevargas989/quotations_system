@@ -588,7 +588,7 @@ describe('«¿Calza el precio?»', () => {
     // Nunca un precio a dedo: no se toca el precio, se anota lo que falta.
     expect(cotizaciones.update).not.toHaveBeenCalled();
     expect(notas().at(-1)).toBe(
-      'Oferta de la licitación 4364-13-LE26: $7.000.000. Tu catálogo suma $6.007.500: faltan $992.500 en la cotización (lo que se subcontrata o no está en tu catálogo; la lista está en el comentario interno). Agrégalo para cuadrar.',
+      'Oferta de la licitación 4364-13-LE26: $7.000.000. Tu catálogo suma $6.007.500: faltan $992.500 en la cotización (lo que se subcontrata o no está en tu catálogo; la lista está en el comentario interno). Para cobrar la oferta completa, prende «Monto cerrado» y escribe $7.000.000.',
     );
   });
 

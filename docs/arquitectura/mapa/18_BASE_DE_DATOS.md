@@ -841,3 +841,10 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
 
+### Migración 254 · `quotations.monto_cerrado` (17-12-2026)
+
+**Qué hace.** Una columna opcional con lo que se cobra, con IVA y sin propina. NULL = el total sale de los servicios. Si tiene valor, es mayor que cero.
+
+**Por qué.** Las licitaciones con precio adjudicado cuyos servicios cambian después (doc 27).
+
+**Estado.** Solo en el laboratorio. En producción va antes del motor.

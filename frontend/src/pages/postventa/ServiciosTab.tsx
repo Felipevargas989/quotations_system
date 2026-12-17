@@ -42,6 +42,12 @@ import { UserRole } from "../../constants/users";
 import QuantitySelector from "../../components/QuantitySelector";
 import SectionChipSelect from "../../components/selects/SectionChipSelect";
 import BandasPorDia from "../../components/servicios/BandasPorDia";
+import {
+  LineaChicaDelPrecio,
+  LineasDelPrecio,
+  precioParaLaCuenta,
+  TarjetaDePrecio,
+} from "../../components/servicios/PrecioDeLaCotizacion";
 import * as porDia from "../../utils/serviciosPorDia";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import AgregadorDeItems from "../../components/selects/AgregadorDeItems";
@@ -153,6 +159,10 @@ export default function ServiciosTab({
   );
   const [discVal, setDiscVal] = useState<number>(
     initDiscAmount > 0 ? initDiscAmount : quote.discount_percentage || 0,
+  );
+  // El monto cerrado (doc 27): null = el total sale de los servicios.
+  const [montoCerrado, setMontoCerrado] = useState<number | null>(
+    Number(quote.monto_cerrado) || null,
   );
   // Propina editable (04-08, pedido de Felipe): mismo interruptor del
   // cotizador — el checkbox activa/desactiva tip_percentage. Parte de lo
@@ -379,9 +389,8 @@ export default function ServiciosTab({
     items: buildItemsSnapshot(),
     people_count: personas,
     children_count: kidsN,
-    // Solo el modo activo del descuento entra a la cuenta.
-    discount_percentage: discType === "%" ? discVal || 0 : 0,
-    discount_amount: discType === "$" ? discVal || 0 : 0,
+    // Solo el modo activo entra a la cuenta: %, $ o monto cerrado.
+    ...precioParaLaCuenta(discType, discVal || 0, montoCerrado),
     // La propina se edita acá desde el 04-08 (checkbox del cotizador):
     // apagada viaja null, no 0 — igual que el cotizador.
     tip_percentage: tipEnabled ? tipPct || 0 : null,
@@ -389,29 +398,12 @@ export default function ServiciosTab({
   const valuePerPerson = money.valuePerPerson;
   const fixedValue = money.fixedTotal;
   const subtotal = money.subtotalAmount;
-  const descAmount = money.discountAmount;
   const tipAmount = money.tipAmount;
   const total = money.totalAmount;
-
-  // Tope de descuento por rol (calco del cotizador): quién puede
-  // descontar cuánto; recepción no ve la tarjeta de descuento.
-  const getMaxDiscountForRole = () => {
-    if (!userRole) return 0;
-    switch (userRole) {
-      case "administrador":
-        return 40;
-      case "vendedor":
-      case "operaciones":
-        return 15;
-      case "recepcion":
-        return 0;
-      default:
-        return 0;
-    }
-  };
-  // Tope en $ = el mismo % máximo del rol aplicado al subtotal actual.
-  const getMaxDiscountAmount = () =>
-    Math.round((subtotal * getMaxDiscountForRole()) / 100);
+  // Lista − total: el descuento o, con monto cerrado, el ajuste al revés
+  // (negativo si se cobra más que la lista).
+  const descAmount = money.discountAmount - money.ajusteMontoCerrado;
+  const cerrado = montoCerrado !== null;
 
   // ---------- Margen y costos (porte del cotizador, 04-08) ----------
   // Solo operaciones y administrador ven el costo (decisión de Felipe).
@@ -794,10 +786,11 @@ export default function ServiciosTab({
         {
           people_count: personas,
           children_count: kidsN,
-          discount_percentage: discType === "%" ? discVal || 0 : 0,
+          ...precioParaLaCuenta(discType, discVal || 0, montoCerrado),
           // El MONTO sale de la cuenta compartida porque ahí viene topado
           // al subtotal: subtotal − descuento siempre da el total guardado.
-          discount_amount: discType === "$" ? Math.round(descAmount) : 0,
+          discount_amount:
+            discType === "$" ? Math.round(money.discountAmount) : 0,
           value_per_person: Math.round(valuePerPerson),
           fixed_value: Math.round(fixedValue),
           subtotal_amount: Math.round(subtotal),
@@ -889,6 +882,7 @@ export default function ServiciosTab({
       kidsN,
       discType,
       discVal,
+      montoCerrado,
       tipEnabled,
       tipPct,
       obs,
@@ -976,7 +970,17 @@ export default function ServiciosTab({
     const timer = setTimeout(() => void autoRef.current(), 1500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [varGroups, fixed, adultsN, kidsN, discType, discVal, tipEnabled, tipPct]);
+  }, [
+    varGroups,
+    fixed,
+    adultsN,
+    kidsN,
+    discType,
+    discVal,
+    montoCerrado,
+    tipEnabled,
+    tipPct,
+  ]);
 
   // El TEXTO se guarda cuando terminas de escribir, no mientras
   // escribes (decisión de Felipe, 07-08): la señal es salir del campo
@@ -1826,29 +1830,12 @@ export default function ServiciosTab({
                 </div>
               )}
 
-              {descAmount > 0 && (
-                <div className="bg-gray-100 px-4 py-2 border-b">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">
-                      Subtotal antes descuento
-                    </span>
-                    <span className="text-gray-600">
-                      ${Math.round(subtotal).toLocaleString("es-CL")}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-red-600">
-                      Descuento{" "}
-                      {discType === "%"
-                        ? `(${discVal || 0}%)`
-                        : "(monto cerrado)"}
-                    </span>
-                    <span className="text-red-600">
-                      -${Math.round(descAmount).toLocaleString("es-CL")}
-                    </span>
-                  </div>
-                </div>
-              )}
+              <LineasDelPrecio
+                rebaja={descAmount}
+                subtotal={subtotal}
+                cerrado={cerrado}
+                porcentaje={discType === "%" ? discVal || 0 : null}
+              />
 
               {/* La propina NO lleva IVA: Neto e IVA se calculan sobre el
             total SIN propina, y la propina se suma al final. */}
@@ -1960,12 +1947,10 @@ export default function ServiciosTab({
                               <span>Servicios fijos</span>
                               <span>{fmtA(fixedValue)}</span>
                             </div>
-                            {descAmount > 0 && (
-                              <div className="flex justify-between gap-2">
-                                <span>Descuento</span>
-                                <span>−{fmtA(descAmount)}</span>
-                              </div>
-                            )}
+                            <LineaChicaDelPrecio
+                              rebaja={descAmount}
+                              cerrado={cerrado}
+                            />
                           </div>
                         );
                       })()}
@@ -2024,70 +2009,29 @@ export default function ServiciosTab({
               })()}
             </div>
 
-            {/* Descuento — con el tope por rol del cotizador. El toggle %/$
-          conserva la conversión del tab (mantener el descuento efectivo
-          al cambiar de modo). Recepción no ve la tarjeta. */}
-            {userRole && getMaxDiscountForRole() > 0 && (
-              <div className="bg-white rounded-xl shadow p-4">
-                <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                  Descuento
-                </h3>
-                <div className="flex items-center gap-2">
-                  <div className="flex rounded-lg border border-gray-300 overflow-hidden shrink-0">
-                    {(["%", "$"] as const).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => {
-                          if (t === discType) return;
-                          // Convertir el valor para que el descuento en $ se
-                          // mantenga al cambiar de modo (no reinterpretar).
-                          if (t === "$") {
-                            setDiscVal(descAmount);
-                          } else {
-                            setDiscVal(
-                              subtotal > 0
-                                ? Math.round((descAmount / subtotal) * 10000) /
-                                    100
-                                : 0,
-                            );
-                          }
-                          setDiscType(t);
-                        }}
-                        className={`px-3 py-2 text-sm font-bold ${
-                          discType === t
-                            ? "bg-blue-600 text-white"
-                            : "bg-white text-gray-500 hover:bg-gray-50"
-                        }`}
-                      >
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex-1">
-                    <NumberInput
-                      value={discVal || undefined}
-                      onChange={(v) => setDiscVal(v || 0)}
-                      min={0}
-                      max={
-                        discType === "%"
-                          ? getMaxDiscountForRole()
-                          : getMaxDiscountAmount()
-                      }
-                      formatThousands
-                      currency={discType === "$"}
-                      placeholder="0"
-                      className="text-right"
-                    />
-                  </div>
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  {discType === "%"
-                    ? `Máximo: ${getMaxDiscountForRole()}% (${userRole})`
-                    : `Máximo: $${getMaxDiscountAmount().toLocaleString("es-CL")} — equivale al ${getMaxDiscountForRole()}% (${userRole})`}
-                </p>
-              </div>
-            )}
+            {/* El precio: descuento con el tope del cargo, o monto cerrado
+          (doc 27). Recepción no ve la tarjeta. */}
+            <TarjetaDePrecio
+              cargo={userRole}
+              tipo={discType}
+              onTipo={(t) => {
+                // El descuento en $ se mantiene al cambiar de modo.
+                setDiscVal(
+                  t === "$"
+                    ? descAmount
+                    : subtotal > 0
+                      ? Math.round((descAmount / subtotal) * 10000) / 100
+                      : 0,
+                );
+                setDiscType(t);
+              }}
+              descuento={discVal}
+              onDescuento={setDiscVal}
+              montoCerrado={montoCerrado}
+              onMontoCerrado={setMontoCerrado}
+              subtotal={subtotal}
+              totalConIva={total - tipAmount}
+            />
 
             {/* Margen y costos — debajo del Descuento, para verlo ANTES de
           ofrecerlo (orden del cotizador). Solo operaciones y

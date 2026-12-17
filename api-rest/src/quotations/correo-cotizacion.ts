@@ -110,8 +110,12 @@ export const totalesDeCotizacion = (q: Quotation) => {
   const neto = Math.round(totalConIva / 1.19);
   const iva = totalConIva - neto;
   const subtotal = Math.round(Number(q.subtotal_amount || 0));
-  const descuento = Math.max(0, subtotal - totalConIva);
+  // Con monto cerrado (doc 27) hay un solo precio: sin valores por servicio
+  // ni la resta que los haría calzar.
+  const cerrado = Number(q.monto_cerrado || 0) > 0;
+  const descuento = cerrado ? 0 : Math.max(0, subtotal - totalConIva);
   return {
+    cerrado,
     neto,
     iva,
     totalConIva,
@@ -298,13 +302,14 @@ export const correoDeCotizacion = (
     );
   }
 
-  const bloqueAlimentacion = filasAlimentacion.length
-    ? `${encabezado('Valores · Servicios de alimentación')}
+  const bloqueAlimentacion =
+    filasAlimentacion.length && !t.cerrado
+      ? `${encabezado('Valores · Servicios de alimentación')}
        <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
          ${filasAlimentacion.join('\n')}
          ${filaSub('Subtotal alimentación', t.variableTotal, 3)}
        </table>`
-    : '';
+      : '';
 
   // -- Servicios fijos del evento --
   const filasFijos = fijos(q).map((f) => {
@@ -313,13 +318,13 @@ export const correoDeCotizacion = (
       qty > 1
         ? ` <span style="color:#6b7280;font-weight:400;">×${String(qty)}</span>`
         : '';
-    return `<tr>${celda(`${esc(f.nombre || 'Servicio')}${extra}`)}${celdaDer(clp((f.precio || 0) * qty))}</tr>`;
+    return `<tr>${celda(`${esc(f.nombre || 'Servicio')}${extra}`)}${t.cerrado ? '' : celdaDer(clp((f.precio || 0) * qty))}</tr>`;
   });
   const bloqueFijos = filasFijos.length
     ? `${encabezado('Servicios fijos del evento')}
        <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
          ${filasFijos.join('\n')}
-         ${filaSub('Subtotal servicios fijos', t.fixedTotal, 1)}
+         ${t.cerrado ? '' : filaSub('Subtotal servicios fijos', t.fixedTotal, 1)}
        </table>`
     : '';
 

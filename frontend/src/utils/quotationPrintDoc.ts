@@ -26,6 +26,8 @@ export interface PrintQuotation {
   created_at: string | Date;
   total_amount?: number | null;
   subtotal_amount?: number | null;
+  /** Con monto cerrado (doc 27) la hoja lleva un solo precio: el total. */
+  monto_cerrado?: number | null;
   tip_percentage?: number | null;
   observations?: string | null;
   contact_name?: string | null;
@@ -170,7 +172,10 @@ export function buildQuotationPrintDoc(
   const lineaAbono = lineaDelAbono(totalConIva, company?.abono_reserva_pct);
   const iva = totalConIva - neto;
   const subtotal = Math.round(Number(quotation.subtotal_amount || 0));
-  const discount = Math.max(0, subtotal - totalConIva);
+  // Con monto cerrado, un solo precio: sin valores por servicio ni la resta
+  // que los haría calzar.
+  const cerrado = Number(quotation.monto_cerrado || 0) > 0;
+  const discount = cerrado ? 0 : Math.max(0, subtotal - totalConIva);
 
   // ---------- Fechas ----------
   const startMs = new Date(String(quotation.event_date)).getTime();
@@ -511,9 +516,11 @@ export function buildQuotationPrintDoc(
                     : `Día ${Math.min(f.day, daysCount)}`
                 }</span>`
               : "";
-            return `<tr><td>${esc(f.nombre || "")}${qty > 1 ? ` <span class="calc">×${qty}</span>` : ""}${dayTag}</td><td class="der">${clp((f.precio || 0) * qty)}</td></tr>`;
+            return `<tr><td>${esc(f.nombre || "")}${qty > 1 ? ` <span class="calc">×${qty}</span>` : ""}${dayTag}</td>${cerrado ? "" : `<td class="der">${clp((f.precio || 0) * qty)}</td>`}</tr>`;
           }),
-          `<tr class="sub"><td>Subtotal servicios fijos</td><td class="der">${clp(fixedTotal)}</td></tr>`,
+          cerrado
+            ? ""
+            : `<tr class="sub"><td>Subtotal servicios fijos</td><td class="der">${clp(fixedTotal)}</td></tr>`,
         ].join("")
       : "";
 
@@ -558,7 +565,7 @@ export function buildQuotationPrintDoc(
       ${varGroups.length > 0 ? `<h2>Programa del evento</h2>${programa}<div class="qv-cierre"></div>` : ""}
 
       <div class="qv-plata">
-      ${varGroups.length > 0 ? `<div class="qv-bloque"><h2>Valores · servicios de alimentación</h2><table class="qv-val">${valoresRows}</table></div>` : ""}
+      ${varGroups.length > 0 && !cerrado ? `<div class="qv-bloque"><h2>Valores · servicios de alimentación</h2><table class="qv-val">${valoresRows}</table></div>` : ""}
 
       ${fijosRows ? `<div class="qv-bloque"><h2>Servicios fijos del evento</h2><table class="qv-val">${fijosRows}</table></div>` : ""}
 

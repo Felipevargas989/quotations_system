@@ -55,6 +55,7 @@ export type FichaDeCotizacion = FilaDeLista & {
   subtotal_amount: number | null;
   discount_percentage: number | null;
   discount_amount: number | null;
+  monto_cerrado?: number | null;
   tip_percentage: number | null;
   tip_amount: number | null;
   value_per_person: number | null;
@@ -223,7 +224,7 @@ export class AsistenteRepository {
       .from('quotations')
       .select(
         `${COLUMNAS_DE_LISTA}, subtotal_amount, discount_percentage,
-         discount_amount, tip_percentage, tip_amount, value_per_person,
+         discount_amount, monto_cerrado, tip_percentage, tip_amount, value_per_person,
          fixed_value, observations, comentario_interno, contact_name,
          loss_reason, items,
          clients ( name, client_type, email, phone ),

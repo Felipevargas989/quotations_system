@@ -49,6 +49,7 @@ import { SaleIgualDto } from './dto/sale-igual.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { EnvioCotizacionService } from './envio-cotizacion.service';
 import { GenerarCotizacionService } from './generar/generar.service';
+import { revisarMontoCerrado } from './monto-cerrado';
 import { QuotationsService } from './quotations.service';
 import { RescateDelFormularioService } from './rescate-del-formulario.service';
 import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
@@ -104,6 +105,7 @@ export class QuotationsController {
       );
       if (esRecepcion(user)) revisarLoQueCotiza(createQuotationDto);
     }
+    revisarMontoCerrado(user.role, createQuotationDto.monto_cerrado);
     return this.quotationsService.create(
       createQuotationDto,
       user.company_id,

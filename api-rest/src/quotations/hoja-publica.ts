@@ -20,6 +20,7 @@ export const listaBlancaDeHoja = (
   created_at: q.created_at,
   total_amount: q.total_amount,
   subtotal_amount: q.subtotal_amount,
+  monto_cerrado: q.monto_cerrado,
   tip_percentage: q.tip_percentage,
   observations: q.observations,
   contact_name: q.contact_name,
