@@ -118,6 +118,8 @@ const vista = (s: Solicitud, todas: Solicitud[] = []) => {
         ? { id: s.documento_id, ...s.documento }
         : null,
     igual_a: igual?.id ?? null,
+    // Doc 26 §7.4: de qué reserva es, para emitirla desde su fila.
+    aloha_reserva_id: s.aloha_reserva_id ?? null,
     // §9.70: Cabañas o Recepción por sus productos (el primero manda) y si
     // trae de los dos, para su «Por emitir».
     ...(s.aloha_reserva_id

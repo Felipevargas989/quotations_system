@@ -18,12 +18,3 @@ export const resumenDe = <T>(
   monto: lista.reduce((s, x) => s + (montoDe(x) || 0), 0),
   atrasados: lista.filter((x) => esAtrasado(diasDesde(fechaDe(x), hoy))).length,
 });
-
-export const sumar = (
-  a: ResumenDeLaFranja,
-  b: ResumenDeLaFranja,
-): ResumenDeLaFranja => ({
-  cuantos: a.cuantos + b.cuantos,
-  monto: a.monto + b.monto,
-  atrasados: a.atrasados + b.atrasados,
-});

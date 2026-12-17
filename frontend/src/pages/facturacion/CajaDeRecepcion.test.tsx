@@ -20,7 +20,7 @@ import CajaDeRecepcion from "./CajaDeRecepcion";
 // pinchar la fila «Abierta» se ven los movimientos y el cierre ciego;
 // anotar movimientos y ver lo que dice el sistema dependen de su permiso.
 
-// El aviso de las cabañas sin cobro se prueba en CobrosDeCabanas.
+// El aviso de las cabañas sin cobro se prueba en VentanaDelPago.test.
 vi.mock("./AvisoDeCobros", () => ({ default: () => null }));
 vi.mock("../../services/caja.service", () => ({
   getCaja: vi.fn(),

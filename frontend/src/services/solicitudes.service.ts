@@ -55,6 +55,8 @@ export interface Solicitud {
    *  trae de los dos. */
   origen?: "cabanas" | "recepcion";
   mezcla?: boolean;
+  /** Doc 26 §7.4: la reserva de la cabaña; nulo si se vendió suelta. */
+  aloha_reserva_id?: string | null;
 }
 
 export interface Aprobada {
