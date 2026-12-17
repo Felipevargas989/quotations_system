@@ -15,4 +15,5 @@ export const horaDe = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-CL", {
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });

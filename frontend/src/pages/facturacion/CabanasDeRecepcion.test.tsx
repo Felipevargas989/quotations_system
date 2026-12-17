@@ -309,6 +309,17 @@ describe("Registrar pago y solicitar boleta", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("la que aún debe no se puede pedir abajo, sin lo que falta cobrar", async () => {
+    pintar({
+      reservas: [la992()],
+      pendientes: [porPedir({ reserva_id: "r1" })],
+    });
+    expect(
+      await screen.findByRole("button", { name: "Registrar pago" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Al día")).toBeInTheDocument();
+  });
+
   it("si la solicitud no sale, el pago queda y lo dice", async () => {
     vi.mocked(aloha.boletearReserva).mockRejectedValueOnce(new Error("x"));
     pintar({ reservas: [la992()] });

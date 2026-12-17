@@ -165,11 +165,12 @@ export default function CabanasDeRecepcion() {
   const cobro = todas.find((r) => r.reserva_id === abierta);
   // §7.2: la que ya muestra su documento en «Check-in hoy» no se repite
   // abajo; la boleteada de más («Revisar») sí, porque explica por qué.
+  // Tampoco la que aún debe: pedida abajo, saldría sin lo que falta cobrar.
   const arriba = useMemo(
     () =>
       new Set(
         (q.data?.reservas ?? [])
-          .filter((c) => !faltaPagar(c) && estadoDelDocumento(c) !== null)
+          .filter((c) => estadoDelDocumento(c) !== null)
           .map((c) => c.reserva_id),
       ),
     [q.data],
