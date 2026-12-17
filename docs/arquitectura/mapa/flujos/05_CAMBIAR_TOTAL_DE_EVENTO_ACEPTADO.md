@@ -10,7 +10,7 @@ Cuando un evento ya está **aceptado** y tiene plan de cuotas, cualquier cambio 
 - Si el total **baja**, la diferencia se descuenta de las cuotas que faltan por pagar, empezando por la última. Si no alcanza (el cliente ya pagó más que el total nuevo), queda anotado un **reembolso pendiente**.
 - Si el total **sube**, primero se "come" los reembolsos pendientes (para no deberle y cobrarle al mismo cliente a la vez) y lo que sobra se suma a la **última cuota pendiente**, o nace una cuota nueva si ya no quedan.
 
-**Con monto cerrado** (17-12-2026, doc 27, en el laboratorio) cambiar personas, servicios o fijos no mueve el total, así que no hay cascada: las cuotas quedan igual. Solo mueve plata cambiar el monto cerrado.
+**Con monto cerrado** (17-12-2026, doc 27, en producción) cambiar personas, servicios o fijos no mueve el total, así que no hay cascada: las cuotas quedan igual. Solo mueve plata cambiar el monto cerrado.
 
 Se gatilla desde dos pantallas: el **cotizador** y la pestaña **Servicios** (en Post-Venta y en la ficha del negocio). Desde el caso 501 (06-09) las dos avisan en ámbar antes de guardar, y Servicios deja de guardar sola cuando hay plan vivo. Ojo: son escrituras sueltas, una tras otra, **sin transacción**.
 

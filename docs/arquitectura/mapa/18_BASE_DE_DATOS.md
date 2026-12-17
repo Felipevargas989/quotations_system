@@ -828,4 +828,4 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Por qué.** Las licitaciones con precio adjudicado cuyos servicios cambian después (doc 27).
 
-**Estado.** Solo en el laboratorio. En producción va antes del motor.
+**Estado.** En las dos bases desde el 17-12-2026, antes del motor.
