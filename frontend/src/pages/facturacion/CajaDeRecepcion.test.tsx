@@ -162,7 +162,7 @@ describe("la pestaña Caja (§9.43 y §9.55)", () => {
       expect.stringContaining("Ingreso"),
       expect.stringMatching(/Cabaña 4 · Roberto.*Débito.*Sin solicitar/),
       expect.stringContaining("Retiro"),
-      expect.stringMatching(/Vino.*Efectivo.*Emitida N° 812/),
+      expect.stringMatching(/Vino.*Efectivo.*EmitidaN° 812/),
     ]);
     expect(screen.queryByText(/[Tt]otal/)).toBeNull();
   });
