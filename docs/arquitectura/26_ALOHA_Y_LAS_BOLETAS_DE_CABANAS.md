@@ -1,8 +1,8 @@
 # 26 · Aloha y las boletas de las cabañas
 
 > **Estado (17-12-2026):** §7.4, «Cabañas» es una sola pantalla para
-> recepción y para quien emite. Rama `cabanas-una-pantalla`, en el
-> laboratorio; sin migración.
+> recepción y para quien emite. Rama `cabanas-una-pantalla`, en producción
+> desde el 17-12-2026; sin migración.
 >
 > **Estado (16-12-2026):** §7.1, «Cabañas» de recepción en tres bloques y el
 > pago registrado que pasa solo a «Pendientes». Rama `recepcion-tres-bloques`,
