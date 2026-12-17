@@ -5074,3 +5074,23 @@ plata ya cuenta por el documento; traerlo además la contaría dos veces.
 `FormularioDelMovimiento`, `TraerPagoDeEvento` y `BotonesDelMedio`. Pruebas:
 `caja-despues-del-cierre.spec.ts` y los casos «§9.86» de
 `CierresDeCaja.test.tsx`. La 250 va ANTES del motor.
+
+### 9.87 «Movimientos de tu turno»: todo lo registrado, uno por uno (16-12-2026)
+
+Felipe: *"en alguna parte debería mostrar el detalle de los movimientos que
+ella ha ido registrando de venta de vinos, de cabañas… para que no se generen
+duplicidades"*. En el laboratorio, sin migración.
+
+- En «Caja», bajo la caja abierta y dentro de su panel, una lista por hora con
+  los **pagos de cabañas**, las **ventas** (solicitudes y documentos) y los
+  **gastos, ingresos y retiros**: qué, con qué se pagó, cuánto y cómo va su
+  documento («Sin solicitar», «Solicitada», «Emitida N°», «Rechazada»).
+- **Cada peso sale una vez**, como en el cuadre: la boleta de una cabaña no
+  va, porque ya está su pago.
+- **Sin sumas ni lo esperado:** el cierre sigue ciego. Cambia que recepción ve
+  sus ventas una por una; antes solo veía lo anotado a mano.
+- Si la lista no se puede leer, la caja igual abre y cierra, y lo avisa.
+
+**Dónde vive:** `caja/entradas.ts` (puro) y `EntradasDelTurnoService`, en
+`entradas` de `GET /facturacion/caja`; `ListaDelTurno`. Pruebas:
+`entradas-del-turno.spec.ts` y el caso «§9.87» de `CajaDeRecepcion.test.tsx`.

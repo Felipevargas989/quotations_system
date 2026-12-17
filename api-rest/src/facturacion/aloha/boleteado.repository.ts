@@ -29,13 +29,13 @@ export class BoleteadoDeAlohaRepository {
     const [sol, doc] = await Promise.all([
       db
         .from('solicitudes_de_documento')
-        .select('aloha_reserva_id, total, estado, created_at')
+        .select('aloha_reserva_id, tipo, total, estado, created_at')
         .eq('company_id', companyId)
         .in('aloha_reserva_id', reservas)
         .in('estado', SOLICITUD_QUE_CUENTA),
       db
         .from('documentos_tributarios')
-        .select('aloha_reserva_id, total, estado, created_at')
+        .select('aloha_reserva_id, tipo, total, estado, created_at')
         .eq('company_id', companyId)
         .in('aloha_reserva_id', reservas)
         .in('estado', BOLETA_QUE_CUENTA),
@@ -47,20 +47,24 @@ export class BoleteadoDeAlohaRepository {
       total: unknown,
       enCamino: boolean,
       creado: string | null,
+      tipo: number,
     ) => {
-      const antes = mapa.get(id) ?? {
+      const antes: BoleteadoDeLaReserva = mapa.get(id) ?? {
         monto: 0,
         enCamino: false,
         ultimo: null,
       };
+      const ultimo = elMasNuevo(antes.ultimo, creado);
       mapa.set(id, {
         monto: antes.monto + (Math.round(Number(total)) || 0),
         enCamino: antes.enCamino || enCamino,
-        ultimo: elMasNuevo(antes.ultimo, creado),
+        ultimo,
+        tipo: ultimo === creado ? tipo : antes.tipo,
       });
     };
     for (const s of (sol.data ?? []) as {
       aloha_reserva_id: string;
+      tipo: number;
       total: unknown;
       estado: string;
       created_at: string | null;
@@ -70,14 +74,22 @@ export class BoleteadoDeAlohaRepository {
         s.total,
         s.estado === 'pendiente' || s.estado === 'emitiendo',
         s.created_at,
+        s.tipo,
       );
     for (const d of (doc.data ?? []) as {
       aloha_reserva_id: string;
+      tipo: number;
       total: unknown;
       estado: string;
       created_at: string | null;
     }[])
-      sumar(d.aloha_reserva_id, d.total, d.estado === 'enviando', d.created_at);
+      sumar(
+        d.aloha_reserva_id,
+        d.total,
+        d.estado === 'enviando',
+        d.created_at,
+        d.tipo,
+      );
     return mapa;
   }
 }

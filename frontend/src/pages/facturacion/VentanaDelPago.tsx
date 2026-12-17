@@ -4,7 +4,12 @@ import NumberInput from "../../components/inputs/NumberInput";
 import Modal from "../../components/Modal";
 import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
-import { nombreDelMedio, type MedioDePago } from "../../constants/facturacion";
+import {
+  MEDIOS_DE_PAGO,
+  nombreDelMedio,
+  type MedioDePago,
+} from "../../constants/facturacion";
+import { boletearReserva } from "../../services/aloha.service";
 import {
   marcarSinCobro,
   quitarPago,
@@ -14,8 +19,17 @@ import {
   type CobroDeCabana,
 } from "../../services/cobros.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import BotonesDelMedio from "./BotonesDelMedio";
+import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
+import CamposDelDocumento from "./CamposDelDocumento";
 import { useCobrosAlDia } from "./cobros";
+import {
+  correoDe,
+  estadoDelDocumento,
+  faltaDelDocumento,
+  montoDelDocumento,
+  pideLosPesos,
+  type DatosDelDocumento,
+} from "./documentoDelPago";
 import { clp } from "./solicitudes";
 
 // «REGISTRAR PAGO» (doc 26 §7; Felipe, 16-12-2026: *"debe ser registrar
@@ -24,6 +38,13 @@ import { clp } from "./solicitudes";
 // reserva decide: si la cobra el canal, no hay nada que cobrar; si no,
 // monto y medio, y entra a la caja abierta. El canal cobra el alojamiento;
 // los extras (tinaja, tablita) los cobra recepción.
+//
+// CON SU BOLETA O FACTURA (§7.2, el mismo día: *"registrar pago y solicitar
+// documentos debería ser el mismo paso"*): en recepción (`solicita`) un solo
+// botón registra el pago y pide el documento por todo lo pagado. El pago va
+// primero: si la solicitud no sale, la plata ya quedó en la caja y la fila
+// ofrece pedirla de nuevo, sin cobrar otra vez. Sin nada que cobrar, la
+// ventana solo pide el documento.
 
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-CL", {
@@ -39,17 +60,31 @@ export default function VentanaDelPago({
   cobro: c,
   canales,
   cajaAbierta,
+  solicita = false,
   onCerrar,
 }: {
   readonly cobro: CobroDeCabana;
   readonly canales: CanalDeVenta[];
   readonly cajaAbierta: boolean;
+  /** Recepción: pide la boleta o factura en el mismo paso. Los demás cargos
+   *  emiten directo, desde «Por boletear». */
+  readonly solicita?: boolean;
   readonly onCerrar: () => void;
 }) {
   const alDia = useCobrosAlDia();
   const [canal, setCanal] = useState(c.canal ?? "");
   const [monto, setMonto] = useState<number | undefined>(c.falta || undefined);
-  const [medio, setMedio] = useState<MedioDePago | null>(null);
+  // El de lo ya cobrado, si fue uno solo.
+  const [medio, setMedio] = useState<MedioDePago | null>(() =>
+    c.falta === 0 && new Set(c.pagos.map((p) => p.medio)).size === 1
+      ? c.pagos[0].medio
+      : null,
+  );
+  const [doc, setDoc] = useState<DatosDelDocumento>({
+    tipo: "boleta",
+    correo: c.correo ?? "",
+    receptor: RECEPTOR_VACIO,
+  });
   const [sinSaldo, setSinSaldo] = useState(false);
   const [otroExtra, setOtroExtra] = useState(false);
   const [quitando, setQuitando] = useState<number | null>(null);
@@ -68,6 +103,25 @@ export default function VentanaDelPago({
   const deMas = !otraMoneda && (monto ?? 0) > (c.falta ?? 0);
   const nombre = c.numero ? `Cabaña ${c.numero}` : (c.cabana ?? "Cabaña");
 
+  // Doc 26 §7.2: el documento. Con uno en camino no se puede pedir otro.
+  const estadoDoc = estadoDelDocumento(c);
+  const cobrando = !resuelta && cobraAqui;
+  const pideDoc =
+    solicita &&
+    !!c.documento &&
+    estadoDoc !== "solicitada" &&
+    (cobrando || estadoDoc === "por_pedir");
+  const conPesos = pideLosPesos(c, cobrando);
+  const faltaDoc = pideDoc ? faltaDelDocumento(doc, conPesos) : null;
+  const pedir = () =>
+    boletearReserva(c.reserva_id, {
+      correo: correoDe(doc),
+      medio_de_pago: medio as MedioDePago,
+      tipo: doc.tipo,
+      ...(doc.tipo === "factura" ? { receptor: doc.receptor } : {}),
+      ...(conPesos && doc.pesos ? { monto: doc.pesos } : {}),
+    });
+
   const elegirCanal = (nuevo: string) => {
     setCanal(nuevo);
     setOtroExtra(false);
@@ -81,8 +135,8 @@ export default function VentanaDelPago({
   ) => {
     setOcupado(true);
     try {
-      await que();
-      toast.success(listo);
+      const dicho = await que();
+      toast.success(typeof dicho === "string" ? dicho : listo);
       alDia();
       if (cerrar) onCerrar();
     } catch (e) {
@@ -96,61 +150,118 @@ export default function VentanaDelPago({
   const registrar = () => {
     if (!monto || !medio) return;
     void hacer(
-      () =>
-        registrarPago(c.reserva_id, {
+      async () => {
+        await registrarPago(c.reserva_id, {
           canal,
           monto: Math.round(monto),
           medio,
           llave,
           ...(menos && sinSaldo ? { sin_saldo: true } : {}),
           ...(loCobraElCanal ? { extra: true } : {}),
-        }),
+        });
+        if (!pideDoc) return undefined;
+        try {
+          await pedir();
+          return `${nombre}: ${clp(monto)} en la caja y ${doc.tipo} solicitada`;
+        } catch (e) {
+          // La plata ya entró: no se cobra de nuevo, se pide de nuevo.
+          toast.error(
+            `La ${doc.tipo} no se pudo solicitar: ${humanizeApiError(e, "inténtalo de nuevo.")} Pídela con «Solicitar ${doc.tipo}» en la fila.`,
+          );
+          return undefined;
+        }
+      },
       `${nombre}: ${clp(monto)} registrados en la caja`,
     );
   };
+  const soloPedir = () =>
+    void hacer(pedir, `${nombre}: ${doc.tipo} solicitada`);
   const sinCobro = (listo: string) =>
-    void hacer(() => marcarSinCobro(c.reserva_id, canal), listo);
+    void hacer(
+      () => marcarSinCobro(c.reserva_id, canal),
+      listo,
+      // Con algo pagado por documentar, la ventana sigue para pedirlo.
+      !(solicita && estadoDoc === "por_pedir"),
+    );
 
-  const pie = resuelta ? (
-    <button type="button" onClick={onCerrar} className={BLANCO}>
-      Cerrar
-    </button>
-  ) : !cobraAqui ? (
-    <>
+  const pie =
+    resuelta && pideDoc ? (
+      <>
+        <button type="button" onClick={onCerrar} className={BLANCO}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={ocupado || !cajaAbierta || !medio || !!faltaDoc}
+          onClick={soloPedir}
+          className={AZUL}
+        >
+          Solicitar {doc.tipo}
+        </button>
+      </>
+    ) : resuelta ? (
       <button type="button" onClick={onCerrar} className={BLANCO}>
-        Cancelar
+        Cerrar
       </button>
-      <button
-        type="button"
-        disabled={ocupado}
-        onClick={() => sinCobro(`${nombre}: la cobra ${elegido?.nombre}`)}
-        className={AZUL}
-      >
-        Confirmar
-      </button>
-    </>
-  ) : (
-    <>
-      <button
-        type="button"
-        disabled={ocupado || !canal || c.pagos.length > 0}
-        onClick={() => sinCobro(`${nombre}: ya estaba pagada`)}
-        title="Pagó antes por web o transferencia, o la cobró el canal: no entra a la caja."
-        className={`${BLANCO} mr-auto`}
-      >
-        Ya estaba pagada
-      </button>
-      <button
-        type="button"
-        disabled={
-          ocupado || !cajaAbierta || !canal || !monto || !medio || deMas
-        }
-        onClick={registrar}
-        className={AZUL}
-      >
-        Registrar pago
-      </button>
-    </>
+    ) : !cobraAqui ? (
+      <>
+        <button type="button" onClick={onCerrar} className={BLANCO}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={ocupado}
+          onClick={() => sinCobro(`${nombre}: la cobra ${elegido?.nombre}`)}
+          className={AZUL}
+        >
+          Confirmar
+        </button>
+      </>
+    ) : (
+      <>
+        <button
+          type="button"
+          disabled={ocupado || !canal || c.pagos.length > 0}
+          onClick={() => sinCobro(`${nombre}: ya estaba pagada`)}
+          title="Pagó antes por web o transferencia, o la cobró el canal: no entra a la caja."
+          className={`${BLANCO} mr-auto`}
+        >
+          Ya estaba pagada
+        </button>
+        <button
+          type="button"
+          disabled={
+            ocupado ||
+            !cajaAbierta ||
+            !canal ||
+            !monto ||
+            !medio ||
+            deMas ||
+            !!faltaDoc
+          }
+          onClick={registrar}
+          className={AZUL}
+        >
+          {pideDoc
+            ? `Registrar pago y solicitar ${doc.tipo}`
+            : "Registrar pago"}
+        </button>
+      </>
+    );
+
+  const pagoCon = (
+    <div>
+      <p className="mb-1 text-xs text-gray-500">Pagó con</p>
+      <SelectWithSearch
+        options={MEDIOS_DE_PAGO.map((m) => ({ ...m }))}
+        value={medio ?? ""}
+        onChange={(v) => setMedio((v || null) as MedioDePago | null)}
+        placeholder="Elige cómo pagó"
+        tamano="sm"
+        sinLimpiar
+        mostrarConteo={false}
+      />
+    </div>
   );
 
   return (
@@ -317,17 +428,35 @@ export default function VentanaDelPago({
                   Con esto queda pagada (el resto lo pagó antes)
                 </label>
               )}
-              <div>
-                <p className="mb-1 text-xs text-gray-500">Pagó con</p>
-                <BotonesDelMedio valor={medio} onElegir={setMedio} />
-              </div>
-              {!cajaAbierta && (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800">
-                  La caja está cerrada: ábrela en «Caja» para registrar el pago.
-                </p>
-              )}
+              {pagoCon}
             </>
           ))}
+        {resuelta && pideDoc && pagoCon}
+        {pideDoc && (cobrando || resuelta) && (
+          <CamposDelDocumento
+            datos={doc}
+            onCambiar={(cambio) => setDoc((d) => ({ ...d, ...cambio }))}
+            monto={montoDelDocumento(c, cobrando ? (monto ?? 0) : 0)}
+            conPesos={conPesos}
+          />
+        )}
+        {solicita && estadoDoc === "solicitada" && (
+          <p className="rounded-lg bg-blue-50 px-3 py-2 text-blue-900">
+            Su boleta o factura ya está solicitada
+            {cobrando
+              ? ". Este pago se pide aparte, cuando la emitan."
+              : ": falta que la emitan."}
+          </p>
+        )}
+        {!cajaAbierta && (cobrando || (resuelta && pideDoc)) && (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800">
+            La caja está cerrada: ábrela en «Caja»{" "}
+            {cobrando ? "para registrar el pago" : "para solicitar"}.
+          </p>
+        )}
+        {faltaDoc && (monto || resuelta) && medio && (
+          <p className="text-xs text-amber-700">{faltaDoc}.</p>
+        )}
       </div>
     </Modal>
   );

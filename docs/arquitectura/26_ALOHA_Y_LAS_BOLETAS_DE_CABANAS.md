@@ -523,3 +523,39 @@ suman; lo pagado es **el mayor** de:
 - Si Aloha baja lo pagado antes (un reembolso), `pagado_antes` baja también.
 - **Límite conocido:** se equivoca hacia menos. Un extra cobrado que no está
   cargado en el total de Aloha no se pide hasta cargarlo allá.
+
+### 7.2 El pago y su boleta o factura, en un paso (Felipe, 16-12-2026)
+
+Felipe: *"registrar pago y solicitar documentos debería ser el mismo paso"*.
+Aprobó la maqueta, con el medio y el documento en listas desplegables. Rama
+`pago-y-documento`, sin migración, en el laboratorio.
+
+1. **Un solo botón** en la ventana de recepción: «Registrar pago y solicitar
+   boleta» (o factura). Pide monto, «Pagó con», «Documento» y el correo del
+   huésped, o el RUT que llena los datos de la factura.
+2. **El documento va por todo lo pagado sin documento**, no solo por lo que se
+   cobra ahora, y la ventana lo dice: la 992, con $30.000 de extras, «Boleta
+   por el total $174.738». El monto final lo calcula el motor (§7.1).
+3. **El pago va primero.** Si la solicitud falla, la plata ya quedó en la caja
+   y la fila dice «Solicitar boleta»: se reintenta sin cobrar de nuevo.
+4. **Sin nada que cobrar** pero con algo pagado sin documento, la misma
+   ventana solo lo pide.
+5. **La fila dice en qué va:** «Registrar pago» → «Boleta solicitada» →
+   «Boleta emitida», con el monto, el medio y la hora del pago. La que ya
+   muestra su documento arriba no se repite en «Pendientes».
+6. **No espera el check-in:** con el pago registrado en recepción se pide al
+   tiro. Cambia el §5.6 solo para ese caso.
+
+- **El correo sigue siendo obligatorio** (doc 19 §9.45); viene puesto si
+  Aloha lo tiene.
+- **Con una solicitud en camino** no se puede pedir otra: el pago nuevo entra
+  a la caja y su documento se pide cuando emitan la anterior.
+- **En otra moneda con abono previo**, los pesos del documento se escriben
+  (§4.3).
+- **Los demás cargos** no cambian: registran el pago y emiten aparte, porque
+  ellos emiten directo.
+
+**Dónde vive:** `documentoDeLaReserva` (`por-boletear.ts`), que la lista de
+cobros entrega en `documento` con el `correo`; `VentanaDelPago` (con
+`solicita`), `CamposDelDocumento` y `documentoDelPago.ts`. Pruebas:
+`entradas-del-turno.spec.ts` y `CabanasDeRecepcion.test.tsx`.

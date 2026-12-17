@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, KeyRound, ReceiptText } from "lucide-react";
+import { nombreDelMedio } from "../../constants/facturacion";
 import type { CobroDeCabana } from "../../services/cobros.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { useCabanasPorBoletear } from "./cabanas";
 import CabanasPorBoletear from "./CabanasPorBoletear";
 import { useCobros } from "./cobros";
-import { clp } from "./solicitudes";
+import { estadoDelDocumento, nombreDelDte } from "./documentoDelPago";
+import { clp, horaDe } from "./solicitudes";
 import { FilaDeRecepcion, TablaDeRecepcion } from "./TablaDeRecepcion";
 import VentanaDelPago from "./VentanaDelPago";
 
@@ -78,7 +80,11 @@ const montoDe = (c: CobroDeCabana) =>
   faltaPagar(c) && c.falta != null ? clp(c.falta) : enLaSuya(c, c.total);
 
 const detalleDe = (c: CobroDeCabana) => {
-  if (c.estado === "pagada") return `en la caja ${clp(c.registrado)}`;
+  // Con un solo pago, con qué y a qué hora entró.
+  if (c.estado === "pagada")
+    return c.pagos.length === 1
+      ? `${clp(c.registrado)} ${nombreDelMedio(c.pagos[0].medio)?.toLowerCase() ?? ""} · ${horaDe(c.pagos[0].registrado_en)}`
+      : `en la caja ${clp(c.registrado)}`;
   if (!faltaPagar(c)) return null;
   // En otra moneda lo registrado son pesos: no se suman.
   const pagado = c.pagado_antes + (c.falta == null ? 0 : c.registrado);
@@ -94,6 +100,28 @@ const chip = (clase: string, texto: string) => (
 );
 const VERDE = "bg-emerald-100 text-emerald-800";
 const VIOLETA = "bg-violet-100 text-violet-800";
+const AZUL = "bg-blue-100 text-blue-800";
+const BOTON =
+  "whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700";
+
+/** Doc 26 §7.2: en qué va la cabaña: el cobro, su documento, o nada más. */
+const accionDe = (c: CobroDeCabana) => {
+  if (faltaPagar(c)) return { boton: true, ver: "Registrar pago" };
+  const doc = estadoDelDocumento(c);
+  if (doc === "por_pedir") return { boton: true, ver: "Solicitar boleta" };
+  const cual = nombreDelDte(c.documento?.tipo);
+  return {
+    boton: false,
+    ver:
+      doc === "solicitada"
+        ? chip(AZUL, `${cual} solicitada`)
+        : doc === "emitida"
+          ? chip(VERDE, `${cual} emitida`)
+          : c.estado === "canal"
+            ? chip(VIOLETA, `Cobra ${c.canal_nombre}`)
+            : chip(VERDE, "Pagada"),
+  };
+};
 
 /** Bajo la OTA: de otro día, si llegó, y lo que frena la boleta. */
 function Llegada({
@@ -135,10 +163,24 @@ export default function CabanasDeRecepcion() {
   ).length;
   const proximas = q.data?.proximas ?? [];
   const cobro = todas.find((r) => r.reserva_id === abierta);
-  const porSolicitar = (pendientes.data?.reservas ?? []).filter(
+  // §7.2: la que ya muestra su documento en «Check-in hoy» no se repite
+  // abajo; la boleteada de más («Revisar») sí, porque explica por qué.
+  const arriba = useMemo(
+    () =>
+      new Set(
+        (q.data?.reservas ?? [])
+          .filter((c) => !faltaPagar(c) && estadoDelDocumento(c) !== null)
+          .map((c) => c.reserva_id),
+      ),
+    [q.data],
+  );
+  const deAbajo = (pendientes.data?.reservas ?? []).filter(
+    (r) => r.revisar || !arriba.has(r.reserva_id),
+  );
+  const porSolicitar = deAbajo.filter(
     (r) => !r.revisar && !r.en_camino && (r.por_boletear > 0 || r.pide_monto),
   ).length;
-  const hay = (pendientes.data?.reservas ?? []).length > 0;
+  const hay = deAbajo.length > 0;
 
   const conLista = (vacio: string, filas: CobroDeCabana[], tabla: ReactNode) =>
     q.isError ? (
@@ -189,16 +231,12 @@ export default function CabanasDeRecepcion() {
                       type="button"
                       onClick={() => setAbierta(c.reserva_id)}
                       className={
-                        faltaPagar(c)
-                          ? "whitespace-nowrap rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                        accionDe(c).boton
+                          ? BOTON
                           : "max-w-full hover:opacity-80"
                       }
                     >
-                      {faltaPagar(c)
-                        ? "Registrar pago"
-                        : c.estado === "canal"
-                          ? chip(VIOLETA, `Cobra ${c.canal_nombre}`)
-                          : chip(VERDE, "Pagada")}
+                      {accionDe(c).ver}
                     </button>
                   }
                 />
@@ -229,7 +267,7 @@ export default function CabanasDeRecepcion() {
           </Vacio>
         ) : (
           <div className="p-3">
-            <CabanasPorBoletear solicita />
+            <CabanasPorBoletear solicita fuera={arriba} />
           </div>
         )}
       </Bloque>
@@ -271,6 +309,7 @@ export default function CabanasDeRecepcion() {
           cobro={cobro}
           canales={q.data.canales}
           cajaAbierta={q.data.caja_abierta}
+          solicita
           onCerrar={() => setAbierta(null)}
         />
       )}
