@@ -85,9 +85,10 @@ const detalleDe = (c: CobroDeCabana) => {
     return c.pagos.length === 1
       ? `${clp(c.registrado)} ${nombreDelMedio(c.pagos[0].medio)?.toLowerCase() ?? ""} · ${horaDe(c.pagos[0].registrado_en)}`
       : `en la caja ${clp(c.registrado)}`;
-  if (!faltaPagar(c)) return null;
+  if (!faltaPagar(c)) return c.aparte ? `compró aquí ${clp(c.aparte)}` : null;
   // En otra moneda lo registrado son pesos: no se suman.
-  const pagado = c.pagado_antes + (c.falta == null ? 0 : c.registrado);
+  const pagado =
+    c.pagado_antes + (c.falta == null ? 0 : c.registrado - (c.aparte ?? 0));
   return pagado > 0 ? `ya pagó ${enLaSuya(c, pagado)}` : null;
 };
 

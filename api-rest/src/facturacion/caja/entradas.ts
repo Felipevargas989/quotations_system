@@ -64,7 +64,7 @@ export const entradasDelTurno = (
         clase: 'cabana',
         titulo: [p.cabana, p.huesped].filter(Boolean).join(' · ') || 'Cabaña',
         // Doc 26 §7.3: qué se cobró; sin extras, la reserva.
-        detalle: textoDeLosConceptos(p.conceptos) ?? p.codigo,
+        detalle: textoDeLosConceptos(p.conceptos, p.monto) ?? p.codigo,
         monto: p.monto,
         medio: p.medio,
         creado_en: p.registrado_en,

@@ -48,7 +48,7 @@ export default function PagosDeAlohaDelCierre({
               </span>
               {!!p.conceptos?.length && (
                 <span className="block text-xs text-gray-700">
-                  {textoDeLosConceptos(p.conceptos)}
+                  {textoDeLosConceptos(p.conceptos, p.monto)}
                 </span>
               )}
               <span className="block text-xs text-gray-500">

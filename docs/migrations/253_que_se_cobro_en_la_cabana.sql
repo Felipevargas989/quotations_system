@@ -4,7 +4,8 @@
 -- ¿si son un vino, un tour o una tinaja?"*. La API de Aloha no trae los
 -- cargos: lo dice recepción al registrar el pago, con el tarifario.
 --
--- `conceptos`: lista de {nombre, cantidad, precio, tarifario_id} con IVA,
+-- `conceptos`: lista de {nombre, cantidad, precio, tarifario_id, aparte} con
+-- IVA (`aparte`: comprado en recepción, no está en Aloha),
 -- copiada al registrar (cambiar el tarifario no cambia lo cobrado). Lo que no
 -- suman, hasta el monto, es alojamiento. Nulo: todo alojamiento.
 --

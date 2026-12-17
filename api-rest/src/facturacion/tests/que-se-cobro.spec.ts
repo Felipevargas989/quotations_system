@@ -1,11 +1,17 @@
+import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
+import { filaDeCobro } from '../aloha/cobro';
 import {
   conceptosDelPago,
   conceptosSinDocumento,
-  lineasDeLaReserva,
+  sumaAparte,
   sumaDe,
   textoDeLosConceptos,
 } from '../aloha/conceptos';
-import { facturaDeLaReserva } from '../aloha/por-boletear';
+import {
+  conLoRegistrado,
+  facturaDeLaReserva,
+  lineasDeLaReserva,
+} from '../aloha/por-boletear';
 import { revisarDte } from '../facturas/borrador';
 
 // QUÉ SE COBRÓ (doc 26 §7.3). Felipe, 17-12-2026: *"¿cómo podemos
@@ -37,10 +43,18 @@ const tour = {
 };
 
 describe('lo elegido en la ventana', () => {
-  it('el nombre y el precio son los del tarifario', () => {
+  it('en lo comprado aquí, el nombre y el precio son los del tarifario', () => {
     expect(
       conceptosDelPago(
-        [{ tarifario_id: 2, cantidad: 2, nombre: 'X', monto: 1 }],
+        [
+          {
+            tarifario_id: 2,
+            cantidad: 2,
+            nombre: 'X',
+            monto: 1,
+            aparte: true,
+          },
+        ],
         TARIFARIO,
         22000,
         true,
@@ -51,6 +65,7 @@ describe('lo elegido en la ventana', () => {
         cantidad: 2,
         precio: 11000,
         tarifario_id: 2,
+        aparte: true,
       },
     ]);
   });
@@ -174,9 +189,99 @@ describe('las líneas del documento', () => {
   });
 });
 
+// Felipe, 17-12-2026: *"compré una tinaja y en recepción llega y compra
+// otra tinaja. Tampoco va a cuadrar nunca con el total"*.
+describe('lo pendiente en Aloha y lo comprado aquí', () => {
+  const otra = { ...tinaja, aparte: true };
+  const reserva = {
+    ...RESERVA,
+    total: 174738,
+    pagado: 144738,
+    pagado_antes: 144738,
+    moneda: 'CLP',
+    estado: 'checked_in',
+    canal: 'airbnb',
+  } as ReservaDeAloha;
+  const pago = (monto: number, conceptos: (typeof otra)[] | null) => ({
+    id: 1,
+    reserva_id: 'r1',
+    monto,
+    medio: 'debito' as const,
+    registrado_en: '2026-12-17T20:00:00Z',
+    registrado_por_nombre: null,
+    turno_de_caja_id: 1,
+    conceptos,
+  });
+  const fila = (p: ReturnType<typeof pago>) =>
+    filaDeCobro(reserva, [p], new Map([['airbnb', 'canal' as const]]));
+  const dos = [tinaja, otra] as (typeof otra)[];
+
+  it('lo de Aloha va por su saldo; lo comprado, al precio del tarifario', () => {
+    const c = conceptosDelPago(
+      [
+        { tarifario_id: 2, monto: 30000 },
+        { tarifario_id: 1, monto: 5, aparte: true },
+      ],
+      TARIFARIO,
+      60000,
+      true,
+    );
+    expect(c?.map((x) => x.precio)).toEqual([30000, 30000]);
+    expect(sumaAparte(c)).toBe(30000);
+    // Solo la compra, sin el saldo.
+    expect(
+      conceptosDelPago(
+        [{ tarifario_id: 2, aparte: true }],
+        TARIFARIO,
+        11000,
+        true,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('las dos tinajas: $60.000 en la caja y $204.738 en la boleta', () => {
+    const p = pago(60000, dos);
+    expect(fila(p)).toMatchObject({
+      estado: 'pagada',
+      falta: 0,
+      registrado: 60000,
+      aparte: 30000,
+    });
+    const r = conLoRegistrado(reserva, [p]);
+    expect(r.pagado).toBe(204738);
+    const l = lineasDeLaReserva(reserva, r.pagado, dos);
+    expect(l.map((x) => x.precio)).toEqual([144738, 30000, 30000]);
+  });
+
+  it('solo la compra no paga el saldo de Aloha', () => {
+    const p = pago(30000, [otra]);
+    expect(fila(p)).toMatchObject({ estado: 'pendiente', falta: 30000 });
+    expect(conLoRegistrado(reserva, [p]).pagado).toBe(174738);
+  });
+
+  it('si también la cargaron y pagaron en Aloha, no va dos veces', () => {
+    const r = { ...reserva, pagado: 204738 };
+    expect(conLoRegistrado(r, [pago(60000, dos)]).pagado).toBe(204738);
+  });
+
+  it('en dólares, la compra no borra lo ya pagado en Aloha', () => {
+    const r = {
+      ...reserva,
+      moneda: 'USD',
+      pagado: 150,
+      pagado_antes: 0,
+      pagado_en_moneda: 150,
+    };
+    expect(conLoRegistrado(r, [pago(30000, [otra])]).moneda).toBe('USD');
+  });
+});
+
 it('en la caja se lee qué fue', () => {
-  expect(textoDeLosConceptos([tinaja, { ...tour, cantidad: 2 }])).toBe(
+  expect(textoDeLosConceptos([tinaja, { ...tour, cantidad: 2 }], 80000)).toBe(
     'Tinaja con tabla, 2 × Tour a la viña',
   );
-  expect(textoDeLosConceptos(null)).toBeNull();
+  expect(textoDeLosConceptos([tinaja], 160000)).toBe(
+    'Alojamiento, Tinaja con tabla',
+  );
+  expect(textoDeLosConceptos(null, 1)).toBeNull();
 });

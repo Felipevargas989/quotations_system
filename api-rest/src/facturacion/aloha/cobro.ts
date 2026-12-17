@@ -1,7 +1,7 @@
 import { nombreDelCanal, type QuienCobra } from 'src/aloha/canales';
 import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
-import type { ConceptoCobrado } from './conceptos';
+import { sumaAparte, type ConceptoCobrado } from './conceptos';
 import { enOtraMoneda } from './por-boletear';
 
 /**
@@ -57,7 +57,10 @@ export interface FilaDeCobro {
   moneda: string;
   /** El total en su moneda, si no son pesos: va redondeado. */
   pagado_antes: number;
+  /** Todo lo que entró a la caja. */
   registrado: number;
+  /** De eso, lo comprado en recepción (§7.3): no paga la reserva. */
+  aparte: number;
   /** Nulo en otra moneda: los pesos los escribe quien cobra. */
   falta: number | null;
   estado: EstadoDelCobro;
@@ -127,6 +130,7 @@ export const filaDeCobro = (
 ): FilaDeCobro => {
   const suyos = pagos.filter((p) => p.reserva_id === r.reserva_id);
   const registrado = suyos.reduce((s, p) => s + p.monto, 0);
+  const aparte = suyos.reduce((s, p) => s + sumaAparte(p.conceptos), 0);
   const quien = r.canal ? (reglas.get(r.canal) ?? null) : null;
   return {
     reserva_id: r.reserva_id,
@@ -144,7 +148,8 @@ export const filaDeCobro = (
     moneda: r.moneda || 'CLP',
     pagado_antes: r.pagado_antes ?? 0,
     registrado,
-    ...estadoDelCobro(r, registrado, quien),
+    aparte,
+    ...estadoDelCobro(r, registrado - aparte, quien),
     pagos: suyos.map((p) => ({
       id: p.id,
       monto: p.monto,
