@@ -129,6 +129,8 @@ vi.mock("./SolicitudesPorAprobar", () => ({
     <p>Las solicitudes por aprobar de {origen}</p>
   ),
 }));
+vi.mock("../../services/aloha.service", () => ({ boletearReserva: vi.fn() }));
+vi.mock("./cobros", () => ({ LLAVE_COBROS: ["cobros"] }));
 vi.mock("./cabanas", () => ({
   useCabanasPorBoletear: (activa: boolean) => ({
     data: activa
@@ -136,12 +138,19 @@ vi.mock("./cabanas", () => ({
       : undefined,
   }),
 }));
-vi.mock("./CobrosDeCabanas", () => ({ default: () => null }));
-vi.mock("./CabanasDeRecepcion", () => ({
-  default: () => <p>Los tres bloques de recepción</p>,
-}));
-vi.mock("./CabanasPorBoletear", () => ({
-  default: () => <p>Las cabañas de Aloha por boletear</p>,
+vi.mock("./PantallaDeCabanas", () => ({
+  default: ({
+    solicita,
+    solicitudes = [],
+  }: {
+    solicita: boolean;
+    solicitudes?: unknown[];
+  }) => (
+    <p>
+      Los tres bloques, {solicita ? "solicita" : "emite"}, con{" "}
+      {solicitudes.length} solicitudes
+    </p>
+  ),
 }));
 vi.mock("./RecibidosDelMes", () => ({
   default: () => <p>Lo recibido del mes</p>,
@@ -220,7 +229,7 @@ describe("la sección Facturación", () => {
     abrir();
     expect(pestanas()).toEqual(["Cabañas", "Recepción", "Caja"]);
     expect(
-      screen.getByText("Los tres bloques de recepción"),
+      screen.getByText("Los tres bloques, solicita, con 0 solicitudes"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Por boletear/ })).toBeNull();
     expect(screen.queryByText("lista de documentos")).toBeNull();
@@ -264,14 +273,11 @@ describe("la sección Facturación", () => {
     await waitFor(() => expect(numero("Cabañas")).toBe("3"));
     expect(numero("Recepción")).toBe("1");
     fireEvent.click(screen.getByRole("tab", { name: /^Cabañas/ }));
-    expect(screen.queryByText("Los tres bloques de recepción")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Por boletear: 3/ }));
+    // Doc 26 §7.4: la misma pantalla que recepción, y lo solicitado adentro.
     expect(
-      screen.getByText("Las cabañas de Aloha por boletear"),
+      screen.getByText("Los tres bloques, emite, con 4 solicitudes"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Las solicitudes por aprobar de cabanas"),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/por aprobar de cabanas/)).toBeNull();
     expect(screen.queryByText("los eventos por facturar")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Recepción/ }));
     fireEvent.click(screen.getByRole("button", { name: /Por aprobar: 1/ }));

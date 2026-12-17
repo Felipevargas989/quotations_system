@@ -205,7 +205,7 @@ export default function VentanaDelPago({
         } catch (e) {
           // La plata ya entró: no se cobra de nuevo, se pide de nuevo.
           toast.error(
-            `La ${doc.tipo} no se pudo solicitar: ${humanizeApiError(e, "inténtalo de nuevo.")} Pídela con «Solicitar ${doc.tipo}» en la fila.`,
+            `La ${doc.tipo} no se pudo solicitar: ${humanizeApiError(e, "inténtalo de nuevo.")} Pídela con «Solicitar» en la fila.`,
           );
           return undefined;
         }

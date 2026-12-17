@@ -20,7 +20,7 @@ import CerrarLaCaja from "./CerrarLaCaja";
 // lo que dice el sistema, la diferencia de cada fila, el total y la banda.
 // Recepción, a ciegas.
 
-// El aviso de las cabañas sin cobro se prueba en CobrosDeCabanas.
+// El aviso de las cabañas sin cobro se prueba en VentanaDelPago.test.
 vi.mock("./AvisoDeCobros", () => ({ default: () => null }));
 vi.mock("../../services/caja.service", () => ({
   cerrarCaja: vi.fn(),

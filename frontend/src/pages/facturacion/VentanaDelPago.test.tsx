@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../services/cobros.service";
 import type { CobroDeCabana } from "../../services/cobros.service";
 import AvisoDeCobros from "./AvisoDeCobros";
-import CobrosDeCabanas from "./CobrosDeCabanas";
+import PantallaDeCabanas from "./PantallaDeCabanas";
 
 // LOS COBROS DE CABAÑAS (doc 26 §7; Felipe, 16-12-2026): un botón por
 // cabaña, «Registrar pago», que abre la ventana; según de dónde viene la
@@ -38,7 +38,14 @@ vi.mock("../../services/cobros.service", () => ({
   ),
   conectarConAloha: vi.fn(),
 }));
-vi.mock("./cabanas", () => ({ LLAVE_CABANAS: ["cabanas"] }));
+vi.mock("./cabanas", () => ({
+  LLAVE_CABANAS: ["cabanas"],
+  useCabanasPorBoletear: () => ({ data: { conectado: true, reservas: [] } }),
+}));
+vi.mock("../../services/solicitudes.service", () => ({
+  aprobarSolicitud: vi.fn(),
+  rechazarSolicitud: vi.fn(),
+}));
 vi.mock("../../services/aloha.service", () => ({ boletearReserva: vi.fn() }));
 vi.mock("../../services/boletas.service", () => ({
   getTarifario: vi.fn(() =>
@@ -78,7 +85,7 @@ const cobro = (c: Partial<CobroDeCabana> = {}): CobroDeCabana => ({
   pagos: [],
   ...c,
 });
-const LISTA: ReactNode = <CobrosDeCabanas puedeConfigurar />;
+const LISTA: ReactNode = <PantallaDeCabanas solicita={false} puedeConfigurar />;
 const pintar = (
   reservas: CobroDeCabana[],
   { caja = true, que = LISTA }: { caja?: boolean; que?: ReactNode } = {},
@@ -303,7 +310,7 @@ describe("Cobros de cabañas", () => {
         falta: 0,
       }),
     ]);
-    expect(await screen.findByText("$30.000 en la caja")).toBeInTheDocument();
+    expect(await screen.findByText("en la caja $30.000")).toBeInTheDocument();
   });
 
   it("§7.3: sin saldo en Aloha, se cobra solo lo que compró aquí", async () => {
