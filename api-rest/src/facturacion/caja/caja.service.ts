@@ -642,6 +642,7 @@ export class CajaService {
         monto: p.monto,
         medio: p.medio,
         registrado_en: p.registrado_en,
+        conceptos: p.conceptos ?? null,
       })),
       ...losMovimientos(movimientos),
       // §9.86: los que se quitaron (no cuentan), con quién y cuándo.

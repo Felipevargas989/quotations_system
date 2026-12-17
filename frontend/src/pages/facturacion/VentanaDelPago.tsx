@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import ConfirmInline from "../../components/ConfirmInline";
 import NumberInput from "../../components/inputs/NumberInput";
 import Modal from "../../components/Modal";
@@ -10,6 +11,7 @@ import {
   type MedioDePago,
 } from "../../constants/facturacion";
 import { boletearReserva } from "../../services/aloha.service";
+import { getTarifario } from "../../services/boletas.service";
 import {
   marcarSinCobro,
   quitarPago,
@@ -30,6 +32,15 @@ import {
   pideLosPesos,
   type DatosDelDocumento,
 } from "./documentoDelPago";
+import QueSeCobro from "./QueSeCobro";
+import {
+  conceptosPedidos,
+  extraNuevo,
+  extrasCompletos,
+  sumaDeLosExtras,
+  textoDeLosConceptos,
+  type ExtraElegido,
+} from "./extrasDelPago";
 import { clp } from "./solicitudes";
 
 // «REGISTRAR PAGO» (doc 26 §7; Felipe, 16-12-2026: *"debe ser registrar
@@ -45,6 +56,10 @@ import { clp } from "./solicitudes";
 // primero: si la solicitud no sale, la plata ya quedó en la caja y la fila
 // ofrece pedirla de nuevo, sin cobrar otra vez. Sin nada que cobrar, la
 // ventana solo pide el documento.
+//
+// QUÉ SE COBRÓ (§7.3, 17-12-2026): Aloha solo entrega el saldo. Cuando el
+// canal ya cobró el alojamiento, se eligen los extras y ellos suman el pago;
+// en las demás es opcional, y lo que no sea extra es alojamiento.
 
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-CL", {
@@ -73,7 +88,9 @@ export default function VentanaDelPago({
 }) {
   const alDia = useCobrosAlDia();
   const [canal, setCanal] = useState(c.canal ?? "");
-  const [monto, setMonto] = useState<number | undefined>(c.falta || undefined);
+  const [escrito, setMonto] = useState<number | undefined>(
+    c.falta || undefined,
+  );
   // El de lo ya cobrado, si fue uno solo.
   const [medio, setMedio] = useState<MedioDePago | null>(() =>
     c.falta === 0 && new Set(c.pagos.map((p) => p.medio)).size === 1
@@ -87,18 +104,32 @@ export default function VentanaDelPago({
   });
   const [sinSaldo, setSinSaldo] = useState(false);
   const [otroExtra, setOtroExtra] = useState(false);
+  const cobraElCanal = (x: string) =>
+    canales.find((y) => y.canal === x)?.quien === "canal";
+  const [extras, setExtras] = useState<ExtraElegido[]>(() =>
+    cobraElCanal(c.canal ?? "") ? [extraNuevo()] : [],
+  );
+  const tarifario = (
+    useQuery({ queryKey: ["boletas", "tarifario"], queryFn: getTarifario })
+      .data ?? []
+  ).filter((t) => t.activo);
   const [quitando, setQuitando] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
   // Una por ventana: dos clics no registran dos pagos.
   const [llave] = useState(() => crypto.randomUUID());
 
   const elegido = canales.find((x) => x.canal === canal);
-  const loCobraElCanal = elegido?.quien === "canal";
+  const loCobraElCanal = cobraElCanal(canal);
   // Lo que quedó debiendo después de lo que cobró el canal son extras.
   const quedanExtras = loCobraElCanal && c.pagado_antes > 0 && !!c.falta;
   const cobraAqui = !loCobraElCanal || quedanExtras || otroExtra;
   const resuelta = c.estado === "pagada" || c.estado === "ya_pagada";
   const otraMoneda = c.falta == null;
+  // Solo extras: el pago es lo que suman. En las demás, el monto se escribe.
+  const enExtras = sumaDeLosExtras(extras, tarifario);
+  const monto = loCobraElCanal ? enExtras || undefined : escrito;
+  const extrasDeMas = !loCobraElCanal && enExtras > (monto ?? 0);
+  const faltanExtras = !extrasCompletos(extras, tarifario) || extrasDeMas;
   const menos = !otraMoneda && !!monto && monto < (c.falta ?? 0);
   const deMas = !otraMoneda && (monto ?? 0) > (c.falta ?? 0);
   const nombre = c.numero ? `Cabaña ${c.numero}` : (c.cabana ?? "Cabaña");
@@ -126,6 +157,7 @@ export default function VentanaDelPago({
     setCanal(nuevo);
     setOtroExtra(false);
     setMonto(c.falta || undefined);
+    setExtras(cobraElCanal(nuevo) ? [extraNuevo()] : []);
   };
 
   const hacer = async (
@@ -158,6 +190,7 @@ export default function VentanaDelPago({
           llave,
           ...(menos && sinSaldo ? { sin_saldo: true } : {}),
           ...(loCobraElCanal ? { extra: true } : {}),
+          ...(enExtras > 0 ? { conceptos: conceptosPedidos(extras) } : {}),
         });
         if (!pideDoc) return undefined;
         try {
@@ -237,6 +270,7 @@ export default function VentanaDelPago({
             !monto ||
             !medio ||
             deMas ||
+            faltanExtras ||
             !!faltaDoc
           }
           onClick={registrar}
@@ -332,6 +366,11 @@ export default function VentanaDelPago({
                   <span className="block font-medium text-gray-900">
                     {clp(p.monto)} · {nombreDelMedio(p.medio)}
                   </span>
+                  {!!p.conceptos?.length && (
+                    <span className="block text-xs text-gray-700">
+                      {textoDeLosConceptos(p.conceptos)}
+                    </span>
+                  )}
                   <span className="block truncate text-xs text-gray-500">
                     {hora(p.registrado_en)}
                     {p.registrado_por_nombre
@@ -377,7 +416,7 @@ export default function VentanaDelPago({
               type="button"
               onClick={() => {
                 setOtroExtra(true);
-                setMonto(undefined);
+                setExtras([extraNuevo()]);
               }}
               className="text-sm font-semibold text-blue-700 hover:underline"
             >
@@ -397,22 +436,50 @@ export default function VentanaDelPago({
                   cobró, marca «Ya estaba pagada».
                 </p>
               )}
-              <label className="block">
-                <span className="mb-1 block text-xs text-gray-500">
-                  {otraMoneda
-                    ? `Monto en pesos, el del voucher (reserva por ${c.moneda} ${c.total.toLocaleString("es-CL")})`
-                    : loCobraElCanal
-                      ? "Monto de los extras"
+              {!loCobraElCanal && (
+                <label className="block">
+                  <span className="mb-1 block text-xs text-gray-500">
+                    {otraMoneda
+                      ? `Monto en pesos, el del voucher (reserva por ${c.moneda} ${c.total.toLocaleString("es-CL")})`
                       : "Monto"}
-                </span>
-                <NumberInput
-                  value={monto}
-                  min={1}
-                  currency
-                  placeholder="$"
-                  onChange={(v) => setMonto(v ? Math.round(v) : undefined)}
-                />
-              </label>
+                  </span>
+                  <NumberInput
+                    value={monto}
+                    min={1}
+                    currency
+                    placeholder="$"
+                    onChange={(v) => setMonto(v ? Math.round(v) : undefined)}
+                  />
+                </label>
+              )}
+              <QueSeCobro
+                extras={extras}
+                tarifario={tarifario}
+                onCambiar={setExtras}
+                saldo={loCobraElCanal ? c.falta : null}
+              />
+              {loCobraElCanal && (
+                <p className="flex justify-between border-t border-gray-200 pt-2 font-semibold text-gray-900">
+                  <span>Se cobra</span>
+                  <span>{clp(monto ?? 0)}</span>
+                </p>
+              )}
+              {quedanExtras && monto !== c.falta && !deMas && (
+                <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
+                  En Aloha faltan {clp(c.falta ?? 0)}
+                  {monto ? `: no calza con lo elegido` : ""}.
+                </p>
+              )}
+              {!loCobraElCanal && enExtras > 0 && !extrasDeMas && (
+                <p className="text-xs text-gray-500">
+                  Los otros {clp((monto ?? 0) - enExtras)} son alojamiento.
+                </p>
+              )}
+              {extrasDeMas && (
+                <p className="text-xs text-red-700">
+                  Los extras suman {clp(enExtras)}: más que el monto.
+                </p>
+              )}
               {deMas && (
                 <p className="text-xs text-red-700">
                   Es más de lo que falta ({clp(c.falta ?? 0)}).

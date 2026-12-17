@@ -18,6 +18,7 @@ import {
 import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
+import { BoletasRepository } from '../boletas/boletas.repository';
 import { CajaRepository } from '../caja/caja.repository';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
@@ -33,6 +34,7 @@ import {
 } from './cobro';
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
+import { conceptosDelPago } from './conceptos';
 import {
   cabanaCorta,
   desdeDePorBoletear,
@@ -73,6 +75,8 @@ export class CobrosService {
     private readonly aloha: AlohaClient,
     // Doc 26 §7.2: cómo va el documento de cada cabaña.
     @Optional() private readonly boleteado?: BoleteadoDeAlohaRepository,
+    // Doc 26 §7.3: los precios de los extras.
+    @Optional() private readonly boletas?: BoletasRepository,
   ) {
     this.logger.setContext(CobrosService.name);
   }
@@ -266,6 +270,14 @@ export class CobrosService {
       throw new BadRequestException(
         `Es más de lo que falta (${clp(antes.falta ?? 0)}).`,
       );
+    const conceptos = conceptosDelPago(
+      dto.conceptos,
+      dto.conceptos?.some((c) => c.tarifario_id != null)
+        ? ((await this.boletas?.tarifario(companyId)) ?? [])
+        : [],
+      dto.monto,
+      delCanal,
+    );
     const turno = await this.caja.turnoAbierto(companyId);
     if (!turno)
       throw new ConflictException(
@@ -283,6 +295,7 @@ export class CobrosService {
       turno_de_caja_id: turno.id,
       registrado_por: user.id ?? null,
       registrado_por_nombre: nombreDe(user),
+      conceptos,
     });
     await this.reservas.cambiar(companyId, reservaId, {
       ...this.canalElegido(reserva, dto.canal),

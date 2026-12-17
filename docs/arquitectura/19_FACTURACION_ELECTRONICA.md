@@ -5115,6 +5115,8 @@ duplicidades"*. En el laboratorio, sin migración.
   va, porque ya está su pago.
 - **Sin sumas ni lo esperado:** el cierre sigue ciego. Cambia que recepción ve
   sus ventas una por una; antes solo veía lo anotado a mano.
+- El pago de una cabaña dice qué se cobró: «Tinaja…», «2 × Vino…» (doc 26
+  §7.3); sin extras, el código de la reserva.
 - Si la lista no se puede leer, la caja igual abre y cierra, y lo avisa.
 
 **Dónde vive:** `caja/entradas.ts` (puro) y `EntradasDelTurnoService`, en

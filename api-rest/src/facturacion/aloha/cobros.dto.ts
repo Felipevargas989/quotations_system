@@ -1,12 +1,18 @@
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
+  IsString,
   IsUUID,
   Matches,
   Max,
+  MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { QUIEN_COBRA, type QuienCobra } from 'src/aloha/canales';
 import {
@@ -15,6 +21,30 @@ import {
 } from '../facturas/pago-de-la-factura';
 
 const CANAL = /^[a-z0-9_]{2,40}$/;
+
+/** Un extra del pago (doc 26 §7.3): del tarifario, o «Otro» escrito. */
+export class ConceptoDelPagoDto {
+  @IsOptional()
+  @IsInt()
+  tarifario_id?: number | null;
+
+  @IsOptional()
+  @IsInt({ message: 'La cantidad va en números enteros' })
+  @Min(1)
+  @Max(1000)
+  cantidad?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  nombre?: string;
+
+  @IsOptional()
+  @IsInt({ message: 'El monto va en pesos enteros' })
+  @Min(1)
+  @Max(100_000_000)
+  monto?: number;
+}
 
 /** «Registrar pago» (doc 26 §7). */
 export class RegistrarPagoDto {
@@ -42,6 +72,14 @@ export class RegistrarPagoDto {
   @IsOptional()
   @IsBoolean()
   extra?: boolean;
+
+  /** Qué se cobró además del alojamiento (§7.3). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ConceptoDelPagoDto)
+  conceptos?: ConceptoDelPagoDto[];
 }
 
 /** No se cobra en recepción: ya estaba pagada, o la cobra el canal. */

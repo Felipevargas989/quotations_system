@@ -213,29 +213,33 @@ export const problemaDelMonto = (
   return null;
 };
 
-/** La factura de una reserva (doc 26 §4.1): al contado, una sola línea con
- *  el monto con IVA y la marca de la reserva. */
+/** La factura de una reserva (doc 26 §4.1): al contado, con el
+ *  monto con IVA y la marca de la reserva. */
 export const facturaDeLaReserva = (
   r: Pick<
     ReservaDeAloha,
     'reserva_id' | 'numero' | 'cabana' | 'codigo' | 'llegada' | 'salida'
   >,
   monto: number,
-  d: { receptor: Receptor; correo: string | null; medioDePago: MedioDePago },
+  d: {
+    receptor: Receptor;
+    correo: string | null;
+    medioDePago: MedioDePago;
+    /** Con los extras aparte (§7.3); sin ellas, una sola. */
+    lineas?: LineaDeDetalle[];
+  },
 ): DtePedido => {
-  const linea = lineaDeLaReserva(r, monto);
   return {
     tipo: 33,
     orden_de_compra_id: null,
     receptor: { ...d.receptor, correo: d.receptor.correo || d.correo },
-    lineas: [
-      {
-        descripcion: linea.descripcion,
-        descripcion_larga: null,
-        cantidad: 1,
-        precio: monto,
-      },
-    ],
+    lineas: (d.lineas ?? [lineaDeLaReserva(r, monto)]).map((l) => ({
+      descripcion: l.descripcion,
+      descripcion_larga: null,
+      cantidad: l.cantidad,
+      precio: l.precio,
+      ...(l.tarifario_id != null ? { tarifario_id: l.tarifario_id } : {}),
+    })),
     referencias: [],
     pedir_siempre: [],
     forma_de_pago: 1,

@@ -30,6 +30,15 @@ vi.mock("../../services/aloha.service", () => ({
   boletearReserva: vi.fn(() => Promise.resolve({ solicitud: {} })),
   getContactoDeReserva: vi.fn(() => Promise.resolve({ telefono: null })),
 }));
+vi.mock("../../services/boletas.service", () => ({
+  getTarifario: vi.fn(() =>
+    Promise.resolve([
+      { id: 1, nombre: "Tinaja con tabla", precio: 30000, activo: true },
+      { id: 2, nombre: "Vino moscatel", precio: 11000, activo: true },
+      { id: 3, nombre: "Cabaña vieja", precio: 5, activo: false },
+    ]),
+  ),
+}));
 vi.mock("../../services/facturas.service", () => ({
   buscarRazonSocial: vi.fn(() => Promise.resolve(null)),
 }));

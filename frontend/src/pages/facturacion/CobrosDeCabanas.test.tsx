@@ -40,6 +40,15 @@ vi.mock("../../services/cobros.service", () => ({
 }));
 vi.mock("./cabanas", () => ({ LLAVE_CABANAS: ["cabanas"] }));
 vi.mock("../../services/aloha.service", () => ({ boletearReserva: vi.fn() }));
+vi.mock("../../services/boletas.service", () => ({
+  getTarifario: vi.fn(() =>
+    Promise.resolve([
+      { id: 1, nombre: "Tinaja con tabla", precio: 30000, activo: true },
+      { id: 2, nombre: "Vino moscatel", precio: 11000, activo: true },
+      { id: 3, nombre: "Cabaña vieja", precio: 5, activo: false },
+    ]),
+  ),
+}));
 vi.mock("../../services/facturas.service", () => ({
   buscarRazonSocial: vi.fn(),
 }));
@@ -95,6 +104,13 @@ const abrir = async (nombre = "Registrar pago") => {
 const pagoCon = (medio: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Elige cómo pagó" }));
   fireEvent.click(screen.getByRole("button", { name: medio }));
+};
+const ELEGIR_EXTRA = "Tinaja, vino, otro…";
+const cobrar = async (que: RegExp) => {
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: ELEGIR_EXTRA }))[0],
+  );
+  fireEvent.click(await screen.findByRole("button", { name: que }));
 };
 const enLaVentana = (nombre: string) =>
   within(screen.getByRole("dialog")).getByRole("button", { name: nombre });
@@ -167,6 +183,11 @@ describe("Cobros de cabañas", () => {
     await abrir();
     expect(screen.getByText(/solo los extras/)).toBeInTheDocument();
     pagoCon("Débito");
+    // Sin decir qué fue no se registra (§7.3).
+    expect(screen.getByText("En Aloha faltan $30.000.")).toBeInTheDocument();
+    expect(enLaVentana("Registrar pago")).toBeDisabled();
+    await cobrar(/Tinaja con tabla/);
+    expect(screen.queryByText(/En Aloha faltan/)).toBeNull();
     fireEvent.click(enLaVentana("Registrar pago"));
     await waitFor(() =>
       expect(m.registrarPago).toHaveBeenCalledWith(
@@ -175,6 +196,74 @@ describe("Cobros de cabañas", () => {
           canal: "airbnb",
           monto: 30000,
           extra: true,
+          conceptos: [{ tarifario_id: 1, cantidad: 1 }],
+        }),
+      ),
+    );
+  });
+
+  const conSaldo = () =>
+    cobro({
+      canal: "airbnb",
+      canal_nombre: "Airbnb",
+      quien: "canal",
+      total: 174738,
+      pagado_antes: 144738,
+      falta: 30000,
+    });
+
+  it("§7.3: «Otro» parte con el saldo y pide qué es", async () => {
+    pintar([conSaldo()]);
+    await abrir();
+    pagoCon("Débito");
+    await cobrar(/^Otro/);
+    expect(enLaVentana("Registrar pago")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Qué es"), {
+      target: { value: "Tour a la viña" },
+    });
+    fireEvent.click(enLaVentana("Registrar pago"));
+    await waitFor(() =>
+      expect(m.registrarPago).toHaveBeenCalledWith(
+        "r1",
+        expect.objectContaining({
+          monto: 30000,
+          conceptos: [{ nombre: "Tour a la viña", monto: 30000 }],
+        }),
+      ),
+    );
+  });
+
+  it("§7.3: varios suman el pago, y avisa si no calza con Aloha", async () => {
+    pintar([conSaldo()]);
+    await abrir();
+    await cobrar(/Vino moscatel/);
+    expect(
+      screen.getByText("En Aloha faltan $30.000: no calza con lo elegido."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar otro" }));
+    await cobrar(/Tinaja con tabla/);
+    // $41.000 pasa de lo que falta.
+    expect(screen.getByText(/Es más de lo que falta/)).toBeInTheDocument();
+    pagoCon("Débito");
+    expect(enLaVentana("Registrar pago")).toBeDisabled();
+  });
+
+  it("§7.3: en una directa es opcional y el resto es alojamiento", async () => {
+    pintar([cobro()]);
+    await abrir();
+    pagoCon("Débito");
+    fireEvent.click(screen.getByRole("button", { name: /Incluye un extra/ }));
+    await cobrar(/Tinaja con tabla/);
+    expect(
+      screen.getByText("Los otros $100.000 son alojamiento."),
+    ).toBeInTheDocument();
+    fireEvent.click(enLaVentana("Registrar pago"));
+    await waitFor(() =>
+      expect(m.registrarPago).toHaveBeenCalledWith(
+        "r1",
+        expect.objectContaining({
+          monto: 130000,
+          conceptos: [{ tarifario_id: 1, cantidad: 1 }],
         }),
       ),
     );
@@ -221,11 +310,20 @@ describe("Cobros de cabañas", () => {
             medio: "debito",
             registrado_en: "2026-12-20T18:00:00Z",
             registrado_por_nombre: "Rosa",
+            conceptos: [
+              {
+                nombre: "Vino moscatel",
+                cantidad: 2,
+                precio: 11000,
+                tarifario_id: 2,
+              },
+            ],
           },
         ],
       }),
     ]);
     await abrir("Pagada");
+    expect(screen.getByText("2 × Vino moscatel")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
     fireEvent.click(screen.getByRole("button", { name: "Sí, quitar" }));
     await waitFor(() => expect(m.quitarPago).toHaveBeenCalledWith(9));
