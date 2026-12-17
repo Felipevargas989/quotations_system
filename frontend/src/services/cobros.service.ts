@@ -36,6 +36,23 @@ export interface CobroDeCabana {
   falta: number | null;
   estado: "pendiente" | "parcial" | "pagada" | "ya_pagada" | "canal";
   pagos: PagoDeCabana[];
+  /** El del huésped en Aloha, para prellenar. */
+  correo?: string | null;
+  /** Doc 26 §7.2: cómo va su boleta o factura. */
+  documento?: DocumentoDeLaCabana | null;
+}
+
+export interface DocumentoDeLaCabana {
+  /** Los pesos por pedir; 0 si no hay nada, o si aún no le toca. */
+  por_pedir: number;
+  /** En otra moneda con un abono previo: los pesos se escriben. */
+  pide_monto: boolean;
+  en_camino: boolean;
+  boleteado: number;
+  /** Lo pagado en pesos, con lo registrado en recepción. */
+  pagado: number;
+  /** 39 boleta, 33 factura; nulo si se hizo fuera de Eventia. */
+  tipo: number | null;
 }
 
 export interface CanalDeVenta {

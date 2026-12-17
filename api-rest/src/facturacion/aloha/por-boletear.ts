@@ -42,6 +42,8 @@ export interface BoleteadoDeLaReserva {
   enCamino: boolean;
   /** Cuándo se pidió o emitió el último documento que cuenta. */
   ultimo?: string | null;
+  /** El tipo de ese último: 39 boleta, 33 factura. */
+  tipo?: number | null;
 }
 
 export interface FilaPorBoletear {
@@ -260,6 +262,7 @@ export const conLoDeFuera = (
   monto: (b?.monto ?? 0) + (r.boleteado_fuera ?? 0),
   enCamino: b?.enCamino ?? false,
   ultimo: elMasNuevo(b?.ultimo, r.boleteado_fuera_en),
+  tipo: b?.tipo ?? null,
 });
 
 /** Los estados de Aloha que dicen que el huésped llegó. */
@@ -339,3 +342,45 @@ export const filasPorBoletear = (
         f.revisar ||
         f.en_camino,
     );
+
+/** Cómo va el documento de una cabaña, para la fila de recepción. */
+export interface DocumentoDeLaReserva {
+  /** Los pesos por pedir; 0 si no hay nada, o si aún no le toca. */
+  por_pedir: number;
+  /** En otra moneda con un abono previo: los pesos se escriben. */
+  pide_monto: boolean;
+  en_camino: boolean;
+  boleteado: number;
+  /** Lo pagado en pesos, con lo registrado en recepción. */
+  pagado: number;
+  /** 39 boleta, 33 factura; nulo si se hizo fuera de Eventia. */
+  tipo: number | null;
+}
+
+/**
+ * Doc 26 §7.2 (Felipe, 16-12-2026: *"registrar pago y solicitar documentos
+ * debería ser el mismo paso"*). La misma cuenta de «Por boletear», con una
+ * diferencia: con el pago registrado en recepción el documento se puede
+ * pedir ya, aunque Aloha todavía no marque el check-in.
+ */
+export const documentoDeLaReserva = (
+  reserva: ReservaDeAloha,
+  pagos: { reserva_id: string; monto: number; registrado_en: string }[],
+  boleteado: BoleteadoDeLaReserva | undefined,
+  hoy: string,
+): DocumentoDeLaReserva => {
+  const r = conLoRegistrado(reserva, pagos);
+  const b = conLoDeFuera(r, boleteado);
+  const otra = enOtraMoneda(r);
+  const leToca =
+    motivoDeLaFila(r, hoy) !== null ||
+    pagos.some((p) => p.reserva_id === r.reserva_id);
+  return {
+    por_pedir: leToca && !otra ? porBoletearDe(r.pagado, b.monto) : 0,
+    pide_monto: leToca && otra && faltaEnOtraMoneda(r, b),
+    en_camino: b.enCamino,
+    boleteado: b.monto,
+    pagado: otra ? 0 : r.pagado,
+    tipo: b.tipo ?? null,
+  };
+};

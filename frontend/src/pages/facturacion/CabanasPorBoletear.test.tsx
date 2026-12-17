@@ -17,6 +17,7 @@ import CabanasPorBoletear from "./CabanasPorBoletear";
 // escribe; recepción elige el medio y el correo y manda la solicitud. Desde
 // el 02-12-2026 (§5.6) aparece al check-in, con su chip.
 
+vi.mock("../../services/cobros.service", () => ({ getCobros: vi.fn() }));
 vi.mock("../../services/aloha.service", () => ({
   getPorBoletearAloha: vi.fn(),
   boletearReserva: vi.fn(),

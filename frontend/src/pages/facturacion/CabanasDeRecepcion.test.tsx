@@ -14,6 +14,7 @@ import * as aloha from "../../services/aloha.service";
 import type { ReservaPorBoletear } from "../../services/aloha.service";
 import * as cobros from "../../services/cobros.service";
 import type { CobroDeCabana } from "../../services/cobros.service";
+import { toast } from "../../components/toast/Toast";
 import AvisoDeCobros from "./AvisoDeCobros";
 import CabanasDeRecepcion from "./CabanasDeRecepcion";
 
@@ -22,9 +23,11 @@ import CabanasDeRecepcion from "./CabanasDeRecepcion";
 vi.mock("../../services/cobros.service", () => ({
   getCobros: vi.fn(),
   registrarPago: vi.fn(() => Promise.resolve({})),
+  marcarSinCobro: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock("../../services/aloha.service", () => ({
   getPorBoletearAloha: vi.fn(),
+  boletearReserva: vi.fn(() => Promise.resolve({ solicitud: {} })),
   getContactoDeReserva: vi.fn(() => Promise.resolve({ telefono: null })),
 }));
 vi.mock("../../services/facturas.service", () => ({
@@ -245,5 +248,193 @@ describe("Cabañas de recepción", () => {
     const aviso = await screen.findByText(/Sin cobro registrado/);
     expect(aviso).toHaveTextContent("Cabaña 7");
     expect(aviso).not.toHaveTextContent("Cabaña 3");
+  });
+});
+
+// EL PAGO Y SU DOCUMENTO EN UN PASO (doc 26 §7.2).
+describe("Registrar pago y solicitar boleta", () => {
+  const SIN_DOCUMENTO = {
+    por_pedir: 0,
+    pide_monto: false,
+    en_camino: false,
+    boleteado: 0,
+    pagado: 0,
+    tipo: null,
+  };
+  // La 992: $144.738 de Airbnb antes de llegar y $30.000 de extras.
+  const la992 = (c: Partial<CobroDeCabana> = {}) =>
+    cobro({
+      total: 174738,
+      pagado_antes: 144738,
+      falta: 30000,
+      correo: "ana@correo.cl",
+      documento: { ...SIN_DOCUMENTO, por_pedir: 144738, pagado: 144738 },
+      ...c,
+    });
+  const elegir = (de: string, que: string) => {
+    fireEvent.click(screen.getByRole("button", { name: de }));
+    fireEvent.click(screen.getByRole("button", { name: que }));
+  };
+  const abrir = async (boton: string) => {
+    fireEvent.click(await screen.findByRole("button", { name: boton }));
+    return screen.findByRole("dialog");
+  };
+
+  it("un botón: entra a la caja y pide la boleta por todo lo pagado", async () => {
+    pintar({ reservas: [la992()] });
+    const v = await abrir("Registrar pago");
+    expect(v).toHaveTextContent("Boleta por el total $174.738");
+    const boton = screen.getByRole("button", {
+      name: "Registrar pago y solicitar boleta",
+    });
+    expect(boton).toBeDisabled();
+    elegir("Elige cómo pagó", "Débito");
+    fireEvent.click(boton);
+    await waitFor(() =>
+      expect(aloha.boletearReserva).toHaveBeenCalledWith("r1", {
+        correo: "ana@correo.cl",
+        medio_de_pago: "debito",
+        tipo: "boleta",
+      }),
+    );
+    expect(cobros.registrarPago).toHaveBeenCalledWith(
+      "r1",
+      expect.objectContaining({ monto: 30000, medio: "debito" }),
+    );
+    expect(
+      vi.mocked(cobros.registrarPago).mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      vi.mocked(aloha.boletearReserva).mock.invocationCallOrder[0],
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("si la solicitud no sale, el pago queda y lo dice", async () => {
+    vi.mocked(aloha.boletearReserva).mockRejectedValueOnce(new Error("x"));
+    pintar({ reservas: [la992()] });
+    await abrir("Registrar pago");
+    elegir("Elige cómo pagó", "Débito");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Registrar pago y solicitar boleta" }),
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining("no se pudo solicitar"),
+      ),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      "Cabaña 7: $30.000 registrados en la caja",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("sin correo no sale, y la factura pide sus datos", async () => {
+    pintar({ reservas: [la992({ correo: null })] });
+    await abrir("Registrar pago");
+    elegir("Elige cómo pagó", "Débito");
+    expect(screen.getByText("Falta el correo del huésped.")).toBeVisible();
+    elegir("Boleta", "Factura");
+    expect(
+      screen.getByRole("button", {
+        name: "Registrar pago y solicitar factura",
+      }),
+    ).toBeDisabled();
+    expect(screen.getByText("Faltan datos de la factura.")).toBeVisible();
+  });
+
+  it("si el pago falla, no se pide nada", async () => {
+    vi.mocked(cobros.registrarPago).mockRejectedValueOnce(new Error("x"));
+    pintar({ reservas: [la992()] });
+    await abrir("Registrar pago");
+    elegir("Elige cómo pagó", "Débito");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Registrar pago y solicitar boleta" }),
+    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(aloha.boletearReserva).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("ya pagada: solo se pide el documento, sin cobrar", async () => {
+    pintar({
+      reservas: [
+        la992({
+          estado: "pagada",
+          falta: 0,
+          registrado: 30000,
+          documento: { ...SIN_DOCUMENTO, por_pedir: 174738, pagado: 174738 },
+          pagos: [
+            {
+              id: 1,
+              monto: 30000,
+              medio: "debito",
+              registrado_en: "2026-12-16T22:40:00Z",
+              registrado_por_nombre: "Rosa",
+            },
+          ],
+        }),
+      ],
+      pendientes: [porPedir({ reserva_id: "r1" })],
+    });
+    expect(await screen.findByText(/\$30\.000 débito · /)).toBeInTheDocument();
+    // No se repite en «Pendientes».
+    expect(await screen.findByText("Al día")).toBeInTheDocument();
+    await abrir("Solicitar boleta");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Solicitar boleta",
+      }),
+    );
+    await waitFor(() => expect(aloha.boletearReserva).toHaveBeenCalled());
+    expect(cobros.registrarPago).not.toHaveBeenCalled();
+  });
+
+  it("la fila dice en qué va: solicitada o emitida", async () => {
+    const resuelta = {
+      estado: "pagada",
+      falta: 0,
+      registrado: 130000,
+    } as const;
+    pintar({
+      reservas: [
+        cobro({
+          ...resuelta,
+          documento: {
+            ...SIN_DOCUMENTO,
+            en_camino: true,
+            boleteado: 130000,
+            tipo: 39,
+          },
+        }),
+        cobro({
+          ...resuelta,
+          reserva_id: "r2",
+          documento: { ...SIN_DOCUMENTO, boleteado: 130000, tipo: 33 },
+        }),
+      ],
+    });
+    expect(await screen.findByText("Boleta solicitada")).toBeInTheDocument();
+    expect(screen.getByText("Factura emitida")).toBeInTheDocument();
+  });
+
+  it("con una solicitud en camino, el pago entra y no se pide otra", async () => {
+    pintar({
+      reservas: [
+        la992({
+          documento: {
+            ...SIN_DOCUMENTO,
+            en_camino: true,
+            boleteado: 144738,
+            pagado: 144738,
+          },
+        }),
+      ],
+    });
+    const v = await abrir("Registrar pago");
+    expect(v).toHaveTextContent("ya está solicitada");
+    elegir("Elige cómo pagó", "Débito");
+    fireEvent.click(within(v).getByRole("button", { name: "Registrar pago" }));
+    await waitFor(() => expect(cobros.registrarPago).toHaveBeenCalled());
+    expect(aloha.boletearReserva).not.toHaveBeenCalled();
   });
 });

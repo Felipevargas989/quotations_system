@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
@@ -18,6 +19,7 @@ import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import { CajaRepository } from '../caja/caja.repository';
+import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
   COBRO_DESDE,
   DIAS_PROXIMOS,
@@ -26,12 +28,15 @@ import {
   filasDeCobro,
   leTocaCobro,
   proximosCheckIn,
+  type FilaDeCobro,
+  type PagoRegistrado,
 } from './cobro';
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
 import {
   cabanaCorta,
   desdeDePorBoletear,
+  documentoDeLaReserva,
   enOtraMoneda,
   problemaDelMonto,
 } from './por-boletear';
@@ -66,6 +71,8 @@ export class CobrosService {
     private readonly permisos: PermisosService,
     private readonly logger: PinoLogger,
     private readonly aloha: AlohaClient,
+    // Doc 26 §7.2: cómo va el documento de cada cabaña.
+    @Optional() private readonly boleteado?: BoleteadoDeAlohaRepository,
   ) {
     this.logger.setContext(CobrosService.name);
   }
@@ -160,9 +167,41 @@ export class CobrosService {
       caja_abierta: !!turno,
       hoy,
       canales: this.losCanales(reglas, reservas),
-      reservas: filasDeCobro(reservas, pagos, reglas, hoy, turno?.id ?? null),
+      reservas: await this.conSuDocumento(
+        companyId,
+        filasDeCobro(reservas, pagos, reglas, hoy, turno?.id ?? null),
+        reservas,
+        pagos,
+        hoy,
+      ),
       proximas: proximosCheckIn(reservas, pagos, reglas, hoy, hasta),
     };
+  }
+
+  /** Doc 26 §7.2: cada fila con su correo y cómo va su boleta o factura. */
+  private async conSuDocumento(
+    companyId: number,
+    filas: FilaDeCobro[],
+    reservas: ReservaDeAloha[],
+    pagos: PagoRegistrado[],
+    hoy: string,
+  ) {
+    const boleteado = await this.boleteado?.deLasReservas(
+      companyId,
+      filas.map((f) => f.reserva_id),
+    );
+    const de = new Map(reservas.map((r) => [r.reserva_id, r]));
+    return filas.map((f) => {
+      const r = de.get(f.reserva_id);
+      return {
+        ...f,
+        correo: r?.correo ?? null,
+        documento:
+          r && boleteado
+            ? documentoDeLaReserva(r, pagos, boleteado.get(f.reserva_id), hoy)
+            : null,
+      };
+    });
   }
 
   /** Los canales conocidos y los nuevos que traiga una reserva. */

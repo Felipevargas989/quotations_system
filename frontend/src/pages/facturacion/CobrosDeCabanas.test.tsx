@@ -39,8 +39,9 @@ vi.mock("../../services/cobros.service", () => ({
   conectarConAloha: vi.fn(),
 }));
 vi.mock("./cabanas", () => ({ LLAVE_CABANAS: ["cabanas"] }));
-vi.mock("./solicitudes", () => ({
-  clp: (n: number) => `$${n.toLocaleString("es-CL")}`,
+vi.mock("../../services/aloha.service", () => ({ boletearReserva: vi.fn() }));
+vi.mock("../../services/facturas.service", () => ({
+  buscarRazonSocial: vi.fn(),
 }));
 vi.mock("../../components/toast/Toast", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warn: vi.fn() },
@@ -91,6 +92,10 @@ const abrir = async (nombre = "Registrar pago") => {
   fireEvent.click(await screen.findByRole("button", { name: nombre }));
   return screen.findByRole("dialog");
 };
+const pagoCon = (medio: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Elige cómo pagó" }));
+  fireEvent.click(screen.getByRole("button", { name: medio }));
+};
 const enLaVentana = (nombre: string) =>
   within(screen.getByRole("dialog")).getByRole("button", { name: nombre });
 
@@ -104,7 +109,7 @@ describe("Cobros de cabañas", () => {
     pintar([cobro()]);
     await abrir();
     expect(enLaVentana("Registrar pago")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Débito" }));
+    pagoCon("Débito");
     fireEvent.click(enLaVentana("Registrar pago"));
     await waitFor(() =>
       expect(m.registrarPago).toHaveBeenCalledWith(
@@ -123,7 +128,7 @@ describe("Cobros de cabañas", () => {
   it("con la caja cerrada no deja registrar y dice por qué", async () => {
     pintar([cobro()], { caja: false });
     await abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    pagoCon("Efectivo");
     expect(enLaVentana("Registrar pago")).toBeDisabled();
     expect(screen.getByText(/La caja está cerrada/)).toBeInTheDocument();
   });
@@ -161,7 +166,7 @@ describe("Cobros de cabañas", () => {
     ]);
     await abrir();
     expect(screen.getByText(/solo los extras/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Débito" }));
+    pagoCon("Débito");
     fireEvent.click(enLaVentana("Registrar pago"));
     await waitFor(() =>
       expect(m.registrarPago).toHaveBeenCalledWith(
@@ -199,7 +204,7 @@ describe("Cobros de cabañas", () => {
     ]);
     await abrir("Cobra Airbnb");
     fireEvent.click(screen.getByRole("button", { name: /Cobrar un extra/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    pagoCon("Efectivo");
     expect(enLaVentana("Registrar pago")).toBeDisabled();
   });
 

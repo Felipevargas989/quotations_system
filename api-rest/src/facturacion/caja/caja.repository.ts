@@ -85,6 +85,7 @@ export interface CorreccionDeCaja {
  *  (migración 235). */
 export interface PagoDeAlohaDelTurno {
   id: number;
+  reserva_id?: string;
   turno_de_caja_id: number;
   codigo: string | null;
   huesped: string | null;
@@ -438,7 +439,7 @@ export class CajaRepository {
     const { data, error } = await this.db
       .from('pagos_de_aloha')
       .select(
-        'id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en',
+        'id, reserva_id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en',
       )
       .eq('company_id', companyId)
       .in('turno_de_caja_id', turnoIds)

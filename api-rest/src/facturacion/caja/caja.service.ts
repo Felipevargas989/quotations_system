@@ -47,6 +47,7 @@ import {
   cuentaLaSolicitud,
   vendidoPorItem,
 } from './cuadre';
+import { EntradasDelTurnoService } from './entradas.service';
 
 /** Quién abre o cierra: el nombre del perfil de la sesión (Felipe, 09-11:
  *  *"que no sea escrito a mano"*), hasta 60 como la base. */
@@ -121,6 +122,8 @@ export class CajaService {
     // §9.49: las pulseras que recepción cuenta al cerrar. Sin la pieza
     // (algunas pruebas), el cierre de siempre.
     @Optional() private readonly pulseras?: PulserasService,
+    // §9.87: lo registrado en el turno, uno por uno.
+    @Optional() private readonly entradas?: EntradasDelTurnoService,
   ) {
     this.logger.setContext(CajaService.name);
   }
@@ -142,15 +145,30 @@ export class CajaService {
         );
   }
 
+  /** §9.87. Si no se pueden leer, la caja igual abre y cierra: nulo, y la
+   *  pantalla lo dice. */
+  private async lasEntradas(companyId: number, turnoId: number) {
+    if (!this.entradas) return [];
+    try {
+      return await this.entradas.delTurno(companyId, turnoId, () =>
+        this.delTurno(companyId, [turnoId]),
+      );
+    } catch (e) {
+      this.logger.error(`las entradas del turno ${turnoId}: ${mensajeDe(e)}`);
+      return null;
+    }
+  }
+
   /** Lo que ve quien opera la caja: si está abierta, desde cuándo, con
-   *  cuánto sencillo y sus ingresos y retiros. Sin lo vendido ni lo
-   *  esperado (cierre ciego). */
+   *  cuánto sencillo, sus movimientos y lo que registró, uno por uno
+   *  (§9.87). Sin sumas ni lo esperado (cierre ciego). */
   async estado(user: User) {
     const turno = await this.repo.turnoAbierto(user.company_id);
     if (!turno) return { abierta: null };
-    const [movimientos, cuentaPulseras] = await Promise.all([
+    const [movimientos, cuentaPulseras, entradas] = await Promise.all([
       this.repo.movimientos(user.company_id, [turno.id]),
       this.pideLasPulseras(user.company_id),
+      this.lasEntradas(user.company_id, turno.id),
     ]);
     return {
       // §9.49: solo si se cuentan, nunca cuántas debería tener (ciego).
@@ -161,6 +179,7 @@ export class CajaService {
         abierta_en: turno.abierta_en,
         sencillo_inicial: turno.sencillo_inicial,
         ...losMovimientos(movimientos),
+        entradas,
       },
     };
   }
