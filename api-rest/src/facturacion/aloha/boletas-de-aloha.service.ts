@@ -12,6 +12,7 @@ import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import { ReservasDeAlohaRepository } from 'src/aloha/reservas.repository';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
+import type { LineaDeDetalle } from '../archivo/tipos';
 import { BoletasService } from '../boletas/boletas.service';
 import { correoLimpio } from '../boletas/suelta';
 import { CajaRepository } from '../caja/caja.repository';
@@ -23,6 +24,7 @@ import type { BoletaDeAlohaDto } from './boletas-de-aloha.dto';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import { medioCobrado } from './cobro';
 import { CobrosRepository } from './cobros.repository';
+import { conceptosSinDocumento } from './conceptos';
 import {
   cabanaCorta,
   conLoDeFuera,
@@ -32,7 +34,7 @@ import {
   facturaDeLaReserva,
   faltaEnOtraMoneda,
   filasPorBoletear,
-  lineaDeLaReserva,
+  lineasDeLaReserva,
   porBoletearDe,
   problemaDelMonto,
   type BoleteadoDeLaReserva,
@@ -132,8 +134,8 @@ export class BoletasDeAlohaService {
   /** La reserva con lo que registró recepción (doc 26 §7.1): la lista y el
    *  documento salen de la misma cuenta. */
   private async conSusPagos(companyId: number, r: ReservaDeAloha) {
-    const pagos = await this.cobros?.pagos(companyId, [r.reserva_id]);
-    return conLoRegistrado(r, pagos ?? []);
+    const pagos = (await this.cobros?.pagos(companyId, [r.reserva_id])) ?? [];
+    return { reserva: conLoRegistrado(r, pagos), pagos };
   }
 
   /** Los pesos del documento: lo pagado menos lo boleteado; en
@@ -165,7 +167,7 @@ export class BoletasDeAlohaService {
       );
     const leida = await this.reservas.una(companyId, reservaId);
     if (!leida) throw new NotFoundException('Esa reserva de Aloha no está');
-    const reserva = await this.conSusPagos(companyId, leida);
+    const { reserva, pagos } = await this.conSusPagos(companyId, leida);
     const b = conLoDeFuera(
       reserva,
       (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
@@ -177,10 +179,18 @@ export class BoletasDeAlohaService {
         'Esta reserva ya tiene una boleta en camino: espera que se apruebe o se rechace.',
       );
     const monto = this.montoDe(reserva, b, dto.monto);
-    if (dto.tipo === 'factura') return this.facturar(user, reserva, monto, dto);
+    // §7.3: cada extra en su línea, y el resto es alojamiento.
+    const lineas = lineasDeLaReserva(
+      reserva,
+      monto,
+      conceptosSinDocumento(pagos, reservaId, b.ultimo),
+      b.monto,
+    );
+    if (dto.tipo === 'factura')
+      return this.facturar(user, reserva, monto, dto, lineas);
 
     const pedido = {
-      lineas: [lineaDeLaReserva(reserva, monto)],
+      lineas,
       correo: correoLimpio(dto.correo),
       cabana: cabanaCorta(reserva),
       medioDePago: dto.medio_de_pago,
@@ -222,7 +232,7 @@ export class BoletasDeAlohaService {
     const guardada = await this.reservas.una(companyId, reservaId);
     if (!guardada)
       throw new NotFoundException('Esa reserva de Aloha no está en Eventia');
-    const reserva = await this.conSusPagos(companyId, guardada);
+    const { reserva } = await this.conSusPagos(companyId, guardada);
     const b = conLoDeFuera(
       reserva,
       (await this.boleteado.deLasReservas(companyId, [reservaId])).get(
@@ -257,6 +267,7 @@ export class BoletasDeAlohaService {
     reserva: Parameters<typeof facturaDeLaReserva>[0],
     monto: number,
     dto: BoletaDeAlohaDto,
+    lineas: LineaDeDetalle[],
   ) {
     if (!dto.receptor?.rut?.trim() || !dto.receptor.razon_social?.trim())
       throw new BadRequestException(
@@ -266,6 +277,7 @@ export class BoletasDeAlohaService {
       receptor: dto.receptor,
       correo: correoLimpio(dto.correo),
       medioDePago: dto.medio_de_pago,
+      lineas,
     });
     this.logger.info(
       `factura de la reserva de Aloha ${reserva.codigo ?? reserva.reserva_id} por ${monto}`,

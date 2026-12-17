@@ -12,6 +12,7 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import CadenaDelEfectivo from "./CadenaDelEfectivo";
 import CajaCerrada from "./CajaCerrada";
 import CierresDeCaja from "./CierresDeCaja";
+import ListaDelTurno from "./ListaDelTurno";
 import PanelDeLaCajaAbierta from "./PanelDeLaCajaAbierta";
 import { Seccion } from "./PiezasDelDocumento";
 
@@ -27,7 +28,8 @@ import { Seccion } from "./PiezasDelDocumento";
 //   movimientos y el cierre.
 // - Quien revisa los cierres ve la cadena del efectivo entera
 //   (`CierresDeCaja`, §9.54). Los demás, solo la fila de la caja abierta,
-//   sin nada de lo que dice el sistema: el cierre sigue ciego.
+//   sin nada de lo que dice el sistema: el cierre sigue ciego. §9.87: y
+//   debajo, lo que se registró en el turno, uno por uno y sin sumas.
 
 const titulo = "text-xs text-gray-500";
 const boton =
@@ -80,6 +82,8 @@ export default function CajaDeRecepcion({
     queryKey: ["caja"],
     queryFn: getCaja,
     enabled: veLaCaja,
+    // §9.87: lo recién registrado en otra pestaña tiene que estar.
+    refetchOnMount: "always",
   });
   const abierta = caja.data?.abierta ?? null;
   const [sencillo, setSencillo] = useState<number | undefined>(undefined);
@@ -142,13 +146,18 @@ export default function CajaDeRecepcion({
         />
       ) : (
         abierta && (
-          <Seccion titulo="Caja de recepción">
-            <CadenaDelEfectivo
-              lista={[comoFila(abierta)]}
-              ciego
-              onAbrir={() => setPanel(true)}
-            />
-          </Seccion>
+          <>
+            <Seccion titulo="Caja de recepción">
+              <CadenaDelEfectivo
+                lista={[comoFila(abierta)]}
+                ciego
+                onAbrir={() => setPanel(true)}
+              />
+            </Seccion>
+            <Seccion titulo="Movimientos de tu turno">
+              <ListaDelTurno abierta={abierta} />
+            </Seccion>
+          </>
         )
       )}
       {panel && abierta && (

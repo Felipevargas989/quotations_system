@@ -14,6 +14,7 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { masAntiguosPrimero } from "./antiguedad";
 import { diaMes } from "./rotuloDeCabana";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
+import { LLAVE_COBROS } from "./cobros";
 import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import { LLAVE_DEL_TURNO, LLAVE_SOLICITUDES, clp } from "./solicitudes";
 import CajaDePendientes from "./CajaDePendientes";
@@ -437,6 +438,7 @@ function FilaPorSolicitar({
 export default function CabanasPorBoletear({
   solicita,
   limite,
+  fuera,
   marcar: devuelta = null,
 }: {
   readonly solicita: boolean;
@@ -446,6 +448,8 @@ export default function CabanasPorBoletear({
   /** §9.74: dentro de la franja, la llegada más antigua primero; con
    *  número, solo esas. */
   readonly limite?: number | null;
+  /** Doc 26 §7.2: las que recepción ya ve en «Check-in hoy». */
+  readonly fuera?: ReadonlySet<string>;
 }) {
   const q = useCabanasPorBoletear(true);
   const [buscar, setBuscar] = useState("");
@@ -458,7 +462,10 @@ export default function CabanasPorBoletear({
   // §9.81: sin correo, el teléfono del huésped desde Aloha. §9.82: también
   // en la lista, en la línea chica del huésped (solo de las que no traen
   // correo; se lee en el momento y no se guarda).
-  const sinCorreo = (q.data?.reservas ?? []).filter((r) => !r.correo);
+  const deLaLista = (q.data?.reservas ?? []).filter(
+    (r) => r.revisar || !fuera?.has(r.reserva_id),
+  );
+  const sinCorreo = deLaLista.filter((r) => !r.correo);
   const contactos = useQueries({
     queries: sinCorreo.map((r) => ({
       queryKey: ["facturacion", "aloha", "contacto", r.reserva_id],
@@ -483,7 +490,7 @@ export default function CabanasPorBoletear({
         )}
       </p>
     );
-  const todas = (q.data?.reservas ?? []).filter((r) =>
+  const todas = deLaLista.filter((r) =>
     matchesSearch(buscar, r.codigo, cabanaDe(r), r.cabana, r.huesped, r.correo),
   );
   const reservas =
@@ -504,7 +511,7 @@ export default function CabanasPorBoletear({
       else n.delete(id);
       return n;
     });
-  const elegidas = (q.data?.reservas ?? []).filter(
+  const elegidas = deLaLista.filter(
     (r) => esMarcable(r) && marcadas.has(r.reserva_id),
   );
   const alDia = () => {
@@ -512,6 +519,8 @@ export default function CabanasPorBoletear({
     void queryClient.invalidateQueries({ queryKey: LLAVE_DEL_TURNO });
     void queryClient.invalidateQueries({ queryKey: LLAVE_SOLICITUDES });
     void queryClient.invalidateQueries({ queryKey: ["facturacion", "lista"] });
+    void queryClient.invalidateQueries({ queryKey: LLAVE_COBROS });
+    void queryClient.invalidateQueries({ queryKey: ["caja"] });
   };
   const marcarTodas = (
     <input
@@ -583,7 +592,7 @@ export default function CabanasPorBoletear({
           </div>
         }
         vacio={
-          (q.data?.reservas ?? []).length === 0
+          deLaLista.length === 0
             ? "No hay cabañas por boletear. Aparecen solas cuando el huésped hace check-in en Aloha (o al día siguiente de su llegada, si no lo hizo)."
             : reservas.length === 0
               ? `Ninguna cabaña por boletear coincide con «${buscar.trim()}».`

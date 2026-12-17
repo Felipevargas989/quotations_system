@@ -123,6 +123,50 @@ describe("la pestaña Caja (§9.43 y §9.55)", () => {
     expect(screen.queryByRole("heading", { name: "Cerrar caja" })).toBeNull();
   });
 
+  it("§9.87: lo registrado en el turno, por hora, con su documento y sin sumas", async () => {
+    c.getCaja.mockResolvedValue({
+      abierta: {
+        ...ABIERTA.abierta,
+        entradas: [
+          {
+            id: "cabana-1",
+            clase: "cabana",
+            titulo: "Cabaña 4 · Roberto",
+            detalle: "VDSQ-000992",
+            monto: 30000,
+            medio: "debito",
+            creado_en: "2026-11-09T16:00:00Z",
+            documento: "sin_pedir",
+            folio: null,
+          },
+          {
+            id: "documento-2",
+            clase: "venta",
+            titulo: "Vino",
+            detalle: "Boleta",
+            monto: 15000,
+            medio: "efectivo",
+            creado_en: "2026-11-09T18:00:00Z",
+            documento: "emitida",
+            folio: 812,
+          },
+        ],
+      },
+    });
+    abrir();
+    const tabla = await screen.findByRole("table", {
+      name: "Movimientos del turno",
+    });
+    const filas = within(tabla).getAllByRole("row").slice(1);
+    expect(filas.map((f) => f.textContent)).toEqual([
+      expect.stringContaining("Ingreso"),
+      expect.stringMatching(/Cabaña 4 · Roberto.*Débito.*Sin solicitar/),
+      expect.stringContaining("Retiro"),
+      expect.stringMatching(/Vino.*Efectivo.*EmitidaN° 812/),
+    ]);
+    expect(screen.queryByText(/[Tt]otal/)).toBeNull();
+  });
+
   it("recepción: solo la fila de la caja abierta, sin nada de lo que dice el sistema", async () => {
     c.getCaja.mockResolvedValue(ABIERTA);
     abrir();
@@ -145,7 +189,7 @@ describe("la pestaña Caja (§9.43 y §9.55)", () => {
     expect(within(panel).getByText(/Abrió/)).toHaveTextContent(
       /Abrió Ana a las .+ con \$20\.000/,
     );
-    const filas = within(panel).getAllByRole("listitem");
+    const filas = within(panel).getAllByRole("row").slice(1);
     expect(filas[0]).toHaveTextContent("Ingreso");
     expect(filas[0]).toHaveTextContent("+$30.000");
     expect(filas[1]).toHaveTextContent("Retiro");

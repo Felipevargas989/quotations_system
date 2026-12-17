@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
@@ -17,7 +18,9 @@ import {
 import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
+import { BoletasRepository } from '../boletas/boletas.repository';
 import { CajaRepository } from '../caja/caja.repository';
+import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
   COBRO_DESDE,
   DIAS_PROXIMOS,
@@ -26,12 +29,16 @@ import {
   filasDeCobro,
   leTocaCobro,
   proximosCheckIn,
+  type FilaDeCobro,
+  type PagoRegistrado,
 } from './cobro';
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
+import { conceptosDelPago, sumaAparte } from './conceptos';
 import {
   cabanaCorta,
   desdeDePorBoletear,
+  documentoDeLaReserva,
   enOtraMoneda,
   problemaDelMonto,
 } from './por-boletear';
@@ -66,6 +73,10 @@ export class CobrosService {
     private readonly permisos: PermisosService,
     private readonly logger: PinoLogger,
     private readonly aloha: AlohaClient,
+    // Doc 26 §7.2: cómo va el documento de cada cabaña.
+    @Optional() private readonly boleteado?: BoleteadoDeAlohaRepository,
+    // Doc 26 §7.3: los precios de los extras.
+    @Optional() private readonly boletas?: BoletasRepository,
   ) {
     this.logger.setContext(CobrosService.name);
   }
@@ -160,9 +171,41 @@ export class CobrosService {
       caja_abierta: !!turno,
       hoy,
       canales: this.losCanales(reglas, reservas),
-      reservas: filasDeCobro(reservas, pagos, reglas, hoy, turno?.id ?? null),
+      reservas: await this.conSuDocumento(
+        companyId,
+        filasDeCobro(reservas, pagos, reglas, hoy, turno?.id ?? null),
+        reservas,
+        pagos,
+        hoy,
+      ),
       proximas: proximosCheckIn(reservas, pagos, reglas, hoy, hasta),
     };
+  }
+
+  /** Doc 26 §7.2: cada fila con su correo y cómo va su boleta o factura. */
+  private async conSuDocumento(
+    companyId: number,
+    filas: FilaDeCobro[],
+    reservas: ReservaDeAloha[],
+    pagos: PagoRegistrado[],
+    hoy: string,
+  ) {
+    const boleteado = await this.boleteado?.deLasReservas(
+      companyId,
+      filas.map((f) => f.reserva_id),
+    );
+    const de = new Map(reservas.map((r) => [r.reserva_id, r]));
+    return filas.map((f) => {
+      const r = de.get(f.reserva_id);
+      return {
+        ...f,
+        correo: r?.correo ?? null,
+        documento:
+          r && boleteado
+            ? documentoDeLaReserva(r, pagos, boleteado.get(f.reserva_id), hoy)
+            : null,
+      };
+    });
   }
 
   /** Los canales conocidos y los nuevos que traiga una reserva. */
@@ -204,26 +247,40 @@ export class CobrosService {
     const antes = await this.fila(companyId, reservaId);
     const regla = (await this.cobros.reglas(companyId)).get(dto.canal);
     const delCanal = regla === 'canal';
-    if (delCanal && !dto.extra)
+    const conceptos = conceptosDelPago(
+      dto.conceptos,
+      dto.conceptos?.some((c) => c.tarifario_id != null)
+        ? ((await this.boletas?.tarifario(companyId)) ?? [])
+        : [],
+      dto.monto,
+      delCanal,
+    );
+    // §7.3: lo comprado aquí no paga la reserva ni mira su saldo.
+    const deLaReserva = dto.monto - sumaAparte(conceptos);
+    const pagaLaReserva = deLaReserva > 0;
+    if (pagaLaReserva && delCanal && !dto.extra)
       throw new ConflictException(
         `${nombreDelCanal(dto.canal)} ya cobró el alojamiento: aquí solo se cobran los extras.`,
       );
-    if (antes.estado === 'pagada' || antes.estado === 'ya_pagada')
+    if (
+      pagaLaReserva &&
+      (antes.estado === 'pagada' || antes.estado === 'ya_pagada')
+    )
       throw new ConflictException('Esta cabaña ya figura pagada.');
     const otra = enOtraMoneda(reserva);
-    if (otra) {
+    if (pagaLaReserva && otra) {
       // Que no pongan los dólares en la casilla de los pesos.
       const problema = problemaDelMonto(
         {
           moneda: reserva.moneda,
           pagado_en_moneda: reserva.total - (reserva.pagado_antes ?? 0),
         },
-        dto.monto,
+        deLaReserva,
         // Un extra es una parte chica: no se compara con el total.
         delCanal ? 1 : 0,
       );
       if (problema) throw new BadRequestException(problema);
-    } else if (dto.monto > (antes.falta ?? 0))
+    } else if (pagaLaReserva && deLaReserva > (antes.falta ?? 0))
       throw new BadRequestException(
         `Es más de lo que falta (${clp(antes.falta ?? 0)}).`,
       );
@@ -244,11 +301,13 @@ export class CobrosService {
       turno_de_caja_id: turno.id,
       registrado_por: user.id ?? null,
       registrado_por_nombre: nombreDe(user),
+      conceptos,
     });
     await this.reservas.cambiar(companyId, reservaId, {
       ...this.canalElegido(reserva, dto.canal),
       // Sin lo pagado al canal en Aloha, lo que queda es del canal.
-      ...(otra || dto.sin_saldo || (delCanal && !reserva.pagado_antes)
+      ...(pagaLaReserva &&
+      (otra || dto.sin_saldo || (delCanal && !reserva.pagado_antes))
         ? this.cerrado(user)
         : {}),
     });
@@ -298,6 +357,9 @@ export class CobrosService {
     }
     await this.cobros.quitar(companyId, pagoId, nombreDe(user));
     this.logger.info(`pago de cabaña ${pagoId} quitado`);
+    // §7.3: quitar una compra no reabre la reserva que ya estaba pagada.
+    if (sumaAparte(pago.conceptos) >= pago.monto)
+      return this.fila(companyId, pago.reserva_id);
     return this.volverAPendiente(user, pago.reserva_id);
   }
 

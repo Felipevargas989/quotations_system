@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { ConceptoCobrado } from '../aloha/conceptos';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
 import type { DocumentoDelTurno, PagoParaCuadrar } from './cuadre';
 
@@ -85,6 +86,7 @@ export interface CorreccionDeCaja {
  *  (migración 235). */
 export interface PagoDeAlohaDelTurno {
   id: number;
+  reserva_id?: string;
   turno_de_caja_id: number;
   codigo: string | null;
   huesped: string | null;
@@ -93,6 +95,8 @@ export interface PagoDeAlohaDelTurno {
   metodo: string;
   medio: PagoParaCuadrar['medio'];
   registrado_en: string;
+  /** Qué se cobró (doc 26 §7.3). */
+  conceptos?: ConceptoCobrado[] | null;
 }
 
 /** Un documento del período, para «Lo vendido» (sprint 3). */
@@ -438,7 +442,7 @@ export class CajaRepository {
     const { data, error } = await this.db
       .from('pagos_de_aloha')
       .select(
-        'id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en',
+        'id, reserva_id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en, conceptos',
       )
       .eq('company_id', companyId)
       .in('turno_de_caja_id', turnoIds)

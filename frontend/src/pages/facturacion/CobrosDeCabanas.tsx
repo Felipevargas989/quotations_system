@@ -27,6 +27,8 @@ const detalleDe = (c: CobroDeCabana) => {
     return c.pagado_antes > 0
       ? `${clp(c.registrado)} en la caja`
       : "en la caja";
+  if (c.estado === "ya_pagada" && c.aparte)
+    return `compró aquí ${clp(c.aparte)}`;
   if (c.estado === "ya_pagada") return "no pasa por la caja";
   if (c.quien === "canal" && c.estado === "pendiente")
     return `extras · ${c.canal_nombre} cobró ${clp(c.pagado_antes)}`;

@@ -9,7 +9,8 @@ import {
   type CajaAbierta,
   type TipoDeMovimiento,
 } from "../../services/caja.service";
-import { movimientosDe, TIPO } from "./tipoDeMovimiento";
+import ListaDelTurno from "./ListaDelTurno";
+import { TIPO } from "./tipoDeMovimiento";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { Seccion } from "./PiezasDelDocumento";
 
@@ -20,14 +21,9 @@ import { Seccion } from "./PiezasDelDocumento";
 // de la caja abierta, con un solo botón «Anotar movimiento» (se elige
 // ingreso o retiro) que ve solo quien tiene «Anotar movimientos de caja»
 // (de fábrica, operaciones y el administrador; recepción ya no). Los
-// movimientos los ven todos los que ven la caja, nunca lo esperado.
+// movimientos los ven todos los que ven la caja, nunca lo esperado. Desde el
+// §9.87 la lista trae también los pagos de cabañas y las ventas.
 
-const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
-const hora = (iso: string) =>
-  new Date(iso).toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 const casilla =
   "w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent";
 const titulo = "text-xs text-gray-500";
@@ -86,43 +82,9 @@ export default function MovimientosDelTurno({
       ),
   });
 
-  const movimientos = movimientosDe(abierta);
-
   return (
     <Seccion titulo="Movimientos del turno">
-      {movimientos.length === 0 ? (
-        <p className="text-xs text-gray-400">Sin movimientos.</p>
-      ) : (
-        <ul className="divide-y divide-gray-100 text-sm">
-          {movimientos.map((m) => {
-            const t = TIPO[m.tipo];
-            return (
-              <li
-                key={`${m.tipo}-${m.id}`}
-                className="flex items-center gap-2 py-1.5"
-              >
-                <span
-                  className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${t.claseChip}`}
-                >
-                  {t.chip}
-                </span>
-                <span className="min-w-0 flex-1 truncate" title={m.motivo}>
-                  {m.motivo}
-                </span>
-                <span className="whitespace-nowrap text-xs text-gray-500">
-                  {hora(m.creado_en)}
-                </span>
-                <span
-                  className={`w-24 whitespace-nowrap text-right font-medium ${t.claseMonto}`}
-                >
-                  {t.signo}
-                  {clp(m.monto)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ListaDelTurno abierta={abierta} />
       {tipos.length === 0 ? null : nuevo ? (
         <div className="flex flex-wrap items-end gap-2">
           {!unSoloTipo && (

@@ -523,3 +523,81 @@ suman; lo pagado es **el mayor** de:
 - Si Aloha baja lo pagado antes (un reembolso), `pagado_antes` baja también.
 - **Límite conocido:** se equivoca hacia menos. Un extra cobrado que no está
   cargado en el total de Aloha no se pide hasta cargarlo allá.
+
+### 7.2 El pago y su boleta o factura, en un paso (Felipe, 16-12-2026)
+
+Felipe: *"registrar pago y solicitar documentos debería ser el mismo paso"*.
+Aprobó la maqueta, con el medio y el documento en listas desplegables. Rama
+`pago-y-documento`, sin migración, en producción desde el 17-12-2026.
+
+1. **Un solo botón** en la ventana de recepción: «Registrar pago y solicitar
+   boleta» (o factura). Pide monto, «Pagó con», «Documento» y el correo del
+   huésped, o el RUT que llena los datos de la factura.
+2. **El documento va por todo lo pagado sin documento**, no solo por lo que se
+   cobra ahora, y la ventana lo dice: la 992, con $30.000 de extras, «Boleta
+   por el total $174.738». El monto final lo calcula el motor (§7.1).
+3. **El pago va primero.** Si la solicitud falla, la plata ya quedó en la caja
+   y la fila dice «Solicitar boleta»: se reintenta sin cobrar de nuevo.
+4. **Sin nada que cobrar** pero con algo pagado sin documento, la misma
+   ventana solo lo pide.
+5. **La fila dice en qué va:** «Registrar pago» → «Boleta solicitada» →
+   «Boleta emitida», con el monto, el medio y la hora del pago. La que ya
+   muestra su documento arriba no se repite en «Pendientes».
+6. **No espera el check-in:** con el pago registrado en recepción se pide al
+   tiro. Cambia el §5.6 solo para ese caso.
+
+- **El correo sigue siendo obligatorio** (doc 19 §9.45); viene puesto si
+  Aloha lo tiene.
+- **Con una solicitud en camino** no se puede pedir otra: el pago nuevo entra
+  a la caja y su documento se pide cuando emitan la anterior.
+- **En otra moneda con abono previo**, los pesos del documento se escriben
+  (§4.3).
+- **Los demás cargos** no cambian: registran el pago y emiten aparte, porque
+  ellos emiten directo.
+
+**Dónde vive:** `documentoDeLaReserva` (`por-boletear.ts`), que la lista de
+cobros entrega en `documento` con el `correo`; `VentanaDelPago` (con
+`solicita`), `CamposDelDocumento` y `documentoDelPago.ts`. Pruebas:
+`entradas-del-turno.spec.ts` y `CabanasDeRecepcion.test.tsx`.
+
+### 7.3 «Qué se cobró»: tinaja, vino o tour (Felipe, 17-12-2026)
+
+Felipe, por los $30.000 de la 992: *"¿cómo podemos identificar a qué
+corresponden esos 30? ¿si son un vino, un tour o una tinaja?"*. La API de
+Aloha entrega el saldo, nunca los cargos: lo dice recepción al cobrar. Rama
+`pago-y-documento`, migración 253, en producción desde el 17-12-2026.
+
+**Corregido el mismo día.** La primera versión exigía que lo elegido calzara
+con el saldo. Felipe: *"¿y si en recepción compra algo adicional? Compré una
+tinaja y llega y compra otra. Tampoco va a cuadrar nunca con el total"*. Son
+dos cosas distintas y la ventana las separa:
+
+1. **«Pendiente en Aloha»:** el saldo. Recepción solo dice qué es y no tiene
+   que calzar con el tarifario. Si el canal ya cobró el alojamiento, el monto va
+   fijo y decir qué es es obligatorio; si no, parte en «Alojamiento» y el monto
+   se escribe. «Otro» es para un tour o varias cosas juntas.
+2. **«Compró aquí»:** lo que compra en recepción, del tarifario, con cantidad;
+   «Otro» lleva su monto. Se suma al cobro y **no paga el saldo de Aloha**.
+   También sirve para la que ya está pagada o la cobra el canal (reemplaza a
+   «Cobrar un extra»).
+3. **Un pago y un documento por todo.** La 992 con otra tinaja: $60.000 en la
+   caja y la boleta en tres líneas, $144.738 + $30.000 + $30.000 = $204.738. Solo
+   van los extras de los pagos posteriores al último documento; si no caben en
+   el monto, sale una sola línea.
+4. **La caja lo muestra** en «Movimientos del turno» y en el cierre:
+   «Alojamiento, Tinaja…».
+
+- **Regla para recepción:** lo comprado aquí no se carga en Aloha (lo dice la
+  ventana). Si se carga y también se paga allá, la boleta no lo repite
+  (`conLoRegistrado`); si solo se carga, aparece como deuda y se puede cobrar
+  dos veces.
+- En lo comprado aquí, el nombre y el precio los pone el motor desde el
+  tarifario y quedan copiados en el pago.
+- `aparte: true` en el concepto marca lo comprado aquí; va dentro del mismo
+  jsonb, sin otra migración. Quitar una compra no reabre la reserva pagada.
+- Pendiente: traer solo desde Aloha qué es el saldo (el conector sí ve los
+  cargos, pero falta que Felipe lo autorice).
+
+**Dónde vive:** `aloha/conceptos.ts` (puro), `pagos_de_aloha.conceptos`;
+`PendienteEnAloha`, `ComproAqui` y `extrasDelPago.ts`. Pruebas: `que-se-cobro.spec.ts` y los casos
+«§7.3» de `CobrosDeCabanas.test.tsx`.

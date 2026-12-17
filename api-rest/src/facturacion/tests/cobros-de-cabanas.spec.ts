@@ -362,6 +362,50 @@ describe('registrar y quitar', () => {
     );
   });
 
+  // Doc 26 §7.3: lo comprado en recepción no es de la reserva de Aloha.
+  it('la ya pagada compra algo más, y quitarlo no la reabre', async () => {
+    const compra = {
+      nombre: 'Tour',
+      cantidad: 1,
+      precio: 25000,
+      tarifario_id: null,
+      aparte: true,
+    };
+    const { servicio, cobros, reservas } = armar(
+      reserva({ canal: 'airbnb', pagado_antes: 130000 }),
+      [pago({ monto: 25000, conceptos: [compra] })],
+    );
+    await servicio.registrar(user, 'r1', {
+      ...dto,
+      canal: 'airbnb',
+      monto: 25000,
+      conceptos: [{ nombre: 'Tour', monto: 25000, aparte: true }],
+    });
+    expect(cobros.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ monto: 25000, conceptos: [compra] }),
+    );
+    expect(reservas.cambiar).toHaveBeenCalledWith(1, 'r1', {});
+    reservas.cambiar.mockClear();
+    await servicio.quitar(user, 1);
+    expect(reservas.cambiar).not.toHaveBeenCalled();
+  });
+
+  it('la compra se suma a lo que falta, pero no lo esconde', async () => {
+    const conceptos = [{ nombre: 'Tour', monto: 25000, aparte: true }];
+    await armar().servicio.registrar(user, 'r1', {
+      ...dto,
+      monto: 155000,
+      conceptos,
+    });
+    await expect(
+      armar().servicio.registrar(user, 'r1', {
+        ...dto,
+        monto: 155001,
+        conceptos,
+      }),
+    ).rejects.toThrow('más de lo que falta');
+  });
+
   it('quitar de una caja cerrada: solo quien revisa los cierres', async () => {
     const viejo = [pago({ turno_de_caja_id: 39 })];
     const { servicio, cobros, permisos } = armar(reserva(), viejo);

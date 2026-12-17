@@ -79,6 +79,27 @@ export interface CajaAbierta {
    *  solo manda `retiros`. */
   movimientos?: MovimientoDeCaja[];
   retiros: RetiroDeCaja[];
+  /** §9.87: los pagos de cabañas y las ventas, uno por uno y sin sumas.
+   *  Nulo si no se pudieron leer. */
+  entradas?: EntradaDelTurno[] | null;
+}
+
+/** §9.87: un pago de cabaña o una venta del turno. */
+export interface EntradaDelTurno {
+  id: string;
+  clase: "cabana" | "venta";
+  titulo: string;
+  detalle: string | null;
+  monto: number;
+  medio: string | null;
+  creado_en: string;
+  documento:
+    | "sin_pedir"
+    | "solicitada"
+    | "emitida"
+    | "rechazada"
+    | "por_confirmar";
+  folio: number | null;
 }
 
 export interface EstadoDeLaCaja {
@@ -147,6 +168,8 @@ export interface PagoDeAlohaDelCierre {
   monto: number;
   medio: MedioDePago | "tarjeta";
   registrado_en: string;
+  /** Qué se cobró (doc 26 §7.3). */
+  conceptos?: { nombre: string; cantidad: number; precio: number }[] | null;
 }
 
 export interface CierreDeCaja

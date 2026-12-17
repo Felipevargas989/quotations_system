@@ -3,6 +3,7 @@ import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import type { LineaDeDetalle, Receptor } from '../archivo/tipos';
 import type { DtePedido } from '../facturas/borrador';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
+import { sumaAparte, sumaDe, type ConceptoCobrado } from './conceptos';
 
 /** Cuánto atrás se miran las reservas: una que salió hace más de dos
  *  meses ya no se boletea desde aquí. */
@@ -42,6 +43,8 @@ export interface BoleteadoDeLaReserva {
   enCamino: boolean;
   /** Cuándo se pidió o emitió el último documento que cuenta. */
   ultimo?: string | null;
+  /** El tipo de ese último: 39 boleta, 33 factura. */
+  tipo?: number | null;
 }
 
 export interface FilaPorBoletear {
@@ -138,6 +141,14 @@ export const faltaEnOtraMoneda = (
   return Date.parse(r.pago_visto_en) > Date.parse(b.ultimo);
 };
 
+/** Un pago registrado en recepción, con lo que compró aquí. */
+interface PagoParaElDocumento {
+  reserva_id: string;
+  monto: number;
+  registrado_en: string;
+  conceptos?: ConceptoCobrado[] | null;
+}
+
 /**
  * LO PAGADO, CON LO QUE REGISTRÓ RECEPCIÓN (doc 26 §7.1; Felipe,
  * 16-12-2026). El mismo pago puede estar en Eventia, en Aloha o en los dos, y
@@ -149,6 +160,9 @@ export const faltaEnOtraMoneda = (
  * mayor y el resto aparece al anotarlo en Aloha: se equivoca hacia menos,
  * nunca hacia más.
  *
+ * Lo comprado en recepción (§7.3) no está en Aloha: se suma aparte. Si Aloha
+ * muestra pagado más que el total, ese exceso es lo mismo y no se repite.
+ *
  * En otra moneda no se comparan pesos con dólares. Sin nada pagado antes, lo
  * registrado son los pesos del voucher: se boletean esos. Con algo pagado
  * antes, los pesos los escribe quien emite (§4.3), y vuelve a la lista solo
@@ -156,17 +170,24 @@ export const faltaEnOtraMoneda = (
  */
 export const conLoRegistrado = (
   r: ReservaDeAloha,
-  pagos: { reserva_id: string; monto: number; registrado_en: string }[],
+  pagos: PagoParaElDocumento[],
 ): ReservaDeAloha => {
   const suyos = pagos.filter((p) => p.reserva_id === r.reserva_id);
   const registrado = suyos.reduce((s, p) => s + p.monto, 0);
   if (registrado <= 0) return r;
+  const aparte = suyos.reduce((s, p) => s + sumaAparte(p.conceptos), 0);
+  const deLaReserva = registrado - aparte;
   const antes = r.pagado_antes ?? 0;
   if (!enOtraMoneda(r)) {
-    const pagado = Math.max(r.pagado, Math.min(r.total, antes + registrado));
-    return { ...r, pagado, saldo: Math.max(0, r.total - pagado) };
+    const pagado = Math.max(
+      r.pagado,
+      Math.min(r.total, Math.max(r.pagado, antes + deLaReserva)) + aparte,
+    );
+    const total = r.total + aparte;
+    return { ...r, total, pagado, saldo: Math.max(0, total - pagado) };
   }
-  if (antes <= 0)
+  // Solo compras, con dólares ya pagados en Aloha: los pesos se escriben.
+  if (antes <= 0 && (deLaReserva > 0 || r.pagado <= 0))
     return {
       ...r,
       moneda: 'CLP',
@@ -177,9 +198,10 @@ export const conLoRegistrado = (
     };
   return {
     ...r,
-    pago_visto_en: suyos
-      .map((p) => p.registrado_en)
-      .reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b)),
+    pago_visto_en: [
+      ...suyos.map((p) => p.registrado_en),
+      ...(deLaReserva <= 0 && r.pago_visto_en ? [r.pago_visto_en] : []),
+    ].reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b)),
   };
 };
 
@@ -211,29 +233,33 @@ export const problemaDelMonto = (
   return null;
 };
 
-/** La factura de una reserva (doc 26 §4.1): al contado, una sola línea con
- *  el monto con IVA y la marca de la reserva. */
+/** La factura de una reserva (doc 26 §4.1): al contado, con el
+ *  monto con IVA y la marca de la reserva. */
 export const facturaDeLaReserva = (
   r: Pick<
     ReservaDeAloha,
     'reserva_id' | 'numero' | 'cabana' | 'codigo' | 'llegada' | 'salida'
   >,
   monto: number,
-  d: { receptor: Receptor; correo: string | null; medioDePago: MedioDePago },
+  d: {
+    receptor: Receptor;
+    correo: string | null;
+    medioDePago: MedioDePago;
+    /** Con los extras aparte (§7.3); sin ellas, una sola. */
+    lineas?: LineaDeDetalle[];
+  },
 ): DtePedido => {
-  const linea = lineaDeLaReserva(r, monto);
   return {
     tipo: 33,
     orden_de_compra_id: null,
     receptor: { ...d.receptor, correo: d.receptor.correo || d.correo },
-    lineas: [
-      {
-        descripcion: linea.descripcion,
-        descripcion_larga: null,
-        cantidad: 1,
-        precio: monto,
-      },
-    ],
+    lineas: (d.lineas ?? [lineaDeLaReserva(r, monto)]).map((l) => ({
+      descripcion: l.descripcion,
+      descripcion_larga: null,
+      cantidad: l.cantidad,
+      precio: l.precio,
+      ...(l.tarifario_id != null ? { tarifario_id: l.tarifario_id } : {}),
+    })),
     referencias: [],
     pedir_siempre: [],
     forma_de_pago: 1,
@@ -260,6 +286,7 @@ export const conLoDeFuera = (
   monto: (b?.monto ?? 0) + (r.boleteado_fuera ?? 0),
   enCamino: b?.enCamino ?? false,
   ultimo: elMasNuevo(b?.ultimo, r.boleteado_fuera_en),
+  tipo: b?.tipo ?? null,
 });
 
 /** Los estados de Aloha que dicen que el huésped llegó. */
@@ -339,3 +366,74 @@ export const filasPorBoletear = (
         f.revisar ||
         f.en_camino,
     );
+
+/** Cómo va el documento de una cabaña, para la fila de recepción. */
+export interface DocumentoDeLaReserva {
+  /** Los pesos por pedir; 0 si no hay nada, o si aún no le toca. */
+  por_pedir: number;
+  /** En otra moneda con un abono previo: los pesos se escriben. */
+  pide_monto: boolean;
+  en_camino: boolean;
+  boleteado: number;
+  /** Lo pagado en pesos, con lo registrado en recepción. */
+  pagado: number;
+  /** 39 boleta, 33 factura; nulo si se hizo fuera de Eventia. */
+  tipo: number | null;
+}
+
+/**
+ * Doc 26 §7.2 (Felipe, 16-12-2026: *"registrar pago y solicitar documentos
+ * debería ser el mismo paso"*). La misma cuenta de «Por boletear», con una
+ * diferencia: con el pago registrado en recepción el documento se puede
+ * pedir ya, aunque Aloha todavía no marque el check-in.
+ */
+export const documentoDeLaReserva = (
+  reserva: ReservaDeAloha,
+  pagos: PagoParaElDocumento[],
+  boleteado: BoleteadoDeLaReserva | undefined,
+  hoy: string,
+): DocumentoDeLaReserva => {
+  const r = conLoRegistrado(reserva, pagos);
+  const b = conLoDeFuera(r, boleteado);
+  const otra = enOtraMoneda(r);
+  const leToca =
+    motivoDeLaFila(r, hoy) !== null ||
+    pagos.some((p) => p.reserva_id === r.reserva_id);
+  return {
+    por_pedir: leToca && !otra ? porBoletearDe(r.pagado, b.monto) : 0,
+    pide_monto: leToca && otra && faltaEnOtraMoneda(r, b),
+    en_camino: b.enCamino,
+    boleteado: b.monto,
+    pagado: otra ? 0 : r.pagado,
+    tipo: b.tipo ?? null,
+  };
+};
+
+/**
+ * Las líneas de la boleta o factura: el alojamiento y cada extra. Suman el
+ * monto del motor. Si los extras no caben en él (un pago de Aloha que se
+ * cruzó, los pesos escritos a mano), va todo en una, como antes. Con algo ya
+ * emitido, $1 es el redondeo de la factura (§4.1) y no es una línea.
+ */
+export const lineasDeLaReserva = (
+  r: Parameters<typeof lineaDeLaReserva>[0] &
+    Pick<ReservaDeAloha, 'numero' | 'cabana'>,
+  monto: number,
+  extras: ConceptoCobrado[] = [],
+  boleteado = 0,
+): LineaDeDetalle[] => {
+  const resto = monto - sumaDe(extras);
+  const redondeo = boleteado > 0 && Math.abs(resto) <= 1;
+  if (!extras.length || (resto < 0 && !redondeo))
+    return [lineaDeLaReserva(r, monto)];
+  const deLaCabana = ` · ${cabanaCorta(r)}`;
+  return [
+    ...(resto > 0 && !redondeo ? [lineaDeLaReserva(r, resto)] : []),
+    ...extras.map((e) => ({
+      descripcion: `${e.nombre.slice(0, 80 - deLaCabana.length)}${deLaCabana}`,
+      cantidad: e.cantidad,
+      precio: e.precio,
+      ...(e.tarifario_id != null ? { tarifario_id: e.tarifario_id } : {}),
+    })),
+  ];
+};
