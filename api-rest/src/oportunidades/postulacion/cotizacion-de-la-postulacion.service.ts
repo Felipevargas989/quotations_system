@@ -547,12 +547,12 @@ export class CotizacionDeLaPostulacionService {
     if (total > catalogo) {
       // La oferta lleva lo que se subcontrata o no está en el catálogo
       // (decisión 69): la cotización queda con lo que hay, a precio de
-      // catálogo, y la diferencia se anota. Nunca un precio a dedo: lo que
-      // falta se agrega a mano, como servicio, para cuadrar.
+      // catálogo, y la diferencia se anota. Nunca un precio a dedo ni un
+      // servicio inventado para cuadrar: se usa el monto cerrado (doc 27).
       await this.anotar(
         user,
         q.id,
-        `Oferta de la licitación ${o.codigo}: ${pesos(total)}. Tu catálogo suma ${pesos(catalogo)}: faltan ${pesos(total - catalogo)} en la cotización (lo que se subcontrata o no está en tu catálogo; la lista está en el comentario interno). Agrégalo para cuadrar.`,
+        `Oferta de la licitación ${o.codigo}: ${pesos(total)}. Tu catálogo suma ${pesos(catalogo)}: faltan ${pesos(total - catalogo)} en la cotización (lo que se subcontrata o no está en tu catálogo; la lista está en el comentario interno). Para cobrar la oferta completa, prende «Monto cerrado» y escribe ${pesos(total)}.`,
       );
       return this.estado(companyId, oportunidadId);
     }
@@ -693,6 +693,8 @@ export class CotizacionDeLaPostulacionService {
       subtotal_amount: dinero.subtotalAmount,
       discount_percentage: 0,
       discount_amount: descuento,
+      // El precio lo pone la oferta: reemplaza un monto cerrado anterior.
+      monto_cerrado: null,
       tip_percentage: null,
       tip_amount: 0,
       total_amount: dinero.totalAmount,

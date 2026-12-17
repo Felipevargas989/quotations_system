@@ -17,6 +17,9 @@
 //                solo el modo activo viaja con valor, el otro va en 0
 //  - propina   = variables × % (tope 100), sin IVA, se suma al final
 //  - total     = (subtotal − descuento) + propina
+//  - monto cerrado (doc 27, 17-12-2026): si viene, el total es ESE monto
+//    más la propina, sin descuento; la diferencia con el subtotal es el
+//    ajuste (puede ser a favor o en contra) y no se guarda.
 //
 // Cajas viejas (anteriores al Cotizador 2.0) no traen personas/audiencia:
 // se asume el total de personas del evento y audiencia de adultos, que es
@@ -50,6 +53,8 @@ export interface MoneyInput {
   discount_percentage?: number | null;
   discount_amount?: number | null;
   tip_percentage?: number | null;
+  /** Lo que se cobra, con IVA y sin propina. Vacío o 0 = sin monto cerrado. */
+  monto_cerrado?: number | null;
 }
 
 export interface MoneyTotals {
@@ -58,6 +63,8 @@ export interface MoneyTotals {
   valuePerPerson: number;
   subtotalAmount: number;
   discountAmount: number;
+  /** Monto cerrado − subtotal. Positivo: se cobra más que la lista. */
+  ajusteMontoCerrado: number;
   tipAmount: number;
   totalAmount: number;
 }
@@ -186,14 +193,23 @@ export const computeMoney = (input: MoneyInput): MoneyTotals => {
 
   const subtotalAmount = Math.round(variableGrandTotal + fixedTotal);
 
+  // Con monto cerrado, el precio ya está dicho: no hay descuento encima.
+  const montoCerrado = Math.max(0, Math.round(n(input.monto_cerrado)));
+  const ajusteMontoCerrado =
+    montoCerrado > 0 ? montoCerrado - subtotalAmount : 0;
+
   // Solo el modo activo del descuento viaja con valor; el otro va en 0.
   const pct = Math.min(n(input.discount_percentage), 100);
   const discountAmount =
-    pct > 0
-      ? Math.round(subtotalAmount * (pct / 100))
-      : Math.min(subtotalAmount, Math.round(n(input.discount_amount)));
+    montoCerrado > 0
+      ? 0
+      : pct > 0
+        ? Math.round(subtotalAmount * (pct / 100))
+        : Math.min(subtotalAmount, Math.round(n(input.discount_amount)));
 
-  const finalTotal = Math.round(subtotalAmount - discountAmount);
+  const finalTotal = Math.round(
+    subtotalAmount - discountAmount + ajusteMontoCerrado,
+  );
 
   // Propina: % sobre las variables, DESPUÉS del IVA (no lleva IVA).
   // null = sin propina (así viaja cuando el interruptor está apagado).
@@ -209,6 +225,7 @@ export const computeMoney = (input: MoneyInput): MoneyTotals => {
     valuePerPerson,
     subtotalAmount,
     discountAmount,
+    ajusteMontoCerrado,
     tipAmount,
     totalAmount: finalTotal + tipAmount,
   };
@@ -250,6 +267,12 @@ export const verifyMoney = (
       'discount_amount',
       n(declared.discount_amount),
       pctMode ? 0 : t.discountAmount,
+    ],
+    // Con monto cerrado no queda un descuento guardado que no se aplica.
+    [
+      'discount_percentage',
+      n(declared.discount_percentage),
+      n(input.monto_cerrado) > 0 ? 0 : n(declared.discount_percentage),
     ],
     ['tip_amount', n(declared.tip_amount), t.tipAmount],
     ['total_amount', n(declared.total_amount), t.totalAmount],

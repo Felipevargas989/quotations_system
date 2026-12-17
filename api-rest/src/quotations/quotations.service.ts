@@ -60,6 +60,7 @@ import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { QuotationItem } from './entities/quotation.entity';
 import { listaBlancaDeHoja } from './hoja-publica';
 import { CreateQuotation } from './interfaces/quotations.interface';
+import { revisarMontoCerrado } from './monto-cerrado';
 import { etiquetaDeOrigen, limpiarOrigen } from './origen-del-lead';
 import { PortalReceiptsRepository } from './portal-receipts.controller';
 import { QuotationsRepository } from './quotations.repository';
@@ -202,6 +203,7 @@ export class QuotationsService {
         discount_percentage: createQuotationDto.discount_percentage || 0,
         discount_amount: createQuotationDto.discount_amount || 0,
         tip_percentage: createQuotationDto.tip_percentage ?? null,
+        monto_cerrado: createQuotationDto.monto_cerrado ?? null,
       },
     );
 
@@ -277,6 +279,8 @@ export class QuotationsService {
       discount_percentage: createQuotationDto.discount_percentage || 0,
       discount_amount: createQuotationDto.discount_amount || 0,
       subtotal_amount: createQuotationDto.subtotal_amount || 0,
+      // Monto cerrado (doc 27): mismo aviso, sin él acá el insert lo bota.
+      monto_cerrado: createQuotationDto.monto_cerrado ?? null,
       items: createQuotationDto.items || defaultItems,
       // ORIGEN DEL LEAD (migración 110). Va AQUÍ además del DTO por la
       // misma razón que children_count: si falta en el insert, se bota
@@ -1226,6 +1230,13 @@ export class QuotationsService {
         );
       }
 
+      // El monto cerrado lo mueve solo administración (doc 27).
+      revisarMontoCerrado(
+        role,
+        updateQuotationDto.monto_cerrado,
+        quotation.monto_cerrado,
+      );
+
       // LOS EVENTOS DE VARIOS DÍAS son de Gestiona y Cobra (paso 3.2,
       // 14-09-2026). Se revisa solo si el parche CAMBIA la fecha de
       // término: una empresa que bajó de plan sigue pudiendo editar
@@ -1258,6 +1269,7 @@ export class QuotationsService {
         d.discount_amount !== undefined ||
         d.tip_percentage !== undefined ||
         d.tip_amount !== undefined ||
+        d.monto_cerrado !== undefined ||
         d.people_count !== undefined ||
         d.children_count !== undefined
       ) {
@@ -1316,6 +1328,10 @@ export class QuotationsService {
               d.tip_percentage !== undefined
                 ? d.tip_percentage
                 : quotation.tip_percentage,
+            monto_cerrado:
+              d.monto_cerrado !== undefined
+                ? d.monto_cerrado
+                : quotation.monto_cerrado,
           },
         );
       }

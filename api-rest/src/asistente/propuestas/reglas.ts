@@ -41,6 +41,8 @@ export type CotizacionParaCambiar = {
   subtotal_amount: number | string | null;
   discount_percentage: number | string | null;
   discount_amount: number | string | null;
+  /** Lo que se cobra aunque cambien los servicios (doc 27). */
+  monto_cerrado?: number | string | null;
   tip_percentage: number | string | null;
   tip_amount: number | string | null;
   total_amount: number | string | null;
@@ -70,6 +72,8 @@ export const huellaDe = (q: CotizacionParaCambiar): string =>
         q.tip_amount,
         q.total_amount,
         q.items ?? null,
+        // Solo si tiene: así la huella de las demás no cambia.
+        ...(n(q.monto_cerrado) > 0 ? [q.monto_cerrado] : []),
       ]),
     )
     .digest('hex')
@@ -150,7 +154,10 @@ export const parcheDe = (
 ) => {
   const personas = cabecera.people_count ?? n(q.people_count);
   const ninos = cabecera.children_count ?? n(q.children_count);
-  const pct = n(cabecera.discount_percentage ?? q.discount_percentage);
+  // Con monto cerrado el total no se mueve y no lleva descuento (doc 27).
+  const cerrado = n(q.monto_cerrado);
+  const pct =
+    cerrado > 0 ? 0 : n(cabecera.discount_percentage ?? q.discount_percentage);
   const monto = pct > 0 ? 0 : n(cabecera.discount_amount ?? q.discount_amount);
   const propina = q.tip_percentage == null ? null : n(q.tip_percentage);
   const t = computeMoney({
@@ -160,6 +167,7 @@ export const parcheDe = (
     discount_percentage: pct,
     discount_amount: monto,
     tip_percentage: propina,
+    monto_cerrado: cerrado,
   });
   return {
     total: t.totalAmount,

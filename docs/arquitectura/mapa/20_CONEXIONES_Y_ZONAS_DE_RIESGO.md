@@ -1024,6 +1024,8 @@ La hoja (visor, PDF adjunto, portal) y el correo tipo NO leen `tip_amount` guard
 
 #### x6-03 · El "Descuento" que ve el cliente se deduce por resta, no se lee de la base
 
+> 17-12-2026 (doc 27, en producción): con `monto_cerrado` la resta no se hace. La hoja y el correo muestran los servicios sin su precio y un solo total. El cambio va en los dos archivos a la vez.
+
 El "Descuento" que ve el cliente en la hoja de cotización (`quotationPrintDoc.ts`) y en el correo (`correo-cotizacion.ts`) no se lee de `quotations.discount_amount`/`discount_percentage`: se deduce como `Math.max(0, subtotal - totalConIva)`. La propina que arma ese `totalConIva` se recalcula distinto que en el motor: `computeMoney` redondea `variableGrandTotal` ANTES de sacar la propina (`money.ts`), mientras `quotationPrintDoc`/`correo-cotizacion` suman `variableTotal` SIN redondear y solo redondean `tipAmount` al final. Con precios decimales (`NumberInput` acepta coma) esa diferencia de un peso aparece en el documento del cliente como un "Descuento" que el vendedor nunca dio, y nadie lo nota porque el Total sigue calzando.
 
 **Evidencia:**

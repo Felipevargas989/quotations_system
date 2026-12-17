@@ -150,6 +150,13 @@ export class CreateQuotationDto {
   @Min(0, { message: 'Subtotal amount must be non-negative' })
   subtotal_amount?: number;
 
+  /** El monto cerrado (doc 27, migración 254): lo que se cobra aunque
+   *  cambien los servicios. null = quitarlo. */
+  @IsNumber()
+  @IsOptional()
+  @Min(1, { message: 'El monto cerrado tiene que ser mayor que cero' })
+  monto_cerrado?: number | null;
+
   @IsObject()
   @IsOptional()
   items?: QuotationItem;

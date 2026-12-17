@@ -78,6 +78,12 @@ import EdificioConvenio from "../../components/clientes/EdificioConvenio";
 import AgregadorDeItems from "../../components/selects/AgregadorDeItems";
 import SectionChipSelect from "../../components/selects/SectionChipSelect";
 import BandasPorDia from "../../components/servicios/BandasPorDia";
+import {
+  LineaChicaDelPrecio,
+  LineasDelPrecio,
+  precioParaLaCuenta,
+  TarjetaDePrecio,
+} from "../../components/servicios/PrecioDeLaCotizacion";
 import DesdeQueDiaParte from "../../components/servicios/DesdeQueDiaParte";
 import * as porDia from "../../utils/serviciosPorDia";
 import { repartirPaquetePorDia } from "../../utils/repartirPaquetePorDia";
@@ -737,6 +743,7 @@ export default function QuotationForm() {
   }, [
     formData.discount_percentage,
     formData.discount_amount,
+    formData.monto_cerrado,
     discType,
     tipEnabled,
     tipPct,
@@ -859,37 +866,22 @@ export default function QuotationForm() {
     }
   };
 
-  const getMaxDiscountForRole = () => {
-    if (!userRole) return 0;
-
-    switch (userRole) {
-      case "administrador":
-        return 40;
-      case "vendedor":
-      case "operaciones":
-        return 15;
-      case "recepcion":
-        return 0;
-      default:
-        return 0;
-    }
-  };
-
-  // Tope en $ = el mismo % máximo del rol aplicado al subtotal actual.
-  const getMaxDiscountAmount = () =>
-    Math.round((formData.subtotal_amount * getMaxDiscountForRole()) / 100);
-
-  // Monto del descuento según el modo activo (para totales y despliegue).
-  const discountAmountUI =
-    discType === "$"
-      ? Math.min(
-          formData.subtotal_amount,
-          Math.round(formData.discount_amount || 0),
-        )
-      : Math.round(
-          formData.subtotal_amount *
-            ((formData.discount_percentage || 0) / 100),
-        );
+  // Lista − total: el descuento o, con monto cerrado, el ajuste al revés
+  // (negativo si se cobra más que la lista).
+  const cerrado = (formData.monto_cerrado ?? null) !== null;
+  const discountAmountUI = formData.monto_cerrado
+    ? formData.subtotal_amount - Math.round(formData.monto_cerrado)
+    : cerrado
+      ? 0
+      : discType === "$"
+        ? Math.min(
+            formData.subtotal_amount,
+            Math.round(formData.discount_amount || 0),
+          )
+        : Math.round(
+            formData.subtotal_amount *
+              ((formData.discount_percentage || 0) / 100),
+          );
   const hasDiscount = discountAmountUI > 0;
 
   // ---------- MARGEN EN EL COTIZADOR (24-07, con Felipe) ----------
@@ -1587,6 +1579,13 @@ export default function QuotationForm() {
   // Si mañana se agrega otro número al total (otro recargo, otro
   // impuesto), va ACÁ ADENTRO y sale por el return. Calcularlo aparte en
   // handleSubmit es exactamente el bug que esto vino a cerrar.
+  const precio = precioParaLaCuenta(
+    discType,
+    (discType === "%"
+      ? formData.discount_percentage
+      : formData.discount_amount) || 0,
+    formData.monto_cerrado ?? null,
+  );
   const computeTotals = () =>
     // FASE 1.2 (27-07-2026): la cuenta es UNA y vive en @dinero
     // (api-rest/src/quotations/utils/money.ts) — la misma que usa el
@@ -1597,11 +1596,8 @@ export default function QuotationForm() {
       items: buildItemsSnapshot(),
       people_count: Number(formData.people_count || 0),
       children_count: childrenCount,
-      // Solo el modo activo del descuento entra a la cuenta (igual que
-      // en el payload: el otro viaja en 0).
-      discount_percentage:
-        discType === "%" ? formData.discount_percentage || 0 : 0,
-      discount_amount: discType === "$" ? formData.discount_amount || 0 : 0,
+      // Solo el modo activo entra a la cuenta: %, $ o monto cerrado.
+      ...precio,
       tip_percentage: tipEnabled ? tipPct || 0 : null,
     });
 
@@ -1675,8 +1671,7 @@ export default function QuotationForm() {
         // El MONTO sale de computeTotals porque ahí viene topado al
         // subtotal: así subtotal − descuento siempre da el total guardado,
         // aunque alguien escriba un descuento más grande que la cotización.
-        discount_percentage:
-          discType === "%" ? formData.discount_percentage || 0 : 0,
+        ...precio,
         discount_amount: discType === "$" ? Math.round(t.discountAmount) : 0,
         value_per_person: Math.round(t.valuePerPerson),
         fixed_value: Math.round(t.fixedTotal),
@@ -1712,6 +1707,7 @@ export default function QuotationForm() {
         people_count: quotationData.people_count,
         discount_percentage: quotationData.discount_percentage,
         discount_amount: quotationData.discount_amount,
+        monto_cerrado: quotationData.monto_cerrado,
         observations: quotationData.observations,
         children_count: quotationData.children_count,
         tip_percentage: quotationData.tip_percentage,
@@ -2309,7 +2305,7 @@ export default function QuotationForm() {
           )}
           {deLicitacion && !isRestrictedEditing && (
             <div className="bg-blue-50 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
-              {`Viene de la licitación ${deLicitacion.codigo}: agrégale lo que falta para cuadrar`}
+              {`Viene de la licitación ${deLicitacion.codigo}: si la oferta no calza con tus servicios, usa «Monto cerrado»`}
             </div>
           )}
         </div>
@@ -2382,9 +2378,14 @@ export default function QuotationForm() {
             }
             puedeCrear={serviceGroups.length > 0}
             hayServiciosCargados={() =>
-              eventDaysCount <= 1 && serviceBoxes.some((box) => box.services.length > 0)
+              eventDaysCount <= 1 &&
+              serviceBoxes.some((box) => box.services.length > 0)
             }
-            onCargar={(p) => (eventDaysCount > 1 && serviceBoxes.some(conContenido) ? setPendiente(p) : loadCollectionAsBoxes(p))}
+            onCargar={(p) =>
+              eventDaysCount > 1 && serviceBoxes.some(conContenido)
+                ? setPendiente(p)
+                : loadCollectionAsBoxes(p)
+            }
             onEliminar={async (paquete) => {
               await removeServiceGroupCollection(paquete.id);
               setPaquetesAplicados((prev) =>
@@ -3557,29 +3558,14 @@ export default function QuotationForm() {
               </div>
             )}
 
-            {hasDiscount && (
-              <div className="bg-gray-100 px-4 py-2 border-b">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">
-                    Subtotal antes descuento
-                  </span>
-                  <span className="text-gray-600">
-                    ${formData.subtotal_amount.toLocaleString("es-CL")}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-red-600">
-                    Descuento{" "}
-                    {discType === "%"
-                      ? `(${formData.discount_percentage || 0}%)`
-                      : "(monto cerrado)"}
-                  </span>
-                  <span className="text-red-600">
-                    -${discountAmountUI.toLocaleString("es-CL")}
-                  </span>
-                </div>
-              </div>
-            )}
+            <LineasDelPrecio
+              rebaja={discountAmountUI}
+              subtotal={formData.subtotal_amount}
+              cerrado={cerrado}
+              porcentaje={
+                discType === "%" ? formData.discount_percentage || 0 : null
+              }
+            />
 
             {/* La propina NO lleva IVA: Neto e IVA se calculan sobre el
                 total SIN propina, y la propina se suma al final. */}
@@ -3690,12 +3676,10 @@ export default function QuotationForm() {
                             <span>Servicios fijos</span>
                             <span>{fmtA(formData.fixed_value)}</span>
                           </div>
-                          {hasDiscount && (
-                            <div className="flex justify-between gap-2">
-                              <span>Descuento</span>
-                              <span>−{fmtA(discountAmountUI)}</span>
-                            </div>
-                          )}
+                          <LineaChicaDelPrecio
+                            rebaja={discountAmountUI}
+                            cerrado={cerrado}
+                          />
                         </div>
                       );
                     })()}
@@ -3759,79 +3743,32 @@ export default function QuotationForm() {
             })()}
           </div>
 
-          {/* Descuento — columna comercial (orden acordado con Felipe el
-              22-07: Resumen → Descuento → Observaciones). Compacto: el
-              monto descontado y el total viven en el Resumen de arriba. */}
-          {userRole && getMaxDiscountForRole() > 0 && (
-            <div className="bg-white rounded-xl shadow p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                Descuento
-              </h3>
-              <div className="flex items-center gap-2">
-                <div className="flex rounded-lg border border-gray-300 overflow-hidden shrink-0">
-                  {(["%", "$"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setDiscType(t)}
-                      disabled={isRestrictedEditing}
-                      className={`px-3 py-2 text-sm font-bold ${
-                        discType === t
-                          ? "bg-blue-600 text-white"
-                          : "bg-white text-gray-500 hover:bg-gray-50"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex-1">
-                  {discType === "%" ? (
-                    <NumberInput
-                      id="discount_percentage"
-                      name="discount_percentage"
-                      value={formData.discount_percentage}
-                      onChange={(value) => {
-                        // @ts-ignore
-                        setFormData((prev) => ({
-                          ...prev,
-                          discount_percentage: value
-                            ? Number(value)
-                            : undefined,
-                        }));
-                      }}
-                      min={0}
-                      max={getMaxDiscountForRole()}
-                      disabled={isRestrictedEditing}
-                    />
-                  ) : (
-                    <NumberInput
-                      id="discount_amount"
-                      name="discount_amount"
-                      value={formData.discount_amount || undefined}
-                      onChange={(value) => {
-                        // @ts-ignore
-                        setFormData((prev) => ({
-                          ...prev,
-                          discount_amount: value ? Number(value) : 0,
-                        }));
-                      }}
-                      min={0}
-                      max={getMaxDiscountAmount()}
-                      formatThousands
-                      placeholder="0"
-                      disabled={isRestrictedEditing}
-                    />
-                  )}
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">
-                {discType === "%"
-                  ? `Máximo: ${getMaxDiscountForRole()}% (${userRole})`
-                  : `Máximo: $${getMaxDiscountAmount().toLocaleString("es-CL")} — equivale al ${getMaxDiscountForRole()}% (${userRole})`}
-              </p>
-            </div>
-          )}
+          {/* El precio: descuento o monto cerrado (doc 27). Recepción no ve
+              la tarjeta. */}
+          <TarjetaDePrecio
+            cargo={userRole}
+            tipo={discType}
+            onTipo={setDiscType}
+            descuento={
+              (discType === "%"
+                ? formData.discount_percentage
+                : formData.discount_amount) || 0
+            }
+            onDescuento={(v) =>
+              setFormData((prev) => ({
+                ...prev,
+                [discType === "%" ? "discount_percentage" : "discount_amount"]:
+                  v,
+              }))
+            }
+            montoCerrado={formData.monto_cerrado ?? null}
+            onMontoCerrado={(v) =>
+              setFormData((prev) => ({ ...prev, monto_cerrado: v }))
+            }
+            subtotal={formData.subtotal_amount}
+            totalConIva={formData.total_amount - tipAmountUI}
+            bloqueada={isRestrictedEditing}
+          />
 
           {/* Margen y costos (24-07) — debajo del Descuento, para verlo
               ANTES de ofrecerlo. Solo operaciones y administrador. */}

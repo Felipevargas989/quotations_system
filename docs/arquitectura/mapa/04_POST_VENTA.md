@@ -363,6 +363,7 @@ Formas de llegar a Post-Venta:
 - **El modal de insumos es solo informativo**: cantidades y precios se trabajan en Compras (15-08, `GestionTab`, doc 10).
 - **Gestión y Cocina son del plan Opera y Crece** (14-09-2026, derecho `gestion_y_cocina`, mapa 15 §5.8). Sin ese derecho las dos pestañas **no se nombran**: no se ofrece lo que no se puede abrir. Pero se puede llegar igual —la pestaña venía guardada en el estado, o la dirección escrita a mano—, y entonces el contenido va envuelto en `SoloConDerecho` y sale la invitación a mejorar de plan en vez de una pantalla en blanco. Las otras cuatro pestañas (Seguimiento, Pagos, Documentos, Servicios) son del mismo plan que abre Post-Venta (`post_venta`, Gestiona y Cobra).
 - **El enlace "ver en Personas" de `GrillaPersonal` sigue pidiendo el derecho `personal`**, que no lo trae ningún plan: es de Valle del Sol (mapa 15 §5.7). Lo único que cambió el 14-09 es el nombre de la función que lo pregunta: `tieneModulo` pasó a `tieneDerecho`.
+- **Monto cerrado en Servicios** (17-12-2026, doc 27, en producción): la tarjeta «Descuento» es ahora `TarjetaDePrecio` (`components/servicios/PrecioDeLaCotizacion.tsx`), la misma del cotizador. Con monto cerrado, bajar personas cambia la Ficha de Cocina y Compras, pero no el total ni las cuotas.
 
 ## 7. Conexiones con otros módulos
 

@@ -223,6 +223,11 @@ export const revisarCabecera = (
     if (tope <= 0) {
       throw new ErrorDeHerramienta('Con tu cargo no se aplican descuentos.');
     }
+    if ((Number(q.monto_cerrado) || 0) > 0) {
+      throw new ErrorDeHerramienta(
+        `La N° ${q.quotation_number} tiene monto cerrado (${pesos(Number(q.monto_cerrado))}): no lleva descuento. El monto lo cambia administración en la pantalla.`,
+      );
+    }
     const { porcentaje, monto } = cabecera.descuento;
     const subtotal = parcheDe(q, foto, nueva).parche.subtotal_amount;
     if (porcentaje != null) {
