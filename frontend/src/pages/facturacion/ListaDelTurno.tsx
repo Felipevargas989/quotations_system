@@ -30,10 +30,13 @@ const DOCUMENTO: Record<
 };
 
 const diaDe = (iso: string) =>
-  new Date(iso).toLocaleDateString("es-CL", {
-    day: "2-digit",
-    month: "2-digit",
-  });
+  new Date(iso)
+    .toLocaleDateString("es-CL", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
+    .slice(0, 5);
 
 const pastilla = (clase: string, texto: string) => (
   <span
@@ -59,10 +62,9 @@ export default function ListaDelTurno({
       claseMonto: "text-gray-900",
       documento: pastilla(
         DOCUMENTO[e.documento].clase,
-        e.folio
-          ? `${DOCUMENTO[e.documento].texto} N° ${e.folio}`
-          : DOCUMENTO[e.documento].texto,
+        DOCUMENTO[e.documento].texto,
       ),
+      folio: e.folio,
     })),
     ...movimientosDe(abierta).map((m) => ({
       id: `${m.tipo}-${m.id}`,
@@ -73,6 +75,7 @@ export default function ListaDelTurno({
       monto: `${TIPO[m.tipo].signo}${clp(m.monto)}`,
       claseMonto: TIPO[m.tipo].claseMonto,
       documento: null,
+      folio: null,
     })),
   ].sort((a, b) => a.en.localeCompare(b.en));
 
@@ -138,7 +141,14 @@ export default function ListaDelTurno({
                   >
                     {f.monto}
                   </td>
-                  <td className="py-1.5 text-right">{f.documento}</td>
+                  <td className="py-1.5 text-right">
+                    {f.documento}
+                    {f.folio && (
+                      <span className="block text-xs text-gray-500">
+                        N° {f.folio}
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
