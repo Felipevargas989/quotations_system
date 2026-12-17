@@ -11,12 +11,18 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../services/aloha.service";
 import type { ReservaPorBoletear } from "../../services/aloha.service";
+import { useCabanasPorBoletear } from "./cabanas";
 import CabanasPorBoletear from "./CabanasPorBoletear";
+import { juntar } from "./pendientesDeCabana";
 
 // «CABAÑAS» (doc 26 §4): lo pagado en Aloha por boletear. El monto no se
 // escribe; recepción elige el medio y el correo y manda la solicitud. Desde
 // el 02-12-2026 (§5.6) aparece al check-in, con su chip.
 
+vi.mock("../../services/solicitudes.service", () => ({
+  aprobarSolicitud: vi.fn(),
+  rechazarSolicitud: vi.fn(),
+}));
 vi.mock("../../services/cobros.service", () => ({ getCobros: vi.fn() }));
 vi.mock("../../services/aloha.service", () => ({
   getPorBoletearAloha: vi.fn(),
@@ -57,10 +63,19 @@ const reserva = (r: Partial<ReservaPorBoletear>): ReservaPorBoletear => ({
   ...r,
 });
 
+function Lista({ solicita }: { readonly solicita: boolean }) {
+  const q = useCabanasPorBoletear(true);
+  return (
+    <CabanasPorBoletear
+      solicita={solicita}
+      filas={juntar(q.data?.reservas ?? [], [])}
+    />
+  );
+}
 const pintar = (solicita = true) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CabanasPorBoletear solicita={solicita} />
+      <Lista solicita={solicita} />
     </QueryClientProvider>,
   );
 
@@ -96,17 +111,15 @@ afterEach(() => {
 describe("Cabañas por boletear", () => {
   it("muestra cada reserva con la cabaña, lo pagado y lo que falta boletear", async () => {
     pintar(false);
-    expect(await screen.findByText("VDSQ-000623")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/^Cabaña 4 · Cabaña para 2 Personas$/).length,
-    ).toBeGreaterThan(0);
+    expect(await screen.findByText(/^VDSQ-000623/)).toBeInTheDocument();
+    expect(screen.getAllByText("Cabaña 4")[0]).toHaveAttribute(
+      "title",
+      "Cabaña para 2 Personas",
+    );
     expect(screen.getAllByText("18-12 al 20-12").length).toBe(3);
     expect(screen.getAllByText("$100.000").length).toBeGreaterThan(0);
-    // §9.82: «Total» lleva siempre debajo lo pagado y lo boleteado.
-    expect(screen.getAllByText("pagado $100.000 · boleteado $0").length).toBe(
-      2,
-    );
-    expect(screen.queryByText(/^\d+d$/)).not.toBeInTheDocument();
+    // Doc 26 §7.4: el estado, el mismo para todos los cargos.
+    expect(screen.getAllByText("Falta boleta")).toHaveLength(2);
   });
 
   it("§9.82: sin correo, la línea chica del huésped trae el teléfono de Aloha", async () => {
@@ -115,7 +128,7 @@ describe("Cabañas por boletear", () => {
       reservas: [reserva({ correo: null })],
     });
     pintar(false);
-    expect(await screen.findByText("Tel. +56911112222")).toBeInTheDocument();
+    expect(await screen.findByText(/Tel\. \+56911112222/)).toBeInTheDocument();
     expect(api.getContactoDeReserva).toHaveBeenCalledWith(
       "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
     );
@@ -123,9 +136,8 @@ describe("Cabañas por boletear", () => {
 
   it("cada fila dice si hizo check-in o si pasó su llegada sin check-in", async () => {
     pintar(false);
-    await screen.findByText("VDSQ-000623");
-    // El estado va en la columna «Estado»: «Revisar» manda sobre el check-in.
-    expect(screen.getAllByText("Check-in").length).toBe(1);
+    await screen.findByText(/^VDSQ-000623/);
+    expect(screen.getAllByText("Check-in").length).toBe(2);
     expect(screen.getByText("Revisar").closest("tr")).toHaveTextContent(
       "VDSQ-000701",
     );
@@ -157,7 +169,7 @@ describe("Cabañas por boletear", () => {
   it("§9.82: la fila lleva «No emitir» (sin «Emitir DTE»); con «Ya está facturado» saca la reserva tras confirmar", async () => {
     vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
     pintar(false);
-    await screen.findByText("VDSQ-000623");
+    await screen.findByText(/^VDSQ-000623/);
     expect(screen.queryByRole("button", { name: /DTE/ })).toBeNull();
     const botones = screen.getAllByRole("button", { name: "No emitir" });
     expect(botones).toHaveLength(2);
@@ -175,7 +187,7 @@ describe("Cabañas por boletear", () => {
 
   it("§9.80: un solo botón arriba, «Emitir seleccionadas»; sin «Emitir factura»", async () => {
     pintar(false);
-    await screen.findByText("VDSQ-000623");
+    await screen.findByText(/^VDSQ-000623/);
     expect(screen.queryByRole("button", { name: /Emitir factura/ })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /Solicitar factura/ }),
@@ -184,12 +196,12 @@ describe("Cabañas por boletear", () => {
 
   it("§9.77: se marcan varias (casilla o fila) y «Emitir seleccionadas» abre la tanda; la de «Revisar» no se marca", async () => {
     pintar(false);
-    await screen.findByText("VDSQ-000623");
+    await screen.findByText(/^VDSQ-000623/);
     const boton = screen.getByRole("button", { name: /Emitir seleccionadas/ });
     expect(boton).toBeDisabled();
     expect(screen.getAllByRole("checkbox")).toHaveLength(3); // todas + 2
     fireEvent.click(screen.getByRole("checkbox", { name: "Marcar Cabaña 4" }));
-    fireEvent.click(screen.getByText("VDSQ-000700"));
+    fireEvent.click(screen.getByText(/^VDSQ-000700/));
     fireEvent.click(
       screen.getByRole("button", { name: "Emitir seleccionadas (2)" }),
     );
@@ -244,7 +256,7 @@ describe("Cabañas por boletear", () => {
     });
     vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
     pintar(false);
-    await screen.findByText("VDSQ-000623");
+    await screen.findByText(/^VDSQ-000623/);
     fireEvent.click(screen.getByRole("button", { name: "No emitir" }));
     fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
     expect(api.marcarYaBoleteada).not.toHaveBeenCalled();

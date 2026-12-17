@@ -1,5 +1,9 @@
 # 26 · Aloha y las boletas de las cabañas
 
+> **Estado (17-12-2026):** §7.4, «Cabañas» es una sola pantalla para
+> recepción y para quien emite. Rama `cabanas-una-pantalla`, en el
+> laboratorio; sin migración.
+>
 > **Estado (16-12-2026):** §7.1, «Cabañas» de recepción en tres bloques y el
 > pago registrado que pasa solo a «Pendientes». Rama `recepcion-tres-bloques`,
 > en el laboratorio; sin migración.
@@ -488,8 +492,8 @@ dejar una parte como los pendientes de boleta o factura"*. Aprobó la maqueta.
 | **Pendientes de boleta o factura** (ámbar) | Lo pagado sin documento, con «Solicitar» (elige boleta o factura) o el chip «Solicitada». Buscador y varias a la vez, como antes. |
 | **Próximos check-in** (azul) | De mañana al día 14, solo para mirar: «Pagada» o «Falta pago» y cuánto. |
 
-- **Solo el cargo recepción** (`CabanasDeRecepcion`). Los demás siguen con
-  «Cobros de cabañas», «Por boletear», los emitidos y quién cobra cada canal.
+- **Para todos los cargos desde el 17-12-2026** (§7.4, `PantallaDeCabanas`).
+  Al comienzo fue solo de recepción.
 - **Próximos:** la misma lectura de Aloha llega ahora hasta hoy + 14 (una vez
   por minuto; si falla, lo guardado). Van en `proximas`, aparte de
   `reservas`: el aviso del cierre de caja no los cuenta. Sin los bloqueos de
@@ -552,13 +556,13 @@ Aprobó la maqueta, con el medio y el documento en listas desplegables. Rama
   a la caja y su documento se pide cuando emitan la anterior.
 - **En otra moneda con abono previo**, los pesos del documento se escriben
   (§4.3).
-- **Los demás cargos** no cambian: registran el pago y emiten aparte, porque
-  ellos emiten directo.
+- **Los demás cargos** registran el pago en la misma ventana y emiten después,
+  con «Emitir» en la fila (§7.4), porque ellos emiten directo.
 
 **Dónde vive:** `documentoDeLaReserva` (`por-boletear.ts`), que la lista de
 cobros entrega en `documento` con el `correo`; `VentanaDelPago` (con
 `solicita`), `CamposDelDocumento` y `documentoDelPago.ts`. Pruebas:
-`entradas-del-turno.spec.ts` y `CabanasDeRecepcion.test.tsx`.
+`entradas-del-turno.spec.ts` y `PantallaDeCabanas.test.tsx`.
 
 ### 7.3 «Qué se cobró»: tinaja, vino o tour (Felipe, 17-12-2026)
 
@@ -600,4 +604,46 @@ dos cosas distintas y la ventana las separa:
 
 **Dónde vive:** `aloha/conceptos.ts` (puro), `pagos_de_aloha.conceptos`;
 `PendienteEnAloha`, `ComproAqui` y `extrasDelPago.ts`. Pruebas: `que-se-cobro.spec.ts` y los casos
-«§7.3» de `CobrosDeCabanas.test.tsx`.
+«§7.3» de `VentanaDelPago.test.tsx`.
+
+### 7.4 Una sola pantalla para recepción y quien emite (Felipe, 17-12-2026)
+
+Felipe: *"debería ver exactamente la misma ventana en cabañas y que me
+muestre la misma reserva, que me diga estado… creo que no conversa mi
+pestaña de cabañas con la de recepción"*. Aprobó la maqueta (*"sí,
+constrúyela"*). Rama `cabanas-una-pantalla`, sin migración.
+
+Los tres bloques del §7.1, con las mismas reservas y el mismo estado. Solo
+cambia el botón:
+
+| Bloque | Recepción | Operaciones y administrador |
+|---|---|---|
+| Check-in hoy | «Registrar pago» y «Solicitar» | «Registrar pago» y «Emitir» |
+| Pendientes de boleta o factura | «Solicitar» | «Emitir» y «No emitir» |
+| La ya solicitada | «Solicitada», sin botón | la misma fila, con «Emitir» |
+| Próximos check-in | solo mira | solo mira |
+
+1. **El estado** va siempre en su columna (`ChipDeCabana`): «Falta pago» →
+   «Falta boleta» → «Solicitada» → «Emitida». En rojo, «Revisar».
+2. **Cada cabaña sale una vez.** Lo que pidió recepción ya no va en «Por
+   aprobar»: va en la fila de su reserva, por `aloha_reserva_id`, que ahora
+   trae la solicitud. Las solicitadas, primero. La pestaña cuenta filas.
+3. **«Emitir» de una solicitada aprueba esa solicitud** (con los cambios del
+   doc 19 §9.81); sin solicitud, emite la reserva. Nunca las dos.
+4. **«No emitir»** rechaza la solicitud con su motivo, o marca «Ya está
+   facturado» la que no se pidió (§4.2).
+5. **La excepción a «una vez»:** si la de hoy aún debe algo y ya se pidió lo
+   anterior, arriba se cobra y abajo se emite lo pedido.
+6. La solicitud de cabaña **sin reserva de Aloha** (vendida suelta) va en su
+   propia fila, con cuándo se pidió.
+7. «Emitir seleccionadas», «Quién cobra cada canal» (en «Check-in hoy»), los
+   emitidos de abajo y la nota de venta que vuelve marcada siguen igual.
+
+- **Quien aprueba sin «Boletas y facturas del tarifario»** no puede leer las
+  reservas: sigue con la franja «Por aprobar».
+- **Quien emite sin aprobar** ve «Solicitada», sin botón.
+
+**Dónde vive:** `PantallaDeCabanas` (reemplaza a `CabanasDeRecepcion` y
+`CobrosDeCabanas`), `CabanasPorBoletear`, `TablaDeCabanas`,
+`EmisionDeCabanas` (botones, ventana y avisos) y `pendientesDeCabana.ts`
+(junta la reserva con su solicitud). Pruebas: `PantallaDeCabanas.test.tsx`.
