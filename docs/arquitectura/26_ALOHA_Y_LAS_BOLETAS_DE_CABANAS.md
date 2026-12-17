@@ -528,7 +528,7 @@ suman; lo pagado es **el mayor** de:
 
 Felipe: *"registrar pago y solicitar documentos debería ser el mismo paso"*.
 Aprobó la maqueta, con el medio y el documento en listas desplegables. Rama
-`pago-y-documento`, sin migración, en el laboratorio.
+`pago-y-documento`, sin migración, en producción desde el 17-12-2026.
 
 1. **Un solo botón** en la ventana de recepción: «Registrar pago y solicitar
    boleta» (o factura). Pide monto, «Pagó con», «Documento» y el correo del
@@ -565,7 +565,7 @@ cobros entrega en `documento` con el `correo`; `VentanaDelPago` (con
 Felipe, por los $30.000 de la 992: *"¿cómo podemos identificar a qué
 corresponden esos 30? ¿si son un vino, un tour o una tinaja?"*. La API de
 Aloha entrega el saldo, nunca los cargos: lo dice recepción al cobrar. Rama
-`pago-y-documento`, migración 253, en el laboratorio.
+`pago-y-documento`, migración 253, en producción desde el 17-12-2026.
 
 **Corregido el mismo día.** La primera versión exigía que lo elegido calzara
 con el saldo. Felipe: *"¿y si en recepción compra algo adicional? Compré una
