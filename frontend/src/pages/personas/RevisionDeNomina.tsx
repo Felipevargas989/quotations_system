@@ -8,7 +8,8 @@ import { eventosQueryOptions } from "./FichasTab";
 import type { DiaDeLinea, LineaDeNomina, PreviaNomina } from "../../types/people.types";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { nombreBanco, etiquetaTipoCuenta } from "../../utils/bancos";
-import { formatearRut } from "../../utils/rut";
+import { formatearRut, limpiarRut } from "../../utils/rut";
+import { useCopiarDato } from "../../hooks/useCopiarDato";
 import { formatFechaEvento } from "../../utils/dates";
 
 /**
@@ -34,6 +35,23 @@ export default function CuerpoDeRevision({
   readonly error: unknown;
 }) {
   const { data: eventos = [] } = useQuery(eventosQueryOptions);
+  // Pinchar el RUT o la cuenta los copia, para pegarlos en el banco
+  // (Felipe, 18-12). El RUT va sin puntos ni guion: el banco los pone.
+  const { copiado, copiar } = useCopiarDato();
+  const copiable = (clave: string, mostrar: string, texto: string) => (
+    <button
+      type="button"
+      onClick={() => void copiar(clave, texto)}
+      title={copiado === clave ? "Copiado" : `Copiar ${texto}`}
+      className={`-mx-1 px-1 rounded tabular-nums transition-colors ${
+        copiado === clave
+          ? "bg-emerald-50 text-emerald-700"
+          : "hover:bg-blue-50 hover:text-blue-700"
+      }`}
+    >
+      {mostrar}
+    </button>
+  );
   const nombreOrigen = useMemo(() => {
     const m = new Map(eventos.map((q) => [q.id, q.cliente]));
     return (qid: string | null) =>
@@ -179,13 +197,25 @@ export default function CuerpoDeRevision({
                       )}
                     </td>
                     <td className="py-2 pr-2 tabular-nums whitespace-nowrap">
-                      {p.rut ? formatearRut(p.rut) : dato(null)}
+                      {p.rut
+                        ? copiable(
+                            `rut-${p.person_ids.join("-")}`,
+                            formatearRut(p.rut),
+                            limpiarRut(p.rut),
+                          )
+                        : dato(null)}
                     </td>
                     <td className="py-2 pr-2 whitespace-nowrap">
                       {p.bank_code ? nombreBanco(p.bank_code) : dato(null)}
                     </td>
                     <td className="py-2 pr-2 tabular-nums whitespace-nowrap">
-                      {p.account_number ? p.account_number : dato(null)}
+                      {p.account_number
+                        ? copiable(
+                            `cuenta-${p.person_ids.join("-")}`,
+                            p.account_number,
+                            p.account_number,
+                          )
+                        : dato(null)}
                     </td>
                     {/* El tipo en su columna: pegado al número, cada
                         largo de cuenta lo corría (Felipe, 18-08). */}
