@@ -1331,14 +1331,12 @@ function EventModal({
                 </span>
               ) : confirmDone ? (
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm text-gray-700">
-                    ¿Marcar como realizado? Se enviará la encuesta al contacto
-                    de la cotización.
+                  <span className="max-w-xs text-xs leading-snug text-gray-600">
+                    ¿Marcar como realizado? Se enviará la encuesta al contacto.
                     {sinFactura && (
-                      <b className="block text-amber-700">
-                        Ojo: este evento no tiene ninguna factura cargada en
-                        Documentos.
-                      </b>
+                      <span className="block font-semibold text-amber-700">
+                        Ojo: no tiene factura en Documentos.
+                      </span>
                     )}
                   </span>
                   <button
