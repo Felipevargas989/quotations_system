@@ -269,19 +269,36 @@ export class PeopleRepository {
   /** Todo lo asignado en un rango de fechas, de TODOS los eventos. Es lo
    *  que alimenta la planificación semanal: Felipe no llena un evento, se
    *  sienta el lunes y llena la semana. */
+  /**
+   * TODAS LAS FILAS, POR PARTES (Felipe, 18-12-2026: «no me aparece el 10,
+   * 11, 12… para liquidar»). La base entrega a lo más 2.000 filas por
+   * pedido y corta en silencio: la ventana de Liquidación pedía desde el
+   * 13-08 (2.260 filas) y todo lo posterior al 09-12 quedaba fuera de
+   * «Días de staff». Se pide de a 1.000, con un orden estable (día e id),
+   * hasta que venga una tanda corta.
+   */
   async findStaffRange(companyId: number, desde: string, hasta: string) {
     this.logger.info(`findStaffRange ${desde} a ${hasta}`);
-    const { data, error } = await this.supabase.client
-      .from('event_staff')
-      .select(
-        '*, people(id, name, rut, default_kind), management_resources(id, name)',
-      )
-      .eq('company_id', companyId)
-      .gte('day', desde)
-      .lte('day', hasta)
-      .order('day');
-    if (error) throw error;
-    return data as unknown as EventStaffConPersona[];
+    const porPagina = 1000;
+    const todas: EventStaffConPersona[] = [];
+    for (let desdeFila = 0; ; desdeFila += porPagina) {
+      const { data, error } = await this.supabase.client
+        .from('event_staff')
+        .select(
+          '*, people(id, name, rut, default_kind), management_resources(id, name)',
+        )
+        .eq('company_id', companyId)
+        .gte('day', desde)
+        .lte('day', hasta)
+        .order('day')
+        .order('id')
+        .range(desdeFila, desdeFila + porPagina - 1);
+      if (error) throw error;
+      const tanda = (data ?? []) as unknown as EventStaffConPersona[];
+      todas.push(...tanda);
+      if (tanda.length < porPagina) break;
+    }
+    return todas;
   }
 
   async findStaff(companyId: number, quotationId: string) {
@@ -490,17 +507,47 @@ export class PeopleRepository {
    * sin liquidar no puede caerse de la lista por antiguo (revisión del
    * 16-08).
    */
+  /**
+   * EL DÍA DE STAFF PENDIENTE MÁS VIEJO, no el primero de la historia
+   * (18-12-2026). Antes devolvía el día más viejo de todos (13-08), y la
+   * ventana de Liquidación cargaba todas las jornadas desde entonces, cada
+   * vez más. Pendiente es lo mismo que mira la pantalla: un día sin evento
+   * cuyo pozo no tiene `distributed_at` (mapa 08, flujo «Ventana»).
+   */
   async diaMasViejoDeRestaurante(companyId: number) {
-    const { data, error } = await this.supabase.client
-      .from('event_staff')
-      .select('day')
-      .eq('company_id', companyId)
-      .is('quotation_id', null)
-      .order('day', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    return data ? String((data as { day: string }).day).slice(0, 10) : null;
+    const porPagina = 1000;
+    const resueltos = new Set<string>();
+    for (let desdeFila = 0; ; desdeFila += porPagina) {
+      const { data, error } = await this.supabase.client
+        .from('tip_pools')
+        .select('day')
+        .eq('company_id', companyId)
+        .not('distributed_at', 'is', null)
+        .order('id')
+        .range(desdeFila, desdeFila + porPagina - 1);
+      if (error) throw error;
+      const tanda = (data ?? []) as { day: string | null }[];
+      for (const p of tanda)
+        if (p.day) resueltos.add(String(p.day).slice(0, 10));
+      if (tanda.length < porPagina) break;
+    }
+    for (let desdeFila = 0; ; desdeFila += porPagina) {
+      const { data, error } = await this.supabase.client
+        .from('event_staff')
+        .select('day')
+        .eq('company_id', companyId)
+        .is('quotation_id', null)
+        .order('day', { ascending: true })
+        .order('id')
+        .range(desdeFila, desdeFila + porPagina - 1);
+      if (error) throw error;
+      const tanda = (data ?? []) as { day: string }[];
+      const pendiente = tanda.find(
+        (f) => !resueltos.has(String(f.day).slice(0, 10)),
+      );
+      if (pendiente) return String(pendiente.day).slice(0, 10);
+      if (tanda.length < porPagina) return null;
+    }
   }
 
   /**

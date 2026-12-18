@@ -6,7 +6,11 @@
 export type Fila = Record<string, unknown> & { id: number; company_id: number };
 
 /** Lo justo de supabase-js para estas pruebas: from → filtros → await. */
-export function baseEnMemoria(tablas: Record<string, Fila[]>) {
+export function baseEnMemoria(
+  tablas: Record<string, Fila[]>,
+  /** Como Supabase: a lo más tantas filas por pedido, cortadas en silencio. */
+  tope = Infinity,
+) {
   let siguienteId = 9000;
   const consulta = (tabla: string) => {
     const filtros: ((f: Fila) => boolean)[] = [];
@@ -14,6 +18,7 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>) {
     let valores: Record<string, unknown> | Record<string, unknown>[] = {};
     let una: 'single' | 'maybe' | null = null;
     let choque: string[] = [];
+    let rango: [number, number] | null = null;
     const filas = () => tablas[tabla] ?? (tablas[tabla] = []);
     const correr = () => {
       if (op === 'insert') {
@@ -36,7 +41,9 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>) {
         tablas[tabla] = filas().filter((f) => !elegidas.includes(f));
       }
       if (una) return elegidas[0] ?? null;
-      return elegidas;
+      const desde = rango ? rango[0] : 0;
+      const hasta = rango ? rango[1] + 1 : elegidas.length;
+      return elegidas.slice(desde, Math.min(hasta, desde + tope));
     };
     const q = {
       select: () => q,
@@ -98,6 +105,7 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>) {
       ),
       order: () => q,
       limit: () => q,
+      range: (a: number, b: number) => ((rango = [a, b]), q),
       single: () => ((una = 'single'), q),
       maybeSingle: () => ((una = 'maybe'), q),
       then: (ok: (r: { data: unknown; error: null }) => unknown) =>
