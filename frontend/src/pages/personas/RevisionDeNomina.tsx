@@ -35,7 +35,7 @@ export default function CuerpoDeRevision({
   readonly error: unknown;
 }) {
   const { data: eventos = [] } = useQuery(eventosQueryOptions);
-  // Pinchar el RUT o la cuenta los copia, para pegarlos en el banco
+  // Pinchar el nombre, el RUT o la cuenta los copia, para pegarlos en el banco
   // (Felipe, 18-12). El RUT va sin puntos ni guion: el banco los pone.
   const { copiado, copiar } = useCopiarDato();
   const copiable = (clave: string, mostrar: string, texto: string) => (
@@ -189,7 +189,11 @@ export default function CuerpoDeRevision({
                 {previa.personas.map((p) => (
                   <tr key={p.person_ids.join("-")}>
                     <td className="py-2 pr-2 font-medium text-gray-900 whitespace-nowrap">
-                      {p.nombre}
+                      {copiable(
+                        `nombre-${p.person_ids.join("-")}`,
+                        p.nombre,
+                        p.nombre,
+                      )}
                       {p.person_ids.length > 1 && (
                         <span className="ml-1.5 text-xs text-amber-700">
                           ({p.person_ids.length} fichas)
