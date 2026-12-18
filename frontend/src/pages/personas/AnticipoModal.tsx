@@ -176,7 +176,7 @@ export default function AnticipoModal({
     <Modal
       titulo="Revisa antes de subir al banco"
       subtitulo={`Anticipo · ${persona.name}${previa ? ` · ${clp(previa.total)}` : ""}`}
-      ancho="max-w-5xl"
+      ancho="max-w-6xl"
       onCerrar={onCerrar}
       pie={
         <>

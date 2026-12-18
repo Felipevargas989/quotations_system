@@ -493,7 +493,7 @@ function RevisarAntesDeGenerar({
             } · ${clp(previa.total)}`
           : undefined
       }
-      ancho="max-w-5xl"
+      ancho="max-w-6xl"
       onCerrar={onCerrar}
       pie={
         <>
