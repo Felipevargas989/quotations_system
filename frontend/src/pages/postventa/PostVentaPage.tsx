@@ -1286,7 +1286,7 @@ function EventModal({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="relative flex items-center gap-2 shrink-0">
             {!event.cancelled &&
               (event.done ? (
                 <span className="flex items-center gap-2">
@@ -1329,41 +1329,16 @@ function EventModal({
                     </span>
                   )}
                 </span>
-              ) : confirmDone ? (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="max-w-xs text-xs leading-snug text-gray-600">
-                    ¿Marcar como realizado? Se enviará la encuesta al contacto.
-                    {sinFactura && (
-                      <span className="block font-semibold text-amber-700">
-                        Ojo: no tiene factura en Documentos.
-                      </span>
-                    )}
-                  </span>
-                  <button
-                    disabled={markingDone}
-                    onClick={doMarkDone}
-                    className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    Sí, realizado
-                  </button>
-                  <button
-                    disabled={markingDone}
-                    onClick={() => {
-                      setConfirmDone(false);
-                      setDoneError(null);
-                    }}
-                    className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-200"
-                  >
-                    No
-                  </button>
-                </div>
               ) : (
                 <button
                   onClick={() => {
-                    setConfirmDone(true);
+                    setConfirmDone((v) => !v);
                     setConfirmCancel(false);
+                    setDoneError(null);
                   }}
-                  className="px-3 py-1.5 border border-emerald-300 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-50"
+                  className={`px-3 py-1.5 border border-emerald-300 text-emerald-700 rounded-lg text-xs font-semibold hover:bg-emerald-50 ${
+                    confirmDone ? "bg-emerald-50 ring-2 ring-emerald-200" : ""
+                  }`}
                 >
                   Marcar realizado
                 </button>
@@ -1375,38 +1350,16 @@ function EventModal({
               <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-gray-200 text-gray-600">
                 CANCELADO
               </span>
-            ) : !canCancel ||
-              confirmDone ||
-              event.done ? null : confirmCancel ? (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-700">
-                  ¿Anular este evento?
-                </span>
-                <button
-                  disabled={cancelling}
-                  onClick={() => void doCancelEvent()}
-                  className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 disabled:opacity-50"
-                >
-                  Sí, anular
-                </button>
-                <button
-                  disabled={cancelling}
-                  onClick={() => {
-                    setConfirmCancel(false);
-                    setCancelError(null);
-                  }}
-                  className="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-200"
-                >
-                  No
-                </button>
-              </div>
-            ) : (
+            ) : !canCancel || event.done ? null : (
               <button
                 onClick={() => {
-                  setConfirmCancel(true);
+                  setConfirmCancel((v) => !v);
                   setConfirmDone(false);
+                  setCancelError(null);
                 }}
-                className="px-3 py-1.5 border border-red-200 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-50"
+                className={`px-3 py-1.5 border border-red-200 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-50 ${
+                  confirmCancel ? "bg-red-50 ring-2 ring-red-100" : ""
+                }`}
               >
                 Anular evento
               </button>
@@ -1443,6 +1396,53 @@ function EventModal({
             >
               <FileText size={13} /> PDF
             </button>
+            {/* La pregunta va DEBAJO de la fila, sin empujar los botones
+                (Felipe, 18-12-2026: «se mueven los botones»). */}
+            {(confirmDone || confirmCancel) &&
+              !event.cancelled &&
+              !event.done && (
+                <div className="absolute right-0 top-full z-10 mt-2 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm">
+                  <span className="text-xs leading-snug text-gray-600">
+                    {confirmDone
+                      ? "¿Marcar como realizado? Se enviará la encuesta al contacto."
+                      : "¿Anular este evento?"}
+                    {confirmDone && sinFactura && (
+                      <span className="block font-semibold text-amber-700">
+                        Ojo: no tiene factura en Documentos.
+                      </span>
+                    )}
+                  </span>
+                  {confirmDone ? (
+                    <button
+                      disabled={markingDone}
+                      onClick={doMarkDone}
+                      className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      Sí, realizado
+                    </button>
+                  ) : (
+                    <button
+                      disabled={cancelling}
+                      onClick={() => void doCancelEvent()}
+                      className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 disabled:opacity-50"
+                    >
+                      Sí, anular
+                    </button>
+                  )}
+                  <button
+                    disabled={markingDone || cancelling}
+                    onClick={() => {
+                      setConfirmDone(false);
+                      setConfirmCancel(false);
+                      setDoneError(null);
+                      setCancelError(null);
+                    }}
+                    className="shrink-0 px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-200"
+                  >
+                    No
+                  </button>
+                </div>
+              )}
           </div>
         </div>
         {cancelError && (
