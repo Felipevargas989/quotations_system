@@ -153,15 +153,15 @@ export default function CuerpoDeRevision({
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase text-gray-500 border-b border-gray-200">
-                  <th className="py-2 pr-3 font-semibold">Persona</th>
-                  <th className="py-2 pr-3 font-semibold">RUT</th>
-                  <th className="py-2 pr-3 font-semibold">Banco</th>
-                  <th className="py-2 pr-3 font-semibold">Cuenta</th>
-                  <th className="py-2 pr-3 font-semibold">Tipo</th>
-                  <th className="py-2 pr-3 font-semibold text-right">
+                  <th className="py-2 pr-2 font-semibold">Persona</th>
+                  <th className="py-2 pr-2 font-semibold">RUT</th>
+                  <th className="py-2 pr-2 font-semibold">Banco</th>
+                  <th className="py-2 pr-2 font-semibold">Cuenta</th>
+                  <th className="py-2 pr-2 font-semibold">Tipo</th>
+                  <th className="py-2 pr-2 font-semibold text-right">
                     Jornadas
                   </th>
-                  <th className="py-2 pr-3 font-semibold text-right">
+                  <th className="py-2 pr-2 font-semibold text-right">
                     Propinas
                   </th>
                   <th className="py-2 font-semibold text-right">Total</th>
@@ -170,7 +170,7 @@ export default function CuerpoDeRevision({
               <tbody className="divide-y divide-gray-100">
                 {previa.personas.map((p) => (
                   <tr key={p.person_ids.join("-")}>
-                    <td className="py-2 pr-3 font-medium text-gray-900 whitespace-nowrap">
+                    <td className="py-2 pr-2 font-medium text-gray-900 whitespace-nowrap">
                       {p.nombre}
                       {p.person_ids.length > 1 && (
                         <span className="ml-1.5 text-xs text-amber-700">
@@ -178,26 +178,32 @@ export default function CuerpoDeRevision({
                         </span>
                       )}
                     </td>
-                    <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
+                    <td className="py-2 pr-2 tabular-nums whitespace-nowrap">
                       {p.rut ? formatearRut(p.rut) : dato(null)}
                     </td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
+                    <td className="py-2 pr-2 whitespace-nowrap">
                       {p.bank_code ? nombreBanco(p.bank_code) : dato(null)}
                     </td>
-                    <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
+                    <td className="py-2 pr-2 tabular-nums whitespace-nowrap">
                       {p.account_number ? p.account_number : dato(null)}
                     </td>
                     {/* El tipo en su columna: pegado al número, cada
                         largo de cuenta lo corría (Felipe, 18-08). */}
-                    <td className="py-2 pr-3 text-xs text-gray-400 whitespace-nowrap">
+                    <td className="py-2 pr-2 text-xs text-gray-400 whitespace-nowrap">
+                      {/* Sin el banco entre paréntesis: ya está en su
+                          columna, y «CuentaRUT (BancoEstado)» empujaba el
+                          Total fuera de la ventana (Felipe, 18-12). */}
                       {p.account_type
-                        ? etiquetaTipoCuenta(p.account_type as never)
+                        ? etiquetaTipoCuenta(p.account_type as never).replace(
+                            / \(.*\)$/,
+                            "",
+                          )
                         : ""}
                     </td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-gray-600">
+                    <td className="py-2 pr-2 text-right tabular-nums text-gray-600">
                       {cifra(p, "jornadas", p.jornadas, "cursor-help")}
                     </td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-gray-600">
+                    <td className="py-2 pr-2 text-right tabular-nums text-gray-600">
                       {cifra(p, "propinas", p.propinas, "cursor-help")}
                     </td>
                     <td className="py-2 text-right tabular-nums text-gray-900">
@@ -219,10 +225,10 @@ export default function CuerpoDeRevision({
                   <td colSpan={5} className="py-2 text-right font-medium">
                     Total a subir
                   </td>
-                  <td className="py-2 pr-3 text-right tabular-nums font-semibold text-gray-700">
+                  <td className="py-2 pr-2 text-right tabular-nums font-semibold text-gray-700">
                     {clp(previa.personas.reduce((t, p) => t + p.jornadas, 0))}
                   </td>
-                  <td className="py-2 pr-3 text-right tabular-nums font-semibold text-gray-700">
+                  <td className="py-2 pr-2 text-right tabular-nums font-semibold text-gray-700">
                     {clp(previa.personas.reduce((t, p) => t + p.propinas, 0))}
                   </td>
                   <td className="py-2 text-right tabular-nums font-bold text-gray-900">
