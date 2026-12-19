@@ -38,6 +38,7 @@ Un interesado llena el formulario público de la empresa (el link de la página 
 ### Paso 2. Completa y envía
 
 1. `handleSubmit` valida, en este orden:
+   - **antes que todo (19-12-2026, migración 255):** si la empresa tiene `minimo_personas_formulario` y adultos + niños queda bajo él, no envía y muestra el aviso de grupos chicos (`AvisoGruposChicos`) con «Reservar cabaña» (`enlace_reservas`) y «Ver la carta» (`enlace_carta`). Solo en la pantalla;
    - primero la organización (`company_name`): es obligatoria si el tipo de cliente no contiene "particular" (comparado sin tildes y en minúsculas). Si falta, muestra "Cuéntanos por quién cotizas" y corta ahí. La etiqueta del campo cambia según palabras clave del tipo: colegio o universidad, tour, iglesia, empresa o convenio; si no calza ninguna, dice "Nombre de la organización";
    - nombre obligatorio;
    - correo con formato válido;

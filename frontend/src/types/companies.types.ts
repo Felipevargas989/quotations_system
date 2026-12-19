@@ -50,6 +50,11 @@ export interface Company {
   instagram?: string | null;
   facebook?: string | null;
   sitio_web?: string | null;
+  // Migración 255 (19-12-2026): bajo este total de personas el formulario
+  // público no envía y muestra el aviso de grupos chicos con sus botones.
+  minimo_personas_formulario?: number | null;
+  enlace_reservas?: string | null;
+  enlace_carta?: string | null;
   is_premium: boolean;
   // Migración 111 (14-09-2026): módulos que no se venden y que esta
   // empresa tiene encendidos ("personal", "marketing"). Solo Valle del Sol.

@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { AlertTriangle, CheckCircle, Send } from "lucide-react";
-import PieDeMarcaPublico from "../../components/PieDeMarcaPublico";
+import { AlertTriangle, Send } from "lucide-react";
+import SolicitudEnviada from "./SolicitudEnviada";
 import { urlAbsoluta } from "../../utils/urls";
+import AvisoGruposChicos from "./AvisoGruposChicos";
+import { bajoElMinimo } from "../../utils/gruposChicos";
+import PieDeMarcaPublico from "../../components/PieDeMarcaPublico";
 import { estiloDelCirculoDeMarca } from "../../utils/circuloDeMarca";
 import { CLIENT_TYPES, DEFAULT_CLIENT_TYPE } from "../../constants/clientTypes";
 import { createQuotationPublic } from "../../services/quotations.service";
@@ -72,6 +75,14 @@ export default function CreateQuotationPublic() {
   // Presupuesto estimado (Felipe, 05-09): opcional, orienta la
   // propuesta; viaja dentro de las observaciones.
   const [presupuesto, setPresupuesto] = useState<number | undefined>();
+  // Grupos chicos (mig. 255): el aviso sale al tocar personas o al enviar.
+  const [tocoPersonas, setTocoPersonas] = useState(false);
+  const minimo = company?.minimo_personas_formulario;
+  const grupoChico = bajoElMinimo(
+    minimo,
+    Number(formData.people_count || 1),
+    Number(formData.children_count || 0),
+  );
   const [errorOrganizacion, setErrorOrganizacion] = useState<string | null>(
     null,
   );
@@ -185,6 +196,14 @@ export default function CreateQuotationPublic() {
       return;
     }
 
+    if (grupoChico) {
+      setTocoPersonas(true);
+      document
+        .getElementById("aviso-grupos-chicos")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     if (nameError || emailError || phoneError) {
       setClientErrors({
         name: nameError,
@@ -284,55 +303,29 @@ export default function CreateQuotationPublic() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-        <div className="bg-white rounded-xl shadow-xl p-8 max-w-md w-full text-center">
-          <div className="flex justify-center mb-4">
-            <CheckCircle className="h-16 w-16 text-green-500" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-3">
-            ¡Solicitud enviada!
-          </h2>
-          <p className="text-gray-600 mb-6">
-            Gracias por escribirnos. El equipo de{" "}
-            {company?.name || "la empresa"} se pondrá en contacto contigo a la
-            brevedad.
-          </p>
-          {/* DOS botones (Felipe, 05-09): volver a la web es EL camino
-              — enviar otra solicitud, el raro. */}
-          <div className="flex flex-col gap-2.5">
-            {company?.sitio_web && (
-              <a
-                href={urlAbsoluta(company.sitio_web)}
-                style={{ backgroundColor: brandP, color: onBrandP }}
-                className="px-6 py-3 rounded-lg font-semibold hover:opacity-90 transition-all"
-              >
-                Volver a nuestra web
-              </a>
-            )}
-            <button
-              onClick={() => {
-                setSubmitted(false);
-                setSubmitError(false);
-                setTouchedFields({ name: false, email: false, phone: false });
-                setFormData({
-                  name: "",
-                  email: "",
-                  phone: "",
-                  client_type: DEFAULT_CLIENT_TYPE,
-                  event_type: EventType.ALMUERZO_O_CENA,
-                  event_date: "",
-                  people_count: 1,
-                  children_count: 0,
-                  observations: "",
-                });
-              }}
-              className="px-6 py-3 rounded-lg font-semibold border border-gray-300 text-gray-600 hover:bg-gray-50 transition-all"
-            >
-              Enviar otra solicitud
-            </button>
-          </div>
-        </div>
-      </div>
+      <SolicitudEnviada
+        nombreEmpresa={company?.name}
+        sitioWeb={company?.sitio_web}
+        colorMarca={brandP}
+        colorSobreMarca={onBrandP}
+        onOtraSolicitud={() => {
+          setSubmitted(false);
+          setSubmitError(false);
+          setTouchedFields({ name: false, email: false, phone: false });
+          setTocoPersonas(false);
+          setFormData({
+            name: "",
+            email: "",
+            phone: "",
+            client_type: DEFAULT_CLIENT_TYPE,
+            event_type: EventType.ALMUERZO_O_CENA,
+            event_date: "",
+            people_count: 1,
+            children_count: 0,
+            observations: "",
+          });
+        }}
+      />
     );
   }
 
@@ -651,6 +644,7 @@ export default function CreateQuotationPublic() {
                         people_count: value ? Number(value) : 1,
                       }))
                     }
+                    onCommit={() => setTocoPersonas(true)}
                     min={1}
                     required
                   />
@@ -681,6 +675,13 @@ export default function CreateQuotationPublic() {
                   </p>
                 </div>
               </div>
+              {grupoChico && tocoPersonas && minimo && (
+                <AvisoGruposChicos
+                  minimo={minimo}
+                  enlaceReservas={company?.enlace_reservas}
+                  enlaceCarta={company?.enlace_carta}
+                />
+              )}
 
               <div>
                 <label
