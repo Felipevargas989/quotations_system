@@ -40,6 +40,10 @@ export const updateCompany = async (
     instagram?: Company["instagram"];
     facebook?: Company["facebook"];
     sitio_web?: Company["sitio_web"];
+    // Migración 255: el mínimo de personas del formulario público.
+    minimo_personas_formulario?: Company["minimo_personas_formulario"];
+    enlace_reservas?: Company["enlace_reservas"];
+    enlace_carta?: Company["enlace_carta"];
   },
 ) => {
   const response = await apiRequest(`${API_ROUTES.COMPANIES}`, "PATCH", {
@@ -58,12 +62,17 @@ export const updateCompany = async (
       ? { banner_url: extras.banner_url }
       : {}),
     ...(extras?.whatsapp !== undefined ? { whatsapp: extras.whatsapp } : {}),
-    ...(extras?.instagram !== undefined
-      ? { instagram: extras.instagram }
-      : {}),
+    ...(extras?.instagram !== undefined ? { instagram: extras.instagram } : {}),
     ...(extras?.facebook !== undefined ? { facebook: extras.facebook } : {}),
-    ...(extras?.sitio_web !== undefined
-      ? { sitio_web: extras.sitio_web }
+    ...(extras?.sitio_web !== undefined ? { sitio_web: extras.sitio_web } : {}),
+    ...(extras?.minimo_personas_formulario !== undefined
+      ? { minimo_personas_formulario: extras.minimo_personas_formulario }
+      : {}),
+    ...(extras?.enlace_reservas !== undefined
+      ? { enlace_reservas: extras.enlace_reservas }
+      : {}),
+    ...(extras?.enlace_carta !== undefined
+      ? { enlace_carta: extras.enlace_carta }
       : {}),
     ...(extras?.abono_reserva_pct !== undefined
       ? { abono_reserva_pct: extras.abono_reserva_pct }
