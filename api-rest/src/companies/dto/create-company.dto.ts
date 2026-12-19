@@ -1,10 +1,12 @@
 import {
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { Company } from '../entities/company.entity';
@@ -72,4 +74,22 @@ export class CreateCompanyDto {
   @IsString()
   @IsOptional()
   sitio_web?: Company['sitio_web'];
+
+  // Migración 255: el mínimo de personas del formulario público (null =
+  // sin mínimo) y los dos botones del aviso de grupos chicos.
+  @IsInt()
+  @Min(2)
+  @Max(1000)
+  @IsOptional()
+  minimo_personas_formulario?: number | null;
+
+  @IsString()
+  @MaxLength(300)
+  @IsOptional()
+  enlace_reservas?: string | null;
+
+  @IsString()
+  @MaxLength(300)
+  @IsOptional()
+  enlace_carta?: string | null;
 }

@@ -55,6 +55,9 @@ export class CompaniesController {
       facebook,
       colors,
       currency,
+      minimo_personas_formulario,
+      enlace_reservas,
+      enlace_carta,
     } = data as unknown as {
       id: number;
       name: string;
@@ -67,6 +70,9 @@ export class CompaniesController {
       facebook?: string | null;
       colors?: unknown;
       currency?: string | null;
+      minimo_personas_formulario?: number | null;
+      enlace_reservas?: string | null;
+      enlace_carta?: string | null;
     };
     return {
       data: {
@@ -81,6 +87,10 @@ export class CompaniesController {
         facebook,
         colors,
         currency,
+        // El aviso de grupos chicos del formulario (migración 255).
+        minimo_personas_formulario: minimo_personas_formulario ?? null,
+        enlace_reservas: enlace_reservas ?? null,
+        enlace_carta: enlace_carta ?? null,
       },
       error: null,
     };
