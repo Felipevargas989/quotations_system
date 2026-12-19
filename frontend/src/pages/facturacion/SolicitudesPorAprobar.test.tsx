@@ -201,11 +201,14 @@ describe("las solicitudes de recepción (§9.45)", () => {
     await screen.findAllByRole("button", { name: "No emitir" });
     fireEvent.click(screen.getAllByRole("button", { name: "No emitir" })[1]);
     // Sin elegir el porqué, todavía no se puede confirmar.
-    expect(screen.queryByRole("button", { name: "Sí, sacar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sí,/ })).toBeNull();
     for (const m of ["Ya está facturado", "Está repetida", "Tiene un error"])
       expect(screen.getByRole("radio", { name: m })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
+    expect(
+      screen.getByText("¿Rechazar? Recepción verá que estaba repetida."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, rechazar" }));
     await waitFor(() =>
       expect(api.rechazarSolicitud).toHaveBeenCalledWith(1, "Está repetida"),
     );
