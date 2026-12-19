@@ -361,23 +361,6 @@ export default function PostVentaPage() {
     }
   };
 
-  const totals = useMemo(() => {
-    let pend = 0;
-    let venc = 0;
-    let pag = 0;
-    rows.forEach((r) => {
-      if (r.cancelled) return; // los anulados no cuentan en los totales
-      const { neto: net, saldo } = cuentaDeLaFila(r);
-      pag += net;
-      // Vencido = solo lo que falta de las cuotas ya vencidas; el resto
-      // del saldo es pendiente. Así las tres cifras no se pisan (17-11).
-      if (r.status === "pagado") return;
-      venc += r.overdue;
-      pend += saldo - r.overdue;
-    });
-    return { pend, venc, pag, total: pend + venc + pag };
-  }, [rows]);
-
   // 28-07 (pedido de Felipe): orden por PRÓXIMO EVENTO por defecto —
   // lo que viene primero, arriba; lo ya pasado, al final (y además se
   // puede filtrar con "Realizado"). "Número" conserva el orden clásico.
@@ -424,6 +407,26 @@ export default function PostVentaPage() {
       return matchStatus && matchSearch;
     });
   }, [rows, search, eventFilter, moneyFilter]);
+
+  // Los cuatro totales siguen a los filtros y al buscador (Felipe,
+  // 18-12-2026: «debería moverse según los filtros, si no va a ser una
+  // sumatoria infinita»): suman solo los eventos de la lista de abajo.
+  const totals = useMemo(() => {
+    let pend = 0;
+    let venc = 0;
+    let pag = 0;
+    filtered.forEach((r) => {
+      if (r.cancelled) return; // los anulados no cuentan en los totales
+      const { neto: net, saldo } = cuentaDeLaFila(r);
+      pag += net;
+      // Vencido = solo lo que falta de las cuotas ya vencidas; el resto
+      // del saldo es pendiente. Así las tres cifras no se pisan (17-11).
+      if (r.status === "pagado") return;
+      venc += r.overdue;
+      pend += saldo - r.overdue;
+    });
+    return { pend, venc, pag, total: pend + venc + pag };
+  }, [filtered]);
 
   const ordered = useMemo(() => {
     const valor = (r: (typeof filtered)[number]) =>
