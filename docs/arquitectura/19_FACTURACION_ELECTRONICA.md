@@ -4886,7 +4886,7 @@ columnas de las tres pestañas para que tengan relación"*.
 - **Un solo botón de fila: «No emitir»** (`BotonNoEmitir` y
   `PreguntaDeNoEmitir`): abre debajo de la fila «¿Por qué?» con la lista
   corta (`motivosDeNoEmitir.ts`: «Ya está facturado», «Está repetida»,
-  «Tiene un error») y «¿No emitir? Sí, no emitir · No». Los permisos no
+  «Tiene un error») y «¿No emitir? Sí, no emitir · No» (desde el 18-12-2026: con un solo motivo, una sola pregunta, «¿Sacar de la lista porque ya está facturado? Sí, sacar · No»; con varios, «¿Por qué no se emite?» y «¿Sacar de la lista? Sí, sacar · No»). Los permisos no
   cambian: en Eventos solo con `facturacion_ya_facturado`, en Cabañas
   nunca recepción.
   - **Recepción:** cualquier motivo rechaza la solicitud y queda como su

@@ -357,14 +357,16 @@ describe("Por facturar", () => {
     abrir();
     fireEvent.click(screen.getByRole("button", { name: "No emitir" }));
     // En una línea bajo la fila, para que las columnas no se muevan.
+    // Un solo motivo: una sola pregunta, sin «¿Por qué?» (18-12-2026).
     expect(
-      screen.getByRole("radio", { name: "Ya está facturado" }),
-    ).toHaveAttribute("aria-checked", "true");
+      screen.getByText("¿Sacar de la lista porque ya está facturado?"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
     expect(
       screen.queryByRole("radio", { name: "Está repetida" }),
     ).not.toBeInTheDocument();
     expect(marcarFacturadoFuera).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
     await waitFor(() =>
       expect(marcarFacturadoFuera).toHaveBeenCalledWith("ev-473"),
     );
