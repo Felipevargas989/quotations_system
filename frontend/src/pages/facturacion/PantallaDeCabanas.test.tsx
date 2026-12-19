@@ -558,7 +558,7 @@ describe("Cabañas de quien emite", () => {
     pintar({ emite: true, pendientes: [la7], solicitudes: [solicitud()] });
     fireEvent.click(await screen.findByRole("button", { name: "No emitir" }));
     fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
     await waitFor(() =>
       expect(deRecepcion.rechazarSolicitud).toHaveBeenCalledWith(
         43,

@@ -174,10 +174,12 @@ describe("Cabañas por boletear", () => {
     const botones = screen.getAllByRole("button", { name: "No emitir" });
     expect(botones).toHaveLength(2);
     fireEvent.click(botones[0]);
+    // Un solo motivo: una sola pregunta, sin «¿Por qué?» (18-12-2026).
     expect(
-      screen.getByRole("radio", { name: "Ya está facturado" }),
-    ).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+      screen.getByText("¿Sacar de la lista porque ya está facturado?"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
     await waitFor(() =>
       expect(api.marcarYaBoleteada).toHaveBeenCalledWith(
         "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",
@@ -258,12 +260,12 @@ describe("Cabañas por boletear", () => {
     pintar(false);
     await screen.findByText(/^VDSQ-000623/);
     fireEvent.click(screen.getByRole("button", { name: "No emitir" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
     expect(api.marcarYaBoleteada).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Monto del documento/), {
       target: { value: "130000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Sí, no emitir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
     await waitFor(() =>
       expect(api.marcarYaBoleteada).toHaveBeenCalledWith(
         "01a22cba-4f28-73ae-bc13-8cb3accfcd2a",

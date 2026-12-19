@@ -138,8 +138,9 @@ export function BotonNoEmitir({
 }
 
 /**
- * La pregunta, en una línea bajo la fila: el porqué de la lista corta y
- * «¿No emitir?» con Sí · No. Con un solo motivo posible, ya va elegido.
+ * La pregunta, en una línea bajo la fila. Con un solo motivo, una sola
+ * pregunta: «¿Sacar de la lista porque ya está facturado?» Sí, sacar · No.
+ * Con varios: «¿Por qué no se emite?», el motivo y «¿Sacar de la lista?».
  */
 export function PreguntaDeNoEmitir({
   motivos = MOTIVOS_DE_NO_EMITIR,
@@ -155,9 +156,26 @@ export function PreguntaDeNoEmitir({
   const [motivo, setMotivo] = useState<MotivoDeNoEmitir | null>(
     motivos.length === 1 ? motivos[0] : null,
   );
+  // Con un solo motivo, una sola pregunta (Felipe, 18-12-2026: «no
+  // entiendo estas preguntas», cuando salían «¿Por qué?» y «¿No emitir?»
+  // juntas y el único motivo parecía un botón).
+  if (motivos.length === 1) {
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+        <ConfirmInline
+          question={`¿Sacar de la lista porque ${motivos[0].toLowerCase()}?`}
+          yesLabel="Sí, sacar"
+          tono="normal"
+          busy={ocupado}
+          onYes={() => onSi(motivos[0])}
+          onNo={onNo}
+        />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-      <span className="font-medium text-gray-700">¿Por qué?</span>
+      <span className="font-medium text-gray-700">¿Por qué no se emite?</span>
       <span
         role="radiogroup"
         aria-label="Por qué no se emite"
@@ -182,8 +200,8 @@ export function PreguntaDeNoEmitir({
       </span>
       {motivo ? (
         <ConfirmInline
-          question="¿No emitir?"
-          yesLabel="Sí, no emitir"
+          question="¿Sacar de la lista?"
+          yesLabel="Sí, sacar"
           tono="normal"
           busy={ocupado}
           onYes={() => onSi(motivo)}
