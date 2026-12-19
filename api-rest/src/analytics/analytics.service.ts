@@ -153,11 +153,16 @@ export class AnalyticsService {
       ];
 
       // add filter by quotation_id in the payments service
-      const { data: payments } =
+      const { data: payments, error: errorDePagos } =
         await this.paymentsService.findAllPaymentsFromQuotation(
           quotations_ids,
           companyId,
         );
+      // Sin los pagos, Cobrado y Por cobrar saldrían en cero y el Flujo
+      // de caja en rojo: una cifra falsa es peor que una que falta
+      // (19-12-2026, el panel en «Último año» los mostró vacíos).
+      if (errorDePagos)
+        throw new Error(`No se pudieron leer los pagos del período`);
 
       // 2. calculate stats
 
