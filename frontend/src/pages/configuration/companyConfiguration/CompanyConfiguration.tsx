@@ -2,18 +2,10 @@ import { useState, useEffect } from "react";
 import { Coins, Landmark } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
 import { NumberInput } from "../../../components/inputs";
-import GruposChicosDelFormulario from "./GruposChicosDelFormulario";
-import { gruposChicosDe } from "../../../utils/gruposChicos";
 import { pctDeAbono } from "../../../utils/abonoParaReservar";
 import { updateCompany } from "../../../services/companies.service";
-import {
-  uploadCompanyBanner,
-  uploadCompanyLogo,
-} from "../../../services/storage.service";
-import {
-  BankDetails,
-  CondicionesDeLaReserva,
-} from "../../../types/companies.types";
+import { uploadCompanyBanner, uploadCompanyLogo } from "../../../services/storage.service";
+import { BankDetails, CondicionesDeLaReserva } from "../../../types/companies.types";
 import { condicionesEscritas } from "../../../utils/hojaDeCondiciones";
 import EditorDeCondiciones from "./EditorDeCondiciones";
 
@@ -41,9 +33,7 @@ export default function CompanyConfiguration() {
   // llevan por defecto — botón de WhatsApp y redes en el pie. Vacío =
   // ese botón/enlace simplemente no aparece.
   // El abono para reservar la fecha (migración 160): vacío = no sale.
-  const [abono, setAbono] = useState(
-    abonoComoTexto(company?.abono_reserva_pct),
-  );
+  const [abono, setAbono] = useState(abonoComoTexto(company?.abono_reserva_pct));
   // La hoja de condiciones de la cotización (migración 252).
   const [condiciones, setCondiciones] = useState<CondicionesDeLaReserva>(
     company?.condiciones_reserva ?? SIN_CONDICIONES,
@@ -52,8 +42,6 @@ export default function CompanyConfiguration() {
   const [instagram, setInstagram] = useState(company?.instagram || "");
   const [facebook, setFacebook] = useState(company?.facebook || "");
   const [sitioWeb, setSitioWeb] = useState(company?.sitio_web || "");
-  // El mínimo de personas del formulario público (migración 255).
-  const [gruposChicos, setGruposChicos] = useState(gruposChicosDe(company));
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(
     company?.logo_url || null,
@@ -89,7 +77,6 @@ export default function CompanyConfiguration() {
     setInstagram(company?.instagram || "");
     setFacebook(company?.facebook || "");
     setSitioWeb(company?.sitio_web || "");
-    setGruposChicos(gruposChicosDe(company));
     setLogoPreview(company?.logo_url || null);
     setBannerPreview(company?.banner_url || null);
     setBannerQuitado(false);
@@ -196,11 +183,6 @@ export default function CompanyConfiguration() {
         instagram: instagram.trim() || null,
         facebook: facebook.trim() || null,
         sitio_web: sitioWeb.trim() || null,
-        minimo_personas_formulario: gruposChicos.minimo.trim()
-          ? Number(gruposChicos.minimo)
-          : null,
-        enlace_reservas: gruposChicos.reservas.trim() || null,
-        enlace_carta: gruposChicos.carta.trim() || null,
         banner_url: bannerUrl,
       });
 
@@ -307,9 +289,9 @@ export default function CompanyConfiguration() {
             />
           </div>
           <p className="mt-1 text-sm text-gray-500">
-            Van por defecto en tus correos de marketing: botón de WhatsApp (el
-            link abreviado se genera solo) y los enlaces en el pie. El que dejes
-            vacío no aparece.
+            Van por defecto en tus correos de marketing: botón de WhatsApp
+            (el link abreviado se genera solo) y los enlaces en el pie. El
+            que dejes vacío no aparece.
           </p>
         </div>
 
@@ -483,8 +465,8 @@ export default function CompanyConfiguration() {
             Datos de cobro
           </label>
           <p className="text-sm text-gray-500 mb-3">
-            Aparecen en los recordatorios de pago que reciben tus clientes y en
-            su portal de pagos
+            Aparecen en los recordatorios de pago que reciben tus clientes y
+            en su portal de pagos
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {(
@@ -494,11 +476,7 @@ export default function CompanyConfiguration() {
                 ["banco", "Banco", "Banco Estado"],
                 ["tipo_cuenta", "Tipo de cuenta", "Cuenta Corriente"],
                 ["numero", "Número de cuenta", "123456789"],
-                [
-                  "correo_pagos",
-                  "Correo para comprobantes",
-                  "pagos@tuempresa.cl",
-                ],
+                ["correo_pagos", "Correo para comprobantes", "pagos@tuempresa.cl"],
               ] as const
             ).map(([campo, etiqueta, ejemplo]) => (
               <div key={campo}>
@@ -538,55 +516,49 @@ export default function CompanyConfiguration() {
 
         {/* Submit Button */}
         <div className="space-y-1">
-          <label className="block text-sm font-medium text-gray-700">
-            ⭐ Umbral de cotización de alto valor (CLP)
-          </label>
-          {/* La caja numérica de la casa: puntos de miles
+            <label className="block text-sm font-medium text-gray-700">
+              ⭐ Umbral de cotización de alto valor (CLP)
+            </label>
+            {/* La caja numérica de la casa: puntos de miles
                 automáticos (pedido de Felipe 04-08). */}
-          <NumberInput
-            name="high_value_threshold"
-            value={umbral ? Number(umbral) : undefined}
-            onChange={(value) => setUmbral(value ? String(value) : "")}
-            min={0}
-            formatThousands={true}
-            placeholder="Ej: 1.000.000 — vacío = sin marca"
-          />
-          <p className="text-xs text-gray-500">
-            Las cotizaciones del tablero con monto igual o superior se destacan
-            con borde dorado y estrella.
-          </p>
-        </div>
+            <NumberInput
+              name="high_value_threshold"
+              value={umbral ? Number(umbral) : undefined}
+              onChange={(value) => setUmbral(value ? String(value) : "")}
+              min={0}
+              formatThousands={true}
+              placeholder="Ej: 1.000.000 — vacío = sin marca"
+            />
+            <p className="text-xs text-gray-500">
+              Las cotizaciones del tablero con monto igual o superior se
+              destacan con borde dorado y estrella.
+            </p>
+          </div>
 
-        {/* EL ABONO PARA RESERVAR LA FECHA (Felipe, 22-10-2026). */}
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-gray-700">
-            Abono para reservar la fecha (%)
-          </label>
-          <NumberInput
-            name="abono_reserva_pct"
-            value={abono ? Number(abono) : undefined}
-            onChange={(value) => setAbono(value ? String(value) : "")}
-            min={0}
-            max={100}
-            placeholder="Ej: 30 — vacío = no sale en la cotización"
-          />
-          <p className="text-xs text-gray-500">
-            Bajo el total de cada cotización sale «La fecha queda reservada solo
-            al recibir el abono del X%: $Y», calculado sobre el total con IVA,
-            sin la propina sugerida.
-          </p>
-        </div>
+          {/* EL ABONO PARA RESERVAR LA FECHA (Felipe, 22-10-2026). */}
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-gray-700">
+              Abono para reservar la fecha (%)
+            </label>
+            <NumberInput
+              name="abono_reserva_pct"
+              value={abono ? Number(abono) : undefined}
+              onChange={(value) => setAbono(value ? String(value) : "")}
+              min={0}
+              max={100}
+              placeholder="Ej: 30 — vacío = no sale en la cotización"
+            />
+            <p className="text-xs text-gray-500">
+              Bajo el total de cada cotización sale «La fecha queda reservada
+              solo al recibir el abono del X%: $Y», calculado sobre el total
+              con IVA, sin la propina sugerida.
+            </p>
+          </div>
 
-        {/* GRUPOS CHICOS EN EL FORMULARIO PÚBLICO (Felipe, 19-12-2026). */}
-        <GruposChicosDelFormulario
-          valor={gruposChicos}
-          onChange={setGruposChicos}
-        />
+          {/* LAS CONDICIONES DE LA RESERVA (Felipe, 16-12-2026). */}
+          <EditorDeCondiciones valor={condiciones} onChange={setCondiciones} />
 
-        {/* LAS CONDICIONES DE LA RESERVA (Felipe, 16-12-2026). */}
-        <EditorDeCondiciones valor={condiciones} onChange={setCondiciones} />
-
-        <div className="flex gap-4">
+          <div className="flex gap-4">
           <button
             type="submit"
             disabled={isLoading}
