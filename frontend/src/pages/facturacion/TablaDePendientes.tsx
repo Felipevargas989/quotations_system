@@ -137,10 +137,32 @@ export function BotonNoEmitir({
   );
 }
 
+// Con varios motivos se está rechazando una solicitud de recepción, y cada
+// motivo termina distinto: la confirmación dice qué pasa (Felipe, 18-12-2026:
+// «¿cómo debería funcionar?»).
+const CONFIRMACION_DE_RECHAZO: Record<
+  MotivoDeNoEmitir,
+  { readonly pregunta: string; readonly si: string }
+> = {
+  "Ya está facturado": {
+    pregunta: "¿Sacar de la lista? Queda como nota de venta.",
+    si: "Sí, sacar",
+  },
+  "Está repetida": {
+    pregunta: "¿Rechazar? Recepción verá que estaba repetida.",
+    si: "Sí, rechazar",
+  },
+  "Tiene un error": {
+    pregunta: "¿Devolver a recepción para que la corrija?",
+    si: "Sí, devolver",
+  },
+};
+
 /**
  * La pregunta, en una línea bajo la fila. Con un solo motivo, una sola
  * pregunta: «¿Sacar de la lista porque ya está facturado?» Sí, sacar · No.
- * Con varios: «¿Por qué no se emite?», el motivo y «¿Sacar de la lista?».
+ * Con varios (una solicitud de recepción): «¿Por qué no se emite?», el
+ * motivo y la confirmación de lo que pasa con ese motivo.
  */
 export function PreguntaDeNoEmitir({
   motivos = MOTIVOS_DE_NO_EMITIR,
@@ -200,8 +222,8 @@ export function PreguntaDeNoEmitir({
       </span>
       {motivo ? (
         <ConfirmInline
-          question="¿Sacar de la lista?"
-          yesLabel="Sí, sacar"
+          question={CONFIRMACION_DE_RECHAZO[motivo].pregunta}
+          yesLabel={CONFIRMACION_DE_RECHAZO[motivo].si}
           tono="normal"
           busy={ocupado}
           onYes={() => onSi(motivo)}
