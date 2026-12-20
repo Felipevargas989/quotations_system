@@ -18,6 +18,10 @@ import {
 } from './interfaces/payments.types';
 import { CuotaPorCrear } from './plan-editado';
 
+/** Cuántos ids de cotización van en una consulta de cuotas: 150 uuid
+ *  dejan la dirección bajo los 6.000 caracteres. */
+export const IDS_POR_TANDA = 150;
+
 @Injectable()
 export class PaymentsRepository {
   constructor(
@@ -35,8 +39,28 @@ export class PaymentsRepository {
     error: PostgrestError | null;
   }> {
     this.logger.info(
-      `findAllPaymentsFromQuotation with quotationId ${JSON.stringify(quotationIds)} and companyId ${companyId}`,
+      `findAllPaymentsFromQuotation with ${quotationIds.length} quotationIds and companyId ${companyId}`,
     );
+    // EN TANDAS (19-12-2026): la lista de ids viaja en la dirección de la
+    // consulta, y con unas 500 cotizaciones (el Dashboard en «Último año»)
+    // la dirección pasa el largo que acepta la base y la consulta se
+    // rechaza. El panel mostraba Cobrado y Por cobrar vacíos. Con pocas
+    // cotizaciones va una sola consulta, como siempre.
+    if (quotationIds.length > IDS_POR_TANDA) {
+      const juntas: PaymentWithTransactionsAndQuotation[] = [];
+      for (let i = 0; i < quotationIds.length; i += IDS_POR_TANDA) {
+        const { data, error } = await this.findAllPaymentsFromQuotation(
+          quotationIds.slice(i, i + IDS_POR_TANDA),
+          companyId,
+          filterStatus,
+        );
+        if (error) return { data: null, error };
+        juntas.push(...(data ?? []));
+      }
+      // Mismo orden que una sola consulta: por número de cuota.
+      juntas.sort((a, b) => a.payment_number - b.payment_number);
+      return { data: juntas, error: null };
+    }
     // crate query object
     const query = this.supabase.client.from('payments').select(
       // `!inner` (11-09-2026): sin él, `.eq('quotations.company_id')` no
@@ -75,6 +99,10 @@ export class PaymentsRepository {
       .order('payment_number', { ascending: true });
 
     const { data, error } = await query;
+    if (error)
+      this.logger.error(
+        `findAllPaymentsFromQuotation falló: ${mensajeDe(error)}`,
+      );
     return {
       data: data as unknown as PaymentWithTransactionsAndQuotation[],
       error,
