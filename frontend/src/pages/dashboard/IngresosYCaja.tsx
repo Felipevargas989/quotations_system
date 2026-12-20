@@ -3,6 +3,7 @@ import { MONTHS } from "../../constants/dates";
 import { formatCurrency } from "../../utils/currencies";
 import Tooltip from "../../components/Tooltip";
 import MejoraTuPlan from "../../components/MejoraTuPlan";
+import { proyectarCaja, type MesProyectado } from "./cajaProyectada";
 
 /**
  * INGRESOS Y CAJA POR MES — partido en dos mitades (Felipe, 29-08-2026).
@@ -267,10 +268,37 @@ export default function IngresosYCaja({
   // Flujo = lo que entró − lo que salió + lo que falta por entrar.
   // Es la fórmula que pidió Felipe: no es caja pura (mezcla lo cobrado
   // con lo que aún deben), es la POSICIÓN del mes.
+  // CAJA PROYECTADA (19-12-2026): con los costos a la vista, el flujo
+  // de cada mes se proyecta (cajaProyectada.ts): lo vencido pasa al mes
+  // actual y los meses futuros restan el costo de sus eventos. Sin el
+  // plan de los costos queda la fórmula de antes.
+  const proyeccion = new Map<string, MesProyectado>(
+    proyectarCaja(
+      meses.map((r) => ({
+        monthKey: r.monthKey,
+        cobrado: r.cobrado,
+        porCobrar: r.porCobrar,
+        costoProveedores: costo(r).proveedores,
+        costoPersonal: costo(r).personal,
+        pagadoProveedores: pagado(r).proveedores,
+        pagadoPersonal: pagado(r).personal,
+      })),
+    ).map((p) => [p.monthKey, p]),
+  );
+  const proyectado = (r: MesDeCaja) => proyeccion.get(r.monthKey);
   const flujoDe = (r: MesDeCaja) => {
+    if (conMargenes) return proyectado(r)?.flujo ?? 0;
     const p = pagado(r);
     return r.cobrado - p.proveedores - p.personal + r.porCobrar;
   };
+  const filaDeSigno = (v: number): Celda =>
+    v
+      ? {
+          text: miles(v),
+          title: plata(v),
+          cls: v >= 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold",
+        }
+      : { text: "—" };
 
   const filasCaja: Fila[] = [
     {
@@ -318,24 +346,50 @@ export default function IngresosYCaja({
       },
     },
     {
+      // Lo que falta pagar de los eventos del mes: su costo menos lo ya
+      // pagado. Es estimado, sale del Resultado de arriba.
+      ...filaDePlata(
+        "Por pagar (estimado)",
+        (r) => proyectado(r)?.porPagar ?? 0,
+        {
+          hija: true,
+        },
+      ),
+      desglose: (r) =>
+        proyectado(r)?.tiempo === "futuro"
+          ? [...lineasDe("proveedores")(r), ...lineasDe("personal")(r)]
+          : [],
+      nivel3: true,
+    },
+    {
       label: "Flujo de caja",
       cell: (r) => {
-        const v = flujoDe(r);
-        if (!v) return { text: "—" };
-        return {
-          text: miles(v),
-          title: plata(v),
-          cls: v >= 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold",
-        };
+        const c = filaDeSigno(flujoDe(r));
+        const arrastre = proyectado(r)?.vencidoArrastrado ?? 0;
+        return conMargenes && arrastre
+          ? {
+              ...c,
+              title: `${c.title ?? ""} · incluye ${plata(arrastre)} vencidos de meses anteriores`,
+            }
+          : c;
+      },
+      total: () => filaDeSigno(sumar(flujoDe)),
+    },
+    {
+      // Cuánto suma o resta la operación de eventos desde este mes. No es
+      // el saldo del banco: Eventia no conoce los gastos generales.
+      label: "Acumulado desde hoy",
+      cell: (r) => {
+        const a = proyectado(r)?.acumulado;
+        return a == null ? { text: "—" } : filaDeSigno(a);
       },
       total: () => {
-        const t = sumar(flujoDe);
-        return {
-          text: t ? miles(t) : "—",
-          title: t ? plata(t) : undefined,
-          cls: t >= 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold",
-        };
+        const ultimos = meses
+          .map((r) => proyectado(r)?.acumulado)
+          .filter((a): a is number => a != null);
+        return filaDeSigno(ultimos[ultimos.length - 1] ?? 0);
       },
+      nivel3: true,
     },
   ];
 
@@ -367,8 +421,18 @@ export default function IngresosYCaja({
     },
   ];
 
-  const celda = (fila: Fila, r: MesDeCaja, hacia: "arriba" | "abajo") => {
+  const celda = (
+    fila: Fila,
+    r: MesDeCaja,
+    hacia: "arriba" | "abajo",
+    atenuarFuturo: boolean,
+  ) => {
     const c = fila.cell(r);
+    // En la Caja el futuro es la proyección: se lee con su color, en
+    // cursiva (19-12-2026: «nada en enero?» — el gris lo escondía).
+    const claseFutura = atenuarFuturo
+      ? "text-gray-400"
+      : `italic ${c.cls || ""}`;
     // El globo con la composición (Felipe, 31-08): cliente por cliente,
     // ordenado del monto más grande al más chico. La suma ES la celda,
     // porque el desglose se junta en el mismo recorrido que los totales.
@@ -381,7 +445,7 @@ export default function IngresosYCaja({
           key={r.monthKey}
           title={c.title}
           className={`py-1.5 px-2 text-right tabular-nums whitespace-nowrap ${
-            esMesFuturo(r.monthKey) ? "text-gray-400" : c.cls || ""
+            esMesFuturo(r.monthKey) ? claseFutura : c.cls || ""
           }`}
         >
           {c.text}
@@ -392,7 +456,7 @@ export default function IngresosYCaja({
       <td
         key={r.monthKey}
         className={`py-1.5 px-2 text-right tabular-nums whitespace-nowrap ${
-          esMesFuturo(r.monthKey) ? "text-gray-400" : c.cls || ""
+          esMesFuturo(r.monthKey) ? claseFutura : c.cls || ""
         }`}
       >
         <Tooltip
@@ -501,7 +565,14 @@ export default function IngresosYCaja({
                   >
                     {fila.label}
                   </td>
-                  {meses.map((r) => celda(fila, r, bloque.globoHacia))}
+                  {meses.map((r) =>
+                    celda(
+                      fila,
+                      r,
+                      bloque.globoHacia,
+                      bloque.titulo === "Resultado",
+                    ),
+                  )}
                   {(() => {
                     const t = fila.total();
                     return (
@@ -525,8 +596,10 @@ export default function IngresosYCaja({
             tapaban la tabla y Felipe los mandó a sacar: "yo me entiendo".
             Quedan solo las claves de los símbolos. */}
         <p className="mt-2 text-[11px] text-gray-400">
-          <b>·f</b> = mes futuro (venta agendada) · pasa el mouse por una
-          cifra para ver de qué clientes se compone
+          <b>·f</b> = mes futuro (venta agendada) · pasa el mouse por una cifra
+          para ver de qué clientes se compone
+          {conMargenes &&
+            " · Caja: lo vencido se cobra este mes y los meses futuros restan el costo de sus eventos"}
         </p>
         {/* La ÚNICA invitación de nivel 3 del Dashboard, puesta donde se
             nota lo que falta: la tabla muestra las ventas del mes y se
