@@ -249,19 +249,10 @@ muestran**, nunca por confianza.
   anular, reembolsos, reclamos y hablar de otro cliente siguen siempre en
   manos de una persona.
 
-## 6. Los sprints (propuesta)
+## 6. Los sprints
 
-| Sprint | Qué | Resultado que se ve |
-|---|---|---|
-| 0 | Felipe crea la app de Meta del laboratorio con su página e Instagram de prueba; las llaves van a Railway del laboratorio | — |
-| 1 | La bandeja con Messenger e Instagram de prueba, sin IA: entra, se ve y se responde a mano | Un mensaje de prueba entra y sale |
-| 2 | BelIA sugiere la respuesta con lo 🟢 | El borrador aparece listo para mandar |
-| 3 | Disponibilidad, valores, cotización preparada y reserva preparada | Una cotización «solicitada» y una reserva por confirmar, desde el chat |
-| 4 | Comprobante leído y cruce con el banco (Clay) | «Por validar» → «Está en el banco» |
-| 5 | WhatsApp 1 (número de prueba de Meta) y después WhatsApp 2 | — |
-| 6 | Canales de Aloha, solo para leer y sugerir | La respuesta para pegar en Aloha |
-| 7 | Modo «Responde sola lo verde», canal por canal | — |
-| 8 | La escalera (§5.6): el contador de cada acción y los interruptores para subir de peldaño | «Reserva de cabaña: 30 de 30 sin corregir · lista para subir» |
+El plan completo, con el orden, lo que ya existe, lo que depende de
+terceros y lo que decide Felipe, está en el **§11 (roadmap)**.
 
 ## 7. Lo que se protege
 
@@ -347,14 +338,21 @@ persona contestó desde cualquier lado (regla de §3.4).
 - El teléfono sigue funcionando y lo que se escribe ahí llega a Eventia.
 - Al conectar se **desvinculan los computadores**; después se vuelven a
   vincular WhatsApp Web y Mac (Windows de escritorio puede no sincronizar).
-- Hay que **abrir la app al menos cada 13 días** o la cuenta se desactiva.
-- Lo escrito desde el teléfono sigue gratis; lo que manda la API se cobra
-  según tarifa de Meta (dentro de las 24 horas el texto libre no se cobra).
+- Hay que **abrir la app al menos cada 13 días** o la cuenta se desactiva
+  (lo dicen los proveedores; la página de Meta no lo menciona).
+- Se pierden en el teléfono: **listas de difusión** (quedan solo para leer),
+  grupos (no se sincronizan), llamadas, catálogo y mensajes temporales.
+- Se pueden traer los chats de los **últimos 6 meses**, dentro de las 24
+  horas siguientes a conectar.
+- Lo escrito desde el teléfono sigue gratis. Lo que manda la API dentro de
+  las 24 horas tiene **1.000 mensajes gratis al mes por número**; desde el
+  1.001 se cobra (regla de Meta desde el 01-10-2026, leída en su página de
+  precios el 21-12). Las plantillas se cobran siempre.
 - Para salir se desconecta desde la app, no por API.
-- **Riesgo abierto (por probar):** la coexistencia se activa con el alta de
-  un «proveedor tecnológico»; no está claro que una app propia de la empresa
-  pueda hacerlo sola. Si no se puede, se usa un proveedor (360dialog u otro)
-  solo como puerta, y Eventia sigue siendo la bandeja.
+- **Confirmado en la página de Meta (21-12):** la coexistencia la activa
+  solo un «Solution Partner» o «Tech Provider». Una app propia de la empresa
+  no puede. Para el 8585 hace falta un proveedor como puerta (360dialog u
+  otro); Eventia sigue siendo la bandeja.
 
 ### 10.4 Plazos de validación de Meta
 
@@ -418,3 +416,171 @@ porque es lo único que demora.
    o compartir la cuenta de WhatsApp con otra app?
 4. WhatsApp 1: antes del sprint 5, confirmar si la coexistencia se puede
    activar con app propia o hace falta un proveedor como puerta.
+
+## 11. Roadmap (21-12-2026)
+
+Felipe: *«haz el roadmap de todo esto… que quede completo»*. Es una
+propuesta: el orden es el recomendado, cada fase a producción lleva su OK
+aparte y nada se programa antes de que Felipe apruebe este plan. Los
+tamaños son estimaciones (chico = 1 sesión, mediano = 2 o 3, grande = 4 o
+más); no son fechas comprometidas.
+
+### 11.1 El plan en una mirada
+
+| Fase | Qué se logra | Sprints | Depende de |
+|---|---|---|---|
+| 0 · Trámites | Lo que tiene espera y no es código | T1 a T8 | Felipe, Meta, Aloha |
+| A · La bandeja | Todos los chats de Messenger e Instagram en Eventia, respondidos a mano | 1 a 3 | T4 |
+| B · BelIA sugiere | La respuesta lista para enviar, con disponibilidad, valores, cotización y reserva preparadas | 4 a 9 | Fase A; T5 para el banco |
+| C · Los canales reales | Producción: Meta, WhatsApp 2, canales de Aloha y el 8585 | 10 a 14 | T1, T2, T3, T7 |
+| D · La autonomía | BelIA responde, cotiza y reserva sola, acción por acción | 15 a 18 | Números de la fase C |
+| E · Para vender | Que otra empresa conecte sus canales sola | 19 | Decisión comercial |
+
+Las fases 0, A y B corren en paralelo: los trámites esperan solos mientras
+se construye en el laboratorio con canales de prueba.
+
+### 11.2 Fase 0: trámites (parten hoy, no son código)
+
+| N° | Qué | Quién | Espera | Para qué |
+|---|---|---|---|---|
+| T1 | Verificar el negocio en Meta (Business Suite → Configuración → Centro de seguridad) | Felipe; lo guío en pantalla | Hasta 14 días hábiles | WhatsApp sin el tope de 250 al día |
+| T2 | Mirar en Meta de quién es la cuenta de WhatsApp del número 2 (Configuración del negocio → Cuentas de WhatsApp) | Felipe entra, yo leo | Minutos | Define el sprint 11: si es de Valle del Sol, se suma Eventia sin moverlo; si es de Aloha, hay que pedir que lo liberen |
+| T3 | Enviar el correo a Aloha (§11.9) | Felipe aprueba, sale por `graph_borrador.py` | Días | Responder por API en WhatsApp 2 y en Booking, Airbnb, Expedia |
+| T4 | Crear la página de Facebook y el Instagram de prueba, y la app de Meta del laboratorio | Felipe, paso a paso conmigo | 1 hora | Sprint 1 |
+| T5 | Llave de Clay solo para leer el banco, en Railway | Felipe | Minutos | Sprint 9 |
+| T6 | Responder las preguntas del §9 (quién aprueba, datos bancarios, horario, umbral) | Felipe | — | Sprint 4 en adelante |
+| T7 | Elegir el proveedor que hace de puerta para el 8585 (cotizar 360dialog y uno más) | Yo cotizo, Felipe decide | Días | Sprint 14 |
+| T8 | Pedir en Meta el permiso «agente humano» (7 días para responder) y dejar 2 plantillas de WhatsApp en revisión | Yo preparo, Felipe envía | Sin plazo publicado | Sprints 10 y 11 |
+
+### 11.3 Fase A: la bandeja (laboratorio, sin IA)
+
+| Sprint | Qué se construye | Ya existe y se reutiliza | Nuevo | Listo cuando | Tamaño |
+|---|---|---|---|---|---|
+| 1 · Entra y sale | Messenger e Instagram de prueba llegan a Eventia y se responden a mano | El patrón del aviso firmado de Aloha (`aloha/firma.ts`, cuerpo crudo en `main.ts`); el cifrado de llaves (`aloha/conector/cifrado.ts`) | Módulo `conversaciones/`; migración 256 (las 4 tablas del §5.1); puerta pública `POST /conversaciones/meta` con la firma de Meta; pantalla en tres columnas; permiso `conversaciones` | Un mensaje de prueba entra, se ve y la respuesta llega al teléfono | Grande |
+| 2 · Ida y vuelta | Lo **(por probar)** del §10.1: lo escrito en Business Suite se ve en Eventia y al revés; repetidos descartados; BelIA nunca lee su propio eco | — | Lectura de ecos; guardado por id del mensaje; lista de números propios | Las cuatro pruebas de ida y vuelta pasan y quedan anotadas en el §10.1 | Mediano |
+| 3 · Trabajar en la bandeja | Estados (BelIA · Para una persona · Cerrada), «Tomar el chat», «Devolver a BelIA», asignar, filtros, aviso de lo nuevo sin recargar, adjuntos al depósito privado, reconocer al cliente | `ClientsService.findMatch` (el aviso de parecido); el depósito privado; el patrón en vivo de `personas/planEnVivo.ts` | Ficha de la derecha; contador «sin responder» en el menú | Recepción atiende un día entero de prueba sin salir de Eventia | Mediano |
+
+**Puerta de salida de la fase A:** Felipe prueba la bandeja en el
+laboratorio. Con esto solo, ya se puede decidir llevar Messenger e
+Instagram a producción sin IA (sprint 10) y dejar de mirar Business Suite.
+
+### 11.4 Fase B: BelIA sugiere (laboratorio)
+
+| Sprint | Qué se construye | Ya existe y se reutiliza | Nuevo | Listo cuando | Tamaño |
+|---|---|---|---|---|---|
+| 4 · El cerebro de atención | `COMO_SE_ATIENDE.md` con las 12 instrucciones y las fichas del agente de Meta (documento maestro del 30-11), más las reglas del §3 | `cerebro/` (LA_CASA, EL_COMPLEJO, la Guía de la casa y las lecciones) | El archivo; revisión de Felipe de cada ficha con precio | Felipe lee el archivo y lo aprueba | Chico |
+| 5 · La respuesta sugerida | BelIA escribe el borrador de lo 🟢 y la persona lo envía o lo corrige | El motor de `asistente/` (ciclo, caché, costo en `uso_de_ia`, tope por empresa); `buscar-en-catalogo` | «BelIA para clientes»: otras instrucciones, lista propia de herramientas (`datos_de_la_casa`, `buscar_en_catalogo`, `pasar_a_persona`), cupo aparte; espera de silencio antes de contestar; guarda si el borrador se envió tal cual, corregido o descartado | 20 preguntas reales de los chats de diciembre, respondidas sin inventar | Grande |
+| 6 · Cabañas: disponibilidad y valor | `ver_disponibilidad` y `valor_de_la_estadia` | `AlohaClient` (`/units`, `/availability`); las temporadas y las dos tarifas (normal y no reembolsable) | El valor de la estadía desde la tarifa de Aloha; regla de precio cerrado y niños desde 2 años | 10 consultas de cabaña con el mismo valor que da Aloha | Mediano |
+| 7 · La cotización preparada | `preparar_cotizacion`: queda «solicitada» con la tarjeta 🟡 | `cotizacion-nueva.service.ts` (BelIA ya la arma para el equipo); el embudo de consultas para los tipos que entran como consulta; el mínimo de 10 personas | Tarjeta en la ficha con «Sí, aplicar»; la nota en la bitácora firmada BelIA | Un paseo de 40 personas pedido por chat queda como requerimiento con sus datos | Mediano |
+| 8 · La reserva preparada | `preparar_reserva`: la deja lista; recepción confirma | `AlohaClient` ya crea reservas (cierre de cabañas de grupos); los datos de la ficha «Datos de reserva» | Reserva con tarifa real; vuelve a mirar la disponibilidad al aplicar; plazo de 48 horas y liberación | Una reserva de prueba creada y liberada en Aloha desde el chat | Grande |
+| 9 · El pago que sigue al banco | `leer_comprobante` y `buscar_abono` | `payments/comprobantes/leer-comprobante.service.ts` con su caché; la varita «Ordenar pagos» (detecta el mismo comprobante dos veces) | Cliente de Clay solo lectura (llave T5); estado «por validar» → «está en el banco»; tarjeta «Sí, registrar» | El caso de la 804 (dos transferencias iguales, una ajena) queda bien resuelto en la prueba | Mediano |
+
+**Puerta de salida de la fase B:** una tarde de prueba con Felipe y
+Camila escribiendo como clientes. Se mide cuántos borradores salieron sin
+corregir.
+
+### 11.5 Fase C: los canales reales (producción, uno por uno, cada uno con su OK)
+
+| Sprint | Qué | Requisitos | Listo cuando | Tamaño |
+|---|---|---|---|---|
+| 10 · Messenger e Instagram de Valle del Sol | App de Meta de producción, llaves en Railway, modo «Sugiere» | Fases A y B aprobadas; el agente de Meta sigue apagado; T8 | Una semana atendiendo desde Eventia, sin mensajes perdidos contra Business Suite | Chico |
+| 11 · WhatsApp 2 | Según T2: (a) la cuenta es de Valle del Sol → Eventia se suma al mismo número; (b) es de Aloha → responder por la API de Aloha si la abren (T3), o migrar con su ayuda; (c) nada de eso → solo leer | T1, T2, T3; 2 plantillas aprobadas | Las 16 sin responder de hoy quedan en cero y se mantienen | Mediano |
+| 12 · Canales de Aloha (Booking, Airbnb, Expedia) | Leer y sugerir; la persona pega la respuesta en Aloha, o sale sola si Aloha abre el envío | El conector de Aloha ya autorizado (`aloha/conector/`), al que se le suman las conversaciones | Las consultas de las plataformas aparecen en la bandeja con su respuesta sugerida | Mediano |
+| 13 · Tablero de atención | Tiempo a la primera respuesta, sin responder, de qué canal salió cada cotización y reserva, gasto de IA y de WhatsApp | `uso_de_ia`; el origen del lead (mig. 110) | Felipe ve los números de la semana en una pantalla | Chico |
+| 14 · WhatsApp 8585 | Coexistencia por el proveedor elegido en T7: el teléfono sigue, Eventia ve y responde | T1, T7; avisar al equipo que las listas de difusión quedan solo para leer; traer los últimos 6 meses | El equipo sigue usando el teléfono y BelIA sugiere en la bandeja | Mediano |
+
+El 8585 va al final a propósito: es el canal principal y el único con
+riesgo de afectar la operación. Entra cuando todo lo demás ya funciona.
+
+### 11.6 Fase D: la autonomía (la escalera del §5.6)
+
+| Sprint | Qué | Sube cuando | Tamaño |
+|---|---|---|---|
+| 15 · El contador | Cada acción muestra su racha («Responder lo verde: 18 de 30 sin corregir»); una corrección la vuelve a cero y propone la lección | — | Chico |
+| 16 · Responde sola lo verde | Interruptor por canal. Messenger e Instagram primero, después WhatsApp 2, después Aloha, el 8585 al final | 30 seguidas sin corregir en ese canal | Mediano |
+| 17 · Reserva sola | Peldaño 2: reserva tomada 48 horas, confirmada solo con el abono en el banco, se puede deshacer 1 hora | 30 reservas preparadas aprobadas sin corregir | Mediano |
+| 18 · Cotiza sola | Peldaño 2 para eventos bajo el umbral de cotización grande; sobre el umbral sigue pasando por una persona | 30 cotizaciones preparadas enviadas sin corregir | Mediano |
+
+Lo 🔴 no entra nunca: descuentos, precios fuera del catálogo, anular,
+reembolsos, reclamos.
+
+### 11.7 Fase E: para vender (no ahora)
+
+Sprint 19: que otra empresa conecte sus canales desde «Mi empresa». Para
+eso Eventia tiene que ser «Tech Provider» de Meta (revisión de la app y
+verificación, semanas). Con eso, además, Eventia activaría la coexistencia
+sin un tercero. Se decide cuando Valle del Sol lleve un par de meses
+funcionando; no bloquea nada de lo anterior.
+
+### 11.8 Lo que decide Felipe, con mi recomendación
+
+| N° | Decisión | Recomendación | Cuándo |
+|---|---|---|---|
+| D1 | ¿Aprobar este roadmap y partir? | Sí: T1, T2, T3 y T4 esta semana | Ahora |
+| D2 | WhatsApp 2: ¿número de BelIA? | Sí. Ya está en la API, hoy casi no se atiende y deja el 8585 intacto | Tras T2 |
+| D3 | ¿Quién aprueba qué al principio? | Recepción las reservas, vendedores las cotizaciones, y todo con copia a Felipe el primer mes | Sprint 7 |
+| D4 | ¿BelIA da los datos bancarios? | Solo con cotización o reserva ya preparada, tomados de Mi empresa | Sprint 8 |
+| D5 | ¿Horario? | Lo 🟢 las 24 horas; lo demás avisa «te responde el equipo mañana» fuera de 9 a 19 | Sprint 5 |
+| D6 | ¿Modelo y cupo de la IA para clientes? | Sonnet para conversar y Haiku para clasificar; cupo aparte de US$ 50 al mes, medido la primera semana | Sprint 5 |
+| D7 | ¿Proveedor para el 8585? | Se decide con las dos cotizaciones de T7 | Sprint 14 |
+| D8 | ¿Qué hacer con el agente de Meta? | Dejarlo apagado como respaldo; no se borra | Sprint 10 |
+
+### 11.9 El correo a Aloha (T3): las siete preguntas
+
+1. ¿Se puede responder por API, con texto libre, los mensajes de Booking,
+   Airbnb, Expedia y Agoda?
+2. ¿Hay un aviso (webhook) cuando entra un mensaje nuevo?
+3. ¿Qué canales llegan hoy a la bandeja de mensajes?
+4. ¿Los adjuntos (fotos, comprobantes) vienen por API?
+5. Si hoy no se puede, ¿está en sus planes y para cuándo?
+6. WhatsApp: ¿se puede responder por API con texto libre dentro de las 24
+   horas, y no solo con plantillas?
+7. WhatsApp: ¿la cuenta de WhatsApp de nuestro número está a nombre de
+   Valle del Sol o de Aloha? Si quisiéramos conectarla también a otro
+   sistema, o moverla, ¿cómo se hace?
+
+### 11.10 Lo que cuesta (por confirmar con los primeros números)
+
+| Concepto | Cuánto | Nota |
+|---|---|---|
+| Messenger e Instagram | $0 | La API no se cobra |
+| WhatsApp dentro de las 24 horas | 1.000 mensajes gratis al mes por número; después se cobra | Regla de Meta desde el 01-10-2026. La tarifa de Chile está en la lista de precios de Meta, en pesos; falta leerla |
+| WhatsApp con plantilla | Se cobra cada una | Solo para retomar después de 24 horas |
+| Proveedor para el 8585 | Mensualidad, por cotizar (T7) | Solo desde el sprint 14 |
+| IA | Cupo propio (D6) | Hoy BelIA del equipo corre en Opus con tope de US$ 100; la de clientes parte en un modelo más barato |
+
+### 11.11 Cómo se mide que funciona
+
+| Número | Hoy | Meta |
+|---|---|---|
+| Conversaciones sin responder en WhatsApp 2 | 16 de 41 (la más antigua, 18 días) | 0 al cierre de cada día |
+| Tiempo a la primera respuesta | No se mide | Menos de 2 minutos con BelIA; menos de 1 hora hábil si pasa a una persona |
+| Borradores enviados sin corregir | — | 80 % antes de soltar un canal |
+| Cotizaciones y reservas que nacen de un chat | No se sabe | Se cuenta por canal desde el sprint 13 |
+| Mensajes perdidos entre Meta y Eventia | — | 0 en la semana de prueba de cada canal |
+
+### 11.12 Los riesgos y cómo se cubren
+
+| Riesgo | Cobertura |
+|---|---|
+| Meta demora la verificación | T1 parte hoy; Messenger e Instagram no la necesitan |
+| Aloha no abre el envío por API | Los canales de las plataformas quedan en «sugerir y pegar»; WhatsApp 2 se resuelve por Meta (T2) |
+| La cuenta de WhatsApp 2 es de Aloha y no la liberan | Queda solo para leer, o se apaga y todo va al 8585 |
+| BelIA responde algo equivocado a un cliente | Modo «Sugiere» hasta cumplir la racha; lo 🔴 nunca; precios solo de catálogo y Aloha |
+| El 8585 se ve afectado al conectarlo | Va al final, por un proveedor, y se puede desconectar desde el teléfono |
+| El gasto de IA o de WhatsApp se dispara | Cupo aparte, contador en el tablero y BelIA no inicia conversaciones |
+| Dos sistemas contestando a la vez | El agente de Meta apagado; los ecos callan a BelIA |
+| La bandeja se vuelve otro lugar más que mirar | El sprint 10 reemplaza Business Suite; no se suma |
+
+### 11.13 Reglas del trabajo
+
+- Sprints cortos, uno a la vez, cada uno con algo que se ve en el
+  laboratorio.
+- Fable planea y revisa; Opus programa hasta el laboratorio; producción la
+  sube Fable con el OK de Felipe en cada paso.
+- Nunca un mensaje real a un cliente para probar: página, Instagram y
+  número de prueba.
+- El mapa del módulo (`mapa/26_CONVERSACIONES.md`) nace con el sprint 1 y
+  se mantiene en el mismo commit que el código.
+- Cada lección de una corrección se propone al cerebro; la aprueba
+  administración.
