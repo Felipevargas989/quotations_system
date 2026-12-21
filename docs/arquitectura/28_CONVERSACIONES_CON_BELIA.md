@@ -216,6 +216,39 @@ recepción, vendedores y administración.
 - **Responde sola lo verde**: BelIA manda sola lo 🟢; lo 🟡 sigue
   esperando el OK. Se prende por canal, cuando Felipe lo decida.
 
+### 5.6 La escalera de la autonomía (Felipe, 21-12-2026)
+
+Felipe: *«la idea es que de a poco cimentemos la autonomía y que pueda
+cotizar y reservar solo, sin pasar por el error humano de nuestra
+revisión»*. El 🟡 no es para siempre: es el punto de partida. Cada acción
+sube de peldaño por separado y por canal, **cuando los números lo
+muestran**, nunca por confianza.
+
+| Peldaño | Qué hace BelIA | Para subir al siguiente |
+|---|---|---|
+| 1 · Sugiere | Escribe la respuesta o arma la cotización o la reserva; una persona la manda o la aprueba | 30 seguidas de esa acción aprobadas **sin corregir nada** |
+| 2 · Hace sola y avisa | La hace sola y avisa en la bandeja; una persona puede deshacerla dentro de 1 hora | 30 días sin que nadie deshaga ni corrija una |
+| 3 · Sola | La hace sola; queda en la bitácora y en el resumen del día | — |
+
+- **Se mide solo:** cada propuesta guarda si se aprobó tal cual, se
+  corrigió (y qué) o se rechazó. La bandeja muestra el contador de cada
+  acción («Reserva de cabaña: 18 de 30 sin corregir»). Una corrección
+  vuelve el contador a cero y la lección queda en el cerebro.
+- **Sube Felipe**, con un interruptor por acción y por canal (Permisos por
+  cargo, doc 22). El sistema avisa cuando una acción ya cumplió; nunca se
+  sube sola.
+- **Baja sola:** si en el peldaño 2 o 3 alguien deshace o corrige una, esa
+  acción vuelve al peldaño 1 y avisa.
+- **Las acciones, por separado:** responder lo 🟢 · cotizar un evento ·
+  reservar una cabaña · dar los datos para pagar · validar un pago contra
+  el banco. Cada una tiene su propia escalera.
+- **La reserva sola** confirma recién con el abono **en el banco** (Clay),
+  no con el comprobante. Sin abono, BelIA puede dejarla tomada solo por el
+  plazo de la casa (48 horas en cabañas) y la libera sola si no llega.
+- **Lo 🔴 no tiene escalera:** precios fuera del catálogo, descuentos,
+  anular, reembolsos, reclamos y hablar de otro cliente siguen siempre en
+  manos de una persona.
+
 ## 6. Los sprints (propuesta)
 
 | Sprint | Qué | Resultado que se ve |
@@ -228,6 +261,7 @@ recepción, vendedores y administración.
 | 5 | WhatsApp 1 (número de prueba de Meta) y después WhatsApp 2 | — |
 | 6 | Canales de Aloha, solo para leer y sugerir | La respuesta para pegar en Aloha |
 | 7 | Modo «Responde sola lo verde», canal por canal | — |
+| 8 | La escalera (§5.6): el contador de cada acción y los interruptores para subir de peldaño | «Reserva de cabaña: 30 de 30 sin corregir · lista para subir» |
 
 ## 7. Lo que se protege
 
