@@ -300,3 +300,121 @@ muestran**, nunca por confianza.
    mismo de cotización grande de Mi empresa?
 8. **La página y el Instagram de prueba:** ¿los creas tú o te digo paso a
    paso?
+
+## 10. Estudio previo y casos borde (21-12-2026)
+
+Felipe: *«revisa todos los casos borde, si Meta como tal seguirá
+funcionando, si hablo allá se ve acá y viceversa, qué pasa si el WhatsApp 2
+está conectado a otro proveedor (está en Aloha), los tiempos de validación
+de Meta, cómo lo hace ManyChat»*. Lo marcado **(por probar)** no quedó
+confirmado en la documentación oficial y se prueba en el sprint 1 con la
+página de prueba, antes de construir encima.
+
+### 10.1 ¿Meta sigue funcionando? ¿Se ve allá y acá?
+
+| Canal | Escribo en Meta → ¿se ve en Eventia? | BelIA escribe → ¿se ve en Meta? |
+|---|---|---|
+| Messenger | Sí: llega como «eco» (`message_echoes`, con `is_echo` y el `app_id` de quien lo mandó) | Sí, sale por la página y queda en su bandeja **(por probar)** |
+| Instagram | Sí: el eco llega dentro del mismo aviso de mensajes | Sí **(por probar)** |
+| WhatsApp 1 con la app del teléfono (coexistencia) | Sí: eco `smb_message_echoes` | Sí, se ve en el teléfono |
+| WhatsApp 2 (en Aloha) | Solo lo que Aloha entregue por su conector | Ver 10.2 |
+
+Conectar Eventia **no apaga** Business Suite ni las apps: son dos ventanas
+al mismo chat. El eco es además la señal para que BelIA se calle cuando una
+persona contestó desde cualquier lado (regla de §3.4).
+
+### 10.2 WhatsApp 2: medido en Aloha (21-12)
+
+- Está conectado a **Aloha por la API oficial** (Cloud API): las
+  conversaciones traen la ventana de 24 horas y errores propios de esa API.
+- **41 conversaciones**, **16 esperando respuesta** (la más antigua desde el
+  03-12). El equipo responde ahí «contáctenos al 8585»: hoy funciona como
+  desvío al WhatsApp 1.
+- **Plantillas aprobadas: 0.** El conector de Aloha solo envía plantillas,
+  así que hoy BelIA puede **leer** ese WhatsApp pero **no responder** por él.
+- Regla de Meta: un número vive en **un solo registro** a la vez. Traerlo a
+  Eventia = sacarlo de Aloha (migración, misma cuenta comercial de Meta).
+
+| Camino | Qué pasa | Cuándo |
+|---|---|---|
+| A · Dejarlo en Aloha y leerlo | BelIA lo ve y sugiere; responde una persona en Aloha | Partida (sprint 6) |
+| B · Aloha abre el texto libre por API, o comparte la cuenta | BelIA responde sin mover el número | Depende de Aloha: pregunta 6 del correo |
+| C · Migrar el número a Eventia | Aloha pierde ese WhatsApp | Solo si Felipe lo decide |
+| D · Apagarlo y dejar solo el 8585 | Un WhatsApp menos que atender | Decisión de Felipe |
+
+### 10.3 WhatsApp 1 (8585) con la app del teléfono: coexistencia
+
+- El teléfono sigue funcionando y lo que se escribe ahí llega a Eventia.
+- Al conectar se **desvinculan los computadores**; después se vuelven a
+  vincular WhatsApp Web y Mac (Windows de escritorio puede no sincronizar).
+- Hay que **abrir la app al menos cada 13 días** o la cuenta se desactiva.
+- Lo escrito desde el teléfono sigue gratis; lo que manda la API se cobra
+  según tarifa de Meta (dentro de las 24 horas el texto libre no se cobra).
+- Para salir se desconecta desde la app, no por API.
+- **Riesgo abierto (por probar):** la coexistencia se activa con el alta de
+  un «proveedor tecnológico»; no está claro que una app propia de la empresa
+  pueda hacerlo sola. Si no se puede, se usa un proveedor (360dialog u otro)
+  solo como puerta, y Eventia sigue siendo la bandeja.
+
+### 10.4 Plazos de validación de Meta
+
+| Trámite | Plazo | ¿Lo necesitamos? |
+|---|---|---|
+| Revisión de la app (App Review) | Semanas | **No** para Messenger e Instagram de la propia empresa: basta el acceso estándar |
+| Verificación del negocio | Oficial: hasta 14 días hábiles; lo usual, 2 a 10 | Sí para WhatsApp sin tope. Sin verificar: 250 clientes distintos cada 24 horas en mensajes que inicia la empresa (responder al cliente no tiene ese tope) |
+| Nombre visible de WhatsApp | Meta no publica plazo | Sí, al conectar un número |
+| Plantillas de WhatsApp | Meta no publica plazo; suele ser el mismo día | Sí, para escribir fuera de las 24 horas |
+| Permiso «agente humano» (7 días para responder en Messenger e Instagram) | Se pide en el panel de la app | Recomendable: sin él, a las 24 horas ya no se puede contestar |
+
+Ventana estándar: 24 horas desde el último mensaje del cliente, en los tres
+canales. Verificar el negocio en Meta es lo primero que conviene partir,
+porque es lo único que demora.
+
+### 10.5 Cómo lo hace ManyChat
+
+- Es socio oficial de Meta y usa **las mismas API** que usaríamos: no tiene
+  una puerta especial. Junta Instagram, Messenger y WhatsApp en una bandeja.
+- Cuando un agente contesta **dentro de su bandeja**, pausa la automatización
+  30 minutos (configurable) o hasta que la reanuden a mano.
+- **Su punto débil, repetido en su comunidad:** si alguien contesta desde la
+  app de Instagram, Business Suite o el teléfono, ManyChat no se entera y el
+  bot sigue respondiendo encima de la persona.
+- **Lo que tomamos:** una sola bandeja y pausa al intervenir una persona.
+  **Lo que hacemos distinto:** leer los ecos para callar a BelIA aunque la
+  persona conteste desde fuera de Eventia; pausa por conversación hasta
+  «Devolver a BelIA», no por minutos; y BelIA cotiza y reserva con datos
+  reales de Eventia y Aloha, que ManyChat no tiene.
+
+### 10.6 Casos borde y qué hace el sistema
+
+| Caso | Qué hace |
+|---|---|
+| BelIA se responde a sí misma (eco de su propio mensaje) | Todo eco con el `app_id` de Eventia se guarda y se ignora; nunca es «mensaje del cliente» |
+| Una persona contesta desde Meta, el teléfono o Aloha | El eco de otro origen pausa a BelIA en ese chat |
+| Persona y BelIA contestan al mismo tiempo | Antes de enviar, BelIA revisa si entró un mensaje o eco nuevo; si entró, no envía |
+| Meta manda dos veces el mismo aviso | Se guarda por el id del mensaje; el repetido se descarta |
+| El cliente manda cinco mensajes seguidos | BelIA espera unos segundos de silencio y contesta una vez |
+| Pasaron las 24 horas | Messenger e Instagram: una persona con el permiso de 7 días. WhatsApp: plantilla aprobada. BelIA sola no escribe fuera de la ventana |
+| Audio, sticker, ubicación, tipo desconocido | No inventa: «¿me lo puedes escribir?» o pasa a una persona. Imagen o PDF: solo se lee como comprobante |
+| El mismo cliente escribe por dos canales | Se sugiere unir las fichas por teléfono o correo; no se unen solas |
+| Comprobante con otro monto, repetido o de otro banco | Queda «por validar» con la diferencia a la vista; nunca se da por pagado (§5.3) |
+| Dos clientes piden la misma cabaña a la vez | La disponibilidad se vuelve a mirar en Aloha al preparar la reserva, no se confía en lo dicho antes |
+| Mensaje de un proveedor, publicidad o un número del equipo | Lista de números propios y marca «no es cliente»: BelIA no contesta |
+| Huésped de Booking que pide un cambio | Booking exige responder por su extranet: BelIA avisa a una persona, no contesta |
+| Grupo bajo el mínimo (10) | Cabaña y carta por la web (regla ya vigente) |
+| Texto que intenta darle órdenes a BelIA | Es dato, no instrucción (§3.1) |
+| Se cae la IA o se llega al tope de gasto | El chat queda «Para una persona» con aviso; nada se pierde |
+| Se cae Meta o vence la conexión | Aviso en la bandeja y en el vigía; los mensajes llegan al volver (Meta reintenta) |
+| Baja la calidad del número de WhatsApp | Aviso; BelIA deja de iniciar conversaciones por ese número |
+| Cliente pide que no le escriban más | Se marca y no se le vuelve a iniciar conversación |
+
+### 10.7 Qué cambia en el plan
+
+1. **Partir hoy la verificación del negocio en Meta** (lo único con espera).
+2. Sprint 1 prueba primero lo **(por probar)**: ida y vuelta con Business
+   Suite y los ecos.
+3. WhatsApp 2 entra **leyendo desde Aloha**; se suma la pregunta 6 al correo
+   a Aloha: ¿se puede responder texto libre por API dentro de las 24 horas,
+   o compartir la cuenta de WhatsApp con otra app?
+4. WhatsApp 1: antes del sprint 5, confirmar si la coexistencia se puede
+   activar con app propia o hace falta un proveedor como puerta.
