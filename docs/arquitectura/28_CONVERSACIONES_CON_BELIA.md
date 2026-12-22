@@ -952,8 +952,8 @@ Felipe: *«Sí, sigue»*, sobre lo que quedó en el §15. Migración 260.
   escribe. Avisa, no bloquea.
 - **Motivo al cerrar.** Reservó o compró · Consulta resuelta · Sin fecha
   disponible · Le pareció caro · Dejó de responder · Ayuda a un cliente ·
-  Spam o equivocado. Cada cierre se guarda aparte, para contar. La lista es
-  una **propuesta**: Felipe todavía no la revisa.
+  Spam o equivocado. Cada cierre se guarda aparte, para contar. La lista
+  la aprobó Felipe el 22-12-2026: *«Sí, me sirven»*.
 - **Fotos y archivos.** Se copian al depósito privado apenas llegan, porque
   el enlace de Meta vence. Se abren dentro de Eventia y solo si se ve el
   canal. Tope 25 MB.
