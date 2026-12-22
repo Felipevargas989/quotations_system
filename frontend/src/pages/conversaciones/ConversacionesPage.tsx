@@ -307,7 +307,7 @@ export default function ConversacionesPage() {
                       ? "Nada calza con la búsqueda."
                       : canales.some((c) => c.activo)
                         ? VISTAS.find((v) => v.id === vista)?.vacia
-                        : "Falta conectar una página en «Canales»."}
+                        : "No hay canales conectados que puedas ver."}
               </p>
             )}
           </div>

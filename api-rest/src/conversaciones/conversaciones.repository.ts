@@ -31,6 +31,8 @@ export interface Canal {
   llave_cifrada: string | null;
   activo: boolean;
   ultimo_error: string | null;
+  /** Privado: los user_id que lo ven (migración 258). */
+  solo_para: string[] | null;
 }
 
 export interface Conversacion {
@@ -100,7 +102,7 @@ export class ConversacionesRepository {
   }
 
   async guardarCanal(
-    canal: Omit<Canal, 'id' | 'activo' | 'ultimo_error'> & {
+    canal: Omit<Canal, 'id' | 'activo' | 'ultimo_error' | 'solo_para'> & {
       conectado_por_nombre: string | null;
     },
   ): Promise<void> {
@@ -137,12 +139,15 @@ export class ConversacionesRepository {
 
   async lista(
     companyId: number,
+    canales: number[],
     o: { vista: Vista; orden: Orden; sinResponder: boolean },
   ): Promise<Conversacion[]> {
+    if (!canales.length) return [];
     let q = this.supabase.client
       .from('conversaciones')
       .select(DE_LA_CONVERSACION)
-      .eq('company_id', companyId);
+      .eq('company_id', companyId)
+      .in('canal_id', canales);
     if (o.vista === 'cerradas') q = q.eq('estado', 'cerrada');
     if (o.vista === 'abiertas')
       q = q.neq('estado', 'cerrada').or(enLaBandeja());
@@ -165,11 +170,16 @@ export class ConversacionesRepository {
   }
 
   /** Cuántas esperan respuesta: abiertas y con el cliente al final. */
-  async cuantasSinResponder(companyId: number): Promise<number> {
+  async cuantasSinResponder(
+    companyId: number,
+    canales: number[],
+  ): Promise<number> {
+    if (!canales.length) return 0;
     const { count, error } = await this.supabase.client
       .from('conversaciones')
       .select('id', { count: 'exact', head: true })
       .eq('company_id', companyId)
+      .in('canal_id', canales)
       .neq('estado', 'cerrada')
       .eq('ultimo_sentido', 'entra')
       .or(enLaBandeja());

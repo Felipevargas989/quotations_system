@@ -33,6 +33,12 @@ const TIPOS = [
   { id: 7, name: 'Club Adulto Mayor', es_particular: false },
 ];
 
+const EQUIPO = [
+  { user_id: 'auth-felipe', full_name: 'Felipe', role: 'administrador' },
+  { user_id: 'auth-camila', full_name: 'Camila', role: 'administrador' },
+  { user_id: 'auth-ope', full_name: 'Operaciones', role: 'operaciones' },
+];
+
 const armar = (
   filas: FilaDePermiso[] = [],
   opciones: {
@@ -40,6 +46,8 @@ const armar = (
     errorAlLeer?: unknown;
     /** El súper administrador de la empresa (doc 22 §10). */
     dueno?: string | null;
+    /** El canal 3 de Conversaciones: para quiénes es privado. */
+    soloPara?: string[] | null;
   } = {},
 ) => {
   const rpc = jest.fn().mockResolvedValue({ error: null });
@@ -74,6 +82,7 @@ const armar = (
           ? {
               select: () => ({
                 eq: () => ({
+                  order: () => Promise.resolve({ data: EQUIPO, error: null }),
                   eq: () => ({
                     maybeSingle: () =>
                       Promise.resolve({
@@ -84,27 +93,46 @@ const armar = (
                 }),
               }),
             }
-          : tabla === 'client_types'
+          : tabla === 'canales_de_conversacion'
             ? {
                 select: () => ({
-                  eq: () => ({ order: () => ({ order: leerTipos }) }),
+                  eq: () => ({
+                    order: () =>
+                      Promise.resolve({
+                        data: [
+                          {
+                            id: 3,
+                            tipo: 'messenger',
+                            nombre: 'Página',
+                            solo_para: opciones.soloPara ?? null,
+                          },
+                        ],
+                        error: null,
+                      }),
+                  }),
                 }),
               }
-            : {
-                select: () => ({
-                  eq: () => ({
-                    order: () => ({
-                      limit: () => ({
-                        maybeSingle: () =>
-                          Promise.resolve({
-                            data: opciones.ultimo ?? null,
-                            error: null,
-                          }),
+            : tabla === 'client_types'
+              ? {
+                  select: () => ({
+                    eq: () => ({ order: () => ({ order: leerTipos }) }),
+                  }),
+                }
+              : {
+                  select: () => ({
+                    eq: () => ({
+                      order: () => ({
+                        limit: () => ({
+                          maybeSingle: () =>
+                            Promise.resolve({
+                              data: opciones.ultimo ?? null,
+                              error: null,
+                            }),
+                        }),
                       }),
                     }),
                   }),
-                }),
-              },
+                },
   );
   const service = new PermisosService(
     { client: { from, rpc } } as never,
@@ -158,7 +186,11 @@ describe('PermisosService', () => {
 
     it('la pantalla lo muestra con candado y con su nombre', async () => {
       const { service } = armar([], { dueno: 'auth-felipe' });
-      const pantalla = await service.pantalla(EMPRESA, TODOS_LOS_DERECHOS);
+      const pantalla = await service.pantalla(
+        EMPRESA,
+        TODOS_LOS_DERECHOS,
+        'auth-felipe',
+      );
       expect(pantalla.superAdministrador).toBe('Felipe Vargas');
       expect(
         pantalla.permisos.find((p) => p.clave === 'catalogo_productos')
@@ -208,7 +240,11 @@ describe('PermisosService', () => {
     const { service } = armar([
       { cargo: 'vendedor', permiso: 'postventa', prendido: true },
     ]);
-    const p = await service.pantalla(EMPRESA, ['base', 'asistente'] as never);
+    const p = await service.pantalla(
+      EMPRESA,
+      ['base', 'asistente'] as never,
+      'auth-felipe',
+    );
     const fila = (clave: string) => p.permisos.find((x) => x.clave === clave)!;
     expect(fila('usuarios').candado).toBe('fijo');
     expect(fila('usuarios').celdas.administrador).toEqual({
@@ -317,7 +353,11 @@ describe('PermisosService', () => {
         prendido: false,
       },
     });
-    const p = await service.pantalla(EMPRESA, TODOS_LOS_DERECHOS);
+    const p = await service.pantalla(
+      EMPRESA,
+      TODOS_LOS_DERECHOS,
+      'auth-felipe',
+    );
     expect(p.ultimoCambio).toEqual({
       quien: 'Felipe',
       cuando: '2026-11-05T21:30:00Z',
@@ -332,7 +372,11 @@ describe('PermisosService', () => {
   // LOS TIPOS DE CLIENTE DE CADA CARGO (doc 22 §9).
   it('la pantalla trae los tipos: de fábrica, recepción solo los particulares', async () => {
     const { service } = armar();
-    const p = await service.pantalla(EMPRESA, TODOS_LOS_DERECHOS);
+    const p = await service.pantalla(
+      EMPRESA,
+      TODOS_LOS_DERECHOS,
+      'auth-felipe',
+    );
     expect(p.tipos.map((t) => t.nombre)).toEqual([
       'Particulares',
       'Empresas',
@@ -421,5 +465,100 @@ describe('PermisosService', () => {
       'Club Adulto Mayor',
     ]);
     expect(await service.tiposDelCargo(EMPRESA, 'operaciones')).toBeNull();
+  });
+
+  // QUIÉN VE CADA CANAL (doc 28 §14, 22-12-2026).
+  describe('los canales de Conversaciones', () => {
+    const conModulo = {
+      ...quien,
+      derechos: [
+        ...(TODOS_LOS_DERECHOS as unknown as string[]),
+        'conversaciones',
+      ] as never,
+    };
+    const camila = { ...conModulo, id: 'auth-camila', full_name: 'Camila' };
+    const canal = { id: 3, solo_para: null };
+    const como = (id: string, role: UserRole) => ({
+      id,
+      company_id: EMPRESA,
+      role,
+    });
+
+    it('sin el módulo, la pantalla no los lee', async () => {
+      const { service } = armar();
+      const p = await service.pantalla(EMPRESA, TODOS_LOS_DERECHOS, quien.id);
+      expect([p.canales, p.personas]).toEqual([[], []]);
+    });
+
+    it('de fábrica prendidos, y solo se eligen personas que ven Conversaciones', async () => {
+      const { service } = armar();
+      const p = await service.pantalla(EMPRESA, conModulo.derechos, quien.id);
+      expect(p.canales[0].celdas.recepcion).toEqual({
+        prendido: true,
+        fabrica: true,
+      });
+      expect(p.deFabrica).toBe(true);
+      expect(p.personas.map((x) => x.nombre)).toEqual(['Felipe', 'Camila']);
+    });
+
+    it('apagar un cargo se guarda como un permiso más y rige al instante', async () => {
+      const filas: FilaDePermiso[] = [];
+      const { service, rpc } = armar(filas);
+      const recepcion = como('r', UserRole.RECEPCION);
+      expect(await service.canalesQueVe(recepcion, [canal])).toHaveLength(1);
+      rpc.mockImplementation(() => {
+        filas.push({ cargo: 'recepcion', permiso: 'canal:3', prendido: false });
+        return Promise.resolve({ error: null });
+      });
+      await service.cambiarCanal(conModulo, UserRole.RECEPCION, 3, false);
+      expect(rpc).toHaveBeenCalledWith(
+        'permisos_por_cargo_cambiar',
+        expect.objectContaining({ p_permiso: 'canal:3', p_de_fabrica: true }),
+      );
+      expect(await service.canalesQueVe(recepcion, [canal])).toEqual([]);
+    });
+
+    it('privado: lo cambian quienes lo ven o el súper administrador', async () => {
+      const cerrado = armar([], { soloPara: ['auth-felipe'] });
+      await expect(
+        cerrado.service.canalPrivado(camila, 3, null),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        cerrado.service.cambiarCanal(camila, UserRole.VENDEDOR, 3, false),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(cerrado.rpc).not.toHaveBeenCalled();
+
+      await cerrado.service.canalPrivado(conModulo, 3, null);
+      expect(cerrado.rpc).toHaveBeenCalledWith(
+        'canal_privado_cambiar',
+        expect.objectContaining({ p_canal_id: 3, p_personas: null }),
+      );
+
+      olvidarDueno(EMPRESA);
+      const delDueno = armar([], {
+        soloPara: ['auth-camila'],
+        dueno: 'auth-felipe',
+      });
+      await delDueno.service.canalPrivado(conModulo, 3, ['auth-felipe']);
+      expect(delDueno.rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('no se elige a alguien de otra empresa, ni un canal ajeno', async () => {
+      const { service, rpc } = armar();
+      await expect(
+        service.canalPrivado(conModulo, 3, ['auth-ajeno']),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.canalPrivado(conModulo, 99, null),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('si los permisos no se pueden leer, no se muestra nada', async () => {
+      const { service } = armar([], { errorAlLeer: { message: 'caída' } });
+      await expect(
+        service.canalesQueVe(como('r', UserRole.RECEPCION), [canal]),
+      ).rejects.toBeTruthy();
+    });
   });
 });

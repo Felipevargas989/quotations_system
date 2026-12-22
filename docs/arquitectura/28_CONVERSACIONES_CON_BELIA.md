@@ -867,3 +867,41 @@ Páginas: `help.manychat.com/en/articles/` 17742012 (Inbox), 17742307
 (asignación), 17742014 (ventanas), 17742130 (comportamiento), 17742114
 (objetivos), 17742127 (conocimiento), 17742092 (respuestas) y 17742168 (paso
 de IA).
+
+## 14. Quién ve cada canal (22-12-2026)
+
+Felipe: *«dentro del menú de permisos coloques quién ve qué cosas (…) quién
+ve el WhatsApp 1, el WhatsApp 2, TikTok (…) si defino que todos lo pueden
+ver, todos (…) si quiero que algún canal esté privado para alguien (…) lo
+liberamos solamente para ese alguien»*.
+
+**La regla.** Mi empresa → Usuarios → Permisos por cargo, bloque «Canales de
+Conversaciones». Una fila por canal conectado:
+
+- **Por cargo:** un interruptor por cargo. De fábrica, todos prendidos: un
+  canal nuevo nace visible para quienes atienden. Son dos llaves, como los
+  tipos de cliente (doc 22 §9): el permiso «Conversaciones» y el canal.
+  Un cargo sin «Conversaciones» sale con candado.
+- **Privado:** solo las personas elegidas, sin importar su cargo. Hace falta
+  porque dos personas pueden tener el mismo cargo (Felipe y Camila son
+  administradores). Reemplaza a los cargos mientras está puesto.
+- **Quién cambia un canal privado:** las personas que lo ven y el súper
+  administrador. Otro administrador no se lo puede abrir solo. «Volver a lo
+  de fábrica» repone los cargos y no abre los privados.
+- **Un canal que no ves no existe:** ni sus chats, ni su contador, ni su
+  nombre en los filtros. Tampoco se abre con la dirección del chat.
+
+**Cómo lo cumple el motor.** Por cargo, `permisos_por_cargo` con la clave
+`canal:<id>`; privado, `canales_de_conversacion.solo_para` (migración 258).
+La cuenta es `veElCanal` (`auth/permisos.ts`); la aplica
+`ConversacionesService` en todas sus puertas. Si los permisos no se pueden
+leer, no se muestra nada.
+
+**Los canales que faltan.** WhatsApp 1, WhatsApp 2 y TikTok aparecen solos en
+el bloque cuando se conecten. Booking, Airbnb y Expedia no tienen resuelta su
+conexión (§12): no se muestran hasta entonces.
+
+**Para BelIA (sprint 5).** Sus herramientas sobre los chats tienen que usar
+la misma cuenta: no puede contarle a alguien lo de un canal que no ve.
+
+**Estado:** programado en el laboratorio.

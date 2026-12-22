@@ -1,6 +1,7 @@
 import { API_ROUTES } from "../constants/api.routes";
 import { Permiso, UserRole } from "../constants/permissions";
 import { apiRequest } from "./api";
+import type { TipoDeCanal } from "./conversaciones.service";
 
 // LOS PERMISOS POR CARGO (doc 22, 05-11-2026): la pantalla de Mi empresa →
 // Usuarios → Permisos por cargo. El catálogo, los nombres y lo de fábrica
@@ -29,6 +30,23 @@ export interface FilaDeTipo {
   celdas: Record<UserRole, CeldaDePermiso>;
 }
 
+/** Un canal de Conversaciones (doc 28 §14). */
+export interface FilaDeCanal {
+  id: number;
+  tipo: TipoDeCanal;
+  nombre: string;
+  celdas: Record<UserRole, CeldaDePermiso>;
+  /** Privado: solo estas personas. null = manda el cargo. */
+  soloPara: string[] | null;
+  editable: boolean;
+}
+
+export interface PersonaDelCanal {
+  id: string;
+  nombre: string;
+  cargo: UserRole;
+}
+
 export interface UltimoCambio {
   quien: string | null;
   cuando: string;
@@ -44,6 +62,9 @@ export interface PantallaDePermisos {
   /** Los tipos de cliente de la empresa, en su orden. Un motor sin el
    *  §9 no los manda. */
   tipos?: FilaDeTipo[];
+  /** Sin el módulo Conversaciones, vacíos. */
+  canales?: FilaDeCanal[];
+  personas?: PersonaDelCanal[];
   /** El nombre del súper administrador de la empresa, o null si no tiene
    *  (doc 22 §10). Un motor anterior no lo manda. */
   superAdministrador?: string | null;
@@ -70,6 +91,28 @@ export const cambiarTipo = async (cambio: {
     API_ROUTES.PERMISOS_TIPOS,
     "PUT",
     cambio,
+  )) as PantallaDePermisos;
+
+export const cambiarCanal = async (cambio: {
+  cargo: UserRole;
+  canal: number;
+  prendido: boolean;
+}): Promise<PantallaDePermisos> =>
+  (await apiRequest(
+    API_ROUTES.PERMISOS_CANALES,
+    "PUT",
+    cambio,
+  )) as PantallaDePermisos;
+
+/** Solo para esas personas; con `null`, vuelve a mandar el cargo. */
+export const canalPrivado = async (
+  canal: number,
+  personas: string[] | null,
+): Promise<PantallaDePermisos> =>
+  (await apiRequest(
+    `${API_ROUTES.PERMISOS_CANALES}/${String(canal)}/personas`,
+    "PUT",
+    { personas },
   )) as PantallaDePermisos;
 
 export const volverAFabrica = async (): Promise<PantallaDePermisos> =>
