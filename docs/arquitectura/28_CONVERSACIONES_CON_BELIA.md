@@ -489,6 +489,21 @@ corregir.
 | 13 · Tablero de atención | Tiempo a la primera respuesta, sin responder, de qué canal salió cada cotización y reserva, gasto de IA y de WhatsApp | `uso_de_ia`; el origen del lead (mig. 110) | Felipe ve los números de la semana en una pantalla | Chico |
 | 14 · WhatsApp 8585 | Coexistencia por el proveedor elegido en T7: el teléfono sigue, Eventia ve y responde | T1, T7; avisar al equipo que las listas de difusión quedan solo para leer; traer los últimos 6 meses | El equipo sigue usando el teléfono y BelIA sugiere en la bandeja | Mediano |
 
+**Plan B del sprint 12 (Felipe, 21-12-2026):** si Aloha no abre el envío por
+API, las plataformas de viaje no se atienden en su chat: se deja una
+**respuesta tipo** que invita a escribir por WhatsApp, con el número de
+BelIA, y la conversación sigue en la bandeja. Solo para las plataformas;
+Messenger e Instagram se atienden donde el cliente escribe.
+- Reserva confirmada (Booking, Expedia, Agoda, Airbnb): mensaje automático
+  con el número. Y como Eventia ya recibe el aviso de Aloha de cada reserva,
+  BelIA puede escribir primero por WhatsApp con una plantilla, si la reserva
+  trae teléfono.
+- Consulta de Airbnb antes de reservar: Airbnb oculta teléfonos y enlaces;
+  ahí la respuesta tipo no lleva número y contesta una persona en Aloha.
+- Cambio de reserva en Booking: Booking exige responder en su extranet.
+- Por confirmar antes de configurar: dónde se programa el mensaje (Aloha o
+  cada plataforma) y las reglas de contacto de cada una.
+
 El 8585 va al final a propósito: es el canal principal y el único con
 riesgo de afectar la operación. Entra cuando todo lo demás ya funciona.
 
