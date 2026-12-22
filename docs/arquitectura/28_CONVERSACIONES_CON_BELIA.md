@@ -460,6 +460,12 @@ se construye en el laboratorio con canales de prueba.
 | 2 · Ida y vuelta | Lo **(por probar)** del §10.1: lo escrito en Business Suite se ve en Eventia y al revés; repetidos descartados; BelIA nunca lee su propio eco | — | Lectura de ecos; guardado por id del mensaje; lista de números propios | Las cuatro pruebas de ida y vuelta pasan y quedan anotadas en el §10.1 | Mediano |
 | 3 · Trabajar en la bandeja | Estados (BelIA · Para una persona · Cerrada), «Tomar el chat», «Devolver a BelIA», asignar, filtros, aviso de lo nuevo sin recargar, adjuntos al depósito privado, reconocer al cliente | `ClientsService.findMatch` (el aviso de parecido); el depósito privado; el patrón en vivo de `personas/planEnVivo.ts` | Ficha de la derecha; contador «sin responder» en el menú | Recepción atiende un día entero de prueba sin salir de Eventia | Mediano |
 
+**Sprint 1, estado (21-12-2026):** programado en el laboratorio, con la
+migración 256 y el mapa 26. Falta la prueba real, que espera T4 (página de
+prueba y app de Meta). Dos ajustes al plan: `propuestas_de_conversacion`
+nace con el sprint que la use, y hay un canal `prueba` que no sale a
+ninguna parte, para ensayar la bandeja sin Meta.
+
 **Puerta de salida de la fase A:** Felipe prueba la bandeja en el
 laboratorio. Con esto solo, ya se puede decidir llevar Messenger e
 Instagram a producción sin IA (sprint 10) y dejar de mirar Business Suite.

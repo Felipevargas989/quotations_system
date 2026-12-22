@@ -18,6 +18,7 @@ import { PanelInvalidationInterceptor } from './cache/panel-invalidation.interce
 import { ClientsModule } from './clients/clients.module';
 import { TipoDelEventoGuard } from './clients/tipo-del-evento.guard';
 import { CompaniesModule } from './companies/companies.module';
+import { ConversacionesModule } from './conversaciones/conversaciones.module';
 import { CustomerSatisfactionSurveyModule } from './customer_satisfaction_survey/module';
 import { EmailModule } from './email/email.module';
 import { FacturacionModule } from './facturacion/facturacion.module';
@@ -109,6 +110,7 @@ import { UsoDeIaModule } from './uso-de-ia/uso-de-ia.module';
     FacturacionModule,
     // Los avisos de Aloha, el sistema de las cabañas (doc 26).
     AlohaModule,
+    ConversacionesModule,
   ],
   controllers: [HealthController],
   providers: [

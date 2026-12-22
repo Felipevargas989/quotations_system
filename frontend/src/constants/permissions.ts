@@ -44,7 +44,10 @@ export type Section =
   // (doc 19 §9.5): desde el 05-11, operaciones y el administrador (§9.19,
   // Felipe: «ver, reporte y PDF»). Anular sigue solo del administrador
   // (E5), y eso lo cuida el motor. Con el módulo propio `facturacion`.
-  | "facturacion";
+  | "facturacion"
+  // La bandeja de Messenger e Instagram (doc 28, 21-12-2026): de fábrica,
+  // recepción, vendedores y el administrador. Módulo propio.
+  | "conversaciones";
 
 // Define which roles can access which sections. Desde los permisos por
 // cargo (doc 22, 05-11-2026) solo deciden las secciones sin permiso (Mi
@@ -74,6 +77,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "calendar",
     "configuration",
     "boletas",
+    "conversaciones",
   ],
   vendedor: [
     "requests",
@@ -81,6 +85,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "quotations",
     "quotations_edit",
     "configuration",
+    "conversaciones",
   ],
   operaciones: [
     "requests",
@@ -116,6 +121,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "oportunidades",
     "boletas",
     "facturacion",
+    "conversaciones",
   ],
 };
 
@@ -133,6 +139,7 @@ export type Permiso =
   | "requerimientos"
   | "cotizaciones"
   | "consultas"
+  | "conversaciones"
   | "clientes"
   | "belia"
   | "calendario"
@@ -215,6 +222,7 @@ export const SECTION_PERMISO: Partial<
   marketing: "marketing",
   customer_satisfaction_survey: "encuestas",
   oportunidades: "oportunidades",
+  conversaciones: "conversaciones",
 };
 
 const DE_TODOS: Permiso[] = [
@@ -232,8 +240,8 @@ const DE_TODOS: Permiso[] = [
 // Las boletas y facturas del tarifario, sin el vendedor, y «Facturar
 // eventos», de operaciones y el administrador (doc 19 §9.23, 07-11).
 export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
-  recepcion: [...DE_TODOS, "boletas", "caja_gastos"],
-  vendedor: [...DE_TODOS, "clientes"],
+  recepcion: [...DE_TODOS, "conversaciones", "boletas", "caja_gastos"],
+  vendedor: [...DE_TODOS, "conversaciones", "clientes"],
   operaciones: [
     ...DE_TODOS,
     "clientes",
@@ -251,6 +259,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
   ],
   administrador: [
     ...DE_TODOS,
+    "conversaciones",
     "clientes",
     "postventa",
     "pagos_ordenar",
@@ -383,7 +392,9 @@ export type Derecho =
   | "asistente"
   // La facturación electrónica (doc 19, migración 184): módulo propio de
   // Valle del Sol.
-  | "facturacion";
+  | "facturacion"
+  // La bandeja de los canales de afuera (doc 28, migración 256).
+  | "conversaciones";
 
 export const SECTION_DERECHO: Partial<Record<Section, Derecho>> = {
   payments: "post_venta",
@@ -395,6 +406,7 @@ export const SECTION_DERECHO: Partial<Record<Section, Derecho>> = {
   oportunidades: "oportunidades",
   boletas: "facturacion",
   facturacion: "facturacion",
+  conversaciones: "conversaciones",
 };
 
 export type EmpresaConDerechos =
@@ -443,6 +455,7 @@ export const PLAN_MINIMO: Record<
   // BelIA en todos los planes desde el 04-11-2026 (antes, módulo propio).
   asistente: "cotiza",
   facturacion: null,
+  conversaciones: null,
 };
 
 export const NOMBRE_DEL_PLAN = {
@@ -473,6 +486,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   seguimiento_con_ia: "El seguimiento con IA",
   asistente: "BelIA, la asistente de Eventia",
   facturacion: "La facturación electrónica",
+  conversaciones: "El módulo Conversaciones",
 };
 
 // Las rutas. Igual que ROLE_PERMISSIONS: desde el doc 22 solo decide en
@@ -507,4 +521,5 @@ export const SECTION_ROLES: Record<Section, UserRole[]> = {
   // Facturación: sin el vendedor desde el 07-11 (doc 19 §9.23).
   boletas: ["recepcion", "operaciones", "administrador"],
   facturacion: ROLE_GROUPS.OPERATIONS_AND_UP,
+  conversaciones: ["recepcion", "vendedor", "administrador"],
 };

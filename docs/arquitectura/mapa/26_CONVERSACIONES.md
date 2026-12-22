@@ -1,0 +1,61 @@
+# 26 · Conversaciones
+
+> **Estado: verificado contra el código** al nacer (sprint 1 del doc 28, 21-12-2026). Solo en el laboratorio.
+
+## 1. Qué es
+
+La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entran a Eventia y se responden a mano. El plan completo, con BelIA, es el [doc 28](../28_CONVERSACIONES_CON_BELIA.md). Módulo propio `conversaciones` (migración 256): solo Valle del Sol. Permiso por cargo `conversaciones`: de fábrica, recepción, vendedores y administrador.
+
+## 2. Dónde vive
+
+| Pieza | Archivo |
+|---|---|
+| La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx`, `Canales.tsx` |
+| La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
+| Leer un aviso y revisar su firma | `api-rest/src/conversaciones/meta/entrada.ts` |
+| Hablar con Meta | `api-rest/src/conversaciones/meta/meta.client.ts` |
+| Las reglas | `api-rest/src/conversaciones/conversaciones.service.ts` |
+| La base | `api-rest/src/conversaciones/conversaciones.repository.ts` |
+
+## 3. Las puertas
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /conversaciones` | permiso `conversaciones` | La bandeja (abiertas; `?cerradas=si`) y los canales, sin su llave |
+| `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes |
+| `POST /conversaciones/:id/leida` | permiso `conversaciones` | Pone en cero lo sin leer |
+| `POST /conversaciones/:id/responder` | permiso `conversaciones` | Manda un texto por el canal. Si Meta dice que no, queda guardado como «No salió» con su motivo |
+| `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar o reabrir |
+| `POST /conversaciones/canales` | administrador | Conecta la página dueña de la llave y su Instagram |
+| `DELETE /conversaciones/canales/:id` | administrador | Desconecta y borra la llave; los chats quedan |
+| `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
+| `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
+
+## 4. Las tablas (migración 256)
+
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso.
+
+## 5. Variables del motor
+
+`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503.
+
+## 6. Reglas
+
+- Sin firma válida no se guarda nada.
+- El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
+- Lo que el equipo escribe en Business Suite o en Instagram entra como «Desde Meta» y deja el chat leído.
+- Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.
+- El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
+
+## 7. Lo que falta
+
+- La foto o el archivo se ve con el enlace de Meta, que vence. El sprint 3 lo copia al depósito privado.
+- Tomar o asignar un chat, reconocer al cliente y el contador en el menú: sprint 3.
+- La pantalla pregunta cada 5 y 10 segundos; en vivo, sprint 3.
+
+## 8. Zonas de riesgo
+
+1. **Cambiar `META_APP_SECRET` deja ilegibles las llaves guardadas**: hay que volver a conectar los canales.
+2. **Si la puerta falla una hora seguida, Meta deja de avisar** y hay que volver a conectar la página. Lo que se escribió entremedio no llega solo.
+3. **La firma se revisa sobre el cuerpo crudo** (`rawBody` en `main.ts`): reinterpretar el JSON la rompe con la primera tilde.
+4. **El eco**: si se deja de reconocer, un mensaje propio se vería repetido y, con BelIA, podría contestarse a sí misma.

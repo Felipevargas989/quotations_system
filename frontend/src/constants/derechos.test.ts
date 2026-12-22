@@ -35,8 +35,9 @@ describe("tieneDerecho", () => {
     expect(tieneDerecho({ derechos: ["personal"] }, "marketing")).toBe(false);
   });
 
-  it("las secciones con candado son las nueve que corresponden", () => {
+  it("las secciones con candado son las diez que corresponden", () => {
     expect(SECTION_DERECHO).toEqual({
+      conversaciones: "conversaciones",
       payments: "post_venta",
       logistics: "logistica",
       calendar: "calendario",

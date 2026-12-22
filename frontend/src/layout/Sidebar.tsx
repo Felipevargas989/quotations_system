@@ -8,6 +8,7 @@ import {
   Calendar,
   X,
   MessageCircle,
+  MessagesSquare,
   Receipt,
   Contact,
   Truck,
@@ -102,6 +103,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       derecho: "consultas" as Derecho,
       permiso: "consultas" as Permiso,
       precargar: () => import("../pages/consultas/ConsultasPage.tsx"),
+    },
+    {
+      // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
+      name: "Conversaciones",
+      href: "/conversaciones",
+      icon: MessagesSquare,
+      section: "conversaciones",
+      precargar: () => import("../pages/conversaciones/ConversacionesPage.tsx"),
     },
     {
       name: "Clientes",

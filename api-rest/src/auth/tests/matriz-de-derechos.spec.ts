@@ -6,6 +6,7 @@ import { AsistenteController } from 'src/asistente/asistente.controller';
 import { ClientsController } from 'src/clients/clients.controller';
 import { ConsultasController } from 'src/consultas/consultas.controller';
 import { EventTypesController } from 'src/consultas/event-types.controller';
+import { ConversacionesController } from 'src/conversaciones/conversaciones.controller';
 import { CustomerSatisfactionSurveyController } from 'src/customer_satisfaction_survey/controller';
 import { BoletasController } from 'src/facturacion/boletas/boletas.controller';
 import { FacturasController } from 'src/facturacion/facturas/facturas.controller';
@@ -185,6 +186,13 @@ const ESPERADO: Array<{
     nombre: 'BelIA',
     cls: AsistenteController,
     derecho: 'asistente',
+    abiertas: 0,
+  },
+  {
+    // La bandeja (doc 28, migración 256): módulo propio de Valle del Sol.
+    nombre: 'Conversaciones',
+    cls: ConversacionesController,
+    derecho: 'conversaciones',
     abiertas: 0,
   },
   {

@@ -1,0 +1,128 @@
+import { createHmac, timingSafeEqual } from 'crypto';
+
+// LO QUE LLEGA DE META (doc 28 §4, 21-12-2026). Traduce un aviso de
+// Messenger o de Instagram a la forma única de Eventia. Formatos leídos en
+// la documentación oficial el 21-12-2026.
+
+/** `X-Hub-Signature-256: sha256=<hex>`: HMAC del cuerpo CRUDO con el
+ *  secreto de la app. Meta escapa las tildes (\u00e4) antes de firmar y así
+ *  mismo las manda: por eso se firma lo que llegó, sin reinterpretarlo. */
+export function verificarFirmaMeta(
+  secreto: string,
+  cuerpoCrudo: Buffer,
+  firma: string | undefined,
+): boolean {
+  if (!secreto || !firma) return false;
+  const esperada = Buffer.from(
+    `sha256=${createHmac('sha256', secreto).update(cuerpoCrudo).digest('hex')}`,
+  );
+  const dada = Buffer.from(firma);
+  return dada.length === esperada.length && timingSafeEqual(dada, esperada);
+}
+
+export type TipoDeCanal = 'messenger' | 'instagram' | 'prueba';
+
+export type Adjunto = { tipo: string; url: string | null };
+
+export type MensajeQueLlega = {
+  canal: 'messenger' | 'instagram';
+  /** La página o la cuenta de Instagram que recibe. */
+  cuenta: string;
+  /** La persona de afuera. */
+  contacto: string;
+  id: string;
+  sentido: 'entra' | 'sale';
+  texto: string | null;
+  adjuntos: Adjunto[];
+  enviadoEn: string;
+  borrado: boolean;
+  /** La app que lo mandó, en un eco. */
+  app: string | null;
+};
+
+const NOMBRE_DEL_ADJUNTO: Record<string, string> = {
+  image: 'Foto',
+  sticker: 'Sticker',
+  audio: 'Audio',
+  video: 'Video',
+  file: 'Archivo',
+  story_mention: 'Mención en una historia',
+};
+
+export const nombreDelAdjunto = (tipo: string): string =>
+  NOMBRE_DEL_ADJUNTO[tipo] ?? 'Adjunto';
+
+/** La línea que se ve en la bandeja. */
+export const resumenDe = (texto: string | null, adjuntos: Adjunto[]): string =>
+  (texto?.trim() || adjuntos.map((a) => nombreDelAdjunto(a.tipo)).join(', '))
+    .replace(/\s+/g, ' ')
+    .slice(0, 140) || 'Mensaje sin texto';
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
+const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const id = (v: unknown): string | null =>
+  typeof v === 'string' || typeof v === 'number' ? String(v) : null;
+
+/** Los mensajes de un aviso. Lo que no es un mensaje (lecturas,
+ *  reacciones, entregas) se deja pasar en silencio. */
+export function mensajesDelAviso(cuerpo: unknown): MensajeQueLlega[] {
+  const aviso = obj(cuerpo);
+  const canal =
+    aviso.object === 'page'
+      ? 'messenger'
+      : aviso.object === 'instagram'
+        ? 'instagram'
+        : null;
+  if (!canal) return [];
+
+  return lista(aviso.entry).flatMap((e) => {
+    const entrada = obj(e);
+    const cuenta = id(entrada.id);
+    if (!cuenta) return [];
+    return lista(entrada.messaging).flatMap((m): MensajeQueLlega[] => {
+      const evento = obj(m);
+      const mensaje = obj(evento.message);
+      const mid = id(mensaje.mid);
+      const de = id(obj(evento.sender).id);
+      const para = id(obj(evento.recipient).id);
+      if (!mid || !de || !para) return [];
+
+      // Un eco es lo que mandó la propia cuenta: la persona es quien recibe.
+      const sale = mensaje.is_echo === true || de === cuenta;
+      const contacto = sale ? para : de;
+      if (contacto === cuenta) return [];
+
+      const adjuntos = lista(mensaje.attachments).map((a): Adjunto => {
+        const url = obj(obj(a).payload).url;
+        return {
+          tipo: id(obj(a).type) ?? 'otro',
+          // Se muestra como enlace: solo https.
+          url:
+            typeof url === 'string' && url.startsWith('https://') ? url : null,
+        };
+      });
+      if (mensaje.is_unsupported === true && !adjuntos.length)
+        adjuntos.push({ tipo: 'otro', url: null });
+
+      const hora = Number(evento.timestamp);
+      return [
+        {
+          canal,
+          cuenta,
+          contacto,
+          id: mid,
+          sentido: sale ? 'sale' : 'entra',
+          texto: typeof mensaje.text === 'string' ? mensaje.text : null,
+          adjuntos,
+          enviadoEn: new Date(
+            Number.isFinite(hora) && hora > 0 ? hora : Date.now(),
+          ).toISOString(),
+          borrado: mensaje.is_deleted === true,
+          app: id(mensaje.app_id),
+        },
+      ];
+    });
+  });
+}
