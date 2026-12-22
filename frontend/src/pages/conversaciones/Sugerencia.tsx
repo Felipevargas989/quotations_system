@@ -12,14 +12,12 @@ import { humanizeApiError } from "../../utils/apiErrors";
 export default function Sugerencia({
   chat,
   ultimoMensaje,
-  enviando,
   onEnviar,
   onCorregir,
 }: {
   readonly chat: number;
   /** El último mensaje del cliente: si escribe otro, se piensa de nuevo. */
   readonly ultimoMensaje: number;
-  readonly enviando: boolean;
   readonly onEnviar: (s: SugerenciaDeBelia) => void;
   readonly onCorregir: (s: SugerenciaDeBelia) => void;
 }) {
@@ -69,7 +67,7 @@ export default function Sugerencia({
   if (data?.estado !== "lista") return null;
 
   const s = data.sugerencia;
-  const ocupada = enviando || descartar.isPending;
+  const ocupada = descartar.isPending;
   return (
     <section
       aria-label="Respuesta sugerida por BelIA"
@@ -128,7 +126,7 @@ export default function Sugerencia({
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
           >
             <Send className="w-3.5 h-3.5" />
-            {enviando ? "Enviando…" : "Enviar así"}
+            Enviar así
           </button>
         )}
         <button

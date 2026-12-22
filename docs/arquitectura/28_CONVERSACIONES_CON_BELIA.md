@@ -1038,3 +1038,16 @@ un teléfono que dar, si se permite cocinilla a gas y si hay algo el 31.
 
 **Falta:** proponer como lección lo que no supo (§13.7) y el contador de la
 racha en la bandeja.
+
+### 18.1 Lo que vio Felipe al probarla (22-12-2026)
+
+- **Salía con candado.** Faltaba `conversaciones` en el filtro de módulos
+  propios de `derechos.ts`. Ahora sale de `PLAN_MINIMO`, con su prueba.
+- **La IA real respondió**: dos sugerencias, en 2 y 3 segundos, sin inventar.
+- **De dónde viene:** cada chat dice el canal y a cuál de nuestras cuentas
+  escribió (`DeDonde.tsx`), en la lista y en el chat.
+- **Se sentía lenta.** Cada ida y vuelta al motor (Virginia) toma 0,16 s desde
+  Chile y la pantalla las esperaba. Ahora muestra primero y confirma detrás
+  (`alInstante.ts`): el chat se pide al acercar el cursor, lo enviado aparece
+  al tocar «Enviar» y vuelve a la caja si no salió, y al cambiar de filtro
+  queda la lista de antes.

@@ -78,6 +78,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - Un cierre es una fila en `cierres_de_conversacion`: un chat que se reabre y se cierra de nuevo cuenta dos veces.
 - **La sugerencia nunca sale sola** (doc 28 §18): BelIA no tiene herramientas ni puerta para enviar. Lee solo la conversación y lo escrito para clientes; no ve notas, cotizaciones, pagos ni otros chats.
 - Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado sale con aviso y sin «Enviar así».
+- La pantalla muestra antes de que el motor confirme (`frontend/src/pages/conversaciones/alInstante.ts`). Si algo no resulta, lo repone: lo que no salió vuelve a la caja.
 - Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
 
