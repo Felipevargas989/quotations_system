@@ -1,19 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, Paperclip, Send } from "lucide-react";
+import { AlertCircle, ArrowLeft, Paperclip } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import {
   cambiarEstado,
   getChat,
   marcarLeida,
-  responder,
+  posponer,
   type Canal,
   type Conversacion,
   type Mensaje,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import CajaDeRespuesta from "./CajaDeRespuesta";
+import Posponer from "./Posponer";
 import {
   CANAL,
+  cuandoVuelve,
   horaDe,
   horasParaResponder,
   nombreDe,
@@ -89,7 +92,7 @@ function Globo({
 
 /** El chat abierto: los mensajes y la caja para responder. */
 export default function Chat({
-  conversacion,
+  conversacion: deLaLista,
   canal,
   onVolver,
 }: {
@@ -98,17 +101,19 @@ export default function Chat({
   readonly onVolver: () => void;
 }) {
   const qc = useQueryClient();
-  const { id, sin_leer: sinLeer } = conversacion;
-  const [texto, setTexto] = useState("");
+  const { id } = deLaLista;
   const fin = useRef<HTMLDivElement>(null);
-  const contacto = nombreDe(conversacion);
-  const cerrada = conversacion.estado === "cerrada";
-
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
     refetchInterval: 5000,
   });
+  // Recién contestado puede ya no estar en la lista («Sin responder»): vale
+  // lo que dice el chat.
+  const conversacion = data?.conversacion ?? deLaLista;
+  const sinLeer = conversacion.sin_leer;
+  const contacto = nombreDe(conversacion);
+  const cerrada = conversacion.estado === "cerrada";
   const mensajes = data?.mensajes ?? [];
   const ultimo = mensajes[mensajes.length - 1]?.id;
 
@@ -120,7 +125,10 @@ export default function Chat({
   useEffect(() => {
     if (!sinLeer || !ultimo) return;
     void marcarLeida(id).then(() =>
-      qc.invalidateQueries({ queryKey: ["conversaciones"] }),
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["conversacion", id] }),
+        qc.invalidateQueries({ queryKey: ["conversaciones"] }),
+      ]),
     );
   }, [id, sinLeer, ultimo, qc]);
 
@@ -129,18 +137,6 @@ export default function Chat({
       qc.invalidateQueries({ queryKey: ["conversacion", id] }),
       qc.invalidateQueries({ queryKey: ["conversaciones"] }),
     ]);
-
-  const enviar = useMutation({
-    mutationFn: () => responder(id, texto.trim()),
-    onSuccess: (r) => {
-      // Si no salió, el texto se queda para corregirlo o repetirlo.
-      if (r.enviado) setTexto("");
-      else toast.error(r.motivo ?? "El mensaje no salió");
-    },
-    onError: (e) =>
-      toast.error(humanizeApiError(e, "No se pudo enviar el mensaje")),
-    onSettled: refrescar,
-  });
 
   const estado = useMutation({
     mutationFn: () => cambiarEstado(id, cerrada ? "persona" : "cerrada"),
@@ -152,9 +148,19 @@ export default function Chat({
     onSettled: refrescar,
   });
 
+  const dormir = useMutation({
+    mutationFn: (hasta: string | null) => posponer(id, hasta),
+    onSuccess: (_r, hasta) => {
+      toast.success(
+        hasta ? `Vuelve ${cuandoVuelve(hasta).toLowerCase()}` : "Listo",
+      );
+      if (hasta) onVolver();
+    },
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo posponer")),
+    onSettled: refrescar,
+  });
+
   const horas = horasParaResponder(conversacion.ultimo_del_cliente_en);
-  const puedeEnviar =
-    Boolean(texto.trim()) && !enviar.isPending && Boolean(canal?.activo);
 
   return (
     <section className="flex flex-col min-h-0 h-full" aria-label="Chat">
@@ -176,6 +182,13 @@ export default function Chat({
           </span>
         )}
         <span className="flex-1" />
+        {!cerrada && (
+          <Posponer
+            conversacion={conversacion}
+            ocupado={dormir.isPending}
+            onElegir={(hasta) => dormir.mutate(hasta)}
+          />
+        )}
         <button
           type="button"
           disabled={estado.isPending}
@@ -204,53 +217,20 @@ export default function Chat({
         <div ref={fin} />
       </div>
 
-      <form
-        className="border-t border-gray-200 p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (puedeEnviar) enviar.mutate();
-        }}
-      >
-        <p
-          className={`text-xs mb-1.5 ${horas ? "text-gray-500" : "text-amber-700"}`}
-        >
-          {!canal?.activo
-            ? "Este canal está desconectado: no se puede responder."
-            : horas
-              ? `Quedan ${String(horas)} h para responder`
-              : "Pasaron las 24 horas: Meta puede no dejar que salga"}
-        </p>
-        <div className="flex items-end gap-2">
-          <textarea
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                if (puedeEnviar) enviar.mutate();
-              }
-            }}
-            rows={2}
-            maxLength={2000}
-            disabled={!canal?.activo}
-            placeholder="Escribe tu respuesta…"
-            aria-label="Respuesta"
-            className="flex-1 resize-none px-3 py-2 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
-          />
-          <button
-            type="submit"
-            disabled={!puedeEnviar}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            <Send className="w-4 h-4" />
-            {enviar.isPending ? "Enviando…" : "Enviar"}
-          </button>
-        </div>
-      </form>
+      <CajaDeRespuesta
+        chat={id}
+        activo={Boolean(canal?.activo)}
+        onEnviado={refrescar}
+        aviso={
+          <span className={horas ? "text-gray-500" : "text-amber-700"}>
+            {!canal?.activo
+              ? "Este canal está desconectado: no se puede responder."
+              : horas
+                ? `Quedan ${String(horas)} h para responder`
+                : "Pasaron las 24 horas: Meta puede no dejar que salga"}
+          </span>
+        }
+      />
     </section>
   );
 }

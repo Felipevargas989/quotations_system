@@ -463,6 +463,11 @@ se construye en el laboratorio con canales de prueba.
 **El sprint 3 se parte en dos (propuesta, §13):** 3a · Que nadie quede sin
 respuesta, y 3b · Trabajar en equipo.
 
+**Sprint 3a, estado (21-12-2026):** programado en el laboratorio, con la
+migración 257: «Sin responder», orden, «Todas», posponer, respuestas
+guardadas con «/» y lo escrito a medias que no se pierde. Felipe: «sí,
+constrúyelas».
+
 **Sprint 1, estado (21-12-2026):** programado en el laboratorio, con la
 migración 256 y el mapa 26. Falta la prueba real, que espera T4 (página de
 prueba y app de Meta). Dos ajustes al plan: `propuestas_de_conversacion`
@@ -760,10 +765,10 @@ así que no se usó como prueba. Es una **propuesta**: Felipe no la ha aprobado.
 | «Todos» visible en el filtro | respond.io, Chatwoot, ManyChat | Hecho el 21-12 | Sprint 1 |
 | Un chat cerrado se reabre si el cliente escribe | Chatwoot, respond.io | Hecho | Sprint 1 |
 | El mensaje que no salió se ve, con su motivo | Zendesk | Hecho; falta «leído» | 3a |
-| «Sin responder»: el último mensaje es del cliente. No es lo mismo que «sin leer»: leer no es contestar | respond.io | No está | 3a |
-| Lo escrito a medias no se pierde al cambiar de chat | Chatwoot, Front | **Se pierde** | 3a |
-| Posponer: vuelve solo a la hora elegida o si el cliente escribe | Chatwoot, Intercom | No está | 3a |
-| Respuestas guardadas con «/» | respond.io | No está | 3a |
+| «Sin responder»: el último mensaje es del cliente. No es lo mismo que «sin leer»: leer no es contestar | respond.io | Hecho (3a) | 3a |
+| Lo escrito a medias no se pierde al cambiar de chat | Chatwoot, Front | Hecho (3a) | 3a |
+| Posponer: vuelve solo a la hora elegida o si el cliente escribe | Chatwoot, Intercom | Hecho (3a) | 3a |
+| Respuestas guardadas con «/» | respond.io | Hecho (3a) | 3a |
 | Mías · Sin asignar · Todas | Chatwoot, HubSpot, ManyChat | No está | 3b |
 | Quien responde primero queda a cargo | respond.io | No está | 3b |
 | Nota interna que el cliente nunca ve | Todos | No está | 3b |
@@ -826,7 +831,7 @@ hay que diseñarlo con cuidado: se sugiere la unión y la confirma una persona.
 
 | Qué hace | Qué cambia para nosotros |
 |---|---|
-| Estado: Abiertas · Cerradas · **Todas**; aparte, «Sin leer», orden (nuevas o antiguas primero) y canal, que aparece solo si hay más de uno | Falta «Todas» en el estado y el orden: 3a |
+| Estado: Abiertas · Cerradas · **Todas**; aparte, «Sin leer», orden (nuevas o antiguas primero) y canal, que aparece solo si hay más de uno | Hecho (3a) |
 | Carpetas Todas, Sin asignar, Asignadas a mí y **Recordatorios**. El recordatorio se ve en la lista; avisa que pasar de 24 horas puede dejar sin poder responder | Posponer (3a) nace con ese aviso |
 | Programar un mensaje para más tarde, solo si el chat está asignado a uno | Después; no urge |
 | Respuestas guardadas con «/», propias o compartidas con el equipo | 3a, compartidas desde el inicio |

@@ -23,6 +23,8 @@ export interface Conversacion {
   ultimo_mensaje_en: string | null;
   ultimo_sentido: "entra" | "sale" | null;
   ultimo_del_cliente_en: string | null;
+  /** Fuera de «Abiertas» hasta esa hora. Ya pasada, es un recordatorio. */
+  pospuesta_hasta: string | null;
   created_at: string;
 }
 
@@ -38,13 +40,34 @@ export interface Mensaje {
   enviado_en: string;
 }
 
+export interface RespuestaGuardada {
+  id: number;
+  atajo: string;
+  texto: string;
+}
+
+export type Vista =
+  | "abiertas"
+  | "sin_responder"
+  | "pospuestas"
+  | "cerradas"
+  | "todas";
+export type Orden = "nuevas" | "antiguas";
+
 const BASE = API_ROUTES.CONVERSACIONES;
 
-export const getBandeja = async (cerradas: boolean) =>
-  (await apiRequest(`${BASE}${cerradas ? "?cerradas=si" : ""}`, "GET")) as {
+export const getBandeja = async (vista: Vista, orden: Orden) => {
+  const filtro =
+    vista === "sin_responder"
+      ? "vista=abiertas&sin_responder=si"
+      : `vista=${vista}`;
+  return (await apiRequest(`${BASE}?${filtro}&orden=${orden}`, "GET")) as {
     conversaciones: Conversacion[];
+    /** Cuántas abiertas esperan respuesta, en todos los canales. */
+    sin_responder: number;
     canales: Canal[];
   };
+};
 
 export const getChat = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}`, "GET")) as {
@@ -64,6 +87,30 @@ export const cambiarEstado = async (
   id: number,
   estado: "persona" | "cerrada",
 ) => apiRequest(`${BASE}/${String(id)}/estado`, "PATCH", { estado });
+
+/** `null`: vuelve a la bandeja ahora. */
+export const posponer = async (id: number, hasta: string | null) =>
+  apiRequest(`${BASE}/${String(id)}/posponer`, "PATCH", { hasta });
+
+export const getRespuestas = async () =>
+  (await apiRequest(`${BASE}/respuestas`, "GET")) as RespuestaGuardada[];
+
+export const guardarRespuesta = async (r: {
+  id?: number;
+  atajo: string;
+  texto: string;
+}) =>
+  (await apiRequest(
+    `${BASE}/respuestas${r.id ? `/${String(r.id)}` : ""}`,
+    r.id ? "PATCH" : "POST",
+    { atajo: r.atajo, texto: r.texto },
+  )) as RespuestaGuardada[];
+
+export const borrarRespuesta = async (id: number) =>
+  (await apiRequest(
+    `${BASE}/respuestas/${String(id)}`,
+    "DELETE",
+  )) as RespuestaGuardada[];
 
 export const conectarCanal = async (llave: string) =>
   (await apiRequest(`${BASE}/canales`, "POST", { llave })) as Canal[];

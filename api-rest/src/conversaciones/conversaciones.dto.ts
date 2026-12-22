@@ -1,4 +1,27 @@
-import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import type { Orden, Vista } from './conversaciones.repository';
+
+export class BandejaDto {
+  @IsOptional()
+  @IsIn(['abiertas', 'pospuestas', 'cerradas', 'todas'])
+  vista?: Vista;
+
+  @IsOptional()
+  @IsIn(['nuevas', 'antiguas'])
+  orden?: Orden;
+
+  @IsOptional()
+  @IsIn(['si'])
+  sin_responder?: 'si';
+}
 
 export class ResponderDto {
   @IsString()
@@ -10,6 +33,23 @@ export class ResponderDto {
 export class CambiarEstadoDto {
   @IsIn(['persona', 'cerrada'])
   estado: 'persona' | 'cerrada';
+}
+
+export class PosponerDto {
+  /** Vacío: vuelve a la bandeja ahora. */
+  @ValidateIf((o: PosponerDto) => o.hasta !== null)
+  @IsISO8601({ strict: true })
+  hasta: string | null;
+}
+
+export class RespuestaGuardadaDto {
+  @IsString()
+  @MaxLength(40)
+  atajo: string;
+
+  @IsString()
+  @MaxLength(2000)
+  texto: string;
 }
 
 export class ConectarDto {

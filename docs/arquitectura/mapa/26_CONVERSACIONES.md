@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprint 1 del doc 28, 21-12-2026). Solo en el laboratorio.
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026). Solo en el laboratorio.
 
 ## 1. Qué es
 
@@ -11,6 +11,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Pieza | Archivo |
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx`, `Canales.tsx` |
+| Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `borradores.ts` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
 | Leer un aviso y revisar su firma | `api-rest/src/conversaciones/meta/entrada.ts` |
 | Hablar con Meta | `api-rest/src/conversaciones/meta/meta.client.ts` |
@@ -21,19 +22,24 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 | Ruta | Quién | Qué hace |
 |---|---|---|
-| `GET /conversaciones` | permiso `conversaciones` | La bandeja (abiertas; `?cerradas=si`) y los canales, sin su llave |
+| `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?sin_responder=si` |
 | `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes |
 | `POST /conversaciones/:id/leida` | permiso `conversaciones` | Pone en cero lo sin leer |
 | `POST /conversaciones/:id/responder` | permiso `conversaciones` | Manda un texto por el canal. Si Meta dice que no, queda guardado como «No salió» con su motivo |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar o reabrir |
+| `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
+| `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo |
+| `POST /conversaciones/respuestas` | permiso `conversaciones` | Guardar una nueva |
+| `PATCH /conversaciones/respuestas/:id` | permiso `conversaciones` | Cambiar una |
+| `DELETE /conversaciones/respuestas/:id` | permiso `conversaciones` | Eliminar una |
 | `POST /conversaciones/canales` | administrador | Conecta la página dueña de la llave y su Instagram |
 | `DELETE /conversaciones/canales/:id` | administrador | Desconecta y borra la llave; los chats quedan |
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
 
-## 4. Las tablas (migración 256)
+## 4. Las tablas (migraciones 256 y 257)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`.
 
 ## 5. Variables del motor
 
@@ -45,6 +51,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
 - Lo que el equipo escribe en Business Suite o en Instagram entra como «Desde Meta» y deja el chat leído.
 - Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.
+- «Sin responder» es que el último mensaje sea del cliente y el chat esté abierto y sin posponer. Leerlo no lo saca de ahí.
+- Un chat pospuesto vuelve a su hora como «Recordatorio», arriba, o antes si el cliente escribe. Responder o cerrar quita el recordatorio.
+- Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
 
 ## 7. Lo que falta

@@ -1,10 +1,19 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Mensaje } from "../../services/conversaciones.service";
+import { guardarBorrador, leerBorrador } from "./borradores";
 import {
   cuandoCorto,
+  cuandoVuelve,
   diaEnPalabras,
+  enChile,
   horasParaResponder,
+  insertarRespuesta,
+  loQueSigueALaBarra,
+  opcionesParaPosponer,
+  pasaLas24Horas,
   porDia,
+  postergacion,
   quienEscribio,
 } from "./conversaciones";
 
@@ -60,5 +69,69 @@ describe("la bandeja", () => {
       ["Ayer", 1],
       ["Hoy", 2],
     ]);
+  });
+});
+
+describe("posponer", () => {
+  it("las opciones caen a las 9 de Chile", () => {
+    // El 21-12-2026 es lunes: «El lunes» es el de la otra semana.
+    expect(
+      opcionesParaPosponer(AHORA).map((o) => [
+        o.texto,
+        cuandoVuelve(o.hasta, AHORA),
+      ]),
+    ).toEqual([
+      ["En 3 horas", "Hoy 04:30"],
+      ["Mañana", "Mañana 09:00"],
+      ["El lunes", "28 dic 09:00"],
+    ]);
+    const domingo = new Date("2026-12-20T15:00:00Z");
+    expect(opcionesParaPosponer(domingo).map((o) => o.texto)).toEqual([
+      "En 3 horas",
+      "Mañana",
+    ]);
+    expect(enChile("2026-12-22", "09:00")).toBe("2026-12-22T12:00:00.000Z");
+  });
+
+  it("avisa si para entonces ya pasaron las 24 horas", () => {
+    const escribio = "2026-12-21T04:00:00Z";
+    expect(pasaLas24Horas(escribio, "2026-12-21T07:30:00Z")).toBe(false);
+    expect(pasaLas24Horas(escribio, "2026-12-22T12:00:00Z")).toBe(true);
+  });
+
+  it("cumplida la hora es un recordatorio", () => {
+    const con = (pospuesta_hasta: string | null) =>
+      postergacion({ pospuesta_hasta }, AHORA.getTime());
+    expect(con(null)).toBeNull();
+    expect(con("2026-12-21T05:00:00Z")).toBe("pospuesta");
+    expect(con("2026-12-21T04:00:00Z")).toBe("recordatorio");
+  });
+});
+
+describe("las respuestas guardadas", () => {
+  it("la barra vale al empezar una palabra, no dentro de otra", () => {
+    expect(loQueSigueALaBarra("/")).toBe("");
+    expect(loQueSigueALaBarra("Hola /lle")).toBe("lle");
+    expect(loQueSigueALaBarra("niños y/o")).toBeNull();
+    expect(loQueSigueALaBarra("https://x.cl/")).toBeNull();
+    expect(loQueSigueALaBarra("/llegar ya")).toBeNull();
+  });
+
+  it("se inserta tal cual, sin perder lo escrito antes", () => {
+    expect(insertarRespuesta("Hola Ana. /pre", "Son $1.000 y $& más")).toBe(
+      "Hola Ana. Son $1.000 y $& más",
+    );
+  });
+});
+
+describe("lo escrito a medias", () => {
+  beforeEach(() => sessionStorage.clear());
+  it("queda por chat y por persona, y vacío se borra", () => {
+    guardarBorrador("u1", 7, "Hola");
+    expect(leerBorrador("u1", 7)).toBe("Hola");
+    expect(leerBorrador("u1", 8)).toBe("");
+    expect(leerBorrador("u2", 7)).toBe("");
+    guardarBorrador("u1", 7, " ");
+    expect(sessionStorage.length).toBe(0);
   });
 });
