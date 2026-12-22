@@ -41,7 +41,7 @@ export class ConversacionesController {
   @Permiso('conversaciones')
   @Get()
   bandeja(@CurrentUser() user: User, @Query() q: BandejaDto) {
-    return this.conversaciones.bandeja(user.company_id, {
+    return this.conversaciones.bandeja(user, {
       vista: q.vista ?? 'abiertas',
       orden: q.orden ?? 'nuevas',
       sinResponder: q.sin_responder === 'si',
@@ -97,21 +97,21 @@ export class ConversacionesController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.desconectar(id, user.company_id);
+    return this.conversaciones.desconectar(id, user);
   }
 
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Get(':id')
   chat(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
-    return this.conversaciones.chat(id, user.company_id);
+    return this.conversaciones.chat(id, user);
   }
 
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Post(':id/leida')
   leida(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
-    return this.conversaciones.leida(id, user.company_id);
+    return this.conversaciones.leida(id, user);
   }
 
   @Roles(...ATIENDEN)
@@ -133,7 +133,7 @@ export class ConversacionesController {
     @Body() dto: CambiarEstadoDto,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.cambiarEstado(id, user.company_id, dto.estado);
+    return this.conversaciones.cambiarEstado(id, user, dto.estado);
   }
 
   @Roles(...ATIENDEN)
@@ -144,6 +144,6 @@ export class ConversacionesController {
     @Body() dto: PosponerDto,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.posponer(id, user.company_id, dto.hasta);
+    return this.conversaciones.posponer(id, user, dto.hasta);
   }
 }

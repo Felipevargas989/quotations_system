@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import {
   CINCO_MINUTOS_MS,
@@ -16,6 +20,8 @@ import {
   CARGOS,
   CATALOGO_DE_PERMISOS,
   cambiaronSusTipos,
+  canalPrendido,
+  claveDeCanal,
   claveDeTipo,
   definicionDe,
   permisosDelCargo,
@@ -24,7 +30,9 @@ import {
   tipoPrendido,
   tiposQueTrabaja,
   trabajaElTipo,
+  veElCanal,
   type Area,
+  type CanalConPersonas,
   type FilaDePermiso,
   type Permiso,
   type TipoDeCliente,
@@ -65,6 +73,21 @@ export type FilaDeTipo = {
   celdas: Record<UserRole, CeldaDePermiso>;
 };
 
+/** Un canal de Conversaciones con sus cuatro celdas (doc 28 §14). */
+export type FilaDeCanal = {
+  id: number;
+  tipo: string;
+  nombre: string;
+  celdas: Record<UserRole, CeldaDePermiso>;
+  /** Privado: solo estas personas. null = manda el cargo. */
+  soloPara: string[] | null;
+  /** ¿Quien mira la pantalla puede cambiarlo? */
+  editable: boolean;
+};
+
+/** Alguien que puede ver Conversaciones, para elegirlo en un canal. */
+export type PersonaDelCanal = { id: string; nombre: string; cargo: UserRole };
+
 export type UltimoCambio = {
   quien: string | null;
   cuando: string;
@@ -80,6 +103,9 @@ export type PantallaDePermisos = {
   permisos: FilaDeLaPantalla[];
   /** Los tipos de cliente de la empresa, en su orden. */
   tipos: FilaDeTipo[];
+  /** Los canales de Conversaciones; vacío sin ese módulo. */
+  canales: FilaDeCanal[];
+  personas: PersonaDelCanal[];
   /** Nada apartado de fábrica: «Volver a lo de fábrica» no tiene qué
    *  hacer. */
   deFabrica: boolean;
@@ -222,14 +248,28 @@ export class PermisosService {
   async pantalla(
     companyId: number,
     derechos: Derecho[] | undefined,
+    quienMira: string,
   ): Promise<PantallaDePermisos> {
-    const [filas, tiposDeLaEmpresa, ultimoCambio, superAdministrador] =
-      await Promise.all([
-        this.leer(companyId),
-        this.leerTipos(companyId),
-        this.ultimoCambio(companyId),
-        this.nombreDelDueno(companyId),
-      ]);
+    const conCanales = tieneDerecho(derechos, 'conversaciones');
+    const [
+      filas,
+      tiposDeLaEmpresa,
+      ultimoCambio,
+      superAdministrador,
+      dueno,
+      canalesDeLaEmpresa,
+      equipo,
+    ] = await Promise.all([
+      this.leer(companyId),
+      this.leerTipos(companyId),
+      this.ultimoCambio(companyId),
+      this.nombreDelDueno(companyId),
+      this.duenoDe(companyId),
+      conCanales ? this.leerCanales(companyId) : Promise.resolve([]),
+      conCanales
+        ? this.leerEquipo(companyId)
+        : Promise.resolve([] as PersonaDelCanal[]),
+    ]);
     const deLaEmpresa = new Map(
       CARGOS.map((c) => [c, permisosDelCargo(c, filas)]),
     );
@@ -275,15 +315,34 @@ export class PermisosService {
         ) as Record<UserRole, CeldaDePermiso>,
       }),
     );
+    const canales = canalesDeLaEmpresa.map(
+      (c): FilaDeCanal => ({
+        id: c.id,
+        tipo: c.tipo,
+        nombre: c.nombre,
+        celdas: Object.fromEntries(
+          CARGOS.map((cargo) => [
+            cargo,
+            { prendido: canalPrendido(cargo, c.id, filas), fabrica: true },
+          ]),
+        ) as Record<UserRole, CeldaDePermiso>,
+        soloPara: c.solo_para ?? null,
+        editable: this.puedeAbrirlo(c, quienMira, dueno),
+      }),
+    );
     return {
       cargos: CARGOS,
       permisos,
       tipos,
+      canales,
+      personas: equipo.filter((p) =>
+        deLaEmpresa.get(p.cargo)?.includes('conversaciones'),
+      ),
       deFabrica:
         CARGOS.every(
           (c) => deLaEmpresa.get(c)!.join() === deFabrica.get(c)!.join(),
         ) &&
-        tipos.every((t) =>
+        [...tipos, ...canales].every((t) =>
           CARGOS.every((c) => t.celdas[c].prendido === t.celdas[c].fabrica),
         ),
       ultimoCambio,
@@ -336,7 +395,7 @@ export class PermisosService {
       if (error) throw error;
       olvidarPermisos(quien.company_id);
     }
-    return this.pantalla(quien.company_id, quien.derechos);
+    return this.pantalla(quien.company_id, quien.derechos, quien.id);
   }
 
   /** Prende o apaga un tipo de cliente a un cargo (doc 22 §9). Sin
@@ -377,7 +436,144 @@ export class PermisosService {
       olvidarPermisos(quien.company_id);
       olvidarTiposDeCliente(quien.company_id);
     }
-    return this.pantalla(quien.company_id, quien.derechos);
+    return this.pantalla(quien.company_id, quien.derechos, quien.id);
+  }
+
+  // ---- Quién ve cada canal de Conversaciones (doc 28 §14) ----
+
+  /** De esos canales, los que ve esta persona. Si los permisos no se
+   *  pueden leer, el error sube: aquí no vale «lo de fábrica», que es
+   *  mostrarlos todos. */
+  async canalesQueVe<T extends CanalConPersonas>(
+    quien: { id: string; company_id: number; role: string },
+    canales: T[],
+  ): Promise<T[]> {
+    const ya = cachePermisos.get(String(quien.company_id));
+    const filas =
+      (ya as FilaDePermiso[] | undefined) ??
+      (await this.leer(quien.company_id));
+    return canales.filter((c) => veElCanal(quien, c, filas));
+  }
+
+  /** Un canal privado lo cambian quienes lo ven y el súper administrador.
+   *  Si no, otro administrador se lo abriría solo. */
+  private puedeAbrirlo(
+    canal: CanalConPersonas,
+    quien: string,
+    dueno: string | null,
+  ): boolean {
+    if (!canal.solo_para) return true;
+    return canal.solo_para.includes(quien) || quien === dueno;
+  }
+
+  private async exigirCanal(
+    quien: QuienCambia,
+    canalId: number,
+  ): Promise<CanalConPersonas> {
+    const canal = (await this.leerCanales(quien.company_id)).find(
+      (c) => c.id === canalId,
+    );
+    if (!canal) {
+      throw new BadRequestException('Ese canal no es de tu empresa.');
+    }
+    if (
+      !this.puedeAbrirlo(canal, quien.id, await this.duenoDe(quien.company_id))
+    ) {
+      throw new ForbiddenException(
+        'Es un canal privado: lo cambian quienes lo ven o el súper administrador.',
+      );
+    }
+    return canal;
+  }
+
+  async cambiarCanal(
+    quien: QuienCambia,
+    cargo: UserRole,
+    canalId: number,
+    prendido: boolean,
+  ): Promise<PantallaDePermisos> {
+    assertDerecho(quien.derechos, 'conversaciones');
+    const canal = await this.exigirCanal(quien, canalId);
+    const filas = await this.leer(quien.company_id);
+    if (canalPrendido(cargo, canal.id, filas) !== prendido) {
+      const { error } = await this.supabase.client.rpc(
+        'permisos_por_cargo_cambiar',
+        {
+          p_company_id: quien.company_id,
+          p_cargo: cargo,
+          p_permiso: claveDeCanal(canal.id),
+          p_prendido: prendido,
+          p_de_fabrica: true,
+          p_usuario_id: quien.id,
+          p_usuario_nombre: nombreDe(quien),
+        },
+      );
+      if (error) throw error;
+      olvidarPermisos(quien.company_id);
+    }
+    return this.pantalla(quien.company_id, quien.derechos, quien.id);
+  }
+
+  /** Lo deja solo para esas personas; con `null`, vuelve a mandar el
+   *  cargo. */
+  async canalPrivado(
+    quien: QuienCambia,
+    canalId: number,
+    personas: string[] | null,
+  ): Promise<PantallaDePermisos> {
+    assertDerecho(quien.derechos, 'conversaciones');
+    const canal = await this.exigirCanal(quien, canalId);
+    if (personas) {
+      const equipo = await this.leerEquipo(quien.company_id);
+      if (!personas.every((id) => equipo.some((p) => p.id === id))) {
+        throw new BadRequestException('Esa persona no es de tu empresa.');
+      }
+    }
+    const { error } = await this.supabase.client.rpc('canal_privado_cambiar', {
+      p_company_id: quien.company_id,
+      p_canal_id: canal.id,
+      p_personas: personas,
+      p_usuario_id: quien.id,
+      p_usuario_nombre: nombreDe(quien),
+    });
+    if (error) throw error;
+    return this.pantalla(quien.company_id, quien.derechos, quien.id);
+  }
+
+  private async leerCanales(
+    companyId: number,
+  ): Promise<(CanalConPersonas & { tipo: string; nombre: string })[]> {
+    const { data, error } = await this.supabase.client
+      .from('canales_de_conversacion')
+      .select('id, tipo, nombre, solo_para')
+      .eq('company_id', companyId)
+      .order('id');
+    if (error) throw error;
+    return (data ?? []) as (CanalConPersonas & {
+      tipo: string;
+      nombre: string;
+    })[];
+  }
+
+  private async leerEquipo(companyId: number): Promise<PersonaDelCanal[]> {
+    const { data, error } = await this.supabase.client
+      .from('user_profiles')
+      .select('user_id, full_name, email, role')
+      .eq('company_id', companyId)
+      .order('full_name');
+    if (error) throw error;
+    return (
+      (data ?? []) as {
+        user_id: string;
+        full_name: string | null;
+        email: string;
+        role: UserRole;
+      }[]
+    ).map((p) => ({
+      id: p.user_id,
+      nombre: p.full_name?.trim() || p.email,
+      cargo: p.role,
+    }));
   }
 
   /** «Volver a lo de fábrica»: borra lo que la empresa apartó, y queda
@@ -396,7 +592,7 @@ export class PermisosService {
       if (error) throw error;
       olvidarPermisos(quien.company_id);
     }
-    return this.pantalla(quien.company_id, quien.derechos);
+    return this.pantalla(quien.company_id, quien.derechos, quien.id);
   }
 
   /** De la memoria. Si la base no responde (o la migración 188 no está

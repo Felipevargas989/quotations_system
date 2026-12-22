@@ -759,3 +759,7 @@ de `@Permiso` y `@DentroDe` y pide TODAS sus secciones prendidas. Con
 `pagos_ordenar` prendido y `postventa` apagado, el motor responde 403 y la
 pantalla no muestra el botón.
 
+## 12. Los canales de Conversaciones (22-12-2026; EN EL LABORATORIO)
+
+El tercer bloque de la pestaña: quién ve cada canal, por cargo o privado
+para algunas personas. La regla y el porqué están en el doc 28 §14.

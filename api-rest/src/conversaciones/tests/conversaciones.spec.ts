@@ -1,5 +1,6 @@
 import { createHmac } from 'crypto';
 import { cifrar } from 'src/aloha/conector/cifrado';
+import { veElCanal, type FilaDePermiso } from 'src/auth/permisos';
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import type { Canal } from '../conversaciones.repository';
@@ -51,6 +52,7 @@ const CANAL: Canal = {
   llave_cifrada: cifrar('llave-de-la-pagina', SECRETO),
   activo: true,
   ultimo_error: null,
+  solo_para: null,
 };
 const CHAT = {
   id: 7,
@@ -62,6 +64,7 @@ const USUARIO = {
   id: 'u1',
   company_id: 1,
   full_name: 'Persona de Prueba',
+  role: 'administrador',
 } as User;
 
 const armar = (
@@ -69,6 +72,7 @@ const armar = (
     canal?: Partial<Canal>;
     env?: Record<string, string>;
     chat?: unknown;
+    filas?: FilaDePermiso[];
   } = {},
 ) => {
   const canal = { ...CANAL, ...o.canal };
@@ -88,6 +92,9 @@ const armar = (
       sin_nombre: true,
     }),
     borrar: jest.fn(),
+    lista: jest.fn().mockResolvedValue([CHAT]),
+    cuantasSinResponder: jest.fn().mockResolvedValue(1),
+    mensajes: jest.fn().mockResolvedValue([]),
     una: jest.fn().mockResolvedValue('chat' in o ? o.chat : CHAT),
     cambiar: jest.fn(),
     anotarSalida: jest.fn().mockResolvedValue(70),
@@ -110,6 +117,10 @@ const armar = (
     { get: (k: string) => env[k] } as never,
     repo as never,
     meta as never,
+    {
+      canalesQueVe: (u: User, canales: Canal[]) =>
+        Promise.resolve(canales.filter((c) => veElCanal(u, c, o.filas))),
+    } as never,
     mockPinoLogger() as never,
   );
   const llega = (cuerpo: unknown) => {
@@ -321,8 +332,8 @@ describe('posponer', () => {
   it('guarda la hora, y con null vuelve a la bandeja', async () => {
     const { servicio, repo } = armar();
     const hasta = enHoras(3);
-    await servicio.posponer(7, 1, hasta);
-    await servicio.posponer(7, 1, null);
+    await servicio.posponer(7, USUARIO, hasta);
+    await servicio.posponer(7, USUARIO, null);
     expect(repo.cambiar.mock.calls).toEqual([
       [7, 1, { pospuesta_hasta: hasta }],
       [7, 1, { pospuesta_hasta: null }],
@@ -331,21 +342,23 @@ describe('posponer', () => {
 
   it('ni al pasado, ni a más de 90 días, ni un chat cerrado o ajeno', async () => {
     const { servicio, repo } = armar();
-    await expect(servicio.posponer(7, 1, enHoras(-1))).rejects.toThrow();
-    await expect(servicio.posponer(7, 1, enHoras(24 * 91))).rejects.toThrow();
-    const cerrado = armar({ chat: { ...CHAT, estado: 'cerrada' } });
-    await expect(cerrado.servicio.posponer(7, 1, enHoras(1))).rejects.toThrow(
-      'cerrado',
-    );
+    await expect(servicio.posponer(7, USUARIO, enHoras(-1))).rejects.toThrow();
     await expect(
-      armar({ chat: null }).servicio.posponer(7, 1, enHoras(1)),
+      servicio.posponer(7, USUARIO, enHoras(24 * 91)),
+    ).rejects.toThrow();
+    const cerrado = armar({ chat: { ...CHAT, estado: 'cerrada' } });
+    await expect(
+      cerrado.servicio.posponer(7, USUARIO, enHoras(1)),
+    ).rejects.toThrow('cerrado');
+    await expect(
+      armar({ chat: null }).servicio.posponer(7, USUARIO, enHoras(1)),
     ).rejects.toThrow('no existe');
     expect(repo.cambiar).not.toHaveBeenCalled();
   });
 
   it('cerrar el chat quita el recordatorio', async () => {
     const { servicio, repo } = armar();
-    await servicio.cambiarEstado(7, 1, 'cerrada');
+    await servicio.cambiarEstado(7, USUARIO, 'cerrada');
     expect(repo.cambiar).toHaveBeenCalledWith(7, 1, {
       estado: 'cerrada',
       pospuesta_hasta: null,
@@ -408,10 +421,64 @@ describe('los canales', () => {
 
   it('desconectar borra la llave', async () => {
     const { servicio, repo } = armar();
-    await servicio.desconectar(5, 1);
+    await servicio.desconectar(5, USUARIO);
     expect(repo.cambiarCanal).toHaveBeenCalledWith(5, 1, {
       activo: false,
       llave_cifrada: null,
     });
+  });
+});
+
+describe('quién ve cada canal (doc 28 §14)', () => {
+  const OTRA = { ...USUARIO, id: 'u2' } as User;
+  const apagado = [
+    { cargo: 'administrador', permiso: 'canal:5', prendido: false },
+  ];
+
+  it('de fábrica lo ven todos', async () => {
+    const { servicio, repo } = armar();
+    const r = await servicio.bandeja(USUARIO, {
+      vista: 'abiertas',
+      orden: 'nuevas',
+      sinResponder: false,
+    });
+    expect(r.canales).toHaveLength(1);
+    expect(repo.lista).toHaveBeenCalledWith(1, [5], expect.anything());
+  });
+
+  it.each([
+    ['privado para otra persona', { canal: { solo_para: ['u1'] } }],
+    ['apagado para su cargo', { filas: apagado }],
+  ])('%s: ni la bandeja, ni el chat, ni responder', async (_que, o) => {
+    const { servicio, repo, meta } = armar(o);
+    const r = await servicio.bandeja(OTRA, {
+      vista: 'todas',
+      orden: 'nuevas',
+      sinResponder: false,
+    });
+    expect(r.canales).toEqual([]);
+    expect(repo.lista).toHaveBeenCalledWith(1, [], expect.anything());
+    expect(repo.cuantasSinResponder).toHaveBeenCalledWith(1, []);
+    for (const intento of [
+      () => servicio.chat(7, OTRA),
+      () => servicio.leida(7, OTRA),
+      () => servicio.responder(7, OTRA, 'Hola'),
+      () => servicio.cambiarEstado(7, OTRA, 'cerrada'),
+      () => servicio.posponer(7, OTRA, null),
+      () => servicio.desconectar(5, OTRA),
+    ])
+      await expect(intento()).rejects.toThrow('no existe');
+    expect(repo.mensajes).not.toHaveBeenCalled();
+    expect(repo.cambiar).not.toHaveBeenCalled();
+    expect(repo.cambiarCanal).not.toHaveBeenCalled();
+    expect(meta.enviar).not.toHaveBeenCalled();
+  });
+
+  it('privado manda sobre el cargo: quien está en la lista lo ve', async () => {
+    const { servicio } = armar({
+      canal: { solo_para: ['u1'] },
+      filas: apagado,
+    });
+    expect((await servicio.chat(7, USUARIO)).conversacion.id).toBe(7);
   });
 });

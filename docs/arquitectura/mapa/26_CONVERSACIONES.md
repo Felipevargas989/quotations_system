@@ -37,9 +37,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
 
-## 4. Las tablas (migraciones 256 y 257)
+## 4. Las tablas (migraciones 256 a 258)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`.
 
 ## 5. Variables del motor
 
@@ -47,6 +47,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 6. Reglas
 
+- **Quién ve cada canal** (doc 28 §14): por cargo o privado para algunas personas, en Permisos por cargo. Toda puerta de un chat pasa por `exigir`, y la bandeja filtra por `canalesDe`: **una puerta nueva también**. Un canal que la persona no ve responde «no existe».
 - Sin firma válida no se guarda nada.
 - El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
 - Lo que el equipo escribe en Business Suite o en Instagram entra como «Desde Meta» y deja el chat leído.

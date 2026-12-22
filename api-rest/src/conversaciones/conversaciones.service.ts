@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { cifrar, descifrar } from 'src/aloha/conector/cifrado';
+import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import {
   ConversacionesRepository,
@@ -46,6 +47,7 @@ export class ConversacionesService {
     private readonly config: ConfigService,
     private readonly repo: ConversacionesRepository,
     private readonly meta: MetaClient,
+    private readonly permisos: PermisosService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ConversacionesService.name);
@@ -146,43 +148,58 @@ export class ConversacionesService {
   // ---- La bandeja ----
 
   async bandeja(
-    companyId: number,
+    user: User,
     o: { vista: Vista; orden: Orden; sinResponder: boolean },
   ) {
-    const [conversaciones, sinResponder, canales] = await Promise.all([
-      this.repo.lista(companyId, o),
-      this.repo.cuantasSinResponder(companyId),
-      this.canales(companyId),
+    const canales = await this.canales(user);
+    const ids = canales.map((c) => c.id);
+    const [conversaciones, sinResponder] = await Promise.all([
+      this.repo.lista(user.company_id, ids, o),
+      this.repo.cuantasSinResponder(user.company_id, ids),
     ]);
     return { conversaciones, sin_responder: sinResponder, canales };
   }
 
-  async chat(id: number, companyId: number) {
-    const conversacion = await this.exigir(id, companyId);
+  async chat(id: number, user: User) {
+    const { conversacion } = await this.exigir(id, user);
     return {
       conversacion,
-      mensajes: await this.repo.mensajes(id, companyId),
+      mensajes: await this.repo.mensajes(id, user.company_id),
     };
   }
 
-  private async exigir(id: number, companyId: number): Promise<Conversacion> {
-    const c = await this.repo.una(id, companyId);
-    if (!c) throw new NotFoundException('Esa conversación no existe.');
-    return c;
+  /** Los canales que esta persona puede ver (doc 28 §14). */
+  private async canalesDe(user: User): Promise<Canal[]> {
+    return this.permisos.canalesQueVe(
+      user,
+      await this.repo.canales(user.company_id),
+    );
   }
 
-  async leida(id: number, companyId: number) {
-    await this.repo.cambiar(id, companyId, { sin_leer: 0 });
+  /** El chat y su canal. Uno de un canal que no ve, para ella no existe. */
+  private async exigir(
+    id: number,
+    user: User,
+  ): Promise<{ conversacion: Conversacion; canal: Canal }> {
+    const [conversacion, canales] = await Promise.all([
+      this.repo.una(id, user.company_id),
+      this.canalesDe(user),
+    ]);
+    const canal = canales.find((c) => c.id === conversacion?.canal_id);
+    if (!conversacion || !canal)
+      throw new NotFoundException('Esa conversación no existe.');
+    return { conversacion, canal };
+  }
+
+  async leida(id: number, user: User) {
+    await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, { sin_leer: 0 });
     return { ok: true };
   }
 
-  async cambiarEstado(
-    id: number,
-    companyId: number,
-    estado: 'persona' | 'cerrada',
-  ) {
-    await this.exigir(id, companyId);
-    await this.repo.cambiar(id, companyId, {
+  async cambiarEstado(id: number, user: User, estado: 'persona' | 'cerrada') {
+    await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, {
       estado,
       pospuesta_hasta: null,
       ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
@@ -191,8 +208,8 @@ export class ConversacionesService {
   }
 
   /** Sale de «Abiertas» hasta esa hora; con `null`, vuelve ahora. */
-  async posponer(id: number, companyId: number, hasta: string | null) {
-    const conversacion = await this.exigir(id, companyId);
+  async posponer(id: number, user: User, hasta: string | null) {
+    const { conversacion } = await this.exigir(id, user);
     if (hasta !== null) {
       if (conversacion.estado === 'cerrada')
         throw new BadRequestException('El chat está cerrado.');
@@ -202,7 +219,7 @@ export class ConversacionesService {
           'Elige una hora que no haya pasado, hasta 90 días más.',
         );
     }
-    await this.repo.cambiar(id, companyId, {
+    await this.repo.cambiar(id, user.company_id, {
       pospuesta_hasta: hasta && new Date(hasta).toISOString(),
     });
     return { ok: true };
@@ -246,11 +263,8 @@ export class ConversacionesService {
   async responder(id: number, user: User, escrito: string) {
     const texto = escrito.trim();
     if (!texto) throw new BadRequestException('Escribe un mensaje.');
-    const conversacion = await this.exigir(id, user.company_id);
-    const canal = (await this.repo.canales(user.company_id)).find(
-      (c) => c.id === conversacion.canal_id,
-    );
-    if (!canal?.activo)
+    const { conversacion, canal } = await this.exigir(id, user);
+    if (!canal.activo)
       throw new BadRequestException('Este canal está desconectado.');
     if (
       canal.tipo === 'instagram' &&
@@ -308,9 +322,9 @@ export class ConversacionesService {
 
   // ---- Los canales ----
 
-  /** Los canales, sin su llave. */
-  async canales(companyId: number) {
-    return (await this.repo.canales(companyId)).map((c) => ({
+  /** Los canales que ve, sin su llave. */
+  async canales(user: User) {
+    return (await this.canalesDe(user)).map((c) => ({
       id: c.id,
       tipo: c.tipo,
       nombre: c.nombre,
@@ -358,16 +372,17 @@ export class ConversacionesService {
         'Meta no reconoció la llave. Tiene que ser la de una página, con permiso de mensajes.',
       );
     }
-    return this.canales(user.company_id);
+    return this.canales(user);
   }
 
   /** Deja de recibir y borra la llave. Los chats guardados se quedan. */
-  async desconectar(id: number, companyId: number) {
-    const estaba = await this.repo.cambiarCanal(id, companyId, {
+  async desconectar(id: number, user: User) {
+    if (!(await this.canalesDe(user)).some((c) => c.id === id))
+      throw new NotFoundException('Ese canal no existe.');
+    await this.repo.cambiarCanal(id, user.company_id, {
       activo: false,
       llave_cifrada: null,
     });
-    if (!estaba) throw new NotFoundException('Ese canal no existe.');
-    return this.canales(companyId);
+    return this.canales(user);
   }
 }

@@ -131,6 +131,7 @@ export const API_ROUTES = {
   PERMISOS: "/permisos",
   PERMISOS_FABRICA: "/permisos/fabrica",
   PERMISOS_TIPOS: "/permisos/tipos",
+  PERMISOS_CANALES: "/permisos/canales",
 
   // plans
   PLAN_CONFIRMATION: "/plans/confirmation",

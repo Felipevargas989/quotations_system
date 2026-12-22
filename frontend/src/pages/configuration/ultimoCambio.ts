@@ -26,8 +26,10 @@ export const textoDelUltimoCambio = (
   const que =
     u.accion === "fabrica"
       ? "volvió todo a lo de fábrica"
-      : `${u.prendido ? "prendió" : "apagó"} ${nombreDe(u.permiso ?? "")} a ${
-          u.cargo ? NOMBRE_DEL_CARGO[u.cargo] : "un cargo"
-        }`;
+      : u.permiso?.startsWith("canal_privado:")
+        ? `${u.prendido ? "dejó privado" : "abrió a los cargos"} ${nombreDe(u.permiso)}`
+        : `${u.prendido ? "prendió" : "apagó"} ${nombreDe(u.permiso ?? "")} a ${
+            u.cargo ? NOMBRE_DEL_CARGO[u.cargo] : "un cargo"
+          }`;
   return `Último cambio: ${quien} ${que}, ${fechaDe(u.cuando)}.`;
 };
