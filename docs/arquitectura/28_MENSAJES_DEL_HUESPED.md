@@ -1,6 +1,7 @@
 # 28 · Los mensajes del huésped en las plataformas
 
-Estado: **BORRADOR, espera la aprobación de Felipe** (21-12-2026). Nada está
+Estado: **los seis textos, APROBADOS por Felipe el 21-12-2026** (*«Apruebo los
+textos»*). Quedan preguntas abiertas (§7) y nada está
 configurado en Aloha ni en las plataformas. Es la rama 3 del árbol de
 `28_CONVERSACIONES_CON_BELIA.md` (§12). Son mensajes del chat de Booking,
 Airbnb, Expedia y Agoda; no son correos.
@@ -345,7 +346,8 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
 
 ## 8. Antes de configurar
 
-1. Felipe aprueba los textos y responde las preguntas 1 a 3.
+1. Textos aprobados el 21-12-2026. Falta que Felipe responda las preguntas 1
+   y 3 (la 2 está respondida).
 2. Mirar en pantalla los mensajes programados en Airbnb, Booking, Expedia,
    Agoda y los dos Aloha, y guardar una copia de cómo están.
 3. Confirmar ahí las reglas de Booking y Expedia que no se encontraron.

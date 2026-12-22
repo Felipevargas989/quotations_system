@@ -749,9 +749,8 @@ configurar Aloha, sin esperar a Meta.
 
 Felipe: *«revisa todas las buenas prácticas de cómo funciona ManyChat y
 similares para no inventar la rueda»*. Leído en la ayuda oficial de
-respond.io, Intercom, Chatwoot, Zendesk, Front, HubSpot, Kommo y Meta. De
-ManyChat solo se vio el resumen del buscador sobre su ayuda (el sitio no
-deja abrirla). De Wati, Trengo, Crisp y Canary solo hay material de venta,
+respond.io, Intercom, Chatwoot, Zendesk, Front, HubSpot, Kommo, Meta y
+ManyChat (este último desde el Chrome de Felipe, §13.7). De Wati, Trengo, Crisp y Canary solo hay material de venta,
 así que no se usó como prueba. Es una **propuesta**: Felipe no la ha aprobado.
 
 ### 13.1 Lo que tomamos
@@ -820,5 +819,38 @@ hay que diseñarlo con cuidado: se sugiere la unión y la confirma una persona.
 - Zendesk: https://support.zendesk.com/hc/en-us/articles/4408843683226-Receiving-and-sending-messages-in-the-Zendesk-Agent-Workspace
 - HubSpot: https://knowledge.hubspot.com/inbox/use-the-conversations-inbox
 - Kommo: https://support.kommo.com/docs/ai-agent-assist · https://support.kommo.com/docs/ai-agent-testing
-- ManyChat: https://help.manychat.com/hc/en-us/articles/14281070478748-Manychat-Inbox (solo resumen)
+- ManyChat: https://help.manychat.com/hc/en-us/articles/14281070478748-Manychat-Inbox (y los del §13.7)
 - Meta: https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages
+
+### 13.7 ManyChat, leído completo (21-12-2026)
+
+| Qué hace | Qué cambia para nosotros |
+|---|---|
+| Estado: Abiertas · Cerradas · **Todas**; aparte, «Sin leer», orden (nuevas o antiguas primero) y canal, que aparece solo si hay más de uno | Falta «Todas» en el estado y el orden: 3a |
+| Carpetas Todas, Sin asignar, Asignadas a mí y **Recordatorios**. El recordatorio se ve en la lista; avisa que pasar de 24 horas puede dejar sin poder responder | Posponer (3a) nace con ese aviso |
+| Programar un mensaje para más tarde, solo si el chat está asignado a uno | Después; no urge |
+| Respuestas guardadas con «/», propias o compartidas con el equipo | 3a, compartidas desde el inicio |
+| Nota en una pestaña junto a la respuesta; al pincharla en la ficha, salta al punto del chat | 3b |
+| La ficha trae la historia del contacto **en todos los canales** | 3b |
+| Al responder una persona, el bot calla 30 minutos (se puede cambiar), pero una automatización en curso sigue hasta su próximo corte | BelIA calla de inmediato y hasta «Devolver a BelIA» |
+| La IA se arma en tres partes: **conocimiento** (qué sabe), **comportamiento** (cómo habla y qué nunca dice) y **objetivos** (qué busca, en orden) | Así se ordena `COMO_SE_ATIENDE.md`: sprint 4 |
+| Si no sabe, asigna el chat a una persona | Ya estaba en el §3.4 |
+| **Zona de pruebas:** cuando no sabe algo, propone agregarlo ahí mismo y muestra la respuesta nueva | Sprint 5: lo que no sepa se propone como lección; la aprueba administración |
+| Advierte que sus límites «no son infalibles» | Precios, disponibilidad y descuentos se controlan en el motor, no solo en las instrucciones |
+
+**Lo que no tiene, según lo leído:** su IA de respuestas está en beta y solo
+en Instagram, y lee texto y páginas públicas. No menciona precios ni cupos
+en vivo.
+
+**Las ventanas, confirmadas por su ayuda:** en Messenger e Instagram, pasadas
+las 24 horas una **persona** puede responder hasta el día 7 y la
+automatización no. En WhatsApp se cierra a las 24 horas y sigue solo con
+plantilla, salvo desde la app del teléfono con coexistencia. Saltarse la
+regla puede traer avisos, bloqueo de mensajes o la baja de la página. Para
+usar esos 7 días Eventia necesita el permiso de agente humano (T8); mientras
+no esté, el aviso de la pantalla sigue siendo correcto.
+
+Páginas: `help.manychat.com/en/articles/` 17742012 (Inbox), 17742307
+(asignación), 17742014 (ventanas), 17742130 (comportamiento), 17742114
+(objetivos), 17742127 (conocimiento), 17742092 (respuestas) y 17742168 (paso
+de IA).
