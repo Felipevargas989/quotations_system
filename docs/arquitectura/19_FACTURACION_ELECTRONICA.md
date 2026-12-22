@@ -5096,3 +5096,23 @@ duplicidades"*. En el laboratorio, sin migración.
 **Dónde vive:** `caja/entradas.ts` (puro) y `EntradasDelTurnoService`, en
 `entradas` de `GET /facturacion/caja`; `ListaDelTurno`. Pruebas:
 `entradas-del-turno.spec.ts` y el caso «§9.87» de `CajaDeRecepcion.test.tsx`.
+
+### 9.88 Las pulseras, nunca en negativo (22-12-2026)
+
+Felipe, 22-12: *"cuando esté en negativo, se perdieron por gente que entró
+sin pulsera. Entonces, si hoy día entregué 100, el chequeo debería partir de
+las 100 que entregué ahora"*. Corrige la cuenta del §9.49, sin migración.
+
+- **La entrega parte de cero si el saldo estaba en contra.** Con −33 y una
+  entrega de 100, deberían quedar 100 (antes, 67). Vale para «Deberían
+  quedar» y para lo que se espera en cada cierre.
+- **Ningún saldo se muestra bajo cero.** Lo vendido sin haber pulsera se
+  anota aparte, «N sin pulsera»: el total bajo «Vendidas», en la entrega que
+  lo cerró («Antes, N sin pulsera») y en el cierre donde pasó. Entregadas +
+  sin pulsera − vendidas = deberían quedar.
+- **Si quedaban pulseras, la entrega se suma, igual que antes:** Felipe no
+  pidió cambiarlo.
+- El orden lo da la hora: lo vendido antes de anotar la entrega no se le
+  descuenta. El total de arriba no mira los conteos (§9.49), así que puede
+  ser distinto de la suma de lo de cada cierre.
+- Dónde: `Saldo` en `pulseras/cuenta.ts` y `SinPulsera` en `Pulseras.tsx`.
