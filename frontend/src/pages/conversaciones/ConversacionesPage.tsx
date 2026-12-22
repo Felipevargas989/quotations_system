@@ -196,19 +196,22 @@ export default function ConversacionesPage() {
                   {v ? "Cerradas" : "Abiertas"}
                 </button>
               ))}
-              {tipos.length > 1 &&
-                tipos.map((t) => (
+            </div>
+            {tipos.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {[null, ...tipos].map((t) => (
                   <button
-                    key={t}
+                    key={t ?? "todos"}
                     type="button"
                     aria-pressed={tipo === t}
-                    onClick={() => setTipo(tipo === t ? null : t)}
+                    onClick={() => setTipo(t)}
                     className={chip(tipo === t)}
                   >
-                    {CANAL[t].nombre}
+                    {t ? CANAL[t].nombre : "Todos"}
                   </button>
                 ))}
-            </div>
+              </div>
+            )}
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto">
             {visibles.map((c) => (
