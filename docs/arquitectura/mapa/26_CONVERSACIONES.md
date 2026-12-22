@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026). Solo en el laboratorio.
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo y notas, 22-12-2026). Solo en el laboratorio.
 
 ## 1. Qué es
 
@@ -12,6 +12,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx`, `Canales.tsx` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `borradores.ts` |
+| Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
+| El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
 | Leer un aviso y revisar su firma | `api-rest/src/conversaciones/meta/entrada.ts` |
 | Hablar con Meta | `api-rest/src/conversaciones/meta/meta.client.ts` |
@@ -22,8 +24,12 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 | Ruta | Quién | Qué hace |
 |---|---|---|
-| `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?sin_responder=si` |
-| `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes |
+| `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?sin_responder=si`; `?de=` todos, mias o sin_asignar |
+| `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes y sus notas internas |
+| `GET /conversaciones/sin-responder` | permiso `conversaciones` | Cuántos esperan respuesta, de los canales que ve: el número del menú |
+| `GET /conversaciones/:id/equipo` | permiso `conversaciones` | A quiénes se les puede dejar: los que ven su canal |
+| `PATCH /conversaciones/:id/asignar` | permiso `conversaciones` | Dejarlo a cargo de una persona; con `null`, de nadie |
+| `POST /conversaciones/:id/notas` | permiso `conversaciones` | Una nota interna. No sale al cliente |
 | `POST /conversaciones/:id/leida` | permiso `conversaciones` | Pone en cero lo sin leer |
 | `POST /conversaciones/:id/responder` | permiso `conversaciones` | Manda un texto por el canal. Si Meta dice que no, queda guardado como «No salió» con su motivo |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar o reabrir |
@@ -37,9 +43,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
 
-## 4. Las tablas (migraciones 256 a 258)
+## 4. Las tablas (migraciones 256 a 259)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`.
 
 ## 5. Variables del motor
 
@@ -54,13 +60,15 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.
 - «Sin responder» es que el último mensaje sea del cliente y el chat esté abierto y sin posponer. Leerlo no lo saca de ahí.
 - Un chat pospuesto vuelve a su hora como «Recordatorio», arriba, o antes si el cliente escribe. Responder o cerrar quita el recordatorio.
+- **A cargo** (doc 28 §15): quien responde primero un chat libre queda a cargo, solo si el mensaje salió. Responder el de otro no se lo quita. Estar a cargo no limita: el chat lo sigue viendo y respondiendo todo el que ve el canal.
+- **Las notas internas van en su propia tabla**, no entre los mensajes: ninguna salida las lee. No cambian el último mensaje ni el «Sin responder».
 - Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
 
 ## 7. Lo que falta
 
 - La foto o el archivo se ve con el enlace de Meta, que vence. El sprint 3 lo copia al depósito privado.
-- Tomar o asignar un chat, reconocer al cliente y el contador en el menú: sprint 3.
+- Reconocer al cliente, su historia en todos los canales con sus cotizaciones y pagos, el aviso de que otro está respondiendo y el motivo al cerrar: segunda parte del 3b.
 - La pantalla pregunta cada 5 y 10 segundos; en vivo, sprint 3.
 
 ## 8. Zonas de riesgo

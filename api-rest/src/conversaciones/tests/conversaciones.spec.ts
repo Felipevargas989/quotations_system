@@ -95,6 +95,9 @@ const armar = (
     lista: jest.fn().mockResolvedValue([CHAT]),
     cuantasSinResponder: jest.fn().mockResolvedValue(1),
     mensajes: jest.fn().mockResolvedValue([]),
+    notas: jest.fn().mockResolvedValue([]),
+    anotar: jest.fn(),
+    tomarSiEstaLibre: jest.fn(),
     una: jest.fn().mockResolvedValue('chat' in o ? o.chat : CHAT),
     cambiar: jest.fn(),
     anotarSalida: jest.fn().mockResolvedValue(70),
@@ -120,6 +123,10 @@ const armar = (
     {
       canalesQueVe: (u: User, canales: Canal[]) =>
         Promise.resolve(canales.filter((c) => veElCanal(u, c, o.filas))),
+      quienesVenElCanal: () =>
+        Promise.resolve([
+          { id: 'u1', nombre: 'Persona de Prueba', cargo: 'administrador' },
+        ]),
     } as never,
     mockPinoLogger() as never,
   );
@@ -441,6 +448,7 @@ describe('quién ve cada canal (doc 28 §14)', () => {
       vista: 'abiertas',
       orden: 'nuevas',
       sinResponder: false,
+      de: 'todos',
     });
     expect(r.canales).toHaveLength(1);
     expect(repo.lista).toHaveBeenCalledWith(1, [5], expect.anything());
@@ -455,6 +463,7 @@ describe('quién ve cada canal (doc 28 §14)', () => {
       vista: 'todas',
       orden: 'nuevas',
       sinResponder: false,
+      de: 'todos',
     });
     expect(r.canales).toEqual([]);
     expect(repo.lista).toHaveBeenCalledWith(1, [], expect.anything());
@@ -466,9 +475,14 @@ describe('quién ve cada canal (doc 28 §14)', () => {
       () => servicio.cambiarEstado(7, OTRA, 'cerrada'),
       () => servicio.posponer(7, OTRA, null),
       () => servicio.desconectar(5, OTRA),
+      () => servicio.equipo(7, OTRA),
+      () => servicio.asignar(7, OTRA, 'u1'),
+      () => servicio.asignar(7, OTRA, null),
+      () => servicio.anotar(7, OTRA, 'x'),
     ])
       await expect(intento()).rejects.toThrow('no existe');
     expect(repo.mensajes).not.toHaveBeenCalled();
+    expect(repo.anotar).not.toHaveBeenCalled();
     expect(repo.cambiar).not.toHaveBeenCalled();
     expect(repo.cambiarCanal).not.toHaveBeenCalled();
     expect(meta.enviar).not.toHaveBeenCalled();
@@ -480,5 +494,46 @@ describe('quién ve cada canal (doc 28 §14)', () => {
       filas: apagado,
     });
     expect((await servicio.chat(7, USUARIO)).conversacion.id).toBe(7);
+  });
+});
+
+describe('quién está a cargo y las notas (doc 28 §15)', () => {
+  it('quien responde un chat libre queda a cargo; si no salió, no', async () => {
+    const { servicio, repo, meta } = armar();
+    await servicio.responder(7, USUARIO, 'Hola');
+    expect(repo.tomarSiEstaLibre).toHaveBeenCalledWith(7, 1, {
+      id: 'u1',
+      nombre: 'Persona de Prueba',
+    });
+    repo.tomarSiEstaLibre.mockClear();
+    meta.enviar.mockRejectedValue(new ErrorDeMeta('No'));
+    await servicio.responder(7, USUARIO, 'Hola');
+    expect(repo.tomarSiEstaLibre).not.toHaveBeenCalled();
+  });
+
+  it('se deja a alguien que ve el canal, o a nadie', async () => {
+    const { servicio, repo } = armar();
+    await servicio.asignar(7, USUARIO, 'u1');
+    await servicio.asignar(7, USUARIO, null);
+    expect(repo.cambiar.mock.calls.map((c: unknown[]) => c[2])).toEqual([
+      { asignada_a: 'u1', asignada_nombre: 'Persona de Prueba' },
+      { asignada_a: null, asignada_nombre: null },
+    ]);
+    await expect(servicio.asignar(7, USUARIO, 'u9')).rejects.toThrow(
+      'no ve este canal',
+    );
+  });
+
+  it('una nota nunca sale al cliente ni toca el último mensaje', async () => {
+    const { servicio, repo, meta } = armar();
+    await servicio.anotar(7, USUARIO, ' Pidió factura ');
+    expect(repo.anotar).toHaveBeenCalledWith(7, 1, 'Pidió factura', {
+      id: 'u1',
+      nombre: 'Persona de Prueba',
+    });
+    expect(meta.enviar).not.toHaveBeenCalled();
+    expect(repo.anotarSalida).not.toHaveBeenCalled();
+    expect(repo.cambiar).not.toHaveBeenCalled();
+    await expect(servicio.anotar(7, USUARIO, '  ')).rejects.toThrow();
   });
 });

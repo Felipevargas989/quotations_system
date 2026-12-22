@@ -230,7 +230,7 @@ describe("PermisosPorCargo", () => {
         .getAllByRole("cell")
         .map((c) => c.textContent),
     ).toEqual([
-      "Tipos de cliente",
+      expect.stringMatching(/^Tipos de cliente.*no en los chats$/),
       "Recepción",
       "Vendedor",
       "Operaciones",

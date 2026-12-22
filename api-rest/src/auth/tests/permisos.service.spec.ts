@@ -554,6 +554,16 @@ describe('PermisosService', () => {
       expect(rpc).not.toHaveBeenCalled();
     });
 
+    it('a quiénes se les puede dejar un chat: los que ven su canal', async () => {
+      const { service } = armar();
+      const nombres = async (solo_para: string[] | null) =>
+        (await service.quienesVenElCanal(EMPRESA, { id: 3, solo_para })).map(
+          (p) => p.nombre,
+        );
+      expect(await nombres(null)).toEqual(['Felipe', 'Camila']);
+      expect(await nombres(['auth-camila', 'auth-ope'])).toEqual(['Camila']);
+    });
+
     it('si los permisos no se pueden leer, no se muestra nada', async () => {
       const { service } = armar([], { errorAlLeer: { message: 'caída' } });
       await expect(

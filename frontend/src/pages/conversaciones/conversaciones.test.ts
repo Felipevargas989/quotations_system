@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Mensaje } from "../../services/conversaciones.service";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import {
+  conNotas,
   cuandoCorto,
   cuandoVuelve,
   diaEnPalabras,
   enChile,
   horasParaResponder,
+  iniciales,
   insertarRespuesta,
   loQueSigueALaBarra,
   opcionesParaPosponer,
@@ -133,5 +135,36 @@ describe("lo escrito a medias", () => {
     expect(leerBorrador("u2", 7)).toBe("");
     guardarBorrador("u1", 7, " ");
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe("a cargo y notas (doc 28 §15)", () => {
+  it("la nota queda entre los mensajes, por su hora", () => {
+    const nota = {
+      id: 1,
+      texto: "Pidió factura",
+      autor_nombre: "Ana",
+      // La base la entrega con otro formato de hora.
+      created_at: "2026-12-21T04:05:00+00:00",
+    };
+    const orden = conNotas(
+      [
+        mensaje({ id: 1 }),
+        mensaje({ id: 2, enviado_en: "2026-12-21T04:10:00Z" }),
+      ],
+      [nota],
+    ).map((x) => ("nota" in x ? "nota" : x.mensaje.id));
+    expect(orden).toEqual([1, "nota", 2]);
+  });
+
+  it("el borrador de la nota no se mezcla con el de la respuesta", () => {
+    guardarBorrador("u", "7:nota", "interno");
+    expect(leerBorrador("u", 7)).toBe("");
+    expect(leerBorrador("u", "7:nota")).toBe("interno");
+  });
+
+  it("las iniciales", () => {
+    expect(iniciales(" Ana maría Pérez ")).toBe("AM");
+    expect(iniciales("")).toBe("");
   });
 });

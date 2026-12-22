@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import type {
   Conversacion,
   Mensaje,
+  Nota,
   TipoDeCanal,
 } from "../../services/conversaciones.service";
 import { ZONA_CHILE } from "../../utils/dates";
@@ -86,9 +87,35 @@ export const quienEscribio = (m: Mensaje, contacto: string) => {
   return m.autor_nombre ?? "Equipo";
 };
 
-/** Los mensajes, separados por día. */
-export const porDia = (mensajes: Mensaje[], ahora = new Date()) => {
-  const grupos: { dia: string; mensajes: Mensaje[] }[] = [];
+/** Lo que se ve en el chat: los mensajes y, entremedio, las notas. */
+export type EnElChat =
+  | { nota: Nota; enviado_en: string }
+  | { mensaje: Mensaje; enviado_en: string };
+
+export const conNotas = (mensajes: Mensaje[], notas: Nota[]): EnElChat[] =>
+  [
+    ...mensajes.map((mensaje) => ({ mensaje, enviado_en: mensaje.enviado_en })),
+    ...notas.map((nota) => ({ nota, enviado_en: nota.created_at })),
+  ].sort(
+    (a, b) =>
+      new Date(a.enviado_en).getTime() - new Date(b.enviado_en).getTime(),
+  );
+
+/** «FV»: para la lista, donde no cabe el nombre. */
+export const iniciales = (nombre: string) =>
+  nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+
+/** Lo del chat, separado por día. */
+export const porDia = <T extends { enviado_en: string }>(
+  mensajes: T[],
+  ahora = new Date(),
+) => {
+  const grupos: { dia: string; mensajes: T[] }[] = [];
   for (const m of mensajes) {
     const dia = diaEnPalabras(m.enviado_en, ahora);
     const ultimo = grupos[grupos.length - 1];

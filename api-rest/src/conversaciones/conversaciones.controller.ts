@@ -15,9 +15,11 @@ import { DentroDe, Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import {
+  AsignarDto,
   BandejaDto,
   CambiarEstadoDto,
   ConectarDto,
+  NotaDto,
   PosponerDto,
   ResponderDto,
   RespuestaGuardadaDto,
@@ -45,7 +47,16 @@ export class ConversacionesController {
       vista: q.vista ?? 'abiertas',
       orden: q.orden ?? 'nuevas',
       sinResponder: q.sin_responder === 'si',
+      de: q.de ?? 'todos',
     });
+  }
+
+  // El número del menú.
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get('sin-responder')
+  sinResponder(@CurrentUser() user: User) {
+    return this.conversaciones.sinResponder(user);
   }
 
   @Roles(...ATIENDEN)
@@ -105,6 +116,35 @@ export class ConversacionesController {
   @Get(':id')
   chat(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
     return this.conversaciones.chat(id, user);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get(':id/equipo')
+  equipo(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
+    return this.conversaciones.equipo(id, user);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch(':id/asignar')
+  asignar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AsignarDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.asignar(id, user, dto.persona);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/notas')
+  anotar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: NotaDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.anotar(id, user, dto.texto);
   }
 
   @Roles(...ATIENDEN)

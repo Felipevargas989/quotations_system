@@ -25,6 +25,17 @@ export interface Conversacion {
   ultimo_del_cliente_en: string | null;
   /** Fuera de «Abiertas» hasta esa hora. Ya pasada, es un recordatorio. */
   pospuesta_hasta: string | null;
+  /** Quién está a cargo; null = nadie. */
+  asignada_a: string | null;
+  asignada_nombre: string | null;
+  created_at: string;
+}
+
+/** Solo del equipo: el cliente nunca la recibe. */
+export interface Nota {
+  id: number;
+  texto: string;
+  autor_nombre: string | null;
   created_at: string;
 }
 
@@ -53,15 +64,19 @@ export type Vista =
   | "cerradas"
   | "todas";
 export type Orden = "nuevas" | "antiguas";
+export type ACargoDe = "todos" | "mias" | "sin_asignar";
 
 const BASE = API_ROUTES.CONVERSACIONES;
 
-export const getBandeja = async (vista: Vista, orden: Orden) => {
+export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
   const filtro =
     vista === "sin_responder"
       ? "vista=abiertas&sin_responder=si"
       : `vista=${vista}`;
-  return (await apiRequest(`${BASE}?${filtro}&orden=${orden}`, "GET")) as {
+  return (await apiRequest(
+    `${BASE}?${filtro}&orden=${orden}&de=${de}`,
+    "GET",
+  )) as {
     conversaciones: Conversacion[];
     /** Cuántas abiertas esperan respuesta, en todos los canales. */
     sin_responder: number;
@@ -73,7 +88,27 @@ export const getChat = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}`, "GET")) as {
     conversacion: Conversacion;
     mensajes: Mensaje[];
+    notas: Nota[];
   };
+
+/** El número del menú: cuántos chats esperan respuesta. */
+export const getSinResponder = async () =>
+  (await apiRequest(`${BASE}/sin-responder`, "GET")) as {
+    sin_responder: number;
+  };
+
+export const getEquipo = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}/equipo`, "GET")) as {
+    id: string;
+    nombre: string;
+  }[];
+
+/** `null`: queda sin nadie a cargo. */
+export const asignar = async (id: number, persona: string | null) =>
+  apiRequest(`${BASE}/${String(id)}/asignar`, "PATCH", { persona });
+
+export const anotar = async (id: number, texto: string) =>
+  apiRequest(`${BASE}/${String(id)}/notas`, "POST", { texto });
 
 export const marcarLeida = async (id: number) =>
   apiRequest(`${BASE}/${String(id)}/leida`, "POST", {});

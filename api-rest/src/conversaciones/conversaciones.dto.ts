@@ -3,11 +3,12 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import type { Orden, Vista } from './conversaciones.repository';
+import type { ACargoDe, Orden, Vista } from './conversaciones.repository';
 
 export class BandejaDto {
   @IsOptional()
@@ -21,6 +22,24 @@ export class BandejaDto {
   @IsOptional()
   @IsIn(['si'])
   sin_responder?: 'si';
+
+  @IsOptional()
+  @IsIn(['todos', 'mias', 'sin_asignar'])
+  de?: ACargoDe;
+}
+
+export class AsignarDto {
+  /** Vacío: queda sin nadie a cargo. */
+  @ValidateIf((o: AsignarDto) => o.persona !== null)
+  @IsUUID('all')
+  persona: string | null;
+}
+
+export class NotaDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  texto: string;
 }
 
 export class ResponderDto {

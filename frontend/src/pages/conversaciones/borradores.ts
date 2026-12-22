@@ -1,9 +1,12 @@
 /** Lo escrito a medias en cada chat: sigue ahí al cambiar de chat o de
  *  pantalla. Vive en esta pestaña y es de quien lo escribió. */
-const llave = (usuario: string, chat: number) =>
+const llave = (usuario: string, chat: number | string) =>
   `eventia_borrador:${usuario}:${String(chat)}`;
 
-export const leerBorrador = (usuario: string, chat: number): string => {
+export const leerBorrador = (
+  usuario: string,
+  chat: number | string,
+): string => {
   try {
     return sessionStorage.getItem(llave(usuario, chat)) ?? "";
   } catch {
@@ -13,7 +16,7 @@ export const leerBorrador = (usuario: string, chat: number): string => {
 
 export const guardarBorrador = (
   usuario: string,
-  chat: number,
+  chat: number | string,
   texto: string,
 ): void => {
   try {
