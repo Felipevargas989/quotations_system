@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AlohaModule } from 'src/aloha/aloha.module';
 import { ClientsModule } from 'src/clients/clients.module';
 import { PaymentsModule } from 'src/payments/payments.module';
 import { StorageModule } from 'src/storage/storage.module';
@@ -14,7 +15,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
 
 /** La bandeja de los canales de afuera (doc 28). */
 @Module({
-  imports: [ClientsModule, PaymentsModule, StorageModule],
+  imports: [AlohaModule, ClientsModule, PaymentsModule, StorageModule],
   // La de Meta va primero: `conversaciones/meta` no debe caer en `:id`.
   controllers: [MetaController, ConversacionesController],
   providers: [
