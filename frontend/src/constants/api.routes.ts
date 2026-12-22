@@ -159,5 +159,7 @@ export const API_ROUTES = {
   MARKETING: "/marketing",
   OPORTUNIDADES: "/oportunidades",
   CONSULTAS: "/consultas",
+  // La bandeja de Messenger e Instagram (doc 28).
+  CONVERSACIONES: "/conversaciones",
   EVENT_TYPES: "/event-types",
 };

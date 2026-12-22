@@ -35,12 +35,14 @@ describe("lo que ve recepción", () => {
   // 04-11-2026: más las Boletas de las cabañas (doc 19 §9.4, D5: de
   // recepción hacia arriba), que solo ve la empresa con el módulo propio
   // `facturacion`.
-  it("Requerimientos, Cotizaciones, Calendario, Boletas y su propia cuenta", () => {
+  it("Requerimientos, Cotizaciones, Calendario, Boletas, Conversaciones y su propia cuenta", () => {
     expect([...ROLE_PERMISSIONS.recepcion].sort()).toEqual(
       [
         "boletas",
         "calendar",
         "configuration",
+        // La bandeja (doc 28, 21-12-2026), con el módulo propio.
+        "conversaciones",
         "quotations",
         "quotations_edit",
         "requests",

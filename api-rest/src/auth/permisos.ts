@@ -26,6 +26,8 @@ export type Permiso =
   | 'requerimientos'
   | 'cotizaciones'
   | 'consultas'
+  // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
+  | 'conversaciones'
   | 'clientes'
   | 'belia'
   | 'calendario'
@@ -121,6 +123,13 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     nombre: 'Consultas',
     fabrica: CARGOS,
     derecho: 'consultas',
+  },
+  {
+    clave: 'conversaciones',
+    area: 'comercial',
+    nombre: 'Conversaciones',
+    fabrica: [R, V, A],
+    derecho: 'conversaciones',
   },
   {
     clave: 'clientes',

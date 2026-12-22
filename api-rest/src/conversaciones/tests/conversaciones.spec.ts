@@ -1,0 +1,338 @@
+import { createHmac } from 'crypto';
+import { cifrar } from 'src/aloha/conector/cifrado';
+import type { User } from 'src/users/entities/user.entity';
+import { mockPinoLogger } from '../../testing/mocks';
+import type { Canal } from '../conversaciones.repository';
+import { ConversacionesService } from '../conversaciones.service';
+import {
+  mensajesDelAviso,
+  resumenDe,
+  verificarFirmaMeta,
+} from '../meta/entrada';
+import { ErrorDeMeta, explicarErrorDeMeta } from '../meta/meta.client';
+
+/**
+ * LA BANDEJA (doc 28, sprint 1). Lo que no puede fallar: que un aviso falso
+ * no entre, que un mensaje nuestro no se lea como del cliente, que lo que no
+ * salió se diga, y que una empresa no vea ni conteste lo de otra.
+ */
+const SECRETO = 'secreto_de_prueba';
+const APP = '999';
+const firmar = (b: Buffer, s = SECRETO) =>
+  `sha256=${createHmac('sha256', s).update(b).digest('hex')}`;
+
+const aviso = (
+  message: Record<string, unknown>,
+  o: { object?: string; de?: string; para?: string } = {},
+) => ({
+  object: o.object ?? 'page',
+  entry: [
+    {
+      id: 'PAG',
+      messaging: [
+        {
+          sender: { id: o.de ?? 'CLI' },
+          recipient: { id: o.para ?? 'PAG' },
+          timestamp: 1_797_800_000_000,
+          message: { mid: 'm1', ...message },
+        },
+      ],
+    },
+  ],
+});
+
+const CANAL: Canal = {
+  id: 5,
+  company_id: 1,
+  tipo: 'messenger',
+  nombre: 'Página',
+  id_externo: 'PAG',
+  pagina_id: 'PAG',
+  llave_cifrada: cifrar('llave-de-la-pagina', SECRETO),
+  activo: true,
+  ultimo_error: null,
+};
+const CHAT = {
+  id: 7,
+  canal_id: 5,
+  contacto_id_externo: 'CLI',
+  estado: 'persona',
+};
+const USUARIO = {
+  id: 'u1',
+  company_id: 1,
+  full_name: 'Persona de Prueba',
+} as User;
+
+const armar = (
+  o: {
+    canal?: Partial<Canal>;
+    env?: Record<string, string>;
+    chat?: unknown;
+  } = {},
+) => {
+  const canal = { ...CANAL, ...o.canal };
+  const env: Record<string, string> = o.env ?? {
+    META_APP_SECRET: SECRETO,
+    META_VERIFY_TOKEN: 'palabra',
+    META_APP_ID: APP,
+  };
+  const repo = {
+    canalDe: jest.fn().mockResolvedValue(canal),
+    canales: jest.fn().mockResolvedValue([canal]),
+    guardarCanal: jest.fn(),
+    cambiarCanal: jest.fn().mockResolvedValue(true),
+    recibir: jest.fn().mockResolvedValue({
+      conversacion_id: 7,
+      nuevo: true,
+      sin_nombre: true,
+    }),
+    borrar: jest.fn(),
+    una: jest.fn().mockResolvedValue('chat' in o ? o.chat : CHAT),
+    cambiar: jest.fn(),
+    anotarSalida: jest.fn().mockResolvedValue(70),
+    marcarEnviado: jest.fn(),
+    marcarFallo: jest.fn(),
+  };
+  const meta = {
+    enviar: jest.fn().mockResolvedValue('mid-nuevo'),
+    nombreDe: jest.fn().mockResolvedValue('Cliente Uno'),
+    pagina: jest.fn().mockResolvedValue({
+      id: 'PAG',
+      nombre: 'Página',
+      instagram: { id: 'IG', nombre: '@cuenta' },
+    }),
+    suscribir: jest.fn(),
+  };
+  const servicio = new ConversacionesService(
+    { get: (k: string) => env[k] } as never,
+    repo as never,
+    meta as never,
+    mockPinoLogger() as never,
+  );
+  const llega = (cuerpo: unknown) => {
+    const b = Buffer.from(JSON.stringify(cuerpo));
+    return servicio.recibir(b, firmar(b));
+  };
+  return { servicio, repo, meta, llega };
+};
+
+describe('la firma de Meta', () => {
+  const cuerpo = Buffer.from('{"t":"ma\\u00f1ana"}');
+  it('acepta la buena y rechaza otra clave, otro cuerpo o ninguna', () => {
+    expect(verificarFirmaMeta(SECRETO, cuerpo, firmar(cuerpo))).toBe(true);
+    expect(verificarFirmaMeta(SECRETO, cuerpo, firmar(cuerpo, 'x'))).toBe(
+      false,
+    );
+    expect(verificarFirmaMeta(SECRETO, Buffer.from('{}'), firmar(cuerpo))).toBe(
+      false,
+    );
+    expect(verificarFirmaMeta(SECRETO, cuerpo, undefined)).toBe(false);
+    expect(verificarFirmaMeta('', cuerpo, firmar(cuerpo, ''))).toBe(false);
+  });
+});
+
+describe('leer un aviso', () => {
+  it('un mensaje del cliente entra, en Messenger y en Instagram', () => {
+    expect(mensajesDelAviso(aviso({ text: 'Hola' }))[0]).toMatchObject({
+      canal: 'messenger',
+      cuenta: 'PAG',
+      contacto: 'CLI',
+      sentido: 'entra',
+      texto: 'Hola',
+    });
+    expect(
+      mensajesDelAviso(aviso({ text: 'Hola' }, { object: 'instagram' }))[0]
+        .canal,
+    ).toBe('instagram');
+  });
+
+  it('un eco sale, y el contacto es quien lo recibe', () => {
+    const eco = aviso(
+      { text: 'Buenas', is_echo: true, app_id: 26390203743090 },
+      { de: 'PAG', para: 'CLI' },
+    );
+    expect(mensajesDelAviso(eco)[0]).toMatchObject({
+      sentido: 'sale',
+      contacto: 'CLI',
+      app: '26390203743090',
+    });
+  });
+
+  it('un adjunto sin https no deja enlace, y se resume en palabras', () => {
+    const [m] = mensajesDelAviso(
+      aviso({
+        attachments: [
+          { type: 'image', payload: { url: 'https://cdn/x.jpg' } },
+          { type: 'file', payload: { url: 'javascript:alert(1)' } },
+        ],
+      }),
+    );
+    expect(m.adjuntos).toEqual([
+      { tipo: 'image', url: 'https://cdn/x.jpg' },
+      { tipo: 'file', url: null },
+    ]);
+    expect(resumenDe(m.texto, m.adjuntos)).toBe('Foto, Archivo');
+  });
+
+  it('lecturas, reacciones y basura no son mensajes', () => {
+    expect(
+      mensajesDelAviso({
+        object: 'page',
+        entry: [
+          { id: 'PAG', messaging: [{ sender: { id: 'CLI' }, read: {} }] },
+        ],
+      }),
+    ).toEqual([]);
+    for (const x of [null, 'x', [], { object: 'otro' }, { object: 'page' }])
+      expect(mensajesDelAviso(x)).toEqual([]);
+  });
+});
+
+describe('recibir', () => {
+  it('sin secreto está apagada; con firma mala no guarda nada', async () => {
+    expect(
+      await armar({ env: {} }).servicio.recibir(Buffer.from('{}'), 'x'),
+    ).toBe('apagado');
+    const { servicio, repo } = armar();
+    expect(await servicio.recibir(Buffer.from('{}'), 'sha256=00')).toBe(
+      'firma_invalida',
+    );
+    expect(repo.canalDe).not.toHaveBeenCalled();
+  });
+
+  it('guarda y después busca el nombre', async () => {
+    const { llega, repo, meta } = armar();
+    expect(await llega(aviso({ text: 'Hola' }))).toBe('recibido');
+    expect(repo.recibir).toHaveBeenCalledTimes(1);
+    await new Promise(setImmediate);
+    expect(meta.nombreDe).toHaveBeenCalledWith(
+      'llave-de-la-pagina',
+      'messenger',
+      'CLI',
+    );
+    expect(repo.cambiar).toHaveBeenCalledWith(7, 1, {
+      contacto_nombre: 'Cliente Uno',
+    });
+  });
+
+  it('el eco de Eventia no se guarda; el de Business Suite, sí', async () => {
+    const { llega, repo } = armar();
+    const eco = (app_id: number) =>
+      aviso({ text: 'x', is_echo: true, app_id }, { de: 'PAG', para: 'CLI' });
+    await llega(eco(999));
+    expect(repo.recibir).not.toHaveBeenCalled();
+    await llega(eco(26390203743090));
+    expect(repo.recibir).toHaveBeenCalledTimes(1);
+  });
+
+  it('una cuenta desconectada no guarda; un borrado borra', async () => {
+    const apagado = armar({ canal: { activo: false } });
+    await apagado.llega(aviso({ text: 'x' }));
+    expect(apagado.repo.recibir).not.toHaveBeenCalled();
+    const { llega, repo } = armar();
+    await llega(aviso({ is_deleted: true }));
+    expect(repo.borrar).toHaveBeenCalled();
+    expect(repo.recibir).not.toHaveBeenCalled();
+  });
+
+  it('si la base falla, el error sube para que Meta reintente', async () => {
+    const { llega, repo } = armar();
+    repo.recibir.mockRejectedValue(new Error('base caída'));
+    await expect(llega(aviso({ text: 'x' }))).rejects.toThrow('base caída');
+  });
+
+  it('la comprobación exige la palabra', () => {
+    const { servicio } = armar();
+    expect(servicio.comprobar('subscribe', 'palabra', '123')).toBe('123');
+    expect(servicio.comprobar('subscribe', 'otra', '123')).toBeNull();
+    expect(
+      armar({ env: {} }).servicio.comprobar('subscribe', '', '123'),
+    ).toBeNull();
+  });
+});
+
+describe('responder', () => {
+  it('anota, manda y deja la bandeja al día', async () => {
+    const { servicio, repo, meta } = armar();
+    expect(await servicio.responder(7, USUARIO, ' Hola ')).toEqual({
+      enviado: true,
+      motivo: null,
+    });
+    expect(meta.enviar).toHaveBeenCalledWith(
+      'llave-de-la-pagina',
+      'PAG',
+      'CLI',
+      'Hola',
+    );
+    expect(repo.marcarEnviado).toHaveBeenCalledWith(70, 7, 'mid-nuevo');
+    expect(repo.cambiar).toHaveBeenCalledWith(
+      7,
+      1,
+      expect.objectContaining({ ultimo_mensaje: 'Hola', sin_leer: 0 }),
+    );
+  });
+
+  it('si Meta dice que no, queda como fallo con su motivo', async () => {
+    const { servicio, repo, meta } = armar();
+    meta.enviar.mockRejectedValue(
+      new ErrorDeMeta(explicarErrorDeMeta(10, 2534022), 10),
+    );
+    const r = await servicio.responder(7, USUARIO, 'Hola');
+    expect(r.enviado).toBe(false);
+    expect(r.motivo).toContain('24 horas');
+    expect(repo.marcarFallo).toHaveBeenCalledWith(70, r.motivo);
+    expect(repo.marcarEnviado).not.toHaveBeenCalled();
+    expect(repo.cambiar).not.toHaveBeenCalled();
+  });
+
+  it('el canal de ensayo no llama a Meta', async () => {
+    const { servicio, meta } = armar({
+      canal: { tipo: 'prueba', llave_cifrada: null },
+    });
+    expect((await servicio.responder(7, USUARIO, 'Hola')).enviado).toBe(true);
+    expect(meta.enviar).not.toHaveBeenCalled();
+  });
+
+  it('no contesta lo de otra empresa, ni vacío, ni largo en Instagram', async () => {
+    const ajena = armar({ chat: null });
+    await expect(ajena.servicio.responder(7, USUARIO, 'x')).rejects.toThrow(
+      'no existe',
+    );
+    const { servicio, repo } = armar({ canal: { tipo: 'instagram' } });
+    await expect(servicio.responder(7, USUARIO, '  ')).rejects.toThrow();
+    await expect(
+      servicio.responder(7, USUARIO, 'ñ'.repeat(501)),
+    ).rejects.toThrow('Instagram');
+    expect(repo.anotarSalida).not.toHaveBeenCalled();
+  });
+});
+
+describe('los canales', () => {
+  it('conecta la página y su Instagram, con la llave cifrada', async () => {
+    const { servicio, repo, meta } = armar();
+    const canales = await servicio.conectar(USUARIO, ' llave-nueva ');
+    expect(meta.suscribir).toHaveBeenCalledWith('llave-nueva', 'PAG');
+    const guardados = repo.guardarCanal.mock.calls.map(([c]) => c as Canal);
+    expect(guardados.map((c) => c.tipo)).toEqual(['messenger', 'instagram']);
+    expect(JSON.stringify(guardados)).not.toContain('llave-nueva');
+    expect(JSON.stringify(canales)).not.toContain('llave');
+  });
+
+  it('no toma la página de otra empresa', async () => {
+    const { servicio, repo } = armar({ canal: { company_id: 2 } });
+    await expect(servicio.conectar(USUARIO, 'llave')).rejects.toThrow(
+      'otra empresa',
+    );
+    expect(repo.guardarCanal).not.toHaveBeenCalled();
+  });
+
+  it('desconectar borra la llave', async () => {
+    const { servicio, repo } = armar();
+    await servicio.desconectar(5, 1);
+    expect(repo.cambiarCanal).toHaveBeenCalledWith(5, 1, {
+      activo: false,
+      llave_cifrada: null,
+    });
+  });
+});

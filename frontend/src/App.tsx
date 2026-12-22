@@ -73,6 +73,9 @@ const ClientsPage = lazy(importClients);
 const ClientDetailPage = lazy(() => import("./pages/ClientDetailPage"));
 // Ficha del negocio (04-08): la página propia de cada cotización.
 const NegocioPage = lazy(() => import("./pages/quotations/NegocioPage"));
+const ConversacionesPage = lazy(
+  () => import("./pages/conversaciones/ConversacionesPage"),
+);
 const ConsultasPage = lazy(() => import("./pages/consultas/ConsultasPage"));
 const PostVentaPage = lazy(importPostVenta);
 const LogisticaPage = lazy(importLogistica);
@@ -269,6 +272,19 @@ function App() {
                     derecho="consultas"
                   >
                     <ConsultasPage />
+                  </PermissionGuard>
+                }
+              />
+
+              {/* La bandeja de Messenger e Instagram (doc 28). */}
+              <Route
+                path="conversaciones"
+                element={
+                  <PermissionGuard
+                    section="conversaciones"
+                    derecho="conversaciones"
+                  >
+                    <ConversacionesPage />
                   </PermissionGuard>
                 }
               />

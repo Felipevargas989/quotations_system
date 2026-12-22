@@ -1,0 +1,310 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
+import { PinoLogger } from 'nestjs-pino';
+import { cifrar, descifrar } from 'src/aloha/conector/cifrado';
+import type { User } from 'src/users/entities/user.entity';
+import {
+  ConversacionesRepository,
+  type Canal,
+  type Conversacion,
+} from './conversaciones.repository';
+import {
+  mensajesDelAviso,
+  resumenDe,
+  verificarFirmaMeta,
+  type MensajeQueLlega,
+  type TipoDeCanal,
+} from './meta/entrada';
+import { ErrorDeMeta, MetaClient } from './meta/meta.client';
+
+/** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
+export const MAXIMO_DE_INSTAGRAM = 1000;
+
+/**
+ * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
+ * e Instagram entran a Eventia y se responden a mano. Sin IA todavía.
+ *
+ * Variables del motor (las pone Felipe en Railway):
+ *  - `META_APP_SECRET`: firma los avisos y cifra las llaves guardadas.
+ *  - `META_VERIFY_TOKEN`: la palabra con que Meta comprueba la dirección.
+ *  - `META_APP_ID`: para reconocer el eco de lo que mandó Eventia.
+ */
+@Injectable()
+export class ConversacionesService {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly repo: ConversacionesRepository,
+    private readonly meta: MetaClient,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(ConversacionesService.name);
+  }
+
+  private variable(nombre: string): string {
+    return (this.config.get<string>(nombre) ?? '').trim();
+  }
+
+  private get secreto(): string {
+    return this.variable('META_APP_SECRET');
+  }
+
+  // ---- La puerta de Meta ----
+
+  /** La comprobación de la dirección: devuelve el desafío, o nada. */
+  comprobar(modo?: string, palabra?: string, desafio?: string): string | null {
+    const esperada = this.variable('META_VERIFY_TOKEN');
+    return esperada && modo === 'subscribe' && palabra === esperada && desafio
+      ? desafio
+      : null;
+  }
+
+  /** Un aviso de Meta. Si la base falla, el error sube: Meta reintenta, y
+   *  lo que ya se guardó no se repite. */
+  async recibir(
+    crudo: Buffer,
+    firma: string | undefined,
+  ): Promise<'recibido' | 'apagado' | 'firma_invalida'> {
+    if (!this.secreto) return 'apagado';
+    if (!verificarFirmaMeta(this.secreto, crudo, firma)) {
+      this.logger.warn('aviso de Meta con firma inválida: no se guarda');
+      return 'firma_invalida';
+    }
+    let cuerpo: unknown;
+    try {
+      cuerpo = JSON.parse(crudo.toString('utf8'));
+    } catch {
+      return 'recibido';
+    }
+    for (const mensaje of mensajesDelAviso(cuerpo))
+      await this.guardarLoQueLlega(mensaje);
+    return 'recibido';
+  }
+
+  private async guardarLoQueLlega(m: MensajeQueLlega): Promise<void> {
+    // El eco de lo que mandó Eventia: ya está guardado, con su autor.
+    const propia = this.variable('META_APP_ID');
+    if (m.sentido === 'sale' && propia && m.app === propia) return;
+
+    const canal = await this.repo.canalDe(m.canal, m.cuenta);
+    if (!canal?.activo) {
+      this.logger.warn(`mensaje de ${m.canal} para una cuenta sin conectar`);
+      return;
+    }
+    if (m.borrado) return this.repo.borrar(canal, m);
+
+    const r = await this.repo.recibir(canal, m);
+    // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
+    if (r.nuevo && r.sin_nombre)
+      void this.ponerNombre(canal, r.conversacion_id, m.contacto);
+  }
+
+  private async ponerNombre(
+    canal: Canal,
+    conversacionId: number,
+    contacto: string,
+  ): Promise<void> {
+    try {
+      const nombre = await this.meta.nombreDe(
+        this.llaveDe(canal),
+        canal.tipo,
+        contacto,
+      );
+      if (nombre)
+        await this.repo.cambiar(conversacionId, canal.company_id, {
+          contacto_nombre: nombre,
+        });
+    } catch (error) {
+      this.logger.warn(
+        `sin el nombre del contacto en ${canal.tipo}: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  private llaveDe(canal: Canal): string {
+    if (!canal.llave_cifrada || !this.secreto)
+      throw new ErrorDeMeta('El canal no está conectado.');
+    try {
+      return descifrar(canal.llave_cifrada, this.secreto);
+    } catch {
+      throw new ErrorDeMeta(
+        'No se pudo leer la llave guardada. Hay que volver a conectar el canal.',
+      );
+    }
+  }
+
+  // ---- La bandeja ----
+
+  async bandeja(companyId: number, cerradas: boolean) {
+    const [conversaciones, canales] = await Promise.all([
+      this.repo.lista(companyId, cerradas),
+      this.canales(companyId),
+    ]);
+    return { conversaciones, canales };
+  }
+
+  async chat(id: number, companyId: number) {
+    const conversacion = await this.exigir(id, companyId);
+    return {
+      conversacion,
+      mensajes: await this.repo.mensajes(id, companyId),
+    };
+  }
+
+  private async exigir(id: number, companyId: number): Promise<Conversacion> {
+    const c = await this.repo.una(id, companyId);
+    if (!c) throw new NotFoundException('Esa conversación no existe.');
+    return c;
+  }
+
+  async leida(id: number, companyId: number) {
+    await this.repo.cambiar(id, companyId, { sin_leer: 0 });
+    return { ok: true };
+  }
+
+  async cambiarEstado(
+    id: number,
+    companyId: number,
+    estado: 'persona' | 'cerrada',
+  ) {
+    await this.exigir(id, companyId);
+    await this.repo.cambiar(id, companyId, {
+      estado,
+      ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
+    });
+    return { ok: true };
+  }
+
+  async responder(id: number, user: User, escrito: string) {
+    const texto = escrito.trim();
+    if (!texto) throw new BadRequestException('Escribe un mensaje.');
+    const conversacion = await this.exigir(id, user.company_id);
+    const canal = (await this.repo.canales(user.company_id)).find(
+      (c) => c.id === conversacion.canal_id,
+    );
+    if (!canal?.activo)
+      throw new BadRequestException('Este canal está desconectado.');
+    if (
+      canal.tipo === 'instagram' &&
+      Buffer.byteLength(texto) > MAXIMO_DE_INSTAGRAM
+    )
+      throw new BadRequestException(
+        'El mensaje es muy largo para Instagram. Sepáralo en dos.',
+      );
+
+    // Primero queda anotado: si el motor se cae a medio camino, se ve.
+    const mensajeId = await this.repo.anotarSalida(user.company_id, id, texto, {
+      id: user.id,
+      nombre: user.full_name,
+    });
+
+    let idExterno: string;
+    try {
+      idExterno = await this.mandar(canal, conversacion, texto);
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      await this.repo.marcarFallo(mensajeId, error.message);
+      if (error.codigo === 190)
+        await this.repo.cambiarCanal(canal.id, user.company_id, {
+          ultimo_error: error.message,
+        });
+      return { enviado: false, motivo: error.message };
+    }
+
+    await this.repo.marcarEnviado(mensajeId, id, idExterno);
+    await this.repo.cambiar(id, user.company_id, {
+      ultimo_mensaje: resumenDe(texto, []),
+      ultimo_mensaje_en: new Date().toISOString(),
+      ultimo_sentido: 'sale',
+      sin_leer: 0,
+      ...(conversacion.estado === 'cerrada' ? { estado: 'persona' } : {}),
+    });
+    return { enviado: true, motivo: null };
+  }
+
+  private async mandar(
+    canal: Canal,
+    conversacion: Conversacion,
+    texto: string,
+  ): Promise<string> {
+    // El canal de ensayo no sale a ninguna parte.
+    if (canal.tipo === 'prueba') return `prueba-${randomUUID()}`;
+    return this.meta.enviar(
+      this.llaveDe(canal),
+      canal.pagina_id ?? canal.id_externo,
+      conversacion.contacto_id_externo,
+      texto,
+    );
+  }
+
+  // ---- Los canales ----
+
+  /** Los canales, sin su llave. */
+  async canales(companyId: number) {
+    return (await this.repo.canales(companyId)).map((c) => ({
+      id: c.id,
+      tipo: c.tipo,
+      nombre: c.nombre,
+      activo: c.activo,
+      ultimo_error: c.ultimo_error,
+    }));
+  }
+
+  /** Conecta la página dueña de la llave y su Instagram, si lo tiene. */
+  async conectar(user: User, llave: string) {
+    if (!this.secreto)
+      throw new ServiceUnavailableException(
+        'Falta configurar la app de Meta en el servidor.',
+      );
+    const limpia = llave.trim();
+    try {
+      const pagina = await this.meta.pagina(limpia);
+      const cuentas: { tipo: TipoDeCanal; id: string; nombre: string }[] = [
+        { tipo: 'messenger', id: pagina.id, nombre: pagina.nombre },
+      ];
+      if (pagina.instagram)
+        cuentas.push({ tipo: 'instagram', ...pagina.instagram });
+
+      for (const c of cuentas) {
+        const ya = await this.repo.canalDe(c.tipo, c.id);
+        if (ya && ya.company_id !== user.company_id)
+          throw new ConflictException(
+            'Esa página ya está conectada en otra empresa.',
+          );
+      }
+      await this.meta.suscribir(limpia, pagina.id);
+      for (const c of cuentas)
+        await this.repo.guardarCanal({
+          company_id: user.company_id,
+          tipo: c.tipo,
+          nombre: c.nombre,
+          id_externo: c.id,
+          pagina_id: pagina.id,
+          llave_cifrada: cifrar(limpia, this.secreto),
+          conectado_por_nombre: user.full_name,
+        });
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new BadRequestException(
+        'Meta no reconoció la llave. Tiene que ser la de una página, con permiso de mensajes.',
+      );
+    }
+    return this.canales(user.company_id);
+  }
+
+  /** Deja de recibir y borra la llave. Los chats guardados se quedan. */
+  async desconectar(id: number, companyId: number) {
+    const estaba = await this.repo.cambiarCanal(id, companyId, {
+      activo: false,
+      llave_cifrada: null,
+    });
+    if (!estaba) throw new NotFoundException('Ese canal no existe.');
+    return this.canales(companyId);
+  }
+}

@@ -1,0 +1,266 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MessagesSquare, Search, Settings2 } from "lucide-react";
+import { useAuth } from "../../contexts/AuthContext";
+import {
+  getBandeja,
+  type Canal,
+  type Conversacion,
+  type TipoDeCanal,
+} from "../../services/conversaciones.service";
+import { matchesSearch } from "../../utils/searchMatch";
+import Canales from "./Canales";
+import Chat from "./Chat";
+import {
+  CANAL,
+  cuandoCorto,
+  diaEnPalabras,
+  horaDe,
+  nombreDe,
+} from "./conversaciones";
+
+/**
+ * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
+ * e Instagram en una sola bandeja, con tres columnas: los chats, el chat
+ * abierto y la ficha. Responde una persona; BelIA llega en el sprint 5.
+ */
+
+const chip = (activo: boolean) =>
+  `px-2.5 py-1 text-xs rounded-full border tabular-nums ${
+    activo
+      ? "bg-blue-50 text-blue-700 border-blue-300 font-medium"
+      : "text-gray-600 border-gray-200 hover:bg-gray-50"
+  }`;
+
+function Fila({
+  c,
+  canal,
+  abierta,
+  onAbrir,
+}: {
+  readonly c: Conversacion;
+  readonly canal: Canal | undefined;
+  readonly abierta: boolean;
+  readonly onAbrir: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      aria-current={abierta || undefined}
+      className={`w-full text-left px-3 py-2.5 border-b border-gray-100 ${
+        abierta ? "bg-blue-50" : "hover:bg-gray-50"
+      }`}
+    >
+      <span className="flex items-center gap-2">
+        <span
+          className={`truncate text-sm text-gray-900 ${c.sin_leer ? "font-bold" : "font-medium"}`}
+        >
+          {nombreDe(c)}
+        </span>
+        <span className="flex-1" />
+        <span className="text-xs text-gray-500 whitespace-nowrap tabular-nums">
+          {cuandoCorto(c.ultimo_mensaje_en)}
+        </span>
+      </span>
+      <span className="flex items-center gap-2 mt-1">
+        <span
+          className={`truncate text-xs ${c.sin_leer ? "text-gray-900" : "text-gray-500"}`}
+        >
+          {c.ultimo_sentido === "sale" && "Nosotros: "}
+          {c.ultimo_mensaje}
+        </span>
+        <span className="flex-1" />
+        {canal && (
+          <span
+            className={`text-[11px] px-1.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
+          >
+            {CANAL[canal.tipo].nombre}
+          </span>
+        )}
+        {c.sin_leer > 0 && (
+          <span
+            className="min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-emerald-600 text-white"
+            aria-label={`${String(c.sin_leer)} sin leer`}
+          >
+            {c.sin_leer}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function Ficha({
+  c,
+  canal,
+}: {
+  readonly c: Conversacion;
+  readonly canal: Canal | undefined;
+}) {
+  const fecha = (iso: string | null) =>
+    iso ? `${diaEnPalabras(iso)}, ${horaDe(iso)}` : "—";
+  const datos: [string, string][] = [
+    ["Canal", canal ? CANAL[canal.tipo].nombre : "—"],
+    ["Cuenta", canal?.nombre ?? "—"],
+    ["Primer mensaje", fecha(c.created_at)],
+    ["Último del cliente", fecha(c.ultimo_del_cliente_en)],
+  ];
+  return (
+    <aside className="p-4" aria-label="Ficha">
+      <h2 className="font-semibold text-gray-900 break-words">{nombreDe(c)}</h2>
+      <dl className="mt-3 space-y-2 text-sm">
+        {datos.map(([que, valor]) => (
+          <div key={que}>
+            <dt className="text-xs text-gray-500">{que}</dt>
+            <dd className="text-gray-900 break-words">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
+  );
+}
+
+export default function ConversacionesPage() {
+  const { userRole } = useAuth();
+  const [cerradas, setCerradas] = useState(false);
+  const [tipo, setTipo] = useState<TipoDeCanal | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const [verCanales, setVerCanales] = useState(false);
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["conversaciones", cerradas],
+    queryFn: () => getBandeja(cerradas),
+    refetchInterval: 10_000,
+  });
+  const canales = useMemo(() => data?.canales ?? [], [data]);
+  const conversaciones = useMemo(() => data?.conversaciones ?? [], [data]);
+  const canalDe = (c: Conversacion) => canales.find((k) => k.id === c.canal_id);
+  const tipos = [...new Set(canales.map((c) => c.tipo))];
+
+  const visibles = conversaciones.filter(
+    (c) =>
+      (!tipo || canalDe(c)?.tipo === tipo) &&
+      matchesSearch(busqueda, nombreDe(c), c.ultimo_mensaje),
+  );
+  const actual = conversaciones.find((c) => c.id === abierta);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        <h1 className="text-2xl font-bold text-gray-900">Conversaciones</h1>
+        <span className="flex-1" />
+        {userRole === "administrador" && (
+          <button
+            type="button"
+            onClick={() => setVerCanales(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
+          >
+            <Settings2 className="w-4 h-4" /> Canales
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_16rem] bg-white rounded-xl border border-gray-200 overflow-hidden h-[calc(100vh-14rem)] min-h-[26rem]">
+        <section
+          className={`flex-col min-h-0 lg:border-r border-gray-200 ${actual ? "hidden lg:flex" : "flex"}`}
+          aria-label="Bandeja"
+        >
+          <div className="p-3 space-y-2 border-b border-gray-200">
+            <div className="relative">
+              <Search
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              />
+              <input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar…"
+                aria-label="Buscar conversación"
+                className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  aria-pressed={cerradas === v}
+                  onClick={() => {
+                    setCerradas(v);
+                    setAbierta(null);
+                  }}
+                  className={chip(cerradas === v)}
+                >
+                  {v ? "Cerradas" : "Abiertas"}
+                </button>
+              ))}
+              {tipos.length > 1 &&
+                tipos.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={tipo === t}
+                    onClick={() => setTipo(tipo === t ? null : t)}
+                    className={chip(tipo === t)}
+                  >
+                    {CANAL[t].nombre}
+                  </button>
+                ))}
+            </div>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            {visibles.map((c) => (
+              <Fila
+                key={c.id}
+                c={c}
+                canal={canalDe(c)}
+                abierta={c.id === abierta}
+                onAbrir={() => setAbierta(c.id)}
+              />
+            ))}
+            {visibles.length === 0 && (
+              <p className="p-4 text-sm text-gray-500">
+                {isLoading
+                  ? "Cargando…"
+                  : isError
+                    ? "No se pudo cargar la bandeja. Se vuelve a intentar sola."
+                    : conversaciones.length
+                      ? "Nada calza con la búsqueda."
+                      : cerradas
+                        ? "No hay chats cerrados."
+                        : canales.some((c) => c.activo)
+                          ? "No hay chats abiertos."
+                          : "Falta conectar una página en «Canales»."}
+              </p>
+            )}
+          </div>
+        </section>
+
+        {actual ? (
+          <>
+            <Chat
+              key={actual.id}
+              conversacion={actual}
+              canal={canalDe(actual)}
+              onVolver={() => setAbierta(null)}
+            />
+            <div className="hidden xl:block border-l border-gray-200 overflow-y-auto">
+              <Ficha c={actual} canal={canalDe(actual)} />
+            </div>
+          </>
+        ) : (
+          <div className="hidden lg:flex xl:col-span-2 flex-col items-center justify-center gap-2 bg-gray-50 text-sm text-gray-500">
+            <MessagesSquare className="w-8 h-8 text-gray-400" />
+            Elige un chat para leerlo y responder
+          </div>
+        )}
+      </div>
+
+      {verCanales && (
+        <Canales canales={canales} onCerrar={() => setVerCanales(false)} />
+      )}
+    </div>
+  );
+}
