@@ -963,3 +963,39 @@ cliente confirmado no habla de cotizaciones ni de pagos.
 
 **Estado:** programado en el laboratorio. Falta verlo con un mensaje real de
 Meta (T4).
+
+## 17. Cómo atiende BelIA: el sprint 4 (22-12-2026)
+
+Felipe: *«Sí, empieza»*. El texto está en
+`api-rest/src/cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md`:
+**propuesta, espera que Felipe lo lea y lo apruebe**. Ordenado como en el
+§13.7: qué busca, cómo se comporta y qué sabe. Reúne las 22 fichas y las
+instrucciones del agente de Meta, las reglas del §3 y las decisiones
+posteriores de Felipe.
+
+- **Lo lee solo la tarea `atender`** (`cerebroPara`), que todavía no usa
+  nadie: la estrena el sprint 5. Lee lo común, este archivo y las lecciones
+  que valen para todas.
+- **No lee `EL_COMPLEJO.md` ni la «Guía de la casa»**: traen descuentos, la
+  alternativa de exclusividad y el RUT, que son del equipo.
+- **Precios escritos, solo tres:** entrada $10.000, tinaja $15.000 y
+  $30.000. El de una cabaña sale de Aloha (sprint 6); hasta entonces pasa a
+  una persona. Una prueba lo cuida.
+- **Se quedó afuera:** los datos bancarios, la lista de precios de cabañas,
+  la tarifa no reembolsable y «All inclusive».
+- **No se pide el RUT** ni la lista de huéspedes para reservar por chat
+  (§3.3). La ficha «Datos de reserva» de Meta sí los pide.
+
+**Fuentes que no calzaban, y qué se escribió:**
+
+| Dato | Lo que dicen | Se escribió |
+|---|---|---|
+| Entrada después de las 16:00 | Felipe, 30-11: $7.500 desde enero. Felipe, 16-12: $10.000 «nomás» | $10.000 a toda hora. Por confirmar |
+| Restaurante | Guía de la casa: 12:30 a 18:00. Felipe, 30-11: 12:00 a 19:00 | 12:00 a 19:00 |
+| Temporada de piscina | Guía: mediados de octubre a abril. Ficha: 15-12 a fines de marzo | Sin fechas; fuera del verano lo confirma el equipo |
+| 3 personas | Meta y las respuestas guardadas: cabaña de 2 más una persona. Las de 2 (4 y 5) tienen una sola cama y máximo 2 | La cabaña de 4 |
+| 5, 7 y 8 personas | Meta: cabaña menor más persona adicional. Felipe, 07-12: la persona adicional, solo en recepción | 5, la de 6; 7 o más, una persona |
+| Bozal | La ficha lo pide «cuando corresponda»; las reglas nuevas no lo nombran | No se nombra |
+| Tarifa baja en marzo | Guía: baja desde el 1-03. Aloha: desde el 1-04 | No se nombra: el valor sale de Aloha |
+
+La «Guía de la casa» la corrige administración en Mi empresa; no se tocó.
