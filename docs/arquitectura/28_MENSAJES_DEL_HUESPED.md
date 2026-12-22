@@ -193,8 +193,8 @@ asegura con el abono (pregunta 3).
 **4C · Expedia y Agoda:** igual al 4B. Lleva la misma redacción por el chat,
 sin número y sin pedir la patente.
 
-**Línea extra, solo para la cabaña para 2 personas** (va antes del
-restaurante, cuando se confirme la pregunta 2):
+**Línea extra, solo para Maqui y Calafate (cabañas 4 y 5)**, antes del
+restaurante:
 
 > Tu cabaña no tiene cocina.
 
@@ -235,7 +235,7 @@ No pide una nota «positiva» ni ofrece nada a cambio, y no lleva a Google.
 | Piscina para alojados | No se escribe | Felipe, 12-12: sin costo | Sí |
 | Mascotas | Con correa, fuera de las piscinas | Mensajes de hoy y términos v02 | **En parte**: el bozal está solo en los mensajes |
 | Silencio | 22:00 a 10:00 | Términos v02 | **En parte**: los mensajes dicen solo «después de las 22:00» |
-| Cabañas sin cocina | Las 2 para 2 personas, por confirmar | Mensaje de Airbnb y ficha de Aloha | **No**: la web les pone «Cocina equipada» |
+| Cabañas sin cocina | Maqui y Calafate (4 y 5) | Felipe, 21-12 | **No**: la web les pone «Cocina equipada» |
 | Uso del recinto el día de salida | Hasta las 20:00 | Términos v02 | Sí |
 | Entregar la llave en recepción | Se propone | No está escrito en ninguna fuente | Pregunta 6 |
 | Quién cobra | Booking y Expedia, nosotros; Airbnb y Agoda, el canal | Felipe, 16-12 | Sí |
@@ -322,8 +322,9 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
 
 1. **¿Qué número es el oficial?** El 8585 o el WhatsApp 2. Los términos de
    reserva publican además un tercero, el de la línea de reservas.
-2. **¿Las cabañas para 2 personas (Maqui y Calafate) tienen cocina?** Airbnb
-   dice que no, Aloha no la muestra y la web dice que sí.
+2. **Respondida (21-12-2026).** Felipe: *«maqui y calafate son la 4 y 5 no
+   tienen cocina»*. La línea «Tu cabaña no tiene cocina.» va en el mensaje 4
+   de esas dos. La web les pone «Cocina equipada»: hay que corregirla.
 3. **¿Cuánto se paga antes de llegar en Booking y Expedia?** El mensaje dice
    «el monto de la reserva», el equipo pide una noche y las tres reservas para
    enero entraron con la tarifa no reembolsable, que según la política se paga
