@@ -2,6 +2,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import {
+  EstadiasDeAlohaService,
+  type RespuestaDeEstadia,
+} from 'src/aloha/estadias.service';
 import { inicioDelDiaEnChile } from 'src/asistente/herramientas/comun';
 import { cerebroPara, sabeAtender } from 'src/cerebro/cerebro';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
@@ -20,6 +24,7 @@ import {
 } from '../conversaciones.repository';
 import {
   comoSalio,
+  CONSULTAR_CABANAS,
   conversacionParaBelia,
   ESQUEMA,
   INSTRUCCIONES,
@@ -37,6 +42,9 @@ export const SILENCIO_MS = 10_000;
 /** US$ al mes por empresa, aparte del cupo de la ventanilla (doc 28 §11.8,
  *  D6). Se cambia en Railway con TOPE_ATENDER_USD. */
 export const TOPE_POR_DEFECTO_USD = 50;
+
+/** Las veces que puede consultar Aloha para una respuesta. */
+const TOPE_DE_CONSULTAS = 3;
 
 const VENTANA_MS = 24 * 3_600_000;
 
@@ -58,6 +66,7 @@ export class SugerenciasService {
     private readonly repo: SugerenciasRepository,
     private readonly chats: ConversacionesRepository,
     private readonly usoDeIa: UsoDeIaService,
+    private readonly estadias: EstadiasDeAlohaService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SugerenciasService.name);
@@ -126,40 +135,14 @@ export class SugerenciasService {
     if (gastado >= this.tope) return { estado: 'sin_cupo' };
 
     const sabe = cerebroPara(companyId, 'atender');
-    const inicio = Date.now();
     const modelo = this.modelo;
     try {
-      const r = await this.cliente().messages.create({
-        model: modelo,
-        max_tokens: 8000,
-        thinking: { type: 'adaptive' },
-        output_config: {
-          effort: 'medium',
-          format: jsonSchemaOutputFormat(ESQUEMA),
-        },
-        system: [
-          {
-            type: 'text',
-            text: `${INSTRUCCIONES}\n\n---\n\n${sabe}`,
-            cache_control: { type: 'ephemeral', ttl: '1h' },
-          },
-        ],
-        messages: [{ role: 'user', content: conversacionParaBelia(mensajes) }],
-      });
-      const uso = usoDeLaRespuesta(r.usage);
-      void this.usoDeIa.anotar({
+      const { r, precios } = await this.conversar(
         companyId,
-        funcion: 'atender_cliente',
         modelo,
-        uso: {
-          entrada: uso.entrada,
-          salida: uso.salida,
-          escrituraCache: uso.cacheEscrita,
-          lecturaCache: uso.cacheLeida,
-        },
-        costo: costoDelUso(uso, modelo, '1h'),
-        inicio,
-      });
+        sabe,
+        conversacionParaBelia(mensajes),
+      );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
       if (r.stop_reason !== 'end_turn')
         throw new Error(`terminó con ${r.stop_reason ?? 'nada'}`);
@@ -183,7 +166,7 @@ export class SugerenciasService {
           nota: (accion === 'pasar' && escrito.nota.trim()) || null,
           no_supo: escrito.no_supo.trim() || null,
           se_apoya_en: escrito.se_apoya_en.trim() || null,
-          avisos: loQueHayQueRevisar(texto, sabe),
+          avisos: loQueHayQueRevisar(texto, sabe, precios),
           modelo,
         }),
       );
@@ -192,6 +175,104 @@ export class SugerenciasService {
         `sin sugerencia para el chat ${chatId}: ${mensajeDe(error)}`,
       );
       return { estado: 'no_pudo' };
+    }
+  }
+
+  /** Le pregunta a BelIA y, si pide mirar las cabañas, consulta Aloha y
+   *  sigue. Cada vuelta anota su gasto. */
+  private async conversar(
+    companyId: number,
+    modelo: string,
+    sabe: string,
+    conversacion: string,
+  ): Promise<{ r: Anthropic.Message; precios: number[] }> {
+    const precios: number[] = [];
+    const messages: Anthropic.MessageParam[] = [
+      { role: 'user', content: conversacion },
+    ];
+    for (let vuelta = 0; ; vuelta++) {
+      const inicio = Date.now();
+      const r = await this.cliente().messages.create({
+        model: modelo,
+        max_tokens: 8000,
+        thinking: { type: 'adaptive' },
+        output_config: {
+          effort: 'medium',
+          format: jsonSchemaOutputFormat(ESQUEMA),
+        },
+        tools: [CONSULTAR_CABANAS],
+        // Con las consultas gastadas, contesta con lo que tiene.
+        tool_choice: { type: vuelta < TOPE_DE_CONSULTAS ? 'auto' : 'none' },
+        system: [
+          {
+            type: 'text',
+            text: `${INSTRUCCIONES}\n\n---\n\n${sabe}`,
+            cache_control: { type: 'ephemeral', ttl: '1h' },
+          },
+        ],
+        messages,
+      });
+      const uso = usoDeLaRespuesta(r.usage);
+      void this.usoDeIa.anotar({
+        companyId,
+        funcion: 'atender_cliente',
+        modelo,
+        uso: {
+          entrada: uso.entrada,
+          salida: uso.salida,
+          escrituraCache: uso.cacheEscrita,
+          lecturaCache: uso.cacheLeida,
+        },
+        costo: costoDelUso(uso, modelo, '1h'),
+        inicio,
+      });
+      if (r.stop_reason !== 'tool_use' || vuelta >= TOPE_DE_CONSULTAS)
+        return { r, precios };
+      const respuestas = await Promise.all(
+        r.content
+          .filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
+          .map(async (b): Promise<Anthropic.ToolResultBlockParam> => {
+            const visto = await this.consultar(companyId, b.input);
+            if ('cabanas' in visto)
+              for (const o of visto.cabanas.flatMap((c) => c.opciones))
+                precios.push(
+                  ...(o.total ? [o.total] : []),
+                  ...(o.por_noche ?? []).map((n) => n.valor),
+                );
+            return {
+              type: 'tool_result',
+              tool_use_id: b.id,
+              content: JSON.stringify(visto),
+            };
+          }),
+      );
+      messages.push(
+        { role: 'assistant', content: r.content },
+        { role: 'user', content: respuestas },
+      );
+    }
+  }
+
+  /** Lo que pide la IA se revisa como cualquier dato de afuera. Si Aloha no
+   *  responde, se le dice: pasa el chat en vez de quedarse sin sugerencia. */
+  private async consultar(
+    companyId: number,
+    pedido: unknown,
+  ): Promise<RespuestaDeEstadia> {
+    const p = (pedido ?? {}) as Record<string, unknown>;
+    try {
+      return await this.estadias.ver(
+        companyId,
+        typeof p.llegada === 'string' ? p.llegada : '',
+        typeof p.salida === 'string' ? p.salida : '',
+        Number(p.personas),
+        hoyEnChile(),
+      );
+    } catch (error) {
+      this.logger.warn(`Aloha no respondió a BelIA: ${mensajeDe(error)}`);
+      return {
+        problema: 'El sistema de reservas no respondió: pasa el chat.',
+      };
     }
   }
 

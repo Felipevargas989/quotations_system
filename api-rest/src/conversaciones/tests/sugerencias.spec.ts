@@ -46,6 +46,8 @@ const armar = (
     fin?: string;
     gastado?: number;
     ya?: object | null;
+    aloha?: jest.Mock;
+    pide?: number;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -64,11 +66,27 @@ const armar = (
     anotar: jest.fn(),
   };
   const uso = { anotar: jest.fn() };
+  const estadias = { ver: o.aloha ?? jest.fn() };
+  const usage = { input_tokens: 100, output_tokens: 50 };
   const create = jest.fn().mockResolvedValue({
     stop_reason: o.fin ?? 'end_turn',
-    usage: { input_tokens: 100, output_tokens: 50 },
+    usage,
     content: [{ type: 'text', text: JSON.stringify(o.escrito ?? ESCRITO) }],
   });
+  // Las primeras veces pide mirar las cabañas.
+  for (let i = 0; i < (o.pide ?? 0); i++)
+    create.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        {
+          type: 'tool_use',
+          id: `t${i}`,
+          name: 'consultar_cabanas',
+          input: { llegada: '2027-01-05', salida: '2027-01-07', personas: 2 },
+        },
+      ],
+    });
   class DePrueba extends SugerenciasService {
     protected cliente() {
       return { messages: { create } } as never;
@@ -78,9 +96,10 @@ const armar = (
     repo as never,
     chats as never,
     uso as never,
+    estadias as never,
     mockPinoLogger() as never,
   );
-  return { servicio, repo, chats, uso, create };
+  return { servicio, repo, chats, uso, create, estadias };
 };
 
 describe('cuándo piensa', () => {
@@ -153,6 +172,68 @@ describe('cuándo piensa', () => {
   );
 });
 
+describe('las cabañas, desde Aloha', () => {
+  const CON_PRECIO = {
+    ...ESCRITO,
+    texto: 'En este momento queda una: $156.000 en total.',
+  };
+  const VISTO = {
+    cabanas: [{ opciones: [{ total: 156000, por_noche: [] }] }],
+  };
+
+  it('el precio que dio Aloha sale sin aviso y cada vuelta se paga', async () => {
+    const { servicio, uso, estadias } = armar({
+      pide: 1,
+      escrito: CON_PRECIO,
+      aloha: jest.fn().mockResolvedValue(VISTO),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { avisos: [] },
+    });
+    expect(estadias.ver).toHaveBeenCalledWith(
+      1,
+      '2027-01-05',
+      '2027-01-07',
+      2,
+      expect.any(String),
+    );
+    expect(uso.anotar).toHaveBeenCalledTimes(2);
+  });
+
+  it('un precio que Aloha no dio sale con aviso', async () => {
+    const { servicio } = armar({ escrito: CON_PRECIO });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(r).toMatchObject({
+      sugerencia: { avisos: [expect.stringContaining('156.000')] },
+    });
+  });
+
+  it('si Aloha no responde, igual hay respuesta', async () => {
+    const { servicio, create } = armar({
+      pide: 1,
+      aloha: jest.fn().mockRejectedValue(new Error('Aloha respondió 500')),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      estado: 'lista',
+    });
+    expect(JSON.stringify(create.mock.calls[1])).toContain('no respondió');
+  });
+
+  it('no consulta sin fin', async () => {
+    const { servicio, create, estadias } = armar({
+      pide: 10,
+      aloha: jest.fn().mockResolvedValue(VISTO),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toEqual({
+      estado: 'no_pudo',
+    });
+    expect(estadias.ver).toHaveBeenCalledTimes(3);
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool_choice: { type: 'none' } }),
+    );
+  });
+});
+
 describe('lo que lee', () => {
   it('no lleva lo que no salió, lo borrado ni el nombre del equipo', () => {
     const leido = conversacionParaBelia([
@@ -199,6 +280,25 @@ describe('la red de precios y enlaces', () => {
       expect(loQueHayQueRevisar(`Cuesta ${texto}`, sabe)).toHaveLength(1);
     },
   );
+});
+
+describe('la entrada multiplicada', () => {
+  const sabe = cerebroPara(1, 'atender');
+
+  it.each([
+    'Cuesta $10.000 por persona. Serían 4 entradas, $40.000 en total.',
+    'La entrada es de $10.000. Por cuatro, $40.000.',
+  ])('deja pasar la cuenta clara: %s', (texto) => {
+    expect(loQueHayQueRevisar(texto, sabe)).toEqual([]);
+  });
+
+  it.each([
+    'Son $40.000 por las 4 personas.',
+    'La entrada es de $10.000 y la cabaña cuesta $130.000.',
+    'La entrada es de $10.000, de 13:00 a 19:00, y la cabaña $130.000.',
+  ])('avisa si no se ve de dónde sale: %s', (texto) => {
+    expect(loQueHayQueRevisar(texto, sabe)).toHaveLength(1);
+  });
 });
 
 describe('qué se hizo con ella', () => {

@@ -1073,8 +1073,36 @@ cuenta (solo lectura).
   banco: el pago con link no se busca en Clay. La transferencia sí (sprint 9).
 - **El mínimo de noches y la hora de corte son avisos** en el conector, no
   frenos: el freno lo pone Eventia.
-- **Primer peldaño (§5.6):** BelIA cotiza y prepara; una persona toca «Sí» y
-  Eventia crea la reserva y el link por el conector.
+- **El conector de Eventia está apagado** (doc 26 §7): Aloha no acepta la
+  dirección de vuelta de Eventia hasta que la agregue a su lista. Sin eso no
+  hay link unido a la reserva desde Eventia.
+- **Primer peldaño (§5.6), cuando Aloha lo habilite:** BelIA cotiza y prepara;
+  una persona toca «Sí» y Eventia crea la reserva y el link por el conector.
 - **Sin persona:** falta preguntarle a Aloha si un sistema propio puede
   confirmar solo. Mientras, BelIA da el precio y el enlace de la página, donde
   el cliente reserva y paga el total sin ayuda.
+
+## 20. La cabaña con su valor: el sprint 6 (22-12-2026)
+
+Felipe: *«no inventar precios, sino que poner los precios que están en las
+tarifas preestablecidas de Aloha»*, y *«Sí, empieza»*. Sin migración.
+
+- **Una herramienta, `consultar_cabanas`**, en vez de las dos del §4: la
+  disponibilidad y el valor se preguntan juntos. Solo lee
+  (`aloha/estadias.service.ts`). Tope de 3 consultas por respuesta.
+- **Por la llave de siempre**, no por el conector: `/units`, `/availability`,
+  `/rates` y `/quote`. El total lo calcula Aloha; Eventia no suma nada.
+- **Solo ve las tarifas del canal «api».** Hoy la única es «Eventia · grupos»,
+  a $0, que nunca se ofrece. Hasta crear las de verdad en Aloha, BelIA dice si
+  queda cabaña y el valor lo da una persona.
+- **Qué cabaña:** la más chica en que caben; si no queda, la que sigue, y lo
+  dice. Más de 6 personas, una persona.
+- **Con menos noches que el mínimo** dice el mínimo y no da valor.
+- **La red de precios** acepta lo que Aloha entregó en esa misma consulta, y la
+  entrada multiplicada solo si el mensaje muestra la cuenta.
+- **De noche solo BelIA** (Felipe): lo que es para esa misma noche no se
+  promete para mañana; se dice que ya no se alcanza y se ofrece otro día.
+
+**Falta:** las tarifas «api» en Aloha; comparar 10 consultas con el valor
+directo; y una sugerencia que se manda mucho después de escrita no vuelve a
+mirar la disponibilidad (la revisa el equipo, o el sprint 8 al reservar).
