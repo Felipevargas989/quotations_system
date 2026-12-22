@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   AlarmClock,
   ArrowDownUp,
@@ -21,7 +25,9 @@ import {
 import { matchesSearch } from "../../utils/searchMatch";
 import Canales from "./Canales";
 import Chat from "./Chat";
+import DeDonde from "./DeDonde";
 import Ficha from "./Ficha";
+import { adelantarChat } from "./alInstante";
 import { leerBorrador } from "./borradores";
 import {
   CANAL,
@@ -72,6 +78,7 @@ function Fila({
   canal,
   abierta,
   borrador,
+  onAcercarse,
   onAbrir,
 }: {
   readonly c: Conversacion;
@@ -79,6 +86,7 @@ function Fila({
   readonly abierta: boolean;
   /** Lo escrito a medias, si hay. */
   readonly borrador: string;
+  readonly onAcercarse: () => void;
   readonly onAbrir: () => void;
 }) {
   const espera = postergacion(c);
@@ -86,6 +94,8 @@ function Fila({
     <button
       type="button"
       onClick={onAbrir}
+      onPointerEnter={onAcercarse}
+      onFocus={onAcercarse}
       aria-current={abierta || undefined}
       className={`w-full text-left px-3 py-2.5 border-b border-gray-100 ${
         abierta ? "bg-blue-50" : "hover:bg-gray-50"
@@ -119,27 +129,24 @@ function Fila({
           )}
         </span>
         <span className="flex-1" />
-        {canal && (
-          <span
-            className={`text-[11px] px-1.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
-          >
-            {CANAL[canal.tipo].nombre}
-          </span>
-        )}
-        {c.asignada_nombre && (
-          <span
-            title={`A cargo: ${c.asignada_nombre}`}
-            className="text-[11px] px-1.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap"
-          >
-            {iniciales(c.asignada_nombre)}
-          </span>
-        )}
         {c.sin_leer > 0 && (
           <span
             className="min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-emerald-600 text-white"
             aria-label={`${String(c.sin_leer)} sin leer`}
           >
             {c.sin_leer}
+          </span>
+        )}
+      </span>
+      <span className="flex items-center gap-2 mt-1">
+        {canal && <DeDonde canal={canal} />}
+        <span className="flex-1" />
+        {c.asignada_nombre && (
+          <span
+            title={`A cargo: ${c.asignada_nombre}`}
+            className="text-[11px] px-1.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap"
+          >
+            {iniciales(c.asignada_nombre)}
           </span>
         )}
       </span>
@@ -159,6 +166,7 @@ function Fila({
 
 export default function ConversacionesPage() {
   const { user, userRole } = useAuth();
+  const qc = useQueryClient();
   const [vista, setVista] = useState<Vista>("abiertas");
   const [orden, setOrden] = useState<Orden>("nuevas");
   const [de, setDe] = useState<ACargoDe>("todos");
@@ -168,10 +176,12 @@ export default function ConversacionesPage() {
   const [verCanales, setVerCanales] = useState(false);
   const [verFicha, setVerFicha] = useState(false);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData } = useQuery({
     queryKey: ["conversaciones", vista, orden, de],
     queryFn: () => getBandeja(vista, orden, de),
     refetchInterval: 10_000,
+    // Al cambiar de filtro queda la lista de antes, no una en blanco.
+    placeholderData: keepPreviousData,
   });
   const canales = useMemo(() => data?.canales ?? [], [data]);
   const conversaciones = useMemo(() => data?.conversaciones ?? [], [data]);
@@ -292,7 +302,10 @@ export default function ConversacionesPage() {
               </div>
             )}
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div
+            aria-busy={isPlaceholderData}
+            className={`flex-1 min-h-0 overflow-y-auto ${isPlaceholderData ? "opacity-50" : ""}`}
+          >
             {visibles.map((c) => (
               <Fila
                 key={c.id}
@@ -302,6 +315,7 @@ export default function ConversacionesPage() {
                 borrador={
                   c.id === abierta?.id ? "" : leerBorrador(user?.id ?? "", c.id)
                 }
+                onAcercarse={() => adelantarChat(qc, c.id)}
                 onAbrir={() => setAbierta(c)}
               />
             ))}

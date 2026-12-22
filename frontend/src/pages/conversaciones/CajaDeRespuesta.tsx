@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import { useAuth } from "../../contexts/AuthContext";
@@ -8,14 +8,17 @@ import {
   getRespuestas,
   responder,
   type RespuestaGuardada,
-  type SugerenciaDeBelia,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
 import Respuestas from "./Respuestas";
 import Sugerencia from "./Sugerencia";
+import { mostrarEnviando } from "./alInstante";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import { insertarRespuesta, loQueSigueALaBarra } from "./conversaciones";
+
+/** Lo que sale, y la sugerencia de BelIA de la que partió. */
+type Saliente = { texto: string; sugerencia?: number };
 
 /** Cada cuánto se avisa a los demás mientras se escribe. El motor lo da por
  *  terminado a los 12 segundos (`ESCRIBIENDO_MS`). */
@@ -37,7 +40,8 @@ export default function CajaDeRespuesta({
   readonly aviso: React.ReactNode;
   readonly onEnviado: () => unknown;
 }) {
-  const { user } = useAuth();
+  const { user, userName } = useAuth();
+  const qc = useQueryClient();
   const quien = user?.id ?? "";
   const [texto, setTexto] = useState(() => leerBorrador(quien, chat));
   const [elegida, setElegida] = useState(0);
@@ -73,24 +77,35 @@ export default function CajaDeRespuesta({
       ? []
       : respuestas.filter((r) => matchesSearch(buscada, r.atajo)).slice(0, 6);
 
+  /** Lo que no salió vuelve a la caja, antes de lo que se alcanzó a escribir. */
+  const reponer = (m: Saliente) => {
+    const despues = leerBorrador(quien, chat);
+    const t = despues.trim() ? `${m.texto}\n${despues}` : m.texto;
+    setTexto(t);
+    guardarBorrador(quien, chat, t);
+    guardarBorrador(
+      quien,
+      llaveDeOrigen,
+      m.sugerencia ? String(m.sugerencia) : "",
+    );
+  };
+
   const enviar = useMutation({
-    mutationFn: (t: string) => responder(chat, t.trim(), origen()),
-    // Fuera de la caja mientras sale: si se cambia de chat y se vuelve, no
-    // se manda dos veces. Si no salió, se repone.
-    onMutate: () => guardarBorrador(quien, chat, ""),
-    onSuccess: (r, t) => {
-      if (r.enviado) {
-        setTexto("");
-        guardarBorrador(quien, llaveDeOrigen, "");
-      } else {
-        setTexto(t);
-        guardarBorrador(quien, chat, t);
-        toast.error(r.motivo ?? "El mensaje no salió");
-      }
+    mutationFn: (m: Saliente) => responder(chat, m.texto.trim(), m.sugerencia),
+    // Pasa al chat de inmediato y la caja queda libre. Si no salió, se repone.
+    onMutate: (m) => {
+      setTexto("");
+      guardarBorrador(quien, chat, "");
+      guardarBorrador(quien, llaveDeOrigen, "");
+      return mostrarEnviando(qc, chat, m.texto.trim(), userName);
     },
-    onError: (e, t) => {
-      setTexto(t);
-      guardarBorrador(quien, chat, t);
+    onSuccess: (r, m) => {
+      if (r.enviado) return;
+      reponer(m);
+      toast.error(r.motivo ?? "El mensaje no salió");
+    },
+    onError: (e, m) => {
+      reponer(m);
       toast.error(humanizeApiError(e, "No se pudo enviar el mensaje"));
     },
     onSettled: onEnviado,
@@ -102,8 +117,9 @@ export default function CajaDeRespuesta({
     caja.current?.focus();
   };
 
-  const partirDe = (s: SugerenciaDeBelia) =>
-    guardarBorrador(quien, llaveDeOrigen, String(s.id));
+  const mandar = () => {
+    if (puedeEnviar) enviar.mutate({ texto, sugerencia: origen() });
+  };
 
   const alTeclear = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
@@ -126,34 +142,35 @@ export default function CajaDeRespuesta({
     }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (puedeEnviar) enviar.mutate(texto);
+      mandar();
     }
   };
 
   return (
     <>
       {/* Con algo escrito en la caja, manda lo de la persona. */}
-      {activo && esperaRespuesta !== null && !texto.trim() && (
-        <Sugerencia
-          chat={chat}
-          ultimoMensaje={esperaRespuesta}
-          enviando={enviar.isPending}
-          onEnviar={(s) => {
-            partirDe(s);
-            enviar.mutate(s.texto);
-          }}
-          onCorregir={(s) => {
-            partirDe(s);
-            escribir(s.texto);
-            caja.current?.focus();
-          }}
-        />
-      )}
+      {activo &&
+        esperaRespuesta !== null &&
+        !texto.trim() &&
+        !enviar.isPending && (
+          <Sugerencia
+            chat={chat}
+            ultimoMensaje={esperaRespuesta}
+            onEnviar={(s) =>
+              enviar.mutate({ texto: s.texto, sugerencia: s.id })
+            }
+            onCorregir={(s) => {
+              guardarBorrador(quien, llaveDeOrigen, String(s.id));
+              escribir(s.texto);
+              caja.current?.focus();
+            }}
+          />
+        )}
       <form
         className="p-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (puedeEnviar) enviar.mutate(texto);
+          mandar();
         }}
       >
         {calzan.length > 0 && (
@@ -201,7 +218,6 @@ export default function CajaDeRespuesta({
             rows={2}
             maxLength={2000}
             disabled={!activo}
-            readOnly={enviar.isPending}
             placeholder="Escribe tu respuesta…"
             aria-label="Respuesta"
             className="flex-1 min-w-0 resize-none px-3 py-2 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"

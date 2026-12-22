@@ -19,9 +19,10 @@ import ACargo from "./ACargo";
 import Archivo from "./Archivo";
 import CajaDeNota from "./CajaDeNota";
 import CajaDeRespuesta from "./CajaDeRespuesta";
+import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
+import { mostrarLeido } from "./alInstante";
 import {
-  CANAL,
   MOTIVO_DE_CIERRE,
   conNotas,
   cuandoVuelve,
@@ -145,12 +146,11 @@ export default function Chat({
   // Con el chat a la vista, lo que llega queda leído.
   useEffect(() => {
     if (!sinLeer || !ultimo) return;
-    void marcarLeida(id).then(() =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ["conversacion", id] }),
-        qc.invalidateQueries({ queryKey: ["conversaciones"] }),
-      ]),
-    );
+    mostrarLeido(qc, id);
+    // Si falla, la lectura siguiente lo trae sin leer y se intenta otra vez.
+    marcarLeida(id)
+      .then(() => qc.invalidateQueries({ queryKey: ["conversaciones"] }))
+      .catch(() => undefined);
   }, [id, sinLeer, ultimo, qc]);
 
   const refrescar = () =>
@@ -228,17 +228,11 @@ export default function Chat({
         )}
       </header>
       <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-200">
-        {canal && (
-          <span
-            className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
-          >
-            {CANAL[canal.tipo].nombre}
-          </span>
-        )}
+        {canal && <DeDonde canal={canal} />}
         <button
           type="button"
           onClick={onVerFicha}
-          className="xl:hidden text-xs text-blue-700 hover:underline"
+          className="xl:hidden shrink-0 text-xs text-blue-700 hover:underline"
         >
           Ver ficha
         </button>
