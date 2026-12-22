@@ -1093,7 +1093,7 @@ tarifas preestablecidas de Aloha»*, y *«Sí, empieza»*. Sin migración.
 - **Por la llave de siempre**, no por el conector: `/units`, `/availability`,
   `/rates` y `/quote`. El total lo calcula Aloha; Eventia no suma nada.
 - **Solo ve las tarifas del canal «api».** Hoy la única es «Eventia · grupos»,
-  a $0, que nunca se ofrece. Hasta crear las de verdad en Aloha, BelIA dice si
+  a $0, que nunca se ofrece. Por eso BelIA dice si
   queda cabaña y el valor lo da una persona.
 - **Qué cabaña:** la más chica en que caben; si no queda, la que sigue, y lo
   dice. Más de 6 personas, una persona.
@@ -1103,6 +1103,12 @@ tarifas preestablecidas de Aloha»*, y *«Sí, empieza»*. Sin migración.
 - **De noche solo BelIA** (Felipe): lo que es para esa misma noche no se
   promete para mañana; se dice que ya no se alcanza y se ofrece otro día.
 
-**Falta:** las tarifas «api» en Aloha; comparar 10 consultas con el valor
+- **Sin tarifas copiadas (Felipe, 22-12-2026):** *«tenemos que utilizar las
+  tarifas que ya están creadas»*, con desayuno y con almuerzo. No se crean
+  tarifas «api». El valor se leerá por el conector, que sí ve las directas,
+  cuando Aloha autorice la dirección de Eventia (doc 26 §7). Hasta entonces el
+  valor lo da una persona.
+
+**Falta:** la autorización de Aloha y cotizar por el conector; comparar 10 consultas con el valor
 directo; y una sugerencia que se manda mucho después de escrita no vuelve a
 mirar la disponibilidad (la revisa el equipo, o el sprint 8 al reservar).
