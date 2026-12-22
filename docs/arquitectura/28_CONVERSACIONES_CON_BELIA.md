@@ -334,7 +334,8 @@ persona contestó desde cualquier lado (regla de §3.4).
 | D · Apagarlo y dejar solo el 8585 | Un WhatsApp menos que atender | Decisión de Felipe |
 
 **Decidido (21-12-2026).** Felipe: *«El WhatsApp 2»* es el número oficial en
-los mensajes a huéspedes de Booking y Airbnb. Antes de encenderlos hay que
+los mensajes a huéspedes de Booking y Airbnb. Es el +56 9 7670 5424
+(confirmado por él el mismo día). Antes de encenderlos hay que
 dejar de responder ahí «contáctenos al 8585» y tener a alguien que lo
 atienda en Aloha: al medirlo había 16 chats esperando, y BelIA todavía no
 puede contestar por ese número.
