@@ -205,7 +205,26 @@ export class ConversacionesController {
     @Body() dto: ResponderDto,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.responder(id, user, dto.texto);
+    return this.conversaciones.responder(id, user, dto.texto, dto.sugerencia);
+  }
+
+  // Lo que BelIA respondería (§18). Es POST: si no existe, la escribe.
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/sugerencia')
+  sugerencia(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
+    return this.conversaciones.sugerencia(id, user);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch(':id/sugerencia/:cual/descartar')
+  descartarSugerencia(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.descartarSugerencia(id, user, cual);
   }
 
   @Roles(...ATIENDEN)

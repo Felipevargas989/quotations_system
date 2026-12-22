@@ -386,7 +386,7 @@ export class ConversacionesRepository {
     id: number,
     companyId: number,
     texto: string,
-    autor: { id: string; nombre: string },
+    autor: { id: string | null; nombre: string },
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('notas_de_conversacion')

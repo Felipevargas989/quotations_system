@@ -1,5 +1,6 @@
 import {
   IsIn,
+  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
@@ -48,6 +49,11 @@ export class ResponderDto {
   @MinLength(1)
   @MaxLength(2000)
   texto: string;
+
+  /** La sugerencia de BelIA de la que partió, si la usó. */
+  @IsOptional()
+  @IsInt()
+  sugerencia?: number;
 }
 
 export class CambiarEstadoDto {
