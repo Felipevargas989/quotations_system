@@ -1,4 +1,5 @@
 import { cerebroPara, VALLE_DEL_SOL } from '../cerebro';
+import { guardarGuia, reemplazarGuias } from '../guia';
 
 // EL CEREBRO COMÚN (doc 20 §15, etapa 2; Felipe, 04-11-2026: «una sola IA
 // que conoce todo el sistema de operación del complejo»). Cada IA lee lo
@@ -62,5 +63,49 @@ describe('postular (Oportunidades, doc 20 §17)', () => {
     expect(t).not.toContain(
       '# Cómo se escribe un correo de seguimiento en Valle del Sol',
     );
+  });
+});
+
+describe('atender a un cliente por chat (doc 28 §17)', () => {
+  const ATIENDE = '# Cómo se atiende a un cliente por chat en Valle del Sol';
+  afterEach(() => reemplazarGuias(new Map()));
+
+  it('lee lo común y cómo se atiende, y nada de lo que es del equipo', () => {
+    guardarGuia(VALLE_DEL_SOL, [{ titulo: 'Interno', texto: 'RUT y tratos' }]);
+    const t = cerebroPara(VALLE_DEL_SOL, 'atender');
+    expect(t).toContain(CASA);
+    expect(t).toContain(ATIENDE);
+    for (const interno of [
+      COMPLEJO,
+      ARMA,
+      ESCRIBE,
+      'Tour operadores',
+      'RUT y tratos',
+      '77.701.305',
+      'Santander',
+    ]) {
+      expect(t).not.toContain(interno);
+    }
+  });
+
+  it('los únicos precios escritos son la entrada y la tinaja', () => {
+    const t = cerebroPara(VALLE_DEL_SOL, 'atender');
+    expect([...new Set(t.match(/\$\d[\d.]*\d/g))].sort()).toEqual([
+      '$10.000',
+      '$15.000',
+      '$30.000',
+    ]);
+  });
+
+  it('no va a las otras IA ni a otra empresa', () => {
+    for (const tarea of [
+      'armar',
+      'escribir',
+      'conversar',
+      'postular',
+    ] as const) {
+      expect(cerebroPara(VALLE_DEL_SOL, tarea)).not.toContain(ATIENDE);
+    }
+    expect(cerebroPara(52, 'atender')).not.toContain(ATIENDE);
   });
 });

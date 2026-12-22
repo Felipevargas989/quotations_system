@@ -13,7 +13,8 @@ import { aprobadasDe, seccionDeLecciones } from './lecciones';
 //    que antes repetía cada IA);
 //  - empresas/<carpeta>/EL_COMPLEJO.md: lo propio de una empresa;
 //  - empresas/<carpeta>/COMO_SE_ARMA.md y COMO_SE_ESCRIBE.md: las dos guías
-//    de trabajo, con sus lecciones.
+//    de trabajo, con sus lecciones; COMO_SE_POSTULA.md, la de Oportunidades;
+//    COMO_SE_ATIENDE.md, lo que se le puede decir a un cliente por chat.
 //
 // Cada IA lee lo que le toca: BelIA, todo; «✨ Crear con IA», lo común y
 // cómo se arma; «✉ Generar seguimiento», lo común y cómo se escribe. Las
@@ -30,8 +31,9 @@ import { aprobadasDe, seccionDeLecciones } from './lecciones';
 
 /** Para qué se lee: armar una cotización, escribir un correo, conversar o
  *  postular a una licitación (Oportunidades, doc 20 §17, mejora 6: lo
- *  común y lo del complejo, sin las guías de armar ni de escribir). */
-export type Tarea = 'armar' | 'escribir' | 'conversar' | 'postular';
+ *  común y lo del complejo, sin las guías de armar ni de escribir), o
+ *  atender a un CLIENTE por chat (doc 28 §17). */
+export type Tarea = 'armar' | 'escribir' | 'conversar' | 'postular' | 'atender';
 
 /** La empresa 1. Es la única con lo suyo escrito (el derecho de «Crear con
  *  IA» y del seguimiento con IA también es solo suyo). */
@@ -68,13 +70,24 @@ export function cerebroPara(
 ): string {
   const partes = [leer('LA_CASA.md')];
   const carpeta = companyId ? CARPETAS[companyId] : undefined;
-  if (carpeta) {
+  // A un cliente se le responde solo con lo escrito para clientes: ni lo del
+  // complejo (descuentos) ni la guía de la casa (RUT, exclusividad), que son
+  // del equipo (doc 28 §17).
+  if (carpeta && tarea === 'atender') {
+    partes.push(leer(`empresas/${carpeta}/COMO_SE_ATIENDE.md`));
+  } else if (carpeta) {
     partes.push(leer(`empresas/${carpeta}/EL_COMPLEJO.md`));
     if (tarea === 'armar' || tarea === 'conversar') {
       partes.push(leer(`empresas/${carpeta}/COMO_SE_ARMA.md`));
     }
     if (tarea === 'escribir' || tarea === 'conversar') {
       partes.push(leer(`empresas/${carpeta}/COMO_SE_ESCRIBE.md`));
+    }
+    // Las directrices de Felipe para postular (01-12-2026): los datos de la
+    // empresa siempre, criterio para lo menor y [COMPLETAR] solo para lo que
+    // de verdad decide él.
+    if (tarea === 'postular') {
+      partes.push(leer(`empresas/${carpeta}/COMO_SE_POSTULA.md`));
     }
   }
   const guia = companyId ? seccionDeLaGuia(guiaDe(companyId), tarea) : null;
