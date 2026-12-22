@@ -219,14 +219,11 @@ const SIN_NADA: Derechos = {
 const esPlan = (v: unknown): v is Plan =>
   v === 'cotiza' || v === 'gestiona' || v === 'crece';
 
+// Sale de PLAN_MINIMO y no de una lista aparte: con la lista, Conversaciones
+// quedó afuera y salía con candado aunque la empresa la tuviera (22-12-2026).
+// BelIA está en los planes y además puede venir como módulo propio.
 const esModuloPropio = (v: string): v is Derecho =>
-  v === 'personal' ||
-  v === 'marketing' ||
-  v === 'oportunidades' ||
-  v === 'cotizar_con_ia' ||
-  v === 'seguimiento_con_ia' ||
-  v === 'asistente' ||
-  v === 'facturacion';
+  v === 'asistente' || PLAN_MINIMO[v as Derecho] === null;
 
 /**
  * Los derechos de una empresa. Única fuente de verdad: lo llaman AuthGuard
