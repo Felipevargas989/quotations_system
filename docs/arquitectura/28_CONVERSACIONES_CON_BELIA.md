@@ -485,7 +485,7 @@ corregir.
 |---|---|---|---|---|
 | 10 · Messenger e Instagram de Valle del Sol | App de Meta de producción, llaves en Railway, modo «Sugiere» | Fases A y B aprobadas; el agente de Meta sigue apagado; T8 | Una semana atendiendo desde Eventia, sin mensajes perdidos contra Business Suite | Chico |
 | 11 · WhatsApp 2 | Según T2: (a) la cuenta es de Valle del Sol → Eventia se suma al mismo número; (b) es de Aloha → responder por la API de Aloha si la abren (T3), o migrar con su ayuda; (c) nada de eso → solo leer | T1, T2, T3; 2 plantillas aprobadas | Las 16 sin responder de hoy quedan en cero y se mantienen | Mediano |
-| 12 · Canales de Aloha (Booking, Airbnb, Expedia) | Leer y sugerir; la persona pega la respuesta en Aloha, o sale sola si Aloha abre el envío | El conector de Aloha ya autorizado (`aloha/conector/`), al que se le suman las conversaciones | Las consultas de las plataformas aparecen en la bandeja con su respuesta sugerida | Mediano |
+| 12 · Plataformas de viaje | Sin BelIA: mensajes automáticos y las cinco plantillas (árbol del §12, rama 3) | Aprobar los textos | Toda reserva recibe sus mensajes y el enlace al WhatsApp oficial | Chico |
 | 13 · Tablero de atención | Tiempo a la primera respuesta, sin responder, de qué canal salió cada cotización y reserva, gasto de IA y de WhatsApp | `uso_de_ia`; el origen del lead (mig. 110) | Felipe ve los números de la semana en una pantalla | Chico |
 | 14 · WhatsApp 8585 | Coexistencia por el proveedor elegido en T7: el teléfono sigue, Eventia ve y responde | T1, T7; avisar al equipo que las listas de difusión quedan solo para leer; traer los últimos 6 meses | El equipo sigue usando el teléfono y BelIA sugiere en la bandeja | Mediano |
 
@@ -599,3 +599,139 @@ funcionando; no bloquea nada de lo anterior.
   se mantiene en el mismo commit que el código.
 - Cada lección de una corrección se propone al cerebro; la aprueba
   administración.
+
+## 12. Árbol de desarrollo: las vías oficiales (21-12-2026)
+
+Felipe: *«Booking y Airbnb, como tenemos que pasar a través de Aloha, no va
+a funcionar. Así que tenemos que dejar mensaje automático que los clientes
+se comuniquen por nuestras vías oficiales, además de todas las plantillas
+que ya enviábamos (confirmación de reserva, reglas de la casa, previo al
+check-in, checkout y reseñas)… El resto sigue todo igual. Tenemos que
+conectar Meta (Messenger, Instagram, WhatsApp 1 y WhatsApp 2) y ver si
+podemos conectar TikTok»*.
+
+**Qué cambia frente al §11:** las plataformas de viaje dejan de ser un
+canal de BelIA. Se trabaja con el supuesto de que Aloha no abre el envío
+(la pregunta se manda igual, para confirmarlo). BelIA conversa solo en las
+vías oficiales; las plataformas llevan mensajes automáticos. Entra TikTok
+como canal por evaluar. El sprint 12 pasa a ser la rama 3 de este árbol.
+
+### 12.1 El árbol
+
+```
+Comunicaciones por las vías oficiales
+│
+├─ 1. VÍAS OFICIALES  (donde conversa BelIA)
+│   ├─ 1.1 Messenger ............ sprints 1 a 3 (laboratorio) y 10 (producción)
+│   ├─ 1.2 Instagram ............ igual, misma app de Meta
+│   ├─ 1.3 WhatsApp 2 ........... sprint 11 · el número de BelIA (depende de T2)
+│   ├─ 1.4 WhatsApp 1 (8585) .... sprint 14 · por un proveedor, al final
+│   └─ 1.5 TikTok ............... NUEVO · primero se averigua (12.3)
+│
+├─ 2. BELIA  (sin cambios: §11.4 y §11.6)
+│   ├─ 2.1 Cerebro de atención .......... sprint 4
+│   ├─ 2.2 Sugiere la respuesta .......... sprint 5
+│   ├─ 2.3 Disponibilidad y valor ........ sprint 6
+│   ├─ 2.4 Cotización preparada .......... sprint 7
+│   ├─ 2.5 Reserva preparada ............. sprint 8
+│   ├─ 2.6 Pago que sigue al banco ....... sprint 9
+│   └─ 2.7 Autonomía por peldaños ........ sprints 15 a 18
+│
+├─ 3. PLATAFORMAS DE VIAJE  (Booking, Airbnb, Expedia, Agoda: sin BelIA)
+│   ├─ 3.1 Respuesta automática «escríbenos a nuestras vías oficiales»
+│   ├─ 3.2 Las cinco plantillas del huésped
+│   │   ├─ a. Confirmación de reserva
+│   │   ├─ b. Reglas de la casa
+│   │   ├─ c. Previo al check-in
+│   │   ├─ d. Checkout
+│   │   └─ e. Reseñas
+│   ├─ 3.3 Ordenar los textos (12.2)
+│   └─ 3.4 Las excepciones de cada plataforma (12.4)
+│
+├─ 4. COMPLEMENTOS  (para que las vías oficiales anden ordenadas: 12.5)
+│   ├─ 4.1 «Mensajes de la casa»: una sola fuente de cada texto
+│   ├─ 4.2 El recorrido del huésped por WhatsApp
+│   ├─ 4.3 Enlaces que dicen de dónde viene el cliente
+│   ├─ 4.4 Los mismos datos en todas partes
+│   ├─ 4.5 Los datos de ingreso sin pedirlos por chat
+│   ├─ 4.6 El pago: enlace o datos bancarios, una sola regla
+│   ├─ 4.7 Fin del desvío «escríbenos al 8585»
+│   ├─ 4.8 Fuera de horario y respuestas rápidas
+│   ├─ 4.9 «No me escriban más»
+│   └─ 4.10 Código QR en recepción y cabañas
+│
+└─ 5. MEDIR  (sprint 13: tiempos, sin responder, origen, gasto)
+```
+
+### 12.2 Lo que ya sale hoy por las plataformas (medido en Aloha, 21-12)
+
+| Mensaje | ¿Existe hoy? | Lo que se vio |
+|---|---|---|
+| Confirmación y reglas de la casa | Sí, en un solo mensaje largo | Horarios, cómo llegar, instalaciones, equipamiento, piscina, mascotas y prohibiciones. Con faltas («aveces», «cómo» por «como») y cierre «buen viaje» antes de llegar |
+| Datos de ingreso | Sí, en **dos versiones distintas** | Una pide nombre, RUT, dirección, teléfono y correo; la otra, nombre, RUT y patente, y agrega los datos bancarios para abonar |
+| Previo al check-in | No se vio en las conversaciones revisadas | Por confirmar si está programado |
+| Checkout y reseñas | Sí, juntos en un mensaje | Con faltas («tú instancia», «agradado») |
+| «Escríbenos a nuestras vías oficiales» | No existe | — |
+
+El equipo además contesta a mano en el chat de la plataforma (cambios de
+fecha, abonos, hora de llegada). Con el plan B eso se muda a WhatsApp.
+
+### 12.3 TikTok: lo que se sabe
+
+- TikTok tiene una API de mensajes para cuentas Business. Los proveedores
+  la describen abierta, en beta, para Latinoamérica; **ninguna fuente
+  nombra a Chile** y no leí la documentación oficial de TikTok.
+- Reglas que repiten: ventana de 48 horas desde el último mensaje del
+  cliente, la empresa no puede iniciar la conversación, sin audios ni
+  videos salientes.
+- No está claro si una empresa entra directo o solo por un socio.
+
+| Paso | Qué | Quién |
+|---|---|---|
+| K1 | Confirmar que la cuenta de Valle del Sol es Business y de qué país está registrada | Felipe mira, yo leo |
+| K2 | Leer la documentación oficial y ver si Chile entra y si hace falta un socio | Yo |
+| K3 | Si se puede: una entrada y una salida más en `conversaciones/` (misma bandeja, misma BelIA) | Sprint aparte, después del 10 |
+| K4 | Si no se puede: respuesta automática de TikTok con el enlace al WhatsApp | Felipe, en la app |
+
+### 12.4 Las excepciones de las plataformas
+
+| Caso | Qué se hace |
+|---|---|
+| Reserva confirmada, cualquier plataforma | Mensaje automático con el WhatsApp oficial |
+| Consulta de Airbnb antes de reservar | Airbnb oculta teléfonos y enlaces y no permite sacar al cliente de la plataforma antes de la reserva: la respuesta automática va sin número y esa consulta se contesta en Aloha a mano |
+| Cambio de reserva en Booking | Booking exige responder en su extranet |
+| Reseñas | Se piden en la misma plataforma donde reservó |
+
+Por confirmar en las páginas de cada plataforma antes de configurar.
+
+### 12.5 Los complementos, uno por uno
+
+| N° | Qué | Por qué | Cómo | Tamaño |
+|---|---|---|---|---|
+| 4.1 | «Mensajes de la casa» en Mi empresa | Hoy el mismo mensaje vive en Aloha, en el agente de Meta y en la cabeza del equipo, con versiones distintas | Una tabla con cada texto y sus variables (nombre, fechas, cabaña). De ahí se copian a Aloha y salen las plantillas de WhatsApp; BelIA los lee del cerebro | Mediano |
+| 4.2 | El recorrido del huésped por WhatsApp | Que confirmación, reglas, previo al check-in, checkout y reseñas lleguen también a quien reservó directo, y por la vía oficial | Eventia ya recibe el aviso de Aloha de cada reserva (`avisos_de_aloha`): con la fecha de llegada y de salida, BelIA manda cada plantilla aprobada a su hora, si hay teléfono | Grande |
+| 4.3 | Enlaces con origen | Saber si el cliente viene de Booking, Airbnb, Instagram, la web o un QR, y que BelIA encuentre su reserva | Enlace al WhatsApp con texto ya escrito («Hola, reservé por Booking, reserva N°…»); el origen se guarda en la conversación | Chico |
+| 4.4 | Los mismos datos en todas partes | El horario del restaurante, los valores de piscina y tinaja y los días cerrados cambiaron en un lado y no en otro (documento maestro del agente de Meta, 30-11) | Una ficha fuente en el cerebro y una lista de dónde hay que copiarla: web, perfil de Instagram, Facebook, TikTok, Google, Aloha y cada plataforma | Chico, y se repite cada vez que cambia un dato |
+| 4.5 | Datos de ingreso | Hoy se piden por chat, en dos versiones, y alguien los copia a mano | Un enlace de registro del huésped (nombre, RUT, patente, acompañantes) que queda en la reserva; BelIA lo manda y avisa lo que falta | Mediano |
+| 4.6 | El pago | Los datos bancarios van hoy dentro de una plantilla en el chat de Booking | Una sola regla: se entregan con la reserva hecha, por la vía oficial; el comprobante lo recibe BelIA y queda «por validar» (sprint 9). Evaluar el enlace de pago de Aloha | Chico |
+| 4.7 | Fin del desvío | El WhatsApp 2 contesta «escríbenos al 8585» y hay 16 sin responder | Cuando el WhatsApp 2 sea el de BelIA, deja de desviar; el 8585 sigue con las personas | Con el sprint 11 |
+| 4.8 | Fuera de horario | Lo 🟢 se responde las 24 horas; lo demás avisa cuándo contesta una persona | Regla del §3.4 y respuestas rápidas del equipo en la bandeja | Con el sprint 5 |
+| 4.9 | «No me escriban más» | Cuidar el número de WhatsApp y respetar al cliente | Marca en el cliente; BelIA no le inicia conversación | Chico |
+| 4.10 | Código QR | Que el huésped alojado escriba por la vía oficial y no busque a quién preguntar | QR al WhatsApp oficial en recepción y en cada cabaña, con el número de cabaña en el texto | Chico |
+
+### 12.6 El orden
+
+| Orden | Qué | Depende de |
+|---|---|---|
+| 1 | Trámites T1, T2, T4 y K1, K2 (TikTok) | Felipe |
+| 2 | Rama 3 completa: corregir los textos, la respuesta automática y las cinco plantillas en Aloha (no es código) | Aprobar los textos |
+| 3 | Rama 1.1 y 1.2: la bandeja con Messenger e Instagram | T4 |
+| 4 | Rama 2: BelIA sugiere | Lo anterior |
+| 5 | Rama 1.3: WhatsApp 2, con 4.3 y 4.7 | T1, T2 |
+| 6 | 4.1 y 4.2: mensajes de la casa y el recorrido del huésped | WhatsApp 2 y plantillas aprobadas |
+| 7 | 4.5, 4.6, 4.9 y 4.10 | — |
+| 8 | Rama 1.4 (el 8585) y 1.5 (TikTok, si se puede) | T7, K2 |
+| 9 | Rama 2.7: autonomía | Los números |
+
+La rama 3 se puede dejar lista esta misma semana: es ordenar textos y
+configurar Aloha, sin esperar a Meta.
