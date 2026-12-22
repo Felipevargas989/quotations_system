@@ -56,34 +56,6 @@ export interface LibreDeAloha {
   remaining_capacity: number;
 }
 
-/** Una tarifa del canal «api», noche por noche, de `GET /rates`. */
-export interface TarifaDeAloha {
-  rate_plan_id: string;
-  name: string;
-  days: {
-    date: string;
-    price: string | number;
-    currency: string;
-    min_stay?: number | null;
-  }[];
-}
-
-export interface EstadiaACotizar {
-  unit_id: string;
-  rate_plan_id: string;
-  /** El día de llegada y el de salida. */
-  start_date: string;
-  end_date: string;
-  adults: number;
-}
-
-/** El valor exacto de una estadía, de `POST /quote`. No reserva nada. */
-export interface CotizacionDeAloha {
-  currency: string;
-  total_with_tax: string | number;
-  nightly: { date: string; amount: string | number }[];
-}
-
 /** Para cerrar una cabaña: una reserva a $0 en la tarifa de grupos. */
 export interface ReservaDeGrupo {
   unitId: string;
@@ -174,28 +146,6 @@ export class AlohaClient {
   libres(llegada: string, salida: string): Promise<LibreDeAloha[]> {
     const q = new URLSearchParams({ start: llegada, end: salida });
     return this.pedir<LibreDeAloha[]>(`/availability?${q.toString()}`);
-  }
-
-  /** Los precios de una cabaña entre la primera y la ÚLTIMA NOCHE (no el
-   *  día de salida). Solo trae las tarifas del canal «api». */
-  async tarifas(
-    unidadId: string,
-    primeraNoche: string,
-    ultimaNoche: string,
-  ): Promise<TarifaDeAloha[]> {
-    const q = new URLSearchParams({ from: primeraNoche, to: ultimaNoche });
-    q.append('unit_ids[]', unidadId);
-    const filas = await this.pedir<
-      { unit_id: string; rate_plans: TarifaDeAloha[] }[]
-    >(`/rates?${q.toString()}`);
-    return filas.find((f) => f.unit_id === unidadId)?.rate_plans ?? [];
-  }
-
-  cotizar(estadia: EstadiaACotizar): Promise<CotizacionDeAloha> {
-    return this.pedir<CotizacionDeAloha>('/quote', {
-      metodo: 'POST',
-      cuerpo: estadia,
-    });
   }
 
   /** Crea y confirma la reserva que cierra una cabaña. Ya bloquea al

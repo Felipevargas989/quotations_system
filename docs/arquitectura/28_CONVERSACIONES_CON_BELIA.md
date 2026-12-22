@@ -1112,3 +1112,30 @@ tarifas preestablecidas de Aloha»*, y *«Sí, empieza»*. Sin migración.
 **Falta:** la autorización de Aloha y cotizar por el conector; comparar 10 consultas con el valor
 directo; y una sugerencia que se manda mucho después de escrita no vuelve a
 mirar la disponibilidad (la revisa el equipo, o el sprint 8 al reservar).
+
+## 21. BelIA conectada a Aloha con tus tarifas (22-12-2026)
+
+Felipe: *«lo que hay que usar es la conexión que tienen para Claude Aloha y
+conectar la IA de BelIA»*, y *«prepara la conexión, consulta y podrá generar
+reserva automática en Aloha»*. Reemplaza lo del §20 sobre las tarifas «api».
+Sin migración.
+
+- **La misma entrada que usa Claude** (`mcp.hospitality.aloha.co`), con permiso
+  propio: el de la cuenta de Claude de Felipe no sale de ahí. Es el conector de
+  la 251 (doc 26 §7), que ahora además lee `check_availability` y `quote_stay`.
+- **Cómo se conecta.** Aloha rechaza la dirección de Eventia, pero acepta
+  registrar una que vuelve al propio computador (medido). Con
+  `ALOHA_CONECTOR_VUELTA` = `http://localhost:8976/vuelta`, el navegador vuelve
+  al Mac de quien conecta y de ahí pasa el código al motor, que recibe el
+  permiso y lo guarda cifrado. En el Mac no queda nada. Se conecta en
+  Facturación → «Quién cobra cada canal».
+- **⚠ Antes de producción, contárselo a Aloha:** esa vuelta está pensada para
+  asistentes que corren en un computador, y BelIA corre en un servidor. Lo que
+  haga queda a nombre de quien la conectó.
+- **El precio** es el de las dos tarifas directas, el total que calcula Aloha.
+  Lo que Aloha solo le avisa al equipo (mínimo de noches, hora de corte) aquí
+  frena.
+- **Sin conectar**, sigue diciendo qué queda y el valor lo da una persona.
+- **La reserva, lo que viene:** `prepare_create_booking` acepta al huésped
+  nuevo en el mismo paso y vuelve a cotizar al confirmar. Aloha exige que una
+  persona confirme cada reserva: parte con un toque del equipo (§5.6).

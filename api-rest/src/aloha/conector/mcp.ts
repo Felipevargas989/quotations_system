@@ -1,10 +1,15 @@
 /**
  * EL CONECTOR DE ALOHA, SOLO PARA LEER (doc 26 §7). Habla MCP con
- * `mcp.hospitality.aloha.co` y usa UNA herramienta: `get_bookings`. No hay
- * ninguna que escriba: `LEER` es la única que se llama.
+ * `mcp.hospitality.aloha.co`. Las herramientas que se pueden llamar son las de
+ * `Lectura`: ninguna escribe.
  */
 const MCP = 'https://mcp.hospitality.aloha.co/mcp';
-const LEER = 'get_bookings';
+export type Lectura = 'get_bookings' | 'check_availability' | 'quote_stay';
+/** Llama una herramienta y devuelve lo que trajo. */
+export type Llamar = (
+  herramienta: Lectura,
+  datos: Record<string, unknown>,
+) => Promise<unknown>;
 export const TOPE_POR_LECTURA = 25;
 
 export interface ReservaDelConector {
@@ -88,10 +93,8 @@ export const pagadoFuera = (r: ReservaDelConector, moneda: string) =>
 
 export class SinPermiso extends Error {}
 
-export async function leerReservas(
-  permiso: string,
-  ids: string[],
-): Promise<ReservaDelConector[]> {
+/** Abre una sesión con Aloha; sirve para varias llamadas. */
+export async function abrirSesion(permiso: string): Promise<Llamar> {
   let sesion: string | null = null;
   const pedir = async (cuerpo: Record<string, unknown>) => {
     const r = await fetch(MCP, {
@@ -134,17 +137,27 @@ export async function leerReservas(
     },
   });
   await pedir({ method: 'notifications/initialized' });
-  const r = await pedir({
-    id: 2,
-    method: 'tools/call',
-    params: {
-      name: LEER,
-      arguments: { booking_ids: ids.slice(0, TOPE_POR_LECTURA) },
-    },
-  });
-  const bloques = Array.isArray(r?.content) ? (r.content as unknown[]) : [];
-  const dicho = texto(registro(bloques[0]).text);
-  if (r?.isError)
-    throw new Error(`El conector de Aloha dijo: ${dicho ?? 'error'}`);
-  return reservasDe(r?.structuredContent ?? JSON.parse(dicho ?? '{}'));
+  let id = 1;
+  return async (herramienta, datos) => {
+    const r = await pedir({
+      id: ++id,
+      method: 'tools/call',
+      params: { name: herramienta, arguments: datos },
+    });
+    const bloques = Array.isArray(r?.content) ? (r.content as unknown[]) : [];
+    const dicho = texto(registro(bloques[0]).text);
+    if (r?.isError)
+      throw new Error(`El conector de Aloha dijo: ${dicho ?? 'error'}`);
+    return r?.structuredContent ?? (JSON.parse(dicho ?? '{}') as unknown);
+  };
 }
+
+export const leerReservas = async (
+  llamar: Llamar,
+  ids: string[],
+): Promise<ReservaDelConector[]> =>
+  reservasDe(
+    await llamar('get_bookings', {
+      booking_ids: ids.slice(0, TOPE_POR_LECTURA),
+    }),
+  );

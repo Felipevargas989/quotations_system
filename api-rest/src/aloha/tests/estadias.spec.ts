@@ -1,37 +1,62 @@
 import { EstadiasDeAlohaService } from '../estadias.service';
 
 /**
- * DISPONIBILIDAD Y VALOR (doc 28 §20). Lo que no puede fallar: que nunca salga
- * un precio que Aloha no dio, ni el $0 de la tarifa de grupos.
+ * DISPONIBILIDAD Y VALOR (doc 28 §20 y §21). Lo que no puede fallar: que nunca
+ * salga un precio que Aloha no dio, ni una estadía que no se puede vender.
  */
-const UNIDADES = [
-  { id: 'u6', name: 'Cabaña para 6 personas', max_occupancy: 6 },
-  { id: 'u2', name: 'Cabaña para 2  Personas', max_occupancy: 2 },
-  { id: 'u4', name: 'Cabaña para 4 personas', max_occupancy: 4 },
+const TARIFAS = [
+  { id: 'des', label: 'Cabaña con desayuno' },
+  { id: 'alm', label: 'Cabaña con desayuno y almuerzo' },
 ];
-const tarifa = (o: object = {}, dia: object = {}) => ({
-  rate_plan_id: 't1',
-  name: 'Cabaña con desayuno',
-  days: [{ date: '2027-01-05', price: '78000', currency: 'CLP', ...dia }],
-  ...o,
-});
+const TIPOS = [
+  { id: 'u6', label: 'Cabaña para 6 personas', cupo: 6 },
+  { id: 'u2', label: 'Cabaña para 2  Personas', cupo: 2 },
+  { id: 'u4', label: 'Cabaña para 4 personas', cupo: 4 },
+];
 const COTIZACION = {
-  currency: 'CLP',
-  total_with_tax: '156000.00',
-  nightly: [
-    { date: '2027-01-05', amount: '78000.00' },
-    { date: '2027-01-06', amount: '78000.00' },
-  ],
+  available: true,
+  total: { amount: '156000', currency: 'CLP' },
+  warnings: [] as object[],
 };
 
 const armar = (
-  o: { quedan?: Record<string, number>; tarifas?: object[]; cot?: object } = {},
+  o: {
+    quedan?: Record<string, number>;
+    cot?: object;
+    conectado?: boolean;
+  } = {},
 ) => {
   const quedan = o.quedan ?? { u2: 1, u4: 3, u6: 2 };
+  const llamar = jest.fn<Promise<unknown>, [string, object]>((que) =>
+    Promise.resolve(
+      que === 'check_availability'
+        ? {
+            units: {
+              items: TIPOS.map(({ cupo, ...unit }) => ({
+                unit,
+                available: !!quedan[unit.id],
+                remaining: quedan[unit.id] ?? 0,
+                max_occupancy: cupo,
+                rate_plans: TARIFAS,
+              })),
+            },
+          }
+        : (o.cot ?? COTIZACION),
+    ),
+  );
+  const conector = {
+    usaAloha: (empresa: number) => empresa === 1,
+    conAloha: jest.fn((_e: number, leer: (l: typeof llamar) => unknown) =>
+      Promise.resolve(o.conectado === false ? null : leer(llamar)),
+    ),
+  };
   const aloha = {
     conectado: true,
-    tarifaDeGrupos: 'grupos',
-    unidades: jest.fn().mockResolvedValue(UNIDADES),
+    unidades: jest
+      .fn()
+      .mockResolvedValue(
+        TIPOS.map((t) => ({ id: t.id, name: t.label, max_occupancy: t.cupo })),
+      ),
     libres: jest.fn().mockResolvedValue(
       Object.entries(quedan).map(([unit_id, n]) => ({
         unit_id,
@@ -39,32 +64,42 @@ const armar = (
         remaining_capacity: n,
       })),
     ),
-    tarifas: jest.fn().mockResolvedValue(o.tarifas ?? [tarifa()]),
-    cotizar: jest.fn().mockResolvedValue(o.cot ?? COTIZACION),
   };
   const servicio = new EstadiasDeAlohaService(
     aloha as never,
-    { get: () => '1' } as never,
+    conector as never,
+    { get: () => 'prop' } as never,
   );
   const ver = (personas = 2, llegada = '2027-01-05', salida = '2027-01-07') =>
     servicio.ver(1, llegada, salida, personas, '2026-12-22');
-  return { servicio, aloha, ver };
+  const cotizo = () =>
+    llamar.mock.calls.filter(([q]) => q === 'quote_stay').length;
+  return { servicio, conector, llamar, ver, cotizo };
 };
 
-it('da la cabaña que corresponde con el total de Aloha', async () => {
-  const { ver, aloha } = armar();
+it('da la cabaña que corresponde con las dos tarifas de la casa', async () => {
+  const { ver, llamar } = armar();
   expect(await ver()).toMatchObject({
     noches: 2,
     cabanas: [
       {
         cabana: 'Cabaña para 2 Personas',
         libres: 1,
-        opciones: [{ total: 156000 }],
+        opciones: [
+          { tarifa: 'Cabaña con desayuno', total: 156000 },
+          { tarifa: 'Cabaña con desayuno y almuerzo', total: 156000 },
+        ],
       },
     ],
   });
-  // La última noche, no el día de salida.
-  expect(aloha.tarifas).toHaveBeenCalledWith('u2', '2027-01-05', '2027-01-06');
+  expect(llamar).toHaveBeenCalledWith('quote_stay', {
+    property_id: 'prop',
+    unit_id: 'u2',
+    rate_plan_id: 'des',
+    start_date: '2027-01-05',
+    end_date: '2027-01-07',
+    adults: 2,
+  });
 });
 
 it('5 personas van en la de 6', async () => {
@@ -81,33 +116,45 @@ it('si no queda la suya ofrece la que sigue y lo dice', async () => {
 });
 
 it('sin cabañas libres no pide precios', async () => {
-  const { ver, aloha } = armar({ quedan: {} });
+  const { ver, cotizo } = armar({ quedan: {} });
   expect(await ver()).toMatchObject({ cabanas: [] });
-  expect(aloha.cotizar).not.toHaveBeenCalled();
+  expect(cotizo()).toBe(0);
 });
 
 it.each([
-  ['la de grupos', tarifa({ rate_plan_id: 'grupos' })],
-  ['una a $0', tarifa({}, { price: '0' })],
-  ['una en otra moneda', tarifa({}, { currency: 'USD' })],
-  ['una sin días', tarifa({ days: [] })],
-])('nunca ofrece %s', async (_q, t) => {
-  const { ver, aloha } = armar({ tarifas: [t] });
-  expect(await ver()).toMatchObject({ cabanas: [{ opciones: [] }] });
-  expect(aloha.cotizar).not.toHaveBeenCalled();
-});
-
-it('un total en $0 no se ofrece', async () => {
-  const { ver } = armar({ cot: { ...COTIZACION, total_with_tax: '0' } });
+  ['a $0', { total: { amount: '0', currency: 'CLP' } }],
+  ['en otra moneda', { total: { amount: '90', currency: 'USD' } }],
+  ['sin total', { total: null }],
+  ['que ya no está', { available: false }],
+  [
+    'pasada la hora de corte',
+    { warnings: [{ code: 'BOOKING_CUTOFF_PASSED' }] },
+  ],
+])('nunca ofrece una %s', async (_q, cambio) => {
+  const { ver } = armar({ cot: { ...COTIZACION, ...cambio } });
   expect(await ver()).toMatchObject({ cabanas: [{ opciones: [] }] });
 });
 
 it('con menos noches que el mínimo dice el mínimo, sin precio', async () => {
-  const { ver, aloha } = armar({ tarifas: [tarifa({}, { min_stay: 2 })] });
-  expect(await ver(2, '2027-01-05', '2027-01-06')).toMatchObject({
-    cabanas: [{ opciones: [{ minimo_de_noches: 2 }] }],
+  const { ver } = armar({
+    cot: {
+      ...COTIZACION,
+      warnings: [{ code: 'RATE_PLAN_MIN_STAY', min_stay: 2 }],
+    },
   });
-  expect(aloha.cotizar).not.toHaveBeenCalled();
+  const r = await ver(2, '2027-01-05', '2027-01-06');
+  expect(r).toMatchObject({
+    cabanas: [{ opciones: [{ minimo_de_noches: 2 }, {}] }],
+  });
+  expect(JSON.stringify(r)).not.toContain('total');
+});
+
+it('sin conectar dice qué queda, sin precio', async () => {
+  const { ver, cotizo } = armar({ conectado: false });
+  expect(await ver()).toMatchObject({
+    cabanas: [{ cabana: 'Cabaña para 2 Personas', opciones: [] }],
+  });
+  expect(cotizo()).toBe(0);
 });
 
 it.each([
@@ -118,15 +165,16 @@ it.each([
   ['no caben', 7, '2027-01-05', '2027-01-07'],
   ['muy larga', 2, '2027-01-05', '2027-03-07'],
 ])('%s: devuelve el problema', async (_q, personas, llegada, salida) => {
-  const { ver, aloha } = armar();
+  const { ver, llamar, cotizo } = armar();
   expect(await ver(personas, llegada, salida)).toHaveProperty('problema');
-  expect(aloha.libres).not.toHaveBeenCalled();
+  expect(cotizo()).toBe(0);
+  if (personas !== 7) expect(llamar).not.toHaveBeenCalled();
 });
 
 it('otra empresa no ve las cabañas de esta', async () => {
-  const { servicio, aloha } = armar();
+  const { servicio, conector } = armar();
   expect(
     await servicio.ver(51, '2027-01-05', '2027-01-07', 2, '2026-12-22'),
   ).toHaveProperty('problema');
-  expect(aloha.unidades).not.toHaveBeenCalled();
+  expect(conector.conAloha).not.toHaveBeenCalled();
 });
