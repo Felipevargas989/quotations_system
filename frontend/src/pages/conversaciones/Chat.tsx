@@ -176,19 +176,12 @@ export default function Chat({
         <h2 className="font-semibold text-gray-900 truncate">{contacto}</h2>
         {canal && (
           <span
-            className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
+            className={`hidden sm:inline text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
           >
             {CANAL[canal.tipo].nombre}
           </span>
         )}
         <span className="flex-1" />
-        {!cerrada && (
-          <Posponer
-            conversacion={conversacion}
-            ocupado={dormir.isPending}
-            onElegir={(hasta) => dormir.mutate(hasta)}
-          />
-        )}
         <button
           type="button"
           disabled={estado.isPending}
@@ -197,6 +190,14 @@ export default function Chat({
         >
           {cerrada ? "Reabrir" : "Cerrar chat"}
         </button>
+        {/* Al borde: en el celular su menú se abre hacia la izquierda. */}
+        {!cerrada && (
+          <Posponer
+            conversacion={conversacion}
+            ocupado={dormir.isPending}
+            onElegir={(hasta) => dormir.mutate(hasta)}
+          />
+        )}
       </header>
 
       <div className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3">

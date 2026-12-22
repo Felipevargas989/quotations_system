@@ -7,6 +7,7 @@ import { hoyEnChile, hoyEnChileMas } from "../../utils/dates";
 import {
   cuandoVuelve,
   enChile,
+  horasParaResponder,
   opcionesParaPosponer,
   pasaLas24Horas,
 } from "./conversaciones";
@@ -26,7 +27,10 @@ export default function Posponer({
   const [hora, setHora] = useState<string | null>("09:00");
   const propia = fecha && hora ? enChile(fecha, hora) : null;
   const sirve = propia !== null && new Date(propia).getTime() > Date.now();
+  // Si ya pasaron, lo dice la caja de respuesta: aquí sobra.
+  const aTiempo = horasParaResponder(conversacion.ultimo_del_cliente_en) > 0;
   const aviso = (hasta: string) =>
+    aTiempo &&
     pasaLas24Horas(conversacion.ultimo_del_cliente_en, hasta) && (
       <span className="text-amber-700">pasa las 24 h</span>
     );
@@ -91,7 +95,9 @@ export default function Posponer({
               Posponer
             </button>
           </div>
-          {propia && sirve && <p className="mt-1">{aviso(propia)}</p>}
+          {propia && sirve && aviso(propia) && (
+            <p className="mt-1">{aviso(propia)}</p>
+          )}
         </div>
       )}
     />

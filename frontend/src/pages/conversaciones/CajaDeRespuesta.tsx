@@ -104,78 +104,81 @@ export default function CajaDeRespuesta({
   };
 
   return (
-    <form
-      className="border-t border-gray-200 p-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (puedeEnviar) enviar.mutate(texto);
-      }}
-    >
-      {calzan.length > 0 && (
-        <ul
-          role="listbox"
-          aria-label="Respuestas guardadas"
-          className="mb-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg py-1"
-        >
-          {calzan.map((r, i) => (
-            <li
-              key={r.id}
-              role="option"
-              aria-selected={i === elegida}
-              // Antes que la caja pierda el foco.
-              onMouseDown={(e) => {
-                e.preventDefault();
-                usar(r);
-              }}
-              onMouseEnter={() => setElegida(i)}
-              className={`px-3 py-2 text-sm cursor-pointer ${i === elegida ? "bg-blue-50" : ""}`}
-            >
-              <p className="font-medium text-gray-900">/{r.atajo}</p>
-              <p className="text-xs text-gray-500 truncate">{r.texto}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex items-center gap-2 text-xs mb-1.5">
-        {aviso}
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setVerRespuestas(true)}
-          className="text-blue-700 hover:underline whitespace-nowrap"
-        >
-          Respuestas guardadas «/»
-        </button>
-      </div>
-      <div className="flex items-end gap-2">
-        <textarea
-          ref={caja}
-          value={texto}
-          onChange={(e) => escribir(e.target.value)}
-          onKeyDown={alTeclear}
-          rows={2}
-          maxLength={2000}
-          disabled={!activo}
-          readOnly={enviar.isPending}
-          placeholder="Escribe tu respuesta…"
-          aria-label="Respuesta"
-          className="flex-1 min-w-0 resize-none px-3 py-2 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
-        />
-        <button
-          type="submit"
-          disabled={!puedeEnviar}
-          className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-        >
-          <Send className="w-4 h-4" />
-          {enviar.isPending ? "Enviando…" : "Enviar"}
-        </button>
-      </div>
+    <>
+      <form
+        className="border-t border-gray-200 p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (puedeEnviar) enviar.mutate(texto);
+        }}
+      >
+        {calzan.length > 0 && (
+          <ul
+            role="listbox"
+            aria-label="Respuestas guardadas"
+            className="mb-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg py-1"
+          >
+            {calzan.map((r, i) => (
+              <li
+                key={r.id}
+                role="option"
+                aria-selected={i === elegida}
+                // Antes que la caja pierda el foco.
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  usar(r);
+                }}
+                onMouseEnter={() => setElegida(i)}
+                className={`px-3 py-2 text-sm cursor-pointer ${i === elegida ? "bg-blue-50" : ""}`}
+              >
+                <p className="font-medium text-gray-900">/{r.atajo}</p>
+                <p className="text-xs text-gray-500 truncate">{r.texto}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-center gap-2 text-xs mb-1.5">
+          {aviso}
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={() => setVerRespuestas(true)}
+            className="text-blue-700 hover:underline whitespace-nowrap"
+          >
+            Respuestas guardadas ( / )
+          </button>
+        </div>
+        <div className="flex items-end gap-2">
+          <textarea
+            ref={caja}
+            value={texto}
+            onChange={(e) => escribir(e.target.value)}
+            onKeyDown={alTeclear}
+            rows={2}
+            maxLength={2000}
+            disabled={!activo}
+            readOnly={enviar.isPending}
+            placeholder="Escribe tu respuesta…"
+            aria-label="Respuesta"
+            className="flex-1 min-w-0 resize-none px-3 py-2 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
+          />
+          <button
+            type="submit"
+            disabled={!puedeEnviar}
+            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            {enviar.isPending ? "Enviando…" : "Enviar"}
+          </button>
+        </div>
+      </form>
+      {/* Fuera del formulario: guardar una respuesta no puede enviar el chat. */}
       {verRespuestas && (
         <Respuestas
           respuestas={respuestas}
           onCerrar={() => setVerRespuestas(false)}
         />
       )}
-    </form>
+    </>
   );
 }
