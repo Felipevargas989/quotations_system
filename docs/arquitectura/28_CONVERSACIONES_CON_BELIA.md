@@ -960,7 +960,8 @@ Meta (T4).
 
 Felipe: *«Sí, empieza»*. El texto está en
 `api-rest/src/cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md`:
-**propuesta, espera que Felipe lo lea y lo apruebe**. Ordenado como en el
+**aprobado por Felipe el 22-12-2026** (*«Sí, apruebo»*), con los datos de
+la tabla de abajo. Ordenado como en el
 §13.7: qué busca, cómo se comporta y qué sabe. Reúne las 22 fichas y las
 instrucciones del agente de Meta, las reglas del §3 y las decisiones
 posteriores de Felipe.
@@ -982,7 +983,7 @@ posteriores de Felipe.
 
 | Dato | Lo que dicen | Se escribió |
 |---|---|---|
-| Entrada después de las 16:00 | Felipe, 30-11: $7.500 desde enero. Felipe, 16-12: $10.000 «nomás» | $10.000 a toda hora. Por confirmar |
+| Entrada después de las 16:00 | Felipe, 30-11: $7.500 desde enero. Felipe, 16-12: $10.000 «nomás» | $10.000 a toda hora |
 | Restaurante | Guía de la casa: 12:30 a 18:00. Felipe, 30-11: 12:00 a 19:00 | 12:00 a 19:00 |
 | Temporada de piscina | Guía: mediados de octubre a abril. Ficha: 15-12 a fines de marzo | Sin fechas; fuera del verano lo confirma el equipo |
 | 3 personas | Meta y las respuestas guardadas: cabaña de 2 más una persona. Las de 2 (4 y 5) tienen una sola cama y máximo 2 | La cabaña de 4 |
