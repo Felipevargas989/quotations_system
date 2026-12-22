@@ -772,9 +772,9 @@ así que no se usó como prueba. Es una **propuesta**: Felipe no la ha aprobado.
 | Mías · Sin asignar · Todas | Chatwoot, HubSpot, ManyChat | Hecho (§15) | 3b |
 | Quien responde primero queda a cargo | respond.io | Hecho (§15) | 3b |
 | Nota interna que el cliente nunca ve | Todos | Hecho (§15) | 3b |
-| Aviso de que otro está respondiendo | Front | No está | 3b |
-| Conversaciones anteriores, cotización y pagos al lado del chat | HubSpot, Chatwoot | Ficha mínima | 3b |
-| Motivo al cerrar, de una lista corta | respond.io | No está | 3b; alimenta el tablero (13) |
+| Aviso de que otro está respondiendo | Front | Hecho (§16) | 3b |
+| Conversaciones anteriores, cotización y pagos al lado del chat | HubSpot, Chatwoot | Hecho (§16) | 3b |
+| Motivo al cerrar, de una lista corta | respond.io | Hecho (§16) | 3b; alimenta el tablero (13) |
 
 ### 13.2 Lo que toma BelIA
 
@@ -916,7 +916,7 @@ que sea corto.
 - **El número en el menú:** cuántos chats esperan respuesta, contando solo
   los canales que la persona ve.
 
-**Lo que sigue (segunda parte):** reconocer al cliente y mostrar su historia
+**La segunda parte (§16):** reconocer al cliente y mostrar su historia
 en todos los canales, con sus cotizaciones y pagos; avisar que otra persona
 está respondiendo; el motivo al cerrar; y los archivos al depósito privado.
 
@@ -925,3 +925,33 @@ como nota interna. Las notas son del equipo: BelIA no las puede citar ni
 resumir en una respuesta al cliente.
 
 **Estado:** programado en el laboratorio.
+
+## 16. Trabajar en equipo, segunda parte (22-12-2026)
+
+Felipe: *«Sí, sigue»*, sobre lo que quedó en el §15. Migración 260.
+
+- **Quién es.** La ficha sugiere clientes de Eventia por el nombre del chat y
+  por el correo o el celular que la persona haya escrito. Lo confirma alguien
+  del equipo con «Es este»; también se busca en Clientes. Nunca se enlaza
+  solo: mostrar las cotizaciones del cliente equivocado es peor que no
+  mostrar nada.
+- **Su historia.** Las últimas 6 cotizaciones con estado, total y lo que debe
+  (la misma cuenta de Post-Venta), y sus otros chats en todos los canales.
+- **Quién ve la plata.** Los permisos de siempre: «Cotizaciones» y los tipos
+  de cliente de su cargo (doc 22 §9). Los otros chats, solo de los canales
+  que la persona ve (§14).
+- **«Ana está respondiendo».** Aparece sobre la caja mientras otra persona
+  escribe. Avisa, no bloquea.
+- **Motivo al cerrar.** Reservó o compró · Consulta resuelta · Sin fecha
+  disponible · Le pareció caro · Dejó de responder · Ayuda a un cliente ·
+  Spam o equivocado. Cada cierre se guarda aparte, para contar. La lista es
+  una **propuesta**: Felipe todavía no la revisa.
+- **Fotos y archivos.** Se copian al depósito privado apenas llegan, porque
+  el enlace de Meta vence. Se abren dentro de Eventia y solo si se ve el
+  canal. Tope 25 MB.
+
+**Para BelIA (sprint 5).** Puede sugerir quién es, pero no confirmarlo; sin
+cliente confirmado no habla de cotizaciones ni de pagos.
+
+**Estado:** programado en el laboratorio. Falta verlo con un mensaje real de
+Meta (T4).

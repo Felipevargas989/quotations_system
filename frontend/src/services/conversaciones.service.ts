@@ -1,4 +1,5 @@
 import { API_ROUTES } from "../constants/api.routes";
+import type { CoincidenciaCliente } from "../utils/avisoCliente";
 import { apiRequest } from "./api";
 
 /** La bandeja de los canales de afuera (doc 28): Messenger e Instagram. */
@@ -39,13 +40,61 @@ export interface Nota {
   created_at: string;
 }
 
+export interface Adjunto {
+  tipo: string;
+  /** Hay algo que abrir. El enlace se pide aparte: dura minutos. */
+  se_abre: boolean;
+}
+
+/** Por qué se cierra un chat (los mismos del motor: `motivos.ts`). */
+export type MotivoDeCierre =
+  | "vendido"
+  | "consulta"
+  | "sin_cupo"
+  | "precio"
+  | "no_respondio"
+  | "ayuda"
+  | "spam";
+
+export interface Cierre {
+  motivo: MotivoDeCierre;
+  autor_nombre: string | null;
+  created_at: string;
+}
+
+export interface CotizacionEnElChat {
+  id: string;
+  quotation_number: number | null;
+  quotation_status: string;
+  event_type: string | null;
+  event_date: string | null;
+  total_amount: number | string | null;
+  /** Solo en las vendidas; negativo = pagó de más. */
+  saldo: number | null;
+}
+
+export interface FichaDelCliente {
+  /** Confirmado por una persona; null = sin reconocer. */
+  cliente: {
+    id: string;
+    name: string;
+    client_type: string | null;
+    email: string | null;
+    phone: string | null;
+  } | null;
+  sugeridos: CoincidenciaCliente[];
+  ve_cotizaciones: boolean;
+  cotizaciones: CotizacionEnElChat[];
+  otros_chats: Conversacion[];
+}
+
 export interface Mensaje {
   id: number;
   sentido: "entra" | "sale";
   autor: "cliente" | "persona" | "belia" | "afuera";
   autor_nombre: string | null;
   texto: string | null;
-  adjuntos: { tipo: string; url: string | null }[];
+  adjuntos: Adjunto[];
   estado: "recibido" | "enviando" | "enviado" | "fallo" | "borrado";
   error: string | null;
   enviado_en: string;
@@ -89,6 +138,10 @@ export const getChat = async (id: number) =>
     conversacion: Conversacion;
     mensajes: Mensaje[];
     notas: Nota[];
+    /** El último cierre, si está cerrado. */
+    cierre: Cierre | null;
+    /** Otra persona que está respondiendo ahora. */
+    escribe: string | null;
   };
 
 /** El número del menú: cuántos chats esperan respuesta. */
@@ -120,8 +173,30 @@ export const responder = async (id: number, texto: string) =>
 
 export const cambiarEstado = async (
   id: number,
-  estado: "persona" | "cerrada",
-) => apiRequest(`${BASE}/${String(id)}/estado`, "PATCH", { estado });
+  /** Con motivo se cierra; sin motivo se reabre. */
+  motivo?: MotivoDeCierre,
+) =>
+  apiRequest(
+    `${BASE}/${String(id)}/estado`,
+    "PATCH",
+    motivo ? { estado: "cerrada", motivo } : { estado: "persona" },
+  );
+
+export const getCliente = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}/cliente`, "GET")) as FichaDelCliente;
+
+/** `null`: el chat queda sin reconocer. */
+export const enlazarCliente = async (id: number, cliente: string | null) =>
+  apiRequest(`${BASE}/${String(id)}/cliente`, "PATCH", { cliente });
+
+export const getArchivo = async (id: number, mensaje: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/archivos/${String(mensaje)}/${String(cual)}`,
+    "GET",
+  )) as { url: string };
+
+export const avisarQueEscribo = async (id: number) =>
+  apiRequest(`${BASE}/${String(id)}/escribiendo`, "POST", {});
 
 /** `null`: vuelve a la bandeja ahora. */
 export const posponer = async (id: number, hasta: string | null) =>

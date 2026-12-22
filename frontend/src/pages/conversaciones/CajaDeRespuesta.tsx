@@ -4,6 +4,7 @@ import { Send } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import { useAuth } from "../../contexts/AuthContext";
 import {
+  avisarQueEscribo,
   getRespuestas,
   responder,
   type RespuestaGuardada,
@@ -13,6 +14,10 @@ import { matchesSearch } from "../../utils/searchMatch";
 import Respuestas from "./Respuestas";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import { insertarRespuesta, loQueSigueALaBarra } from "./conversaciones";
+
+/** Cada cuánto se avisa a los demás mientras se escribe. El motor lo da por
+ *  terminado a los 12 segundos (`ESCRIBIENDO_MS`). */
+const AVISAR_CADA_MS = 5000;
 
 /** Donde se escribe: guarda lo que queda a medias y trae las respuestas
  *  guardadas con «/». */
@@ -34,12 +39,18 @@ export default function CajaDeRespuesta({
   const [sinLista, setSinLista] = useState(false);
   const [verRespuestas, setVerRespuestas] = useState(false);
   const caja = useRef<HTMLTextAreaElement>(null);
+  const avisado = useRef(0);
 
   const escribir = (t: string) => {
     setTexto(t);
     setElegida(0);
     setSinLista(false);
     guardarBorrador(quien, chat, t);
+    if (t.trim() && Date.now() - avisado.current > AVISAR_CADA_MS) {
+      avisado.current = Date.now();
+      // Es solo un aviso: si falla, se sigue escribiendo igual.
+      avisarQueEscribo(chat).catch(() => undefined);
+    }
   };
 
   const { data: respuestas = [] } = useQuery({

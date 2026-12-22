@@ -18,6 +18,7 @@ import {
   AsignarDto,
   BandejaDto,
   CambiarEstadoDto,
+  ClienteDelChatDto,
   ConectarDto,
   NotaDto,
   PosponerDto,
@@ -147,6 +148,48 @@ export class ConversacionesController {
     return this.conversaciones.anotar(id, user, dto.texto);
   }
 
+  // El cliente reconocido, sus cotizaciones y sus otros chats (§16).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get(':id/cliente')
+  cliente(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: User) {
+    return this.conversaciones.cliente(id, user);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch(':id/cliente')
+  enlazarCliente(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ClienteDelChatDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.enlazarCliente(id, user, dto.cliente);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get(':id/archivos/:mensaje/:cual')
+  archivo(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('mensaje', ParseIntPipe) mensaje: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.archivo(id, user, mensaje, cual);
+  }
+
+  // Avisa a los demás que se está respondiendo.
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/escribiendo')
+  escribiendo(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.escribiendo(id, user);
+  }
+
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Post(':id/leida')
@@ -173,7 +216,7 @@ export class ConversacionesController {
     @Body() dto: CambiarEstadoDto,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.cambiarEstado(id, user, dto.estado);
+    return this.conversaciones.cambiarEstado(id, user, dto.estado, dto.motivo);
   }
 
   @Roles(...ATIENDEN)
