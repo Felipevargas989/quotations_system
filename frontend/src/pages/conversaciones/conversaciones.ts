@@ -111,6 +111,18 @@ export const quienEscribio = (m: Mensaje, contacto: string) => {
   return m.autor_nombre ?? "Equipo";
 };
 
+/** El mensaje del cliente que sigue sin respuesta. Lo que no salió no cuenta
+ *  como respuesta. */
+export const esperaRespuesta = (
+  mensajes: Pick<Mensaje, "id" | "sentido" | "estado">[],
+): number | null => {
+  const dichos = mensajes.filter(
+    (m) => !["fallo", "borrado", "enviando"].includes(m.estado),
+  );
+  const ultimo = dichos[dichos.length - 1];
+  return ultimo?.sentido === "entra" ? ultimo.id : null;
+};
+
 /** Lo que se ve en el chat: los mensajes y, entremedio, las notas. */
 export type EnElChat =
   | { nota: Nota; enviado_en: string }
