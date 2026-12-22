@@ -473,6 +473,8 @@ viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
   `https://api-rest-production-d404.up.railway.app/aloha/conector/vuelta`;
   después se prende con `ALOHA_CONECTOR=si` en el motor y aparece «Conectar
   Aloha». Mientras, el canal sale del correo o lo elige recepción.
+  Desde el 22-12-2026, en el laboratorio, se conecta volviendo al computador
+  de quien autoriza y lee también disponibilidad y valor (doc 28 §21).
 - **Las llegadas se le piden a Aloha** (`GET /bookings?from&to`, con la llave
   de siempre) al abrir la lista, a lo más una vez por minuto: los avisos solo
   cuentan los pagos y el check-in, y la cabaña que llega debiendo todo no se

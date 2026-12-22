@@ -235,10 +235,7 @@ export class SugerenciasService {
             const visto = await this.consultar(companyId, b.input);
             if ('cabanas' in visto)
               for (const o of visto.cabanas.flatMap((c) => c.opciones))
-                precios.push(
-                  ...(o.total ? [o.total] : []),
-                  ...(o.por_noche ?? []).map((n) => n.valor),
-                );
+                if (o.total) precios.push(o.total);
             return {
               type: 'tool_result',
               tool_use_id: b.id,

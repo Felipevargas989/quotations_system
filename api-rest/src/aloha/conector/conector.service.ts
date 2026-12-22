@@ -15,10 +15,12 @@ import {
   type Conexion,
 } from './conexion.repository';
 import {
+  abrirSesion,
   leerReservas,
   pagadoFuera,
   SinPermiso,
   TOPE_POR_LECTURA,
+  type Llamar,
   type ReservaDelConector,
 } from './mcp';
 
@@ -36,7 +38,8 @@ const porque = (e: unknown) =>
  * LA LECTURA DEL CANAL EN ALOHA (doc 26 §7, 16-12-2026). La API con llave no
  * dice de qué OTA viene una reserva; el conector para asistentes sí. Una
  * persona de la empresa autoriza a Eventia con su usuario de Aloha y el
- * motor lee. Solo lee. Si no está conectado o falla, la pantalla pide el
+ * motor lee: el canal, y para BelIA la disponibilidad y el valor de una
+ * estadía (doc 28 §21). Solo lee. Si no está conectado o falla, la pantalla pide el
  * canal a mano: nunca frena un cobro.
  */
 @Injectable()
@@ -62,7 +65,13 @@ export class ConectorDeAlohaService {
     return s;
   }
 
+  /** Adónde vuelve la persona después de autorizar. Aloha solo acepta
+   *  direcciones de su lista o del propio computador: con
+   *  `ALOHA_CONECTOR_VUELTA` vuelve al computador de quien conecta, que pasa
+   *  el código al motor (doc 28 §21). */
   private get vuelta(): string {
+    const elegida = this.config.get<string>('ALOHA_CONECTOR_VUELTA')?.trim();
+    if (elegida) return elegida;
     const propia = this.config.get<string>('PUBLIC_API_URL');
     const dominio = this.config.get<string>('RAILWAY_PUBLIC_DOMAIN');
     const base =
@@ -278,15 +287,21 @@ export class ConectorDeAlohaService {
     }
   }
 
-  private async leer(companyId: number, ids: string[]) {
+  /** Hace una lectura con la sesión abierta. Null si la empresa no está
+   *  conectada; si el permiso venció antes de tiempo, prueba con otro. */
+  async conAloha<T>(
+    companyId: number,
+    leer: (llamar: Llamar) => Promise<T>,
+  ): Promise<T | null> {
+    if (!this.usaAloha(companyId)) return null;
     const permiso = await this.permiso(companyId);
-    if (!permiso) return [];
+    if (!permiso) return null;
     try {
-      return await leerReservas(permiso, ids);
+      return await leer(await abrirSesion(permiso));
     } catch (e) {
       if (!(e instanceof SinPermiso)) throw e;
       const otro = await this.permiso(companyId, true);
-      return otro ? await leerReservas(otro, ids) : [];
+      return otro ? await leer(await abrirSesion(otro)) : null;
     }
   }
 
@@ -308,10 +323,13 @@ export class ConectorDeAlohaService {
     try {
       if (!(await this.estado(companyId)).conectado) return;
       for (const r of van) this.pedidas.set(r.reserva_id, ahora);
-      const leidas = await this.leer(
-        companyId,
-        van.map((r) => r.reserva_id),
-      );
+      const leidas =
+        (await this.conAloha(companyId, (llamar) =>
+          leerReservas(
+            llamar,
+            van.map((r) => r.reserva_id),
+          ),
+        )) ?? [];
       for (const l of leidas) {
         const suya = van.find((r) => r.reserva_id === l.id);
         if (suya) await this.anotar(companyId, l, suya.moneda);
