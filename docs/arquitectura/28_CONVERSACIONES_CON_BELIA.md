@@ -460,6 +460,9 @@ se construye en el laboratorio con canales de prueba.
 | 2 · Ida y vuelta | Lo **(por probar)** del §10.1: lo escrito en Business Suite se ve en Eventia y al revés; repetidos descartados; BelIA nunca lee su propio eco | — | Lectura de ecos; guardado por id del mensaje; lista de números propios | Las cuatro pruebas de ida y vuelta pasan y quedan anotadas en el §10.1 | Mediano |
 | 3 · Trabajar en la bandeja | Estados (BelIA · Para una persona · Cerrada), «Tomar el chat», «Devolver a BelIA», asignar, filtros, aviso de lo nuevo sin recargar, adjuntos al depósito privado, reconocer al cliente | `ClientsService.findMatch` (el aviso de parecido); el depósito privado; el patrón en vivo de `personas/planEnVivo.ts` | Ficha de la derecha; contador «sin responder» en el menú | Recepción atiende un día entero de prueba sin salir de Eventia | Mediano |
 
+**El sprint 3 se parte en dos (propuesta, §13):** 3a · Que nadie quede sin
+respuesta, y 3b · Trabajar en equipo.
+
 **Sprint 1, estado (21-12-2026):** programado en el laboratorio, con la
 migración 256 y el mapa 26. Falta la prueba real, que espera T4 (página de
 prueba y app de Meta). Dos ajustes al plan: `propuestas_de_conversacion`
@@ -741,3 +744,81 @@ Por confirmar en las páginas de cada plataforma antes de configurar.
 
 La rama 3 se puede dejar lista esta misma semana: es ordenar textos y
 configurar Aloha, sin esperar a Meta.
+
+## 13. Cómo trabajan los grandes (21-12-2026)
+
+Felipe: *«revisa todas las buenas prácticas de cómo funciona ManyChat y
+similares para no inventar la rueda»*. Leído en la ayuda oficial de
+respond.io, Intercom, Chatwoot, Zendesk, Front, HubSpot, Kommo y Meta. De
+ManyChat solo se vio el resumen del buscador sobre su ayuda (el sitio no
+deja abrirla). De Wati, Trengo, Crisp y Canary solo hay material de venta,
+así que no se usó como prueba. Es una **propuesta**: Felipe no la ha aprobado.
+
+### 13.1 Lo que tomamos
+
+| Práctica | Quién | Nosotros hoy | Dónde va |
+|---|---|---|---|
+| «Todos» visible en el filtro | respond.io, Chatwoot, ManyChat | Hecho el 21-12 | Sprint 1 |
+| Un chat cerrado se reabre si el cliente escribe | Chatwoot, respond.io | Hecho | Sprint 1 |
+| El mensaje que no salió se ve, con su motivo | Zendesk | Hecho; falta «leído» | 3a |
+| «Sin responder»: el último mensaje es del cliente. No es lo mismo que «sin leer»: leer no es contestar | respond.io | No está | 3a |
+| Lo escrito a medias no se pierde al cambiar de chat | Chatwoot, Front | **Se pierde** | 3a |
+| Posponer: vuelve solo a la hora elegida o si el cliente escribe | Chatwoot, Intercom | No está | 3a |
+| Respuestas guardadas con «/» | respond.io | No está | 3a |
+| Mías · Sin asignar · Todas | Chatwoot, HubSpot, ManyChat | No está | 3b |
+| Quien responde primero queda a cargo | respond.io | No está | 3b |
+| Nota interna que el cliente nunca ve | Todos | No está | 3b |
+| Aviso de que otro está respondiendo | Front | No está | 3b |
+| Conversaciones anteriores, cotización y pagos al lado del chat | HubSpot, Chatwoot | Ficha mínima | 3b |
+| Motivo al cerrar, de una lista corta | respond.io | No está | 3b; alimenta el tablero (13) |
+
+### 13.2 Lo que toma BelIA
+
+| Práctica | Quién | Cómo queda |
+|---|---|---|
+| Al pasar a una persona deja una nota: qué quiere, qué se le respondió y por qué la pasa | respond.io, Kommo | Sprint 5 |
+| Antes de pasar, pide los datos que faltan | Intercom | Sprint 5: fecha, personas y tipo de evento |
+| El OK pendiente tiene plazo; si nadie contesta, se avisa al cliente y queda para una persona | Intercom | Sprint 7. Exige definir el plazo y el texto |
+| Si duda, pregunta al equipo, aunque ese tipo de respuesta ya esté liberada | Intercom (beta) | Fase D: se suma a la racha de 30, no la reemplaza |
+| Pantalla de prueba que muestra qué fuente usó y qué no supo | Kommo, Intercom | Sprint 5, antes de cualquier canal real |
+| Si se acaba el cupo de IA, el agente se detiene | Kommo | El chat pasa a «Para una persona»; nunca queda mudo |
+| Se presenta como asistente automático | Meta lo recomienda siempre y lo exige donde la ley lo pide | Al empezar, tras una pausa larga y al volver de una persona a BelIA |
+| Se calla cuando una persona escribe | Intercom, ManyChat (30 minutos) | Hasta «Devolver a BelIA», también si se contestó por fuera |
+
+### 13.3 Lo que no copiamos
+
+Constructores de flujos, vistas guardadas, reparto por turnos o carga y
+relojes de atención por contrato: son para equipos de decenas de personas.
+Tampoco el cierre automático por ahora: primero que nada quede sin responder.
+
+### 13.4 Lo que ninguno documenta
+
+En lo leído, ninguno explica cómo reservar o cotizar dentro del chat con
+datos reales, ni muestra la reserva al lado, ni cómo une a una misma persona
+que escribe por dos canales. Lo primero es la ventaja de Eventia; lo último
+hay que diseñarlo con cuidado: se sugiere la unión y la confirma una persona.
+
+### 13.5 Meta, novedades confirmadas
+
+- Desde el 27-04-2026 no funcionan las etiquetas `CONFIRMED_EVENT_UPDATE`,
+  `ACCOUNT_UPDATE` y `POST_PURCHASE_UPDATE` (error 100).
+- La de agente humano sigue: 7 días para que responda una persona (T8).
+- Quien llega por un anuncio que abre el chat puede tener una ventana de
+  hasta 7 días. La pantalla hoy cuenta 24 horas para todos.
+
+### 13.6 Fuentes
+
+- respond.io: https://respond.io/help/inbox/filtering-and-sorting-conversations-in-inbox ·
+  https://respond.io/help/inbox/assigning-and-closing-a-conversation ·
+  https://respond.io/help/inbox/collaborating-with-your-team-in-inbox ·
+  https://respond.io/help/ai-agents/getting-started-with-ai-agents
+- Intercom: https://www.intercom.com/help/en/articles/8286630-deploy-fin-ai-agent-over-chat ·
+  https://www.intercom.com/help/en/articles/14468561-human-in-the-loop-approvals-for-fin-procedures ·
+  https://www.intercom.com/help/en/articles/16198358-ask-a-teammate-for-help-with-fin-s-replies-human-in-the-loop
+- Chatwoot: https://www.chatwoot.com/hc/user-guide/articles/1677231493-lesson-2-dashboard-basics
+- Front: https://help.front.com/en/articles/2403
+- Zendesk: https://support.zendesk.com/hc/en-us/articles/4408843683226-Receiving-and-sending-messages-in-the-Zendesk-Agent-Workspace
+- HubSpot: https://knowledge.hubspot.com/inbox/use-the-conversations-inbox
+- Kommo: https://support.kommo.com/docs/ai-agent-assist · https://support.kommo.com/docs/ai-agent-testing
+- ManyChat: https://help.manychat.com/hc/en-us/articles/14281070478748-Manychat-Inbox (solo resumen)
+- Meta: https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages
