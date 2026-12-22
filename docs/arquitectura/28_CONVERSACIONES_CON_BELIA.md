@@ -339,6 +339,7 @@ los mensajes a huéspedes de Booking y Airbnb. Es el +56 9 7670 5424
 dejar de responder ahí «contáctenos al 8585» y tener a alguien que lo
 atienda en Aloha: al medirlo había 16 chats esperando, y BelIA todavía no
 puede contestar por ese número.
+Lo atiende **recepción** (Felipe, 22-12-2026: *«Recepción»*); falta avisarle.
 
 ### 10.3 WhatsApp 1 (8585) con la app del teléfono: coexistencia
 
