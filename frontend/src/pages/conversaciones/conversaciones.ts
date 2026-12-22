@@ -1,8 +1,10 @@
+import { DateTime } from "luxon";
 import type {
   Conversacion,
   Mensaje,
   TipoDeCanal,
 } from "../../services/conversaciones.service";
+import { ZONA_CHILE } from "../../utils/dates";
 
 /** Cómo se ve cada canal: el mismo color en la lista, el chat y la ficha. */
 export const CANAL: Record<TipoDeCanal, { nombre: string; chip: string }> = {
@@ -33,7 +35,7 @@ export const nombreDelAdjunto = (tipo: string) => ADJUNTO[tipo] ?? "Adjunto";
 export const nombreDe = (c: Pick<Conversacion, "contacto_nombre">) =>
   c.contacto_nombre ?? "Sin nombre";
 
-const CHILE = "America/Santiago";
+const CHILE = ZONA_CHILE;
 const diaDe = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: CHILE });
 
 export const horaDe = (iso: string) =>
@@ -95,3 +97,67 @@ export const porDia = (mensajes: Mensaje[], ahora = new Date()) => {
   }
   return grupos;
 };
+
+// ---- Posponer ----
+
+/** Un día y una hora de Chile, como instante. */
+export const enChile = (fecha: string, hora: string): string | null =>
+  DateTime.fromISO(`${fecha}T${hora}`, { zone: CHILE }).toUTC().toISO();
+
+export const opcionesParaPosponer = (ahora = new Date()) => {
+  const chile = DateTime.fromJSDate(ahora, { zone: CHILE });
+  const alas9 = (dias: number) =>
+    chile
+      .plus({ days: dias })
+      .set({ hour: 9, minute: 0, second: 0, millisecond: 0 });
+  const opciones: [string, DateTime][] = [
+    ["En 3 horas", chile.plus({ hours: 3 })],
+    ["Mañana", alas9(1)],
+  ];
+  // El domingo, el lunes ya es mañana.
+  if (chile.weekday !== 7)
+    opciones.push(["El lunes", alas9(8 - chile.weekday)]);
+  return opciones.map(([texto, d]) => ({
+    texto,
+    hasta: d.toUTC().toISO() as string,
+  }));
+};
+
+/** «Hoy 15:00», «Mañana 09:00» o «28 dic 09:00». */
+export const cuandoVuelve = (iso: string, ahora = new Date()) => {
+  const manana = DateTime.fromJSDate(ahora, { zone: CHILE })
+    .plus({ days: 1 })
+    .toISODate();
+  const dia =
+    diaDe(new Date(iso)) === manana ? "Mañana" : diaEnPalabras(iso, ahora);
+  return `${dia} ${horaDe(iso)}`;
+};
+
+export const pasaLas24Horas = (
+  ultimoDelCliente: string | null,
+  hasta: string,
+) => horasParaResponder(ultimoDelCliente, new Date(hasta).getTime()) === 0;
+
+/** Pospuesto todavía, o ya con el recordatorio encima. */
+export const postergacion = (
+  c: Pick<Conversacion, "pospuesta_hasta">,
+  ahora = Date.now(),
+): "pospuesta" | "recordatorio" | null => {
+  if (!c.pospuesta_hasta) return null;
+  return new Date(c.pospuesta_hasta).getTime() > ahora
+    ? "pospuesta"
+    : "recordatorio";
+};
+
+// ---- Respuestas guardadas ----
+
+const BARRA = /(^|\s)\/([^\s/]*)$/;
+
+/** Lo escrito después de «/» al final del texto, o null si no hay barra.
+ *  «y/o» no cuenta: la barra parte una palabra. */
+export const loQueSigueALaBarra = (texto: string): string | null =>
+  BARRA.exec(texto)?.[2] ?? null;
+
+/** Cambia el «/algo» del final por la respuesta y deja lo de antes. */
+export const insertarRespuesta = (texto: string, respuesta: string) =>
+  texto.replace(BARRA, (_todo, antes: string) => antes + respuesta);

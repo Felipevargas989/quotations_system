@@ -1,22 +1,33 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MessagesSquare, Search, Settings2 } from "lucide-react";
+import {
+  AlarmClock,
+  ArrowDownUp,
+  MessagesSquare,
+  Search,
+  Settings2,
+} from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   getBandeja,
   type Canal,
   type Conversacion,
+  type Orden,
   type TipoDeCanal,
+  type Vista,
 } from "../../services/conversaciones.service";
 import { matchesSearch } from "../../utils/searchMatch";
 import Canales from "./Canales";
 import Chat from "./Chat";
+import { leerBorrador } from "./borradores";
 import {
   CANAL,
   cuandoCorto,
+  cuandoVuelve,
   diaEnPalabras,
   horaDe,
   nombreDe,
+  postergacion,
 } from "./conversaciones";
 
 /**
@@ -24,6 +35,22 @@ import {
  * e Instagram en una sola bandeja, con tres columnas: los chats, el chat
  * abierto y la ficha. Responde una persona; BelIA llega en el sprint 5.
  */
+
+const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
+  { id: "abiertas", nombre: "Abiertas", vacia: "No hay chats abiertos." },
+  {
+    id: "sin_responder",
+    nombre: "Sin responder",
+    vacia: "Nadie espera respuesta.",
+  },
+  {
+    id: "pospuestas",
+    nombre: "Pospuestas",
+    vacia: "No hay chats pospuestos.",
+  },
+  { id: "cerradas", nombre: "Cerradas", vacia: "No hay chats cerrados." },
+  { id: "todas", nombre: "Todas", vacia: "Todavía no hay chats." },
+];
 
 const chip = (activo: boolean) =>
   `px-2.5 py-1 text-xs rounded-full border tabular-nums ${
@@ -36,13 +63,17 @@ function Fila({
   c,
   canal,
   abierta,
+  borrador,
   onAbrir,
 }: {
   readonly c: Conversacion;
   readonly canal: Canal | undefined;
   readonly abierta: boolean;
+  /** Lo escrito a medias, si hay. */
+  readonly borrador: string;
   readonly onAbrir: () => void;
 }) {
+  const espera = postergacion(c);
   return (
     <button
       type="button"
@@ -67,8 +98,17 @@ function Fila({
         <span
           className={`truncate text-xs ${c.sin_leer ? "text-gray-900" : "text-gray-500"}`}
         >
-          {c.ultimo_sentido === "sale" && "Nosotros: "}
-          {c.ultimo_mensaje}
+          {borrador ? (
+            <>
+              <span className="text-red-700">Borrador: </span>
+              {borrador}
+            </>
+          ) : (
+            <>
+              {c.ultimo_sentido === "sale" && "Nosotros: "}
+              {c.ultimo_mensaje}
+            </>
+          )}
         </span>
         <span className="flex-1" />
         {canal && (
@@ -87,6 +127,16 @@ function Fila({
           </span>
         )}
       </span>
+      {espera && c.pospuesta_hasta && (
+        <span
+          className={`flex items-center gap-1 mt-1 text-xs ${espera === "recordatorio" ? "font-medium text-amber-700" : "text-gray-500"}`}
+        >
+          <AlarmClock className="w-3.5 h-3.5" />
+          {espera === "recordatorio"
+            ? "Recordatorio"
+            : `Vuelve ${cuandoVuelve(c.pospuesta_hasta).toLowerCase()}`}
+        </span>
+      )}
     </button>
   );
 }
@@ -122,16 +172,17 @@ function Ficha({
 }
 
 export default function ConversacionesPage() {
-  const { userRole } = useAuth();
-  const [cerradas, setCerradas] = useState(false);
+  const { user, userRole } = useAuth();
+  const [vista, setVista] = useState<Vista>("abiertas");
+  const [orden, setOrden] = useState<Orden>("nuevas");
   const [tipo, setTipo] = useState<TipoDeCanal | null>(null);
   const [busqueda, setBusqueda] = useState("");
-  const [abierta, setAbierta] = useState<number | null>(null);
+  const [abierta, setAbierta] = useState<Conversacion | null>(null);
   const [verCanales, setVerCanales] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["conversaciones", cerradas],
-    queryFn: () => getBandeja(cerradas),
+    queryKey: ["conversaciones", vista, orden],
+    queryFn: () => getBandeja(vista, orden),
     refetchInterval: 10_000,
   });
   const canales = useMemo(() => data?.canales ?? [], [data]);
@@ -144,7 +195,9 @@ export default function ConversacionesPage() {
       (!tipo || canalDe(c)?.tipo === tipo) &&
       matchesSearch(busqueda, nombreDe(c), c.ultimo_mensaje),
   );
-  const actual = conversaciones.find((c) => c.id === abierta);
+  // Al contestarlo sale de «Sin responder», pero sigue abierto en pantalla.
+  const actual =
+    conversaciones.find((c) => c.id === abierta?.id) ?? abierta ?? undefined;
 
   return (
     <div className="space-y-3">
@@ -168,32 +221,50 @@ export default function ConversacionesPage() {
           aria-label="Bandeja"
         >
           <div className="p-3 space-y-2 border-b border-gray-200">
-            <div className="relative">
-              <Search
-                size={14}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-              />
-              <input
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar…"
-                aria-label="Buscar conversación"
-                className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm"
-              />
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  size={14}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+                />
+                <input
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                  placeholder="Buscar…"
+                  aria-label="Buscar conversación"
+                  className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setOrden(orden === "nuevas" ? "antiguas" : "nuevas")
+                }
+                title="Cambiar el orden"
+                className="flex items-center gap-1 text-xs text-gray-600 whitespace-nowrap hover:text-gray-900"
+              >
+                <ArrowDownUp className="w-3.5 h-3.5" />
+                {orden === "nuevas" ? "Nuevas primero" : "Antiguas primero"}
+              </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {[false, true].map((v) => (
+              {VISTAS.map((v) => (
                 <button
-                  key={String(v)}
+                  key={v.id}
                   type="button"
-                  aria-pressed={cerradas === v}
+                  aria-pressed={vista === v.id}
                   onClick={() => {
-                    setCerradas(v);
+                    setVista(v.id);
                     setAbierta(null);
                   }}
-                  className={chip(cerradas === v)}
+                  className={chip(vista === v.id)}
                 >
-                  {v ? "Cerradas" : "Abiertas"}
+                  {v.nombre}
+                  {v.id === "sin_responder" && data?.sin_responder ? (
+                    <span className="ml-1 font-bold text-amber-700">
+                      {data.sin_responder}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -219,8 +290,11 @@ export default function ConversacionesPage() {
                 key={c.id}
                 c={c}
                 canal={canalDe(c)}
-                abierta={c.id === abierta}
-                onAbrir={() => setAbierta(c.id)}
+                abierta={c.id === abierta?.id}
+                borrador={
+                  c.id === abierta?.id ? "" : leerBorrador(user?.id ?? "", c.id)
+                }
+                onAbrir={() => setAbierta(c)}
               />
             ))}
             {visibles.length === 0 && (
@@ -231,11 +305,9 @@ export default function ConversacionesPage() {
                     ? "No se pudo cargar la bandeja. Se vuelve a intentar sola."
                     : conversaciones.length
                       ? "Nada calza con la búsqueda."
-                      : cerradas
-                        ? "No hay chats cerrados."
-                        : canales.some((c) => c.activo)
-                          ? "No hay chats abiertos."
-                          : "Falta conectar una página en «Canales»."}
+                      : canales.some((c) => c.activo)
+                        ? VISTAS.find((v) => v.id === vista)?.vacia
+                        : "Falta conectar una página en «Canales»."}
               </p>
             )}
           </div>

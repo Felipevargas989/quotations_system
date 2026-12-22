@@ -9,6 +9,17 @@ import {
 
 export type EstadoDeConversacion = 'belia' | 'persona' | 'cerrada';
 
+/** Qué parte de la bandeja se mira. */
+export type Vista = 'abiertas' | 'pospuestas' | 'cerradas' | 'todas';
+export type Orden = 'nuevas' | 'antiguas';
+
+/** Un texto del equipo que se inserta con «/» (migración 257). */
+export interface RespuestaGuardada {
+  id: number;
+  atajo: string;
+  texto: string;
+}
+
 /** Un canal conectado (migración 256). `llave_cifrada` no sale del motor. */
 export interface Canal {
   id: number;
@@ -33,6 +44,8 @@ export interface Conversacion {
   ultimo_mensaje_en: string | null;
   ultimo_sentido: 'entra' | 'sale' | null;
   ultimo_del_cliente_en: string | null;
+  /** Fuera de «Abiertas» hasta esa hora. Ya pasada, es un recordatorio. */
+  pospuesta_hasta: string | null;
   created_at: string;
 }
 
@@ -49,11 +62,14 @@ export interface Mensaje {
 }
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, created_at';
 const DEL_MENSAJE =
   'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
 const TOPE_DE_CHATS = 200;
 const TOPE_DE_MENSAJES = 200;
+/** Abierta y sin postergar, o con la postergación ya cumplida. */
+const enLaBandeja = () =>
+  `pospuesta_hasta.is.null,pospuesta_hasta.lte.${new Date().toISOString()}`;
 
 /** La única pieza que toca las tablas de Conversaciones (doc 28 §5.1). */
 @Injectable()
@@ -119,18 +135,46 @@ export class ConversacionesRepository {
 
   // ---- Conversaciones ----
 
-  async lista(companyId: number, cerradas: boolean): Promise<Conversacion[]> {
-    const base = this.supabase.client
+  async lista(
+    companyId: number,
+    o: { vista: Vista; orden: Orden; sinResponder: boolean },
+  ): Promise<Conversacion[]> {
+    let q = this.supabase.client
       .from('conversaciones')
       .select(DE_LA_CONVERSACION)
       .eq('company_id', companyId);
-    const { data, error } = await (
-      cerradas ? base.eq('estado', 'cerrada') : base.neq('estado', 'cerrada')
-    )
-      .order('ultimo_mensaje_en', { ascending: false, nullsFirst: false })
+    if (o.vista === 'cerradas') q = q.eq('estado', 'cerrada');
+    if (o.vista === 'abiertas')
+      q = q.neq('estado', 'cerrada').or(enLaBandeja());
+    if (o.vista === 'pospuestas')
+      q = q
+        .neq('estado', 'cerrada')
+        .gt('pospuesta_hasta', new Date().toISOString());
+    if (o.sinResponder) q = q.eq('ultimo_sentido', 'entra');
+    // Los recordatorios cumplidos van arriba, y lo pospuesto, por su hora.
+    if (o.vista === 'abiertas' || o.vista === 'pospuestas')
+      q = q.order('pospuesta_hasta', { ascending: true, nullsFirst: false });
+    const { data, error } = await q
+      .order('ultimo_mensaje_en', {
+        ascending: o.orden === 'antiguas',
+        nullsFirst: false,
+      })
       .limit(TOPE_DE_CHATS);
     if (error) throw error;
     return (data ?? []) as unknown as Conversacion[];
+  }
+
+  /** Cuántas esperan respuesta: abiertas y con el cliente al final. */
+  async cuantasSinResponder(companyId: number): Promise<number> {
+    const { count, error } = await this.supabase.client
+      .from('conversaciones')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', companyId)
+      .neq('estado', 'cerrada')
+      .eq('ultimo_sentido', 'entra')
+      .or(enLaBandeja());
+    if (error) throw error;
+    return count ?? 0;
   }
 
   async una(id: number, companyId: number): Promise<Conversacion | null> {
@@ -152,6 +196,56 @@ export class ConversacionesRepository {
     const { error } = await this.supabase.client
       .from('conversaciones')
       .update(cambios)
+      .eq('id', id)
+      .eq('company_id', companyId);
+    if (error) throw error;
+  }
+
+  // ---- Respuestas guardadas ----
+
+  async respuestas(companyId: number): Promise<RespuestaGuardada[]> {
+    const { data, error } = await this.supabase.client
+      .from('respuestas_guardadas')
+      .select('id, atajo, texto')
+      .eq('company_id', companyId)
+      .order('atajo');
+    if (error) throw error;
+    return (data ?? []) as RespuestaGuardada[];
+  }
+
+  /** Crea o cambia una. Falso si ya hay otra con ese atajo, nulo si no
+   *  existe. */
+  async guardarRespuesta(
+    companyId: number,
+    r: { id?: number; atajo: string; texto: string; quien: string },
+  ): Promise<boolean | null> {
+    const tabla = this.supabase.client.from('respuestas_guardadas');
+    const { data, error } = await (
+      r.id === undefined
+        ? tabla.insert({
+            company_id: companyId,
+            atajo: r.atajo,
+            texto: r.texto,
+            creada_por_nombre: r.quien,
+          })
+        : tabla
+            .update({
+              atajo: r.atajo,
+              texto: r.texto,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', r.id)
+            .eq('company_id', companyId)
+    ).select('id');
+    if (error?.code === '23505') return false;
+    if (error) throw error;
+    return (data ?? []).length > 0 ? true : null;
+  }
+
+  async borrarRespuesta(id: number, companyId: number): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('respuestas_guardadas')
+      .delete()
       .eq('id', id)
       .eq('company_id', companyId);
     if (error) throw error;

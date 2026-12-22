@@ -14,6 +14,8 @@ import {
   ConversacionesRepository,
   type Canal,
   type Conversacion,
+  type Orden,
+  type Vista,
 } from './conversaciones.repository';
 import {
   mensajesDelAviso,
@@ -26,6 +28,8 @@ import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 
 /** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
 export const MAXIMO_DE_INSTAGRAM = 1000;
+
+const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 
 /**
  * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
@@ -141,12 +145,16 @@ export class ConversacionesService {
 
   // ---- La bandeja ----
 
-  async bandeja(companyId: number, cerradas: boolean) {
-    const [conversaciones, canales] = await Promise.all([
-      this.repo.lista(companyId, cerradas),
+  async bandeja(
+    companyId: number,
+    o: { vista: Vista; orden: Orden; sinResponder: boolean },
+  ) {
+    const [conversaciones, sinResponder, canales] = await Promise.all([
+      this.repo.lista(companyId, o),
+      this.repo.cuantasSinResponder(companyId),
       this.canales(companyId),
     ]);
-    return { conversaciones, canales };
+    return { conversaciones, sin_responder: sinResponder, canales };
   }
 
   async chat(id: number, companyId: number) {
@@ -176,9 +184,63 @@ export class ConversacionesService {
     await this.exigir(id, companyId);
     await this.repo.cambiar(id, companyId, {
       estado,
+      pospuesta_hasta: null,
       ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
     });
     return { ok: true };
+  }
+
+  /** Sale de «Abiertas» hasta esa hora; con `null`, vuelve ahora. */
+  async posponer(id: number, companyId: number, hasta: string | null) {
+    const conversacion = await this.exigir(id, companyId);
+    if (hasta !== null) {
+      if (conversacion.estado === 'cerrada')
+        throw new BadRequestException('El chat está cerrado.');
+      const falta = new Date(hasta).getTime() - Date.now();
+      if (!(falta > 0 && falta <= TOPE_PARA_POSPONER_MS))
+        throw new BadRequestException(
+          'Elige una hora que no haya pasado, hasta 90 días más.',
+        );
+    }
+    await this.repo.cambiar(id, companyId, {
+      pospuesta_hasta: hasta && new Date(hasta).toISOString(),
+    });
+    return { ok: true };
+  }
+
+  // ---- Respuestas guardadas ----
+
+  respuestas(companyId: number) {
+    return this.repo.respuestas(companyId);
+  }
+
+  async guardarRespuesta(
+    user: User,
+    escrita: { atajo: string; texto: string },
+    id?: number,
+  ) {
+    // El atajo se busca escribiendo «/»: sin barra delante ni espacios
+    // dobles.
+    const atajo = escrita.atajo.trim().replace(/^\/+/, '').replace(/\s+/g, ' ');
+    const texto = escrita.texto.trim();
+    if (!atajo || !texto)
+      throw new BadRequestException('Escribe el nombre y el texto.');
+    const guardada = await this.repo.guardarRespuesta(user.company_id, {
+      id,
+      atajo,
+      texto,
+      quien: user.full_name,
+    });
+    if (guardada === null)
+      throw new NotFoundException('Esa respuesta ya no existe.');
+    if (!guardada)
+      throw new ConflictException('Ya hay una respuesta con ese nombre.');
+    return this.respuestas(user.company_id);
+  }
+
+  async borrarRespuesta(id: number, companyId: number) {
+    await this.repo.borrarRespuesta(id, companyId);
+    return this.respuestas(companyId);
   }
 
   async responder(id: number, user: User, escrito: string) {
@@ -223,6 +285,7 @@ export class ConversacionesService {
       ultimo_mensaje_en: new Date().toISOString(),
       ultimo_sentido: 'sale',
       sin_leer: 0,
+      pospuesta_hasta: null,
       ...(conversacion.estado === 'cerrada' ? { estado: 'persona' } : {}),
     });
     return { enviado: true, motivo: null };

@@ -15,9 +15,12 @@ import { DentroDe, Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import {
+  BandejaDto,
   CambiarEstadoDto,
   ConectarDto,
+  PosponerDto,
   ResponderDto,
+  RespuestaGuardadaDto,
 } from './conversaciones.dto';
 import { ConversacionesService } from './conversaciones.service';
 
@@ -37,8 +40,47 @@ export class ConversacionesController {
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Get()
-  bandeja(@CurrentUser() user: User, @Query('cerradas') cerradas?: string) {
-    return this.conversaciones.bandeja(user.company_id, cerradas === 'si');
+  bandeja(@CurrentUser() user: User, @Query() q: BandejaDto) {
+    return this.conversaciones.bandeja(user.company_id, {
+      vista: q.vista ?? 'abiertas',
+      orden: q.orden ?? 'nuevas',
+      sinResponder: q.sin_responder === 'si',
+    });
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get('respuestas')
+  respuestas(@CurrentUser() user: User) {
+    return this.conversaciones.respuestas(user.company_id);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post('respuestas')
+  crearRespuesta(@Body() dto: RespuestaGuardadaDto, @CurrentUser() user: User) {
+    return this.conversaciones.guardarRespuesta(user, dto);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch('respuestas/:id')
+  cambiarRespuesta(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RespuestaGuardadaDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.guardarRespuesta(user, dto, id);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Delete('respuestas/:id')
+  borrarRespuesta(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.borrarRespuesta(id, user.company_id);
   }
 
   @Roles(...ADMIN_ONLY)
@@ -92,5 +134,16 @@ export class ConversacionesController {
     @CurrentUser() user: User,
   ) {
     return this.conversaciones.cambiarEstado(id, user.company_id, dto.estado);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch(':id/posponer')
+  posponer(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PosponerDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.posponer(id, user.company_id, dto.hasta);
   }
 }

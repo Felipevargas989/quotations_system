@@ -93,6 +93,8 @@ const armar = (
     anotarSalida: jest.fn().mockResolvedValue(70),
     marcarEnviado: jest.fn(),
     marcarFallo: jest.fn(),
+    respuestas: jest.fn().mockResolvedValue([]),
+    guardarRespuesta: jest.fn().mockResolvedValue(true),
   };
   const meta = {
     enviar: jest.fn().mockResolvedValue('mid-nuevo'),
@@ -269,7 +271,11 @@ describe('responder', () => {
     expect(repo.cambiar).toHaveBeenCalledWith(
       7,
       1,
-      expect.objectContaining({ ultimo_mensaje: 'Hola', sin_leer: 0 }),
+      expect.objectContaining({
+        ultimo_mensaje: 'Hola',
+        sin_leer: 0,
+        pospuesta_hasta: null,
+      }),
     );
   });
 
@@ -305,6 +311,79 @@ describe('responder', () => {
       servicio.responder(7, USUARIO, 'ñ'.repeat(501)),
     ).rejects.toThrow('Instagram');
     expect(repo.anotarSalida).not.toHaveBeenCalled();
+  });
+});
+
+describe('posponer', () => {
+  const enHoras = (h: number) =>
+    new Date(Date.now() + h * 3_600_000).toISOString();
+
+  it('guarda la hora, y con null vuelve a la bandeja', async () => {
+    const { servicio, repo } = armar();
+    const hasta = enHoras(3);
+    await servicio.posponer(7, 1, hasta);
+    await servicio.posponer(7, 1, null);
+    expect(repo.cambiar.mock.calls).toEqual([
+      [7, 1, { pospuesta_hasta: hasta }],
+      [7, 1, { pospuesta_hasta: null }],
+    ]);
+  });
+
+  it('ni al pasado, ni a más de 90 días, ni un chat cerrado o ajeno', async () => {
+    const { servicio, repo } = armar();
+    await expect(servicio.posponer(7, 1, enHoras(-1))).rejects.toThrow();
+    await expect(servicio.posponer(7, 1, enHoras(24 * 91))).rejects.toThrow();
+    const cerrado = armar({ chat: { ...CHAT, estado: 'cerrada' } });
+    await expect(cerrado.servicio.posponer(7, 1, enHoras(1))).rejects.toThrow(
+      'cerrado',
+    );
+    await expect(
+      armar({ chat: null }).servicio.posponer(7, 1, enHoras(1)),
+    ).rejects.toThrow('no existe');
+    expect(repo.cambiar).not.toHaveBeenCalled();
+  });
+
+  it('cerrar el chat quita el recordatorio', async () => {
+    const { servicio, repo } = armar();
+    await servicio.cambiarEstado(7, 1, 'cerrada');
+    expect(repo.cambiar).toHaveBeenCalledWith(7, 1, {
+      estado: 'cerrada',
+      pospuesta_hasta: null,
+      sin_leer: 0,
+    });
+  });
+});
+
+describe('las respuestas guardadas', () => {
+  it('se guardan en la empresa, con el atajo sin barra', async () => {
+    const { servicio, repo } = armar();
+    await servicio.guardarRespuesta(USUARIO, {
+      atajo: ' /cómo  llegar ',
+      texto: ' Los Guindos 467 ',
+    });
+    expect(repo.guardarRespuesta).toHaveBeenCalledWith(1, {
+      id: undefined,
+      atajo: 'cómo llegar',
+      texto: 'Los Guindos 467',
+      quien: 'Persona de Prueba',
+    });
+  });
+
+  it('ni vacías, ni repetidas, ni una que ya no existe', async () => {
+    const { servicio, repo } = armar();
+    const una = { atajo: 'hola', texto: 'Hola' };
+    await expect(
+      servicio.guardarRespuesta(USUARIO, { atajo: '/', texto: 'x' }),
+    ).rejects.toThrow('nombre');
+    expect(repo.guardarRespuesta).not.toHaveBeenCalled();
+    repo.guardarRespuesta.mockResolvedValueOnce(false);
+    await expect(servicio.guardarRespuesta(USUARIO, una)).rejects.toThrow(
+      'Ya hay',
+    );
+    repo.guardarRespuesta.mockResolvedValueOnce(null);
+    await expect(servicio.guardarRespuesta(USUARIO, una, 9)).rejects.toThrow(
+      'no existe',
+    );
   });
 });
 
