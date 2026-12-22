@@ -9,6 +9,7 @@ import {
   cuandoVuelve,
   diaEnPalabras,
   enChile,
+  esperaRespuesta,
   horasParaResponder,
   iniciales,
   insertarRespuesta,
@@ -178,5 +179,18 @@ describe("con qué se abre un archivo", () => {
     expect(comoSeVe("audio", "https://x/a.mp4")).toBe("audio");
     expect(comoSeVe("video", "https://x/a.mp4")).toBe("video");
     expect(comoSeVe("file", "https://x/a.xlsx?token=1")).toBe("enlace");
+  });
+});
+
+describe("esperaRespuesta", () => {
+  const m = (id: number, sentido: "entra" | "sale", estado = "enviado") =>
+    ({ id, sentido, estado }) as Parameters<typeof esperaRespuesta>[0][number];
+
+  it("es el último del cliente, aunque lo nuestro no haya salido", () => {
+    expect(esperaRespuesta([m(1, "entra"), m(2, "sale", "fallo")])).toBe(1);
+  });
+  it("respondido o vacío, no espera", () => {
+    expect(esperaRespuesta([m(1, "entra"), m(2, "sale")])).toBeNull();
+    expect(esperaRespuesta([])).toBeNull();
   });
 });

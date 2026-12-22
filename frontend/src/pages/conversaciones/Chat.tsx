@@ -25,6 +25,7 @@ import {
   MOTIVO_DE_CIERRE,
   conNotas,
   cuandoVuelve,
+  esperaRespuesta,
   horaDe,
   horasParaResponder,
   nombreDe,
@@ -317,6 +318,7 @@ export default function Chat({
         <CajaDeRespuesta
           chat={id}
           activo={Boolean(canal?.activo)}
+          esperaRespuesta={cerrada ? null : esperaRespuesta(mensajes)}
           onEnviado={refrescar}
           aviso={
             <span className={horas ? "text-gray-500" : "text-amber-700"}>

@@ -166,10 +166,41 @@ export const anotar = async (id: number, texto: string) =>
 export const marcarLeida = async (id: number) =>
   apiRequest(`${BASE}/${String(id)}/leida`, "POST", {});
 
-export const responder = async (id: number, texto: string) =>
+export const responder = async (
+  id: number,
+  texto: string,
+  /** La sugerencia de BelIA de la que partió, si la usó. */
+  sugerencia?: number,
+) =>
   (await apiRequest(`${BASE}/${String(id)}/responder`, "POST", {
     texto,
+    ...(sugerencia ? { sugerencia } : {}),
   })) as { enviado: boolean; motivo: string | null };
+
+/** Lo que BelIA respondería (doc 28 §18). */
+export interface SugerenciaDeBelia {
+  id: number;
+  accion: "responder" | "pasar";
+  texto: string;
+  /** Solo al pasar el chat: queda como nota interna si se manda. */
+  nota: string | null;
+  no_supo: string | null;
+  se_apoya_en: string | null;
+  /** Precios o enlaces que no están entre los aprobados. */
+  avisos: string[];
+}
+
+export const getSugerencia = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}/sugerencia`, "POST", {})) as
+    | { estado: "lista"; sugerencia: SugerenciaDeBelia }
+    | { estado: "nada" | "espera" | "sin_cupo" | "no_pudo" };
+
+export const descartarSugerencia = async (id: number, cual: number) =>
+  apiRequest(
+    `${BASE}/${String(id)}/sugerencia/${String(cual)}/descartar`,
+    "PATCH",
+    {},
+  );
 
 export const cambiarEstado = async (
   id: number,

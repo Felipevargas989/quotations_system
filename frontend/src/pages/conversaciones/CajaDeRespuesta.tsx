@@ -8,10 +8,12 @@ import {
   getRespuestas,
   responder,
   type RespuestaGuardada,
+  type SugerenciaDeBelia,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
 import Respuestas from "./Respuestas";
+import Sugerencia from "./Sugerencia";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import { insertarRespuesta, loQueSigueALaBarra } from "./conversaciones";
 
@@ -24,11 +26,14 @@ const AVISAR_CADA_MS = 5000;
 export default function CajaDeRespuesta({
   chat,
   activo,
+  esperaRespuesta,
   aviso,
   onEnviado,
 }: {
   readonly chat: number;
   readonly activo: boolean;
+  /** El mensaje del cliente que sigue sin respuesta, si lo hay. */
+  readonly esperaRespuesta: number | null;
   readonly aviso: React.ReactNode;
   readonly onEnviado: () => unknown;
 }) {
@@ -38,6 +43,9 @@ export default function CajaDeRespuesta({
   const [elegida, setElegida] = useState(0);
   const [sinLista, setSinLista] = useState(false);
   const [verRespuestas, setVerRespuestas] = useState(false);
+  // De qué sugerencia partió lo que está en la caja: se guarda con ella.
+  const llaveDeOrigen = `${String(chat)}:sugerencia`;
+  const origen = () => Number(leerBorrador(quien, llaveDeOrigen)) || undefined;
   const caja = useRef<HTMLTextAreaElement>(null);
   const avisado = useRef(0);
 
@@ -46,6 +54,7 @@ export default function CajaDeRespuesta({
     setElegida(0);
     setSinLista(false);
     guardarBorrador(quien, chat, t);
+    if (!t.trim()) guardarBorrador(quien, llaveDeOrigen, "");
     if (t.trim() && Date.now() - avisado.current > AVISAR_CADA_MS) {
       avisado.current = Date.now();
       // Es solo un aviso: si falla, se sigue escribiendo igual.
@@ -65,18 +74,22 @@ export default function CajaDeRespuesta({
       : respuestas.filter((r) => matchesSearch(buscada, r.atajo)).slice(0, 6);
 
   const enviar = useMutation({
-    mutationFn: (t: string) => responder(chat, t.trim()),
+    mutationFn: (t: string) => responder(chat, t.trim(), origen()),
     // Fuera de la caja mientras sale: si se cambia de chat y se vuelve, no
     // se manda dos veces. Si no salió, se repone.
     onMutate: () => guardarBorrador(quien, chat, ""),
     onSuccess: (r, t) => {
-      if (r.enviado) setTexto("");
-      else {
+      if (r.enviado) {
+        setTexto("");
+        guardarBorrador(quien, llaveDeOrigen, "");
+      } else {
+        setTexto(t);
         guardarBorrador(quien, chat, t);
         toast.error(r.motivo ?? "El mensaje no salió");
       }
     },
     onError: (e, t) => {
+      setTexto(t);
       guardarBorrador(quien, chat, t);
       toast.error(humanizeApiError(e, "No se pudo enviar el mensaje"));
     },
@@ -88,6 +101,9 @@ export default function CajaDeRespuesta({
     escribir(insertarRespuesta(texto, r.texto));
     caja.current?.focus();
   };
+
+  const partirDe = (s: SugerenciaDeBelia) =>
+    guardarBorrador(quien, llaveDeOrigen, String(s.id));
 
   const alTeclear = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
@@ -116,6 +132,23 @@ export default function CajaDeRespuesta({
 
   return (
     <>
+      {/* Con algo escrito en la caja, manda lo de la persona. */}
+      {activo && esperaRespuesta !== null && !texto.trim() && (
+        <Sugerencia
+          chat={chat}
+          ultimoMensaje={esperaRespuesta}
+          enviando={enviar.isPending}
+          onEnviar={(s) => {
+            partirDe(s);
+            enviar.mutate(s.texto);
+          }}
+          onCorregir={(s) => {
+            partirDe(s);
+            escribir(s.texto);
+            caja.current?.focus();
+          }}
+        />
+      )}
       <form
         className="p-3"
         onSubmit={(e) => {
