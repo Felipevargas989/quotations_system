@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, Paperclip } from "lucide-react";
+import { AlertCircle, ArrowLeft, Paperclip, StickyNote } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import {
   cambiarEstado,
@@ -10,12 +10,16 @@ import {
   type Canal,
   type Conversacion,
   type Mensaje,
+  type Nota,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import ACargo from "./ACargo";
+import CajaDeNota from "./CajaDeNota";
 import CajaDeRespuesta from "./CajaDeRespuesta";
 import Posponer from "./Posponer";
 import {
   CANAL,
+  conNotas,
   cuandoVuelve,
   horaDe,
   horasParaResponder,
@@ -90,6 +94,19 @@ function Globo({
   );
 }
 
+function NotaInterna({ nota }: { readonly nota: Nota }) {
+  return (
+    <div className="mx-auto max-w-[90%] rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+      <p className="flex items-center gap-1 text-[11px] text-amber-800 mb-0.5">
+        <StickyNote className="w-3 h-3 shrink-0" />
+        Nota interna · {nota.autor_nombre ?? "Equipo"} ·{" "}
+        {horaDe(nota.created_at)}
+      </p>
+      <p className="whitespace-pre-wrap break-words">{nota.texto}</p>
+    </div>
+  );
+}
+
 /** El chat abierto: los mensajes y la caja para responder. */
 export default function Chat({
   conversacion: deLaLista,
@@ -103,6 +120,7 @@ export default function Chat({
   const qc = useQueryClient();
   const { id } = deLaLista;
   const fin = useRef<HTMLDivElement>(null);
+  const [anotando, setAnotando] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
@@ -116,10 +134,12 @@ export default function Chat({
   const cerrada = conversacion.estado === "cerrada";
   const mensajes = data?.mensajes ?? [];
   const ultimo = mensajes[mensajes.length - 1]?.id;
+  const notas = data?.notas ?? [];
+  const ultimaNota = notas[notas.length - 1]?.id;
 
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "nearest" });
-  }, [ultimo]);
+  }, [ultimo, ultimaNota]);
 
   // Con el chat a la vista, lo que llega queda leído.
   useEffect(() => {
@@ -174,13 +194,6 @@ export default function Chat({
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h2 className="font-semibold text-gray-900 truncate">{contacto}</h2>
-        {canal && (
-          <span
-            className={`hidden sm:inline text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
-          >
-            {CANAL[canal.tipo].nombre}
-          </span>
-        )}
         <span className="flex-1" />
         <button
           type="button"
@@ -199,6 +212,17 @@ export default function Chat({
           />
         )}
       </header>
+      <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-200">
+        {canal && (
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${CANAL[canal.tipo].chip}`}
+          >
+            {CANAL[canal.tipo].nombre}
+          </span>
+        )}
+        <span className="flex-1" />
+        <ACargo conversacion={conversacion} onCambio={refrescar} />
+      </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3">
         {isLoading && <p className="text-sm text-gray-500">Cargando…</p>}
@@ -207,31 +231,63 @@ export default function Chat({
             No se pudo cargar el chat. Se vuelve a intentar solo.
           </p>
         )}
-        {porDia(mensajes).map((g) => (
-          <div key={g.mensajes[0].id} className="space-y-2">
+        {porDia(conNotas(mensajes, notas)).map((g) => (
+          <div key={g.mensajes[0].enviado_en} className="space-y-2">
             <p className="text-center text-xs text-gray-500">{g.dia}</p>
-            {g.mensajes.map((m) => (
-              <Globo key={m.id} m={m} contacto={contacto} />
-            ))}
+            {g.mensajes.map((m) =>
+              "nota" in m ? (
+                <NotaInterna key={`nota-${String(m.nota.id)}`} nota={m.nota} />
+              ) : (
+                <Globo key={m.mensaje.id} m={m.mensaje} contacto={contacto} />
+              ),
+            )}
           </div>
         ))}
         <div ref={fin} />
       </div>
 
-      <CajaDeRespuesta
-        chat={id}
-        activo={Boolean(canal?.activo)}
-        onEnviado={refrescar}
-        aviso={
-          <span className={horas ? "text-gray-500" : "text-amber-700"}>
-            {!canal?.activo
-              ? "Este canal está desconectado: no se puede responder."
-              : horas
-                ? `Quedan ${String(horas)} h para responder`
-                : "Pasaron las 24 horas: Meta puede no dejar que salga"}
-          </span>
-        }
-      />
+      <div
+        role="tablist"
+        aria-label="Qué escribir"
+        className="flex gap-4 px-4 pt-2 border-t border-gray-200 text-sm"
+      >
+        {[false, true].map((nota) => (
+          <button
+            key={String(nota)}
+            type="button"
+            role="tab"
+            aria-selected={anotando === nota}
+            onClick={() => setAnotando(nota)}
+            className={`pb-1.5 border-b-2 ${
+              anotando !== nota
+                ? "border-transparent text-gray-500 hover:text-gray-900"
+                : nota
+                  ? "border-amber-600 text-amber-800 font-medium"
+                  : "border-blue-600 text-blue-700 font-medium"
+            }`}
+          >
+            {nota ? "Nota interna" : "Responder"}
+          </button>
+        ))}
+      </div>
+      {anotando ? (
+        <CajaDeNota chat={id} onGuardada={refrescar} />
+      ) : (
+        <CajaDeRespuesta
+          chat={id}
+          activo={Boolean(canal?.activo)}
+          onEnviado={refrescar}
+          aviso={
+            <span className={horas ? "text-gray-500" : "text-amber-700"}>
+              {!canal?.activo
+                ? "Este canal está desconectado: no se puede responder."
+                : horas
+                  ? `Quedan ${String(horas)} h para responder`
+                  : "Pasaron las 24 horas: Meta puede no dejar que salga"}
+            </span>
+          }
+        />
+      )}
     </section>
   );
 }

@@ -15,8 +15,7 @@ import {
   ConversacionesRepository,
   type Canal,
   type Conversacion,
-  type Orden,
-  type Vista,
+  type Filtro,
 } from './conversaciones.repository';
 import {
   mensajesDelAviso,
@@ -147,25 +146,71 @@ export class ConversacionesService {
 
   // ---- La bandeja ----
 
-  async bandeja(
-    user: User,
-    o: { vista: Vista; orden: Orden; sinResponder: boolean },
-  ) {
+  async bandeja(user: User, o: Omit<Filtro, 'persona'>) {
     const canales = await this.canales(user);
     const ids = canales.map((c) => c.id);
     const [conversaciones, sinResponder] = await Promise.all([
-      this.repo.lista(user.company_id, ids, o),
+      this.repo.lista(user.company_id, ids, { ...o, persona: user.id }),
       this.repo.cuantasSinResponder(user.company_id, ids),
     ]);
     return { conversaciones, sin_responder: sinResponder, canales };
   }
 
+  async sinResponder(user: User) {
+    const canales = await this.canalesDe(user);
+    return {
+      sin_responder: await this.repo.cuantasSinResponder(
+        user.company_id,
+        canales.map((c) => c.id),
+      ),
+    };
+  }
+
   async chat(id: number, user: User) {
     const { conversacion } = await this.exigir(id, user);
-    return {
-      conversacion,
-      mensajes: await this.repo.mensajes(id, user.company_id),
-    };
+    const [mensajes, notas] = await Promise.all([
+      this.repo.mensajes(id, user.company_id),
+      this.repo.notas(id, user.company_id),
+    ]);
+    return { conversacion, mensajes, notas };
+  }
+
+  // ---- A cargo y notas (doc 28 §15) ----
+
+  /** A quiénes se les puede dejar este chat: los que ven su canal. */
+  async equipo(id: number, user: User) {
+    const { canal } = await this.exigir(id, user);
+    const equipo = await this.permisos.quienesVenElCanal(
+      user.company_id,
+      canal,
+    );
+    return equipo.map(({ id, nombre }) => ({ id, nombre }));
+  }
+
+  async asignar(id: number, user: User, persona: string | null) {
+    const quien =
+      persona === null
+        ? null
+        : (await this.equipo(id, user)).find((p) => p.id === persona);
+    if (quien === undefined)
+      throw new BadRequestException('Esa persona no ve este canal.');
+    if (quien === null) await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, {
+      asignada_a: quien?.id ?? null,
+      asignada_nombre: quien?.nombre ?? null,
+    });
+    return { ok: true };
+  }
+
+  async anotar(id: number, user: User, escrito: string) {
+    const texto = escrito.trim();
+    if (!texto) throw new BadRequestException('Escribe la nota.');
+    await this.exigir(id, user);
+    await this.repo.anotar(id, user.company_id, texto, {
+      id: user.id,
+      nombre: user.full_name,
+    });
+    return { ok: true };
   }
 
   /** Los canales que esta persona puede ver (doc 28 §14). */
@@ -301,6 +346,10 @@ export class ConversacionesService {
       sin_leer: 0,
       pospuesta_hasta: null,
       ...(conversacion.estado === 'cerrada' ? { estado: 'persona' } : {}),
+    });
+    await this.repo.tomarSiEstaLibre(id, user.company_id, {
+      id: user.id,
+      nombre: user.full_name,
     });
     return { enviado: true, motivo: null };
   }

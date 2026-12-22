@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import {
   getBandeja,
+  type ACargoDe,
   type Canal,
   type Conversacion,
   type Orden,
@@ -26,6 +27,7 @@ import {
   cuandoVuelve,
   diaEnPalabras,
   horaDe,
+  iniciales,
   nombreDe,
   postergacion,
 } from "./conversaciones";
@@ -50,6 +52,12 @@ const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
   },
   { id: "cerradas", nombre: "Cerradas", vacia: "No hay chats cerrados." },
   { id: "todas", nombre: "Todas", vacia: "Todavía no hay chats." },
+];
+
+const DE_QUIEN: { id: ACargoDe; nombre: string }[] = [
+  { id: "todos", nombre: "Todo el equipo" },
+  { id: "mias", nombre: "Mías" },
+  { id: "sin_asignar", nombre: "Sin asignar" },
 ];
 
 const chip = (activo: boolean) =>
@@ -118,6 +126,14 @@ function Fila({
             {CANAL[canal.tipo].nombre}
           </span>
         )}
+        {c.asignada_nombre && (
+          <span
+            title={`A cargo: ${c.asignada_nombre}`}
+            className="text-[11px] px-1.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap"
+          >
+            {iniciales(c.asignada_nombre)}
+          </span>
+        )}
         {c.sin_leer > 0 && (
           <span
             className="min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-emerald-600 text-white"
@@ -153,6 +169,7 @@ function Ficha({
   const datos: [string, string][] = [
     ["Canal", canal ? CANAL[canal.tipo].nombre : "—"],
     ["Cuenta", canal?.nombre ?? "—"],
+    ["A cargo", c.asignada_nombre ?? "Nadie"],
     ["Primer mensaje", fecha(c.created_at)],
     ["Último del cliente", fecha(c.ultimo_del_cliente_en)],
   ];
@@ -175,14 +192,15 @@ export default function ConversacionesPage() {
   const { user, userRole } = useAuth();
   const [vista, setVista] = useState<Vista>("abiertas");
   const [orden, setOrden] = useState<Orden>("nuevas");
+  const [de, setDe] = useState<ACargoDe>("todos");
   const [tipo, setTipo] = useState<TipoDeCanal | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<Conversacion | null>(null);
   const [verCanales, setVerCanales] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["conversaciones", vista, orden],
-    queryFn: () => getBandeja(vista, orden),
+    queryKey: ["conversaciones", vista, orden, de],
+    queryFn: () => getBandeja(vista, orden, de),
     refetchInterval: 10_000,
   });
   const canales = useMemo(() => data?.canales ?? [], [data]);
@@ -268,6 +286,26 @@ export default function ConversacionesPage() {
                 </button>
               ))}
             </div>
+            <div className="flex gap-3 text-xs" aria-label="A cargo de">
+              {DE_QUIEN.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-pressed={de === d.id}
+                  onClick={() => {
+                    setDe(d.id);
+                    setAbierta(null);
+                  }}
+                  className={`pb-0.5 border-b-2 ${
+                    de === d.id
+                      ? "border-blue-600 text-blue-700 font-medium"
+                      : "border-transparent text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  {d.nombre}
+                </button>
+              ))}
+            </div>
             {tipos.length > 1 && (
               <div className="flex flex-wrap gap-1.5">
                 {[null, ...tipos].map((t) => (
@@ -306,7 +344,11 @@ export default function ConversacionesPage() {
                     : conversaciones.length
                       ? "Nada calza con la búsqueda."
                       : canales.some((c) => c.activo)
-                        ? VISTAS.find((v) => v.id === vista)?.vacia
+                        ? de === "todos"
+                          ? VISTAS.find((v) => v.id === vista)?.vacia
+                          : de === "mias"
+                            ? "No tienes chats a cargo aquí."
+                            : "Aquí todos tienen a alguien a cargo."
                         : "No hay canales conectados que puedas ver."}
               </p>
             )}

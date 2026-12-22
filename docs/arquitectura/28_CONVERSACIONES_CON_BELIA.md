@@ -769,9 +769,9 @@ así que no se usó como prueba. Es una **propuesta**: Felipe no la ha aprobado.
 | Lo escrito a medias no se pierde al cambiar de chat | Chatwoot, Front | Hecho (3a) | 3a |
 | Posponer: vuelve solo a la hora elegida o si el cliente escribe | Chatwoot, Intercom | Hecho (3a) | 3a |
 | Respuestas guardadas con «/» | respond.io | Hecho (3a) | 3a |
-| Mías · Sin asignar · Todas | Chatwoot, HubSpot, ManyChat | No está | 3b |
-| Quien responde primero queda a cargo | respond.io | No está | 3b |
-| Nota interna que el cliente nunca ve | Todos | No está | 3b |
+| Mías · Sin asignar · Todas | Chatwoot, HubSpot, ManyChat | Hecho (§15) | 3b |
+| Quien responde primero queda a cargo | respond.io | Hecho (§15) | 3b |
+| Nota interna que el cliente nunca ve | Todos | Hecho (§15) | 3b |
 | Aviso de que otro está respondiendo | Front | No está | 3b |
 | Conversaciones anteriores, cotización y pagos al lado del chat | HubSpot, Chatwoot | Ficha mínima | 3b |
 | Motivo al cerrar, de una lista corta | respond.io | No está | 3b; alimenta el tablero (13) |
@@ -895,5 +895,33 @@ conexión (§12): no se muestran hasta entonces.
 
 **Para BelIA (sprint 5).** Sus herramientas sobre los chats tienen que usar
 la misma cuenta: no puede contarle a alguien lo de un canal que no ve.
+
+**Estado:** programado en el laboratorio.
+
+## 15. Trabajar en equipo, primera parte (22-12-2026)
+
+Felipe: *«Ya, continuamos»*, sobre el sprint 3b del §13. Se parte en dos para
+que sea corto.
+
+**Lo que entra ahora** (migración 259):
+
+- **A cargo.** Quien responde primero un chat libre queda a cargo. Se cambia
+  en el chat: «Yo me encargo», otra persona o nadie. Solo aparecen quienes
+  ven ese canal (§14). Estar a cargo ordena, no encierra: el resto del equipo
+  lo sigue viendo y puede responder.
+- **Todo el equipo · Mías · Sin asignar**, sobre cualquiera de las vistas.
+- **Nota interna.** En una pestaña junto a «Responder», en ámbar. Se ve en
+  medio del chat, a su hora. Vive en su propia tabla para que ninguna salida
+  hacia el cliente la pueda leer. Tiene su propio borrador.
+- **El número en el menú:** cuántos chats esperan respuesta, contando solo
+  los canales que la persona ve.
+
+**Lo que sigue (segunda parte):** reconocer al cliente y mostrar su historia
+en todos los canales, con sus cotizaciones y pagos; avisar que otra persona
+está respondiendo; el motivo al cerrar; y los archivos al depósito privado.
+
+**Para BelIA (sprint 5).** Al pasar un chat a una persona deja su resumen
+como nota interna. Las notas son del equipo: BelIA no las puede citar ni
+resumir en una respuesta al cliente.
 
 **Estado:** programado en el laboratorio.

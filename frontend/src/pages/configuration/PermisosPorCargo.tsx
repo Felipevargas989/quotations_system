@@ -277,6 +277,10 @@ export default function PermisosPorCargo({
               <tr className="bg-gray-50">
                 <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   Tipos de cliente
+                  <span className="block mt-0.5 font-normal normal-case tracking-normal">
+                    En Cotizaciones, Post-Venta y las demás secciones; no en los
+                    chats
+                  </span>
                 </td>
                 {data.cargos.map((c) => (
                   <td

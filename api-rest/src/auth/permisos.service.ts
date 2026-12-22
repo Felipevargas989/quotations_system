@@ -455,6 +455,22 @@ export class PermisosService {
     return canales.filter((c) => veElCanal(quien, c, filas));
   }
 
+  /** Quiénes de la empresa ven ese canal: con «Conversaciones» y el canal. */
+  async quienesVenElCanal(
+    companyId: number,
+    canal: CanalConPersonas,
+  ): Promise<PersonaDelCanal[]> {
+    const [equipo, filas] = await Promise.all([
+      this.leerEquipo(companyId),
+      this.leer(companyId),
+    ]);
+    return equipo.filter(
+      (p) =>
+        permisosDelCargo(p.cargo, filas).includes('conversaciones') &&
+        veElCanal({ id: p.id, role: p.cargo }, canal, filas),
+    );
+  }
+
   /** Un canal privado lo cambian quienes lo ven y el súper administrador.
    *  Si no, otro administrador se lo abriría solo. */
   private puedeAbrirlo(

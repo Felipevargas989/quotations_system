@@ -12,6 +12,16 @@ export type EstadoDeConversacion = 'belia' | 'persona' | 'cerrada';
 /** Qué parte de la bandeja se mira. */
 export type Vista = 'abiertas' | 'pospuestas' | 'cerradas' | 'todas';
 export type Orden = 'nuevas' | 'antiguas';
+export type ACargoDe = 'todos' | 'mias' | 'sin_asignar';
+
+/** Lo que se pide de la bandeja. `persona`: quién la mira. */
+export interface Filtro {
+  vista: Vista;
+  orden: Orden;
+  sinResponder: boolean;
+  de: ACargoDe;
+  persona: string;
+}
 
 /** Un texto del equipo que se inserta con «/» (migración 257). */
 export interface RespuestaGuardada {
@@ -48,6 +58,17 @@ export interface Conversacion {
   ultimo_del_cliente_en: string | null;
   /** Fuera de «Abiertas» hasta esa hora. Ya pasada, es un recordatorio. */
   pospuesta_hasta: string | null;
+  /** Quién está a cargo (migración 259). */
+  asignada_a: string | null;
+  asignada_nombre: string | null;
+  created_at: string;
+}
+
+/** Lo que el equipo se deja escrito. El cliente nunca la ve. */
+export interface Nota {
+  id: number;
+  texto: string;
+  autor_nombre: string | null;
   created_at: string;
 }
 
@@ -64,7 +85,7 @@ export interface Mensaje {
 }
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, created_at';
 const DEL_MENSAJE =
   'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
 const TOPE_DE_CHATS = 200;
@@ -140,7 +161,7 @@ export class ConversacionesRepository {
   async lista(
     companyId: number,
     canales: number[],
-    o: { vista: Vista; orden: Orden; sinResponder: boolean },
+    o: Filtro,
   ): Promise<Conversacion[]> {
     if (!canales.length) return [];
     let q = this.supabase.client
@@ -156,6 +177,8 @@ export class ConversacionesRepository {
         .neq('estado', 'cerrada')
         .gt('pospuesta_hasta', new Date().toISOString());
     if (o.sinResponder) q = q.eq('ultimo_sentido', 'entra');
+    if (o.de === 'mias') q = q.eq('asignada_a', o.persona);
+    if (o.de === 'sin_asignar') q = q.is('asignada_a', null);
     // Los recordatorios cumplidos van arriba, y lo pospuesto, por su hora.
     if (o.vista === 'abiertas' || o.vista === 'pospuestas')
       q = q.order('pospuesta_hasta', { ascending: true, nullsFirst: false });
@@ -208,6 +231,54 @@ export class ConversacionesRepository {
       .update(cambios)
       .eq('id', id)
       .eq('company_id', companyId);
+    if (error) throw error;
+  }
+
+  /** Queda a cargo solo si no había nadie: si dos contestan a la vez, vale
+   *  el primero. */
+  async tomarSiEstaLibre(
+    id: number,
+    companyId: number,
+    quien: { id: string; nombre: string },
+  ): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('conversaciones')
+      .update({ asignada_a: quien.id, asignada_nombre: quien.nombre })
+      .eq('id', id)
+      .eq('company_id', companyId)
+      .is('asignada_a', null);
+    if (error) throw error;
+  }
+
+  // ---- Notas internas ----
+
+  async notas(id: number, companyId: number): Promise<Nota[]> {
+    const { data, error } = await this.supabase.client
+      .from('notas_de_conversacion')
+      .select('id, texto, autor_nombre, created_at')
+      .eq('conversacion_id', id)
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
+      .limit(TOPE_DE_MENSAJES);
+    if (error) throw error;
+    return ((data ?? []) as Nota[]).reverse();
+  }
+
+  async anotar(
+    id: number,
+    companyId: number,
+    texto: string,
+    autor: { id: string; nombre: string },
+  ): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('notas_de_conversacion')
+      .insert({
+        company_id: companyId,
+        conversacion_id: id,
+        texto,
+        autor_id: autor.id,
+        autor_nombre: autor.nombre,
+      });
     if (error) throw error;
   }
 
