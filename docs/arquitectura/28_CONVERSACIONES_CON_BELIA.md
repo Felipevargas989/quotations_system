@@ -1043,3 +1043,30 @@ racha en la bandeja.
   (`alInstante.ts`): el chat se pide al acercar el cursor, lo enviado aparece
   al tocar «Enviar» y vuelve a la caja si no salió, y al cambiar de filtro
   queda la lista de antes.
+
+## 19. La reserva y el link de pago (revisado el 22-12-2026, sin programar)
+
+Felipe: *«debe mandar también el link de pago y comprobar el pago en el link
+de pago»*. Leído en docs.aloha.co y docs.hospitality.aloha.co, y mirado en la
+cuenta (solo lectura).
+
+| Vía | Qué da | Qué no da |
+|---|---|---|
+| Conector (MCP) | Cotiza con la tarifa directa, crea la reserva y su link de pago, y lee si se pagó | Aloha pide que una persona confirme cada cambio; la confirmación vence a los 5 minutos |
+| API de Hospitality (la llave de hoy) | Disponibilidad, reserva, apartar hasta 30 minutos, confirmar y cancelar | No maneja pagos y solo ve tarifas del canal `api`: no ve las directas |
+| API de pagos (api.aloha.co) | Link por cualquier monto, aviso `payment.completed` firmado y ambiente de prueba con WebPay | El link no queda unido a la reserva |
+
+- **El pago se comprueba solo.** Medido en dos reservas de diciembre: al pagar
+  el link, Aloha registró el pago y pasó la reserva de pendiente a confirmada.
+  Eventia ya recibe ese aviso (`booking.payment_registered`, doc 26).
+- **El link no vence.** Al cumplirse el plazo, Eventia cancela el link y la
+  reserva.
+- **La plata llega a la billetera de Aloha**, menos su comisión, no directo al
+  banco: el pago con link no se busca en Clay. La transferencia sí (sprint 9).
+- **El mínimo de noches y la hora de corte son avisos** en el conector, no
+  frenos: el freno lo pone Eventia.
+- **Primer peldaño (§5.6):** BelIA cotiza y prepara; una persona toca «Sí» y
+  Eventia crea la reserva y el link por el conector.
+- **Sin persona:** falta preguntarle a Aloha si un sistema propio puede
+  confirmar solo. Mientras, BelIA da el precio y el enlace de la página, donde
+  el cliente reserva y paga el total sin ayuda.
