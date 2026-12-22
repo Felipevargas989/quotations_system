@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, Paperclip, StickyNote } from "lucide-react";
+import { AlertCircle, ArrowLeft, PenLine, StickyNote } from "lucide-react";
+import MenuDeAcciones from "../../components/MenuDeAcciones";
 import { toast } from "../../components/toast/Toast";
 import {
   cambiarEstado,
@@ -10,21 +11,23 @@ import {
   type Canal,
   type Conversacion,
   type Mensaje,
+  type MotivoDeCierre,
   type Nota,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import ACargo from "./ACargo";
+import Archivo from "./Archivo";
 import CajaDeNota from "./CajaDeNota";
 import CajaDeRespuesta from "./CajaDeRespuesta";
 import Posponer from "./Posponer";
 import {
   CANAL,
+  MOTIVO_DE_CIERRE,
   conNotas,
   cuandoVuelve,
   horaDe,
   horasParaResponder,
   nombreDe,
-  nombreDelAdjunto,
   porDia,
   quienEscribio,
 } from "./conversaciones";
@@ -40,9 +43,11 @@ const globo = (m: Mensaje) => {
 };
 
 function Globo({
+  chat,
   m,
   contacto,
 }: {
+  readonly chat: number;
   readonly m: Mensaje;
   readonly contacto: string;
 }) {
@@ -65,21 +70,13 @@ function Globo({
               <p className="whitespace-pre-wrap break-words">{m.texto}</p>
             )}
             {m.adjuntos.map((a, i) => (
-              <p key={i} className="flex items-center gap-1.5 mt-1">
-                <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                {a.url ? (
-                  <a
-                    href={a.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-700 underline"
-                  >
-                    {nombreDelAdjunto(a.tipo)}
-                  </a>
-                ) : (
-                  nombreDelAdjunto(a.tipo)
-                )}
-              </p>
+              <Archivo
+                key={i}
+                chat={chat}
+                mensaje={m.id}
+                cual={i}
+                adjunto={a}
+              />
             ))}
           </>
         )}
@@ -112,10 +109,13 @@ export default function Chat({
   conversacion: deLaLista,
   canal,
   onVolver,
+  onVerFicha,
 }: {
   readonly conversacion: Conversacion;
   readonly canal: Canal | undefined;
   readonly onVolver: () => void;
+  /** En pantallas donde la ficha no cabe al lado. */
+  readonly onVerFicha: () => void;
 }) {
   const qc = useQueryClient();
   const { id } = deLaLista;
@@ -159,9 +159,9 @@ export default function Chat({
     ]);
 
   const estado = useMutation({
-    mutationFn: () => cambiarEstado(id, cerrada ? "persona" : "cerrada"),
-    onSuccess: () => {
-      toast.success(cerrada ? "Chat reabierto" : "Chat cerrado");
+    mutationFn: (motivo?: MotivoDeCierre) => cambiarEstado(id, motivo),
+    onSuccess: (_r, motivo) => {
+      toast.success(motivo ? "Chat cerrado" : "Chat reabierto");
       onVolver();
     },
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo cambiar")),
@@ -195,14 +195,28 @@ export default function Chat({
         </button>
         <h2 className="font-semibold text-gray-900 truncate">{contacto}</h2>
         <span className="flex-1" />
-        <button
-          type="button"
-          disabled={estado.isPending}
-          onClick={() => estado.mutate()}
-          className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 whitespace-nowrap disabled:opacity-50"
-        >
-          {cerrada ? "Reabrir" : "Cerrar chat"}
-        </button>
+        {cerrada ? (
+          <button
+            type="button"
+            disabled={estado.isPending}
+            onClick={() => estado.mutate(undefined)}
+            className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 whitespace-nowrap disabled:opacity-50"
+          >
+            Reabrir
+          </button>
+        ) : (
+          <MenuDeAcciones
+            etiqueta="Cerrar chat: elige el motivo"
+            desactivado={estado.isPending}
+            boton="Cerrar chat"
+            acciones={Object.entries(MOTIVO_DE_CIERRE).map(
+              ([motivo, texto]) => ({
+                texto,
+                alElegir: () => estado.mutate(motivo as MotivoDeCierre),
+              }),
+            )}
+          />
+        )}
         {/* Al borde: en el celular su menú se abre hacia la izquierda. */}
         {!cerrada && (
           <Posponer
@@ -220,6 +234,13 @@ export default function Chat({
             {CANAL[canal.tipo].nombre}
           </span>
         )}
+        <button
+          type="button"
+          onClick={onVerFicha}
+          className="xl:hidden text-xs text-blue-700 hover:underline"
+        >
+          Ver ficha
+        </button>
         <span className="flex-1" />
         <ACargo conversacion={conversacion} onCambio={refrescar} />
       </div>
@@ -238,13 +259,33 @@ export default function Chat({
               "nota" in m ? (
                 <NotaInterna key={`nota-${String(m.nota.id)}`} nota={m.nota} />
               ) : (
-                <Globo key={m.mensaje.id} m={m.mensaje} contacto={contacto} />
+                <Globo
+                  key={m.mensaje.id}
+                  chat={id}
+                  m={m.mensaje}
+                  contacto={contacto}
+                />
               ),
             )}
           </div>
         ))}
+        {data?.cierre && (
+          <p className="text-center text-xs text-gray-500">
+            Cerrado: {MOTIVO_DE_CIERRE[data.cierre.motivo]} ·{" "}
+            {data.cierre.autor_nombre ?? "Equipo"}
+          </p>
+        )}
         <div ref={fin} />
       </div>
+
+      <p role="status" className="bg-violet-50 text-xs text-violet-800">
+        {data?.escribe && (
+          <span className="flex items-center gap-1.5 px-4 py-1.5">
+            <PenLine className="w-3.5 h-3.5 shrink-0" />
+            {data.escribe} está respondiendo
+          </span>
+        )}
+      </p>
 
       <div
         role="tablist"

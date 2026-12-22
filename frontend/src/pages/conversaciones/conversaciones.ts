@@ -2,6 +2,7 @@ import { DateTime } from "luxon";
 import type {
   Conversacion,
   Mensaje,
+  MotivoDeCierre,
   Nota,
   TipoDeCanal,
 } from "../../services/conversaciones.service";
@@ -32,6 +33,29 @@ const ADJUNTO: Record<string, string> = {
   story_mention: "Mención en una historia",
 };
 export const nombreDelAdjunto = (tipo: string) => ADJUNTO[tipo] ?? "Adjunto";
+
+/** Con qué se abre un archivo: el visor de la casa, un reproductor o, si
+ *  nada lo muestra, un enlace. */
+export const comoSeVe = (
+  tipo: string,
+  url: string,
+): "visor" | "audio" | "video" | "enlace" => {
+  if (tipo === "audio" || tipo === "video") return tipo;
+  return tipo === "image" ||
+    /\.(jpe?g|png|webp|gif|pdf|docx)$/i.test(url.split("?")[0])
+    ? "visor"
+    : "enlace";
+};
+
+export const MOTIVO_DE_CIERRE: Record<MotivoDeCierre, string> = {
+  vendido: "Reservó o compró",
+  consulta: "Consulta resuelta",
+  sin_cupo: "Sin fecha disponible",
+  precio: "Le pareció caro",
+  no_respondio: "Dejó de responder",
+  ayuda: "Ayuda a un cliente",
+  spam: "Spam o equivocado",
+};
 
 export const nombreDe = (c: Pick<Conversacion, "contacto_nombre">) =>
   c.contacto_nombre ?? "Sin nombre";

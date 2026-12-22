@@ -9,6 +9,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import type { ACargoDe, Orden, Vista } from './conversaciones.repository';
+import { MOTIVOS_DE_CIERRE, type MotivoDeCierre } from './motivos';
 
 export class BandejaDto {
   @IsOptional()
@@ -52,6 +53,18 @@ export class ResponderDto {
 export class CambiarEstadoDto {
   @IsIn(['persona', 'cerrada'])
   estado: 'persona' | 'cerrada';
+
+  /** Obligatorio al cerrar. */
+  @ValidateIf((o: CambiarEstadoDto) => o.estado === 'cerrada')
+  @IsIn(MOTIVOS_DE_CIERRE)
+  motivo?: MotivoDeCierre;
+}
+
+export class ClienteDelChatDto {
+  /** Vacío: el chat queda sin reconocer. */
+  @ValidateIf((o: ClienteDelChatDto) => o.cliente !== null)
+  @IsUUID('all')
+  cliente: string | null;
 }
 
 export class PosponerDto {

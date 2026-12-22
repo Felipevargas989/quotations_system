@@ -91,7 +91,9 @@ const armar = (
       nuevo: true,
       sin_nombre: true,
     }),
-    borrar: jest.fn(),
+    borrar: jest.fn().mockResolvedValue(['c1/conversaciones/7/a.jpg']),
+    anotarCierre: jest.fn(),
+    ultimoCierre: jest.fn().mockResolvedValue(null),
     lista: jest.fn().mockResolvedValue([CHAT]),
     cuantasSinResponder: jest.fn().mockResolvedValue(1),
     mensajes: jest.fn().mockResolvedValue([]),
@@ -116,6 +118,12 @@ const armar = (
     }),
     suscribir: jest.fn(),
   };
+  const archivos = {
+    copiar: jest.fn().mockResolvedValue(undefined),
+    borrar: jest.fn(),
+    enlace: jest.fn().mockResolvedValue('https://firmada'),
+  };
+  const clienteDelChat = { ficha: jest.fn(), enlazar: jest.fn() };
   const servicio = new ConversacionesService(
     { get: (k: string) => env[k] } as never,
     repo as never,
@@ -128,13 +136,15 @@ const armar = (
           { id: 'u1', nombre: 'Persona de Prueba', cargo: 'administrador' },
         ]),
     } as never,
+    archivos as never,
+    clienteDelChat as never,
     mockPinoLogger() as never,
   );
   const llega = (cuerpo: unknown) => {
     const b = Buffer.from(JSON.stringify(cuerpo));
     return servicio.recibir(b, firmar(b));
   };
-  return { servicio, repo, meta, llega };
+  return { servicio, repo, meta, llega, archivos, clienteDelChat };
 };
 
 describe('la firma de Meta', () => {
@@ -250,8 +260,11 @@ describe('recibir', () => {
     const apagado = armar({ canal: { activo: false } });
     await apagado.llega(aviso({ text: 'x' }));
     expect(apagado.repo.recibir).not.toHaveBeenCalled();
-    const { llega, repo } = armar();
+    const { llega, repo, archivos } = armar();
     await llega(aviso({ is_deleted: true }));
+    expect(archivos.borrar).toHaveBeenCalledWith(1, [
+      'c1/conversaciones/7/a.jpg',
+    ]);
     expect(repo.borrar).toHaveBeenCalled();
     expect(repo.recibir).not.toHaveBeenCalled();
   });
@@ -365,7 +378,7 @@ describe('posponer', () => {
 
   it('cerrar el chat quita el recordatorio', async () => {
     const { servicio, repo } = armar();
-    await servicio.cambiarEstado(7, USUARIO, 'cerrada');
+    await servicio.cambiarEstado(7, USUARIO, 'cerrada', 'precio');
     expect(repo.cambiar).toHaveBeenCalledWith(7, 1, {
       estado: 'cerrada',
       pospuesta_hasta: null,
@@ -479,6 +492,10 @@ describe('quién ve cada canal (doc 28 §14)', () => {
       () => servicio.asignar(7, OTRA, 'u1'),
       () => servicio.asignar(7, OTRA, null),
       () => servicio.anotar(7, OTRA, 'x'),
+      () => servicio.cliente(7, OTRA),
+      () => servicio.enlazarCliente(7, OTRA, null),
+      () => servicio.archivo(7, OTRA, 1, 0),
+      () => servicio.escribiendo(7, OTRA),
     ])
       await expect(intento()).rejects.toThrow('no existe');
     expect(repo.mensajes).not.toHaveBeenCalled();
@@ -535,5 +552,55 @@ describe('quién está a cargo y las notas (doc 28 §15)', () => {
     expect(repo.anotarSalida).not.toHaveBeenCalled();
     expect(repo.cambiar).not.toHaveBeenCalled();
     await expect(servicio.anotar(7, USUARIO, '  ')).rejects.toThrow();
+  });
+});
+
+describe('cerrar con motivo, avisar que se responde y los archivos (§16)', () => {
+  it('sin motivo no se cierra; ya cerrado no cuenta dos veces', async () => {
+    const { servicio, repo } = armar();
+    await expect(servicio.cambiarEstado(7, USUARIO, 'cerrada')).rejects.toThrow(
+      'por qué',
+    );
+    expect(repo.cambiar).not.toHaveBeenCalled();
+    await servicio.cambiarEstado(7, USUARIO, 'cerrada', 'precio');
+    expect(repo.anotarCierre).toHaveBeenCalledWith(7, 1, 'precio', {
+      id: 'u1',
+      nombre: 'Persona de Prueba',
+    });
+    const ya = armar({ chat: { ...CHAT, estado: 'cerrada' } });
+    await ya.servicio.cambiarEstado(7, USUARIO, 'cerrada', 'precio');
+    expect(ya.repo.anotarCierre).not.toHaveBeenCalled();
+    await ya.servicio.cambiarEstado(7, USUARIO, 'persona');
+    expect(ya.repo.cambiar).toHaveBeenCalled();
+  });
+
+  it('dice quién está respondiendo: otra persona y hace poco', async () => {
+    const escribe = async (escribe_id: string, hace: number) =>
+      (
+        await armar({
+          chat: {
+            ...CHAT,
+            escribe_id,
+            escribe_nombre: 'Ana',
+            escribe_en: new Date(Date.now() - hace).toISOString(),
+          },
+        }).servicio.chat(7, USUARIO)
+      ).escribe;
+    expect(await escribe('u2', 3000)).toBe('Ana');
+    expect(await escribe('u2', 60_000)).toBeNull();
+    expect(await escribe('u1', 3000)).toBeNull();
+  });
+
+  it('la ruta del depósito no sale; el archivo se abre por su puerta', async () => {
+    const { servicio, repo } = armar();
+    repo.mensajes.mockResolvedValue([
+      { id: 3, adjuntos: [{ tipo: 'image', url: 'u', ruta: 'c1/x.jpg' }] },
+    ]);
+    const chat = await servicio.chat(7, USUARIO);
+    expect(JSON.stringify(chat)).not.toContain('c1/x.jpg');
+    expect(await servicio.archivo(7, USUARIO, 3, 0)).toEqual({
+      url: 'https://firmada',
+    });
+    await expect(servicio.archivo(7, USUARIO, 3, 5)).rejects.toThrow('no está');
   });
 });

@@ -7,6 +7,7 @@ import {
   Search,
   Settings2,
 } from "lucide-react";
+import Modal from "../../components/Modal";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   getBandeja,
@@ -20,13 +21,12 @@ import {
 import { matchesSearch } from "../../utils/searchMatch";
 import Canales from "./Canales";
 import Chat from "./Chat";
+import Ficha from "./Ficha";
 import { leerBorrador } from "./borradores";
 import {
   CANAL,
   cuandoCorto,
   cuandoVuelve,
-  diaEnPalabras,
-  horaDe,
   iniciales,
   nombreDe,
   postergacion,
@@ -157,37 +157,6 @@ function Fila({
   );
 }
 
-function Ficha({
-  c,
-  canal,
-}: {
-  readonly c: Conversacion;
-  readonly canal: Canal | undefined;
-}) {
-  const fecha = (iso: string | null) =>
-    iso ? `${diaEnPalabras(iso)}, ${horaDe(iso)}` : "—";
-  const datos: [string, string][] = [
-    ["Canal", canal ? CANAL[canal.tipo].nombre : "—"],
-    ["Cuenta", canal?.nombre ?? "—"],
-    ["A cargo", c.asignada_nombre ?? "Nadie"],
-    ["Primer mensaje", fecha(c.created_at)],
-    ["Último del cliente", fecha(c.ultimo_del_cliente_en)],
-  ];
-  return (
-    <aside className="p-4" aria-label="Ficha">
-      <h2 className="font-semibold text-gray-900 break-words">{nombreDe(c)}</h2>
-      <dl className="mt-3 space-y-2 text-sm">
-        {datos.map(([que, valor]) => (
-          <div key={que}>
-            <dt className="text-xs text-gray-500">{que}</dt>
-            <dd className="text-gray-900 break-words">{valor}</dd>
-          </div>
-        ))}
-      </dl>
-    </aside>
-  );
-}
-
 export default function ConversacionesPage() {
   const { user, userRole } = useAuth();
   const [vista, setVista] = useState<Vista>("abiertas");
@@ -197,6 +166,7 @@ export default function ConversacionesPage() {
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<Conversacion | null>(null);
   const [verCanales, setVerCanales] = useState(false);
+  const [verFicha, setVerFicha] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversaciones", vista, orden, de],
@@ -233,7 +203,7 @@ export default function ConversacionesPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_16rem] bg-white rounded-xl border border-gray-200 overflow-hidden h-[calc(100vh-14rem)] min-h-[26rem]">
+      <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_18rem] bg-white rounded-xl border border-gray-200 overflow-hidden h-[calc(100vh-14rem)] min-h-[26rem]">
         <section
           className={`flex-col min-h-0 lg:border-r border-gray-200 ${actual ? "hidden lg:flex" : "flex"}`}
           aria-label="Bandeja"
@@ -361,10 +331,14 @@ export default function ConversacionesPage() {
               key={actual.id}
               conversacion={actual}
               canal={canalDe(actual)}
-              onVolver={() => setAbierta(null)}
+              // Si ya se abrió otro mientras se guardaba, ese queda.
+              onVolver={() =>
+                setAbierta((a) => (a?.id === actual.id ? null : a))
+              }
+              onVerFicha={() => setVerFicha(true)}
             />
             <div className="hidden xl:block border-l border-gray-200 overflow-y-auto">
-              <Ficha c={actual} canal={canalDe(actual)} />
+              <Ficha c={actual} canales={canales} onAbrir={setAbierta} />
             </div>
           </>
         ) : (
@@ -375,6 +349,22 @@ export default function ConversacionesPage() {
         )}
       </div>
 
+      {verFicha && actual && (
+        <Modal
+          titulo="Ficha"
+          ancho="max-w-md"
+          onCerrar={() => setVerFicha(false)}
+        >
+          <Ficha
+            c={actual}
+            canales={canales}
+            onAbrir={(c) => {
+              setAbierta(c);
+              setVerFicha(false);
+            }}
+          />
+        </Modal>
+      )}
       {verCanales && (
         <Canales canales={canales} onCerrar={() => setVerCanales(false)} />
       )}

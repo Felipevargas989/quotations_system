@@ -11,6 +11,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { cifrar, descifrar } from 'src/aloha/conector/cifrado';
 import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
+import { ArchivosDelChat } from './archivos.service';
+import { ClienteDelChat } from './cliente-del-chat.service';
 import {
   ConversacionesRepository,
   type Canal,
@@ -25,9 +27,13 @@ import {
   type TipoDeCanal,
 } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
+import type { MotivoDeCierre } from './motivos';
 
 /** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
 export const MAXIMO_DE_INSTAGRAM = 1000;
+
+/** Pasado esto sin escribir, ya no está respondiendo. */
+export const ESCRIBIENDO_MS = 12_000;
 
 const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 
@@ -47,6 +53,8 @@ export class ConversacionesService {
     private readonly repo: ConversacionesRepository,
     private readonly meta: MetaClient,
     private readonly permisos: PermisosService,
+    private readonly archivos: ArchivosDelChat,
+    private readonly clienteDelChat: ClienteDelChat,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ConversacionesService.name);
@@ -102,12 +110,34 @@ export class ConversacionesService {
       this.logger.warn(`mensaje de ${m.canal} para una cuenta sin conectar`);
       return;
     }
-    if (m.borrado) return this.repo.borrar(canal, m);
+    if (m.borrado) {
+      const rutas = await this.repo.borrar(canal, m);
+      if (rutas.length) await this.archivos.borrar(canal.company_id, rutas);
+      return;
+    }
 
     const r = await this.repo.recibir(canal, m);
     // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
     if (r.nuevo && r.sin_nombre)
       void this.ponerNombre(canal, r.conversacion_id, m.contacto);
+    if (r.nuevo && m.adjuntos.length)
+      void this.copiarArchivos(canal, r.conversacion_id);
+  }
+
+  /** Los archivos también se copian aparte. Si algo falla, se vuelve a
+   *  intentar al abrir el chat. */
+  private async copiarArchivos(canal: Canal, id: number): Promise<void> {
+    try {
+      await this.archivos.copiar(
+        canal.company_id,
+        id,
+        await this.repo.mensajes(id, canal.company_id),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `sin copiar los archivos del chat ${id}: ${(error as Error).message}`,
+      );
+    }
   }
 
   private async ponerNombre(
@@ -168,11 +198,77 @@ export class ConversacionesService {
 
   async chat(id: number, user: User) {
     const { conversacion } = await this.exigir(id, user);
-    const [mensajes, notas] = await Promise.all([
+    const [mensajes, notas, cierre] = await Promise.all([
       this.repo.mensajes(id, user.company_id),
       this.repo.notas(id, user.company_id),
+      conversacion.estado === 'cerrada'
+        ? this.repo.ultimoCierre(id, user.company_id)
+        : null,
     ]);
-    return { conversacion, mensajes, notas };
+    void this.archivos.copiar(user.company_id, id, mensajes);
+    return {
+      conversacion,
+      mensajes: mensajes.map((m) => ({
+        ...m,
+        adjuntos: m.adjuntos.map(({ tipo, url, ruta }) => ({
+          tipo,
+          se_abre: Boolean(ruta ?? url),
+        })),
+      })),
+      notas,
+      cierre,
+      escribe: this.quienEscribe(conversacion, user),
+    };
+  }
+
+  /** Otra persona del equipo que está respondiendo ahora mismo. */
+  private quienEscribe(c: Conversacion, user: User): string | null {
+    const reciente =
+      c.escribe_en &&
+      Date.now() - new Date(c.escribe_en).getTime() < ESCRIBIENDO_MS;
+    return reciente && c.escribe_id !== user.id
+      ? (c.escribe_nombre ?? 'Otra persona')
+      : null;
+  }
+
+  async escribiendo(id: number, user: User) {
+    await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, {
+      escribe_id: user.id,
+      escribe_nombre: user.full_name,
+      escribe_en: new Date().toISOString(),
+    });
+    return { ok: true };
+  }
+
+  /** El enlace de un archivo: la copia del depósito, por unos minutos. */
+  async archivo(id: number, user: User, mensajeId: number, cual: number) {
+    await this.exigir(id, user);
+    const mensaje = (await this.repo.mensajes(id, user.company_id)).find(
+      (m) => m.id === mensajeId,
+    );
+    const adjunto = mensaje?.adjuntos[cual];
+    const url =
+      adjunto && (await this.archivos.enlace(user.company_id, adjunto));
+    if (!url) throw new NotFoundException('Ese archivo ya no está.');
+    return { url };
+  }
+
+  // ---- El cliente (doc 28 §16) ----
+
+  async cliente(id: number, user: User) {
+    const { conversacion } = await this.exigir(id, user);
+    const canales = await this.canalesDe(user);
+    return this.clienteDelChat.ficha(
+      user,
+      conversacion,
+      canales.map((c) => c.id),
+    );
+  }
+
+  async enlazarCliente(id: number, user: User, cliente: string | null) {
+    await this.exigir(id, user);
+    return this.clienteDelChat.enlazar(user, id, cliente);
   }
 
   // ---- A cargo y notas (doc 28 §15) ----
@@ -242,8 +338,22 @@ export class ConversacionesService {
     return { ok: true };
   }
 
-  async cambiarEstado(id: number, user: User, estado: 'persona' | 'cerrada') {
-    await this.exigir(id, user);
+  async cambiarEstado(
+    id: number,
+    user: User,
+    estado: 'persona' | 'cerrada',
+    motivo?: MotivoDeCierre,
+  ) {
+    const { conversacion } = await this.exigir(id, user);
+    if (estado === 'cerrada') {
+      if (!motivo) throw new BadRequestException('Elige por qué se cierra.');
+      // Dos personas lo cierran a la vez: cuenta una.
+      if (conversacion.estado === 'cerrada') return { ok: true };
+      await this.repo.anotarCierre(id, user.company_id, motivo, {
+        id: user.id,
+        nombre: user.full_name,
+      });
+    }
     await this.repo.cambiar(id, user.company_id, {
       estado,
       pospuesta_hasta: null,
@@ -345,6 +455,7 @@ export class ConversacionesService {
       ultimo_sentido: 'sale',
       sin_leer: 0,
       pospuesta_hasta: null,
+      escribe_en: null,
       ...(conversacion.estado === 'cerrada' ? { estado: 'persona' } : {}),
     });
     await this.repo.tomarSiEstaLibre(id, user.company_id, {

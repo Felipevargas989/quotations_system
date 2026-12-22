@@ -61,7 +61,36 @@ export interface Conversacion {
   /** Quién está a cargo (migración 259). */
   asignada_a: string | null;
   asignada_nombre: string | null;
+  /** El cliente de Eventia, confirmado por una persona (migración 260). */
+  client_id: string | null;
+  /** Quién está escribiendo una respuesta. Vale unos segundos. */
+  escribe_id: string | null;
+  escribe_nombre: string | null;
+  escribe_en: string | null;
   created_at: string;
+}
+
+export interface Cierre {
+  motivo: string;
+  autor_nombre: string | null;
+  created_at: string;
+}
+
+export interface ClienteReconocido {
+  id: string;
+  name: string;
+  client_type: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface CotizacionDelCliente {
+  id: string;
+  quotation_number: number | null;
+  quotation_status: string;
+  event_type: string | null;
+  event_date: string | null;
+  total_amount: number | string | null;
 }
 
 /** Lo que el equipo se deja escrito. El cliente nunca la ve. */
@@ -85,11 +114,14 @@ export interface Mensaje {
 }
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, client_id, escribe_id, escribe_nombre, escribe_en, created_at';
 const DEL_MENSAJE =
   'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
 const TOPE_DE_CHATS = 200;
 const TOPE_DE_MENSAJES = 200;
+/** En la ficha del chat van las últimas; el resto, en Clientes. */
+const TOPE_DE_COTIZACIONES = 6;
+const TOPE_DE_OTROS_CHATS = 10;
 /** Abierta y sin postergar, o con la postergación ya cumplida. */
 const enLaBandeja = () =>
   `pospuesta_hasta.is.null,pospuesta_hasta.lte.${new Date().toISOString()}`;
@@ -250,6 +282,92 @@ export class ConversacionesRepository {
     if (error) throw error;
   }
 
+  // ---- El cliente del chat (doc 28 §16) ----
+
+  async cliente(
+    id: string,
+    companyId: number,
+  ): Promise<ClienteReconocido | null> {
+    const { data, error } = await this.supabase.client
+      .from('clients')
+      .select('id, name, client_type, email, phone')
+      .eq('id', id)
+      .eq('company_id', companyId)
+      .maybeSingle();
+    if (error) throw error;
+    return data as ClienteReconocido | null;
+  }
+
+  async cotizaciones(
+    clienteId: string,
+    companyId: number,
+  ): Promise<CotizacionDelCliente[]> {
+    const { data, error } = await this.supabase.client
+      .from('quotations')
+      .select(
+        'id, quotation_number, quotation_status, event_type, event_date, total_amount',
+      )
+      .eq('client_id', clienteId)
+      .eq('company_id', companyId)
+      .order('event_date', { ascending: false, nullsFirst: false })
+      .limit(TOPE_DE_COTIZACIONES);
+    if (error) throw error;
+    return (data ?? []) as CotizacionDelCliente[];
+  }
+
+  /** Los demás chats del mismo cliente, en los canales que se ven. */
+  async otrosChats(
+    companyId: number,
+    clienteId: string,
+    menos: number,
+    canales: number[],
+  ): Promise<Conversacion[]> {
+    const { data, error } = await this.supabase.client
+      .from('conversaciones')
+      .select(DE_LA_CONVERSACION)
+      .eq('company_id', companyId)
+      .eq('client_id', clienteId)
+      .neq('id', menos)
+      .in('canal_id', canales)
+      .order('ultimo_mensaje_en', { ascending: false, nullsFirst: false })
+      .limit(TOPE_DE_OTROS_CHATS);
+    if (error) throw error;
+    return (data ?? []) as unknown as Conversacion[];
+  }
+
+  // ---- Los cierres y su motivo ----
+
+  async anotarCierre(
+    id: number,
+    companyId: number,
+    motivo: string,
+    autor: { id: string; nombre: string },
+  ): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('cierres_de_conversacion')
+      .insert({
+        company_id: companyId,
+        conversacion_id: id,
+        motivo,
+        autor_id: autor.id,
+        autor_nombre: autor.nombre,
+      });
+    if (error) throw error;
+  }
+
+  async ultimoCierre(id: number, companyId: number): Promise<Cierre | null> {
+    const { data, error } = await this.supabase.client
+      .from('cierres_de_conversacion')
+      .select('motivo, autor_nombre, created_at')
+      .eq('conversacion_id', id)
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data as Cierre | null;
+  }
+
   // ---- Notas internas ----
 
   async notas(id: number, companyId: number): Promise<Nota[]> {
@@ -376,8 +494,26 @@ export class ConversacionesRepository {
     };
   }
 
-  /** El cliente lo borró: aquí también se borra lo que decía. */
-  async borrar(canal: Canal, m: MensajeQueLlega): Promise<void> {
+  /** Las copias del depósito. Falso si el mensaje ya no está. */
+  async guardarAdjuntos(
+    id: number,
+    companyId: number,
+    adjuntos: Adjunto[],
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .update({ adjuntos })
+      .eq('id', id)
+      .eq('company_id', companyId)
+      .neq('estado', 'borrado')
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  /** El cliente lo borró: aquí también se borra lo que decía. Devuelve las
+   *  copias de sus archivos, para sacarlas del depósito. */
+  async borrar(canal: Canal, m: MensajeQueLlega): Promise<string[]> {
     const { data, error } = await this.supabase.client
       .from('conversaciones')
       .select('id, ultimo_mensaje_en')
@@ -385,8 +521,15 @@ export class ConversacionesRepository {
       .eq('contacto_id_externo', m.contacto)
       .maybeSingle();
     if (error) throw error;
-    if (!data) return;
+    if (!data) return [];
     const conversacion = data as { id: number; ultimo_mensaje_en: string };
+    const { data: antes, error: e0 } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .select('adjuntos')
+      .eq('conversacion_id', conversacion.id)
+      .eq('id_externo', m.id)
+      .maybeSingle();
+    if (e0) throw e0;
     const { data: borrados, error: e2 } = await this.supabase.client
       .from('mensajes_de_conversacion')
       .update({ estado: 'borrado', texto: null, adjuntos: [] })
@@ -399,6 +542,9 @@ export class ConversacionesRepository {
       await this.cambiar(conversacion.id, canal.company_id, {
         ultimo_mensaje: 'Mensaje borrado',
       });
+    return ((antes as { adjuntos: Adjunto[] } | null)?.adjuntos ?? []).flatMap(
+      (a) => a.ruta ?? [],
+    );
   }
 
   async anotarSalida(

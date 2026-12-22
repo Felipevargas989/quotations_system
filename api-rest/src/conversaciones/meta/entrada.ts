@@ -22,7 +22,13 @@ export function verificarFirmaMeta(
 
 export type TipoDeCanal = 'messenger' | 'instagram' | 'prueba';
 
-export type Adjunto = { tipo: string; url: string | null };
+export type Adjunto = {
+  tipo: string;
+  /** El enlace de Meta: vence. */
+  url: string | null;
+  /** La copia en el depósito privado (doc 28 §16). No sale del motor. */
+  ruta?: string;
+};
 
 export type MensajeQueLlega = {
   canal: 'messenger' | 'instagram';
