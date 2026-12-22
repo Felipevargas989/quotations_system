@@ -1,10 +1,10 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre y archivos, 22-12-2026). Solo en el laboratorio.
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026). Solo en el laboratorio.
 
 ## 1. Qué es
 
-La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entran a Eventia y se responden a mano. El plan completo, con BelIA, es el [doc 28](../28_CONVERSACIONES_CON_BELIA.md). Módulo propio `conversaciones` (migración 256): solo Valle del Sol. Permiso por cargo `conversaciones`: de fábrica, recepción, vendedores y administrador.
+La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entran a Eventia y los responde una persona, con la respuesta que sugiere BelIA (§18). El plan completo es el [doc 28](../28_CONVERSACIONES_CON_BELIA.md). Módulo propio `conversaciones` (migración 256): solo Valle del Sol. Permiso por cargo `conversaciones`: de fábrica, recepción, vendedores y administrador.
 
 ## 2. Dónde vive
 
@@ -15,6 +15,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
 | La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
 | Las fotos y archivos | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
+| La respuesta que sugiere BelIA | `api-rest/src/conversaciones/sugerencias/` (`lo-que-sugiere.ts`: lo que se le pide y la red de precios; `sugerencias.service.ts`: cuándo piensa y qué se hizo con ella); `frontend/src/pages/conversaciones/Sugerencia.tsx`. Lo que sabe, `cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md` |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
@@ -39,6 +40,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/notas` | permiso `conversaciones` | Una nota interna. No sale al cliente |
 | `POST /conversaciones/:id/leida` | permiso `conversaciones` | Pone en cero lo sin leer |
 | `POST /conversaciones/:id/responder` | permiso `conversaciones` | Manda un texto por el canal. Si Meta dice que no, queda guardado como «No salió» con su motivo |
+| `POST /conversaciones/:id/sugerencia` | permiso `conversaciones` | La respuesta que sugiere BelIA al último mensaje del cliente; si no existe, la escribe (gasta IA). `lista`, `espera`, `nada`, `sin_cupo` o `no_pudo` |
+| `PATCH /conversaciones/:id/sugerencia/:cual/descartar` | permiso `conversaciones` | La persona no la quiso |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo |
@@ -50,13 +53,13 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
 
-## 4. Las tablas (migraciones 256 a 260)
+## 4. Las tablas (migraciones 256 a 261)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`.
 
 ## 5. Variables del motor
 
-`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503.
+`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla).
 
 ## 6. Reglas
 
@@ -73,6 +76,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **La plata del cliente** se ve con el permiso `cotizaciones` y si el cargo trabaja ese tipo de cliente (`AlcanceDeRecepcion`). Los otros chats, solo de los canales que ve.
 - **Los archivos** se copian al depósito privado apenas llegan, solo desde servidores de Meta y hasta 25 MB. La ruta no sale del motor: se abren por su puerta, que revisa el canal. Si el cliente borra el mensaje, se borra la copia.
 - Un cierre es una fila en `cierres_de_conversacion`: un chat que se reabre y se cierra de nuevo cuenta dos veces.
+- **La sugerencia nunca sale sola** (doc 28 §18): BelIA no tiene herramientas ni puerta para enviar. Lee solo la conversación y lo escrito para clientes; no ve notas, cotizaciones, pagos ni otros chats.
+- Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado sale con aviso y sin «Enviar así».
 - Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
 

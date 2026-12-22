@@ -62,6 +62,11 @@ const leer = (ruta: string): string => {
   return texto;
 };
 
+/** Si la empresa tiene escrito cómo se atiende a un cliente por chat. Sin
+ *  eso, BelIA no le sugiere respuestas: solo sabría lo común. */
+export const sabeAtender = (companyId: number): boolean =>
+  companyId in CARPETAS;
+
 /** Lo que lee una IA de esta empresa para esta tarea, en orden: lo común,
  *  lo de la empresa y la guía de la tarea. */
 export function cerebroPara(

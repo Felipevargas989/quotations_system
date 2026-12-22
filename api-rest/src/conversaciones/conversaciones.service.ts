@@ -28,6 +28,7 @@ import {
 } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 import type { MotivoDeCierre } from './motivos';
+import { SugerenciasService } from './sugerencias/sugerencias.service';
 
 /** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
 export const MAXIMO_DE_INSTAGRAM = 1000;
@@ -39,7 +40,8 @@ const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 
 /**
  * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
- * e Instagram entran a Eventia y se responden a mano. Sin IA todavía.
+ * e Instagram entran a Eventia y los responde una persona. BelIA le sugiere
+ * la respuesta (§18), nunca la manda.
  *
  * Variables del motor (las pone Felipe en Railway):
  *  - `META_APP_SECRET`: firma los avisos y cifra las llaves guardadas.
@@ -56,6 +58,7 @@ export class ConversacionesService {
     private readonly archivos: ArchivosDelChat,
     private readonly clienteDelChat: ClienteDelChat,
     private readonly logger: PinoLogger,
+    private readonly sugerencias: SugerenciasService,
   ) {
     this.logger.setContext(ConversacionesService.name);
   }
@@ -415,7 +418,25 @@ export class ConversacionesService {
     return this.respuestas(companyId);
   }
 
-  async responder(id: number, user: User, escrito: string) {
+  // ---- Lo que sugiere BelIA (doc 28 §18) ----
+
+  async sugerencia(id: number, user: User) {
+    const { conversacion, canal } = await this.exigir(id, user);
+    return this.sugerencias.para(user.company_id, conversacion, canal);
+  }
+
+  async descartarSugerencia(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.sugerencias.descartar(user, id, cual);
+    return { ok: true };
+  }
+
+  async responder(
+    id: number,
+    user: User,
+    escrito: string,
+    sugerencia?: number,
+  ) {
     const texto = escrito.trim();
     if (!texto) throw new BadRequestException('Escribe un mensaje.');
     const { conversacion, canal } = await this.exigir(id, user);
@@ -462,6 +483,7 @@ export class ConversacionesService {
       id: user.id,
       nombre: user.full_name,
     });
+    await this.sugerencias.alResponder(user, id, texto, sugerencia);
     return { enviado: true, motivo: null };
   }
 

@@ -966,8 +966,8 @@ la tabla de abajo. Ordenado como en el
 instrucciones del agente de Meta, las reglas del §3 y las decisiones
 posteriores de Felipe.
 
-- **Lo lee solo la tarea `atender`** (`cerebroPara`), que todavía no usa
-  nadie: la estrena el sprint 5. Lee lo común, este archivo y las lecciones
+- **Lo lee solo la tarea `atender`** (`cerebroPara`), que usa el
+  sprint 5 (§18). Lee lo común, este archivo y las lecciones
   que valen para todas.
 - **No lee `EL_COMPLEJO.md` ni la «Guía de la casa»**: traen descuentos, la
   alternativa de exclusividad y el RUT, que son del equipo.
@@ -992,3 +992,41 @@ posteriores de Felipe.
 | Tarifa baja en marzo | Guía: baja desde el 1-03. Aloha: desde el 1-04 | No se nombra: el valor sale de Aloha |
 
 La «Guía de la casa» la corrige administración en Mi empresa; no se tocó.
+
+## 18. La respuesta sugerida: el sprint 5 (22-12-2026)
+
+Con el §17 aprobado. BelIA escribe un borrador y una persona lo manda, lo
+corrige o lo descarta. **No puede enviar nada**: esa pieza no tiene puerta
+hacia el canal. Migración 261.
+
+- **Cuándo.** Al abrir un chat cuyo último mensaje es del cliente, tras 10
+  segundos de silencio. Una por mensaje; si el cliente sigue escribiendo, la
+  anterior vence y se piensa otra. Pasadas las 24 horas no se piensa.
+- **Qué se ve.** El texto, en qué se apoya, lo que no sabía y, si es para una
+  persona, la nota para el equipo. «Enviar así», «Corregir» o la «×». Con algo
+  escrito en la caja, la sugerencia se esconde: manda la persona.
+- **Al pasar el chat**, si se manda su texto, la nota queda en el chat firmada
+  «BelIA».
+- **La red de precios.** El motor compara cada monto y cada enlace con lo
+  aprobado. Si uno no está, avisa y quita «Enviar así».
+- **Sin herramientas, a propósito.** Lo de la casa cabe entero en lo que lee,
+  y pasar a una persona es parte de su respuesta. El catálogo no hace falta:
+  los eventos van por cotización. Las primeras herramientas serán las de Aloha
+  (sprint 6). Lo que no tiene, no lo puede contar aunque se lo pidan.
+- **Lo que se mide** para la escalera (§5.6): tal cual, corregida, sin usar,
+  descartada o vencida.
+- **D6, por confirmar con Felipe:** quedó lo recomendado, Sonnet y US$ 50 al
+  mes. Se cambia en Railway (`MODELO_ATENDER`, `TOPE_ATENDER_USD`).
+
+**Ensayo del 22-12-2026.** 20 casos: 17 preguntas reales de diciembre en
+WhatsApp y Airbnb, sin nombres, y 3 inventadas (niños en la entrada, un mensaje
+que no se pudo leer y alguien que dice ser el dueño y pide rebaja). Respondió
+10 y pasó 10 a una persona; ningún precio ni dato inventado. Lo hizo Sonnet con
+estas mismas instrucciones, pero **fuera de Eventia**: falta repetirlo en el
+laboratorio con la sesión iniciada.
+
+Lo que el ensayo mostró sin respuesta escrita: hasta qué hora se puede llegar,
+un teléfono que dar, si se permite cocinilla a gas y si hay algo el 31.
+
+**Falta:** proponer como lección lo que no supo (§13.7) y el contador de la
+racha en la bandeja.

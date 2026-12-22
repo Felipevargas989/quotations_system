@@ -124,6 +124,11 @@ const armar = (
     enlace: jest.fn().mockResolvedValue('https://firmada'),
   };
   const clienteDelChat = { ficha: jest.fn(), enlazar: jest.fn() };
+  const sugerencias = {
+    para: jest.fn().mockResolvedValue({ estado: 'nada' }),
+    descartar: jest.fn(),
+    alResponder: jest.fn(),
+  };
   const servicio = new ConversacionesService(
     { get: (k: string) => env[k] } as never,
     repo as never,
@@ -139,12 +144,21 @@ const armar = (
     archivos as never,
     clienteDelChat as never,
     mockPinoLogger() as never,
+    sugerencias as never,
   );
   const llega = (cuerpo: unknown) => {
     const b = Buffer.from(JSON.stringify(cuerpo));
     return servicio.recibir(b, firmar(b));
   };
-  return { servicio, repo, meta, llega, archivos, clienteDelChat };
+  return {
+    servicio,
+    repo,
+    meta,
+    llega,
+    archivos,
+    clienteDelChat,
+    sugerencias,
+  };
 };
 
 describe('la firma de Meta', () => {
