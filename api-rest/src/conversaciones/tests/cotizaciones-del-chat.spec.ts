@@ -340,6 +340,7 @@ describe('mandarla', () => {
     ];
     expect(texto).toContain('N° 900');
     expect(texto).toContain('$500.000');
+    expect(texto).toContain('domingo 18 de enero');
     expect(quien).toBeNull();
     expect(pdf.nombre).toBe('Cotizacion_N900_Casa.pdf');
     expect(x.envio.marcarEnviada).toHaveBeenCalledTimes(1);

@@ -6,12 +6,14 @@ import type { CotizacionDelChat } from './cotizaciones-del-chat.repository';
 export const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
 
 export const diaDelEvento = (fecha: string) =>
-  new Date(`${fecha.slice(0, 10)}T00:00:00Z`).toLocaleDateString('es-CL', {
-    timeZone: 'UTC',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
+  new Date(`${fecha.slice(0, 10)}T00:00:00Z`)
+    .toLocaleDateString('es-CL', {
+      timeZone: 'UTC',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })
+    .replace(',', '');
 
 /** `abono`: el % con que se reserva la fecha, si la empresa pide uno. */
 export const avisoDeCotizacion = (
