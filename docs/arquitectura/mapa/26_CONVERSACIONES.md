@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026). Solo en el laboratorio.
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
 
 ## 1. Qué es
 

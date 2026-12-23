@@ -1325,3 +1325,19 @@ de Aloha.
   cuenta necesita un medio de pago o Meta deja de entregar al pasar el tope.
 - **Todavía no:** plantillas (escribir pasadas las 24 horas) ni mandar fotos.
 - BelIA igual pide el teléfono para reservar, aunque se vea en el chat.
+
+## 28. A producción, solo para Felipe (23-12-2026)
+
+Felipe: *«solamente que lo pueda ver yo mientras conectamos el número (…) y
+probamos un par de días cómo andan las respuestas»* y *«Sí, vamos, pasemos a
+producción»*. Conectar el número es otro paso, con su OK aparte.
+
+- **Un canal nuevo nace privado** para quien lo conecta (`solo_para`). Se abre
+  al equipo en Permisos por cargo. Reconectar no cambia lo ya elegido.
+- **BelIA solo sugiere.** `BELIA_SOLA` y `ALOHA_RESERVAS` sin poner.
+- **Durante la prueba, recepción sigue respondiendo en Aloha**, y lo suyo
+  probablemente no se ve en Eventia (§27).
+- **Segunda etapa** (*«sacaríamos (…) el whatsapp de aloha, quedaría solo en
+  eventia»*): antes hacen falta los días de prueba, recepción trabajando en
+  Eventia, mandar archivos, plantillas para pasadas las 24 horas y revisar si
+  Aloha manda avisos por ese número. Booking, Airbnb y Expedia siguen en Aloha.

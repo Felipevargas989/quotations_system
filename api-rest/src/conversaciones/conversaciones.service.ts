@@ -626,7 +626,8 @@ export class ConversacionesService {
     }));
   }
 
-  /** Conecta la página dueña de la llave y su Instagram, si lo tiene. */
+  /** Conecta la página dueña de la llave y su Instagram, si lo tiene. Un
+   *  canal nuevo nace privado para quien lo conecta (doc 28 §28). */
   async conectar(user: User, llave: string) {
     if (!this.secreto)
       throw new ServiceUnavailableException(
@@ -641,12 +642,14 @@ export class ConversacionesService {
       if (pagina.instagram)
         cuentas.push({ tipo: 'instagram', ...pagina.instagram });
 
+      const conocidas = new Set<string>();
       for (const c of cuentas) {
         const ya = await this.repo.canalDe(c.tipo, c.id);
         if (ya && ya.company_id !== user.company_id)
           throw new ConflictException(
             'Esa página ya está conectada en otra empresa.',
           );
+        if (ya) conocidas.add(c.id);
       }
       await this.meta.suscribir(limpia, pagina.id);
       for (const c of cuentas)
@@ -658,6 +661,7 @@ export class ConversacionesService {
           pagina_id: pagina.id,
           llave_cifrada: cifrar(limpia, this.secreto),
           conectado_por_nombre: user.full_name,
+          ...(conocidas.has(c.id) ? {} : { solo_para: [user.id] }),
         });
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;
@@ -705,6 +709,7 @@ export class ConversacionesService {
         pagina_id: null,
         llave_cifrada: cifrar(llave, this.secreto),
         conectado_por_nombre: user.full_name,
+        ...(ya ? {} : { solo_para: [user.id] }),
       });
       if (!intactos) {
         const canal = await this.repo.canalDe('whatsapp', numero.id);

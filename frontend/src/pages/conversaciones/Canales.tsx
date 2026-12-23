@@ -93,6 +93,11 @@ export default function Canales({
           ))}
         </ul>
 
+        <p className="text-xs text-gray-600">
+          Un canal nuevo lo ves solo tú. Para abrirlo al equipo: Gestión de
+          usuarios, Permisos por cargo.
+        </p>
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
