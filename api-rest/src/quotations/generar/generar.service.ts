@@ -63,6 +63,8 @@ export type ResultadoDeGenerar = {
   total_amount: number;
   value_per_person: number;
   nota: string;
+  /** Lo que pidió y no va, y las comidas sin la forma de la casa. */
+  por_revisar: string[];
   segundos: number;
   costo_usd: number | null;
 };
@@ -336,6 +338,10 @@ export class GenerarCotizacionService {
       total_amount: dinero.totalAmount,
       value_per_person: dinero.valuePerPerson,
       nota,
+      por_revisar: [
+        ...(plan.no_tenemos ?? []).map((x) => `No va como lo pidió: ${x}`),
+        ...armado.avisos,
+      ],
       segundos,
       costo_usd: costo,
     };

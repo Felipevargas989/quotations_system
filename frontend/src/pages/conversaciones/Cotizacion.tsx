@@ -81,7 +81,7 @@ export default function Cotizacion({
       </p>
       <p className="text-xs text-gray-600 break-words">{c.pedido}</p>
       <p className="text-xs text-gray-600 break-words">
-        {[c.nombre, c.tipo_cliente, c.telefono, c.correo]
+        {[c.grupo, c.nombre, c.tipo_cliente, c.telefono, c.correo]
           .filter(Boolean)
           .join(" · ")}
       </p>

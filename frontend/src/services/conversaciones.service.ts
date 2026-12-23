@@ -172,6 +172,8 @@ export interface CotizacionDelChat {
   /** Qué quieren, con sus palabras. */
   pedido: string;
   tipo_cliente: string;
+  /** El club o grupo, si lo dijo. */
+  grupo: string | null;
   nombre: string;
   telefono: string | null;
   correo: string | null;

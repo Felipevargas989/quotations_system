@@ -304,28 +304,38 @@ export class CotizacionesDelChatService {
         return suyo.id;
       }
     }
+    const nombre = c.grupo ?? c.nombre;
     const parecidos = await this.clientes.coincidencias(
       {
-        name: c.nombre,
+        name: nombre,
         email: c.correo ?? undefined,
         phone: c.telefono ?? undefined,
       },
       empresa,
     );
     const mismo = parecidos.find(esElMismoCliente);
+    // El puro dominio del correo dice algo solo si es de una institución.
+    let otro: (typeof parecidos)[number] | undefined;
+    if (!mismo)
+      for (const p of parecidos)
+        if (
+          p.motivos.some((m) => m !== 'dominio') ||
+          !(await this.loAtiendeBelia(empresa, p.tipo))
+        ) {
+          otro = p;
+          break;
+        }
     if (mismo) await this.revisarTipo(empresa, mismo.tipo, porRevisar);
-    else if (parecidos[0]) {
-      const p = parecidos[0];
+    else if (otro)
       porRevisar.push(
-        `Se parece a ${p.nombre}${p.cotizacion ? ` (cotización N° ${String(p.cotizacion)})` : ''}: si es el mismo cliente, cámbialo en la ficha.`,
+        `Se parece a ${otro.nombre}${otro.cotizacion ? ` (cotización N° ${String(otro.cotizacion)})` : ''}: si es el mismo cliente, cámbialo en la ficha.`,
       );
-    }
     const suId =
       mismo?.cliente_id ??
       (
         (await this.clientes.create(
           {
-            name: c.nombre,
+            name: nombre,
             contact_person: c.nombre,
             client_type: c.tipo_cliente,
             ...(c.correo ? { email: c.correo } : {}),
@@ -338,14 +348,24 @@ export class CotizacionesDelChatService {
     return suId;
   }
 
+  /** Particulares y clubes de adulto mayor. */
+  private async loAtiendeBelia(
+    empresa: number,
+    tipo: string | null | undefined,
+  ): Promise<boolean> {
+    const t = (tipo ?? '').trim().toLowerCase();
+    return (
+      t.includes('adulto mayor') ||
+      (await this.alcance.particulares(empresa)).has(t)
+    );
+  }
+
   private async revisarTipo(
     empresa: number,
     tipo: string | null | undefined,
     porRevisar: string[],
   ) {
-    const particulares = await this.alcance.particulares(empresa);
-    const t = (tipo ?? '').trim().toLowerCase();
-    if (!particulares.has(t) && !t.includes('adulto mayor'))
+    if (!(await this.loAtiendeBelia(empresa, tipo)))
       porRevisar.push('Es cliente de una empresa o institución.');
   }
 
@@ -365,11 +385,6 @@ export class CotizacionesDelChatService {
     if (!q) throw new ConflictException('La cotización ya no existe.');
     const tope = Number(fila?.high_value_threshold) || 0;
     const { graves } = await this.revision.revisar(q, empresa);
-    const dudas = hecha.nota
-      .split('\n')
-      .filter((l) =>
-        /^revisar:|no (lo |la )?tenemos|no hay en el cat/i.test(l),
-      );
     return [
       ...(tope && hecha.total_amount > tope
         ? [`Pasa de ${pesos(tope)}, el monto de cotización grande.`]
@@ -386,7 +401,7 @@ export class CotizacionesDelChatService {
         : []),
       ...reparosDelPortero(q, 'por el chat'),
       ...graves,
-      ...dudas,
+      ...hecha.por_revisar,
     ];
   }
 
