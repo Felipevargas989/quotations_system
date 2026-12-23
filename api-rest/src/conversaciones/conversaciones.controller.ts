@@ -21,6 +21,7 @@ import {
   ClienteDelChatDto,
   ConectarDto,
   ConectarWhatsappDto,
+  ConfigurarCanalDto,
   NotaDto,
   PosponerDto,
   ResponderDto,
@@ -111,6 +112,17 @@ export class ConversacionesController {
     @CurrentUser() user: User,
   ) {
     return this.conversaciones.conectarWhatsapp(user, dto);
+  }
+
+  @Roles(...ADMIN_ONLY)
+  @DentroDe('conversaciones')
+  @Patch('canales/:id')
+  configurar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ConfigurarCanalDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.configurar(id, user, dto);
   }
 
   @Roles(...ADMIN_ONLY)

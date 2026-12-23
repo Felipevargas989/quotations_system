@@ -23,6 +23,7 @@ import CajaDelCliente from "./CajaDelCliente";
 import CajaDeRespuesta from "./CajaDeRespuesta";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
+import QuienAtiende from "./QuienAtiende";
 import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
 import { pasoDeLaReserva, sinAvisoAnterior } from "./reservas";
@@ -290,6 +291,15 @@ export default function Chat({
         <ACargo conversacion={conversacion} onCambio={refrescar} />
       </div>
 
+      {data && !cerrada && (
+        <QuienAtiende
+          chat={id}
+          belia={data.atiende_belia}
+          sePuedeDejar={data.se_puede_dejar}
+          onCambio={refrescar}
+        />
+      )}
+
       <div
         ref={lista}
         onScroll={({ currentTarget: c }) => {
@@ -379,7 +389,7 @@ export default function Chat({
       {escribe === "cliente" ? (
         <CajaDelCliente
           chat={id}
-          atiendeBelia={conversacion.estado === "belia"}
+          atiendeBelia={data?.atiende_belia ?? false}
           esperando={mensajes[mensajes.length - 1]?.sentido === "entra"}
           onEnviado={refrescar}
         />
@@ -390,7 +400,10 @@ export default function Chat({
           key={avisos}
           chat={id}
           activo={Boolean(canal?.activo)}
-          esperaRespuesta={cerrada ? null : esperaRespuesta(mensajes)}
+          // Si contesta BelIA sola, no hay nada que sugerir.
+          esperaRespuesta={
+            cerrada || data?.atiende_belia ? null : esperaRespuesta(mensajes)
+          }
           reserva={pasoDeLaReserva(data?.reserva)}
           onEnviado={refrescar}
           aviso={

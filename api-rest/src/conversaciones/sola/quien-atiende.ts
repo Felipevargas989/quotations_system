@@ -1,0 +1,47 @@
+import type { Canal, Conversacion } from '../conversaciones.repository';
+
+// QUIÉN ATIENDE UN CHAT (doc 28 §31). El canal dice cómo se atiende a todos;
+// `persona` y `belia` son la decisión sobre un chat y mandan sobre el canal.
+
+/** El equipo atiende de 9:00 a 19:00; el resto es la noche. */
+const ABRE = 9;
+const CIERRA = 19;
+
+export const horaEnChile = (ahora: Date) =>
+  Number(
+    ahora.toLocaleString('en-GB', {
+      timeZone: 'America/Santiago',
+      hour: '2-digit',
+      hour12: false,
+    }),
+  );
+
+const esDeNoche = (ahora: Date) => {
+  const hora = horaEnChile(ahora);
+  return hora < ABRE || hora >= CIERRA;
+};
+
+/** Verdadero si ahora contesta BelIA sola en este chat. */
+export const atiendeBelia = (
+  canal: Pick<Canal, 'activo' | 'belia' | 'cuando'>,
+  chat: Pick<Conversacion, 'estado'>,
+  ahora = new Date(),
+): boolean => {
+  if (!canal.activo || canal.belia === 'apagada') return false;
+  if (chat.estado === 'belia') return true;
+  return (
+    chat.estado === 'nueva' &&
+    canal.belia === 'sola' &&
+    (canal.cuando === 'siempre' || esDeNoche(ahora))
+  );
+};
+
+/** En un canal que solo sugiere, soltarle un chat a BelIA es una excepción:
+ *  la decide un administrador. */
+export const puedeDejarselo = (
+  canal: Pick<Canal, 'activo' | 'belia'>,
+  cargo: string,
+): boolean =>
+  canal.activo &&
+  (canal.belia === 'sola' ||
+    (canal.belia === 'sugiere' && cargo === 'administrador'));

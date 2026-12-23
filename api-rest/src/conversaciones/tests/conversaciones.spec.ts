@@ -53,6 +53,9 @@ const CANAL: Canal = {
   activo: true,
   ultimo_error: null,
   solo_para: null,
+  belia: 'sugiere',
+  cuando: 'siempre',
+  reserva_sola: false,
 };
 const CHAT = {
   id: 7,
@@ -562,7 +565,12 @@ describe('quién está a cargo y las notas (doc 28 §15)', () => {
     await servicio.asignar(7, USUARIO, 'u1');
     await servicio.asignar(7, USUARIO, null);
     expect(repo.cambiar.mock.calls.map((c: unknown[]) => c[2])).toEqual([
-      { asignada_a: 'u1', asignada_nombre: 'Persona de Prueba' },
+      // Con alguien a cargo, BelIA deja de contestar.
+      {
+        asignada_a: 'u1',
+        asignada_nombre: 'Persona de Prueba',
+        estado: 'persona',
+      },
       { asignada_a: null, asignada_nombre: null },
     ]);
     await expect(servicio.asignar(7, USUARIO, 'u9')).rejects.toThrow(
