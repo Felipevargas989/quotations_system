@@ -1,0 +1,741 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
+import { PinoLogger } from 'nestjs-pino';
+import { cifrar, descifrar } from 'src/aloha/conector/cifrado';
+import { PermisosService } from 'src/auth/permisos.service';
+import type { User } from 'src/users/entities/user.entity';
+import { ArchivosDelChat } from './archivos.service';
+import { ClienteDelChat } from './cliente-del-chat.service';
+import {
+  ConversacionesRepository,
+  type Canal,
+  type Conversacion,
+  type Filtro,
+} from './conversaciones.repository';
+import {
+  mensajesDelAviso,
+  resumenDe,
+  verificarFirmaMeta,
+  type MensajeQueLlega,
+  type TipoDeCanal,
+} from './meta/entrada';
+import {
+  ErrorDeMeta,
+  explicarErrorDeMeta,
+  MetaClient,
+} from './meta/meta.client';
+import {
+  esTelefono,
+  fallosDeWhatsapp,
+  type FalloDeWhatsapp,
+} from './meta/whatsapp';
+import type { MotivoDeCierre } from './motivos';
+import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
+import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
+import { AtiendeSolaService } from './sola/atiende-sola.service';
+import { SugerenciasService } from './sugerencias/sugerencias.service';
+
+/** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
+export const MAXIMO_DE_INSTAGRAM = 1000;
+
+/** Pasado esto sin escribir, ya no está respondiendo. */
+export const ESCRIBIENDO_MS = 12_000;
+
+const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
+
+/**
+ * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
+ * Instagram y WhatsApp (§27) entran a Eventia y los responde una persona. BelIA le sugiere
+ * la respuesta (§18); sola atiende únicamente los chats en estado `belia`
+ * (§26), que hoy son los de ensayo.
+ *
+ * Variables del motor (las pone Felipe en Railway):
+ *  - `META_APP_SECRET`: firma los avisos y cifra las llaves guardadas.
+ *  - `META_VERIFY_TOKEN`: la palabra con que Meta comprueba la dirección.
+ *  - `META_APP_ID`: para reconocer el eco de lo que mandó Eventia.
+ */
+@Injectable()
+export class ConversacionesService {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly repo: ConversacionesRepository,
+    private readonly meta: MetaClient,
+    private readonly permisos: PermisosService,
+    private readonly archivos: ArchivosDelChat,
+    private readonly clienteDelChat: ClienteDelChat,
+    private readonly logger: PinoLogger,
+    private readonly sugerencias: SugerenciasService,
+    private readonly reservas: ReservasDelChatService,
+    private readonly pagos: PagoDeLaReservaService,
+    private readonly sola: AtiendeSolaService,
+  ) {
+    this.logger.setContext(ConversacionesService.name);
+    this.sola.conectar(
+      async (canal, chat, texto) =>
+        (await this.salir(canal, chat, texto, null)) === null,
+    );
+  }
+
+  private variable(nombre: string): string {
+    return (this.config.get<string>(nombre) ?? '').trim();
+  }
+
+  private get secreto(): string {
+    return this.variable('META_APP_SECRET');
+  }
+
+  // ---- La puerta de Meta ----
+
+  /** La comprobación de la dirección: devuelve el desafío, o nada. */
+  comprobar(modo?: string, palabra?: string, desafio?: string): string | null {
+    const esperada = this.variable('META_VERIFY_TOKEN');
+    return esperada && modo === 'subscribe' && palabra === esperada && desafio
+      ? desafio
+      : null;
+  }
+
+  /** Un aviso de Meta. Si la base falla, el error sube: Meta reintenta, y
+   *  lo que ya se guardó no se repite. */
+  async recibir(
+    crudo: Buffer,
+    firma: string | undefined,
+  ): Promise<'recibido' | 'apagado' | 'firma_invalida'> {
+    if (!this.secreto) return 'apagado';
+    if (!verificarFirmaMeta(this.secreto, crudo, firma)) {
+      this.logger.warn('aviso de Meta con firma inválida: no se guarda');
+      return 'firma_invalida';
+    }
+    let cuerpo: unknown;
+    try {
+      cuerpo = JSON.parse(crudo.toString('utf8'));
+    } catch {
+      return 'recibido';
+    }
+    for (const mensaje of mensajesDelAviso(cuerpo))
+      await this.guardarLoQueLlega(mensaje);
+    for (const fallo of fallosDeWhatsapp(cuerpo)) await this.noLlego(fallo);
+    return 'recibido';
+  }
+
+  private async noLlego(f: FalloDeWhatsapp): Promise<void> {
+    const canal = await this.repo.canalDe('whatsapp', f.cuenta);
+    if (canal?.activo)
+      await this.repo.noLlego(
+        canal,
+        f.id,
+        explicarErrorDeMeta(f.codigo ?? undefined),
+      );
+  }
+
+  private async guardarLoQueLlega(m: MensajeQueLlega): Promise<void> {
+    // El eco de lo que mandó Eventia: ya está guardado, con su autor.
+    const propia = this.variable('META_APP_ID');
+    if (m.sentido === 'sale' && propia && m.app === propia) return;
+
+    const canal = await this.repo.canalDe(m.canal, m.cuenta);
+    if (!canal?.activo) {
+      this.logger.warn(`mensaje de ${m.canal} para una cuenta sin conectar`);
+      return;
+    }
+    if (m.borrado) {
+      const rutas = await this.repo.borrar(canal, m);
+      if (rutas.length) await this.archivos.borrar(canal.company_id, rutas);
+      return;
+    }
+
+    const r = await this.repo.recibir(canal, m);
+    // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
+    if (r.nuevo && r.sin_nombre)
+      void this.ponerNombre(canal, r.conversacion_id, m);
+    if (r.nuevo && m.adjuntos.length)
+      void this.copiarArchivos(canal, r.conversacion_id);
+    if (r.nuevo && m.sentido === 'entra')
+      void this.sola.turno(canal.company_id, r.conversacion_id);
+  }
+
+  /** Los archivos también se copian aparte. Si algo falla, se vuelve a
+   *  intentar al abrir el chat. */
+  private async copiarArchivos(canal: Canal, id: number): Promise<void> {
+    try {
+      await this.archivos.copiar(
+        canal.company_id,
+        id,
+        await this.repo.mensajes(id, canal.company_id),
+        this.llaveDeArchivos(canal),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `sin copiar los archivos del chat ${id}: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  private async ponerNombre(
+    canal: Canal,
+    conversacionId: number,
+    m: MensajeQueLlega,
+  ): Promise<void> {
+    try {
+      const nombre =
+        canal.tipo === 'whatsapp'
+          ? m.nombre
+          : await this.meta.nombreDe(
+              this.llaveDe(canal),
+              canal.tipo,
+              m.contacto,
+            );
+      if (nombre)
+        await this.repo.cambiar(conversacionId, canal.company_id, {
+          contacto_nombre: nombre,
+        });
+    } catch (error) {
+      this.logger.warn(
+        `sin el nombre del contacto en ${canal.tipo}: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /** Los archivos de WhatsApp se bajan con la llave; los demás, sin ella. */
+  private llaveDeArchivos(canal: Canal): string | undefined {
+    return canal.tipo === 'whatsapp' && canal.llave_cifrada
+      ? this.llaveDe(canal)
+      : undefined;
+  }
+
+  private llaveDe(canal: Canal): string {
+    if (!canal.llave_cifrada || !this.secreto)
+      throw new ErrorDeMeta('El canal no está conectado.');
+    try {
+      return descifrar(canal.llave_cifrada, this.secreto);
+    } catch {
+      throw new ErrorDeMeta(
+        'No se pudo leer la llave guardada. Hay que volver a conectar el canal.',
+      );
+    }
+  }
+
+  // ---- La bandeja ----
+
+  async bandeja(user: User, o: Omit<Filtro, 'persona'>) {
+    const canales = await this.canales(user);
+    const ids = canales.map((c) => c.id);
+    const [conversaciones, sinResponder] = await Promise.all([
+      this.repo.lista(user.company_id, ids, { ...o, persona: user.id }),
+      this.repo.cuantasSinResponder(user.company_id, ids),
+    ]);
+    return { conversaciones, sin_responder: sinResponder, canales };
+  }
+
+  async sinResponder(user: User) {
+    const canales = await this.canalesDe(user);
+    return {
+      sin_responder: await this.repo.cuantasSinResponder(
+        user.company_id,
+        canales.map((c) => c.id),
+      ),
+    };
+  }
+
+  async chat(id: number, user: User) {
+    const { conversacion, canal } = await this.exigir(id, user);
+    const [mensajes, notas, cierre, reserva] = await Promise.all([
+      this.repo.mensajes(id, user.company_id),
+      this.repo.notas(id, user.company_id),
+      conversacion.estado === 'cerrada'
+        ? this.repo.ultimoCierre(id, user.company_id)
+        : null,
+      this.reservas.delChat(user.company_id, id),
+    ]);
+    if (mensajes.some((m) => m.adjuntos.length))
+      void this.copiarArchivos(canal, id);
+    if (reserva) void this.pagos.mirar(user.company_id, id);
+    // Si el motor se reinició a medio turno, lo retoma.
+    if (conversacion.estado === 'belia')
+      void this.sola.turno(user.company_id, id);
+    return {
+      conversacion,
+      mensajes: mensajes.map((m) => ({
+        ...m,
+        adjuntos: m.adjuntos.map(({ tipo, url, ruta }) => ({
+          tipo,
+          se_abre: Boolean(ruta ?? url),
+        })),
+      })),
+      notas,
+      cierre,
+      reserva,
+      escribe: this.quienEscribe(conversacion, user),
+    };
+  }
+
+  /** Otra persona del equipo que está respondiendo ahora mismo. */
+  private quienEscribe(c: Conversacion, user: User): string | null {
+    const reciente =
+      c.escribe_en &&
+      Date.now() - new Date(c.escribe_en).getTime() < ESCRIBIENDO_MS;
+    return reciente && c.escribe_id !== user.id
+      ? (c.escribe_nombre ?? 'Otra persona')
+      : null;
+  }
+
+  async escribiendo(id: number, user: User) {
+    await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, {
+      escribe_id: user.id,
+      escribe_nombre: user.full_name,
+      escribe_en: new Date().toISOString(),
+    });
+    return { ok: true };
+  }
+
+  /** El enlace de un archivo: la copia del depósito, por unos minutos. */
+  async archivo(id: number, user: User, mensajeId: number, cual: number) {
+    await this.exigir(id, user);
+    const mensaje = (await this.repo.mensajes(id, user.company_id)).find(
+      (m) => m.id === mensajeId,
+    );
+    const adjunto = mensaje?.adjuntos[cual];
+    const url =
+      adjunto && (await this.archivos.enlace(user.company_id, adjunto));
+    if (!url) throw new NotFoundException('Ese archivo ya no está.');
+    return { url };
+  }
+
+  // ---- El cliente (doc 28 §16) ----
+
+  async cliente(id: number, user: User) {
+    const { conversacion, canal } = await this.exigir(id, user);
+    const canales = await this.canalesDe(user);
+    const contacto = conversacion.contacto_id_externo;
+    return this.clienteDelChat.ficha(
+      user,
+      conversacion,
+      canales.map((c) => c.id),
+      canal.tipo === 'whatsapp' && esTelefono(contacto)
+        ? `+${contacto}`
+        : undefined,
+    );
+  }
+
+  async enlazarCliente(id: number, user: User, cliente: string | null) {
+    await this.exigir(id, user);
+    return this.clienteDelChat.enlazar(user, id, cliente);
+  }
+
+  // ---- A cargo y notas (doc 28 §15) ----
+
+  /** A quiénes se les puede dejar este chat: los que ven su canal. */
+  async equipo(id: number, user: User) {
+    const { canal } = await this.exigir(id, user);
+    const equipo = await this.permisos.quienesVenElCanal(
+      user.company_id,
+      canal,
+    );
+    return equipo.map(({ id, nombre }) => ({ id, nombre }));
+  }
+
+  async asignar(id: number, user: User, persona: string | null) {
+    const quien =
+      persona === null
+        ? null
+        : (await this.equipo(id, user)).find((p) => p.id === persona);
+    if (quien === undefined)
+      throw new BadRequestException('Esa persona no ve este canal.');
+    if (quien === null) await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, {
+      asignada_a: quien?.id ?? null,
+      asignada_nombre: quien?.nombre ?? null,
+    });
+    return { ok: true };
+  }
+
+  async anotar(id: number, user: User, escrito: string) {
+    const texto = escrito.trim();
+    if (!texto) throw new BadRequestException('Escribe la nota.');
+    await this.exigir(id, user);
+    await this.repo.anotar(id, user.company_id, texto, {
+      id: user.id,
+      nombre: user.full_name,
+    });
+    return { ok: true };
+  }
+
+  /** Los canales que esta persona puede ver (doc 28 §14). */
+  private async canalesDe(user: User): Promise<Canal[]> {
+    return this.permisos.canalesQueVe(
+      user,
+      await this.repo.canales(user.company_id),
+    );
+  }
+
+  /** El chat y su canal. Uno de un canal que no ve, para ella no existe. */
+  private async exigir(
+    id: number,
+    user: User,
+  ): Promise<{ conversacion: Conversacion; canal: Canal }> {
+    const [conversacion, canales] = await Promise.all([
+      this.repo.una(id, user.company_id),
+      this.canalesDe(user),
+    ]);
+    const canal = canales.find((c) => c.id === conversacion?.canal_id);
+    if (!conversacion || !canal)
+      throw new NotFoundException('Esa conversación no existe.');
+    return { conversacion, canal };
+  }
+
+  async leida(id: number, user: User) {
+    await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, { sin_leer: 0 });
+    return { ok: true };
+  }
+
+  async cambiarEstado(
+    id: number,
+    user: User,
+    estado: 'persona' | 'cerrada',
+    motivo?: MotivoDeCierre,
+  ) {
+    const { conversacion } = await this.exigir(id, user);
+    if (estado === 'cerrada') {
+      if (!motivo) throw new BadRequestException('Elige por qué se cierra.');
+      // Dos personas lo cierran a la vez: cuenta una.
+      if (conversacion.estado === 'cerrada') return { ok: true };
+      await this.repo.anotarCierre(id, user.company_id, motivo, {
+        id: user.id,
+        nombre: user.full_name,
+      });
+    }
+    await this.repo.cambiar(id, user.company_id, {
+      estado,
+      pospuesta_hasta: null,
+      ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
+    });
+    return { ok: true };
+  }
+
+  /** Sale de «Abiertas» hasta esa hora; con `null`, vuelve ahora. */
+  async posponer(id: number, user: User, hasta: string | null) {
+    const { conversacion } = await this.exigir(id, user);
+    if (hasta !== null) {
+      if (conversacion.estado === 'cerrada')
+        throw new BadRequestException('El chat está cerrado.');
+      const falta = new Date(hasta).getTime() - Date.now();
+      if (!(falta > 0 && falta <= TOPE_PARA_POSPONER_MS))
+        throw new BadRequestException(
+          'Elige una hora que no haya pasado, hasta 90 días más.',
+        );
+    }
+    await this.repo.cambiar(id, user.company_id, {
+      pospuesta_hasta: hasta && new Date(hasta).toISOString(),
+    });
+    return { ok: true };
+  }
+
+  // ---- Respuestas guardadas ----
+
+  respuestas(companyId: number) {
+    return this.repo.respuestas(companyId);
+  }
+
+  async guardarRespuesta(
+    user: User,
+    escrita: { atajo: string; texto: string },
+    id?: number,
+  ) {
+    // El atajo se busca escribiendo «/»: sin barra delante ni espacios
+    // dobles.
+    const atajo = escrita.atajo.trim().replace(/^\/+/, '').replace(/\s+/g, ' ');
+    const texto = escrita.texto.trim();
+    if (!atajo || !texto)
+      throw new BadRequestException('Escribe el nombre y el texto.');
+    const guardada = await this.repo.guardarRespuesta(user.company_id, {
+      id,
+      atajo,
+      texto,
+      quien: user.full_name,
+    });
+    if (guardada === null)
+      throw new NotFoundException('Esa respuesta ya no existe.');
+    if (!guardada)
+      throw new ConflictException('Ya hay una respuesta con ese nombre.');
+    return this.respuestas(user.company_id);
+  }
+
+  async borrarRespuesta(id: number, companyId: number) {
+    await this.repo.borrarRespuesta(id, companyId);
+    return this.respuestas(companyId);
+  }
+
+  // ---- Lo que sugiere BelIA (doc 28 §18) ----
+
+  async sugerencia(id: number, user: User) {
+    const { conversacion, canal } = await this.exigir(id, user);
+    return this.sugerencias.para(user.company_id, conversacion, canal);
+  }
+
+  async descartarSugerencia(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.sugerencias.descartar(user, id, cual);
+    return { ok: true };
+  }
+
+  // ---- La reserva que dejó lista BelIA (doc 28 §22) ----
+
+  async reservar(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.reservas.reservar(user, id, cual);
+    return this.reservas.delChat(user.company_id, id);
+  }
+
+  async crearLink(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.pagos.crearLink(user, id, cual);
+    return this.reservas.delChat(user.company_id, id);
+  }
+
+  async liberarReserva(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.pagos.liberar(user, id, cual);
+    return this.reservas.delChat(user.company_id, id);
+  }
+
+  async descartarReserva(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.reservas.descartar(user, id, cual);
+    return { ok: true };
+  }
+
+  async responder(
+    id: number,
+    user: User,
+    escrito: string,
+    sugerencia?: number,
+  ) {
+    const texto = escrito.trim();
+    if (!texto) throw new BadRequestException('Escribe un mensaje.');
+    const { conversacion, canal } = await this.exigir(id, user);
+    if (!canal.activo)
+      throw new BadRequestException('Este canal está desconectado.');
+    if (
+      canal.tipo === 'instagram' &&
+      Buffer.byteLength(texto) > MAXIMO_DE_INSTAGRAM
+    )
+      throw new BadRequestException(
+        'El mensaje es muy largo para Instagram. Sepáralo en dos.',
+      );
+
+    const motivo = await this.salir(canal, conversacion, texto, user);
+    if (motivo !== null) return { enviado: false, motivo };
+    await this.repo.tomarSiEstaLibre(id, user.company_id, {
+      id: user.id,
+      nombre: user.full_name,
+    });
+    await this.sugerencias.alResponder(user, id, texto, sugerencia);
+    return { enviado: true, motivo: null };
+  }
+
+  /** Anota, manda y pone al día el chat. Sin `user`, lo escribe BelIA.
+   *  Devuelve por qué no salió, o null si salió. */
+  private async salir(
+    canal: Canal,
+    conversacion: Conversacion,
+    texto: string,
+    user: User | null,
+  ): Promise<string | null> {
+    const { id } = conversacion;
+    const empresa = canal.company_id;
+    // Primero queda anotado: si el motor se cae a medio camino, se ve.
+    const mensajeId = await this.repo.anotarSalida(
+      empresa,
+      id,
+      texto,
+      user
+        ? { id: user.id, nombre: user.full_name }
+        : { id: null, nombre: 'BelIA' },
+      user ? 'persona' : 'belia',
+    );
+
+    let idExterno: string;
+    try {
+      idExterno = await this.mandar(canal, conversacion, texto);
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      await this.repo.marcarFallo(mensajeId, error.message);
+      if (error.codigo === 190)
+        await this.repo.cambiarCanal(canal.id, empresa, {
+          ultimo_error: error.message,
+        });
+      return error.message;
+    }
+
+    await this.repo.marcarEnviado(mensajeId, id, idExterno);
+    await this.repo.cambiar(id, empresa, {
+      ultimo_mensaje: resumenDe(texto, []),
+      ultimo_mensaje_en: new Date().toISOString(),
+      ultimo_sentido: 'sale',
+      sin_leer: 0,
+      pospuesta_hasta: null,
+      escribe_en: null,
+      // Responde una persona: el chat es suyo y BelIA deja de contestar.
+      ...(user && conversacion.estado !== 'persona'
+        ? { estado: 'persona' }
+        : {}),
+    });
+    return null;
+  }
+
+  private async mandar(
+    canal: Canal,
+    conversacion: Conversacion,
+    texto: string,
+  ): Promise<string> {
+    // El canal de ensayo no sale a ninguna parte.
+    if (canal.tipo === 'prueba') return `prueba-${randomUUID()}`;
+    if (canal.tipo === 'whatsapp')
+      return this.meta.enviarWhatsapp(
+        this.llaveDe(canal),
+        canal.id_externo,
+        conversacion.contacto_id_externo,
+        texto,
+      );
+    return this.meta.enviar(
+      this.llaveDe(canal),
+      canal.pagina_id ?? canal.id_externo,
+      conversacion.contacto_id_externo,
+      texto,
+    );
+  }
+
+  // ---- Los canales ----
+
+  /** Los canales que ve, sin su llave. */
+  async canales(user: User) {
+    return (await this.canalesDe(user)).map((c) => ({
+      id: c.id,
+      tipo: c.tipo,
+      nombre: c.nombre,
+      activo: c.activo,
+      ultimo_error: c.ultimo_error,
+    }));
+  }
+
+  /** Conecta la página dueña de la llave y su Instagram, si lo tiene. Un
+   *  canal nuevo nace privado para quien lo conecta (doc 28 §28). */
+  async conectar(user: User, llave: string) {
+    if (!this.secreto)
+      throw new ServiceUnavailableException(
+        'Falta configurar la app de Meta en el servidor.',
+      );
+    const limpia = llave.trim();
+    try {
+      const pagina = await this.meta.pagina(limpia);
+      const cuentas: { tipo: TipoDeCanal; id: string; nombre: string }[] = [
+        { tipo: 'messenger', id: pagina.id, nombre: pagina.nombre },
+      ];
+      if (pagina.instagram)
+        cuentas.push({ tipo: 'instagram', ...pagina.instagram });
+
+      const conocidas = new Set<string>();
+      for (const c of cuentas) {
+        const ya = await this.repo.canalDe(c.tipo, c.id);
+        if (ya && ya.company_id !== user.company_id)
+          throw new ConflictException(
+            'Esa página ya está conectada en otra empresa.',
+          );
+        if (ya) conocidas.add(c.id);
+      }
+      await this.meta.suscribir(limpia, pagina.id);
+      for (const c of cuentas)
+        await this.repo.guardarCanal({
+          company_id: user.company_id,
+          tipo: c.tipo,
+          nombre: c.nombre,
+          id_externo: c.id,
+          pagina_id: pagina.id,
+          llave_cifrada: cifrar(limpia, this.secreto),
+          conectado_por_nombre: user.full_name,
+          ...(conocidas.has(c.id) ? {} : { solo_para: [user.id] }),
+        });
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new BadRequestException(
+        'Meta no reconoció la llave. Tiene que ser la de una página, con permiso de mensajes.',
+      );
+    }
+    return this.canales(user);
+  }
+
+  /** Conecta un número de la API oficial. Se suma a los sistemas que ya lo
+   *  usan: no lo registra de nuevo ni lo saca de donde está. */
+  async conectarWhatsapp(
+    user: User,
+    dto: { numero: string; cuenta: string; llave: string },
+  ) {
+    if (!this.secreto)
+      throw new ServiceUnavailableException(
+        'Falta configurar la app de Meta en el servidor.',
+      );
+    const llave = dto.llave.trim();
+    try {
+      const numero = await this.meta.numeroDeWhatsapp(
+        llave,
+        dto.cuenta,
+        dto.numero,
+      );
+      if (!numero)
+        throw new BadRequestException('Ese número no es de esa cuenta.');
+      const ya = await this.repo.canalDe('whatsapp', numero.id);
+      if (ya && ya.company_id !== user.company_id)
+        throw new ConflictException(
+          'Ese número ya está conectado en otra empresa.',
+        );
+      const intactos = await this.meta.suscribirWhatsapp(
+        llave,
+        dto.cuenta,
+        this.variable('META_APP_ID'),
+      );
+      await this.repo.guardarCanal({
+        company_id: user.company_id,
+        tipo: 'whatsapp',
+        nombre: numero.nombre,
+        id_externo: numero.id,
+        pagina_id: null,
+        llave_cifrada: cifrar(llave, this.secreto),
+        conectado_por_nombre: user.full_name,
+        ...(ya ? {} : { solo_para: [user.id] }),
+      });
+      if (!intactos) {
+        const canal = await this.repo.canalDe('whatsapp', numero.id);
+        if (canal)
+          await this.repo.cambiarCanal(canal.id, user.company_id, {
+            ultimo_error:
+              'Al conectar cambió la conexión de otro sistema con este número. Revisa que Aloha siga recibiendo mensajes.',
+          });
+      }
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new BadRequestException(
+        'Meta no aceptó esos datos. Revisa los dos identificadores y que la llave tenga permiso de WhatsApp.',
+      );
+    }
+    return this.canales(user);
+  }
+
+  /** Deja de recibir y borra la llave. Los chats guardados se quedan. */
+  async desconectar(id: number, user: User) {
+    if (!(await this.canalesDe(user)).some((c) => c.id === id))
+      throw new NotFoundException('Ese canal no existe.');
+    await this.repo.cambiarCanal(id, user.company_id, {
+      activo: false,
+      llave_cifrada: null,
+    });
+    return this.canales(user);
+  }
+}

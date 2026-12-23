@@ -1,0 +1,113 @@
+import {
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
+import type { ACargoDe, Orden, Vista } from './conversaciones.repository';
+import { MOTIVOS_DE_CIERRE, type MotivoDeCierre } from './motivos';
+
+export class BandejaDto {
+  @IsOptional()
+  @IsIn(['abiertas', 'pospuestas', 'cerradas', 'todas'])
+  vista?: Vista;
+
+  @IsOptional()
+  @IsIn(['nuevas', 'antiguas'])
+  orden?: Orden;
+
+  @IsOptional()
+  @IsIn(['si'])
+  sin_responder?: 'si';
+
+  @IsOptional()
+  @IsIn(['todos', 'mias', 'sin_asignar'])
+  de?: ACargoDe;
+}
+
+export class AsignarDto {
+  /** Vacío: queda sin nadie a cargo. */
+  @ValidateIf((o: AsignarDto) => o.persona !== null)
+  @IsUUID('all')
+  persona: string | null;
+}
+
+export class NotaDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  texto: string;
+}
+
+export class ResponderDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  texto: string;
+
+  /** La sugerencia de BelIA de la que partió, si la usó. */
+  @IsOptional()
+  @IsInt()
+  sugerencia?: number;
+}
+
+export class CambiarEstadoDto {
+  @IsIn(['persona', 'cerrada'])
+  estado: 'persona' | 'cerrada';
+
+  /** Obligatorio al cerrar. */
+  @ValidateIf((o: CambiarEstadoDto) => o.estado === 'cerrada')
+  @IsIn(MOTIVOS_DE_CIERRE)
+  motivo?: MotivoDeCierre;
+}
+
+export class ClienteDelChatDto {
+  /** Vacío: el chat queda sin reconocer. */
+  @ValidateIf((o: ClienteDelChatDto) => o.cliente !== null)
+  @IsUUID('all')
+  cliente: string | null;
+}
+
+export class PosponerDto {
+  /** Vacío: vuelve a la bandeja ahora. */
+  @ValidateIf((o: PosponerDto) => o.hasta !== null)
+  @IsISO8601({ strict: true })
+  hasta: string | null;
+}
+
+export class RespuestaGuardadaDto {
+  @IsString()
+  @MaxLength(40)
+  atajo: string;
+
+  @IsString()
+  @MaxLength(2000)
+  texto: string;
+}
+
+export class ConectarWhatsappDto {
+  @Matches(/^\d{6,20}$/)
+  numero: string;
+
+  /** La cuenta de WhatsApp Business dueña del número. */
+  @Matches(/^\d{6,20}$/)
+  cuenta: string;
+
+  @IsString()
+  @MinLength(20)
+  @MaxLength(1000)
+  llave: string;
+}
+
+export class ConectarDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(1000)
+  llave: string;
+}

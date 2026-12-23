@@ -1,0 +1,446 @@
+import { cerebroPara } from 'src/cerebro/cerebro';
+import type { User } from 'src/users/entities/user.entity';
+import { mockPinoLogger } from '../../testing/mocks';
+import type { Mensaje } from '../conversaciones.repository';
+import {
+  comoSalio,
+  conversacionParaBelia,
+  loQueEspera,
+  loQueHayQueRevisar,
+} from '../sugerencias/lo-que-sugiere';
+import { SugerenciasService } from '../sugerencias/sugerencias.service';
+
+/**
+ * LA RESPUESTA SUGERIDA (doc 28 §18). Lo que no puede fallar: que no se
+ * gaste dos veces ni sobre el cupo, que un precio inventado se note, y que lo
+ * que hizo el equipo quede anotado sin botar un mensaje que ya salió.
+ */
+const mensaje = (o: Partial<Mensaje> = {}): Mensaje => ({
+  id: 10,
+  sentido: 'entra',
+  autor: 'cliente',
+  autor_nombre: null,
+  texto: 'Hola, cuánto sale la piscina?',
+  adjuntos: [],
+  estado: 'recibido',
+  error: null,
+  enviado_en: new Date(Date.now() - 60_000).toISOString(),
+  ...o,
+});
+const CHAT = { id: 7, estado: 'persona' } as never;
+const canal = (o = {}) =>
+  ({ id: 5, tipo: 'messenger', activo: true, ...o }) as never;
+const USUARIO = { id: 'u1', company_id: 1 } as User;
+const ESCRITO = {
+  accion: 'responder',
+  texto: 'La entrada cuesta $10.000 por persona.',
+  nota: '',
+  no_supo: '',
+  se_apoya_en: 'Piscinas',
+};
+
+const armar = (
+  o: {
+    mensajes?: Mensaje[];
+    escrito?: object;
+    fin?: string;
+    gastado?: number;
+    ya?: object | null;
+    aloha?: jest.Mock;
+    pide?: number;
+    prepara?: object;
+    suya?: object | null;
+    guardada?: object | null;
+  } = {},
+) => {
+  let guardada: object | null = o.ya ?? null;
+  const repo = {
+    deMensaje: jest.fn(() => Promise.resolve(guardada)),
+    guardar: jest.fn((_e: number, _c: number, s: object) => {
+      guardada = { id: 1, estado: 'propuesta', ...s };
+      return Promise.resolve(guardada);
+    }),
+    rehacer: jest.fn((_e: number, _c: number, id: number, s: object) => {
+      guardada = { id, estado: 'propuesta', ...s };
+      return Promise.resolve(guardada);
+    }),
+    pendiente: jest.fn(() => Promise.resolve(guardada)),
+    resolver: jest.fn(),
+    gastado: jest.fn().mockResolvedValue(o.gastado ?? 0),
+  };
+  const chats = {
+    mensajes: jest.fn().mockResolvedValue(o.mensajes ?? [mensaje()]),
+    anotar: jest.fn(),
+  };
+  const uso = { anotar: jest.fn() };
+  const estadias = { ver: o.aloha ?? jest.fn() };
+  const usage = { input_tokens: 100, output_tokens: 50 };
+  const create = jest.fn().mockResolvedValue({
+    stop_reason: o.fin ?? 'end_turn',
+    usage,
+    content: [{ type: 'text', text: JSON.stringify(o.escrito ?? ESCRITO) }],
+  });
+  // Las primeras veces pide mirar las cabañas.
+  for (let i = 0; i < (o.pide ?? 0); i++)
+    create.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        {
+          type: 'tool_use',
+          id: `t${i}`,
+          name: 'consultar_cabanas',
+          input: { llegada: '2027-01-05', salida: '2027-01-07', personas: 2 },
+        },
+      ],
+    });
+  const reservas = {
+    preparar: jest.fn().mockResolvedValue(o.prepara),
+    guardar: jest.fn(),
+  };
+  const pagos = {
+    paraBelia: jest.fn().mockResolvedValue(o.suya ?? null),
+    guardada: jest.fn().mockResolvedValue(o.guardada ?? null),
+  };
+  if (o.prepara)
+    create.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        { type: 'tool_use', id: 'r', name: 'preparar_reserva', input: {} },
+      ],
+    });
+  class DePrueba extends SugerenciasService {
+    protected cliente() {
+      return { messages: { create } } as never;
+    }
+  }
+  const servicio = new DePrueba(
+    repo as never,
+    chats as never,
+    uso as never,
+    estadias as never,
+    reservas as never,
+    pagos as never,
+    mockPinoLogger() as never,
+  );
+  return { servicio, repo, chats, uso, create, estadias, reservas };
+};
+
+describe('cuándo piensa', () => {
+  it('escribe la sugerencia y anota el gasto', async () => {
+    const { servicio, uso } = armar();
+    const r = await servicio.para(1, CHAT, canal());
+    expect(r).toMatchObject({
+      estado: 'lista',
+      sugerencia: { texto: ESCRITO.texto, avisos: [], nota: null },
+    });
+    expect(uso.anotar).toHaveBeenCalledWith(
+      expect.objectContaining({ funcion: 'atender_cliente', companyId: 1 }),
+    );
+  });
+
+  it('dos pantallas a la vez pagan una sola', async () => {
+    const { servicio, create } = armar();
+    await Promise.all([
+      servicio.para(1, CHAT, canal()),
+      servicio.para(1, CHAT, canal()),
+    ]);
+    await servicio.para(1, CHAT, canal());
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'lo último fue nuestro',
+      { mensajes: [mensaje({ sentido: 'sale' })] },
+      {},
+      'nada',
+    ],
+    [
+      'el cliente recién escribió',
+      { mensajes: [mensaje({ enviado_en: new Date().toISOString() })] },
+      {},
+      'espera',
+    ],
+    [
+      'pasaron las 24 horas',
+      { mensajes: [mensaje({ enviado_en: '2026-01-01T12:00:00Z' })] },
+      {},
+      'nada',
+    ],
+    ['se acabó el cupo', { gastado: 50 }, {}, 'sin_cupo'],
+    ['el canal está desconectado', {}, { activo: false }, 'nada'],
+    ['ya se descartó', { ya: { id: 1, estado: 'descartada' } }, {}, 'nada'],
+  ])('no gasta si %s', async (_que, o, c, estado) => {
+    const { servicio, create } = armar(o);
+    expect(await servicio.para(1, CHAT, canal(c))).toEqual({ estado });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('una empresa sin su guía de atención no recibe sugerencias', async () => {
+    const { servicio, create } = armar();
+    expect(await servicio.para(51, CHAT, canal())).toEqual({ estado: 'nada' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each(['max_tokens', 'refusal'])(
+    'si termina con %s no muestra nada, pero lo gastado queda anotado',
+    async (fin) => {
+      const { servicio, repo, uso } = armar({ fin });
+      expect(await servicio.para(1, CHAT, canal())).toEqual({
+        estado: 'no_pudo',
+      });
+      expect(repo.guardar).not.toHaveBeenCalled();
+      expect(uso.anotar).toHaveBeenCalled();
+    },
+  );
+});
+
+describe('las cabañas, desde Aloha', () => {
+  const CON_PRECIO = {
+    ...ESCRITO,
+    texto: 'En este momento queda una: $156.000 en total.',
+  };
+  const VISTO = {
+    cabanas: [{ opciones: [{ total: 156000, por_noche: [] }] }],
+  };
+
+  it('el precio que dio Aloha sale sin aviso y cada vuelta se paga', async () => {
+    const { servicio, uso, estadias } = armar({
+      pide: 1,
+      escrito: CON_PRECIO,
+      aloha: jest.fn().mockResolvedValue(VISTO),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { avisos: [] },
+    });
+    expect(estadias.ver).toHaveBeenCalledWith(
+      1,
+      '2027-01-05',
+      '2027-01-07',
+      2,
+      expect.any(String),
+    );
+    expect(uso.anotar).toHaveBeenCalledTimes(2);
+  });
+
+  it('un precio que Aloha no dio sale con aviso', async () => {
+    const { servicio } = armar({ escrito: CON_PRECIO });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(r).toMatchObject({
+      sugerencia: { avisos: [expect.stringContaining('156.000')] },
+    });
+  });
+
+  it('si Aloha no responde, igual hay respuesta', async () => {
+    const { servicio, create } = armar({
+      pide: 1,
+      aloha: jest.fn().mockRejectedValue(new Error('Aloha respondió 500')),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      estado: 'lista',
+    });
+    expect(JSON.stringify(create.mock.calls[1])).toContain('no respondió');
+  });
+
+  it('no consulta sin fin', async () => {
+    const { servicio, create, estadias } = armar({
+      pide: 10,
+      aloha: jest.fn().mockResolvedValue(VISTO),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toEqual({
+      estado: 'no_pudo',
+    });
+    expect(estadias.ver).toHaveBeenCalledTimes(3);
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tool_choice: { type: 'none' } }),
+    );
+  });
+});
+
+describe('la reserva que deja lista', () => {
+  it('la guarda para que la apruebe una persona', async () => {
+    const datos = { cabana: 'Cabaña para 2', total: 156000 };
+    const { servicio, reservas } = armar({ prepara: { datos } });
+    await servicio.para(1, CHAT, canal());
+    expect(reservas.guardar).toHaveBeenCalledWith(1, 7, 10, datos);
+  });
+
+  it('con un dato que falta no guarda nada', async () => {
+    const { servicio, reservas, create } = armar({
+      prepara: { problema: 'Falta el correo' },
+    });
+    await servicio.para(1, CHAT, canal());
+    expect(reservas.guardar).not.toHaveBeenCalled();
+    expect(JSON.stringify(create.mock.calls[1])).toContain('Falta el correo');
+  });
+});
+
+describe('la reserva de este chat (doc 28 §24)', () => {
+  const LINK = 'https://checkout.aloha.co/s/abc';
+  const SUYA = {
+    datos: { situacion: 'Tomada a nombre del cliente.', como_pagar: LINK },
+    montos: [156000, 78000],
+    enlaces: [LINK],
+    hecha: true,
+  };
+  const VIEJA = {
+    id: 9,
+    estado: 'propuesta',
+    texto: 'El equipo te confirma.',
+    created_at: '2026-12-22T21:00:00Z',
+  };
+
+  it('la lee, y puede repetir su monto y su link', async () => {
+    const { servicio, create } = armar({
+      suya: SUYA,
+      escrito: { ...ESCRITO, texto: `Se confirma con $78.000: ${LINK}` },
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { avisos: [] },
+    });
+    expect(JSON.stringify(create.mock.calls[0])).toContain('Tomada a nombre');
+  });
+
+  it('no prepara otra encima', async () => {
+    const { servicio, reservas, create } = armar({
+      suya: SUYA,
+      prepara: { datos: { total: 1 } },
+    });
+    await servicio.para(1, CHAT, canal());
+    expect(reservas.preparar).not.toHaveBeenCalled();
+    expect(reservas.guardar).not.toHaveBeenCalled();
+    expect(JSON.stringify(create.mock.calls[1])).toContain('Ya tiene una');
+  });
+
+  it('si cambió después de la sugerencia, la rehace una vez', async () => {
+    const { servicio, repo, create } = armar({
+      ya: VIEJA,
+      guardada: { resuelta_en: '2026-12-22T21:05:00Z' },
+    });
+    await servicio.para(1, CHAT, canal());
+    await servicio.para(1, CHAT, canal());
+    expect(repo.rehacer).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['no ha cambiado', VIEJA, '2026-12-22T20:00:00Z'],
+    [
+      'la persona ya la usó',
+      { ...VIEJA, estado: 'tal_cual' },
+      '2026-12-22T21:05:00Z',
+    ],
+  ])('no gasta de nuevo si %s', async (_q, ya, resuelta_en) => {
+    const { servicio, create } = armar({ ya, guardada: { resuelta_en } });
+    await servicio.para(1, CHAT, canal());
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('lo que lee', () => {
+  it('no lleva lo que no salió, lo borrado ni el nombre del equipo', () => {
+    const leido = conversacionParaBelia([
+      mensaje({
+        sentido: 'sale',
+        autor_nombre: 'Persona Equis',
+        texto: 'Hola',
+      }),
+      mensaje({ texto: 'borrado', estado: 'borrado' }),
+      mensaje({ sentido: 'sale', texto: 'no salió', estado: 'fallo' }),
+      mensaje({ texto: null, adjuntos: [{ tipo: 'image' }] as never }),
+    ]);
+    expect(leido).toContain('[mandó: foto]');
+    for (const no of ['Persona Equis', 'borrado', 'no salió'])
+      expect(leido).not.toContain(no);
+  });
+
+  it('una respuesta que no salió no cuenta como respondida', () => {
+    const entra = mensaje();
+    expect(
+      loQueEspera([
+        entra,
+        mensaje({ id: 11, sentido: 'sale', estado: 'fallo' }),
+      ]),
+    ).toBe(entra);
+  });
+});
+
+describe('la red de precios y enlaces', () => {
+  const sabe = cerebroPara(1, 'atender');
+
+  it('deja pasar lo que está escrito', () => {
+    expect(
+      loQueHayQueRevisar(
+        'Son $10.000, o 10 mil. La carta: https://menu.fu.do/entrepinosquillon/qr-menu.',
+        sabe,
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(['$130.000', '7.500 pesos', '25 mil', 'www.otra-pagina.cl'])(
+    'avisa por %s',
+    (texto) => {
+      expect(loQueHayQueRevisar(`Cuesta ${texto}`, sabe)).toHaveLength(1);
+    },
+  );
+});
+
+describe('la entrada multiplicada', () => {
+  const sabe = cerebroPara(1, 'atender');
+
+  it.each([
+    'Cuesta $10.000 por persona. Serían 4 entradas, $40.000 en total.',
+    'La entrada es de $10.000. Por cuatro, $40.000.',
+  ])('deja pasar la cuenta clara: %s', (texto) => {
+    expect(loQueHayQueRevisar(texto, sabe)).toEqual([]);
+  });
+
+  it.each([
+    'Son $40.000 por las 4 personas.',
+    'La entrada es de $10.000 y la cabaña cuesta $130.000.',
+    'La entrada es de $10.000, de 13:00 a 19:00, y la cabaña $130.000.',
+  ])('avisa si no se ve de dónde sale: %s', (texto) => {
+    expect(loQueHayQueRevisar(texto, sabe)).toHaveLength(1);
+  });
+});
+
+describe('qué se hizo con ella', () => {
+  it.each([
+    ['Hola,  son $10.000', true, 'tal_cual'],
+    ['Hola, son $10.000 por persona', true, 'corregida'],
+    ['Otra cosa', false, 'no_usada'],
+  ])('«%s» queda como %s · %s', (enviado, partio, estado) => {
+    expect(comoSalio('Hola, son $10.000', enviado, partio)).toBe(estado);
+  });
+
+  const PASA = {
+    id: 1,
+    texto: 'Te responderá el equipo.',
+    nota: 'Quiere rebaja.',
+  };
+
+  it('al pasar el chat deja la nota firmada por BelIA', async () => {
+    const { servicio, chats } = armar({ ya: PASA });
+    await servicio.alResponder(USUARIO, 7, PASA.texto, 1);
+    expect(chats.anotar).toHaveBeenCalledWith(7, 1, PASA.nota, {
+      id: null,
+      nombre: 'BelIA',
+    });
+  });
+
+  it('si la persona contestó otra cosa, no deja la nota', async () => {
+    const { servicio, chats } = armar({ ya: PASA });
+    await servicio.alResponder(USUARIO, 7, 'Lo vemos ahora');
+    expect(chats.anotar).not.toHaveBeenCalled();
+  });
+
+  it('si no se puede anotar, no bota el mensaje que ya salió', async () => {
+    const { servicio, repo } = armar({ ya: PASA });
+    repo.resolver.mockRejectedValue(new Error('sin base'));
+    await expect(
+      servicio.alResponder(USUARIO, 7, 'x'),
+    ).resolves.toBeUndefined();
+  });
+});

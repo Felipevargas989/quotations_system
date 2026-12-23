@@ -1,0 +1,265 @@
+import { mockPinoLogger } from '../../testing/mocks';
+import type { ReservaDelChat } from '../reservas/reservas.repository';
+import { AtiendeSolaService } from '../sola/atiende-sola.service';
+import { EnsayoService } from '../sola/ensayo.service';
+
+/**
+ * BELIA ATIENDE SOLA (doc 28 §26). Lo que no puede fallar: contestar un chat
+ * que no es suyo, y crear algo de verdad en Aloha desde un ensayo.
+ */
+const LISTA = {
+  id: 3,
+  estado: 'preparada',
+  cabana: 'Cabaña para 2 Personas',
+  tarifa: 'Cabaña con desayuno',
+  llegada: '2099-01-05',
+  salida: '2099-01-07',
+  personas: 2,
+  total: 156000,
+  nombre: 'Ana',
+  vence_en: null,
+  link_pago: null,
+  link_monto: null,
+  pagado: null,
+  aloha_reserva_id: null,
+} as unknown as ReservaDelChat;
+const HECHA = {
+  ...LISTA,
+  estado: 'reservada',
+  link_pago: 'https://pago-simulado.invalid/3',
+  link_monto: 78000,
+} as ReservaDelChat;
+const SUGERENCIA = {
+  id: 9,
+  mensaje_id: 50,
+  accion: 'responder',
+  texto: 'Hola, ¿qué fechas buscas?',
+  nota: null,
+  avisos: [] as string[],
+};
+const viejo = () => new Date(Date.now() - 60_000).toISOString();
+
+class SinEspera extends AtiendeSolaService {
+  readonly esperas: number[] = [];
+  protected esperar(ms: number) {
+    this.esperas.push(ms);
+    return Promise.resolve();
+  }
+}
+
+const armar = (
+  o: {
+    estado?: string;
+    tipo?: string;
+    env?: string;
+    sugerencia?: object;
+    respuesta?: object;
+    guardadas?: (ReservaDelChat | null)[];
+    alReservar?: () => Promise<void>;
+    sale?: boolean;
+    ultimo?: number;
+  } = {},
+) => {
+  const chat = { id: 7, canal_id: 1, estado: o.estado ?? 'belia' };
+  let contestado = false;
+  const chats = {
+    una: jest.fn(() => Promise.resolve(chat)),
+    canales: jest
+      .fn()
+      .mockResolvedValue([{ id: 1, tipo: o.tipo ?? 'prueba', activo: true }]),
+    mensajes: jest.fn(() =>
+      Promise.resolve(
+        contestado
+          ? [{ id: 51, sentido: 'sale', estado: 'enviado' }]
+          : [
+              {
+                id: o.ultimo ?? 50,
+                sentido: 'entra',
+                estado: 'recibido',
+                enviado_en: viejo(),
+              },
+            ],
+      ),
+    ),
+    anotar: jest.fn().mockResolvedValue(undefined),
+    cambiar: jest.fn((_i: number, _e: number, c: { estado?: string }) => {
+      if (c.estado) chat.estado = c.estado;
+      return Promise.resolve();
+    }),
+  };
+  const guardadas = [...(o.guardadas ?? [null])];
+  const pagos = {
+    alCambiar: undefined as unknown as (...a: unknown[]) => Promise<boolean>,
+    guardada: jest.fn(() =>
+      Promise.resolve(guardadas.length > 1 ? guardadas.shift() : guardadas[0]),
+    ),
+    crearLink: jest.fn().mockResolvedValue(undefined),
+    liberar: jest.fn().mockResolvedValue(undefined),
+  };
+  const reservas = {
+    reservar: jest.fn(o.alReservar ?? (() => Promise.resolve())),
+  };
+  const sugerencias = {
+    para: jest.fn().mockResolvedValue(
+      o.respuesta ?? {
+        estado: 'lista',
+        sugerencia: { ...SUGERENCIA, ...o.sugerencia },
+      },
+    ),
+    alResponder: jest.fn().mockResolvedValue(undefined),
+  };
+  const enviar = jest.fn<Promise<boolean>, [unknown, unknown, string]>(() => {
+    contestado = true;
+    return Promise.resolve(o.sale ?? true);
+  });
+  const servicio = new SinEspera(
+    { get: () => o.env } as never,
+    chats as never,
+    sugerencias as never,
+    reservas as never,
+    pagos as never,
+    mockPinoLogger() as never,
+  );
+  servicio.conectar(enviar);
+  const notas = () =>
+    (chats.anotar.mock.calls as unknown[][]).map((c) => String(c[2]));
+  return { servicio, chats, chat, pagos, reservas, sugerencias, enviar, notas };
+};
+const dicho = (e: jest.Mock) => String((e.mock.calls[0] as unknown[])[2]);
+
+describe('qué chats contesta sola', () => {
+  it('uno de ensayo, con lo que habría sugerido', async () => {
+    const x = armar();
+    await x.servicio.turno(1, 7);
+    expect(dicho(x.enviar)).toBe(SUGERENCIA.texto);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat.estado).toBe('belia');
+  });
+
+  it('nunca uno de una persona', async () => {
+    const x = armar({ estado: 'persona' });
+    await x.servicio.turno(1, 7);
+    expect(x.sugerencias.para).not.toHaveBeenCalled();
+    expect(x.enviar).not.toHaveBeenCalled();
+  });
+
+  it('uno de verdad, solo con BELIA_SOLA prendida', async () => {
+    const apagada = armar({ tipo: 'messenger' });
+    await apagada.servicio.turno(1, 7);
+    expect(apagada.enviar).not.toHaveBeenCalled();
+    const prendida = armar({ tipo: 'messenger', env: 'si' });
+    await prendida.servicio.turno(1, 7);
+    expect(prendida.enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('si una persona lo toma mientras piensa, no contesta', async () => {
+    const x = armar();
+    x.sugerencias.para.mockImplementation(() => {
+      x.chat.estado = 'persona';
+      return Promise.resolve({ estado: 'lista', sugerencia: SUGERENCIA });
+    });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).not.toHaveBeenCalled();
+  });
+
+  it('dos avisos a la vez contestan una sola vez', async () => {
+    const x = armar();
+    await Promise.all([x.servicio.turno(1, 7), x.servicio.turno(1, 7)]);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cuándo se lo deja a una persona', () => {
+  it('al pasar el chat, lo dice y deja de contestar', async () => {
+    const x = armar({ sugerencia: { accion: 'pasar', nota: 'Quiere X' } });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat.estado).toBe('persona');
+  });
+
+  it('un precio sin aprobar no sale', async () => {
+    const x = armar({ sugerencia: { avisos: ['$1 no está'] } });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).not.toHaveBeenCalled();
+    expect(x.chat.estado).toBe('persona');
+    expect(x.notas()[0]).toContain('$1 no está');
+  });
+
+  it.each(['sin_cupo', 'no_pudo'])('si queda %s', async (estado) => {
+    const x = armar({ respuesta: { estado } });
+    await x.servicio.turno(1, 7);
+    expect(x.chat.estado).toBe('persona');
+    expect(x.notas()).toHaveLength(1);
+  });
+});
+
+describe('la reserva sola', () => {
+  it('en un ensayo es simulada, y manda el monto y el link', async () => {
+    const x = armar({ guardadas: [LISTA, HECHA] });
+    await x.servicio.turno(1, 7);
+    const yo = expect.objectContaining({ id: null, full_name: 'BelIA' });
+    expect(x.reservas.reservar).toHaveBeenCalledWith(yo, 7, 3, true);
+    expect(x.pagos.crearLink).toHaveBeenCalledWith(yo, 7, 3, true);
+    expect(dicho(x.enviar)).toContain('$78.000');
+    expect(dicho(x.enviar)).toContain('https://pago-simulado.invalid/3');
+  });
+
+  it('si no resulta, no dice que quedó y lo ve una persona', async () => {
+    const x = armar({
+      guardadas: [LISTA],
+      alReservar: () => Promise.reject(new Error('Ya no se puede')),
+    });
+    await x.servicio.turno(1, 7);
+    expect(x.pagos.crearLink).not.toHaveBeenCalled();
+    expect(dicho(x.enviar)).toBe(SUGERENCIA.texto);
+    expect(x.chat.estado).toBe('persona');
+    expect(x.notas()[0]).toContain('Ya no se puede');
+  });
+
+  it('para hoy, después de las 19:00 no reserva', async () => {
+    jest.useFakeTimers({ now: new Date('2027-06-03T23:30:00Z') });
+    try {
+      const x = armar({ guardadas: [{ ...LISTA, llegada: '2027-06-03' }] });
+      await x.servicio.turno(1, 7);
+      expect(x.reservas.reservar).not.toHaveBeenCalled();
+      expect(x.notas()[0]).toContain('19:00');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('al pagar lo confirma, y al vencer suelta la cabaña y avisa', async () => {
+    const x = armar();
+    const pagada = { ...HECHA, estado: 'confirmada', pagado: 78000 };
+    expect(await x.pagos.alCambiar(1, 7, pagada, 'pagada')).toBe(true);
+    expect(dicho(x.enviar)).toContain('quedó confirmada');
+    expect(x.pagos.liberar).not.toHaveBeenCalled();
+    expect(await x.pagos.alCambiar(1, 7, HECHA, 'vencida')).toBe(true);
+    expect(x.pagos.liberar).toHaveBeenCalledTimes(1);
+  });
+
+  it('si no pudo soltarla, queda el aviso de siempre al equipo', async () => {
+    const x = armar();
+    x.pagos.liberar.mockRejectedValue(new Error('Aloha no la canceló'));
+    expect(await x.pagos.alCambiar(1, 7, HECHA, 'vencida')).toBe(false);
+    expect(x.enviar).not.toHaveBeenCalled();
+  });
+});
+
+it('hacer de cliente solo se puede en un canal de prueba', async () => {
+  const chats = {
+    una: jest.fn().mockResolvedValue({ id: 7, canal_id: 1 }),
+    canales: jest.fn().mockResolvedValue([{ id: 1, tipo: 'messenger' }]),
+    recibir: jest.fn(),
+  };
+  const ensayo = new EnsayoService(
+    chats as never,
+    { turno: jest.fn() } as never,
+    { simular: jest.fn() } as never,
+  );
+  const user = { company_id: 1 } as never;
+  await expect(ensayo.escribir(user, 7, 'hola')).rejects.toThrow('no existe');
+  await expect(ensayo.simular(user, 7, 'pagar')).rejects.toThrow('no existe');
+  await expect(ensayo.nuevo(user)).rejects.toThrow('canal de prueba');
+  expect(chats.recibir).not.toHaveBeenCalled();
+});

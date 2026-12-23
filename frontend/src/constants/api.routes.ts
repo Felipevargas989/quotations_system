@@ -131,6 +131,7 @@ export const API_ROUTES = {
   PERMISOS: "/permisos",
   PERMISOS_FABRICA: "/permisos/fabrica",
   PERMISOS_TIPOS: "/permisos/tipos",
+  PERMISOS_CANALES: "/permisos/canales",
 
   // plans
   PLAN_CONFIRMATION: "/plans/confirmation",
@@ -159,5 +160,7 @@ export const API_ROUTES = {
   MARKETING: "/marketing",
   OPORTUNIDADES: "/oportunidades",
   CONSULTAS: "/consultas",
+  // La bandeja de Messenger e Instagram (doc 28).
+  CONVERSACIONES: "/conversaciones",
   EVENT_TYPES: "/event-types",
 };

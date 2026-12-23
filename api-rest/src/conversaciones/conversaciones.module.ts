@@ -1,0 +1,46 @@
+import { Module } from '@nestjs/common';
+import { AlohaModule } from 'src/aloha/aloha.module';
+import { ClientsModule } from 'src/clients/clients.module';
+import { PaymentsModule } from 'src/payments/payments.module';
+import { StorageModule } from 'src/storage/storage.module';
+import { ArchivosDelChat } from './archivos.service';
+import { ClienteDelChat } from './cliente-del-chat.service';
+import { ConversacionesController } from './conversaciones.controller';
+import { ConversacionesRepository } from './conversaciones.repository';
+import { ConversacionesService } from './conversaciones.service';
+import { MetaClient } from './meta/meta.client';
+import { MetaController } from './meta/meta.controller';
+import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
+import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
+import { ReservasDelChatRepository } from './reservas/reservas.repository';
+import { AtiendeSolaService } from './sola/atiende-sola.service';
+import { EnsayoController } from './sola/ensayo.controller';
+import { EnsayoService } from './sola/ensayo.service';
+import { SugerenciasRepository } from './sugerencias/sugerencias.repository';
+import { SugerenciasService } from './sugerencias/sugerencias.service';
+
+/** La bandeja de los canales de afuera (doc 28). */
+@Module({
+  imports: [AlohaModule, ClientsModule, PaymentsModule, StorageModule],
+  // Van primero: `conversaciones/meta` y `/ensayo` no deben caer en `:id`.
+  controllers: [MetaController, EnsayoController, ConversacionesController],
+  providers: [
+    ConversacionesService,
+    ConversacionesRepository,
+    MetaClient,
+    ArchivosDelChat,
+    ClienteDelChat,
+    // La respuesta que sugiere BelIA (doc 28 §18).
+    SugerenciasService,
+    SugerenciasRepository,
+    // La reserva que ella deja lista (doc 28 §22).
+    ReservasDelChatService,
+    ReservasDelChatRepository,
+    // Su link de pago y las 48 horas (doc 28 §23).
+    PagoDeLaReservaService,
+    // Contesta y reserva sola; hoy, solo en los ensayos (doc 28 §26).
+    AtiendeSolaService,
+    EnsayoService,
+  ],
+})
+export class ConversacionesModule {}

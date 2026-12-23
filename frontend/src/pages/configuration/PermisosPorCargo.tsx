@@ -7,12 +7,14 @@ import { toast } from "../../components/toast/Toast";
 import { Permiso, UserRole } from "../../constants/permissions";
 import {
   PantallaDePermisos,
+  cambiarCanal,
   cambiarPermiso,
   cambiarTipo,
   getPermisos,
   volverAFabrica,
 } from "../../services/permisos.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import FilasDeCanales from "./FilasDeCanales";
 import { NOMBRE_DEL_CARGO, textoDelUltimoCambio } from "./ultimoCambio";
 
 // PERMISOS POR CARGO (doc 22, 05-11-2026): la maqueta que aprobó Felipe
@@ -27,6 +29,8 @@ import { NOMBRE_DEL_CARGO, textoDelUltimoCambio } from "./ultimoCambio";
 // Debajo, «Tipos de cliente» (doc 22 §9; Felipe, 05-11-2026: "un botón que
 // prende y se apaga"): qué tipos trabaja cada cargo, en todas las
 // secciones. Sin candados: los cuatro cargos se editan.
+//
+// Al final, «Canales de Conversaciones» (doc 28 §14): quién ve cada uno.
 
 const NOMBRE_DEL_AREA: Record<string, string> = {
   comercial: "Comercial",
@@ -70,6 +74,7 @@ export default function PermisosPorCargo({
     queryClient.setQueryData(["permisos-por-cargo"], pantalla);
     // Si cambió algo del propio cargo, el menú se pone al día.
     void queryClient.invalidateQueries({ queryKey: ["profile"] });
+    void queryClient.invalidateQueries({ queryKey: ["conversaciones"] });
   };
 
   const cambiar = async (
@@ -95,6 +100,21 @@ export default function PermisosPorCargo({
     setGuardando(`tipo:${tipo}:${cargo}`);
     try {
       alGuardar(await cambiarTipo({ cargo, tipo, prendido }));
+    } catch (e) {
+      if (!yaAvisado(e)) toast.error(humanizeApiError(e));
+    } finally {
+      setGuardando(null);
+    }
+  };
+
+  const cambiarElCanal = async (
+    canal: number,
+    cargo: UserRole,
+    prendido: boolean,
+  ) => {
+    setGuardando(`canal:${canal}:${cargo}`);
+    try {
+      alGuardar(await cambiarCanal({ cargo, canal, prendido }));
     } catch (e) {
       if (!yaAvisado(e)) toast.error(humanizeApiError(e));
     } finally {
@@ -131,7 +151,13 @@ export default function PermisosPorCargo({
 
   const areas = [...new Set(data.permisos.map((p) => p.area))];
   const tipos = data.tipos ?? [];
+  const canales = data.canales ?? [];
   const nombreDe = (clave: string) => {
+    const deCanal = /^canal(?:_privado)?:(\d+)$/.exec(clave);
+    if (deCanal) {
+      const c = canales.find((x) => x.id === Number(deCanal[1]));
+      return c ? `el canal «${c.nombre}»` : "un canal";
+    }
     if (clave.startsWith("tipo_cliente:")) {
       const t = tipos.find((x) => `tipo_cliente:${x.id}` === clave);
       return t ? `el tipo «${t.nombre}»` : "un tipo de cliente";
@@ -248,6 +274,10 @@ export default function PermisosPorCargo({
               <tr className="bg-gray-50">
                 <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   Tipos de cliente
+                  <span className="block mt-0.5 font-normal normal-case tracking-normal">
+                    En Cotizaciones, Post-Venta y las demás secciones; no en los
+                    chats
+                  </span>
                 </td>
                 {data.cargos.map((c) => (
                   <td
@@ -274,6 +304,19 @@ export default function PermisosPorCargo({
                 ))}
               </tr>
             ))}
+            <FilasDeCanales
+              canales={canales}
+              personas={data.personas ?? []}
+              cargos={data.cargos}
+              atienden={data.cargos.filter(
+                (c) =>
+                  data.permisos.find((p) => p.clave === "conversaciones")
+                    ?.celdas[c].prendido,
+              )}
+              guardando={guardando}
+              onCambiar={cambiarElCanal}
+              onPrivado={alGuardar}
+            />
           </tbody>
         </table>
       </div>

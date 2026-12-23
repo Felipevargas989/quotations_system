@@ -9,6 +9,8 @@ import { CierresDeCabanasService } from './cierres/cierres.service';
 import { ConectorDeAlohaService } from './conector/conector.service';
 import { ConexionConAlohaRepository } from './conector/conexion.repository';
 import { VueltaDeAlohaController } from './conector/vuelta.controller';
+import { EstadiasDeAlohaService } from './estadias.service';
+import { LinksDePagoClient } from './links-de-pago.client';
 import { PagosDeAlohaRepository } from './pagos.repository';
 import { ReservasDeAlohaRepository } from './reservas.repository';
 
@@ -27,19 +29,25 @@ import { ReservasDeAlohaRepository } from './reservas.repository';
     CierresDeCabanasRepository,
     AlohaRepository,
     AlohaClient,
+    LinksDePagoClient,
     ReservasDeAlohaRepository,
     PagosDeAlohaRepository,
     ConectorDeAlohaService,
     ConexionConAlohaRepository,
+    EstadiasDeAlohaService,
   ],
   // Facturación las usa para «Por boletear» (doc 26 §4).
   // Cotizaciones libera las cabañas al anular o cambiar la fecha (§5.2).
   exports: [
     AlohaClient,
+    // Anular el link de una reserva del chat (doc 28 §23).
+    LinksDePagoClient,
     ReservasDeAlohaRepository,
     CierresDeCabanasService,
     // El canal de la reserva, para el cobro en recepción (doc 26 §7).
     ConectorDeAlohaService,
+    // Disponibilidad y valor, para BelIA en Conversaciones (doc 28 §20).
+    EstadiasDeAlohaService,
   ],
 })
 export class AlohaModule {}

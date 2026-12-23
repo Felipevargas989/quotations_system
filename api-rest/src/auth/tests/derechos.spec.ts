@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { inicioDelMesEnChile } from '../../utils/dates';
 import {
   DERECHOS_POR_PLAN,
+  PLAN_MINIMO,
   assertCupo,
   assertDerecho,
   derechosDe,
@@ -279,5 +280,23 @@ describe('el mes que cuenta es el chileno', () => {
   it('en verano chileno el desfase es de tres horas, no cuatro', () => {
     const inicio = inicioDelMesEnChile(new Date('2026-01-10T00:00:00Z'));
     expect(inicio.toISOString()).toBe('2026-01-01T03:00:00.000Z');
+  });
+});
+
+describe('los módulos propios', () => {
+  it('todo derecho que no da ningún plan se puede prender por empresa', () => {
+    const propios = (Object.keys(PLAN_MINIMO) as Derecho[]).filter(
+      (d) => PLAN_MINIMO[d] === null,
+    );
+    expect(propios).toContain('conversaciones');
+    const { derechos } = derechosDe({
+      plan: 'cotiza',
+      estado_plan: 'activo',
+      modulos_propios: [...propios, 'inventado', 'calendario'],
+    });
+    expect(derechos).toEqual(expect.arrayContaining(propios));
+    expect(derechos).not.toContain('inventado');
+    // Lo que sí es de un plan no se regala por esta puerta.
+    expect(derechos).not.toContain('calendario');
   });
 });

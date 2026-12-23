@@ -1,0 +1,351 @@
+import { API_ROUTES } from "../constants/api.routes";
+import type { CoincidenciaCliente } from "../utils/avisoCliente";
+import { apiRequest } from "./api";
+
+/** La bandeja de los canales de afuera (doc 28): Messenger, Instagram y WhatsApp. */
+
+export type TipoDeCanal = "messenger" | "instagram" | "whatsapp" | "prueba";
+
+export interface Canal {
+  id: number;
+  tipo: TipoDeCanal;
+  nombre: string;
+  activo: boolean;
+  ultimo_error: string | null;
+}
+
+export interface Conversacion {
+  id: number;
+  canal_id: number;
+  /** En WhatsApp, su teléfono; en los demás, un id de Meta. */
+  contacto_id_externo: string;
+  contacto_nombre: string | null;
+  estado: "belia" | "persona" | "cerrada";
+  sin_leer: number;
+  ultimo_mensaje: string | null;
+  ultimo_mensaje_en: string | null;
+  ultimo_sentido: "entra" | "sale" | null;
+  ultimo_del_cliente_en: string | null;
+  /** Fuera de «Abiertas» hasta esa hora. Ya pasada, es un recordatorio. */
+  pospuesta_hasta: string | null;
+  /** Quién está a cargo; null = nadie. */
+  asignada_a: string | null;
+  asignada_nombre: string | null;
+  created_at: string;
+}
+
+/** Solo del equipo: el cliente nunca la recibe. */
+export interface Nota {
+  id: number;
+  texto: string;
+  autor_nombre: string | null;
+  created_at: string;
+}
+
+export interface Adjunto {
+  tipo: string;
+  /** Hay algo que abrir. El enlace se pide aparte: dura minutos. */
+  se_abre: boolean;
+}
+
+/** Por qué se cierra un chat (los mismos del motor: `motivos.ts`). */
+export type MotivoDeCierre =
+  | "vendido"
+  | "consulta"
+  | "sin_cupo"
+  | "precio"
+  | "no_respondio"
+  | "ayuda"
+  | "spam";
+
+export interface Cierre {
+  motivo: MotivoDeCierre;
+  autor_nombre: string | null;
+  created_at: string;
+}
+
+export interface CotizacionEnElChat {
+  id: string;
+  quotation_number: number | null;
+  quotation_status: string;
+  event_type: string | null;
+  event_date: string | null;
+  total_amount: number | string | null;
+  /** Solo en las vendidas; negativo = pagó de más. */
+  saldo: number | null;
+}
+
+export interface FichaDelCliente {
+  /** Confirmado por una persona; null = sin reconocer. */
+  cliente: {
+    id: string;
+    name: string;
+    client_type: string | null;
+    email: string | null;
+    phone: string | null;
+  } | null;
+  sugeridos: CoincidenciaCliente[];
+  ve_cotizaciones: boolean;
+  cotizaciones: CotizacionEnElChat[];
+  otros_chats: Conversacion[];
+}
+
+export interface Mensaje {
+  id: number;
+  sentido: "entra" | "sale";
+  autor: "cliente" | "persona" | "belia" | "afuera";
+  autor_nombre: string | null;
+  texto: string | null;
+  adjuntos: Adjunto[];
+  estado: "recibido" | "enviando" | "enviado" | "fallo" | "borrado";
+  error: string | null;
+  enviado_en: string;
+}
+
+export interface RespuestaGuardada {
+  id: number;
+  atajo: string;
+  texto: string;
+}
+
+/** La reserva de cabaña de un chat (doc 28 §22). */
+export interface ReservaDelChat {
+  id: number;
+  estado:
+    | "preparada"
+    | "creando"
+    | "reservada"
+    | "por_revisar"
+    | "confirmada"
+    | "liberada";
+  cabana: string;
+  tarifa: string;
+  llegada: string;
+  salida: string;
+  personas: number;
+  total: number;
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  correo: string;
+  /** Hasta cuándo se guarda sin el pago. */
+  vence_en: string | null;
+  resuelta_por_nombre: string | null;
+  /** Lo que se cobra para confirmarla. */
+  una_noche: number;
+  link_pago: string | null;
+  link_monto: number | null;
+  /** Lo que Aloha dice que se pagó. */
+  pagado: number | null;
+  /** De un ensayo: en Aloha no existe. */
+  simulada: boolean;
+  /** Si aquí está prendido reservar en Aloha. */
+  se_puede: boolean;
+}
+
+export type Vista =
+  | "abiertas"
+  | "sin_responder"
+  | "pospuestas"
+  | "cerradas"
+  | "todas";
+export type Orden = "nuevas" | "antiguas";
+export type ACargoDe = "todos" | "mias" | "sin_asignar";
+
+const BASE = API_ROUTES.CONVERSACIONES;
+
+export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
+  const filtro =
+    vista === "sin_responder"
+      ? "vista=abiertas&sin_responder=si"
+      : `vista=${vista}`;
+  return (await apiRequest(
+    `${BASE}?${filtro}&orden=${orden}&de=${de}`,
+    "GET",
+  )) as {
+    conversaciones: Conversacion[];
+    /** Cuántas abiertas esperan respuesta, en todos los canales. */
+    sin_responder: number;
+    canales: Canal[];
+  };
+};
+
+export const getChat = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}`, "GET")) as {
+    conversacion: Conversacion;
+    mensajes: Mensaje[];
+    notas: Nota[];
+    /** El último cierre, si está cerrado. */
+    cierre: Cierre | null;
+    /** La cabaña que dejó lista BelIA, o que ya se reservó desde aquí. */
+    reserva: ReservaDelChat | null;
+    /** Otra persona que está respondiendo ahora. */
+    escribe: string | null;
+  };
+
+/** El número del menú: cuántos chats esperan respuesta. */
+export const getSinResponder = async () =>
+  (await apiRequest(`${BASE}/sin-responder`, "GET")) as {
+    sin_responder: number;
+  };
+
+export const getEquipo = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}/equipo`, "GET")) as {
+    id: string;
+    nombre: string;
+  }[];
+
+/** `null`: queda sin nadie a cargo. */
+export const asignar = async (id: number, persona: string | null) =>
+  apiRequest(`${BASE}/${String(id)}/asignar`, "PATCH", { persona });
+
+export const anotar = async (id: number, texto: string) =>
+  apiRequest(`${BASE}/${String(id)}/notas`, "POST", { texto });
+
+export const marcarLeida = async (id: number) =>
+  apiRequest(`${BASE}/${String(id)}/leida`, "POST", {});
+
+export const responder = async (
+  id: number,
+  texto: string,
+  /** La sugerencia de BelIA de la que partió, si la usó. */
+  sugerencia?: number,
+) =>
+  (await apiRequest(`${BASE}/${String(id)}/responder`, "POST", {
+    texto,
+    ...(sugerencia ? { sugerencia } : {}),
+  })) as { enviado: boolean; motivo: string | null };
+
+/** Lo que BelIA respondería (doc 28 §18). */
+export interface SugerenciaDeBelia {
+  id: number;
+  accion: "responder" | "pasar";
+  texto: string;
+  /** Solo al pasar el chat: queda como nota interna si se manda. */
+  nota: string | null;
+  no_supo: string | null;
+  se_apoya_en: string | null;
+  /** Precios o enlaces que no están entre los aprobados. */
+  avisos: string[];
+}
+
+export const getSugerencia = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}/sugerencia`, "POST", {})) as
+    | { estado: "lista"; sugerencia: SugerenciaDeBelia }
+    | { estado: "nada" | "espera" | "sin_cupo" | "no_pudo" };
+
+/** Crea la reserva en Aloha: bloquea la cabaña de verdad. */
+export const reservarCabana = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}`,
+    "POST",
+    {},
+  )) as ReservaDelChat | null;
+
+/** Crea en Aloha el link de pago por una noche. */
+export const crearLinkDePago = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}/link`,
+    "POST",
+    {},
+  )) as ReservaDelChat | null;
+
+/** Cancela en Aloha una reserva sin pago. */
+export const liberarReserva = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}/liberar`,
+    "POST",
+    {},
+  )) as ReservaDelChat | null;
+
+/** Un chat de ensayo nuevo, que atiende BelIA sola (doc 28 §26). */
+export const abrirEnsayo = async () =>
+  (await apiRequest(`${BASE}/ensayo`, "POST", {})) as Conversacion;
+
+export const escribirComoCliente = async (id: number, texto: string) =>
+  apiRequest(`${BASE}/ensayo/${String(id)}/mensaje`, "POST", { texto });
+
+export const simularPago = async (id: number, que: "pagar" | "vencer") =>
+  apiRequest(`${BASE}/ensayo/${String(id)}/simular`, "POST", { que });
+
+export const descartarReserva = async (id: number, cual: number) =>
+  apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}/descartar`,
+    "PATCH",
+    {},
+  );
+
+export const descartarSugerencia = async (id: number, cual: number) =>
+  apiRequest(
+    `${BASE}/${String(id)}/sugerencia/${String(cual)}/descartar`,
+    "PATCH",
+    {},
+  );
+
+export const cambiarEstado = async (
+  id: number,
+  /** Con motivo se cierra; sin motivo se reabre. */
+  motivo?: MotivoDeCierre,
+) =>
+  apiRequest(
+    `${BASE}/${String(id)}/estado`,
+    "PATCH",
+    motivo ? { estado: "cerrada", motivo } : { estado: "persona" },
+  );
+
+export const getCliente = async (id: number) =>
+  (await apiRequest(`${BASE}/${String(id)}/cliente`, "GET")) as FichaDelCliente;
+
+/** `null`: el chat queda sin reconocer. */
+export const enlazarCliente = async (id: number, cliente: string | null) =>
+  apiRequest(`${BASE}/${String(id)}/cliente`, "PATCH", { cliente });
+
+export const getArchivo = async (id: number, mensaje: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/archivos/${String(mensaje)}/${String(cual)}`,
+    "GET",
+  )) as { url: string };
+
+export const avisarQueEscribo = async (id: number) =>
+  apiRequest(`${BASE}/${String(id)}/escribiendo`, "POST", {});
+
+/** `null`: vuelve a la bandeja ahora. */
+export const posponer = async (id: number, hasta: string | null) =>
+  apiRequest(`${BASE}/${String(id)}/posponer`, "PATCH", { hasta });
+
+export const getRespuestas = async () =>
+  (await apiRequest(`${BASE}/respuestas`, "GET")) as RespuestaGuardada[];
+
+export const guardarRespuesta = async (r: {
+  id?: number;
+  atajo: string;
+  texto: string;
+}) =>
+  (await apiRequest(
+    `${BASE}/respuestas${r.id ? `/${String(r.id)}` : ""}`,
+    r.id ? "PATCH" : "POST",
+    { atajo: r.atajo, texto: r.texto },
+  )) as RespuestaGuardada[];
+
+export const borrarRespuesta = async (id: number) =>
+  (await apiRequest(
+    `${BASE}/respuestas/${String(id)}`,
+    "DELETE",
+  )) as RespuestaGuardada[];
+
+export const conectarCanal = async (llave: string) =>
+  (await apiRequest(`${BASE}/canales`, "POST", { llave })) as Canal[];
+
+export const conectarWhatsapp = async (d: {
+  numero: string;
+  cuenta: string;
+  llave: string;
+}) =>
+  (await apiRequest(`${BASE}/canales/whatsapp`, "POST", {
+    numero: d.numero.trim(),
+    cuenta: d.cuenta.trim(),
+    llave: d.llave.trim(),
+  })) as Canal[];
+
+export const desconectarCanal = async (id: number) =>
+  (await apiRequest(`${BASE}/canales/${String(id)}`, "DELETE")) as Canal[];

@@ -13,6 +13,7 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsRepository } from './payments.repository';
 import { PaymentsService } from './payments.service';
 import { SobranteAlRegistrarService } from './registrar/sobrante-al-registrar.service';
+import { SaldosDeEventosService } from './saldos-de-eventos.service';
 
 @Module({
   imports: [
@@ -36,7 +37,9 @@ import { SobranteAlRegistrarService } from './registrar/sobrante-al-registrar.se
     LoQueSobraService,
     SobranteAlRegistrarService,
     LeerComprobanteService,
+    // Pagado y saldo para la ficha del chat (doc 28 §16).
+    SaldosDeEventosService,
   ],
-  exports: [PaymentsService],
+  exports: [PaymentsService, SaldosDeEventosService],
 })
 export class PaymentsModule {}

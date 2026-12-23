@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   FileText,
@@ -8,6 +9,7 @@ import {
   Calendar,
   X,
   MessageCircle,
+  MessagesSquare,
   Receipt,
   Contact,
   Truck,
@@ -27,6 +29,7 @@ import {
   Section,
 } from "../constants/permissions";
 import { useAuth } from "../contexts/AuthContext";
+import { getSinResponder } from "../services/conversaciones.service";
 
 interface SidebarProps {
   readonly isOpen: boolean;
@@ -47,6 +50,19 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     if (permiso) return permisos.includes(permiso);
     return canAccessSection(userRole, section as any, permisos);
   };
+
+  // Los chats que esperan respuesta (doc 28 §15). Se pregunta al abrir el
+  // menú, no todo el tiempo.
+  const { data: chats } = useQuery({
+    queryKey: ["conversaciones", "sin-responder"],
+    queryFn: getSinResponder,
+    enabled:
+      isOpen &&
+      canAccess("conversaciones") &&
+      tieneDerecho(company, "conversaciones"),
+    staleTime: 15_000,
+    retry: false,
+  });
 
   // PRECALENTADO POR CURSOR (12-08, hallazgo #2 de velocidad): al posar
   // el mouse sobre un botón, su pantalla se empieza a descargar; para
@@ -102,6 +118,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       derecho: "consultas" as Derecho,
       permiso: "consultas" as Permiso,
       precargar: () => import("../pages/consultas/ConsultasPage.tsx"),
+    },
+    {
+      // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
+      name: "Conversaciones",
+      href: "/conversaciones",
+      icon: MessagesSquare,
+      section: "conversaciones",
+      precargar: () => import("../pages/conversaciones/ConversacionesPage.tsx"),
     },
     {
       name: "Clientes",
@@ -286,6 +310,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                 >
                   <Icon size={20} />
                   <span className="flex-1">{item.name}</span>
+                  {item.section === "conversaciones" &&
+                    Boolean(chats?.sin_responder) && (
+                      <span
+                        aria-label={`${String(chats?.sin_responder)} sin responder`}
+                        className="min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-amber-100 text-amber-800"
+                      >
+                        {chats?.sin_responder}
+                      </span>
+                    )}
                   {conCandado && <Lock size={14} className="text-gray-400" />}
                 </Link>
               );
