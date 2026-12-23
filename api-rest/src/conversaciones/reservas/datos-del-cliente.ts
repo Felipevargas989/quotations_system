@@ -84,6 +84,27 @@ export const huespedDe = (
   return { nombre, apellido, telefono, correo };
 };
 
+/** La ficha que ya tiene en Aloha: mismo correo y mismo nombre. El correo solo
+ *  no basta, una familia o una empresa comparten el suyo. */
+export const fichaDe = (
+  r: { nombre: string; correo: string },
+  visto: unknown,
+): string | null => {
+  const items = (visto as { items?: unknown } | null)?.items;
+  const nombre = llano(r.nombre).split(/\s+/)[0];
+  const suya = (Array.isArray(items) ? (items as unknown[]) : [])
+    .map((x) => (x ?? {}) as { id?: unknown; label?: unknown; email?: unknown })
+    .find(
+      (h) =>
+        typeof h.id === 'string' &&
+        typeof h.email === 'string' &&
+        typeof h.label === 'string' &&
+        h.email.toLowerCase() === r.correo &&
+        llano(h.label).split(/\s+/)[0] === nombre,
+    );
+  return (suya?.id as string | undefined) ?? null;
+};
+
 /** Que el cliente haya visto ese total antes de aceptar. */
 export const yaVioElTotal = (total: number, mensajes: Mensaje[]): boolean =>
   dichoPor(mensajes, 'sale').some((t) => montosDe(t).includes(total));

@@ -4,7 +4,11 @@
  * dos listas, y las de `Escritura` solo por `paraReservar` (doc 28 §22).
  */
 const MCP = 'https://mcp.hospitality.aloha.co/mcp';
-export type Lectura = 'get_bookings' | 'check_availability' | 'quote_stay';
+export type Lectura =
+  | 'get_bookings'
+  | 'check_availability'
+  | 'quote_stay'
+  | 'list_guests';
 export type Escritura = 'prepare_create_booking' | 'confirm_action';
 /** Llama una herramienta y devuelve lo que trajo. */
 export type Llamar<H extends string = Lectura> = (
