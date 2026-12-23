@@ -1393,7 +1393,8 @@ disponibilidad que tenemos»*. Sin migración.
 
 Felipe: *«cada canal debería tener una configuración y poder yo habilitar la
 respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en el
-§26 y reemplaza la variable `BELIA_SOLA`.
+§26 y reemplaza la variable `BELIA_SOLA`. **En producción desde
+el 23-12-2026** (PR #551); el canal quedó en «Sugiere».
 
 **En Canales, por canal** (solo el administrador que lo ve):
 
