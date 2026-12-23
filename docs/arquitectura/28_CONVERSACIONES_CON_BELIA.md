@@ -1497,11 +1497,11 @@ laboratorio; no está en producción.
 desde ahí, quedaba en manos de una persona para siempre, aunque nadie lo tomara.
 
 - **Retoma sola** cuando el cliente vuelve a escribir, si lo pasó por un dato que
-  faltaba o porque su respuesta no salió. Vuelve al estado que tenía
+  faltaba, por una rebaja (esa la ve el equipo) o porque su respuesta no salió. Vuelve al estado que tenía
   (`vuelve_a`), así que manda la configuración del canal.
 - **No lo retoma** si ya contestó alguien (también desde el teléfono), si alguien
-  está a cargo, o si el motivo es de una persona: una empresa, un reclamo, una
-  rebaja, un cambio, una cancelación, un pago, una transferencia, o una reserva o
+  está a cargo, o si el motivo es de una persona: una empresa, un reclamo, un
+  cambio, una cancelación, un pago, una transferencia, o una reserva o
   cotización por aprobar.
 - **Lo pendiente no se pierde:** el chat sigue sin leer hasta que alguien lo abra,
   y la nota queda.
