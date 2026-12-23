@@ -207,6 +207,7 @@ it('sin conectar dice qué queda, sin precio', async () => {
   const { ver, cotizo } = armar({ conectado: false });
   expect(await ver()).toMatchObject({
     cabanas: [{ cabana: 'Cabaña para 2 Personas', opciones: [] }],
+    aviso: expect.stringContaining('Hay cabaña libre') as string,
   });
   expect(cotizo()).toBe(0);
 });
