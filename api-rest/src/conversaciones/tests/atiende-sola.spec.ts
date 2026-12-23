@@ -2,7 +2,11 @@ import { mockPinoLogger } from '../../testing/mocks';
 import type { ReservaDelChat } from '../reservas/reservas.repository';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import { EnsayoService } from '../sola/ensayo.service';
-import { atiendeBelia, puedeDejarselo } from '../sola/quien-atiende';
+import {
+  atiendeBelia,
+  puedeDejarselo,
+  puedeRetomar,
+} from '../sola/quien-atiende';
 import { SIN_COTIZACION } from './piezas';
 
 /**
@@ -92,8 +96,8 @@ const armar = (
       ),
     ),
     anotar: jest.fn().mockResolvedValue(undefined),
-    cambiar: jest.fn((_i: number, _e: number, c: { estado?: string }) => {
-      if (c.estado) chat.estado = c.estado;
+    cambiar: jest.fn((_i: number, _e: number, c: object) => {
+      Object.assign(chat, c);
       return Promise.resolve();
     }),
   };
@@ -133,7 +137,21 @@ const armar = (
   servicio.conectar(enviar);
   const notas = () =>
     (chats.anotar.mock.calls as unknown[][]).map((c) => String(c[2]));
-  return { servicio, chats, chat, pagos, reservas, sugerencias, enviar, notas };
+  /** El cliente manda otro mensaje. */
+  const escribe = () => {
+    contestado = false;
+  };
+  return {
+    servicio,
+    chats,
+    chat,
+    pagos,
+    reservas,
+    sugerencias,
+    enviar,
+    notas,
+    escribe,
+  };
 };
 const dicho = (e: jest.Mock) => String((e.mock.calls[0] as unknown[])[2]);
 
@@ -204,6 +222,55 @@ describe('cuándo se lo deja a una persona', () => {
     await x.servicio.turno(1, 7);
     expect(x.chat.estado).toBe('persona');
     expect(x.notas()).toHaveLength(1);
+  });
+});
+
+describe('retoma sola lo que pasó (§33)', () => {
+  const PASO = { accion: 'pasar', nota: 'Falta un valor', puede_seguir: true };
+
+  it('el cliente vuelve a escribir y ella sigue, con lo pendiente a la vista', async () => {
+    const x = armar({ estado: 'nueva', canal: { belia: 'sola' } });
+    x.sugerencias.para.mockResolvedValueOnce({
+      estado: 'lista',
+      sugerencia: { ...SUGERENCIA, ...PASO },
+    });
+    await x.servicio.alLlegar(1, 7);
+    expect(x.chat).toMatchObject({ estado: 'persona', vuelve_a: 'nueva' });
+    x.escribe();
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(2);
+    expect(x.chat).toMatchObject({ estado: 'nueva', sin_leer: 1 });
+  });
+
+  it('si lo tiene que ver una persona, no', async () => {
+    const x = armar({ sugerencia: { ...PASO, puede_seguir: false } });
+    await x.servicio.alLlegar(1, 7);
+    x.escribe();
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat.estado).toBe('persona');
+  });
+
+  it('una reserva por aprobar no la retoma', async () => {
+    const x = armar({ guardadas: [LISTA], canal: { reserva_sola: false } });
+    await x.servicio.alLlegar(1, 7);
+    expect(x.chat).toMatchObject({ estado: 'persona', vuelve_a: null });
+  });
+
+  const chat = (o = {}) =>
+    ({ estado: 'persona', asignada_a: null, vuelve_a: 'nueva', ...o }) as never;
+  const dijo = (autor: string, estado = 'enviado') =>
+    ({ sentido: 'sale', autor, estado }) as never;
+
+  it.each([
+    ['nadie contestó', chat(), [dijo('belia')], true],
+    ['contestó una persona', chat(), [dijo('belia'), dijo('persona')], false],
+    ['contestó el teléfono', chat(), [dijo('belia'), dijo('afuera')], false],
+    ['está a cargo de alguien', chat({ asignada_a: 'u1' }), [], false],
+    ['se cerró', chat({ estado: 'cerrada' }), [], false],
+    ['lo que mandó no salió', chat(), [dijo('persona', 'fallo')], true],
+  ])('%s: %s', (_q, c, mensajes, si) => {
+    expect(puedeRetomar(c, mensajes)).toBe(si);
   });
 });
 

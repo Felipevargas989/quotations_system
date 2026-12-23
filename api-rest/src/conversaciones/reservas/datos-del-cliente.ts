@@ -65,6 +65,8 @@ export const loQueEscribio = (mensajes: Mensaje[]) => {
 export const huespedDe = (
   pedido: Record<string, unknown>,
   mensajes: Mensaje[],
+  /** El de WhatsApp: no hay que pedírselo. */
+  delChat: string | null = null,
 ): Huesped | { problema: string } => {
   const dato = (k: string) =>
     typeof pedido[k] === 'string' ? pedido[k].replace(/\s+/g, ' ').trim() : '';
@@ -79,8 +81,9 @@ export const huespedDe = (
   if (!escrito.correos.has(correo))
     return { problema: 'Falta el correo, o no es el que escribió: pídeselo.' };
 
-  const telefono = conPais(dato('telefono'));
-  if (!telefono || !escrito.tieneTelefono(telefono))
+  const dado = conPais(dato('telefono'));
+  const telefono = dado && escrito.tieneTelefono(dado) ? dado : delChat;
+  if (!telefono)
     return {
       problema: 'Falta el teléfono, o no es el que escribió: pídeselo.',
     };

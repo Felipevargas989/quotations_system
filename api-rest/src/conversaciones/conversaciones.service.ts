@@ -165,7 +165,7 @@ export class ConversacionesService {
     if (r.nuevo && m.adjuntos.length)
       void this.copiarArchivos(canal, r.conversacion_id);
     if (r.nuevo && m.sentido === 'entra')
-      void this.sola.turno(canal.company_id, r.conversacion_id);
+      void this.sola.alLlegar(canal.company_id, r.conversacion_id);
   }
 
   /** Los archivos también se copian aparte. Si algo falla, se vuelve a
@@ -352,6 +352,7 @@ export class ConversacionesService {
     await this.repo.cambiar(id, user.company_id, {
       asignada_a: quien?.id ?? null,
       asignada_nombre: quien?.nombre ?? null,
+      vuelve_a: null,
       // Con alguien a cargo, BelIA deja de contestar.
       ...(quien && conversacion.estado !== 'cerrada'
         ? { estado: 'persona' as const }
@@ -396,8 +397,12 @@ export class ConversacionesService {
   }
 
   async leida(id: number, user: User) {
-    await this.exigir(id, user);
-    await this.repo.cambiar(id, user.company_id, { sin_leer: 0 });
+    const { conversacion } = await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, {
+      sin_leer: 0,
+      // Visto lo que BelIA dejó pendiente, deja de marcarse.
+      ...(conversacion.estado === 'persona' ? {} : { vuelve_a: null }),
+    });
     return { ok: true };
   }
 
@@ -424,6 +429,7 @@ export class ConversacionesService {
     await this.repo.cambiar(id, user.company_id, {
       estado,
       pospuesta_hasta: null,
+      vuelve_a: null,
       ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
       ...(estado === 'belia'
         ? { asignada_a: null, asignada_nombre: null }

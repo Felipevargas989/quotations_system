@@ -72,6 +72,8 @@ export interface Conversacion {
   /** Quién está a cargo (migración 259). */
   asignada_a: string | null;
   asignada_nombre: string | null;
+  /** BelIA lo pasó y puede retomarlo: el estado que tenía (migración 267). */
+  vuelve_a: 'nueva' | 'belia' | null;
   /** El cliente de Eventia, confirmado por una persona (migración 260). */
   client_id: string | null;
   /** Quién está escribiendo una respuesta. Vale unos segundos. */
@@ -125,7 +127,7 @@ export interface Mensaje {
 }
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, client_id, escribe_id, escribe_nombre, escribe_en, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, client_id, escribe_id, escribe_nombre, escribe_en, created_at';
 const DEL_MENSAJE =
   'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
 const TOPE_DE_CHATS = 200;
