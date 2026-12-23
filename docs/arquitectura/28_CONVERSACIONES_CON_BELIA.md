@@ -1213,7 +1213,9 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   VDSQ-001034, pagos decía `cancelled` y `get_payment_links`, todavía `active`.
 - **Prueba real del 22-12-2026** (VDSQ-001034, cabaña para 2, $48.000): reserva,
   link, aviso con el link, plazo cumplido y «Liberar cabaña». Quedó cancelada
-  en Aloha y la cabaña volvió a estar disponible. **Sin probar:** un pago de
+  en Aloha y la cabaña volvió a estar disponible. Repetida con la VDSQ-001035
+  desde el chat, ya con la llave de pagos: al liberar, el link quedó anulado y
+  la nota lo dice. **Sin probar:** un pago de
   verdad por el link y el reloj de 5 minutos.
 - **Falta:** leer el comprobante de una transferencia y buscarlo en el banco, y
   que BelIA sepa en qué va la reserva cuando el cliente pregunta.
