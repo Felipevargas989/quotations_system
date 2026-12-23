@@ -127,6 +127,7 @@ export default function Chat({
   const fin = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLDivElement>(null);
   const alFinal = useRef(true);
+  const altoVisto = useRef(0);
   const quien = useAuth().user?.id ?? "";
   const [anotando, setAnotando] = useState(false);
   // Cada aviso escrito desde la reserva: la caja parte de nuevo con él.
@@ -156,10 +157,12 @@ export default function Chat({
   // aprobar) tiene que seguir a la vista, salvo que se esté leyendo arriba.
   useEffect(() => {
     if (!lista.current) return;
+    const caja = lista.current;
     const vigia = new ResizeObserver(() => {
+      altoVisto.current = caja.clientHeight;
       if (alFinal.current) fin.current?.scrollIntoView({ block: "nearest" });
     });
-    vigia.observe(lista.current);
+    vigia.observe(caja);
     return () => vigia.disconnect();
   }, []);
 
@@ -263,6 +266,8 @@ export default function Chat({
       <div
         ref={lista}
         onScroll={({ currentTarget: c }) => {
+          // Se achicó recién: esta medida ya no dice dónde estaba leyendo.
+          if (c.clientHeight !== altoVisto.current) return;
           alFinal.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
         }}
         className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3"
