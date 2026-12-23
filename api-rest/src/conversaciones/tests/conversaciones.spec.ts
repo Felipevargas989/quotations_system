@@ -11,6 +11,7 @@ import {
   verificarFirmaMeta,
 } from '../meta/entrada';
 import { ErrorDeMeta, explicarErrorDeMeta } from '../meta/meta.client';
+import { salidaYCotizaciones, USUARIO } from './piezas';
 
 /**
  * LA BANDEJA (doc 28, sprint 1). Lo que no puede fallar: que un aviso falso
@@ -56,6 +57,7 @@ const CANAL: Canal = {
   belia: 'sugiere',
   cuando: 'siempre',
   reserva_sola: false,
+  cotiza_sola: false,
 };
 const CHAT = {
   id: 7,
@@ -63,12 +65,6 @@ const CHAT = {
   contacto_id_externo: 'CLI',
   estado: 'persona',
 };
-const USUARIO = {
-  id: 'u1',
-  company_id: 1,
-  full_name: 'Persona de Prueba',
-  role: 'administrador',
-} as User;
 
 const armar = (
   o: {
@@ -162,6 +158,7 @@ const armar = (
     { delChat: () => Promise.resolve(null) } as never,
     { mirar: jest.fn() } as never,
     sola as never,
+    ...salidaYCotizaciones(env, repo, meta, archivos),
   );
   const llega = (cuerpo: unknown) => {
     const b = Buffer.from(JSON.stringify(cuerpo));

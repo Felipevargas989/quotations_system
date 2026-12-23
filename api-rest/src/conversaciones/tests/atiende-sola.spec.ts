@@ -3,6 +3,7 @@ import type { ReservaDelChat } from '../reservas/reservas.repository';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import { EnsayoService } from '../sola/ensayo.service';
 import { atiendeBelia, puedeDejarselo } from '../sola/quien-atiende';
+import { SIN_COTIZACION } from './piezas';
 
 /**
  * BELIA ATIENDE SOLA (doc 28 §26). Lo que no puede fallar: contestar un chat
@@ -126,6 +127,7 @@ const armar = (
     sugerencias as never,
     reservas as never,
     pagos as never,
+    SIN_COTIZACION,
     mockPinoLogger() as never,
   );
   servicio.conectar(enviar);

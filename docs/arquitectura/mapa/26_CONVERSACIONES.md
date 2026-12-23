@@ -18,6 +18,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Las fotos y archivos | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
 | La respuesta que sugiere BelIA | `api-rest/src/conversaciones/sugerencias/` (`lo-que-sugiere.ts`: lo que se le pide y la red de precios; `sugerencias.service.ts`: cuándo piensa y qué se hizo con ella); `frontend/src/pages/conversaciones/Sugerencia.tsx`. Lo que sabe, `cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md` |
 | BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
+| La cotización desde el chat (§32) | `api-rest/src/conversaciones/cotizaciones/` (`datos-del-evento.ts`: lo que se revisa; `cotizaciones-del-chat.service.ts`: crearla y mandarla; `avisos.ts`: el texto junto al PDF); `frontend/src/pages/conversaciones/Cotizacion.tsx`. Arma y revisa con las piezas de Cotizaciones |
+| Lo que sale por un canal | `api-rest/src/conversaciones/salida.service.ts` (texto o PDF, de una persona o de BelIA) |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
@@ -48,6 +50,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/reserva/:cual/link` | permiso `conversaciones` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
 | `POST /conversaciones/:id/reserva/:cual/liberar` | permiso `conversaciones` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
 | `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
+| `POST /conversaciones/:id/cotizacion/:cual` | permiso `conversaciones`, y `cotizaciones` de ese tipo de cliente | Crea el cliente y la cotización armada con lo que juntó BelIA (gasta IA, hasta un minuto) |
+| `POST /conversaciones/:id/cotizacion/:cual/enviar` | igual | Manda su PDF por el chat y la deja «Enviada» |
+| `PATCH /conversaciones/:id/cotizacion/:cual/descartar` | igual | Descarta los datos, sin crear nada |
 | `POST /conversaciones/ensayo` | administrador | Abre un chat de ensayo que atiende BelIA sola. Solo si hay un canal `prueba` |
 | `POST /conversaciones/ensayo/:id/mensaje` | administrador | Escribe como si fuera el cliente. Solo en un canal `prueba` |
 | `POST /conversaciones/ensayo/:id/simular` | administrador | `pagar` o `vencer` una reserva simulada |
@@ -92,6 +97,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **Quién contesta lo dice `atiendeBelia`** (doc 28 §31, `sola/quien-atiende.ts`), y nadie más lo decide: un chat `nueva` sigue lo que diga su canal; `belia` y `persona` son la decisión sobre ese chat. Contestar (también desde el teléfono), tomarlo o asignarlo lo deja en `persona`.
 - **A una empresa o institución no la atiende BelIA** (`sugerencias.service.ts`, `es_empresa`): pasa siempre a una persona, sin importar el tamaño y aunque la IA quiera seguir.
 - **Reservar sola** exige `reserva_sola` en el canal y, fuera de un ensayo, `ALOHA_RESERVAS`. En un ensayo la reserva y el link son simulados (sin `aloha_reserva_id`, `esSimulada`) y nada se escribe en Aloha. En los demás chats la sugerencia no sale sola (§18). Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
+- **Cotizar un evento** (doc 28 §32, migración 266, `cotizaciones_de_conversacion`): `preparar_cotizacion` solo guarda datos. Sale sola únicamente con `cotiza_sola` en el canal y `por_revisar` vacío; toda razón nueva para que la mire una persona se agrega en `armar`. El estado se toma antes de crear y antes de mandar (`pasar`): dos a la vez no la duplican. En un canal `prueba` no se marca «Enviada», porque eso parte los correos de seguimiento.
 - **El pago lo dice Aloha** (doc 28 §23): `PagoDeLaReservaService.revisar` mira cada 5 minutos las reservas que esperan pago; a las 48 horas sin pago avisa en el chat. Liberar lo aprueba una persona (`liberar`): la llave de sistema no cancela lo que no creó.
 - **La reserva la aprueba una persona** (doc 28 §22): `preparar_reserva` solo guarda la tarjeta, con datos que el cliente escribió y un total que ya vio. `ReservasDelChatService.reservar` es la única puerta que escribe en Aloha; toma la fila (`preparada` → `creando`) antes de llamar, para no reservar dos veces.
 - Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado, ni lo dio Aloha en esa consulta, sale con aviso y sin «Enviar así».
@@ -101,7 +107,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 7. Lo que falta
 
-- Mandar fotos y archivos al cliente.
+- Mandar fotos y archivos al cliente (solo sale el PDF de una cotización, por WhatsApp).
 - Un archivo que no se alcanzó a copiar se reintenta al abrir el chat, una vez por cada arranque del motor. Si el enlace de Meta ya venció, se perdió.
 - La pantalla pregunta cada 5 y 10 segundos; en vivo, sprint 3.
 

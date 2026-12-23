@@ -135,6 +135,23 @@ export class ArchivosDelChat {
     }
   }
 
+  /** La copia de un PDF que manda Eventia. */
+  async guardarDocumento(
+    companyId: number,
+    conversacionId: number,
+    d: { nombre: string; contenido: Buffer },
+  ): Promise<string> {
+    const { url } = await this.storage.guardarDelMotor(
+      companyId,
+      'conversaciones',
+      String(conversacionId),
+      d.nombre,
+      d.contenido,
+      'application/pdf',
+    );
+    return url;
+  }
+
   private async bajar(
     enlace: string,
     llave?: string,

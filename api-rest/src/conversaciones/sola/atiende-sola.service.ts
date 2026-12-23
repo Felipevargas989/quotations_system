@@ -7,6 +7,8 @@ import {
   type Canal,
   type Conversacion,
 } from '../conversaciones.repository';
+import { pesos } from '../cotizaciones/avisos';
+import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
 import {
   avisoDePago,
   avisoDePlazoCumplido,
@@ -41,6 +43,8 @@ type Enviar = (
  * BELIA ATIENDE SOLA (doc 28 §26 y §31). Qué chats son suyos lo dice
  * `atiendeBelia`, según la configuración del canal. Manda lo que antes solo
  * sugería y, si el canal tiene prendido reservar, reserva y manda el link.
+ * Con los datos de un evento crea la cotización; con «Cotizar eventos»
+ * prendido y sin nada que revisar, manda el PDF (§32).
  *
  * En un canal de prueba la reserva y el link son SIMULADOS: en Aloha no se
  * escribe nada. En uno de verdad hace falta además `ALOHA_RESERVAS`.
@@ -57,6 +61,7 @@ export class AtiendeSolaService {
     private readonly sugerencias: SugerenciasService,
     private readonly reservas: ReservasDelChatService,
     private readonly pagos: PagoDeLaReservaService,
+    private readonly cotizaciones: CotizacionesDelChatService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AtiendeSolaService.name);
@@ -113,7 +118,12 @@ export class AtiendeSolaService {
       const esta = await this.leer(empresa, chatId);
       if (!esta) return;
       const espera = loQueEspera(await this.chats.mensajes(chatId, empresa));
-      if (!espera) return;
+      if (!espera) {
+        // Contestado todo: ahora, su cotización. Armarla toma un minuto y el
+        // cliente pudo escribir otra cosa, así que se vuelve a mirar.
+        if (await this.cotizar(empresa, esta.canal, esta.chat)) continue;
+        return;
+      }
       const falta = SILENCIO_MS - (Date.now() - Date.parse(espera.enviado_en));
       if (falta > 0) {
         await this.esperar(falta + 200);
@@ -184,6 +194,56 @@ export class AtiendeSolaService {
     // Al pasar, la nota con el resumen ya la dejó `alResponder`.
     if (porQue) await this.pasar(empresa, chat.id, porQue);
     else if (s.accion === 'pasar') await this.pasar(empresa, chat.id);
+  }
+
+  /** Da el paso que le toque a la cotización del chat: crearla o mandarla.
+   *  Verdadero si queda otro por dar. */
+  private async cotizar(
+    empresa: number,
+    canal: Canal,
+    chat: Conversacion,
+  ): Promise<boolean> {
+    const c = await this.cotizaciones.guardada(empresa, chat.id);
+    const yo = this.quien(empresa);
+    try {
+      if (c?.estado === 'preparada') {
+        const lista = await this.cotizaciones.crear(yo, chat, c.id);
+        const n = String(lista.cotizacion?.quotation_number ?? '');
+        const total = Number(lista.cotizacion?.total_amount) || 0;
+        if (canal.cotiza_sola && !lista.por_revisar.length) return true;
+        await this.pasar(
+          empresa,
+          chat.id,
+          [
+            total
+              ? `Dejé armada la cotización N° ${n} por ${pesos(total)}. Revísala y mándala desde aquí.`
+              : `Creé el requerimiento N° ${n}, pero falta armarlo.`,
+            ...lista.por_revisar,
+          ].join('\n'),
+        );
+      } else if (
+        c?.estado === 'lista' &&
+        // La que creó una persona, la manda una persona.
+        !c.resuelta_por &&
+        !c.por_revisar.length &&
+        canal.cotiza_sola
+      ) {
+        const motivo = await this.cotizaciones.enviar(yo, canal, chat, c.id);
+        if (motivo)
+          await this.pasar(
+            empresa,
+            chat.id,
+            `La cotización está armada, pero no salió: ${motivo}`,
+          );
+      }
+    } catch (error) {
+      await this.pasar(
+        empresa,
+        chat.id,
+        `No terminé su cotización: ${mensajeDe(error)}`,
+      );
+    }
+    return false;
   }
 
   /** Reserva y crea el link. Lo que no resulte lo sigue una persona. */

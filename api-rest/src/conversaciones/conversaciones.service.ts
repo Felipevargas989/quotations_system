@@ -6,9 +6,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { randomUUID } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
-import { cifrar, descifrar } from 'src/aloha/conector/cifrado';
+import { cifrar } from 'src/aloha/conector/cifrado';
+import { tieneDerecho } from 'src/auth/derechos';
 import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { ArchivosDelChat } from './archivos.service';
@@ -21,9 +21,9 @@ import {
   type Conversacion,
   type Filtro,
 } from './conversaciones.repository';
+import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
 import {
   mensajesDelAviso,
-  resumenDe,
   verificarFirmaMeta,
   type MensajeQueLlega,
   type TipoDeCanal,
@@ -41,6 +41,7 @@ import {
 import type { MotivoDeCierre } from './motivos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
+import { mandaDocumentos, SalidaDelChat } from './salida.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
@@ -77,11 +78,13 @@ export class ConversacionesService {
     private readonly reservas: ReservasDelChatService,
     private readonly pagos: PagoDeLaReservaService,
     private readonly sola: AtiendeSolaService,
+    private readonly salida: SalidaDelChat,
+    private readonly cotizaciones: CotizacionesDelChatService,
   ) {
     this.logger.setContext(ConversacionesService.name);
     this.sola.conectar(
       async (canal, chat, texto) =>
-        (await this.salir(canal, chat, texto, null)) === null,
+        (await this.salida.salir(canal, chat, texto, null)) === null,
     );
   }
 
@@ -192,7 +195,7 @@ export class ConversacionesService {
         canal.tipo === 'whatsapp'
           ? m.nombre
           : await this.meta.nombreDe(
-              this.llaveDe(canal),
+              this.salida.llaveDe(canal),
               canal.tipo,
               m.contacto,
             );
@@ -210,20 +213,8 @@ export class ConversacionesService {
   /** Los archivos de WhatsApp se bajan con la llave; los demás, sin ella. */
   private llaveDeArchivos(canal: Canal): string | undefined {
     return canal.tipo === 'whatsapp' && canal.llave_cifrada
-      ? this.llaveDe(canal)
+      ? this.salida.llaveDe(canal)
       : undefined;
-  }
-
-  private llaveDe(canal: Canal): string {
-    if (!canal.llave_cifrada || !this.secreto)
-      throw new ErrorDeMeta('El canal no está conectado.');
-    try {
-      return descifrar(canal.llave_cifrada, this.secreto);
-    } catch {
-      throw new ErrorDeMeta(
-        'No se pudo leer la llave guardada. Hay que volver a conectar el canal.',
-      );
-    }
   }
 
   // ---- La bandeja ----
@@ -250,13 +241,14 @@ export class ConversacionesService {
 
   async chat(id: number, user: User) {
     const { conversacion, canal } = await this.exigir(id, user);
-    const [mensajes, notas, cierre, reserva] = await Promise.all([
+    const [mensajes, notas, cierre, reserva, cotizacion] = await Promise.all([
       this.repo.mensajes(id, user.company_id),
       this.repo.notas(id, user.company_id),
       conversacion.estado === 'cerrada'
         ? this.repo.ultimoCierre(id, user.company_id)
         : null,
       this.reservas.delChat(user.company_id, id),
+      this.cotizaciones.delChat(user, id),
     ]);
     if (mensajes.some((m) => m.adjuntos.length))
       void this.copiarArchivos(canal, id);
@@ -276,6 +268,7 @@ export class ConversacionesService {
       notas,
       cierre,
       reserva,
+      cotizacion,
       escribe: this.quienEscribe(conversacion, user),
       atiende_belia: deBelia,
       se_puede_dejar: puedeDejarselo(canal, user.role),
@@ -387,7 +380,8 @@ export class ConversacionesService {
   }
 
   /** El chat y su canal. Uno de un canal que no ve, para ella no existe. */
-  private async exigir(
+  /** El chat y su canal, si esa persona lo ve. Lo pide toda puerta. */
+  async exigir(
     id: number,
     user: User,
   ): Promise<{ conversacion: Conversacion; canal: Canal }> {
@@ -537,6 +531,35 @@ export class ConversacionesService {
     return { ok: true };
   }
 
+  // ---- La cotización que dejó lista BelIA (doc 28 §32) ----
+
+  async crearCotizacion(id: number, user: User, cual: number) {
+    const { conversacion } = await this.exigir(id, user);
+    await this.cotizaciones.exigirQueLaVea(user, id, cual);
+    await this.cotizaciones.crear(user, conversacion, cual);
+    return this.cotizaciones.delChat(user, id);
+  }
+
+  async enviarCotizacion(id: number, user: User, cual: number) {
+    const { conversacion, canal } = await this.exigir(id, user);
+    await this.cotizaciones.exigirQueLaVea(user, id, cual);
+    const motivo = await this.cotizaciones.enviar(
+      user,
+      canal,
+      conversacion,
+      cual,
+    );
+    if (motivo) throw new BadRequestException(`No salió: ${motivo}`);
+    return this.cotizaciones.delChat(user, id);
+  }
+
+  async descartarCotizacion(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.cotizaciones.exigirQueLaVea(user, id, cual);
+    await this.cotizaciones.descartar(user, id, cual);
+    return { ok: true };
+  }
+
   async responder(
     id: number,
     user: User,
@@ -556,7 +579,7 @@ export class ConversacionesService {
         'El mensaje es muy largo para Instagram. Sepáralo en dos.',
       );
 
-    const motivo = await this.salir(canal, conversacion, texto, user);
+    const motivo = await this.salida.salir(canal, conversacion, texto, user);
     if (motivo !== null) return { enviado: false, motivo };
     await this.repo.tomarSiEstaLibre(id, user.company_id, {
       id: user.id,
@@ -564,78 +587,6 @@ export class ConversacionesService {
     });
     await this.sugerencias.alResponder(user, id, texto, sugerencia);
     return { enviado: true, motivo: null };
-  }
-
-  /** Anota, manda y pone al día el chat. Sin `user`, lo escribe BelIA.
-   *  Devuelve por qué no salió, o null si salió. */
-  private async salir(
-    canal: Canal,
-    conversacion: Conversacion,
-    texto: string,
-    user: User | null,
-  ): Promise<string | null> {
-    const { id } = conversacion;
-    const empresa = canal.company_id;
-    // Primero queda anotado: si el motor se cae a medio camino, se ve.
-    const mensajeId = await this.repo.anotarSalida(
-      empresa,
-      id,
-      texto,
-      user
-        ? { id: user.id, nombre: user.full_name }
-        : { id: null, nombre: 'BelIA' },
-      user ? 'persona' : 'belia',
-    );
-
-    let idExterno: string;
-    try {
-      idExterno = await this.mandar(canal, conversacion, texto);
-    } catch (error) {
-      if (!(error instanceof ErrorDeMeta)) throw error;
-      await this.repo.marcarFallo(mensajeId, error.message);
-      if (error.codigo === 190)
-        await this.repo.cambiarCanal(canal.id, empresa, {
-          ultimo_error: error.message,
-        });
-      return error.message;
-    }
-
-    await this.repo.marcarEnviado(mensajeId, id, idExterno);
-    await this.repo.cambiar(id, empresa, {
-      ultimo_mensaje: resumenDe(texto, []),
-      ultimo_mensaje_en: new Date().toISOString(),
-      ultimo_sentido: 'sale',
-      sin_leer: 0,
-      pospuesta_hasta: null,
-      escribe_en: null,
-      // Responde una persona: el chat es suyo y BelIA deja de contestar.
-      ...(user && conversacion.estado !== 'persona'
-        ? { estado: 'persona' }
-        : {}),
-    });
-    return null;
-  }
-
-  private async mandar(
-    canal: Canal,
-    conversacion: Conversacion,
-    texto: string,
-  ): Promise<string> {
-    // El canal de ensayo no sale a ninguna parte.
-    if (canal.tipo === 'prueba') return `prueba-${randomUUID()}`;
-    if (canal.tipo === 'whatsapp')
-      return this.meta.enviarWhatsapp(
-        this.llaveDe(canal),
-        canal.id_externo,
-        conversacion.contacto_id_externo,
-        texto,
-      );
-    return this.meta.enviar(
-      this.llaveDe(canal),
-      canal.pagina_id ?? canal.id_externo,
-      conversacion.contacto_id_externo,
-      texto,
-    );
   }
 
   // ---- Los canales ----
@@ -653,6 +604,9 @@ export class ConversacionesService {
       reserva_sola: c.reserva_sola,
       /** Si aquí se puede prender que reserve sola. */
       puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
+      cotiza_sola: c.cotiza_sola,
+      puede_cotizar:
+        mandaDocumentos(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),
     }));
   }
@@ -664,7 +618,10 @@ export class ConversacionesService {
     await this.repo.cambiarCanal(
       id,
       user.company_id,
-      cambiosDelCanal(canal, dto, this.reservas.puedeReservar),
+      cambiosDelCanal(canal, dto, {
+        reservar: this.reservas.puedeReservar,
+        cotizar: tieneDerecho(user.derechos, 'cotizar_con_ia'),
+      }),
     );
     this.logger.info(
       { canal: id, usuario: user.id, cambios: dto },
