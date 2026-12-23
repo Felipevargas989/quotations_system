@@ -34,6 +34,8 @@ const CANAL: Canal = {
   cuando: "siempre",
   reserva_sola: false,
   puede_reservar: false,
+  cotiza_sola: false,
+  puede_cotizar: false,
   privado: true,
 };
 const ver = (ui: JSX.Element) =>
@@ -61,6 +63,14 @@ describe("la configuración de un canal", () => {
     expect(
       screen.getByRole("switch", { name: "Reservar cabañas con cobro" }),
     ).toHaveProperty("disabled", true);
+  });
+
+  it("cotizar eventos se prende donde se puede mandar el PDF", async () => {
+    abrir({ puede_cotizar: true });
+    fireEvent.click(screen.getByRole("switch", { name: "Cotizar eventos" }));
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, { cotiza_sola: true }),
+    );
   });
 
   it("con Aloha habilitado, se prende", async () => {

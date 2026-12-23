@@ -3,13 +3,7 @@ import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import type { Canal } from '../conversaciones.repository';
 import { ConversacionesService } from '../conversaciones.service';
-
-const USUARIO = {
-  id: 'u1',
-  company_id: 1,
-  full_name: 'Persona de Prueba',
-  role: 'administrador',
-} as User;
+import { salidaYCotizaciones, USUARIO } from './piezas';
 
 const armar = (o: { canal?: Partial<Canal> } = {}) => {
   const canal = {
@@ -47,6 +41,7 @@ const armar = (o: { canal?: Partial<Canal> } = {}) => {
     { puedeReservar: false } as never,
     nada,
     { conectar: jest.fn(), turno: jest.fn().mockResolvedValue(0) } as never,
+    ...salidaYCotizaciones({}, repo),
   );
   return { servicio, repo };
 };
@@ -71,6 +66,19 @@ describe('cómo atiende cada canal (doc 28 §31)', () => {
       x.servicio.configurar(5, USUARIO, { reserva_sola: true }),
     ).rejects.toThrow('Aloha');
     expect(x.repo.cambiarCanal).not.toHaveBeenCalled();
+  });
+
+  it('cotizar sola: donde sale el PDF y con un plan que cotiza con IA', async () => {
+    const con = { ...USUARIO, derechos: ['cotizar_con_ia'] } as User;
+    const pedir = (tipo: Canal['tipo'], user: User) => {
+      const x = armar({ canal: { tipo } });
+      return x.servicio.configurar(5, user, { cotiza_sola: true });
+    };
+    await expect(pedir('messenger', con)).rejects.toThrow('cotizaciones');
+    await expect(
+      pedir('whatsapp', { ...USUARIO, derechos: [] } as User),
+    ).rejects.toThrow('cotizaciones');
+    await expect(pedir('whatsapp', con)).resolves.toBeDefined();
   });
 
   it('«Que siga BelIA» y «Lo tomo yo»', async () => {

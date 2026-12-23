@@ -1404,7 +1404,7 @@ el 23-12-2026** (PR #551); el canal quedó en «Sugiere».
 | BelIA | Apagada (ni sugiere) · Sugiere (la de partida) · Responde sola |
 | Cuándo responde sola | Siempre · Solo de noche, de 19:00 a 9:00; de día, sugiere |
 | Reservar cabañas con cobro | Apagado, la deja preparada y una persona la aprueba. Con candado hasta que Aloha lo autorice (`ALOHA_RESERVAS`) |
-| Cotizar eventos | Con candado: por construir (sprint 7). Pedirá los datos, llenará la ficha y mandará el PDF por el chat |
+| Cotizar eventos | Apagado, la deja armada y una persona la manda. Prendido, manda el PDF sola (§32) |
 
 - **No hay lista de «a quién le responde sola».** Felipe: *«si son muchos
   chats (…) eso no me convence»*. El canal vale para todos y cada chat tiene un
@@ -1428,3 +1428,55 @@ día lo simplificó: *«cualquier empresa a persona»*.
 - Los eventos de particulares también los termina una persona, con los datos ya
   juntos. Cuando BelIA cotice sola, sobre el monto de cotización grande de Mi
   empresa no saldrá ninguna sin que la revise una persona.
+
+## 32. Cotizar un evento desde el chat (23-12-2026)
+
+Felipe: *«cotizar desde Eventia automático. Pidiendo los datos, rellenando la
+ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 266.
+En el laboratorio.
+
+**Los pasos:**
+
+1. BelIA junta los datos conversando y llama a `preparar_cotizacion`: guarda los
+   datos, no crea nada. El motor revisa que sean 10 personas o más, que la fecha
+   sea futura y que el nombre, el correo y el teléfono los haya escrito el
+   cliente. En WhatsApp el teléfono es el del chat y no se pide.
+2. Se crea el cliente, el requerimiento y la cotización, con la misma pieza de
+   «✨ Crear con IA»: precios del catálogo y sin descuento.
+3. Sale el PDF de siempre por el chat, con un texto fijo: número, fecha, personas,
+   total y el abono con que se reserva. La cotización queda «Enviada» y anotada en
+   su seguimiento.
+
+| Cómo está el canal | Qué pasa |
+|---|---|
+| Sugiere | La tarjeta del chat muestra los datos. Una persona aprieta «Crear cotización» y después «Enviar por el chat» |
+| Responde sola, interruptor apagado | BelIA la crea y la arma; pasa el chat para que una persona la mande |
+| Responde sola, interruptor prendido | BelIA la crea, la arma y la manda, salvo lo de abajo |
+
+**No la manda sola, y pasa el chat diciendo por qué, si:**
+
+- pasa del monto de cotización grande de Mi empresa;
+- ese día ya hay un evento aceptado;
+- se quedan a alojar (hay que mirar las cabañas en Aloha);
+- el evento es en menos de 3 días;
+- lleva un descuento, le falta algo grave, o la IA anotó que algo no lo tenemos;
+- el cliente se parece a otro que ya existe, o su ficha es de una empresa;
+- la IA no pudo armarla: queda el requerimiento con los datos.
+
+**Otras reglas:**
+
+- Solo particulares y clubes de adulto mayor: las empresas pasan antes (§31).
+- La misma ficha de cliente, solo con el mismo correo y el mismo nombre. Con uno
+  de los dos se crea aparte y se avisa: un correo ajeno no puede traer la ficha
+  de otra persona al chat.
+- Una cotización por chat. Si quiere cambiarla, aceptarla o pagarla, lo ve una
+  persona.
+- Si el cliente escribe mientras se arma, BelIA contesta eso primero y después
+  manda el PDF; si pidió un cambio, el chat pasa y el PDF no sale.
+- Por WhatsApp. Messenger e Instagram, cuando se conecten.
+- En la tarjeta, el total y los botones son para quien trabaja las cotizaciones
+  de ese tipo de cliente.
+- En un ensayo la cotización se crea en el laboratorio y el PDF queda en el chat;
+  no sale a nadie ni se marca «Enviada».
+- Lo que escribe el cliente llega a la IA que arma como pedido del cliente, no
+  como instrucción del equipo.

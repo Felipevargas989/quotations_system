@@ -197,14 +197,23 @@ export default function ConfigurarCanal({
           </Funcion>
           <Funcion
             titulo="Cotizar eventos"
-            detalle="Hoy junta los datos y le pasa el chat al equipo."
+            detalle={
+              c.cotiza_sola
+                ? "Cuando responde sola, crea la cotización y manda el PDF por el chat."
+                : "La deja armada y una persona la manda."
+            }
           >
             <Interruptor
               etiqueta="Cotizar eventos"
-              prendido={false}
-              candado
-              motivo="Todavía no está construido"
-              onCambiar={() => undefined}
+              prendido={c.cotiza_sola}
+              ocupado={ocupado}
+              candado={!c.puede_cotizar}
+              motivo={
+                c.puede_cotizar
+                  ? undefined
+                  : "Por ahora, solo por WhatsApp y con un plan que cotiza con IA"
+              }
+              onCambiar={(cotiza_sola) => guardar.mutate({ cotiza_sola })}
             />
           </Funcion>
           <p className="text-xs text-gray-600">

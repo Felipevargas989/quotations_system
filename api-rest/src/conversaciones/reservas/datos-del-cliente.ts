@@ -27,13 +27,38 @@ export interface Huesped {
 }
 
 /** El teléfono con su país: uno chileno puede venir sin el +56. */
-const conPais = (telefono: string): string | null => {
+export const conPais = (telefono: string): string | null => {
   const n = telefono.replace(/\D/g, '');
   if (/^9\d{8}$/.test(n)) return `+56${n}`;
   if (/^569\d{8}$/.test(n)) return `+${n}`;
   return telefono.trim().startsWith('+') && n.length >= 10 && n.length <= 15
     ? `+${n}`
     : null;
+};
+
+/** Lo que el cliente escribió, para comparar lo que entrega la IA. */
+export const loQueEscribio = (mensajes: Mensaje[]) => {
+  const textos = dichoPor(mensajes, 'entra');
+  const palabrasDe = (t: string) =>
+    llano(t)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+  const palabras = new Set(palabrasDe(textos.join(' ')));
+  return {
+    loEscribio: (t: string) =>
+      palabrasDe(t).length > 0 && palabrasDe(t).every((p) => palabras.has(p)),
+    escrito: {
+      /** Las palabras con forma de correo, sin el punto final. */
+      correos: new Set(
+        textos
+          .flatMap((t) => t.toLowerCase().split(/[\s,;:<>()]+/))
+          .map((p) => p.replace(/[.!?]+$/, ''))
+          .filter((p) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(p)),
+      ),
+      tieneTelefono: (telefono: string) =>
+        textos.some((t) => t.replace(/\D/g, '').includes(telefono.slice(-8))),
+    },
+  };
 };
 
 /** Los datos del huésped, o qué le falta pedir. */
@@ -43,18 +68,7 @@ export const huespedDe = (
 ): Huesped | { problema: string } => {
   const dato = (k: string) =>
     typeof pedido[k] === 'string' ? pedido[k].replace(/\s+/g, ' ').trim() : '';
-  const escrito = dichoPor(mensajes, 'entra');
-  const palabras = new Set(
-    llano(escrito.join(' '))
-      .split(/[^a-z0-9]+/)
-      .filter(Boolean),
-  );
-  const loEscribio = (t: string) =>
-    Boolean(t) &&
-    llano(t)
-      .split(/[^a-z0-9]+/)
-      .filter(Boolean)
-      .every((p) => palabras.has(p));
+  const { escrito, loEscribio } = loQueEscribio(mensajes);
 
   const nombre = dato('nombre');
   const apellido = dato('apellido');
@@ -62,22 +76,11 @@ export const huespedDe = (
     return { problema: 'Falta el nombre y el apellido: pídeselos.' };
 
   const correo = dato('correo').toLowerCase();
-  if (
-    !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(correo) ||
-    !escrito.some((t) =>
-      t
-        .toLowerCase()
-        .split(/[\s,;:<>()]+/)
-        .some((p) => p.replace(/[.!?]+$/, '') === correo),
-    )
-  )
+  if (!escrito.correos.has(correo))
     return { problema: 'Falta el correo, o no es el que escribió: pídeselo.' };
 
   const telefono = conPais(dato('telefono'));
-  if (
-    !telefono ||
-    !escrito.some((t) => t.replace(/\D/g, '').includes(telefono.slice(-8)))
-  )
+  if (!telefono || !escrito.tieneTelefono(telefono))
     return {
       problema: 'Falta el teléfono, o no es el que escribió: pídeselo.',
     };

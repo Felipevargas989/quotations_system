@@ -297,6 +297,42 @@ export class ConversacionesController {
     return this.conversaciones.descartarReserva(id, user, cual);
   }
 
+  // Crea y arma la cotización con lo que juntó BelIA (§32).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/cotizacion/:cual')
+  crearCotizacion(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.crearCotizacion(id, user, cual);
+  }
+
+  // Manda su PDF por el chat (§32).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/cotizacion/:cual/enviar')
+  enviarCotizacion(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.enviarCotizacion(id, user, cual);
+  }
+
+  // Descarta los datos sin crear nada (§32).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch(':id/cotizacion/:cual/descartar')
+  descartarCotizacion(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.descartarCotizacion(id, user, cual);
+  }
+
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Patch(':id/estado')

@@ -23,11 +23,11 @@ import {
   type Conversacion,
   type Mensaje,
 } from '../conversaciones.repository';
+import type { DatosDelEvento } from '../cotizaciones/cotizaciones-del-chat.repository';
+import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
+import { cambioDeLaCotizacion } from '../cotizaciones/para-belia';
 import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
-import {
-  cambioDeLaReserva,
-  type ReservaParaBelia,
-} from '../reservas/para-belia';
+import { cambioDeLaReserva } from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { DatosDeReserva, Quien } from '../reservas/reservas.repository';
 import {
@@ -39,6 +39,7 @@ import {
   loQueEspera,
   loQueHayQueRevisar,
   PREPARAR_RESERVA,
+  prepararCotizacion,
 } from './lo-que-sugiere';
 import {
   SugerenciasRepository,
@@ -78,6 +79,7 @@ export class SugerenciasService {
     private readonly estadias: EstadiasDeAlohaService,
     private readonly reservas: ReservasDelChatService,
     private readonly pagos: PagoDeLaReservaService,
+    private readonly cotizaciones: CotizacionesDelChatService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SugerenciasService.name);
@@ -131,7 +133,8 @@ export class SugerenciasService {
     }
     const nueva = this.pensar(
       companyId,
-      chat.id,
+      chat,
+      canal,
       espera.id,
       mensajes,
       ya?.id,
@@ -140,11 +143,18 @@ export class SugerenciasService {
     return nueva;
   }
 
-  /** Se escribió antes de que la reserva cambiara: ya no es cierta. */
+  /** Se escribió antes de que cambiara su reserva o le llegara su
+   *  cotización: ya no es cierta. */
   private async quedoVieja(companyId: number, chatId: number, s: Sugerencia) {
     if (s.estado !== 'propuesta') return false;
-    const r = await this.pagos.guardada(companyId, chatId);
-    return cambioDeLaReserva(r) > Date.parse(s.created_at);
+    const [r, c] = await Promise.all([
+      this.pagos.guardada(companyId, chatId),
+      this.cotizaciones.guardada(companyId, chatId),
+    ]);
+    return (
+      Math.max(cambioDeLaReserva(r), cambioDeLaCotizacion(c)) >
+      Date.parse(s.created_at)
+    );
   }
 
   private aLaVista(s: Sugerencia | null): RespuestaSugerida {
@@ -155,11 +165,13 @@ export class SugerenciasService {
 
   private async pensar(
     companyId: number,
-    chatId: number,
+    chat: Conversacion,
+    canal: Canal,
     mensajeId: number,
     mensajes: Mensaje[],
     anterior?: number,
   ): Promise<RespuestaSugerida> {
+    const chatId = chat.id;
     const mes = `${hoyEnChile().slice(0, 7)}-01`;
     const gastado = await this.repo.gastado(
       companyId,
@@ -170,15 +182,24 @@ export class SugerenciasService {
     const sabe = cerebroPara(companyId, 'atender');
     const modelo = this.modelo;
     try {
-      const suya = await this.pagos.paraBelia(companyId, chatId);
+      const [suya, suCotizacion, puede] = await Promise.all([
+        this.pagos.paraBelia(companyId, chatId),
+        this.cotizaciones.paraBelia(companyId, chatId),
+        this.cotizaciones.seCotiza(companyId, canal),
+      ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
-      const { r, precios, reserva } = await this.conversar(
+      const { r, precios, reserva, evento } = await this.conversar(
         companyId,
         modelo,
         sabe,
         mensajes,
-        suya,
+        {
+          reserva: suya,
+          cotizacion: suCotizacion,
+          puede,
+          telefono: this.cotizaciones.telefonoDe(canal, chat),
+        },
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
       if (r.stop_reason !== 'end_turn')
@@ -208,6 +229,8 @@ export class SugerenciasService {
       // algo que confirmar.
       if (reserva)
         await this.reservas.guardar(companyId, chatId, mensajeId, reserva);
+      if (evento && !empresa)
+        await this.cotizaciones.guardar(companyId, chatId, mensajeId, evento);
       const s = {
         mensaje_id: mensajeId,
         accion,
@@ -239,18 +262,33 @@ export class SugerenciasService {
     modelo: string,
     sabe: string,
     mensajes: Mensaje[],
-    suya: ReservaParaBelia | null,
+    suyo: {
+      reserva: Awaited<ReturnType<PagoDeLaReservaService['paraBelia']>>;
+      cotizacion: Awaited<ReturnType<CotizacionesDelChatService['paraBelia']>>;
+      puede: Awaited<ReturnType<CotizacionesDelChatService['seCotiza']>>;
+      telefono: string | null;
+    },
   ): Promise<{
     r: Anthropic.Message;
     precios: number[];
     reserva?: DatosDeReserva;
+    evento?: DatosDelEvento;
   }> {
-    const precios: number[] = [...(suya?.montos ?? [])];
+    const { reserva: suya, cotizacion, puede, telefono } = suyo;
+    const precios: number[] = [
+      ...(suya?.montos ?? []),
+      ...(cotizacion?.montos ?? []),
+    ];
     let reserva: DatosDeReserva | undefined;
+    let evento: DatosDelEvento | undefined;
     const messages: Anthropic.MessageParam[] = [
       {
         role: 'user',
-        content: conversacionParaBelia(mensajes, suya?.datos),
+        content: conversacionParaBelia(mensajes, {
+          ...(suya && { reserva_de_este_chat: suya.datos }),
+          ...(cotizacion && { cotizacion_de_este_chat: cotizacion.datos }),
+          ...(telefono && { telefono_del_chat: 'lo tenemos' }),
+        }),
       },
     ];
     for (let vuelta = 0; ; vuelta++) {
@@ -263,7 +301,11 @@ export class SugerenciasService {
           effort: 'medium',
           format: jsonSchemaOutputFormat(ESQUEMA),
         },
-        tools: [CONSULTAR_CABANAS, PREPARAR_RESERVA],
+        tools: [
+          CONSULTAR_CABANAS,
+          PREPARAR_RESERVA,
+          ...(puede ? [prepararCotizacion(puede)] : []),
+        ],
         // Con las consultas gastadas, contesta con lo que tiene.
         tool_choice: { type: vuelta < TOPE_DE_CONSULTAS ? 'auto' : 'none' },
         system: [
@@ -290,7 +332,7 @@ export class SugerenciasService {
         inicio,
       });
       if (r.stop_reason !== 'tool_use' || vuelta >= TOPE_DE_CONSULTAS)
-        return { r, precios, reserva };
+        return { r, precios, reserva, evento };
       const respuestas = await Promise.all(
         r.content
           .filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
@@ -317,6 +359,32 @@ export class SugerenciasService {
                         tarifa: lista.datos.tarifa,
                         total: lista.datos.total,
                         ojo: 'Todavía no está reservada: la confirma el equipo.',
+                      }
+                    : lista,
+                ),
+              };
+            }
+            if (puede && b.name === 'preparar_cotizacion') {
+              const lista = cotizacion?.hecha
+                ? {
+                    problema:
+                      'Ya tiene una cotización en este chat. Si quiere otra o cambiarla, pasa el chat.',
+                  }
+                : this.cotizaciones.preparar(
+                    (b.input ?? {}) as Record<string, unknown>,
+                    mensajes,
+                    puede,
+                    telefono,
+                  );
+              if ('datos' in lista) evento = lista.datos;
+              return {
+                type: 'tool_result',
+                tool_use_id: b.id,
+                content: JSON.stringify(
+                  'datos' in lista
+                    ? {
+                        lista: true,
+                        ojo: 'Todavía no hay valor ni fecha reservada: dile que se la estamos preparando.',
                       }
                     : lista,
                 ),
