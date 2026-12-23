@@ -4,6 +4,7 @@ import { BedDouble } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
 import {
+  crearLinkDePago,
   descartarReserva,
   reservarCabana,
   type ReservaDelChat,
@@ -18,6 +19,8 @@ const CABECERA = {
   creando: "Reservando en Aloha…",
   reservada: "Reservada en Aloha",
   por_revisar: "Revísala en Aloha",
+  confirmada: "Reserva confirmada",
+  liberada: "Reserva cancelada: la cabaña quedó libre",
 };
 
 /** La cabaña que BelIA dejó lista (doc 28 §22). La reserva una persona. */
@@ -50,8 +53,18 @@ export default function Reserva({
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo descartar")),
     onSettled: onCambio,
   });
-  const ocupada = reservar.isPending || descartar.isPending;
+  const link = useMutation({
+    mutationFn: () => crearLinkDePago(chat, r.id),
+    onSuccess: () => toast.success("Link de pago creado"),
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo crear")),
+    onSettled: () => {
+      setConfirma(false);
+      return onCambio();
+    },
+  });
+  const ocupada = reservar.isPending || descartar.isPending || link.isPending;
   const alerta = r.estado === "por_revisar";
+  const vencida = !!r.vence_en && Date.parse(r.vence_en) < Date.now();
 
   return (
     <section
@@ -81,11 +94,42 @@ export default function Reserva({
       </p>
       {alerta && (
         <p className="mt-1 text-xs text-amber-900">
-          Aloha no confirmó si quedó creada. Mírala ahí antes de hacer otra.
+          {r.pagado
+            ? `Está cancelada en Aloha y tiene ${pesos(r.pagado)} pagados.`
+            : "Aloha no confirmó si quedó creada. Mírala ahí antes de hacer otra."}
         </p>
       )}
-      {r.estado === "reservada" && (
+      {r.estado === "confirmada" && (
+        <p className="mt-1 text-xs font-medium text-emerald-800">
+          {r.pagado
+            ? `Pagó ${pesos(r.pagado)} de ${pesos(r.total)}`
+            : "Confirmada en Aloha, sin pago registrado"}
+        </p>
+      )}
+      {r.estado === "reservada" && confirma && (
+        <div className="mt-2">
+          <ConfirmInline
+            question={`Crea en Aloha un link por ${pesos(r.una_noche)}, una noche. ¿Crearlo?`}
+            yesLabel="Sí, crear"
+            tono="exito"
+            busy={ocupada}
+            onYes={() => link.mutate()}
+            onNo={() => setConfirma(false)}
+          />
+        </div>
+      )}
+      {r.estado === "reservada" && !confirma && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+          {!r.link_pago && (
+            <button
+              type="button"
+              disabled={ocupada || !r.se_puede}
+              onClick={() => setConfirma(true)}
+              className="px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 whitespace-nowrap disabled:opacity-50"
+            >
+              Crear link de pago
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onAvisar(textoDeReserva(r))}
@@ -94,7 +138,12 @@ export default function Reserva({
             Escribir el aviso
           </button>
           {r.vence_en && (
-            <span>Falta el pago. Plazo: {cuandoVence(r.vence_en)}</span>
+            <span className={vencida ? "font-medium text-amber-800" : ""}>
+              {vencida
+                ? "Se cumplió el plazo sin pago: "
+                : "Falta el pago. Plazo: "}
+              {cuandoVence(r.vence_en)}
+            </span>
           )}
         </div>
       )}

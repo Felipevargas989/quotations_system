@@ -17,6 +17,7 @@ import {
   type Mensaje,
 } from '../conversaciones.repository';
 import { fichaDe, huespedDe, yaVioElTotal } from './datos-del-cliente';
+import { unaNoche } from './links';
 import {
   ReservasDelChatRepository,
   type DatosDeReserva,
@@ -149,7 +150,11 @@ export class ReservasDelChatService {
       // Los códigos de Aloha no salen a la pantalla.
       unidad_id: undefined,
       tarifa_id: undefined,
+      aloha_reserva_id: undefined,
       total: Number(r.total),
+      una_noche: unaNoche(r),
+      link_monto: r.link_monto === null ? null : Number(r.link_monto),
+      pagado: r.pagado === null ? null : Number(r.pagado),
       estado: colgada ? ('por_revisar' as const) : r.estado,
       se_puede: this.conector.puedeReservar,
     };

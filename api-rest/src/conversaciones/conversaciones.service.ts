@@ -28,6 +28,7 @@ import {
 } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 import type { MotivoDeCierre } from './motivos';
+import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
 
@@ -61,6 +62,7 @@ export class ConversacionesService {
     private readonly logger: PinoLogger,
     private readonly sugerencias: SugerenciasService,
     private readonly reservas: ReservasDelChatService,
+    private readonly pagos: PagoDeLaReservaService,
   ) {
     this.logger.setContext(ConversacionesService.name);
   }
@@ -440,6 +442,12 @@ export class ConversacionesService {
   async reservar(id: number, user: User, cual: number) {
     await this.exigir(id, user);
     await this.reservas.reservar(user, id, cual);
+    return this.reservas.delChat(user.company_id, id);
+  }
+
+  async crearLink(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.pagos.crearLink(user, id, cual);
     return this.reservas.delChat(user.company_id, id);
   }
 

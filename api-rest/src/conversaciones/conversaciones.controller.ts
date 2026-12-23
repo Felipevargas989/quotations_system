@@ -239,6 +239,18 @@ export class ConversacionesController {
     return this.conversaciones.reservar(id, user, cual);
   }
 
+  // El link de pago de esa reserva, por una noche (§23).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/reserva/:cual/link')
+  crearLink(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.crearLink(id, user, cual);
+  }
+
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Patch(':id/reserva/:cual/descartar')

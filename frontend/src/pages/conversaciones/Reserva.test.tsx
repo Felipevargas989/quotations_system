@@ -13,8 +13,10 @@ import type { ReservaDelChat } from "../../services/conversaciones.service";
 import Reserva from "./Reserva";
 
 const reservarCabana = vi.fn();
+const crearLinkDePago = vi.fn();
 vi.mock("../../services/conversaciones.service", () => ({
   reservarCabana: (...a: unknown[]) => reservarCabana(...a) as unknown,
+  crearLinkDePago: (...a: unknown[]) => crearLinkDePago(...a) as unknown,
   descartarReserva: vi.fn(),
 }));
 
@@ -33,6 +35,10 @@ const RESERVA: ReservaDelChat = {
   correo: "ana@ejemplo.cl",
   vence_en: null,
   resuelta_por_nombre: null,
+  una_noche: 78000,
+  link_pago: null,
+  link_monto: null,
+  pagado: null,
   se_puede: true,
 };
 const onAvisar = vi.fn();
@@ -74,6 +80,35 @@ it("ya reservada deja escrito el aviso, con el plazo", () => {
   expect(onAvisar).toHaveBeenCalledWith(
     expect.stringMatching(/\$156\.000.*una noche.*25 de diciembre/),
   );
+});
+
+it("el link pide confirmar, con el monto a la vista", async () => {
+  crearLinkDePago.mockResolvedValue(RESERVA);
+  pintar({ estado: "reservada" });
+  fireEvent.click(screen.getByText("Crear link de pago"));
+  expect(screen.getByText(/\$78\.000, una noche/)).toBeInTheDocument();
+  expect(crearLinkDePago).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Sí, crear"));
+  await waitFor(() => expect(crearLinkDePago).toHaveBeenCalledWith(7, 3));
+});
+
+it("con link, el aviso lo lleva y no se ofrece otro", () => {
+  pintar({
+    estado: "reservada",
+    link_pago: "https://pago.ejemplo/x",
+    link_monto: 78000,
+  });
+  expect(screen.queryByText("Crear link de pago")).toBeNull();
+  fireEvent.click(screen.getByText("Escribir el aviso"));
+  expect(onAvisar).toHaveBeenCalledWith(
+    expect.stringMatching(/\$78\.000.*https:\/\/pago\.ejemplo\/x$/),
+  );
+});
+
+it("pagada dice cuánto, sin botones", () => {
+  pintar({ estado: "confirmada", pagado: 78000 });
+  expect(screen.getByText("Pagó $78.000 de $156.000")).toBeInTheDocument();
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("si no se sabe, manda a mirar en Aloha y no ofrece reservar", () => {

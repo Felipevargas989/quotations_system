@@ -1,0 +1,215 @@
+import type { User } from 'src/users/entities/user.entity';
+import { mockPinoLogger } from '../../testing/mocks';
+import { linksDe, unaNoche } from '../reservas/links';
+import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
+
+/**
+ * EL PAGO DE LA RESERVA (doc 28 §23). Lo que no puede fallar: soltar la cabaña
+ * de alguien que pagó, y cobrar dos veces.
+ */
+const HORA = 3_600_000;
+const FILA = {
+  id: 3,
+  conversacion_id: 7,
+  estado: 'reservada',
+  aloha_reserva_id: 'b1',
+  cabana: 'Cabaña para 2 Personas',
+  llegada: '2099-01-05',
+  salida: '2099-01-07',
+  total: 156000,
+  vence_en: new Date(Date.now() - HORA).toISOString(),
+  resuelta_en: new Date(Date.now() - 49 * HORA).toISOString(),
+};
+const USUARIO = { id: 'u1', company_id: 1, full_name: 'Equipo' } as User;
+const con = (...links: object[]) => ({
+  items: [{ booking: { id: 'b1' }, links }],
+});
+const LINK = {
+  status: { value: 'active' },
+  checkout_url: 'https://pago.ejemplo/x',
+  amount: { amount: '78000', currency: 'CLP' },
+};
+
+const armar = (
+  o: {
+    fila?: object;
+    aloha?: object;
+    links?: unknown[];
+    mensajes?: object[];
+    confirma?: () => Promise<unknown>;
+    apagado?: boolean;
+    tomado?: boolean;
+    sinConexion?: boolean;
+  } = {},
+) => {
+  const fila = { ...FILA, ...o.fila };
+  const links = [...(o.links ?? [con()])];
+  const llamar = jest.fn<Promise<unknown>, [string, object]>((que) => {
+    if (que === 'get_payment_links')
+      return Promise.resolve(links.length > 1 ? links.shift() : links[0]);
+    if (que === 'confirm_action')
+      return (
+        o.confirma?.() ??
+        Promise.resolve({ result: { checkout_url: LINK.checkout_url } })
+      );
+    return Promise.resolve({ confirmation_id: 'c1' });
+  });
+  const repo = {
+    pedirLink: jest.fn().mockResolvedValue(o.tomado ? null : fila),
+    guardarLink: jest.fn().mockResolvedValue(undefined),
+    soltarLink: jest.fn().mockResolvedValue(undefined),
+    enAloha: jest.fn().mockResolvedValue([fila]),
+    pasar: jest.fn().mockResolvedValue(fila),
+  };
+  const aloha = {
+    conectado: true,
+    reserva: jest
+      .fn()
+      .mockResolvedValue({ status: 'pending', paid_amount: '0', ...o.aloha }),
+    cancelarReserva: jest.fn().mockResolvedValue({ status: 'cancelled' }),
+  };
+  const usar = (_e: number, hacer: (l: typeof llamar) => unknown) =>
+    Promise.resolve(o.sinConexion ? null : hacer(llamar));
+  const servicio = new PagoDeLaReservaService(
+    repo as never,
+    {
+      anotar: jest.fn().mockResolvedValue(undefined),
+      mensajes: jest.fn().mockResolvedValue(o.mensajes ?? []),
+    } as never,
+    { puedeReservar: !o.apagado, paraReservar: usar, conAloha: usar } as never,
+    aloha as never,
+    { get: () => '1' } as never,
+    mockPinoLogger() as never,
+  );
+  const llamadas = (que: string) =>
+    llamar.mock.calls.filter(([q]) => q === que);
+  return { servicio, repo, aloha, llamadas };
+};
+
+describe('el link', () => {
+  it('cobra una noche, justo lo que se le dijo', async () => {
+    const { servicio, repo, llamadas } = armar();
+    await servicio.crearLink(USUARIO, 7, 3);
+    expect(llamadas('prepare_create_payment_link')[0][1]).toMatchObject({
+      booking_id: 'b1',
+      amount: '78000',
+      currency: 'CLP',
+      amount_type: 'charge',
+      customer_paid_fee: false,
+    });
+    expect(repo.guardarLink).toHaveBeenCalledWith(1, 3, {
+      link_pago: LINK.checkout_url,
+      link_monto: 78000,
+    });
+  });
+
+  it('si ya hay uno vigente, no crea otro', async () => {
+    const { servicio, repo, llamadas } = armar({ links: [con(LINK)] });
+    await servicio.crearLink(USUARIO, 7, 3);
+    expect(llamadas('confirm_action')).toHaveLength(0);
+    expect(repo.guardarLink).toHaveBeenCalled();
+  });
+
+  it('si la confirmación no trae la dirección, la lee', async () => {
+    const { servicio, repo } = armar({
+      links: [con(), con(LINK)],
+      confirma: () => Promise.resolve({ result: { id: 'x' } }),
+    });
+    await servicio.crearLink(USUARIO, 7, 3);
+    expect(repo.guardarLink).toHaveBeenCalled();
+  });
+
+  it('si Aloha no contesta, deja volver a intentar', async () => {
+    const { servicio, repo } = armar({
+      confirma: () => Promise.reject(new Error('timeout')),
+    });
+    await expect(servicio.crearLink(USUARIO, 7, 3)).rejects.toThrow('Intenta');
+    expect(repo.soltarLink).toHaveBeenCalled();
+    expect(repo.guardarLink).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['está apagado', { apagado: true }],
+    ['otra persona lo está creando', { tomado: true }],
+  ])('no llama a Aloha si %s', async (_q, o) => {
+    const { servicio, llamadas } = armar(o);
+    await expect(servicio.crearLink(USUARIO, 7, 3)).rejects.toThrow();
+    expect(llamadas('prepare_create_payment_link')).toHaveLength(0);
+  });
+});
+
+describe('las 48 horas', () => {
+  it('sin pago, la suelta', async () => {
+    const { servicio, repo, aloha } = armar({ links: [con(LINK)] });
+    await servicio.revisar();
+    expect(aloha.cancelarReserva).toHaveBeenCalledWith('b1');
+    expect(repo.pasar).toHaveBeenCalledWith(1, 7, 3, 'reservada', {
+      estado: 'liberada',
+      pagado: 0,
+    });
+  });
+
+  it.each([
+    ['falta para el plazo', { fila: { vence_en: '2099-01-01T00:00:00Z' } }],
+    ['no tiene plazo', { fila: { vence_en: null } }],
+    ['ya llegó el día', { fila: { llegada: '2020-01-01' } }],
+    ['está apagado', { apagado: true }],
+    ['el pago va en camino', { links: [con({ status: 'in_transit' })] }],
+    ['el link está pagado', { links: [con({ status: 'completed' })] }],
+    ['no se pueden leer los links', { links: [{ items: [] }] }],
+    ['no hay conexión', { sinConexion: true }],
+    [
+      'mandó un archivo',
+      {
+        mensajes: [
+          {
+            sentido: 'entra',
+            adjuntos: [{}],
+            enviado_en: new Date().toISOString(),
+          },
+        ],
+      },
+    ],
+  ])('no la suelta si %s', async (_q, o) => {
+    const { servicio, repo, aloha } = armar(o);
+    await servicio.revisar();
+    expect(aloha.cancelarReserva).not.toHaveBeenCalled();
+    expect(repo.pasar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['pagada', { paid_amount: '78000' }, 'confirmada', 78000],
+    ['confirmada a mano', { status: 'confirmed' }, 'confirmada', 0],
+    ['cancelada en Aloha', { status: 'cancelled' }, 'liberada', 0],
+    [
+      'cancelada con plata adentro',
+      { status: 'cancelled', paid_amount: '78000' },
+      'por_revisar',
+      78000,
+    ],
+  ])('%s', async (_q, enAloha, estado, pagado) => {
+    const { servicio, repo, aloha } = armar({ aloha: enAloha });
+    await servicio.revisar();
+    expect(repo.pasar).toHaveBeenCalledWith(1, 7, 3, 'reservada', {
+      estado,
+      pagado,
+    });
+    expect(aloha.cancelarReserva).not.toHaveBeenCalled();
+  });
+
+  it('una soltada sin novedad no se toca de nuevo', async () => {
+    const { servicio, repo } = armar({
+      fila: { estado: 'liberada' },
+      aloha: { status: 'cancelled' },
+    });
+    await servicio.revisar();
+    expect(repo.pasar).not.toHaveBeenCalled();
+  });
+});
+
+it('una noche se redondea hacia arriba, y sin la reserva no se inventa', () => {
+  expect(
+    unaNoche({ total: 100000, llegada: '2027-01-01', salida: '2027-01-04' }),
+  ).toBe(33334);
+  expect(() => linksDe({ items: [] }, 'b1')).toThrow();
+});

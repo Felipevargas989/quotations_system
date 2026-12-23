@@ -8,8 +8,12 @@ export type Lectura =
   | 'get_bookings'
   | 'check_availability'
   | 'quote_stay'
-  | 'list_guests';
-export type Escritura = 'prepare_create_booking' | 'confirm_action';
+  | 'list_guests'
+  | 'get_payment_links';
+export type Escritura =
+  | 'prepare_create_booking'
+  | 'prepare_create_payment_link'
+  | 'confirm_action';
 /** Llama una herramienta y devuelve lo que trajo. */
 export type Llamar<H extends string = Lectura> = (
   herramienta: H,
