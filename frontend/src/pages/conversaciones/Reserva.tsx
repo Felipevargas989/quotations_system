@@ -56,7 +56,7 @@ export default function Reserva({
   return (
     <section
       aria-label="Reserva de cabaña"
-      className={`mx-3 mt-3 rounded-lg border px-3 py-2 text-sm ${
+      className={`rounded-lg border px-3 py-2 text-sm ${
         alerta
           ? "border-amber-300 bg-amber-50"
           : "border-emerald-200 bg-emerald-50"
