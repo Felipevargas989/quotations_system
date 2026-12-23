@@ -20,6 +20,7 @@ import {
   CambiarEstadoDto,
   ClienteDelChatDto,
   ConectarDto,
+  ConectarWhatsappDto,
   NotaDto,
   PosponerDto,
   ResponderDto,
@@ -100,6 +101,16 @@ export class ConversacionesController {
   @Post('canales')
   conectar(@Body() dto: ConectarDto, @CurrentUser() user: User) {
     return this.conversaciones.conectar(user, dto.llave);
+  }
+
+  @Roles(...ADMIN_ONLY)
+  @DentroDe('conversaciones')
+  @Post('canales/whatsapp')
+  conectarWhatsapp(
+    @Body() dto: ConectarWhatsappDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.conectarWhatsapp(user, dto);
   }
 
   @Roles(...ADMIN_ONLY)

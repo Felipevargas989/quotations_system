@@ -18,6 +18,10 @@ export const CANAL: Record<TipoDeCanal, { nombre: string; chip: string }> = {
     nombre: "Instagram",
     chip: "bg-pink-50 text-pink-700 border-pink-200",
   },
+  whatsapp: {
+    nombre: "WhatsApp",
+    chip: "bg-green-50 text-green-700 border-green-200",
+  },
   prueba: {
     nombre: "Prueba",
     chip: "bg-amber-50 text-amber-700 border-amber-200",
@@ -59,6 +63,15 @@ export const MOTIVO_DE_CIERRE: Record<MotivoDeCierre, string> = {
 
 export const nombreDe = (c: Pick<Conversacion, "contacto_nombre">) =>
   c.contacto_nombre ?? "Sin nombre";
+
+/** El teléfono de quien escribe por WhatsApp. Puede tenerlo oculto. */
+export const telefonoDe = (
+  c: Pick<Conversacion, "contacto_id_externo">,
+  tipo?: TipoDeCanal,
+) =>
+  tipo === "whatsapp" && /^\d{8,15}$/.test(c.contacto_id_externo)
+    ? `+${c.contacto_id_externo}`
+    : null;
 
 const CHILE = ZONA_CHILE;
 const diaDe = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: CHILE });

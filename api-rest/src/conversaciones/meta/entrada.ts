@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { id, lista, obj } from './leer';
+import { mensajesDeWhatsapp } from './whatsapp';
 
 // LO QUE LLEGA DE META (doc 28 §4, 21-12-2026). Traduce un aviso de
 // Messenger o de Instagram a la forma única de Eventia. Formatos leídos en
@@ -20,22 +22,26 @@ export function verificarFirmaMeta(
   return dada.length === esperada.length && timingSafeEqual(dada, esperada);
 }
 
-export type TipoDeCanal = 'messenger' | 'instagram' | 'prueba';
+export type TipoDeCanal = 'messenger' | 'instagram' | 'whatsapp' | 'prueba';
 
 export type Adjunto = {
   tipo: string;
   /** El enlace de Meta: vence. */
   url: string | null;
+  /** WhatsApp no manda un enlace: con este id se pide (dura 7 días). */
+  id?: string;
   /** La copia en el depósito privado (doc 28 §16). No sale del motor. */
   ruta?: string;
 };
 
 export type MensajeQueLlega = {
-  canal: 'messenger' | 'instagram';
-  /** La página o la cuenta de Instagram que recibe. */
+  canal: Exclude<TipoDeCanal, 'prueba'>;
+  /** La página, la cuenta de Instagram o el número que recibe. */
   cuenta: string;
   /** La persona de afuera. */
   contacto: string;
+  /** WhatsApp lo trae en el aviso; en los demás se pide aparte. */
+  nombre?: string | null;
   id: string;
   sentido: 'entra' | 'sale';
   texto: string | null;
@@ -64,17 +70,12 @@ export const resumenDe = (texto: string | null, adjuntos: Adjunto[]): string =>
     .replace(/\s+/g, ' ')
     .slice(0, 140) || 'Mensaje sin texto';
 
-type Obj = Record<string, unknown>;
-const obj = (v: unknown): Obj =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
-const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const id = (v: unknown): string | null =>
-  typeof v === 'string' || typeof v === 'number' ? String(v) : null;
-
 /** Los mensajes de un aviso. Lo que no es un mensaje (lecturas,
  *  reacciones, entregas) se deja pasar en silencio. */
 export function mensajesDelAviso(cuerpo: unknown): MensajeQueLlega[] {
   const aviso = obj(cuerpo);
+  if (aviso.object === 'whatsapp_business_account')
+    return mensajesDeWhatsapp(aviso);
   const canal =
     aviso.object === 'page'
       ? 'messenger'

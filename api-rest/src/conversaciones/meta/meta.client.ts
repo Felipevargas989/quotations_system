@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { TipoDeCanal } from './entrada';
+import { id, lista, obj } from './leer';
+import { esTelefono } from './whatsapp';
 
 const API = 'https://graph.facebook.com/v27.0';
 const TOPE_MS = 10_000;
@@ -16,13 +18,18 @@ export class ErrorDeMeta extends Error {
 
 /** Lo que dijo Meta, para quien atiende (códigos de su documentación). */
 export function explicarErrorDeMeta(codigo?: number, sub?: number): string {
-  if (codigo === 10 && [2534022, 2018278, 2018065].includes(sub ?? 0))
+  if (
+    codigo === 131047 ||
+    (codigo === 10 && [2534022, 2018278, 2018065].includes(sub ?? 0))
+  )
     return 'Pasaron más de 24 horas desde el último mensaje del cliente y Meta ya no deja responder por aquí.';
   if (codigo === 190)
-    return 'La llave de la página venció. Hay que volver a conectar el canal.';
+    return 'La llave del canal venció. Hay que volver a conectar el canal.';
+  if (codigo === 131026)
+    return 'WhatsApp no pudo entregarlo: puede que ese número ya no use WhatsApp.';
   if (codigo === 551 || codigo === 200)
     return 'Esta persona no está recibiendo mensajes, o falta un permiso en Meta.';
-  if (codigo === 4 || codigo === 613)
+  if ([4, 613, 130429, 131056].includes(codigo ?? 0))
     return 'Meta pidió esperar: son demasiados mensajes seguidos. Prueba en unos minutos.';
   return `Meta no aceptó el mensaje${codigo ? ` (código ${codigo})` : ''}.`;
 }
@@ -87,6 +94,95 @@ export class MetaClient {
     );
     if (!r.message_id) throw new ErrorDeMeta('Meta no confirmó el mensaje.');
     return r.message_id;
+  }
+
+  // ---- WhatsApp (doc 28 §27) ----
+  // Nunca `/register`: el número ya está registrado y lo usa otro sistema.
+
+  async enviarWhatsapp(
+    llave: string,
+    numeroId: string,
+    contacto: string,
+    texto: string,
+  ): Promise<string> {
+    const r = await this.pedir<{ messages?: { id?: string }[] }>(
+      llave,
+      `/${encodeURIComponent(numeroId)}/messages`,
+      {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        ...(esTelefono(contacto) ? { to: contacto } : { recipient: contacto }),
+        type: 'text',
+        text: { body: texto },
+      },
+    );
+    const mid = r.messages?.[0]?.id;
+    if (!mid) throw new ErrorDeMeta('Meta no confirmó el mensaje.');
+    return mid;
+  }
+
+  /** El número, si es de esa cuenta. */
+  async numeroDeWhatsapp(
+    llave: string,
+    cuenta: string,
+    numeroId: string,
+  ): Promise<{ id: string; nombre: string } | null> {
+    const r = await this.pedir<{
+      data?: {
+        id: string;
+        display_phone_number?: string;
+        verified_name?: string;
+      }[];
+    }>(llave, `/${encodeURIComponent(cuenta)}/phone_numbers?limit=100`);
+    const n = r.data?.find((x) => x.id === numeroId);
+    return n
+      ? {
+          id: n.id,
+          nombre:
+            [n.verified_name, n.display_phone_number]
+              .filter(Boolean)
+              .join(' · ') || 'WhatsApp',
+        }
+      : null;
+  }
+
+  /** Suma a Eventia a los que reciben los avisos de la cuenta. Falso si
+   *  otro sistema que estaba conectado ya no figura igual que antes. */
+  async suscribirWhatsapp(
+    llave: string,
+    cuenta: string,
+    propia: string,
+  ): Promise<boolean> {
+    const ruta = `/${encodeURIComponent(cuenta)}/subscribed_apps`;
+    const conectadas = async () =>
+      new Map(
+        lista((await this.pedir<{ data?: unknown }>(llave, ruta)).data).map(
+          (x) => [
+            id(obj(obj(x).whatsapp_business_api_data).id) ?? '',
+            id(obj(x).override_callback_uri),
+          ],
+        ),
+      );
+    const antes = await conectadas();
+    // Ya está: no se toca nada.
+    if (propia && antes.has(propia)) return true;
+    await this.pedir(llave, ruta, {});
+    const despues = await conectadas();
+    return [...antes].every(
+      ([app, destino]) => despues.has(app) && despues.get(app) === destino,
+    );
+  }
+
+  /** El enlace de un archivo: dura 5 minutos y se baja con la llave. */
+  async enlaceDelArchivo(
+    llave: string,
+    archivo: string,
+  ): Promise<string | null> {
+    const r = await this.pedir<{ url?: string }>(
+      llave,
+      `/${encodeURIComponent(archivo)}`,
+    );
+    return r.url ?? null;
   }
 
   /** La página dueña de la llave y su Instagram, si lo tiene unido. */

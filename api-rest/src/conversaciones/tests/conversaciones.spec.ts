@@ -105,6 +105,7 @@ const armar = (
     anotarSalida: jest.fn().mockResolvedValue(70),
     marcarEnviado: jest.fn(),
     marcarFallo: jest.fn(),
+    noLlego: jest.fn(),
     respuestas: jest.fn().mockResolvedValue([]),
     guardarRespuesta: jest.fn().mockResolvedValue(true),
   };
@@ -117,6 +118,11 @@ const armar = (
       instagram: { id: 'IG', nombre: '@cuenta' },
     }),
     suscribir: jest.fn(),
+    enviarWhatsapp: jest.fn().mockResolvedValue('w-nuevo'),
+    numeroDeWhatsapp: jest
+      .fn()
+      .mockResolvedValue({ id: 'NUM', nombre: 'Complejo · +56 9' }),
+    suscribirWhatsapp: jest.fn().mockResolvedValue(true),
   };
   const archivos = {
     copiar: jest.fn().mockResolvedValue(undefined),
@@ -635,4 +641,106 @@ it('si responde una persona un chat de BelIA, ella deja de contestar', async () 
     1,
     expect.objectContaining({ estado: 'persona' }),
   );
+});
+
+describe('WhatsApp (§27)', () => {
+  const canal = {
+    tipo: 'whatsapp',
+    id_externo: 'NUM',
+    pagina_id: null,
+  } as const;
+  const chat = { ...CHAT, contacto_id_externo: '56911112222' };
+  const de = (value: object) => ({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: 'CUENTA',
+        changes: [
+          {
+            field: 'messages',
+            value: { metadata: { phone_number_id: 'NUM' }, ...value },
+          },
+        ],
+      },
+    ],
+  });
+  const datos = { numero: '1234567', cuenta: '7654321', llave: 'k'.repeat(30) };
+
+  it('entra con el nombre del aviso, sin pedírselo a Meta', async () => {
+    const x = armar({ canal });
+    await x.llega(
+      de({
+        contacts: [{ wa_id: '569', profile: { name: 'Ana' } }],
+        messages: [
+          { id: 'w1', from: '569', type: 'text', text: { body: 'Hola' } },
+        ],
+      }),
+    );
+    await new Promise(setImmediate);
+    expect(x.meta.nombreDe).not.toHaveBeenCalled();
+    expect(x.repo.cambiar).toHaveBeenCalledWith(7, 1, {
+      contacto_nombre: 'Ana',
+    });
+  });
+
+  it('responde por el mismo número, y reconoce por el teléfono', async () => {
+    const x = armar({ canal, chat });
+    await x.servicio.responder(7, USUARIO, 'Hola');
+    expect(x.meta.enviarWhatsapp).toHaveBeenCalledWith(
+      'llave-de-la-pagina',
+      'NUM',
+      '56911112222',
+      'Hola',
+    );
+    expect(x.meta.enviar).not.toHaveBeenCalled();
+    await x.servicio.cliente(7, USUARIO);
+    expect(x.clienteDelChat.ficha).toHaveBeenCalledWith(
+      USUARIO,
+      chat,
+      [5],
+      '+56911112222',
+    );
+  });
+
+  it('si WhatsApp avisa que no llegó, se dice por qué', async () => {
+    const x = armar({ canal });
+    await x.llega(
+      de({
+        statuses: [{ id: 'w9', status: 'failed', errors: [{ code: 131047 }] }],
+      }),
+    );
+    expect(x.repo.noLlego).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 5 }),
+      'w9',
+      expect.stringContaining('24 horas'),
+    );
+  });
+
+  it('conecta cifrando la llave; si otro sistema cambió, lo avisa', async () => {
+    const x = armar({ canal });
+    x.meta.suscribirWhatsapp.mockResolvedValue(false);
+    await x.servicio.conectarWhatsapp(USUARIO, datos);
+    expect(x.repo.guardarCanal).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'whatsapp', id_externo: 'NUM' }),
+    );
+    expect(JSON.stringify(x.repo.guardarCanal.mock.calls)).not.toContain(
+      datos.llave,
+    );
+    expect(x.repo.cambiarCanal).toHaveBeenCalledWith(5, 1, {
+      ultimo_error: expect.stringContaining('Aloha') as string,
+    });
+  });
+
+  it('un número de otra cuenta o de otra empresa no se conecta', async () => {
+    const x = armar({ canal });
+    x.meta.numeroDeWhatsapp.mockResolvedValue(null);
+    await expect(x.servicio.conectarWhatsapp(USUARIO, datos)).rejects.toThrow(
+      'no es de esa cuenta',
+    );
+    const y = armar({ canal: { ...canal, company_id: 2 } });
+    await expect(y.servicio.conectarWhatsapp(USUARIO, datos)).rejects.toThrow(
+      'otra empresa',
+    );
+    expect(y.meta.suscribirWhatsapp).not.toHaveBeenCalled();
+  });
 });

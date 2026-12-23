@@ -2,9 +2,9 @@ import { API_ROUTES } from "../constants/api.routes";
 import type { CoincidenciaCliente } from "../utils/avisoCliente";
 import { apiRequest } from "./api";
 
-/** La bandeja de los canales de afuera (doc 28): Messenger e Instagram. */
+/** La bandeja de los canales de afuera (doc 28): Messenger, Instagram y WhatsApp. */
 
-export type TipoDeCanal = "messenger" | "instagram" | "prueba";
+export type TipoDeCanal = "messenger" | "instagram" | "whatsapp" | "prueba";
 
 export interface Canal {
   id: number;
@@ -17,6 +17,8 @@ export interface Canal {
 export interface Conversacion {
   id: number;
   canal_id: number;
+  /** En WhatsApp, su teléfono; en los demás, un id de Meta. */
+  contacto_id_externo: string;
   contacto_nombre: string | null;
   estado: "belia" | "persona" | "cerrada";
   sin_leer: number;
@@ -333,6 +335,17 @@ export const borrarRespuesta = async (id: number) =>
 
 export const conectarCanal = async (llave: string) =>
   (await apiRequest(`${BASE}/canales`, "POST", { llave })) as Canal[];
+
+export const conectarWhatsapp = async (d: {
+  numero: string;
+  cuenta: string;
+  llave: string;
+}) =>
+  (await apiRequest(`${BASE}/canales/whatsapp`, "POST", {
+    numero: d.numero.trim(),
+    cuenta: d.cuenta.trim(),
+    llave: d.llave.trim(),
+  })) as Canal[];
 
 export const desconectarCanal = async (id: number) =>
   (await apiRequest(`${BASE}/canales/${String(id)}`, "DELETE")) as Canal[];
