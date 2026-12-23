@@ -49,6 +49,8 @@ const armar = (
     aloha?: jest.Mock;
     pide?: number;
     prepara?: object;
+    suya?: object | null;
+    guardada?: object | null;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -56,6 +58,10 @@ const armar = (
     deMensaje: jest.fn(() => Promise.resolve(guardada)),
     guardar: jest.fn((_e: number, _c: number, s: object) => {
       guardada = { id: 1, estado: 'propuesta', ...s };
+      return Promise.resolve(guardada);
+    }),
+    rehacer: jest.fn((_e: number, _c: number, id: number, s: object) => {
+      guardada = { id, estado: 'propuesta', ...s };
       return Promise.resolve(guardada);
     }),
     pendiente: jest.fn(() => Promise.resolve(guardada)),
@@ -92,6 +98,10 @@ const armar = (
     preparar: jest.fn().mockResolvedValue(o.prepara),
     guardar: jest.fn(),
   };
+  const pagos = {
+    paraBelia: jest.fn().mockResolvedValue(o.suya ?? null),
+    guardada: jest.fn().mockResolvedValue(o.guardada ?? null),
+  };
   if (o.prepara)
     create.mockResolvedValueOnce({
       stop_reason: 'tool_use',
@@ -111,6 +121,7 @@ const armar = (
     uso as never,
     estadias as never,
     reservas as never,
+    pagos as never,
     mockPinoLogger() as never,
   );
   return { servicio, repo, chats, uso, create, estadias, reservas };
@@ -263,6 +274,68 @@ describe('la reserva que deja lista', () => {
     await servicio.para(1, CHAT, canal());
     expect(reservas.guardar).not.toHaveBeenCalled();
     expect(JSON.stringify(create.mock.calls[1])).toContain('Falta el correo');
+  });
+});
+
+describe('la reserva de este chat (doc 28 §24)', () => {
+  const LINK = 'https://checkout.aloha.co/s/abc';
+  const SUYA = {
+    datos: { situacion: 'Tomada a nombre del cliente.', como_pagar: LINK },
+    montos: [156000, 78000],
+    enlaces: [LINK],
+    hecha: true,
+  };
+  const VIEJA = {
+    id: 9,
+    estado: 'propuesta',
+    texto: 'El equipo te confirma.',
+    created_at: '2026-12-22T21:00:00Z',
+  };
+
+  it('la lee, y puede repetir su monto y su link', async () => {
+    const { servicio, create } = armar({
+      suya: SUYA,
+      escrito: { ...ESCRITO, texto: `Se confirma con $78.000: ${LINK}` },
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { avisos: [] },
+    });
+    expect(JSON.stringify(create.mock.calls[0])).toContain('Tomada a nombre');
+  });
+
+  it('no prepara otra encima', async () => {
+    const { servicio, reservas, create } = armar({
+      suya: SUYA,
+      prepara: { datos: { total: 1 } },
+    });
+    await servicio.para(1, CHAT, canal());
+    expect(reservas.preparar).not.toHaveBeenCalled();
+    expect(reservas.guardar).not.toHaveBeenCalled();
+    expect(JSON.stringify(create.mock.calls[1])).toContain('Ya tiene una');
+  });
+
+  it('si cambió después de la sugerencia, la rehace una vez', async () => {
+    const { servicio, repo, create } = armar({
+      ya: VIEJA,
+      guardada: { resuelta_en: '2026-12-22T21:05:00Z' },
+    });
+    await servicio.para(1, CHAT, canal());
+    await servicio.para(1, CHAT, canal());
+    expect(repo.rehacer).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['no ha cambiado', VIEJA, '2026-12-22T20:00:00Z'],
+    [
+      'la persona ya la usó',
+      { ...VIEJA, estado: 'tal_cual' },
+      '2026-12-22T21:05:00Z',
+    ],
+  ])('no gasta de nuevo si %s', async (_q, ya, resuelta_en) => {
+    const { servicio, create } = armar({ ya, guardada: { resuelta_en } });
+    await servicio.para(1, CHAT, canal());
+    expect(create).not.toHaveBeenCalled();
   });
 });
 

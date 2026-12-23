@@ -23,6 +23,11 @@ import {
   type Conversacion,
   type Mensaje,
 } from '../conversaciones.repository';
+import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
+import {
+  cambioDeLaReserva,
+  type ReservaParaBelia,
+} from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { DatosDeReserva } from '../reservas/reservas.repository';
 import {
@@ -72,6 +77,7 @@ export class SugerenciasService {
     private readonly usoDeIa: UsoDeIaService,
     private readonly estadias: EstadiasDeAlohaService,
     private readonly reservas: ReservasDelChatService,
+    private readonly pagos: PagoDeLaReservaService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SugerenciasService.name);
@@ -104,7 +110,8 @@ export class SugerenciasService {
     if (!espera) return { estado: 'nada' };
 
     const ya = await this.repo.deMensaje(companyId, chat.id, espera.id);
-    if (ya) return this.aLaVista(ya);
+    if (ya && !(await this.quedoVieja(companyId, chat.id, ya)))
+      return this.aLaVista(ya);
 
     const hace = Date.now() - new Date(espera.enviado_en).getTime();
     // Pasadas 24 horas Meta no deja contestar: no se gasta en pensarla.
@@ -112,12 +119,27 @@ export class SugerenciasService {
     if (hace < SILENCIO_MS) return { estado: 'espera' };
 
     const enCurso = this.pensando.get(espera.id);
-    if (enCurso) return enCurso;
-    const nueva = this.pensar(companyId, chat.id, espera.id, mensajes).finally(
-      () => this.pensando.delete(espera.id),
-    );
+    if (enCurso) {
+      const r = await enCurso;
+      // La reserva pudo cambiar mientras se pensaba.
+      return r.estado === 'lista' ? this.para(companyId, chat, canal) : r;
+    }
+    const nueva = this.pensar(
+      companyId,
+      chat.id,
+      espera.id,
+      mensajes,
+      ya?.id,
+    ).finally(() => this.pensando.delete(espera.id));
     this.pensando.set(espera.id, nueva);
     return nueva;
+  }
+
+  /** Se escribió antes de que la reserva cambiara: ya no es cierta. */
+  private async quedoVieja(companyId: number, chatId: number, s: Sugerencia) {
+    if (s.estado !== 'propuesta') return false;
+    const r = await this.pagos.guardada(companyId, chatId);
+    return cambioDeLaReserva(r) > Date.parse(s.created_at);
   }
 
   private aLaVista(s: Sugerencia | null): RespuestaSugerida {
@@ -131,6 +153,7 @@ export class SugerenciasService {
     chatId: number,
     mensajeId: number,
     mensajes: Mensaje[],
+    anterior?: number,
   ): Promise<RespuestaSugerida> {
     const mes = `${hoyEnChile().slice(0, 7)}-01`;
     const gastado = await this.repo.gastado(
@@ -142,11 +165,15 @@ export class SugerenciasService {
     const sabe = cerebroPara(companyId, 'atender');
     const modelo = this.modelo;
     try {
+      const suya = await this.pagos.paraBelia(companyId, chatId);
+      // Después de mirar Aloha, que pudo cambiarla recién.
+      const leida = new Date().toISOString();
       const { r, precios, reserva } = await this.conversar(
         companyId,
         modelo,
         sabe,
         mensajes,
+        suya,
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
       if (r.stop_reason !== 'end_turn')
@@ -167,17 +194,21 @@ export class SugerenciasService {
       // algo que confirmar.
       if (reserva)
         await this.reservas.guardar(companyId, chatId, mensajeId, reserva);
+      const s = {
+        mensaje_id: mensajeId,
+        accion,
+        texto,
+        nota: (accion === 'pasar' && escrito.nota.trim()) || null,
+        no_supo: escrito.no_supo.trim() || null,
+        se_apoya_en: escrito.se_apoya_en.trim() || null,
+        avisos: loQueHayQueRevisar(texto, sabe, precios, suya?.enlaces),
+        modelo,
+        created_at: leida,
+      } as const;
       return this.aLaVista(
-        await this.repo.guardar(companyId, chatId, {
-          mensaje_id: mensajeId,
-          accion,
-          texto,
-          nota: (accion === 'pasar' && escrito.nota.trim()) || null,
-          no_supo: escrito.no_supo.trim() || null,
-          se_apoya_en: escrito.se_apoya_en.trim() || null,
-          avisos: loQueHayQueRevisar(texto, sabe, precios),
-          modelo,
-        }),
+        await (anterior
+          ? this.repo.rehacer(companyId, chatId, anterior, s)
+          : this.repo.guardar(companyId, chatId, s)),
       );
     } catch (error) {
       this.logger.warn(
@@ -194,15 +225,16 @@ export class SugerenciasService {
     modelo: string,
     sabe: string,
     mensajes: Mensaje[],
+    suya: ReservaParaBelia | null,
   ): Promise<{
     r: Anthropic.Message;
     precios: number[];
     reserva?: DatosDeReserva;
   }> {
-    const precios: number[] = [];
+    const precios: number[] = [...(suya?.montos ?? [])];
     let reserva: DatosDeReserva | undefined;
     const messages: Anthropic.MessageParam[] = [
-      { role: 'user', content: conversacionParaBelia(mensajes) },
+      { role: 'user', content: conversacionParaBelia(mensajes, suya?.datos) },
     ];
     for (let vuelta = 0; ; vuelta++) {
       const inicio = Date.now();
@@ -247,7 +279,12 @@ export class SugerenciasService {
           .filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
           .map(async (b): Promise<Anthropic.ToolResultBlockParam> => {
             if (b.name === PREPARAR_RESERVA.name) {
-              const lista = await this.dejarLista(companyId, b.input, mensajes);
+              const lista = suya?.hecha
+                ? {
+                    problema:
+                      'Ya tiene una reserva en este chat. Si quiere otra o cambiarla, pasa el chat.',
+                  }
+                : await this.dejarLista(companyId, b.input, mensajes);
               if ('datos' in lista) {
                 reserva = lista.datos;
                 precios.push(lista.datos.total);

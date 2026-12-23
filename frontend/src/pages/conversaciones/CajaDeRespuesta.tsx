@@ -30,6 +30,7 @@ export default function CajaDeRespuesta({
   chat,
   activo,
   esperaRespuesta,
+  reserva = "",
   aviso,
   onEnviado,
 }: {
@@ -37,6 +38,8 @@ export default function CajaDeRespuesta({
   readonly activo: boolean;
   /** El mensaje del cliente que sigue sin respuesta, si lo hay. */
   readonly esperaRespuesta: number | null;
+  /** En qué va la reserva del chat (`pasoDeLaReserva`). */
+  readonly reserva?: string;
   readonly aviso: React.ReactNode;
   readonly onEnviado: () => unknown;
 }) {
@@ -156,6 +159,7 @@ export default function CajaDeRespuesta({
           <Sugerencia
             chat={chat}
             ultimoMensaje={esperaRespuesta}
+            reserva={reserva}
             onEnviar={(s) =>
               enviar.mutate({ texto: s.texto, sugerencia: s.id })
             }

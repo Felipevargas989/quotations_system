@@ -16,9 +16,11 @@ import {
 } from 'src/aloha/conector/mcp';
 import { LinksDePagoClient } from 'src/aloha/links-de-pago.client';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
+import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import type { User } from 'src/users/entities/user.entity';
 import { ConversacionesRepository } from '../conversaciones.repository';
 import { linkCreado, linksDe, unaNoche } from './links';
+import { reservaParaBelia, type ReservaParaBelia } from './para-belia';
 import {
   ReservasDelChatRepository,
   type ReservaEnAloha,
@@ -53,6 +55,8 @@ const CON_PLATA = ['completed', 'in_transit', 'processing'];
 export class PagoDeLaReservaService {
   private revisando = false;
   private readonly miradas = new Map<number, number>();
+  /** Las que se están mirando: dos a la vez anotarían dos veces. */
+  private readonly mirando = new Map<number, Promise<boolean>>();
 
   constructor(
     private readonly repo: ReservasDelChatRepository,
@@ -183,15 +187,59 @@ export class PagoDeLaReservaService {
       (this.miradas.get(chatId) ?? 0) > ahora - MIRADA_MS
     )
       return;
-    this.miradas.set(chatId, ahora);
-    try {
-      for (const r of await this.repo.enAloha(empresa, chatId))
-        await this.ponerAlDia(empresa, r);
-    } catch (error) {
-      this.logger.warn(
-        `sin mirar el pago del chat ${chatId}: ${mensajeDe(error)}`,
-      );
+    await this.mirarAhora(empresa, chatId);
+  }
+
+  /** Dice si Aloha contestó. Nunca lanza. */
+  private mirarAhora(empresa: number, chatId: number): Promise<boolean> {
+    const enCurso = this.mirando.get(chatId);
+    if (enCurso) return enCurso;
+    this.miradas.set(chatId, Date.now());
+    const nueva = (async () => {
+      try {
+        for (const r of await this.repo.enAloha(empresa, chatId))
+          await this.ponerAlDia(empresa, r);
+        return true;
+      } catch (error) {
+        this.logger.warn(
+          `sin mirar el pago del chat ${chatId}: ${mensajeDe(error)}`,
+        );
+        return false;
+      }
+    })().finally(() => this.mirando.delete(chatId));
+    this.mirando.set(chatId, nueva);
+    return nueva;
+  }
+
+  /** En qué va la reserva de este chat, recién mirado en Aloha, para que BelIA
+   *  conteste (doc 28 §24). */
+  async paraBelia(
+    empresa: number,
+    chatId: number,
+  ): Promise<ReservaParaBelia | null> {
+    let r = await this.repo.delChat(empresa, chatId);
+    if (!r) return null;
+    let segura = this.aloha.conectado && this.conector.usaAloha(empresa);
+    if (segura && ['reservada', 'liberada'].includes(r.estado)) {
+      segura = await this.mirarAhora(empresa, chatId);
+      r = (await this.repo.delChat(empresa, chatId)) ?? r;
     }
+    // Una confirmada ya no la mira el reloj: pudo cancelarse después.
+    if (segura && r.estado === 'confirmada' && r.aloha_reserva_id)
+      try {
+        const viva = await this.aloha.reserva(r.aloha_reserva_id);
+        segura = viva.status !== 'cancelled' && viva.status !== 'pending';
+        r = { ...r, pagado: Math.round(Number(viva.paid_amount ?? 0)) || 0 };
+      } catch (error) {
+        this.logger.warn(`sin leer la reserva ${r.id}: ${mensajeDe(error)}`);
+        segura = false;
+      }
+    return reservaParaBelia(r, segura, hoyEnChile());
+  }
+
+  /** La reserva como está guardada, sin preguntarle a Aloha. */
+  guardada(empresa: number, chatId: number) {
+    return this.repo.delChat(empresa, chatId);
   }
 
   private async ponerAlDia(empresa: number, r: ReservaEnAloha) {

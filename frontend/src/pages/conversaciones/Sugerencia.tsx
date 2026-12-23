@@ -12,17 +12,20 @@ import { humanizeApiError } from "../../utils/apiErrors";
 export default function Sugerencia({
   chat,
   ultimoMensaje,
+  reserva,
   onEnviar,
   onCorregir,
 }: {
   readonly chat: number;
   /** El último mensaje del cliente: si escribe otro, se piensa de nuevo. */
   readonly ultimoMensaje: number;
+  /** En qué va su reserva: si cambia, se pide de nuevo. */
+  readonly reserva: string;
   readonly onEnviar: (s: SugerenciaDeBelia) => void;
   readonly onCorregir: (s: SugerenciaDeBelia) => void;
 }) {
   const qc = useQueryClient();
-  const llave = ["sugerencia", chat, ultimoMensaje];
+  const llave = ["sugerencia", chat, ultimoMensaje, reserva];
   const { data, isFetching, isError, refetch } = useQuery({
     queryKey: llave,
     queryFn: () => getSugerencia(chat),

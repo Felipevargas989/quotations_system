@@ -24,7 +24,7 @@ import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
 import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
-import { sinAvisoAnterior } from "./reservas";
+import { pasoDeLaReserva, sinAvisoAnterior } from "./reservas";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import {
   MOTIVO_DE_CIERRE,
@@ -360,6 +360,7 @@ export default function Chat({
           chat={id}
           activo={Boolean(canal?.activo)}
           esperaRespuesta={cerrada ? null : esperaRespuesta(mensajes)}
+          reserva={pasoDeLaReserva(data?.reserva)}
           onEnviado={refrescar}
           aviso={
             <span className={horas ? "text-gray-500" : "text-amber-700"}>

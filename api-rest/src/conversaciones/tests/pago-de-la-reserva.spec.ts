@@ -63,6 +63,7 @@ const armar = (
     guardarLink: jest.fn().mockResolvedValue(undefined),
     soltarLink: jest.fn().mockResolvedValue(undefined),
     enAloha: jest.fn().mockResolvedValue([fila]),
+    delChat: jest.fn().mockResolvedValue(fila),
     pasar: jest.fn().mockResolvedValue(fila),
   };
   const chats = {
@@ -212,6 +213,66 @@ describe('las 48 horas', () => {
     });
     await servicio.revisar();
     expect(repo.pasar).not.toHaveBeenCalled();
+  });
+});
+
+describe('lo que sabe BelIA', () => {
+  const VIGENTE = { vence_en: '2099-01-01T00:00:00Z', tarifa: 'Con desayuno' };
+  const leer = async (o: Parameters<typeof armar>[0]) =>
+    JSON.stringify(await armar(o).servicio.paraBelia(1, 7));
+
+  it('tomada: cuánto, hasta cuándo y el link', async () => {
+    const r = await armar({
+      fila: { ...VIGENTE, link_pago: LINK.checkout_url, link_monto: 78000 },
+    }).servicio.paraBelia(1, 7);
+    expect(r).toMatchObject({
+      datos: { para_confirmar: 78000, como_pagar: LINK.checkout_url },
+      montos: [156000, 78000],
+      enlaces: [LINK.checkout_url],
+      hecha: true,
+    });
+  });
+
+  it('confirmada: lo pagado sale de Aloha ahora', async () => {
+    const r = await armar({
+      fila: { ...VIGENTE, estado: 'confirmada', pagado: 0 },
+      aloha: { status: 'confirmed', paid_amount: '78000' },
+    }).servicio.paraBelia(1, 7);
+    expect(r?.datos).toMatchObject({ pagado: 78000, falta_pagar: 78000 });
+  });
+
+  it.each([
+    ['cumplido el plazo', {}],
+    [
+      'confirmada que cancelaron después',
+      {
+        fila: { ...VIGENTE, estado: 'confirmada' },
+        aloha: { status: 'cancelled' },
+      },
+    ],
+    ['por revisar', { fila: { ...VIGENTE, estado: 'por_revisar' } }],
+  ])('no afirma nada y pasa el chat: %s', async (_q, o) => {
+    expect(await leer(o)).toContain('pasa el chat');
+  });
+
+  it('si Aloha no contesta, tampoco', async () => {
+    const { servicio, aloha } = armar({ fila: VIGENTE });
+    aloha.reserva.mockRejectedValue(new Error('500'));
+    expect(JSON.stringify(await servicio.paraBelia(1, 7))).toContain(
+      'No digas en qué está',
+    );
+  });
+
+  it('una estadía que ya pasó no se cuenta', async () => {
+    expect(await leer({ fila: { ...VIGENTE, salida: '2020-01-02' } })).toBe(
+      'null',
+    );
+  });
+
+  it('la pantalla y BelIA a la vez miran Aloha una sola vez', async () => {
+    const { servicio, aloha } = armar({ fila: VIGENTE });
+    await Promise.all([servicio.mirar(1, 7), servicio.paraBelia(1, 7)]);
+    expect(aloha.reserva).toHaveBeenCalledTimes(1);
   });
 });
 

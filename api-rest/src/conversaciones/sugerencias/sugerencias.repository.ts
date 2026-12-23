@@ -20,11 +20,13 @@ export interface Sugerencia {
   se_apoya_en: string | null;
   avisos: string[];
   estado: EstadoDeSugerencia;
+  /** Cuándo se leyó lo que sabía al escribirla. */
+  created_at: string;
 }
 
 const TABLA = 'sugerencias_de_conversacion';
 const COLUMNAS =
-  'id, mensaje_id, accion, texto, nota, no_supo, se_apoya_en, avisos, estado';
+  'id, mensaje_id, accion, texto, nota, no_supo, se_apoya_en, avisos, estado, created_at';
 
 @Injectable()
 export class SugerenciasRepository {
@@ -67,6 +69,25 @@ export class SugerenciasRepository {
         { ...s, company_id: companyId, conversacion_id: conversacionId },
         { onConflict: 'conversacion_id,mensaje_id', ignoreDuplicates: true },
       );
+    if (error) throw error;
+    return this.deMensaje(companyId, conversacionId, s.mensaje_id);
+  }
+
+  /** La misma, pensada de nuevo porque cambió la reserva. Si la persona ya
+   *  hizo algo con ella, queda como estaba. */
+  async rehacer(
+    companyId: number,
+    conversacionId: number,
+    id: number,
+    s: Omit<Sugerencia, 'id' | 'estado'> & { modelo: string },
+  ): Promise<Sugerencia | null> {
+    const { error } = await this.supabase.client
+      .from(TABLA)
+      .update(s)
+      .eq('id', id)
+      .eq('company_id', companyId)
+      .eq('conversacion_id', conversacionId)
+      .eq('estado', 'propuesta');
     if (error) throw error;
     return this.deMensaje(companyId, conversacionId, s.mensaje_id);
   }

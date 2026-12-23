@@ -1217,5 +1217,20 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   desde el chat, ya con la llave de pagos: al liberar, el link quedó anulado y
   la nota lo dice. **Sin probar:** un pago de
   verdad por el link y el reloj de 5 minutos.
-- **Falta:** leer el comprobante de una transferencia y buscarlo en el banco, y
-  que BelIA sepa en qué va la reserva cuando el cliente pregunta.
+- **Falta:** leer el comprobante de una transferencia y buscarlo en el banco.
+
+## 24. BelIA sabe en qué va la reserva (22-12-2026, laboratorio)
+
+Felipe: *«Sí, sigue»*. Antes solo leía los mensajes, y con la cabaña ya liberada
+seguía diciendo «el equipo revisará la disponibilidad». Sin migración.
+
+- **Lee solo la reserva de ese chat** (`reservas/para-belia.ts`), mirada en
+  Aloha en ese momento: en qué está, total, cuánto falta, plazo y link. Nunca
+  la de otro cliente, aunque diga que es suya.
+- **Afirma solo lo que dice Aloha.** Si no contesta, si se cumplió el plazo o si
+  algo no calza, no dice en qué está: pasa el chat. Si el cliente dice que pagó
+  y no aparece, no lo contradice: pide el comprobante y pasa el chat.
+- **Si la reserva cambia, la sugerencia se rehace** (se reservó, tiene link,
+  pagó, se liberó). La que la persona ya usó o descartó no se toca.
+- **No prepara otra encima** de una ya hecha: lo ve una persona.
+- Una estadía que ya pasó no se cuenta.

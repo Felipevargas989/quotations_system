@@ -19,6 +19,13 @@ export const cuandoVence = (momento: string) =>
     hour12: false,
   });
 
+/** Cambia cuando lo que BelIA diría de la reserva ya es otra cosa. Mientras se
+ *  aprueba o se crea, no. */
+export const pasoDeLaReserva = (r?: ReservaDelChat | null) =>
+  !r || r.estado === "preparada" || r.estado === "creando"
+    ? ""
+    : `${r.estado}${r.link_pago ? " con link" : ""}`;
+
 /** Quita un aviso de reserva anterior: si no, se manda dos veces. */
 export const sinAvisoAnterior = (borrador: string) =>
   borrador.replace(/^Hola, .*Dejamos tomada tu .*$/gm, "").trim();
