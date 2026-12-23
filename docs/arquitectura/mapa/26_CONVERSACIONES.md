@@ -42,9 +42,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/responder` | permiso `conversaciones` | Manda un texto por el canal. Si Meta dice que no, queda guardado como «No salió» con su motivo |
 | `POST /conversaciones/:id/sugerencia` | permiso `conversaciones` | La respuesta que sugiere BelIA al último mensaje del cliente; si no existe, la escribe (gasta IA). `lista`, `espera`, `nada`, `sin_cupo` o `no_pudo` |
 | `PATCH /conversaciones/:id/sugerencia/:cual/descartar` | permiso `conversaciones` | La persona no la quiso |
-| `POST /conversaciones/:id/reserva/:cual` | Aprueba la reserva que dejó lista BelIA y la crea en Aloha (doc 28 §22) | — |
-| `POST /conversaciones/:id/reserva/:cual/link` | Crea en Aloha el link de pago por una noche (doc 28 §23) | — |
-| `PATCH /conversaciones/:id/reserva/:cual/descartar` | Descarta la reserva preparada | — |
+| `POST /conversaciones/:id/reserva/:cual` | permiso `conversaciones` | Aprueba la reserva que dejó lista BelIA y la crea en Aloha (doc 28 §22) |
+| `POST /conversaciones/:id/reserva/:cual/link` | permiso `conversaciones` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
+| `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo |
