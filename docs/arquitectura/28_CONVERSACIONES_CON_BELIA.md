@@ -1166,7 +1166,35 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
   desde el chat (VDSQ-001033) y cancelada enseguida. Nace **pendiente**, sin
   pago, a nombre de quien conectó Aloha, y baja la disponibilidad al instante;
   `confirm_action` la devuelve en `result`. Al cancelarla se libera.
-- **Hueco:** si la cancelan en Aloha, la tarjeta del chat sigue diciendo
-  «Reservada». Se arregla junto con el plazo de 48 horas.
-- **Falta:** el link de pago, liberar sola a las 48 horas si no llega el pago y
-  validar el pago (sprint 9).
+- **El pago y las 48 horas**, en el §23.
+
+## 23. El link de pago y las 48 horas (22-12-2026, laboratorio)
+
+Migración 263. Felipe: *«debe mandar también el link de pago y comprobar el
+pago en el link de pago»*, y *«Sí, sigue»*.
+
+- **El link es por una noche** (el total dividido por las noches) y el cliente
+  paga justo ese monto. Se crea con **su propio toque**, «Crear link de pago»:
+  Aloha pide que una persona confirme cada cambio, uno por uno.
+- **No se crean dos:** antes de crear se mira si la reserva ya tiene uno
+  vigente y se usa ese. Por eso, si Aloha no contesta, se puede reintentar.
+- **Que se pagó lo dice Aloha**, nunca el cliente. Un reloj mira cada 5 minutos
+  las reservas que esperan pago. Con pago, o confirmada a mano allá, la tarjeta
+  pasa a «Reserva confirmada». Si la cancelan allá, también se entera.
+- **A las 48 horas sin pago la cabaña se suelta sola.** Esto va por la llave de
+  sistema de Aloha, la misma que libera las cabañas de grupos, no por la
+  conexión para asistentes.
+- **No se suelta** si el cliente mandó un archivo después de reservar (puede ser
+  el comprobante), si el link está pagado o con el pago en camino, si no se
+  pueden leer los links, si ya es el día de la llegada o si `ALOHA_RESERVAS`
+  está apagado. Queda «Se cumplió el plazo sin pago» y lo ve una persona.
+- **Una transferencia** no la ve Eventia hasta que alguien la registra en
+  Aloha. Si el cliente solo lo escribe, sin mandar el comprobante, la cabaña se
+  suelta igual.
+- **Si pagan después de soltada**, avisa: «está cancelada en Aloha y tiene $X
+  pagados». Se mira por 7 días.
+- **Sin medir** (hace falta una reserva real): la forma de la respuesta al crear
+  el link, si cancelar la reserva anula su link, y si la llave de sistema puede
+  cancelar una reserva hecha por la otra conexión.
+- **Falta:** leer el comprobante de una transferencia y buscarlo en el banco, y
+  que BelIA sepa en qué va la reserva cuando el cliente pregunta.

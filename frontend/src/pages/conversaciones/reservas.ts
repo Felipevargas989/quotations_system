@@ -21,4 +21,4 @@ export const cuandoVence = (momento: string) =>
 
 /** Lo que se le propone mandar al cliente cuando la cabaña ya está tomada. */
 export const textoDeReserva = (r: ReservaDelChat) =>
-  `Hola, ${r.nombre}. Dejamos tomada tu ${r.cabana.toLowerCase()}, del ${diaDeEstadia(r.llegada)} al ${diaDeEstadia(r.salida)}: $${r.total.toLocaleString("es-CL")} en total, con IVA. Para confirmarla falta el pago de una noche${r.vence_en ? `, hasta el ${cuandoVence(r.vence_en)}` : ""}. En un momento te contamos cómo hacerlo.`;
+  `Hola, ${r.nombre}. Dejamos tomada tu ${r.cabana.toLowerCase()}, del ${diaDeEstadia(r.llegada)} al ${diaDeEstadia(r.salida)}: $${r.total.toLocaleString("es-CL")} en total, con IVA. Para confirmarla falta el pago de una noche ($${(r.link_monto ?? r.una_noche).toLocaleString("es-CL")})${r.vence_en ? `, hasta el ${cuandoVence(r.vence_en)}` : ""}${r.link_pago ? `. Puedes pagarla aquí: ${r.link_pago}` : ". En un momento te contamos cómo hacerlo."}`;

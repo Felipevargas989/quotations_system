@@ -109,7 +109,13 @@ export interface RespuestaGuardada {
 /** La reserva de cabaña de un chat (doc 28 §22). */
 export interface ReservaDelChat {
   id: number;
-  estado: "preparada" | "creando" | "reservada" | "por_revisar";
+  estado:
+    | "preparada"
+    | "creando"
+    | "reservada"
+    | "por_revisar"
+    | "confirmada"
+    | "liberada";
   cabana: string;
   tarifa: string;
   llegada: string;
@@ -123,6 +129,12 @@ export interface ReservaDelChat {
   /** Hasta cuándo se guarda sin el pago. */
   vence_en: string | null;
   resuelta_por_nombre: string | null;
+  /** Lo que se cobra para confirmarla. */
+  una_noche: number;
+  link_pago: string | null;
+  link_monto: number | null;
+  /** Lo que Aloha dice que se pagó. */
+  pagado: number | null;
   /** Si aquí está prendido reservar en Aloha. */
   se_puede: boolean;
 }
@@ -222,6 +234,14 @@ export const getSugerencia = async (id: number) =>
 export const reservarCabana = async (id: number, cual: number) =>
   (await apiRequest(
     `${BASE}/${String(id)}/reserva/${String(cual)}`,
+    "POST",
+    {},
+  )) as ReservaDelChat | null;
+
+/** Crea en Aloha el link de pago por una noche. */
+export const crearLinkDePago = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}/link`,
     "POST",
     {},
   )) as ReservaDelChat | null;
