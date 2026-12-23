@@ -1250,8 +1250,9 @@ link lo registra Aloha.
 - **Si el cliente quiere transferir**, BelIA pasa el chat de inmediato: no
   insiste, no da datos de una cuenta ni dice que se puede.
 - **Los datos de la cuenta los manda una persona** (Felipe, 22-12-2026), con la
-  cabaña ya tomada y desde una respuesta guardada. BelIA no los da. Se revisa
-  cuando ella responda sola de noche.
+  cabaña ya tomada y desde una respuesta guardada. BelIA no los da. Primero
+  se ve cómo anda el link; después, si BelIA los da y una persona valida el
+  pago (Felipe cree que en algún momento conviene).
 - **Se paga una noche por link** y el resto al llegar.
 - **El plazo sin pago** ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
   de la víspera de la llegada y, si llegan hoy o mañana, son 2 horas. Las 2
@@ -1259,5 +1260,6 @@ link lo registra Aloha.
 - **En pausa:** la lectura del comprobante y su búsqueda en Clay (sprint 9 y la
   llave T5). Se mira después de un mes, contando cuántos piden transferir. De
   14 reservas directas de diciembre revisadas, 11 pagaron por transferencia.
-- **Falta saber, de Aloha:** la comisión del cobro y del retiro, y si un pago en
-  pesos se puede devolver a la tarjeta. Las devoluciones las hace una persona.
+- **Lo que cuesta el link** (dicho por Felipe el 22-12-2026): 1,5 % de la
+  transacción, y la plata llega al banco en un par de horas. No se devuelve a
+  la tarjeta: la devolución la hace una persona y la comisión se pierde.
