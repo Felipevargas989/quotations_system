@@ -31,6 +31,7 @@ const EVENTO: CotizacionDelChat = {
   alojan: false,
   pedido: "Almuerzo y once",
   tipo_cliente: "Particulares",
+  grupo: null,
   nombre: "Ana Prueba",
   telefono: "+56911112222",
   correo: null,

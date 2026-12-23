@@ -1459,8 +1459,9 @@ En el laboratorio.
 - ese día ya hay un evento aceptado;
 - se quedan a alojar (hay que mirar las cabañas en Aloha);
 - el evento es en menos de 3 días;
-- lleva un descuento, le falta algo grave, o la IA anotó que algo no lo tenemos;
-- el cliente se parece a otro que ya existe, o su ficha es de una empresa;
+- lleva un descuento, le falta algo grave, o algo que pidió no va como lo pidió;
+- el cliente se parece a otro que ya existe, su ficha es de una empresa, o su
+  correo es de una institución que ya es cliente;
 - la IA no pudo armarla: queda el requerimiento con los datos.
 
 **Otras reglas:**
@@ -1469,6 +1470,8 @@ En el laboratorio.
 - La misma ficha de cliente, solo con el mismo correo y el mismo nombre. Con uno
   de los dos se crea aparte y se avisa: un correo ajeno no puede traer la ficha
   de otra persona al chat.
+- Si es un club o grupo con nombre, ese es el cliente y quien escribe, su
+  contacto.
 - Una cotización por chat. Si quiere cambiarla, aceptarla o pagarla, lo ve una
   persona.
 - Si el cliente escribe mientras se arma, BelIA contesta eso primero y después

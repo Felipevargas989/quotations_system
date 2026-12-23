@@ -129,7 +129,12 @@ export const prepararCotizacion = (puede: {
         description:
           'Qué comidas y servicios quieren, a qué hora y cualquier detalle, con las palabras del cliente. Sin agregar nada que no haya dicho.',
       },
-      nombre: { type: 'string', description: 'A nombre de quién va' },
+      grupo: {
+        type: 'string',
+        description:
+          'El nombre del club o del grupo, solo si lo dijo y con sus palabras',
+      },
+      nombre: { type: 'string', description: 'La persona a cargo' },
       telefono: { type: 'string', description: 'Solo si lo escribió' },
       correo: { type: 'string', description: 'Solo si lo escribió' },
     },

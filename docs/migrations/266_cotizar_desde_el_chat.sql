@@ -32,6 +32,8 @@ create table if not exists public.cotizaciones_de_conversacion (
   alojan boolean not null default false,
   pedido text not null,
   tipo_cliente text not null,
+  -- El club o grupo, si lo dijo: ese es el cliente y `nombre`, el contacto.
+  grupo text,
   nombre text not null,
   telefono text,
   correo text,
