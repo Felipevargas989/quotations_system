@@ -181,6 +181,7 @@ describe('GenerarCotizacionService', () => {
     expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
       usuario,
       expect.objectContaining({ quotation_id: 'q476', tipo: 'otro' }),
+      undefined,
     );
     // Un solo viaje a Claude, con el catálogo en caché.
     expect(parse).toHaveBeenCalledTimes(1);
