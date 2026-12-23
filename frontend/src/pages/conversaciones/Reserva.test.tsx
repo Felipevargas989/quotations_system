@@ -11,12 +11,15 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReservaDelChat } from "../../services/conversaciones.service";
 import Reserva from "./Reserva";
+import { sinAvisoAnterior, textoDeReserva } from "./reservas";
 
 const reservarCabana = vi.fn();
 const crearLinkDePago = vi.fn();
+const liberarReserva = vi.fn();
 vi.mock("../../services/conversaciones.service", () => ({
   reservarCabana: (...a: unknown[]) => reservarCabana(...a) as unknown,
   crearLinkDePago: (...a: unknown[]) => crearLinkDePago(...a) as unknown,
+  liberarReserva: (...a: unknown[]) => liberarReserva(...a) as unknown,
   descartarReserva: vi.fn(),
 }));
 
@@ -103,6 +106,23 @@ it("con link, el aviso lo lleva y no se ofrece otro", () => {
   expect(onAvisar).toHaveBeenCalledWith(
     expect.stringMatching(/\$78\.000.*https:\/\/pago\.ejemplo\/x$/),
   );
+});
+
+it("liberar pide confirmar y recuerda el comprobante", async () => {
+  liberarReserva.mockResolvedValue(RESERVA);
+  pintar({ estado: "reservada", vence_en: "2020-01-01T00:00:00Z" });
+  expect(screen.getByText(/Se cumplió el plazo/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Liberar cabaña"));
+  expect(screen.getByText(/comprobante/)).toBeInTheDocument();
+  expect(liberarReserva).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Sí, liberar"));
+  await waitFor(() => expect(liberarReserva).toHaveBeenCalledWith(7, 3));
+});
+
+it("un aviso nuevo reemplaza al anterior y respeta lo demás", () => {
+  const viejo = textoDeReserva(RESERVA);
+  expect(sinAvisoAnterior(viejo)).toBe("");
+  expect(sinAvisoAnterior(`Traigan toallas\n${viejo}`)).toBe("Traigan toallas");
 });
 
 it("pagada dice cuánto, sin botones", () => {

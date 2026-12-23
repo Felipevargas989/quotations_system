@@ -24,6 +24,7 @@ import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
 import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
+import { sinAvisoAnterior } from "./reservas";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import {
   MOTIVO_DE_CIERRE,
@@ -308,7 +309,7 @@ export default function Chat({
             reserva={reserva}
             onCambio={refrescar}
             onAvisar={(t) => {
-              const antes = leerBorrador(quien, id).trim();
+              const antes = sinAvisoAnterior(leerBorrador(quien, id));
               guardarBorrador(quien, id, antes ? `${antes}\n${t}` : t);
               setAnotando(false);
               setAvisos((n) => n + 1);

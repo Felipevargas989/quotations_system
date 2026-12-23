@@ -6,6 +6,7 @@ import { toast } from "../../components/toast/Toast";
 import {
   crearLinkDePago,
   descartarReserva,
+  liberarReserva,
   reservarCabana,
   type ReservaDelChat,
 } from "../../services/conversaciones.service";
@@ -37,6 +38,7 @@ export default function Reserva({
   readonly onAvisar: (texto: string) => void;
 }) {
   const [confirma, setConfirma] = useState(false);
+  const [suelta, setSuelta] = useState(false);
   const reservar = useMutation({
     mutationFn: () => reservarCabana(chat, r.id),
     onSuccess: (nueva) => {
@@ -62,7 +64,20 @@ export default function Reserva({
       return onCambio();
     },
   });
-  const ocupada = reservar.isPending || descartar.isPending || link.isPending;
+  const liberar = useMutation({
+    mutationFn: () => liberarReserva(chat, r.id),
+    onSuccess: () => toast.success("La cabaña quedó libre"),
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo liberar")),
+    onSettled: () => {
+      setSuelta(false);
+      return onCambio();
+    },
+  });
+  const ocupada =
+    reservar.isPending ||
+    descartar.isPending ||
+    link.isPending ||
+    liberar.isPending;
   const alerta = r.estado === "por_revisar";
   const vencida = !!r.vence_en && Date.parse(r.vence_en) < Date.now();
 
@@ -118,7 +133,18 @@ export default function Reserva({
           />
         </div>
       )}
-      {r.estado === "reservada" && !confirma && (
+      {r.estado === "reservada" && suelta && (
+        <div className="mt-2">
+          <ConfirmInline
+            question="Cancela la reserva en Aloha. ¿Revisaste si mandó un comprobante?"
+            yesLabel="Sí, liberar"
+            busy={ocupada}
+            onYes={() => liberar.mutate()}
+            onNo={() => setSuelta(false)}
+          />
+        </div>
+      )}
+      {r.estado === "reservada" && !confirma && !suelta && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600">
           {!r.link_pago && (
             <button
@@ -136,6 +162,18 @@ export default function Reserva({
             className="px-3 py-1.5 text-sm font-medium rounded-lg border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100 whitespace-nowrap"
           >
             Escribir el aviso
+          </button>
+          <button
+            type="button"
+            disabled={ocupada || !r.se_puede}
+            onClick={() => setSuelta(true)}
+            className={
+              vencida
+                ? "px-3 py-1.5 text-sm font-medium rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 whitespace-nowrap disabled:opacity-50"
+                : "px-2 py-1.5 text-sm text-gray-600 hover:underline whitespace-nowrap disabled:opacity-50"
+            }
+          >
+            Liberar cabaña
           </button>
           {r.vence_en && (
             <span className={vencida ? "font-medium text-amber-800" : ""}>

@@ -246,6 +246,14 @@ export const crearLinkDePago = async (id: number, cual: number) =>
     {},
   )) as ReservaDelChat | null;
 
+/** Cancela en Aloha una reserva sin pago. */
+export const liberarReserva = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}/liberar`,
+    "POST",
+    {},
+  )) as ReservaDelChat | null;
+
 export const descartarReserva = async (id: number, cual: number) =>
   apiRequest(
     `${BASE}/${String(id)}/reserva/${String(cual)}/descartar`,

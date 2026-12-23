@@ -1,7 +1,10 @@
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import { linksDe, unaNoche } from '../reservas/links';
-import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
+import {
+  PagoDeLaReservaService,
+  PLAZO_CUMPLIDO,
+} from '../reservas/pago-de-la-reserva.service';
 
 /**
  * EL PAGO DE LA RESERVA (doc 28 §23). Lo que no puede fallar: soltar la cabaña
@@ -35,7 +38,7 @@ const armar = (
     fila?: object;
     aloha?: object;
     links?: unknown[];
-    mensajes?: object[];
+    notas?: object[];
     confirma?: () => Promise<unknown>;
     apagado?: boolean;
     tomado?: boolean;
@@ -61,21 +64,22 @@ const armar = (
     enAloha: jest.fn().mockResolvedValue([fila]),
     pasar: jest.fn().mockResolvedValue(fila),
   };
+  const chats = {
+    anotar: jest.fn().mockResolvedValue(undefined),
+    notas: jest.fn().mockResolvedValue(o.notas ?? []),
+    cambiar: jest.fn().mockResolvedValue(undefined),
+  };
   const aloha = {
     conectado: true,
     reserva: jest
       .fn()
       .mockResolvedValue({ status: 'pending', paid_amount: '0', ...o.aloha }),
-    cancelarReserva: jest.fn().mockResolvedValue({ status: 'cancelled' }),
   };
   const usar = (_e: number, hacer: (l: typeof llamar) => unknown) =>
     Promise.resolve(o.sinConexion ? null : hacer(llamar));
   const servicio = new PagoDeLaReservaService(
     repo as never,
-    {
-      anotar: jest.fn().mockResolvedValue(undefined),
-      mensajes: jest.fn().mockResolvedValue(o.mensajes ?? []),
-    } as never,
+    chats as never,
     {
       puedeReservar: !o.apagado,
       usaAloha: (e: number) => e === 1,
@@ -88,7 +92,7 @@ const armar = (
   );
   const llamadas = (que: string) =>
     llamar.mock.calls.filter(([q]) => q === que);
-  return { servicio, repo, aloha, llamadas };
+  return { servicio, repo, chats, aloha, llamadas };
 };
 
 describe('el link', () => {
@@ -144,42 +148,28 @@ describe('el link', () => {
 });
 
 describe('las 48 horas', () => {
-  it('sin pago, la suelta', async () => {
-    const { servicio, repo, aloha } = armar({ links: [con(LINK)] });
+  it('sin pago avisa y devuelve el chat a la bandeja, pero no cancela', async () => {
+    const { servicio, repo, chats, llamadas } = armar({ links: [con(LINK)] });
     await servicio.revisar();
-    expect(aloha.cancelarReserva).toHaveBeenCalledWith('b1');
-    expect(repo.pasar).toHaveBeenCalledWith(1, 7, 3, 'reservada', {
-      estado: 'liberada',
-      pagado: 0,
-    });
+    expect(chats.anotar).toHaveBeenCalledWith(
+      7,
+      1,
+      PLAZO_CUMPLIDO,
+      expect.anything(),
+    );
+    expect(chats.cambiar).toHaveBeenCalled();
+    expect(repo.pasar).not.toHaveBeenCalled();
+    expect(llamadas('confirm_action')).toHaveLength(0);
   });
 
   it.each([
     ['falta para el plazo', { fila: { vence_en: '2099-01-01T00:00:00Z' } }],
     ['no tiene plazo', { fila: { vence_en: null } }],
-    ['ya llegó el día', { fila: { llegada: '2020-01-01' } }],
-    ['está apagado', { apagado: true }],
-    ['el pago va en camino', { links: [con({ status: 'in_transit' })] }],
-    ['el link está pagado', { links: [con({ status: 'completed' })] }],
-    ['no se pueden leer los links', { links: [{ items: [] }] }],
-    ['no hay conexión', { sinConexion: true }],
-    [
-      'mandó un archivo',
-      {
-        mensajes: [
-          {
-            sentido: 'entra',
-            adjuntos: [{}],
-            enviado_en: new Date().toISOString(),
-          },
-        ],
-      },
-    ],
-  ])('no la suelta si %s', async (_q, o) => {
-    const { servicio, repo, aloha } = armar(o);
+    ['ya avisó', { notas: [{ texto: PLAZO_CUMPLIDO }] }],
+  ])('no avisa si %s', async (_q, o) => {
+    const { servicio, chats } = armar(o);
     await servicio.revisar();
-    expect(aloha.cancelarReserva).not.toHaveBeenCalled();
-    expect(repo.pasar).not.toHaveBeenCalled();
+    expect(chats.cambiar).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -193,13 +183,12 @@ describe('las 48 horas', () => {
       78000,
     ],
   ])('%s', async (_q, enAloha, estado, pagado) => {
-    const { servicio, repo, aloha } = armar({ aloha: enAloha });
+    const { servicio, repo } = armar({ aloha: enAloha });
     await servicio.revisar();
     expect(repo.pasar).toHaveBeenCalledWith(1, 7, 3, 'reservada', {
       estado,
       pagado,
     });
-    expect(aloha.cancelarReserva).not.toHaveBeenCalled();
   });
 
   it('al abrir el chat mira una vez por minuto, y solo su empresa', async () => {
@@ -217,6 +206,48 @@ describe('las 48 horas', () => {
       aloha: { status: 'cancelled' },
     });
     await servicio.revisar();
+    expect(repo.pasar).not.toHaveBeenCalled();
+  });
+});
+
+describe('liberar', () => {
+  it('la cancela y lo comprueba en Aloha', async () => {
+    const { servicio, repo, aloha, llamadas } = armar({ links: [con(LINK)] });
+    aloha.reserva
+      .mockResolvedValueOnce({ status: 'pending', paid_amount: '0' })
+      .mockResolvedValueOnce({ status: 'cancelled' });
+    await servicio.liberar(USUARIO, 7, 3);
+    expect(llamadas('prepare_change_booking_status')[0][1]).toEqual({
+      booking_id: 'b1',
+      status: 'cancelled',
+    });
+    expect(repo.pasar).toHaveBeenCalledWith(
+      1,
+      7,
+      3,
+      'reservada',
+      expect.objectContaining({ estado: 'liberada' }),
+    );
+  });
+
+  it.each([
+    ['ya pagó', { aloha: { paid_amount: '78000' } }],
+    ['el pago va en camino', { links: [con({ status: 'in_transit' })] }],
+    ['el link está pagado', { links: [con({ status: 'completed' })] }],
+    ['no se pueden leer los links', { links: [{ items: [] }] }],
+    ['no hay conexión', { sinConexion: true }],
+    ['está apagado', { apagado: true }],
+    ['ya cambió', { fila: { estado: 'liberada' } }],
+  ])('no la cancela si %s', async (_q, o) => {
+    const { servicio, repo, llamadas } = armar(o);
+    await expect(servicio.liberar(USUARIO, 7, 3)).rejects.toThrow();
+    expect(llamadas('confirm_action')).toHaveLength(0);
+    expect(repo.pasar).not.toHaveBeenCalled();
+  });
+
+  it('si Aloha no la dejó cancelada, no dice que se liberó', async () => {
+    const { servicio, repo } = armar();
+    await expect(servicio.liberar(USUARIO, 7, 3)).rejects.toThrow('Aloha');
     expect(repo.pasar).not.toHaveBeenCalled();
   });
 });
