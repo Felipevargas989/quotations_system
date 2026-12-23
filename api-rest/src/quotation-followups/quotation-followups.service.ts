@@ -199,14 +199,19 @@ export class QuotationFollowupsService {
   // comienzo, como las notas de la ventanilla (Felipe, 04-11-2026: «si
   // alguien aprieta ... debería ser BelIA quien firma»). Los correos siguen
   // con el Asistente (crearComoAsistente): «los correos dejémoslo así».
-  async crearComoBeliaAPedidoDe(user: User, p: NotaDeLaIA) {
+  async crearComoBeliaAPedidoDe(
+    user: User,
+    p: NotaDeLaIA,
+    // De dónde salió cuando no la pidió una persona (doc 28 §32).
+    sinPersona = 'A pedido del equipo',
+  ) {
     const nombre =
       (user.id
         ? await this.followupsRepository
             .nombreDeLaPersona(user.company_id, user.id)
             .catch(() => null)
         : null) ?? nombreDelCorreo(user.email);
-    const quien = nombre ? `A pedido de ${nombre}` : 'A pedido del equipo';
+    const quien = nombre ? `A pedido de ${nombre}` : sinPersona;
     return this.crearSinSesion(user.company_id, 'BelIA', {
       ...p,
       note: `${quien}: ${conMinuscula(p.note.trim())}`,

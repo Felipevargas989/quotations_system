@@ -115,6 +115,10 @@ export class ConfigurarCanalDto {
   @IsOptional()
   @IsBoolean()
   reserva_sola?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cotiza_sola?: boolean;
 }
 
 export class ConectarWhatsappDto {

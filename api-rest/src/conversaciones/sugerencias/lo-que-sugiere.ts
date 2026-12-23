@@ -1,9 +1,10 @@
 import type { Mensaje } from '../conversaciones.repository';
 
 // LO QUE SE LE PIDE A BELIA CUANDO ATIENDE (doc 28 §18 y §20). Lee la
-// conversación y lo escrito para clientes, y devuelve un borrador. Tiene dos
-// herramientas: `consultar_cabanas`, que solo lee, y `preparar_reserva`, que
-// deja una reserva lista para que la apruebe una persona (§22). De reservas y
+// conversación y lo escrito para clientes, y devuelve un borrador. Tiene tres
+// herramientas: `consultar_cabanas`, que solo lee; `preparar_reserva`, que
+// deja una reserva lista para que la apruebe una persona (§22), y
+// `preparar_cotizacion`, que deja los datos de un evento (§32). De reservas y
 // pagos ve solo los de ese chat (§24). No ve notas internas, cotizaciones ni
 // otros chats, así que no los puede contar aunque se lo pidan.
 
@@ -28,9 +29,13 @@ Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y ap
 
 Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: agradece, pídele el comprobante si no lo mandó y pasa el chat.
 
+Eventos y grupos: si tienes preparar_cotizacion, junta los datos conversando, de a uno o dos por mensaje: qué quieren hacer, la fecha, cuántos adultos y cuántos niños, si van por el día o se quedan a alojar, qué comidas y servicios quieren y a nombre de quién va. El teléfono o el correo pídelo solo si telefono_del_chat no viene. Apenas estén, úsala: no cotiza ni reserva nada, deja los datos listos. Si te devuelve un problema, pide lo que falta. Si queda lista, contesta («responder») con los datos en una línea, para que el cliente corrija, y dile que le estamos preparando la cotización y se la mandamos por este chat. No digas cuánto vale, cuánto se demora ni que la fecha está disponible o reservada.
+
+Si viene cotizacion_de_este_chat, es lo que el sistema sabe de su cotización y manda sobre lo dicho antes. Si todavía se está preparando, dilo así. Si ya se le mandó, contesta con esos datos. Si quiere cambiarla, aceptarla, pagarla u otra distinta, pasa el chat.
+
 Empresas: si escribe por una empresa, un colegio, un servicio público u otra institución, no lo atiendes tú, pida lo que pida y sean cuantos sean. Apenas lo sepas, pasa el chat, sin pedirle ningún dato: contesta en una línea lo que preguntó, si lo sabes, y dile que un ejecutivo de nuestro equipo lo va a atender personalmente por este chat. Una familia, un grupo de amigos o un club de adulto mayor no son empresa.
 
-No puedes ver otras reservas, cotizaciones ni pagos. Si para contestar hace falta algo de eso, pasa el chat.
+No puedes ver otras reservas, otras cotizaciones ni otros pagos. Si para contestar hace falta algo de eso, pasa el chat.
 
 Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no digas qué contiene.
 
@@ -39,7 +44,7 @@ Devuelve:
 - texto: el mensaje para el cliente, listo para mandar. También al pasar el chat: ahí le dices que el equipo le va a responder.
 - nota: solo al pasar, tres líneas cortas para el equipo: qué quiere, qué se le ha respondido y por qué lo pasas. Si no, vacío.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
-- se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat.
+- se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
 - es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.`;
 
 export const CONSULTAR_CABANAS = {
@@ -98,6 +103,57 @@ export const PREPARAR_RESERVA = {
   strict: true,
 };
 
+/** Los tipos son los de la empresa: la IA elige uno, no lo inventa. */
+export const prepararCotizacion = (puede: {
+  tiposDeEvento: string[];
+  tiposDeCliente: string[];
+}) => ({
+  name: 'preparar_cotizacion',
+  description:
+    'Deja listos los datos de un evento o grupo para hacer su cotización. No cotiza, no da precios ni reserva la fecha. Solo con lo que el cliente escribió en este chat. No sirve para empresas ni instituciones.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      tipo_de_evento: { type: 'string', enum: puede.tiposDeEvento },
+      tipo_de_cliente: { type: 'string', enum: puede.tiposDeCliente },
+      fecha: { type: 'string', description: 'Día del evento, AAAA-MM-DD' },
+      fecha_de_termino: {
+        type: 'string',
+        description: 'Solo si dura más de un día, AAAA-MM-DD',
+      },
+      adultos: { type: 'integer' },
+      ninos: { type: 'integer', description: '0 si no van' },
+      alojan: { type: 'boolean', description: 'true si se quedan a dormir' },
+      pedido: {
+        type: 'string',
+        description:
+          'Qué comidas y servicios quieren, a qué hora y cualquier detalle, con las palabras del cliente. Sin agregar nada que no haya dicho.',
+      },
+      grupo: {
+        type: 'string',
+        description:
+          'El nombre del club o del grupo, con sus palabras («club de adulto mayor Los Aromos»). Vacío si no dijo ninguno.',
+      },
+      nombre: { type: 'string', description: 'La persona a cargo' },
+      telefono: { type: 'string', description: 'Solo si lo escribió' },
+      correo: { type: 'string', description: 'Solo si lo escribió' },
+    },
+    required: [
+      'tipo_de_evento',
+      'tipo_de_cliente',
+      'fecha',
+      'adultos',
+      'ninos',
+      'alojan',
+      'pedido',
+      'grupo',
+      'nombre',
+    ],
+    additionalProperties: false,
+  },
+  strict: true,
+});
+
 export const ESQUEMA = {
   type: 'object',
   properties: {
@@ -147,7 +203,8 @@ const calendario = (ahora: Date): string[] => {
 /** La conversación como la lee BelIA. El nombre del equipo no viaja. */
 export const conversacionParaBelia = (
   mensajes: Mensaje[],
-  reserva?: object,
+  /** Lo que el sistema sabe de ese chat: su reserva y su cotización. */
+  suyo: Record<string, unknown> = {},
   ahora = new Date(),
 ): string => {
   const enChile = (d: Date) =>
@@ -164,7 +221,7 @@ export const conversacionParaBelia = (
   return JSON.stringify({
     ahora: enChile(ahora),
     calendario: calendario(ahora),
-    ...(reserva ? { reserva_de_este_chat: reserva } : {}),
+    ...suyo,
     mensajes: mensajes
       .filter(seDijo)
       .slice(-TOPE_DE_MENSAJES)

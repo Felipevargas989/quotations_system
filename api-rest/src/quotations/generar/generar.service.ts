@@ -63,6 +63,8 @@ export type ResultadoDeGenerar = {
   total_amount: number;
   value_per_person: number;
   nota: string;
+  /** Lo que pidió y no va, y las comidas sin la forma de la casa. */
+  por_revisar: string[];
   segundos: number;
   costo_usd: number | null;
 };
@@ -144,7 +146,12 @@ export class GenerarCotizacionService {
     return process.env.MODELO_COTIZAR?.trim() || MODELO_POR_DEFECTO;
   }
 
-  async generar(id: string, user: User): Promise<ResultadoDeGenerar> {
+  async generar(
+    id: string,
+    user: User,
+    /** De dónde salió, si no la pidió una persona (doc 28 §32). */
+    sinPersona?: string,
+  ): Promise<ResultadoDeGenerar> {
     if (!process.env.ANTHROPIC_API_KEY?.trim()) {
       throw new ServiceUnavailableException(
         'Falta la llave de Anthropic en el motor: la cotización no se puede generar.',
@@ -308,12 +315,16 @@ export class GenerarCotizacionService {
     // Lo firma BelIA, a pedido de quien apretó el botón (Felipe, 04-11-2026;
     // antes, el Asistente con su robot).
     await this.bitacora
-      .crearComoBeliaAPedidoDe(user, {
-        quotation_id: id,
-        tipo: 'otro',
-        next_contact_date: null,
-        note: `Cotización generada con IA en ${segundos} s${costo != null ? ` (costo aprox. US$ ${costo.toFixed(2)})` : ''}. Total ${pesos(dinero.totalAmount)}. Las notas quedaron en el comentario interno: revísalas antes de enviarla.`,
-      })
+      .crearComoBeliaAPedidoDe(
+        user,
+        {
+          quotation_id: id,
+          tipo: 'otro',
+          next_contact_date: null,
+          note: `Cotización generada con IA en ${segundos} s${costo != null ? ` (costo aprox. US$ ${costo.toFixed(2)})` : ''}. Total ${pesos(dinero.totalAmount)}. Las notas quedaron en el comentario interno: revísalas antes de enviarla.`,
+        },
+        sinPersona,
+      )
       .catch((e: unknown) =>
         this.logger.warn(`no pude anotar en la bitácora: ${mensajeDe(e)}`),
       );
@@ -327,6 +338,10 @@ export class GenerarCotizacionService {
       total_amount: dinero.totalAmount,
       value_per_person: dinero.valuePerPerson,
       nota,
+      por_revisar: [
+        ...(plan.no_tenemos ?? []).map((x) => `No va como lo pidió: ${x}`),
+        ...armado.avisos,
+      ],
       segundos,
       costo_usd: costo,
     };

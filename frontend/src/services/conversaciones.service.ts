@@ -19,11 +19,14 @@ export interface Canal {
   reserva_sola: boolean;
   /** Falso mientras Aloha no lo autorice. */
   puede_reservar: boolean;
+  /** Manda sola la cotización de un evento. */
+  cotiza_sola: boolean;
+  puede_cotizar: boolean;
   privado: boolean;
 }
 
 export type CambiosDelCanal = Partial<
-  Pick<Canal, "nombre" | "belia" | "cuando" | "reserva_sola">
+  Pick<Canal, "nombre" | "belia" | "cuando" | "reserva_sola" | "cotiza_sola">
 >;
 
 export interface Conversacion {
@@ -156,6 +159,33 @@ export interface ReservaDelChat {
   se_puede: boolean;
 }
 
+/** La cotización de un evento que nace de un chat (doc 28 §32). */
+export interface CotizacionDelChat {
+  id: number;
+  estado: "preparada" | "armando" | "lista" | "enviando" | "enviada";
+  tipo_evento: string;
+  fecha: string;
+  fecha_termino: string | null;
+  adultos: number;
+  ninos: number;
+  alojan: boolean;
+  /** Qué quieren, con sus palabras. */
+  pedido: string;
+  tipo_cliente: string;
+  /** El club o grupo, si lo dijo. */
+  grupo: string | null;
+  nombre: string;
+  telefono: string | null;
+  correo: string | null;
+  cotizacion_id: string | null;
+  /** Por qué no la mandó sola. */
+  por_revisar: string[];
+  /** Como está ahora en Eventia; el total, solo si el cargo lo ve. */
+  cotizacion: { numero: number; estado: string; total: number | null } | null;
+  /** Si esta persona trabaja las cotizaciones de ese cliente. */
+  se_puede: boolean;
+}
+
 export type Vista =
   | "abiertas"
   | "sin_responder"
@@ -192,6 +222,8 @@ export const getChat = async (id: number) =>
     cierre: Cierre | null;
     /** La cabaña que dejó lista BelIA, o que ya se reservó desde aquí. */
     reserva: ReservaDelChat | null;
+    /** El evento que juntó BelIA, y su cotización si ya se creó. */
+    cotizacion: CotizacionDelChat | null;
     /** Otra persona que está respondiendo ahora. */
     escribe: string | null;
     /** Ahora mismo contesta BelIA sola. */
@@ -291,6 +323,28 @@ export const descartarReserva = async (id: number, cual: number) =>
     "PATCH",
     {},
   );
+
+const deLaCotizacion = (id: number, cual: number) =>
+  `${BASE}/${String(id)}/cotizacion/${String(cual)}`;
+
+/** Crea el cliente, la ficha y la cotización armada. Toma hasta un minuto. */
+export const crearCotizacionDelChat = async (id: number, cual: number) =>
+  (await apiRequest(
+    deLaCotizacion(id, cual),
+    "POST",
+    {},
+  )) as CotizacionDelChat | null;
+
+/** Le manda el PDF al cliente por el chat. */
+export const enviarCotizacionDelChat = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${deLaCotizacion(id, cual)}/enviar`,
+    "POST",
+    {},
+  )) as CotizacionDelChat | null;
+
+export const descartarCotizacionDelChat = async (id: number, cual: number) =>
+  apiRequest(`${deLaCotizacion(id, cual)}/descartar`, "PATCH", {});
 
 export const descartarSugerencia = async (id: number, cual: number) =>
   apiRequest(
