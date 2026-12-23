@@ -1346,8 +1346,8 @@ producción»*. Conectar el número es otro paso, con su OK aparte.
 
 - **La app** «Eventia Conversaciones» quedó creada en el negocio
   «valledelsolquillon» (verificado), con las tres claves en producción. Meta
-  aceptó la dirección. **Sin publicar, Meta solo manda pruebas**; para
-  publicarla pide una página de privacidad.
+  aceptó la dirección. **Publicada el 23-12-2026**, con la página de
+  privacidad en valledelsolquillon.cl/privacidad (no moverla: Meta la mira).
 - **La cuenta del WhatsApp 2 es de Valle del Sol** (visto en Meta). Tiene un
   socio con acceso total, Kapso; que sea el proveedor de Aloha es supuesto. No
   tiene medio de pago.
@@ -1362,3 +1362,24 @@ producción»*. Conectar el número es otro paso, con su OK aparte.
 - **En la bandeja** eso sale como «Fuera de Eventia» y deja el chat al día. Lo
   corregido por el equipo cambia el mensaje; lo corregido por el cliente entra
   como uno nuevo, para que alguien lo vea.
+- **Conectado el 23-12-2026.** El mismo mensaje entra a Eventia y a Aloha; lo
+  contestado desde el teléfono se ve en Eventia. Aloha no ve lo que se contesta
+  en Eventia ni desde el teléfono: durante la prueba recepción contesta desde
+  el teléfono.
+
+## 30. Ofrecer primero, preguntar una cosa (23-12-2026)
+
+Felipe, al preguntar por WhatsApp si había cabañas «para el finde» y recibir la
+lista de datos por llenar: *«si no se empieza a volver tedioso»*, y *«preguntar
+quizás para cuántas personas es válido, pero ya después hay que entregar la
+disponibilidad que tenemos»*. Sin migración.
+
+- **Con una pista de cuándo, consulta de inmediato.** «El finde» es del viernes
+  al domingo; lo dice con sus fechas para que el cliente corrija. BelIA recibe
+  los 14 días que vienen con su nombre, para no sacarlos de memoria.
+- **`consultar_cabanas` ya no exige cuántos son.** Sin ese dato dice qué tamaños
+  quedan, sin valor, y BelIA pregunta solo eso. Nunca lo supone.
+- **Si no queda, el motor trae hasta 2 fechas vecinas** (`otras_fechas`): una
+  noche menos si quedan 2 o más, corridas uno o dos días, o la otra semana.
+  Nunca para hoy. Con las personas dichas, vienen con su valor.
+- **Un evento sigue igual:** ahí los datos se piden juntos.
