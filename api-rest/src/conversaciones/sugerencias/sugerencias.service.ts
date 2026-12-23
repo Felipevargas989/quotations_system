@@ -30,6 +30,7 @@ import {
 } from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { DatosDeReserva, Quien } from '../reservas/reservas.repository';
+import { esClienteGrande } from './cliente-grande';
 import {
   comoSalio,
   CONSULTAR_CABANAS,
@@ -57,6 +58,9 @@ const TOPE_DE_CONSULTAS = 3;
 
 const VENTANA_MS = 24 * 3_600_000;
 
+/** Lo de «cliente grande» sale de las ventas: basta mirarlo cada 6 horas. */
+const GRANDE_VALE_MS = 6 * 3_600_000;
+
 export type RespuestaSugerida =
   | { estado: 'lista'; sugerencia: Sugerencia }
   | { estado: 'nada' | 'espera' | 'sin_cupo' | 'no_pudo' };
@@ -70,6 +74,10 @@ export class SugerenciasService {
   private clienteAnthropic?: Anthropic;
   /** Las que se están pensando: dos pantallas abiertas pagan una sola. */
   private readonly pensando = new Map<number, Promise<RespuestaSugerida>>();
+  private readonly grandes = new Map<
+    number,
+    { desde: number | null; hasta: number }
+  >();
 
   constructor(
     private readonly repo: SugerenciasRepository,
@@ -103,7 +111,12 @@ export class SugerenciasService {
     chat: Conversacion,
     canal: Canal,
   ): Promise<RespuestaSugerida> {
-    if (!canal.activo || chat.estado === 'cerrada' || !sabeAtender(companyId))
+    if (
+      !canal.activo ||
+      canal.belia === 'apagada' ||
+      chat.estado === 'cerrada' ||
+      !sabeAtender(companyId)
+    )
       return { estado: 'nada' };
     const mensajes = await this.chats.mensajes(chat.id, companyId);
     const espera = loQueEspera(mensajes);
@@ -148,6 +161,16 @@ export class SugerenciasService {
       : { estado: 'nada' };
   }
 
+  /** Si las ventas no se pueden leer no se calla la regla: falla, y el chat
+   *  queda para una persona. */
+  private async grandeDesde(companyId: number): Promise<number | null> {
+    const ya = this.grandes.get(companyId);
+    if (ya && ya.hasta > Date.now()) return ya.desde;
+    const desde = await this.repo.grandeDesde(companyId);
+    this.grandes.set(companyId, { desde, hasta: Date.now() + GRANDE_VALE_MS });
+    return desde;
+  }
+
   private async pensar(
     companyId: number,
     chatId: number,
@@ -165,7 +188,10 @@ export class SugerenciasService {
     const sabe = cerebroPara(companyId, 'atender');
     const modelo = this.modelo;
     try {
-      const suya = await this.pagos.paraBelia(companyId, chatId);
+      const [suya, desde] = await Promise.all([
+        this.pagos.paraBelia(companyId, chatId),
+        this.grandeDesde(companyId),
+      ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
       const { r, precios, reserva } = await this.conversar(
@@ -174,6 +200,7 @@ export class SugerenciasService {
         sabe,
         mensajes,
         suya,
+        desde,
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
       if (r.stop_reason !== 'end_turn')
@@ -186,10 +213,19 @@ export class SugerenciasService {
       ) as Record<
         'accion' | 'texto' | 'nota' | 'no_supo' | 'se_apoya_en',
         string
-      >;
+      > & { es_empresa?: boolean; personas_evento?: number };
       const texto = escrito.texto.trim();
       if (!texto) throw new Error('vino sin texto');
-      const accion = escrito.accion === 'pasar' ? 'pasar' : 'responder';
+      const grande = esClienteGrande(desde, escrito);
+      const accion =
+        grande || escrito.accion === 'pasar' ? 'pasar' : 'responder';
+      const nota = [
+        grande &&
+          `Cliente grande: empresa, ${String(escrito.personas_evento)} personas. Lo toma un ejecutivo.`,
+        escrito.nota.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n');
       // Antes que el texto: si dice que el equipo confirma, tiene que haber
       // algo que confirmar.
       if (reserva)
@@ -198,7 +234,7 @@ export class SugerenciasService {
         mensaje_id: mensajeId,
         accion,
         texto,
-        nota: (accion === 'pasar' && escrito.nota.trim()) || null,
+        nota: (accion === 'pasar' && nota) || null,
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         avisos: loQueHayQueRevisar(texto, sabe, precios, suya?.enlaces),
@@ -226,6 +262,7 @@ export class SugerenciasService {
     sabe: string,
     mensajes: Mensaje[],
     suya: ReservaParaBelia | null,
+    grandeDesde: number | null,
   ): Promise<{
     r: Anthropic.Message;
     precios: number[];
@@ -234,7 +271,15 @@ export class SugerenciasService {
     const precios: number[] = [...(suya?.montos ?? [])];
     let reserva: DatosDeReserva | undefined;
     const messages: Anthropic.MessageParam[] = [
-      { role: 'user', content: conversacionParaBelia(mensajes, suya?.datos) },
+      {
+        role: 'user',
+        content: conversacionParaBelia(
+          mensajes,
+          suya?.datos,
+          new Date(),
+          grandeDesde,
+        ),
+      },
     ];
     for (let vuelta = 0; ; vuelta++) {
       const inicio = Date.now();

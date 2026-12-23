@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsISO8601,
@@ -10,7 +11,12 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import type { ACargoDe, Orden, Vista } from './conversaciones.repository';
+import type {
+  ACargoDe,
+  ModoDeBelia,
+  Orden,
+  Vista,
+} from './conversaciones.repository';
 import { MOTIVOS_DE_CIERRE, type MotivoDeCierre } from './motivos';
 
 export class BandejaDto {
@@ -58,8 +64,8 @@ export class ResponderDto {
 }
 
 export class CambiarEstadoDto {
-  @IsIn(['persona', 'cerrada'])
-  estado: 'persona' | 'cerrada';
+  @IsIn(['persona', 'belia', 'cerrada'])
+  estado: 'persona' | 'belia' | 'cerrada';
 
   /** Obligatorio al cerrar. */
   @ValidateIf((o: CambiarEstadoDto) => o.estado === 'cerrada')
@@ -89,6 +95,26 @@ export class RespuestaGuardadaDto {
   @IsString()
   @MaxLength(2000)
   texto: string;
+}
+
+/** Solo lo que cambia (doc 28 §31). */
+export class ConfigurarCanalDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  nombre?: string;
+
+  @IsOptional()
+  @IsIn(['apagada', 'sugiere', 'sola'])
+  belia?: ModoDeBelia;
+
+  @IsOptional()
+  @IsIn(['siempre', 'noche'])
+  cuando?: 'siempre' | 'noche';
+
+  @IsOptional()
+  @IsBoolean()
+  reserva_sola?: boolean;
 }
 
 export class ConectarWhatsappDto {
