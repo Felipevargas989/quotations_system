@@ -214,6 +214,7 @@ export class ConversacionesService {
       this.reservas.delChat(user.company_id, id),
     ]);
     void this.archivos.copiar(user.company_id, id, mensajes);
+    if (reserva) void this.pagos.mirar(user.company_id, id);
     return {
       conversacion,
       mensajes: mensajes.map((m) => ({

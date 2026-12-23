@@ -27,6 +27,9 @@ import {
 const EVENTIA = { id: null, nombre: 'Eventia' };
 const pesos = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
+/** La pantalla pide el chat a cada rato: a Aloha, una vez por minuto. */
+const MIRADA_MS = 60_000;
+
 /** Un link pagado o con la plata en camino: esa cabaña no se suelta. */
 const CON_PLATA = ['completed', 'in_transit'];
 
@@ -39,6 +42,7 @@ const CON_PLATA = ['completed', 'in_transit'];
 @Injectable()
 export class PagoDeLaReservaService {
   private revisando = false;
+  private readonly miradas = new Map<number, number>();
 
   constructor(
     private readonly repo: ReservasDelChatRepository,
@@ -138,6 +142,26 @@ export class PagoDeLaReservaService {
       this.logger.error(`el reloj de las reservas: ${mensajeDe(error)}`);
     } finally {
       this.revisando = false;
+    }
+  }
+
+  /** Al abrir el chat, sin esperar el reloj. Nunca lanza. */
+  async mirar(empresa: number, chatId: number): Promise<void> {
+    const ahora = Date.now();
+    if (
+      !this.aloha.conectado ||
+      !this.conector.usaAloha(empresa) ||
+      (this.miradas.get(chatId) ?? 0) > ahora - MIRADA_MS
+    )
+      return;
+    this.miradas.set(chatId, ahora);
+    try {
+      for (const r of await this.repo.enAloha(empresa, chatId))
+        await this.ponerAlDia(empresa, r);
+    } catch (error) {
+      this.logger.warn(
+        `sin mirar el pago del chat ${chatId}: ${mensajeDe(error)}`,
+      );
     }
   }
 

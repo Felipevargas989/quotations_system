@@ -1180,7 +1180,9 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   vigente y se usa ese. Por eso, si Aloha no contesta, se puede reintentar.
 - **Que se pagó lo dice Aloha**, nunca el cliente. Un reloj mira cada 5 minutos
   las reservas que esperan pago. Con pago, o confirmada a mano allá, la tarjeta
-  pasa a «Reserva confirmada». Si la cancelan allá, también se entera.
+  pasa a «Reserva confirmada». Si la cancelan allá, también se entera. Lo mismo
+  al abrir el chat, a lo más una vez por minuto: en el laboratorio los relojes
+  están apagados y es la única vía.
 - **A las 48 horas sin pago la cabaña se suelta sola.** Esto va por la llave de
   sistema de Aloha, la misma que libera las cabañas de grupos, no por la
   conexión para asistentes.
