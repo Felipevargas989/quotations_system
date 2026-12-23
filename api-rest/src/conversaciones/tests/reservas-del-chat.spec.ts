@@ -2,6 +2,7 @@ import { RechazoDeAloha } from 'src/aloha/conector/mcp';
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import type { Mensaje } from '../conversaciones.repository';
+import { plazoDePago } from '../reservas/links';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 
 /**
@@ -147,6 +148,20 @@ describe('preparar', () => {
     expect(await servicio.preparar(1, PEDIDO, CHAT)).toEqual({
       problema: 'No queda',
     });
+  });
+});
+
+describe('hasta cuándo se guarda sin pago', () => {
+  // Martes 22 a las 20:00 en Chile.
+  const AHORA = Date.parse('2026-12-22T23:00:00Z');
+
+  it.each([
+    ['llega en un mes: 48 horas', '2027-01-22', '2026-12-24T23:00:00.000Z'],
+    ['pasado mañana: la víspera', '2026-12-24', '2026-12-24T03:00:00.000Z'],
+    ['mañana: 2 horas', '2026-12-23', '2026-12-23T01:00:00.000Z'],
+    ['hoy: 2 horas', '2026-12-22', '2026-12-23T01:00:00.000Z'],
+  ])('%s', (_q, llegada, plazo) => {
+    expect(plazoDePago(llegada, AHORA)).toBe(plazo);
   });
 });
 

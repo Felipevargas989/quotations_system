@@ -99,7 +99,7 @@ export const reservaParaBelia = (
     {
       para_confirmar: noche,
       ...(r.vence_en ? { plazo_para_pagar: cuando(r.vence_en) } : {}),
-      como_pagar: r.link_pago ?? 'El equipo le va a mandar cómo pagar.',
+      como_pagar: r.link_pago ?? 'El equipo le va a mandar el link de pago.',
     },
     [noche],
     r.link_pago ? [r.link_pago] : [],

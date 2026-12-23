@@ -1209,7 +1209,7 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   desde el chat, ya con la llave de pagos: al liberar, el link quedó anulado y
   la nota lo dice. **Sin probar:** un pago de
   verdad por el link y el reloj de 5 minutos.
-- **Falta:** leer el comprobante de una transferencia y buscarlo en el banco.
+- **Leer el comprobante y buscarlo en el banco:** en pausa (§25).
 
 ## 24. BelIA sabe en qué va la reserva (22-12-2026, laboratorio)
 
@@ -1232,3 +1232,21 @@ leídas de Aloha: tomada (dio monto, plazo y link), confirmada (dijo lo pagado y
 lo que falta), «ya pagué» sin registro (pidió el comprobante y pasó el chat) y
 cancelada (rehízo sola la sugerencia vieja y ofreció la fecha de nuevo). Los
 chats del ensayo se borraron. **Sin probar:** un pago real hecho por el link.
+
+## 25. BelIA cobra solo por link (decidido por Felipe el 22-12-2026)
+
+*«Sí, solo link»* y *«si es transferencia para a una persona»*. Una
+transferencia hay que cruzarla siempre con el banco, y recepción no lo ve. El
+link lo registra Aloha.
+
+- **Si el cliente quiere transferir**, BelIA pasa el chat de inmediato: no
+  insiste, no da datos de una cuenta ni dice que se puede.
+- **Se paga una noche por link** y el resto al llegar.
+- **El plazo sin pago** ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
+  de la víspera de la llegada y, si llegan hoy o mañana, son 2 horas. Las 2
+  horas las propuse yo: por confirmar con Felipe.
+- **En pausa:** la lectura del comprobante y su búsqueda en Clay (sprint 9 y la
+  llave T5). Se mira después de un mes, contando cuántos piden transferir. De
+  14 reservas directas de diciembre revisadas, 11 pagaron por transferencia.
+- **Falta saber, de Aloha:** la comisión del cobro y del retiro, y si un pago en
+  pesos se puede devolver a la tarjeta. Las devoluciones las hace una persona.

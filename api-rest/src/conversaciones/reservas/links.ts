@@ -1,3 +1,7 @@
+import { inicioDelDiaEnChile } from 'src/asistente/herramientas/comun';
+
+const HORA = 3_600_000;
+
 /** Los links de pago de Aloha (doc 28 §23). */
 export interface LinkDePago {
   url: string | null;
@@ -41,6 +45,17 @@ export const linkCreado = (r: unknown): string | null => {
       .map((v) => direccion(v.checkout_url))
       .find(Boolean) ?? null
   );
+};
+
+/** Hasta cuándo se guarda sin pago: 48 horas, pero nunca más allá del día
+ *  anterior a la llegada. Si llegan hoy o mañana, 2 horas (doc 28 §25). */
+export const plazoDePago = (llegada: string, ahora = Date.now()): string => {
+  const vispera = Date.parse(inicioDelDiaEnChile(llegada));
+  return new Date(
+    vispera - ahora <= 24 * HORA
+      ? ahora + 2 * HORA
+      : Math.min(ahora + 48 * HORA, vispera),
+  ).toISOString();
 };
 
 /** Se reserva pagando una noche (COMO_SE_ATIENDE.md). */
