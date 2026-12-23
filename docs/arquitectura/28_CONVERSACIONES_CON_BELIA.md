@@ -1170,7 +1170,11 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
 - **Un huésped que ya está en Aloha** reserva con su ficha si calzan el correo
   exacto y el nombre. Con el correo o el teléfono en la ficha de otra persona,
   Aloha lo rechaza y se reserva allá.
-- **Sin medir:** qué devuelve Aloha al confirmar y si la reserva nace pendiente
-  o confirmada. Se ve con la primera de prueba, con el OK de Felipe.
+- **Probado de verdad el 22-12-2026**, con el OK de Felipe: una reserva creada
+  desde el chat (VDSQ-001033) y cancelada enseguida. Nace **pendiente**, sin
+  pago, a nombre de quien conectó Aloha, y baja la disponibilidad al instante;
+  `confirm_action` la devuelve en `result`. Al cancelarla se libera.
+- **Hueco:** si la cancelan en Aloha, la tarjeta del chat sigue diciendo
+  «Reservada». Se arregla junto con el plazo de 48 horas.
 - **Falta:** el link de pago, liberar sola a las 48 horas si no llega el pago y
   validar el pago (sprint 9).
