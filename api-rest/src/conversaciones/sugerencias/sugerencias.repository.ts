@@ -16,6 +16,8 @@ export interface Sugerencia {
   accion: 'responder' | 'pasar';
   texto: string;
   nota: string | null;
+  /** Al pasar: le falta un dato, pero puede contestar lo que siga (§33). */
+  puede_seguir: boolean;
   no_supo: string | null;
   se_apoya_en: string | null;
   avisos: string[];
@@ -26,7 +28,7 @@ export interface Sugerencia {
 
 const TABLA = 'sugerencias_de_conversacion';
 const COLUMNAS =
-  'id, mensaje_id, accion, texto, nota, no_supo, se_apoya_en, avisos, estado, created_at';
+  'id, mensaje_id, accion, texto, nota, puede_seguir, no_supo, se_apoya_en, avisos, estado, created_at';
 
 @Injectable()
 export class SugerenciasRepository {

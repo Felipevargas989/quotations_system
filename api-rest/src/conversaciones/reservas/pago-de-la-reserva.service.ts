@@ -370,6 +370,7 @@ export class PagoDeLaReservaService {
     await this.chats.anotar(chat, empresa, PLAZO_CUMPLIDO, EVENTIA);
     await this.chats.cambiar(chat, empresa, {
       estado: 'persona',
+      vuelve_a: null,
       pospuesta_hasta: null,
       sin_leer: 1,
     });
