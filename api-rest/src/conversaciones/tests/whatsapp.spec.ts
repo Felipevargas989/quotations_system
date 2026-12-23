@@ -97,6 +97,59 @@ describe('leer un aviso de WhatsApp', () => {
     ).toBe('CL.123');
   });
 
+  const sale = (m: Record<string, unknown>, campo = 'smb_message_echoes') =>
+    mensajesDelAviso(
+      aviso(
+        {
+          contacts: [{ wa_id: '56911112222', user_id: 'CL.1' }],
+          message_echoes: [
+            { from: '56900000000', to: '+56911112222', id: 'e1', ...m },
+          ],
+        },
+        campo,
+      ),
+    );
+
+  it('lo que se contesta desde el teléfono sale, al chat del cliente', () => {
+    const dice = { type: 'text', text: { body: 'Sí, hay cabaña' } };
+    for (const campo of ['smb_message_echoes', 'message_echoes'])
+      expect(sale(dice, campo)).toEqual([
+        expect.objectContaining({
+          sentido: 'sale',
+          contacto: '56911112222',
+          id: 'e1',
+          texto: 'Sí, hay cabaña',
+          nombre: null,
+        }),
+      ]);
+    expect(
+      sale({ ...dice, to: undefined, to_user_id: 'CL.1' })[0],
+    ).toMatchObject({ contacto: 'CL.1' });
+  });
+
+  it('borrar o corregir desde el teléfono apunta al mensaje original', () => {
+    expect(
+      sale({ type: 'revoke', revoke: { original_message_id: 'o1' } })[0],
+    ).toMatchObject({ id: 'o1', borrado: true, sentido: 'sale' });
+    const edit = {
+      original_message_id: 'o1',
+      message: { type: 'text', text: { body: 'Son $60.000' } },
+    };
+    expect(sale({ type: 'edit', edit })[0]).toMatchObject({
+      id: 'o1',
+      editado: true,
+      texto: 'Son $60.000',
+    });
+    // La del cliente entra como un mensaje nuevo.
+    const [del] = llega({ type: 'edit', edit });
+    expect(del).toMatchObject({
+      id: 'w1',
+      sentido: 'entra',
+      texto: 'Corrigió su mensaje: Son $60.000',
+    });
+    expect(del.editado).toBeUndefined();
+  });
+
   it('solo un estado «failed» es un fallo', () => {
     expect(
       fallosDeWhatsapp(

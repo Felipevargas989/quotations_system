@@ -1333,3 +1333,24 @@ producción»*. Conectar el número es otro paso, con su OK aparte.
   eventia»*): antes hacen falta los días de prueba, recepción trabajando en
   Eventia, mandar archivos, plantillas para pasadas las 24 horas y revisar si
   Aloha manda avisos por ese número. Booking, Airbnb y Expedia siguen en Aloha.
+
+## 29. La app de Meta y lo que se contesta desde el teléfono (23-12-2026)
+
+- **La app** «Eventia Conversaciones» quedó creada en el negocio
+  «valledelsolquillon» (verificado), con las tres claves en producción. Meta
+  aceptó la dirección. **Sin publicar, Meta solo manda pruebas**; para
+  publicarla pide una página de privacidad.
+- **La cuenta del WhatsApp 2 es de Valle del Sol** (visto en Meta). Tiene un
+  socio con acceso total, Kapso; que sea el proveedor de Aloha es supuesto. No
+  tiene medio de pago.
+- **Corrige el §28:** el número funciona a la vez en la app del teléfono
+  («App de WhatsApp Business»). Esa modalidad la activa solo un proveedor
+  autorizado (§10.3): al sacar a Aloha, el número queda solo en Eventia y sin
+  teléfono, o se sigue con un proveedor. Se decide después de la prueba.
+- **Los avisos encendidos:** `messages` y `smb_message_echoes`, lo que se
+  manda, corrige o borra desde el teléfono. Hay un tercero, `message_echoes`,
+  que quizá traiga lo que se contesta en Aloha: Meta no lo deja encender
+  («error de permisos»). Eventia ya lo sabe leer si algún día se puede.
+- **En la bandeja** eso sale como «Fuera de Eventia» y deja el chat al día. Lo
+  corregido por el equipo cambia el mensaje; lo corregido por el cliente entra
+  como uno nuevo, para que alguien lo vea.

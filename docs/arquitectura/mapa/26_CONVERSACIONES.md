@@ -106,4 +106,4 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 2. **Si la puerta falla una hora seguida, Meta deja de avisar** y hay que volver a conectar la página. Lo que se escribió entremedio no llega solo.
 3. **La firma se revisa sobre el cuerpo crudo** (`rawBody` en `main.ts`): reinterpretar el JSON la rompe con la primera tilde.
 4. **Reservar escribe en el Aloha de verdad, también desde el laboratorio**: bloquea la cabaña y le escribe al huésped. Con `por_revisar` no se reintenta: puede haber quedado creada.
-5. **El eco**: si se deja de reconocer, un mensaje propio se vería repetido y, con BelIA, podría contestarse a sí misma.
+5. **El eco** (en WhatsApp, `smb_message_echoes` y `message_echoes`, doc 28 §29): si se deja de reconocer, un mensaje propio se vería repetido y, con BelIA, podría contestarse a sí misma.
