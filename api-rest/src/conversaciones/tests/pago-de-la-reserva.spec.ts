@@ -212,7 +212,10 @@ describe('las 48 horas', () => {
 
 describe('liberar', () => {
   it('la cancela y lo comprueba en Aloha', async () => {
-    const { servicio, repo, aloha, llamadas } = armar({ links: [con(LINK)] });
+    const { servicio, repo, chats, aloha, llamadas } = armar({
+      fila: { link_pago: LINK.checkout_url },
+      links: [con(LINK)],
+    });
     aloha.reserva
       .mockResolvedValueOnce({ status: 'pending', paid_amount: '0' })
       .mockResolvedValueOnce({ status: 'cancelled' });
@@ -227,6 +230,12 @@ describe('liberar', () => {
       3,
       'reservada',
       expect.objectContaining({ estado: 'liberada' }),
+    );
+    expect(chats.anotar).toHaveBeenCalledWith(
+      7,
+      1,
+      expect.stringContaining('anúlalo en Aloha'),
+      expect.anything(),
     );
   });
 
