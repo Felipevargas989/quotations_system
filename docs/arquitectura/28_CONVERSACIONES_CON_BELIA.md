@@ -1374,4 +1374,9 @@ disponibilidad que tenemos»*. Sin migración.
 - **Si no queda, el motor trae hasta 2 fechas vecinas** (`otras_fechas`): una
   noche menos si quedan 2 o más, corridas uno o dos días, o la otra semana.
   Nunca para hoy. Con las personas dichas, vienen con su valor.
-- **Un evento sigue igual:** ahí los datos se piden juntos.
+- **Sin el valor, igual dice que hay cabaña.** En su prueba, producción sabía
+  que quedaban y BelIA se lo calló porque el conector no está conectado ahí.
+- **Un evento también se conversa:** de a uno o dos datos por mensaje, primero
+  fecha y qué quieren hacer; el formulario, para quien prefiera mandar todo.
+- **Más humana** (Felipe: *«debe ser más humano, más fluido»*): contesta lo
+  último, no repite lo pendiente ni el horario, y no saluda dos veces.

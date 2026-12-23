@@ -216,14 +216,21 @@ export class EstadiasDeAlohaService {
         aviso:
           'Falta saber cuántas personas son: di primero lo que hay y pregúntalo. El valor se consulta con ese dato.',
       };
+    const avisos = [
+      ...(cabanas[0].unidad_id === caben[0].id
+        ? []
+        : [
+            'De la cabaña que les corresponde no quedan: esta es más grande y se cobra completa.',
+          ]),
+      ...(cabanas[0].opciones.length
+        ? []
+        : [
+            'Hay cabaña libre, pero aquí no viene su valor: dile que hay y que el valor lo confirma el equipo.',
+          ]),
+    ];
     return {
       ...estadia,
-      ...(cabanas[0].unidad_id === caben[0].id
-        ? {}
-        : {
-            aviso:
-              'De la cabaña que les corresponde no quedan: esta es más grande y se cobra completa.',
-          }),
+      ...(avisos.length ? { aviso: avisos.join(' ') } : {}),
     };
   }
 
