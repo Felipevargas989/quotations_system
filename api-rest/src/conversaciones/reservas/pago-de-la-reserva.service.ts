@@ -26,6 +26,9 @@ import {
 const EVENTIA = { id: null, nombre: 'Eventia' };
 export const PLAZO_CUMPLIDO =
   'Se cumplió el plazo sin pago. Si no mandó un comprobante, libera la cabaña.';
+/** Cancelar la reserva no anula su link (medido el 22-12-2026). */
+const linkVivo = (r: { link_pago: string | null }) =>
+  r.link_pago ? ' Su link de pago sigue vivo: anúlalo en Aloha.' : '';
 const pesos = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
 /** La pantalla pide el chat a cada rato: a Aloha, una vez por minuto. */
@@ -190,7 +193,10 @@ export class PagoDeLaReservaService {
           `Ojo: la reserva está cancelada en Aloha y tiene ${pesos(pagado)} pagados.`,
         );
       if (r.estado === 'reservada')
-        await quedar('liberada', 'La reserva se canceló en Aloha.');
+        await quedar(
+          'liberada',
+          `La reserva se canceló en Aloha.${linkVivo(r)}`,
+        );
       return;
     }
     if (r.estado === 'liberada') return;
@@ -277,10 +283,15 @@ export class PagoDeLaReservaService {
       resuelta_por: user.id,
       resuelta_por_nombre: user.full_name,
     });
-    await this.nota(empresa, chatId, `Liberada en Aloha: ${r.cabana}.`, {
-      id: user.id,
-      nombre: user.full_name,
-    });
+    await this.nota(
+      empresa,
+      chatId,
+      `Liberada en Aloha: ${r.cabana}.${linkVivo(r)}`,
+      {
+        id: user.id,
+        nombre: user.full_name,
+      },
+    );
   }
 
   private async nota(

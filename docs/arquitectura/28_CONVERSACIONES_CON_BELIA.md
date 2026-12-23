@@ -1203,8 +1203,12 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   Aloha: por eso, antes de liberar, pregunta por el comprobante.
 - **Si pagan después de soltada**, avisa: «está cancelada en Aloha y tiene $X
   pagados». Se mira por 7 días.
-- **Sin medir** (hace falta una reserva real): la forma de la respuesta al crear
-  el link, si cancelar la reserva anula su link, y si la llave de sistema puede
-  cancelar una reserva hecha por la otra conexión.
+- **Cancelar la reserva NO anula su link:** sigue «Waiting for payment» y sin
+  vencimiento. La conexión no trae cómo anularlo: se hace a mano en Aloha, y la
+  nota del chat lo pide al liberar.
+- **Prueba real del 22-12-2026** (VDSQ-001034, cabaña para 2, $48.000): reserva,
+  link, aviso con el link, plazo cumplido y «Liberar cabaña». Quedó cancelada
+  en Aloha y la cabaña volvió a estar disponible. **Sin probar:** un pago de
+  verdad por el link y el reloj de 5 minutos.
 - **Falta:** leer el comprobante de una transferencia y buscarlo en el banco, y
   que BelIA sepa en qué va la reserva cuando el cliente pregunta.
