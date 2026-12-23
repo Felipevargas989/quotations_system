@@ -76,7 +76,12 @@ const armar = (
       anotar: jest.fn().mockResolvedValue(undefined),
       mensajes: jest.fn().mockResolvedValue(o.mensajes ?? []),
     } as never,
-    { puedeReservar: !o.apagado, paraReservar: usar, conAloha: usar } as never,
+    {
+      puedeReservar: !o.apagado,
+      usaAloha: (e: number) => e === 1,
+      paraReservar: usar,
+      conAloha: usar,
+    } as never,
     aloha as never,
     { get: () => '1' } as never,
     mockPinoLogger() as never,
@@ -195,6 +200,15 @@ describe('las 48 horas', () => {
       pagado,
     });
     expect(aloha.cancelarReserva).not.toHaveBeenCalled();
+  });
+
+  it('al abrir el chat mira una vez por minuto, y solo su empresa', async () => {
+    const { servicio, aloha } = armar({ aloha: { paid_amount: '78000' } });
+    await servicio.mirar(2, 7);
+    expect(aloha.reserva).not.toHaveBeenCalled();
+    await servicio.mirar(1, 7);
+    await servicio.mirar(1, 7);
+    expect(aloha.reserva).toHaveBeenCalledTimes(1);
   });
 
   it('una soltada sin novedad no se toca de nuevo', async () => {

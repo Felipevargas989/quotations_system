@@ -185,18 +185,22 @@ export class ReservasDelChatRepository {
   }
 
   /** Las que esperan pago, y las soltadas hace poco que tenían link. */
-  async enAloha(companyId: number): Promise<ReservaEnAloha[]> {
+  async enAloha(
+    companyId: number,
+    conversacionId?: number,
+  ): Promise<ReservaEnAloha[]> {
     const hace = new Date(Date.now() - LIBERADA_MS).toISOString();
-    const { data, error } = await this.supabase.client
+    let consulta = this.supabase.client
       .from(TABLA)
       .select(`${COLUMNAS}, conversacion_id`)
       .eq('company_id', companyId)
       .not('aloha_reserva_id', 'is', null)
       .or(
         `estado.eq.reservada,and(estado.eq.liberada,link_pago.not.is.null,resuelta_en.gt.${hace})`,
-      )
-      .order('id')
-      .limit(100);
+      );
+    if (conversacionId)
+      consulta = consulta.eq('conversacion_id', conversacionId);
+    const { data, error } = await consulta.order('id').limit(100);
     if (error) throw error;
     return (data ?? []) as unknown as ReservaEnAloha[];
   }
