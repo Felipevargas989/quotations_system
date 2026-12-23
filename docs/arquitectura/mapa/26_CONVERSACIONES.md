@@ -11,7 +11,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Pieza | Archivo |
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
-| Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts`, `sugerencias/cliente-grande.ts` |
+| Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `borradores.ts` |
 | Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
 | La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
@@ -90,7 +90,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - Un cierre es una fila en `cierres_de_conversacion`: un chat que se reabre y se cierra de nuevo cuenta dos veces.
 - **BelIA ofrece antes de preguntar** (doc 28 §30): `consultar_cabanas` funciona sin saber cuántos son (tamaños que quedan, sin valor) y, si no queda, `EstadiasDeAlohaService` trae hasta 2 fechas vecinas.
 - **Quién contesta lo dice `atiendeBelia`** (doc 28 §31, `sola/quien-atiende.ts`), y nadie más lo decide: un chat `nueva` sigue lo que diga su canal; `belia` y `persona` son la decisión sobre ese chat. Contestar (también desde el teléfono), tomarlo o asignarlo lo deja en `persona`.
-- **Un cliente grande no lo atiende BelIA** (`cliente-grande.ts`): una empresa cuyo evento llega a las personas que calcula el motor pasa siempre a una persona, aunque la IA quiera seguir.
+- **A una empresa o institución no la atiende BelIA** (`sugerencias.service.ts`, `es_empresa`): pasa siempre a una persona, sin importar el tamaño y aunque la IA quiera seguir.
 - **Reservar sola** exige `reserva_sola` en el canal y, fuera de un ensayo, `ALOHA_RESERVAS`. En un ensayo la reserva y el link son simulados (sin `aloha_reserva_id`, `esSimulada`) y nada se escribe en Aloha. En los demás chats la sugerencia no sale sola (§18). Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
 - **El pago lo dice Aloha** (doc 28 §23): `PagoDeLaReservaService.revisar` mira cada 5 minutos las reservas que esperan pago; a las 48 horas sin pago avisa en el chat. Liberar lo aprueba una persona (`liberar`): la llave de sistema no cancela lo que no creó.
 - **La reserva la aprueba una persona** (doc 28 §22): `preparar_reserva` solo guarda la tarjeta, con datos que el cliente escribió y un total que ya vio. `ReservasDelChatService.reservar` es la única puerta que escribe en Aloha; toma la fila (`preparada` → `creando`) antes de llamar, para no reservar dos veces.
