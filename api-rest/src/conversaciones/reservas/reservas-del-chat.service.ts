@@ -69,6 +69,11 @@ export class ReservasDelChatService {
     this.logger.setContext(ReservasDelChatService.name);
   }
 
+  /** Si reservar en Aloha está prendido en este motor. */
+  get puedeReservar(): boolean {
+    return this.conector.puedeReservar;
+  }
+
   /** Revisa lo que pide BelIA. No guarda ni reserva nada. */
   async preparar(
     companyId: number,

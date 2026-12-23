@@ -103,7 +103,12 @@ export class SugerenciasService {
     chat: Conversacion,
     canal: Canal,
   ): Promise<RespuestaSugerida> {
-    if (!canal.activo || chat.estado === 'cerrada' || !sabeAtender(companyId))
+    if (
+      !canal.activo ||
+      canal.belia === 'apagada' ||
+      chat.estado === 'cerrada' ||
+      !sabeAtender(companyId)
+    )
       return { estado: 'nada' };
     const mensajes = await this.chats.mensajes(chat.id, companyId);
     const espera = loQueEspera(mensajes);
@@ -186,10 +191,19 @@ export class SugerenciasService {
       ) as Record<
         'accion' | 'texto' | 'nota' | 'no_supo' | 'se_apoya_en',
         string
-      >;
+      > & { es_empresa?: boolean };
       const texto = escrito.texto.trim();
       if (!texto) throw new Error('vino sin texto');
-      const accion = escrito.accion === 'pasar' ? 'pasar' : 'responder';
+      // A una empresa la atiende siempre una persona, aunque BelIA siga.
+      const empresa = escrito.es_empresa === true;
+      const accion =
+        empresa || escrito.accion === 'pasar' ? 'pasar' : 'responder';
+      const nota = [
+        empresa && 'Es una empresa o institución: lo toma un ejecutivo.',
+        escrito.nota.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n');
       // Antes que el texto: si dice que el equipo confirma, tiene que haber
       // algo que confirmar.
       if (reserva)
@@ -198,7 +212,7 @@ export class SugerenciasService {
         mensaje_id: mensajeId,
         accion,
         texto,
-        nota: (accion === 'pasar' && escrito.nota.trim()) || null,
+        nota: (accion === 'pasar' && nota) || null,
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         avisos: loQueHayQueRevisar(texto, sabe, precios, suya?.enlaces),
@@ -234,7 +248,10 @@ export class SugerenciasService {
     const precios: number[] = [...(suya?.montos ?? [])];
     let reserva: DatosDeReserva | undefined;
     const messages: Anthropic.MessageParam[] = [
-      { role: 'user', content: conversacionParaBelia(mensajes, suya?.datos) },
+      {
+        role: 'user',
+        content: conversacionParaBelia(mensajes, suya?.datos),
+      },
     ];
     for (let vuelta = 0; ; vuelta++) {
       const inicio = Date.now();

@@ -127,7 +127,27 @@ const armar = (
   return { servicio, repo, chats, uso, create, estadias, reservas };
 };
 
+describe('una empresa', () => {
+  it.each([
+    [true, 'pasar'],
+    [false, 'responder'],
+  ])('es_empresa %s: %s, aunque BelIA quiera seguir', async (es, accion) => {
+    const { servicio } = armar({ escrito: { ...ESCRITO, es_empresa: es } });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(r).toMatchObject({ estado: 'lista', sugerencia: { accion } });
+    expect(JSON.stringify(r).includes('lo toma un ejecutivo')).toBe(es);
+  });
+});
+
 describe('cuándo piensa', () => {
+  it('en un canal apagado no gasta', async () => {
+    const { servicio, create } = armar();
+    expect(await servicio.para(1, CHAT, canal({ belia: 'apagada' }))).toEqual({
+      estado: 'nada',
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('escribe la sugerencia y anota el gasto', async () => {
     const { servicio, uso } = armar();
     const r = await servicio.para(1, CHAT, canal());

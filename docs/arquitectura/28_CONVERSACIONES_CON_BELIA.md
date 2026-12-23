@@ -1388,3 +1388,42 @@ disponibilidad que tenemos»*. Sin migración.
   fecha y qué quieren hacer; el formulario, para quien prefiera mandar todo.
 - **Más humana** (Felipe: *«debe ser más humano, más fluido»*): contesta lo
   último, no repite lo pendiente ni el horario, y no saluda dos veces.
+
+## 31. Cada canal con su configuración (23-12-2026)
+
+Felipe: *«cada canal debería tener una configuración y poder yo habilitar la
+respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en el
+§26 y reemplaza la variable `BELIA_SOLA`.
+
+**En Canales, por canal** (solo el administrador que lo ve):
+
+| Qué | Opciones |
+|---|---|
+| Nombre | El que quiera el equipo. Al reconectar se conserva |
+| BelIA | Apagada (ni sugiere) · Sugiere (la de partida) · Responde sola |
+| Cuándo responde sola | Siempre · Solo de noche, de 19:00 a 9:00; de día, sugiere |
+| Reservar cabañas con cobro | Apagado, la deja preparada y una persona la aprueba. Con candado hasta que Aloha lo autorice (`ALOHA_RESERVAS`) |
+| Cotizar eventos | Con candado: por construir (sprint 7). Pedirá los datos, llenará la ficha y mandará el PDF por el chat |
+
+- **No hay lista de «a quién le responde sola».** Felipe: *«si son muchos
+  chats (…) eso no me convence»*. El canal vale para todos y cada chat tiene un
+  botón: «Lo tomo yo» y «Que siga BelIA». Para probar en un solo chat, el canal
+  queda en «Sugiere» y un administrador aprieta «Que siga BelIA» ahí.
+- **Un chat nace `nueva`:** lo atiende quien diga su canal. Queda en manos de
+  una persona si alguien lo toma, se le asigna, contesta (también desde el
+  teléfono) o BelIA lo pasa. Al cerrarlo, si el cliente vuelve, es nuevo.
+- **Prender «Responde sola» no contesta lo que ya estaba esperando:** parte con
+  el próximo mensaje, o al abrir el chat.
+
+**Las empresas.** Felipe pidió primero pasar a un ejecutivo las cotizaciones
+grandes (*«no puede atender un cliente grande un chat automático»*) y ese mismo
+día lo simplificó: *«cualquier empresa a persona»*.
+
+- Si escribe por una empresa, un colegio, un servicio público u otra
+  institución, BelIA lo pasa apenas lo sabe, sin pedir datos y sin importar
+  cuántos sean. Lo asegura el motor (`es_empresa`): pasa aunque ella quiera
+  seguir. Una familia, un grupo de amigos o un club de adulto mayor los
+  atiende ella.
+- Los eventos de particulares también los termina una persona, con los datos ya
+  juntos. Cuando BelIA cotice sola, sobre el monto de cotización grande de Mi
+  empresa no saldrá ninguna sin que la revise una persona.

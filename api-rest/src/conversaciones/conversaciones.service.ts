@@ -13,6 +13,8 @@ import { PermisosService } from 'src/auth/permisos.service';
 import type { User } from 'src/users/entities/user.entity';
 import { ArchivosDelChat } from './archivos.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
+import { cambiosDelCanal } from './configurar-canal';
+import type { ConfigurarCanalDto } from './conversaciones.dto';
 import {
   ConversacionesRepository,
   type Canal,
@@ -40,6 +42,7 @@ import type { MotivoDeCierre } from './motivos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
+import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
 
 /** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
@@ -53,8 +56,7 @@ const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 /**
  * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
  * Instagram y WhatsApp (§27) entran a Eventia y los responde una persona. BelIA le sugiere
- * la respuesta (§18); sola atiende únicamente los chats en estado `belia`
- * (§26), que hoy son los de ensayo.
+ * la respuesta (§18) o contesta sola, según la configuración del canal (§31).
  *
  * Variables del motor (las pone Felipe en Railway):
  *  - `META_APP_SECRET`: firma los avisos y cifra las llaves guardadas.
@@ -259,9 +261,9 @@ export class ConversacionesService {
     if (mensajes.some((m) => m.adjuntos.length))
       void this.copiarArchivos(canal, id);
     if (reserva) void this.pagos.mirar(user.company_id, id);
+    const deBelia = atiendeBelia(canal, conversacion);
     // Si el motor se reinició a medio turno, lo retoma.
-    if (conversacion.estado === 'belia')
-      void this.sola.turno(user.company_id, id);
+    if (deBelia) void this.sola.turno(user.company_id, id);
     return {
       conversacion,
       mensajes: mensajes.map((m) => ({
@@ -275,6 +277,8 @@ export class ConversacionesService {
       cierre,
       reserva,
       escribe: this.quienEscribe(conversacion, user),
+      atiende_belia: deBelia,
+      se_puede_dejar: puedeDejarselo(canal, user.role),
     };
   }
 
@@ -351,10 +355,14 @@ export class ConversacionesService {
         : (await this.equipo(id, user)).find((p) => p.id === persona);
     if (quien === undefined)
       throw new BadRequestException('Esa persona no ve este canal.');
-    if (quien === null) await this.exigir(id, user);
+    const { conversacion } = await this.exigir(id, user);
     await this.repo.cambiar(id, user.company_id, {
       asignada_a: quien?.id ?? null,
       asignada_nombre: quien?.nombre ?? null,
+      // Con alguien a cargo, BelIA deja de contestar.
+      ...(quien && conversacion.estado !== 'cerrada'
+        ? { estado: 'persona' as const }
+        : {}),
     });
     return { ok: true };
   }
@@ -402,10 +410,14 @@ export class ConversacionesService {
   async cambiarEstado(
     id: number,
     user: User,
-    estado: 'persona' | 'cerrada',
+    estado: 'persona' | 'belia' | 'cerrada',
     motivo?: MotivoDeCierre,
   ) {
-    const { conversacion } = await this.exigir(id, user);
+    const { conversacion, canal } = await this.exigir(id, user);
+    if (estado === 'belia' && !puedeDejarselo(canal, user.role))
+      throw new BadRequestException(
+        'En este canal BelIA no contesta sola. Se cambia en Canales.',
+      );
     if (estado === 'cerrada') {
       if (!motivo) throw new BadRequestException('Elige por qué se cierra.');
       // Dos personas lo cierran a la vez: cuenta una.
@@ -419,7 +431,17 @@ export class ConversacionesService {
       estado,
       pospuesta_hasta: null,
       ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
+      ...(estado === 'belia'
+        ? { asignada_a: null, asignada_nombre: null }
+        : {}),
     });
+    if (estado === 'belia') void this.sola.turno(user.company_id, id);
+    // «Lo tomo yo»: además queda a su cargo, si no había nadie.
+    if (estado === 'persona' && conversacion.estado !== 'cerrada')
+      await this.repo.tomarSiEstaLibre(id, user.company_id, {
+        id: user.id,
+        nombre: user.full_name,
+      });
     return { ok: true };
   }
 
@@ -626,7 +648,29 @@ export class ConversacionesService {
       nombre: c.nombre,
       activo: c.activo,
       ultimo_error: c.ultimo_error,
+      belia: c.belia,
+      cuando: c.cuando,
+      reserva_sola: c.reserva_sola,
+      /** Si aquí se puede prender que reserve sola. */
+      puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
+      privado: Boolean(c.solo_para),
     }));
+  }
+
+  /** Cómo atiende BelIA en ese canal, y su nombre (doc 28 §31). */
+  async configurar(id: number, user: User, dto: ConfigurarCanalDto) {
+    const canal = (await this.canalesDe(user)).find((c) => c.id === id);
+    if (!canal) throw new NotFoundException('Ese canal no existe.');
+    await this.repo.cambiarCanal(
+      id,
+      user.company_id,
+      cambiosDelCanal(canal, dto, this.reservas.puedeReservar),
+    );
+    this.logger.info(
+      { canal: id, usuario: user.id, cambios: dto },
+      'cambió la configuración de un canal',
+    );
+    return this.canales(user);
   }
 
   /** Conecta la página dueña de la llave y su Instagram, si lo tiene. Un
@@ -645,21 +689,22 @@ export class ConversacionesService {
       if (pagina.instagram)
         cuentas.push({ tipo: 'instagram', ...pagina.instagram });
 
-      const conocidas = new Set<string>();
+      const conocidas = new Map<string, string>();
       for (const c of cuentas) {
         const ya = await this.repo.canalDe(c.tipo, c.id);
         if (ya && ya.company_id !== user.company_id)
           throw new ConflictException(
             'Esa página ya está conectada en otra empresa.',
           );
-        if (ya) conocidas.add(c.id);
+        if (ya) conocidas.set(c.id, ya.nombre);
       }
       await this.meta.suscribir(limpia, pagina.id);
       for (const c of cuentas)
         await this.repo.guardarCanal({
           company_id: user.company_id,
           tipo: c.tipo,
-          nombre: c.nombre,
+          // Al reconectar se respeta el nombre que le puso el equipo.
+          nombre: conocidas.get(c.id) ?? c.nombre,
           id_externo: c.id,
           pagina_id: pagina.id,
           llave_cifrada: cifrar(limpia, this.secreto),
@@ -707,7 +752,7 @@ export class ConversacionesService {
       await this.repo.guardarCanal({
         company_id: user.company_id,
         tipo: 'whatsapp',
-        nombre: numero.nombre,
+        nombre: ya?.nombre ?? numero.nombre,
         id_externo: numero.id,
         pagina_id: null,
         llave_cifrada: cifrar(llave, this.secreto),
