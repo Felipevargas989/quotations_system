@@ -143,6 +143,16 @@ describe('preparar', () => {
     expect(r).toEqual({ problema: expect.stringContaining(dice) as string });
   });
 
+  it('el teléfono de WhatsApp sirve sin pedirlo', async () => {
+    const r = await armar().servicio.preparar(
+      1,
+      { ...PEDIDO, telefono: undefined },
+      CHAT,
+      '+56922223333',
+    );
+    expect(r).toMatchObject({ datos: { telefono: '+56922223333' } });
+  });
+
   it('sin cabaña libre lo dice', async () => {
     const { servicio } = armar({ visto: { cabanas: [], aviso: 'No queda' } });
     expect(await servicio.preparar(1, PEDIDO, CHAT)).toEqual({

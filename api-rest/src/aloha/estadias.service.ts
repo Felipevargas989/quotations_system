@@ -17,6 +17,8 @@ export interface OpcionDeEstadia {
   total?: number;
   /** Con menos noches que estas no se ofrece. */
   minimo_de_noches?: number;
+  /** Aloha la tiene cerrada para llegar o salir esos días. */
+  no_se_vende?: string;
 }
 
 interface Estadia {
@@ -107,6 +109,9 @@ const fechasVecinas = (e: Estadia): Estadia[] => [
     salida: mover(e.salida, d),
   })),
 ];
+
+const esCierre = (w: { code?: string }) =>
+  /CLOSED_TO_(ARRIVAL|DEPARTURE)$/.test(w.code ?? '');
 
 const limpio = (nombre: string) => nombre.replace(/\s+/g, ' ').trim();
 
@@ -222,7 +227,7 @@ export class EstadiasDeAlohaService {
         : [
             'De la cabaña que les corresponde no quedan: esta es más grande y se cobra completa.',
           ]),
-      ...(cabanas[0].opciones.length
+      ...(cabanas[0].opciones.some((o) => o.total || o.minimo_de_noches)
         ? []
         : [
             'Hay cabaña libre, pero aquí no viene su valor: dile que hay y que el valor lo confirma el equipo.',
@@ -348,6 +353,13 @@ export class EstadiasDeAlohaService {
             tarifa_id: t.id,
             tarifa: t.nombre,
             minimo_de_noches: minimo,
+          };
+        // Tiene respuesta: no hay que dejarle la duda al equipo.
+        if (c.available && avisos.length && avisos.every(esCierre))
+          return {
+            tarifa_id: t.id,
+            tarifa: t.nombre,
+            no_se_vende: 'No se ofrece para llegar o salir esos días.',
           };
         const total = Number(c.total?.amount);
         if (

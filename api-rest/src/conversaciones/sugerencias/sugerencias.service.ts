@@ -212,7 +212,7 @@ export class SugerenciasService {
       ) as Record<
         'accion' | 'texto' | 'nota' | 'no_supo' | 'se_apoya_en',
         string
-      > & { es_empresa?: boolean };
+      > & { es_empresa?: boolean; puede_seguir?: boolean };
       const texto = escrito.texto.trim();
       if (!texto) throw new Error('vino sin texto');
       // A una empresa la atiende siempre una persona, aunque BelIA siga.
@@ -236,6 +236,8 @@ export class SugerenciasService {
         accion,
         texto,
         nota: (accion === 'pasar' && nota) || null,
+        puede_seguir:
+          accion === 'pasar' && !empresa && escrito.puede_seguir === true,
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         avisos: loQueHayQueRevisar(texto, sabe, precios, suya?.enlaces),
@@ -343,7 +345,7 @@ export class SugerenciasService {
                     problema:
                       'Ya tiene una reserva en este chat. Si quiere otra o cambiarla, pasa el chat.',
                   }
-                : await this.dejarLista(companyId, b.input, mensajes);
+                : await this.dejarLista(companyId, b.input, mensajes, telefono);
               if ('datos' in lista) {
                 reserva = lista.datos;
                 precios.push(lista.datos.total);
@@ -440,12 +442,14 @@ export class SugerenciasService {
     companyId: number,
     pedido: unknown,
     mensajes: Mensaje[],
+    telefono: string | null,
   ) {
     try {
       return await this.reservas.preparar(
         companyId,
         (pedido ?? {}) as Record<string, unknown>,
         mensajes,
+        telefono,
       );
     } catch (error) {
       this.logger.warn(`sin preparar la reserva: ${mensajeDe(error)}`);

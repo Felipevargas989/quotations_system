@@ -138,6 +138,7 @@ const armar = (
   const sola = {
     conectar: jest.fn(),
     turno: jest.fn().mockResolvedValue(undefined),
+    alLlegar: jest.fn().mockResolvedValue(undefined),
   };
   const servicio = new ConversacionesService(
     { get: (k: string) => env[k] } as never,
@@ -411,6 +412,7 @@ describe('posponer', () => {
     expect(repo.cambiar).toHaveBeenCalledWith(7, 1, {
       estado: 'cerrada',
       pospuesta_hasta: null,
+      vuelve_a: null,
       sin_leer: 0,
     });
   });
@@ -566,9 +568,10 @@ describe('quién está a cargo y las notas (doc 28 §15)', () => {
       {
         asignada_a: 'u1',
         asignada_nombre: 'Persona de Prueba',
+        vuelve_a: null,
         estado: 'persona',
       },
-      { asignada_a: null, asignada_nombre: null },
+      { asignada_a: null, asignada_nombre: null, vuelve_a: null },
     ]);
     await expect(servicio.asignar(7, USUARIO, 'u9')).rejects.toThrow(
       'no ve este canal',

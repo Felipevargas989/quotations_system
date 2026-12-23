@@ -142,6 +142,20 @@ describe('una empresa', () => {
   });
 });
 
+describe('si puede seguir después de pasar (§33)', () => {
+  it.each([
+    [{ accion: 'pasar', puede_seguir: true }, true],
+    [{ accion: 'pasar', puede_seguir: true, es_empresa: true }, false],
+    [{ accion: 'pasar', puede_seguir: false }, false],
+    [{ accion: 'pasar' }, false],
+  ])('%j: %s', async (escrito, puede_seguir) => {
+    const { servicio } = armar({ escrito: { ...ESCRITO, ...escrito } });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { puede_seguir },
+    });
+  });
+});
+
 describe('los datos de un evento (doc 28 §32)', () => {
   const pedir = async (o: { escrito?: object; hecha?: boolean } = {}) => {
     const cotizaciones = {
