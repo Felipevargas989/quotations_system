@@ -75,12 +75,17 @@ const armar = (
     confirma?: () => Promise<unknown>;
     tomada?: boolean;
     apagado?: boolean;
+    fichas?: object[];
   } = {},
 ) => {
   const llamar = jest.fn<Promise<unknown>, [string, object]>((que) =>
     que === 'confirm_action'
       ? (o.confirma?.() ?? Promise.resolve({ booking: { id: 'b1' } }))
-      : Promise.resolve(o.vista ?? VISTA),
+      : Promise.resolve(
+          que === 'list_guests'
+            ? { items: o.fichas ?? [] }
+            : (o.vista ?? VISTA),
+        ),
   );
   const repo = {
     pasar: jest
@@ -150,13 +155,14 @@ describe('reservar', () => {
     const { servicio, llamar, quedo } = armar();
     await servicio.reservar(USUARIO, 7, 3);
     expect(llamar).toHaveBeenNthCalledWith(
-      1,
+      2,
       'prepare_create_booking',
       expect.objectContaining({
         unit_id: 'u2',
         rate_plan_id: 'des',
         start_date: '2027-01-05',
         contact_email: 'ana@ejemplo.cl',
+        new_guest: expect.any(Object) as unknown,
       }),
     );
     expect(llamar).toHaveBeenLastCalledWith('confirm_action', {
@@ -176,6 +182,20 @@ describe('reservar', () => {
     const { servicio, llamar } = armar(o);
     await expect(servicio.reservar(USUARIO, 7, 3)).rejects.toThrow();
     expect(llamar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['usa su ficha si ya vino', 'ANA Muñoz', 'ana@ejemplo.cl', true],
+    ['no usa la de otro con el mismo correo', 'Luis', 'ana@ejemplo.cl', false],
+    ['no usa la de otro correo', 'Ana', 'mariana@ejemplo.cl', false],
+  ])('%s', async (_q, label, email, suya) => {
+    const { servicio, llamar } = armar({
+      fichas: [{ id: 'h1', label, email }],
+    });
+    await servicio.reservar(USUARIO, 7, 3);
+    const pedido = llamar.mock.calls[1][1];
+    expect('guest_id' in pedido).toBe(suya);
+    expect('new_guest' in pedido).toBe(!suya);
   });
 
   it('si el valor cambió, no reserva y vence', async () => {

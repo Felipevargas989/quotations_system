@@ -16,7 +16,7 @@ import {
   ConversacionesRepository,
   type Mensaje,
 } from '../conversaciones.repository';
-import { huespedDe, yaVioElTotal } from './datos-del-cliente';
+import { fichaDe, huespedDe, yaVioElTotal } from './datos-del-cliente';
 import {
   ReservasDelChatRepository,
   type DatosDeReserva,
@@ -208,9 +208,13 @@ export class ReservasDelChatService {
         user.company_id,
         async (llamar) => {
           confirmando = false;
+          const ficha = fichaDe(
+            r,
+            await llamar('list_guests', { search: r.correo }),
+          );
           const vista = await llamar(
             'prepare_create_booking',
-            this.pedidoDe(r, user),
+            this.pedidoDe(r, user, ficha),
           );
           if (totalDeLaVista(vista) !== Number(r.total))
             throw new RechazoDeAloha('el total de Aloha no es el del chat');
@@ -236,7 +240,7 @@ export class ReservasDelChatService {
       await quedar('preparada');
       throw new BadGatewayException(
         mensajeDe(error).includes('GUEST_DUPLICATE_DETECTED')
-          ? 'Aloha ya tiene un huésped con ese correo o teléfono. Haz esta reserva en Aloha.'
+          ? 'Aloha ya tiene ese correo o teléfono en la ficha de otra persona. Haz esta reserva en Aloha.'
           : 'Aloha no aceptó la reserva. No quedó creada.',
       );
     }
@@ -267,7 +271,7 @@ export class ReservasDelChatService {
       );
   }
 
-  private pedidoDe(r: ReservaDelChat, user: User) {
+  private pedidoDe(r: ReservaDelChat, user: User, ficha: string | null) {
     return {
       property_id: (this.config.get<string>('ALOHA_PROPIEDAD') ?? '').trim(),
       unit_id: r.unidad_id,
@@ -275,12 +279,16 @@ export class ReservasDelChatService {
       start_date: r.llegada,
       end_date: r.salida,
       adults: r.personas,
-      new_guest: {
-        first_name: r.nombre,
-        last_name: r.apellido,
-        email: r.correo,
-        phone: r.telefono,
-      },
+      ...(ficha
+        ? { guest_id: ficha }
+        : {
+            new_guest: {
+              first_name: r.nombre,
+              last_name: r.apellido,
+              email: r.correo,
+              phone: r.telefono,
+            },
+          }),
       contact_email: r.correo,
       contact_phone: r.telefono,
       notes: `Desde el chat de Eventia. La preparó BelIA y la aprobó ${user.full_name}.`,

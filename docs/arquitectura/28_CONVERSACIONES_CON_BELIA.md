@@ -1159,8 +1159,9 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
   le manda al huésped los mensajes automáticos de Aloha.
 - **Si Aloha no contesta al confirmar**, queda «Revísala en Aloha»: no se dice
   que falló, porque pudo quedar creada, y no se ofrece intentar otra vez.
-- **Un huésped que ya está en Aloha** (mismo correo o teléfono) se rechaza y
-  se reserva en Aloha. Usar su ficha, pendiente.
+- **Un huésped que ya está en Aloha** reserva con su ficha si calzan el correo
+  exacto y el nombre. Con el correo o el teléfono en la ficha de otra persona,
+  Aloha lo rechaza y se reserva allá.
 - **Sin medir:** qué devuelve Aloha al confirmar y si la reserva nace pendiente
   o confirmada. Se ve con la primera de prueba, con el OK de Felipe.
 - **Falta:** el link de pago, liberar sola a las 48 horas si no llega el pago y
