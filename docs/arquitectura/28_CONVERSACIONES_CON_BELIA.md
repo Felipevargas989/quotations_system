@@ -1394,7 +1394,8 @@ disponibilidad que tenemos»*. Sin migración.
 Felipe: *«cada canal debería tener una configuración y poder yo habilitar la
 respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en el
 §26 y reemplaza la variable `BELIA_SOLA`. **En producción desde
-el 23-12-2026** (PR #551); el canal quedó en «Sugiere».
+el 23-12-2026** (PR #551); el canal quedó en «Sugiere» y ese día a las 13:41 pasó a «Contesta
+sola» desde la pantalla.
 
 **En Canales, por canal** (solo el administrador que lo ve):
 
@@ -1433,7 +1434,8 @@ día lo simplificó: *«cualquier empresa a persona»*.
 
 Felipe: *«cotizar desde Eventia automático. Pidiendo los datos, rellenando la
 ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 266.
-En el laboratorio.
+**En producción desde el 23-12-2026** (PR #552, la 266 en las dos bases), con
+«Cotizar eventos» apagado en el canal. Sin probar: el PDF por WhatsApp real.
 
 **Los pasos:**
 
