@@ -132,7 +132,7 @@ export const prepararCotizacion = (puede: {
       grupo: {
         type: 'string',
         description:
-          'El nombre del club o del grupo, solo si lo dijo y con sus palabras',
+          'El nombre del club o del grupo, con sus palabras («club de adulto mayor Los Aromos»). Vacío si no dijo ninguno.',
       },
       nombre: { type: 'string', description: 'La persona a cargo' },
       telefono: { type: 'string', description: 'Solo si lo escribió' },
@@ -146,6 +146,7 @@ export const prepararCotizacion = (puede: {
       'ninos',
       'alojan',
       'pedido',
+      'grupo',
       'nombre',
     ],
     additionalProperties: false,
