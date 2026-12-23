@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
-import { grandeDesde } from './cliente-grande';
 
 export type EstadoDeSugerencia =
   | 'propuesta'
@@ -32,55 +31,6 @@ const COLUMNAS =
 @Injectable()
 export class SugerenciasRepository {
   constructor(private readonly supabase: SupabaseService) {}
-
-  /** Desde cuántas personas una empresa es cliente grande: el monto de Mi
-   *  empresa contra lo que pagaron las empresas en los últimos 18 meses. */
-  async grandeDesde(companyId: number): Promise<number | null> {
-    const desde = new Date();
-    desde.setMonth(desde.getMonth() - 18);
-    const [empresa, tipos, ventas] = await Promise.all([
-      this.supabase.client
-        .from('companies')
-        .select('high_value_threshold')
-        .eq('id', companyId)
-        .maybeSingle(),
-      this.supabase.client
-        .from('client_types')
-        .select('name')
-        .eq('company_id', companyId)
-        .eq('es_particular', true),
-      this.supabase.client
-        .from('quotations')
-        .select('total_amount, people_count, clients(client_type)')
-        .eq('company_id', companyId)
-        .in('quotation_status', ['aceptada', 'realizada'])
-        .gte('event_date', desde.toISOString())
-        .gte('people_count', 10)
-        .limit(1000),
-    ]);
-    const error = empresa.error ?? tipos.error ?? ventas.error;
-    if (error) throw error;
-    const particulares = new Set(
-      ((tipos.data ?? []) as { name: string }[]).map((t) => t.name),
-    );
-    const filas = (ventas.data ?? []) as unknown as {
-      total_amount: number | string | null;
-      people_count: number;
-      clients: { client_type: string | null } | null;
-    }[];
-    const umbral = (
-      empresa.data as { high_value_threshold: number | string | null } | null
-    )?.high_value_threshold;
-    return grandeDesde(
-      umbral == null ? null : Number(umbral),
-      filas
-        .filter((v) => !particulares.has(v.clients?.client_type ?? ''))
-        .map((v) => ({
-          total: Number(v.total_amount ?? 0),
-          personas: v.people_count,
-        })),
-    );
-  }
 
   async deMensaje(
     companyId: number,
