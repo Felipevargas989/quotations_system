@@ -24,17 +24,26 @@ const armar = (
     quedan?: Record<string, number>;
     cot?: object;
     conectado?: boolean;
+    /** Solo hay cabaña llegando estos días. */
+    solo?: string[];
+    noches?: number;
   } = {},
 ) => {
   const quedan = o.quedan ?? { u2: 1, u4: 3, u6: 2 };
-  const llamar = jest.fn<Promise<unknown>, [string, object]>((que) =>
+  const hay = (p: { from?: string; to?: string }) =>
+    !o.solo ||
+    (o.solo.includes(p.from ?? '') &&
+      (!o.noches ||
+        Date.parse(p.to ?? '') - Date.parse(p.from ?? '') ===
+          o.noches * 86_400_000));
+  const llamar = jest.fn<Promise<unknown>, [string, object]>((que, p) =>
     Promise.resolve(
       que === 'check_availability'
         ? {
             units: {
               items: TIPOS.map(({ cupo, ...unit }) => ({
                 unit,
-                available: !!quedan[unit.id],
+                available: hay(p) && !!quedan[unit.id],
                 remaining: quedan[unit.id] ?? 0,
                 max_occupancy: cupo,
                 rate_plans: TARIFAS,
@@ -70,8 +79,11 @@ const armar = (
     conector as never,
     { get: () => 'prop' } as never,
   );
-  const ver = (personas = 2, llegada = '2027-01-05', salida = '2027-01-07') =>
-    servicio.ver(1, llegada, salida, personas, '2026-12-22');
+  const ver = (
+    personas: number | null = 2,
+    llegada = '2027-01-05',
+    salida = '2027-01-07',
+  ) => servicio.ver(1, llegada, salida, personas, '2026-12-22');
   const cotizo = () =>
     llamar.mock.calls.filter(([q]) => q === 'quote_stay').length;
   return { servicio, conector, llamar, ver, cotizo };
@@ -115,6 +127,48 @@ it('si no queda la suya ofrece la que sigue y lo dice', async () => {
   });
 });
 
+it('sin saber cuántos son dice lo que queda de cada una, sin precio', async () => {
+  const { ver, cotizo } = armar({ quedan: { u4: 3, u6: 2 } });
+  expect(await ver(null)).toMatchObject({
+    dias: 'martes 5 de enero al jueves 7 de enero',
+    cabanas: [
+      { cabana: 'Cabaña para 4 personas', opciones: [] },
+      { cabana: 'Cabaña para 6 personas', opciones: [] },
+    ],
+    aviso: expect.stringContaining('cuántas personas') as string,
+  });
+  expect(cotizo()).toBe(0);
+});
+
+it('si no queda, trae las fechas vecinas que sí tienen, con su valor', async () => {
+  const { ver } = armar({ solo: ['2027-01-06', '2027-01-12'] });
+  expect(await ver()).toMatchObject({
+    cabanas: [],
+    otras_fechas: [
+      {
+        llegada: '2027-01-06',
+        salida: '2027-01-08',
+        cabanas: [{ opciones: [{ total: 156000 }, { total: 156000 }] }],
+      },
+      { llegada: '2027-01-12', salida: '2027-01-14' },
+    ],
+  });
+});
+
+it('no ofrece fechas vecinas de hoy o ya pasadas', async () => {
+  const { ver } = armar({ solo: ['2026-12-21', '2026-12-22'] });
+  expect(await ver(2, '2026-12-23', '2026-12-25')).not.toHaveProperty(
+    'otras_fechas',
+  );
+});
+
+it('una noche menos solo si quedan 2 o más', async () => {
+  const { ver } = armar({ solo: ['2027-01-05'], noches: 2 });
+  expect(await ver(2, '2027-01-05', '2027-01-08')).toMatchObject({
+    otras_fechas: [{ llegada: '2027-01-05', salida: '2027-01-07' }],
+  });
+});
+
 it('sin cabañas libres no pide precios', async () => {
   const { ver, cotizo } = armar({ quedan: {} });
   expect(await ver()).toMatchObject({ cabanas: [] });
@@ -153,6 +207,7 @@ it('sin conectar dice qué queda, sin precio', async () => {
   const { ver, cotizo } = armar({ conectado: false });
   expect(await ver()).toMatchObject({
     cabanas: [{ cabana: 'Cabaña para 2 Personas', opciones: [] }],
+    aviso: expect.stringContaining('Hay cabaña libre') as string,
   });
   expect(cotizo()).toBe(0);
 });
