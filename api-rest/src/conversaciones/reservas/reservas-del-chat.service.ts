@@ -17,16 +17,13 @@ import {
   type Mensaje,
 } from '../conversaciones.repository';
 import { fichaDe, huespedDe, yaVioElTotal } from './datos-del-cliente';
-import { unaNoche } from './links';
+import { plazoDePago, unaNoche } from './links';
 import {
   ReservasDelChatRepository,
   type DatosDeReserva,
   type EstadoDeReserva,
   type ReservaDelChat,
 } from './reservas.repository';
-
-/** Lo que se guarda la cabaña sin el pago (regla de la casa, §5.6). */
-const PLAZO_MS = 48 * 3_600_000;
 
 /** Aloha contesta en segundos: pasado esto, el motor se cayó a medio camino. */
 const CREANDO_MS = 120_000;
@@ -261,7 +258,7 @@ export class ReservasDelChatService {
     }
     await quedar('reservada', {
       aloha_reserva_id: alohaId,
-      vence_en: new Date(Date.now() + PLAZO_MS).toISOString(),
+      vence_en: plazoDePago(r.llegada),
     });
     await this.chats
       .anotar(
