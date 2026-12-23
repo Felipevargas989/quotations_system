@@ -9,6 +9,7 @@ const TOPE_DE_NOCHES = 30;
 
 /** Una tarifa de la casa para esa estadía, con el total que calcula Aloha. */
 export interface OpcionDeEstadia {
+  tarifa_id: string;
   tarifa: string;
   /** Por toda la estadía y la cabaña completa, con IVA. */
   total?: number;
@@ -33,6 +34,7 @@ interface TipoLibre {
 }
 
 export interface CabanaParaLaEstadia {
+  unidad_id: string;
   cabana: string;
   libres: number;
   opciones: OpcionDeEstadia[];
@@ -154,6 +156,7 @@ export class EstadiasDeAlohaService {
       ...e,
       cabanas: [
         {
+          unidad_id: elegida.id,
           cabana: elegida.nombre,
           libres: elegida.quedan,
           opciones: await opciones(elegida),
@@ -224,7 +227,12 @@ export class EstadiasDeAlohaService {
         // Al equipo Aloha solo le avisa; a un cliente no se le ofrece.
         const avisos = c.warnings ?? [];
         const minimo = avisos.find((w) => w.min_stay)?.min_stay;
-        if (minimo) return { tarifa: t.nombre, minimo_de_noches: minimo };
+        if (minimo)
+          return {
+            tarifa_id: t.id,
+            tarifa: t.nombre,
+            minimo_de_noches: minimo,
+          };
         const total = Number(c.total?.amount);
         if (
           !c.available ||
@@ -233,7 +241,7 @@ export class EstadiasDeAlohaService {
           !(total > 0)
         )
           return null;
-        return { tarifa: t.nombre, total };
+        return { tarifa_id: t.id, tarifa: t.nombre, total };
       }),
     );
     return vistas.filter((o): o is OpcionDeEstadia => o !== null);

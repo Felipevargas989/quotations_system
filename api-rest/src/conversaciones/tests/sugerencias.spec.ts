@@ -48,6 +48,7 @@ const armar = (
     ya?: object | null;
     aloha?: jest.Mock;
     pide?: number;
+    prepara?: object;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -87,6 +88,18 @@ const armar = (
         },
       ],
     });
+  const reservas = {
+    preparar: jest.fn().mockResolvedValue(o.prepara),
+    guardar: jest.fn(),
+  };
+  if (o.prepara)
+    create.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        { type: 'tool_use', id: 'r', name: 'preparar_reserva', input: {} },
+      ],
+    });
   class DePrueba extends SugerenciasService {
     protected cliente() {
       return { messages: { create } } as never;
@@ -97,9 +110,10 @@ const armar = (
     chats as never,
     uso as never,
     estadias as never,
+    reservas as never,
     mockPinoLogger() as never,
   );
-  return { servicio, repo, chats, uso, create, estadias };
+  return { servicio, repo, chats, uso, create, estadias, reservas };
 };
 
 describe('cuándo piensa', () => {
@@ -231,6 +245,24 @@ describe('las cabañas, desde Aloha', () => {
     expect(create).toHaveBeenLastCalledWith(
       expect.objectContaining({ tool_choice: { type: 'none' } }),
     );
+  });
+});
+
+describe('la reserva que deja lista', () => {
+  it('la guarda para que la apruebe una persona', async () => {
+    const datos = { cabana: 'Cabaña para 2', total: 156000 };
+    const { servicio, reservas } = armar({ prepara: { datos } });
+    await servicio.para(1, CHAT, canal());
+    expect(reservas.guardar).toHaveBeenCalledWith(1, 7, 10, datos);
+  });
+
+  it('con un dato que falta no guarda nada', async () => {
+    const { servicio, reservas, create } = armar({
+      prepara: { problema: 'Falta el correo' },
+    });
+    await servicio.para(1, CHAT, canal());
+    expect(reservas.guardar).not.toHaveBeenCalled();
+    expect(JSON.stringify(create.mock.calls[1])).toContain('Falta el correo');
   });
 });
 

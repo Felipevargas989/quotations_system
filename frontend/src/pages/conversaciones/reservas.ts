@@ -1,0 +1,24 @@
+import type { ReservaDelChat } from "../../services/conversaciones.service";
+
+/** «5 de enero»: la fecha viene sin hora, no se convierte. */
+export const diaDeEstadia = (fecha: string) =>
+  new Date(`${fecha}T00:00:00Z`).toLocaleDateString("es-CL", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "long",
+  });
+
+export const cuandoVence = (momento: string) =>
+  new Date(momento).toLocaleString("es-CL", {
+    timeZone: "America/Santiago",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+/** Lo que se le propone mandar al cliente cuando la cabaña ya está tomada. */
+export const textoDeReserva = (r: ReservaDelChat) =>
+  `Hola, ${r.nombre}. Dejamos tomada tu ${r.cabana.toLowerCase()}, del ${diaDeEstadia(r.llegada)} al ${diaDeEstadia(r.salida)}: $${r.total.toLocaleString("es-CL")} en total, con IVA. Para confirmarla falta el pago de una noche${r.vence_en ? `, hasta el ${cuandoVence(r.vence_en)}` : ""}. En un momento te contamos cómo hacerlo.`;

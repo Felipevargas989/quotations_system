@@ -145,6 +145,7 @@ const armar = (
     clienteDelChat as never,
     mockPinoLogger() as never,
     sugerencias as never,
+    { delChat: () => Promise.resolve(null) } as never,
   );
   const llega = (cuerpo: unknown) => {
     const b = Buffer.from(JSON.stringify(cuerpo));

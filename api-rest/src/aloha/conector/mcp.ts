@@ -1,13 +1,14 @@
 /**
- * EL CONECTOR DE ALOHA, SOLO PARA LEER (doc 26 §7). Habla MCP con
- * `mcp.hospitality.aloha.co`. Las herramientas que se pueden llamar son las de
- * `Lectura`: ninguna escribe.
+ * EL CONECTOR DE ALOHA (doc 26 §7). Habla MCP con
+ * `mcp.hospitality.aloha.co`. Solo se pueden llamar las herramientas de estas
+ * dos listas, y las de `Escritura` solo por `paraReservar` (doc 28 §22).
  */
 const MCP = 'https://mcp.hospitality.aloha.co/mcp';
 export type Lectura = 'get_bookings' | 'check_availability' | 'quote_stay';
+export type Escritura = 'prepare_create_booking' | 'confirm_action';
 /** Llama una herramienta y devuelve lo que trajo. */
-export type Llamar = (
-  herramienta: Lectura,
+export type Llamar<H extends string = Lectura> = (
+  herramienta: H,
   datos: Record<string, unknown>,
 ) => Promise<unknown>;
 export const TOPE_POR_LECTURA = 25;
@@ -92,9 +93,13 @@ export const pagadoFuera = (r: ReservaDelConector, moneda: string) =>
   );
 
 export class SinPermiso extends Error {}
+/** Aloha contestó que no: lo pedido no se hizo. */
+export class RechazoDeAloha extends Error {}
 
 /** Abre una sesión con Aloha; sirve para varias llamadas. */
-export async function abrirSesion(permiso: string): Promise<Llamar> {
+export async function abrirSesion(
+  permiso: string,
+): Promise<Llamar<Lectura | Escritura>> {
   let sesion: string | null = null;
   const pedir = async (cuerpo: Record<string, unknown>) => {
     const r = await fetch(MCP, {
@@ -122,7 +127,7 @@ export async function abrirSesion(permiso: string): Promise<Llamar> {
       ),
     );
     if (m.error)
-      throw new Error(
+      throw new RechazoDeAloha(
         `El conector de Aloha dijo: ${texto(registro(m.error).message) ?? 'error'}`,
       );
     return registro(m.result);
@@ -147,7 +152,9 @@ export async function abrirSesion(permiso: string): Promise<Llamar> {
     const bloques = Array.isArray(r?.content) ? (r.content as unknown[]) : [];
     const dicho = texto(registro(bloques[0]).text);
     if (r?.isError)
-      throw new Error(`El conector de Aloha dijo: ${dicho ?? 'error'}`);
+      throw new RechazoDeAloha(
+        `El conector de Aloha dijo: ${dicho ?? 'error'}`,
+      );
     return r?.structuredContent ?? (JSON.parse(dicho ?? '{}') as unknown);
   };
 }

@@ -313,6 +313,7 @@ export default function Chat({
           chat={id}
           activo={Boolean(canal?.activo)}
           esperaRespuesta={cerrada ? null : esperaRespuesta(mensajes)}
+          reserva={data?.reserva ?? null}
           onEnviado={refrescar}
           aviso={
             <span className={horas ? "text-gray-500" : "text-amber-700"}>
