@@ -1234,3 +1234,9 @@ seguía diciendo «el equipo revisará la disponibilidad». Sin migración.
   pagó, se liberó). La que la persona ya usó o descartó no se toca.
 - **No prepara otra encima** de una ya hecha: lo ve una persona.
 - Una estadía que ya pasó no se cuenta.
+
+**Ensayo en el laboratorio (22-12-2026), sin escribir en Aloha.** Con reservas
+leídas de Aloha: tomada (dio monto, plazo y link), confirmada (dijo lo pagado y
+lo que falta), «ya pagué» sin registro (pidió el comprobante y pasó el chat) y
+cancelada (rehízo sola la sugerencia vieja y ofreció la fecha de nuevo). Los
+chats del ensayo se borraron. **Sin probar:** un pago real hecho por el link.
