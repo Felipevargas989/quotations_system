@@ -1490,8 +1490,8 @@ ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 
 ## 33. Que conteste sola de verdad, y que suene natural (23-12-2026)
 
 Felipe, probando por WhatsApp: *«sigue (…) sin responder sola»* y *«no me gusta
-como responde, fíjate que es poco natural todo»*. Migración 267. En el
-laboratorio; no está en producción.
+como responde, fíjate que es poco natural todo»*. Migración 267. En
+producción desde el 23-12-2026 (PR #553).
 
 **Por qué se quedaba callada.** Pasaba el chat porque le faltaba un valor y,
 desde ahí, quedaba en manos de una persona para siempre, aunque nadie lo tomara.
@@ -1518,3 +1518,17 @@ opción viene con `no_se_vende` y BelIA contesta: esos días, solo con almuerzo.
   vez y solo si la pide o le urge.
 - El teléfono no se pide por WhatsApp: ya se tiene.
 - Da los dos valores, con desayuno y con almuerzo, desde la primera vez.
+
+**Segunda vuelta, misma noche.** Felipe: *«no repetir siempre como loro la página
+web (…) hacer las reservas cuando se las piden, pedir la información como si fuese
+una persona (…) debería tener como base de conocimiento todas nuestras
+políticas»*. Sin migración. A producción con su OK («Súbelo»).
+
+- **La página** va solo si piden fotos o reservar por internet, una vez.
+- **Toma la reserva como recepción**, en cinco pasos: días y cuántos, qué hay y
+  cuánto vale, con o sin almuerzo, a nombre de quién y correo, y el link.
+- **Las políticas que no tenía:** reglas de la casa (las aprobadas en
+  `28_MENSAJES_DEL_HUESPED.md`: descanso, visitas, fumar, vehículos), las
+  condiciones de un evento (la hoja de Mi empresa, migración 252), la salida tarde
+  (Guía de la casa: media noche) y cómo es cada cabaña (la página).
+- Si cambian en Mi empresa hay que cambiarlas también en `COMO_SE_ATIENDE.md`.
