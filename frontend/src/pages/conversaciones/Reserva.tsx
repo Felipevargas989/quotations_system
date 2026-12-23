@@ -8,6 +8,7 @@ import {
   descartarReserva,
   liberarReserva,
   reservarCabana,
+  simularPago,
   type ReservaDelChat,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
@@ -73,7 +74,13 @@ export default function Reserva({
       return onCambio();
     },
   });
+  const simular = useMutation({
+    mutationFn: (que: "pagar" | "vencer") => simularPago(chat, que),
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo simular")),
+    onSettled: onCambio,
+  });
   const ocupada =
+    simular.isPending ||
     reservar.isPending ||
     descartar.isPending ||
     link.isPending ||
@@ -94,7 +101,14 @@ export default function Reserva({
         className={`flex items-center gap-1.5 text-xs font-medium ${alerta ? "text-amber-900" : "text-emerald-800"}`}
       >
         <BedDouble className="w-3.5 h-3.5 shrink-0" />
-        {CABECERA[r.estado]}
+        {r.simulada && r.estado === "reservada"
+          ? "Reserva simulada"
+          : CABECERA[r.estado]}
+        {r.simulada && (
+          <span className="px-1.5 rounded-full border border-violet-300 bg-violet-50 text-violet-800">
+            Ensayo
+          </span>
+        )}
         <span className="flex-1" />
         <span className="text-sm font-semibold whitespace-nowrap text-gray-900">
           {pesos(r.total)}
@@ -121,6 +135,27 @@ export default function Reserva({
             : "Confirmada en Aloha, sin pago registrado"}
         </p>
       )}
+      {r.simulada && r.estado === "reservada" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+          <button
+            type="button"
+            disabled={ocupada}
+            onClick={() => simular.mutate("pagar")}
+            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 whitespace-nowrap disabled:opacity-50"
+          >
+            Simular que pagó
+          </button>
+          <button
+            type="button"
+            disabled={ocupada}
+            onClick={() => simular.mutate("vencer")}
+            className="px-3 py-1.5 text-sm font-medium rounded-lg border border-violet-300 bg-white text-violet-900 hover:bg-violet-100 whitespace-nowrap disabled:opacity-50"
+          >
+            Simular que no pagó
+          </button>
+          En Aloha no hay nada reservado.
+        </div>
+      )}
       {r.estado === "reservada" && confirma && (
         <div className="mt-2">
           <ConfirmInline
@@ -144,7 +179,7 @@ export default function Reserva({
           />
         </div>
       )}
-      {r.estado === "reservada" && !confirma && !suelta && (
+      {r.estado === "reservada" && !r.simulada && !confirma && !suelta && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600">
           {!r.link_pago && (
             <button

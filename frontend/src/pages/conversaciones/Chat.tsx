@@ -19,6 +19,7 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import ACargo from "./ACargo";
 import Archivo from "./Archivo";
 import CajaDeNota from "./CajaDeNota";
+import CajaDelCliente from "./CajaDelCliente";
 import CajaDeRespuesta from "./CajaDeRespuesta";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
@@ -110,6 +111,26 @@ function NotaInterna({ nota }: { readonly nota: Nota }) {
   );
 }
 
+type Caja = "responder" | "nota" | "cliente";
+const CAJAS: { id: Caja; nombre: string; color: string }[] = [
+  {
+    id: "responder",
+    nombre: "Responder",
+    color: "border-blue-600 text-blue-700",
+  },
+  {
+    id: "nota",
+    nombre: "Nota interna",
+    color: "border-amber-600 text-amber-800",
+  },
+  // Solo en un canal de prueba.
+  {
+    id: "cliente",
+    nombre: "Escribir como cliente",
+    color: "border-violet-600 text-violet-700",
+  },
+];
+
 /** El chat abierto: los mensajes y la caja para responder. */
 export default function Chat({
   conversacion: deLaLista,
@@ -129,14 +150,19 @@ export default function Chat({
   const lista = useRef<HTMLDivElement>(null);
   const alFinal = useRef(true);
   const altoVisto = useRef(0);
-  const quien = useAuth().user?.id ?? "";
-  const [anotando, setAnotando] = useState(false);
+  const { user, userRole } = useAuth();
+  const quien = user?.id ?? "";
+  const ensayo = canal?.tipo === "prueba" && userRole === "administrador";
+  const [escribe, setEscribe] = useState<Caja>(
+    ensayo && deLaLista.estado === "belia" ? "cliente" : "responder",
+  );
   // Cada aviso escrito desde la reserva: la caja parte de nuevo con él.
   const [avisos, setAvisos] = useState(0);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
-    refetchInterval: 5000,
+    // En un ensayo se espera mirando la pantalla.
+    refetchInterval: ensayo ? 2000 : 5000,
   });
   // Recién contestado puede ya no estar en la lista («Sin responder»): vale
   // lo que dice el chat.
@@ -311,7 +337,7 @@ export default function Chat({
             onAvisar={(t) => {
               const antes = sinAvisoAnterior(leerBorrador(quien, id));
               guardarBorrador(quien, id, antes ? `${antes}\n${t}` : t);
-              setAnotando(false);
+              setEscribe("responder");
               setAvisos((n) => n + 1);
             }}
           />
@@ -333,26 +359,31 @@ export default function Chat({
         aria-label="Qué escribir"
         className="flex gap-4 px-4 pt-2 border-t border-gray-200 text-sm"
       >
-        {[false, true].map((nota) => (
+        {CAJAS.filter((c) => c.id !== "cliente" || ensayo).map((c) => (
           <button
-            key={String(nota)}
+            key={c.id}
             type="button"
             role="tab"
-            aria-selected={anotando === nota}
-            onClick={() => setAnotando(nota)}
+            aria-selected={escribe === c.id}
+            onClick={() => setEscribe(c.id)}
             className={`pb-1.5 border-b-2 ${
-              anotando !== nota
-                ? "border-transparent text-gray-500 hover:text-gray-900"
-                : nota
-                  ? "border-amber-600 text-amber-800 font-medium"
-                  : "border-blue-600 text-blue-700 font-medium"
+              escribe === c.id
+                ? `${c.color} font-medium`
+                : "border-transparent text-gray-500 hover:text-gray-900"
             }`}
           >
-            {nota ? "Nota interna" : "Responder"}
+            {c.nombre}
           </button>
         ))}
       </div>
-      {anotando ? (
+      {escribe === "cliente" ? (
+        <CajaDelCliente
+          chat={id}
+          atiendeBelia={conversacion.estado === "belia"}
+          esperando={mensajes[mensajes.length - 1]?.sentido === "entra"}
+          onEnviado={refrescar}
+        />
+      ) : escribe === "nota" ? (
         <CajaDeNota chat={id} onGuardada={refrescar} />
       ) : (
         <CajaDeRespuesta

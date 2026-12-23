@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   keepPreviousData,
+  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -10,10 +11,12 @@ import {
   MessagesSquare,
   Search,
   Settings2,
+  Sparkles,
 } from "lucide-react";
 import Modal from "../../components/Modal";
 import { useAuth } from "../../contexts/AuthContext";
 import {
+  abrirEnsayo,
   getBandeja,
   type ACargoDe,
   type Canal,
@@ -22,6 +25,8 @@ import {
   type TipoDeCanal,
   type Vista,
 } from "../../services/conversaciones.service";
+import { toast } from "../../components/toast/Toast";
+import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
 import Canales from "./Canales";
 import Chat from "./Chat";
@@ -193,6 +198,14 @@ export default function ConversacionesPage() {
       (!tipo || canalDe(c)?.tipo === tipo) &&
       matchesSearch(busqueda, nombreDe(c), c.ultimo_mensaje),
   );
+  const ensayar = useMutation({
+    mutationFn: abrirEnsayo,
+    onSuccess: (nuevo) => {
+      setAbierta(nuevo);
+      return qc.invalidateQueries({ queryKey: ["conversaciones"] });
+    },
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo abrir")),
+  });
   // Al contestarlo sale de «Sin responder», pero sigue abierto en pantalla.
   const actual =
     conversaciones.find((c) => c.id === abierta?.id) ?? abierta ?? undefined;
@@ -202,6 +215,17 @@ export default function ConversacionesPage() {
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="text-2xl font-bold text-gray-900">Conversaciones</h1>
         <span className="flex-1" />
+        {userRole === "administrador" &&
+          canales.some((c) => c.tipo === "prueba" && c.activo) && (
+            <button
+              type="button"
+              disabled={ensayar.isPending}
+              onClick={() => ensayar.mutate()}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
+            >
+              <Sparkles className="w-4 h-4" /> Ensayar con BelIA
+            </button>
+          )}
         {userRole === "administrador" && (
           <button
             type="button"

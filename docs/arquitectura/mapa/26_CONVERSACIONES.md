@@ -16,6 +16,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
 | Las fotos y archivos | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
 | La respuesta que sugiere BelIA | `api-rest/src/conversaciones/sugerencias/` (`lo-que-sugiere.ts`: lo que se le pide y la red de precios; `sugerencias.service.ts`: cuándo piensa y qué se hizo con ella); `frontend/src/pages/conversaciones/Sugerencia.tsx`. Lo que sabe, `cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md` |
+| BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
@@ -46,6 +47,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/reserva/:cual/link` | permiso `conversaciones` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
 | `POST /conversaciones/:id/reserva/:cual/liberar` | permiso `conversaciones` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
 | `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
+| `POST /conversaciones/ensayo` | administrador | Abre un chat de ensayo que atiende BelIA sola. Solo si hay un canal `prueba` |
+| `POST /conversaciones/ensayo/:id/mensaje` | administrador | Escribe como si fuera el cliente. Solo en un canal `prueba` |
+| `POST /conversaciones/ensayo/:id/simular` | administrador | `pagar` o `vencer` una reserva simulada |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo |
@@ -63,7 +67,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 5. Variables del motor
 
-`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla). De la reserva: `ALOHA_RESERVAS` (`si` la prende; apagada, la tarjeta se ve pero no reserva, no cobra ni libera cabañas).
+`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla). De la reserva: `ALOHA_RESERVAS` (`si` la prende; apagada, la tarjeta se ve pero no reserva, no cobra ni libera cabañas). `BELIA_SOLA`: sin poner; ver §6.
 
 ## 6. Reglas
 
@@ -80,7 +84,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **La plata del cliente** se ve con el permiso `cotizaciones` y si el cargo trabaja ese tipo de cliente (`AlcanceDeRecepcion`). Los otros chats, solo de los canales que ve.
 - **Los archivos** se copian al depósito privado apenas llegan, solo desde servidores de Meta y hasta 25 MB. La ruta no sale del motor: se abren por su puerta, que revisa el canal. Si el cliente borra el mensaje, se borra la copia.
 - Un cierre es una fila en `cierres_de_conversacion`: un chat que se reabre y se cierra de nuevo cuenta dos veces.
-- **La sugerencia nunca sale sola** (doc 28 §18): BelIA no tiene puerta para enviar. Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
+- **BelIA contesta sola únicamente un chat en estado `belia`** (doc 28 §26, `AtiendeSolaService`): hoy, los de ensayo. En uno de verdad exige además `BELIA_SOLA=si`. En un ensayo la reserva y el link son simulados (sin `aloha_reserva_id`, `esSimulada`) y nada se escribe en Aloha. En los demás chats la sugerencia no sale sola (§18). Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
 - **El pago lo dice Aloha** (doc 28 §23): `PagoDeLaReservaService.revisar` mira cada 5 minutos las reservas que esperan pago; a las 48 horas sin pago avisa en el chat. Liberar lo aprueba una persona (`liberar`): la llave de sistema no cancela lo que no creó.
 - **La reserva la aprueba una persona** (doc 28 §22): `preparar_reserva` solo guarda la tarjeta, con datos que el cliente escribió y un total que ya vio. `ReservasDelChatService.reservar` es la única puerta que escribe en Aloha; toma la fila (`preparada` → `creando`) antes de llamar, para no reservar dos veces.
 - Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado, ni lo dio Aloha en esa consulta, sale con aviso y sin «Enviar así».

@@ -356,3 +356,35 @@ it('una noche se redondea hacia arriba, y sin la reserva no se inventa', () => {
   ).toBe(33334);
   expect(() => linksDe({ items: [] }, 'b1')).toThrow();
 });
+
+describe('la reserva simulada de un ensayo (§26)', () => {
+  const SIMULADA = { aloha_reserva_id: null, link_monto: 78000 };
+
+  it('su link no se pide a Aloha', async () => {
+    const x = armar({ fila: SIMULADA });
+    await x.servicio.crearLink(USUARIO, 7, 3, true);
+    expect(x.llamadas('confirm_action')).toHaveLength(0);
+    expect(x.repo.guardarLink).toHaveBeenCalledWith(1, 3, {
+      link_pago: 'https://pago-simulado.invalid/3',
+      link_monto: 78000,
+    });
+  });
+
+  it('se paga y se suelta sin llamar a Aloha', async () => {
+    const x = armar({ fila: SIMULADA });
+    await x.servicio.simular(1, 7, 'pagar');
+    expect(x.repo.pasar).toHaveBeenCalledWith(1, 7, 3, 'reservada', {
+      estado: 'confirmada',
+      pagado: 78000,
+    });
+    await x.servicio.liberar(USUARIO, 7, 3);
+    expect(x.llamadas('confirm_action')).toHaveLength(0);
+    expect(x.aloha.reserva).not.toHaveBeenCalled();
+  });
+
+  it('una de verdad no se puede dar por pagada así', async () => {
+    const x = armar();
+    await expect(x.servicio.simular(1, 7, 'pagar')).rejects.toThrow('simulada');
+    expect(x.repo.pasar).not.toHaveBeenCalled();
+  });
+});

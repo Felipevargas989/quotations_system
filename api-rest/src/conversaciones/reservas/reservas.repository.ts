@@ -11,6 +11,13 @@ export type EstadoDeReserva =
   | 'confirmada'
   | 'liberada';
 
+/** Quién hace el cambio: una persona, o BelIA cuando atiende sola. */
+export interface Quien {
+  id: string | null;
+  company_id: number;
+  full_name: string;
+}
+
 /** Lo que BelIA deja listo para reservar. */
 export interface DatosDeReserva {
   unidad_id: string;
@@ -124,7 +131,7 @@ export class ReservasDelChatRepository {
       aloha_reserva_id?: string;
       vence_en?: string;
       pagado?: number;
-      resuelta_por?: string;
+      resuelta_por?: string | null;
       resuelta_por_nombre?: string | null;
     },
   ): Promise<ReservaDelChat | null> {

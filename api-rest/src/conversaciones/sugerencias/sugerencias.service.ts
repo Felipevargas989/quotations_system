@@ -29,7 +29,7 @@ import {
   type ReservaParaBelia,
 } from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
-import type { DatosDeReserva } from '../reservas/reservas.repository';
+import type { DatosDeReserva, Quien } from '../reservas/reservas.repository';
 import {
   comoSalio,
   CONSULTAR_CABANAS,
@@ -376,7 +376,7 @@ export class SugerenciasService {
   /** El equipo respondió: queda si salió tal cual, corregida o sin usar. El
    *  mensaje ya salió, así que esto nunca lanza. */
   async alResponder(
-    user: User,
+    user: Quien,
     chatId: number,
     enviado: string,
     partioDe?: number,
