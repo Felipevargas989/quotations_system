@@ -157,6 +157,8 @@ export class ConversacionesRepository {
   async guardarCanal(
     canal: Omit<Canal, 'id' | 'activo' | 'ultimo_error' | 'solo_para'> & {
       conectado_por_nombre: string | null;
+      /** Solo en uno nuevo: al reconectar se respeta lo elegido. */
+      solo_para?: string[];
     },
   ): Promise<void> {
     const { error } = await this.supabase.client

@@ -731,6 +731,21 @@ describe('WhatsApp (§27)', () => {
     });
   });
 
+  it('uno nuevo nace privado; al reconectar se respeta lo elegido', async () => {
+    const ya = armar({ canal });
+    await ya.servicio.conectarWhatsapp(USUARIO, datos);
+    expect(ya.repo.guardarCanal).toHaveBeenCalledWith(
+      expect.not.objectContaining({ solo_para: expect.anything() as unknown }),
+    );
+    const nuevo = armar({ canal });
+    nuevo.repo.canalDe.mockResolvedValue(null);
+    await nuevo.servicio.conectarWhatsapp(USUARIO, datos);
+    await nuevo.servicio.conectar(USUARIO, datos.llave);
+    expect(
+      nuevo.repo.guardarCanal.mock.calls.map(([c]) => (c as Canal).solo_para),
+    ).toEqual([['u1'], ['u1'], ['u1']]);
+  });
+
   it('un número de otra cuenta o de otra empresa no se conecta', async () => {
     const x = armar({ canal });
     x.meta.numeroDeWhatsapp.mockResolvedValue(null);
