@@ -1490,8 +1490,8 @@ ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 
 ## 33. Que conteste sola de verdad, y que suene natural (23-12-2026)
 
 Felipe, probando por WhatsApp: *«sigue (…) sin responder sola»* y *«no me gusta
-como responde, fíjate que es poco natural todo»*. Migración 267. En el
-laboratorio; no está en producción.
+como responde, fíjate que es poco natural todo»*. Migración 267. En
+producción desde el 23-12-2026 (PR #553).
 
 **Por qué se quedaba callada.** Pasaba el chat porque le faltaba un valor y,
 desde ahí, quedaba en manos de una persona para siempre, aunque nadie lo tomara.
@@ -1522,7 +1522,7 @@ opción viene con `no_se_vende` y BelIA contesta: esos días, solo con almuerzo.
 **Segunda vuelta, misma noche.** Felipe: *«no repetir siempre como loro la página
 web (…) hacer las reservas cuando se las piden, pedir la información como si fuese
 una persona (…) debería tener como base de conocimiento todas nuestras
-políticas»*. Sin migración.
+políticas»*. Sin migración. A producción con su OK («Súbelo»).
 
 - **La página** va solo si piden fotos o reservar por internet, una vez.
 - **Toma la reserva como recepción**, en cinco pasos: días y cuántos, qué hay y
