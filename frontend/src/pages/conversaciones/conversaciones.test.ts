@@ -56,7 +56,7 @@ describe("la bandeja", () => {
   it("dice quién escribió y separa por día", () => {
     expect(quienEscribio(mensaje({}), "Ana")).toBe("Ana");
     expect(quienEscribio(mensaje({ autor: "afuera" }), "Ana")).toBe(
-      "Desde Meta",
+      "Fuera de Eventia",
     );
     expect(
       quienEscribio(mensaje({ autor: "persona", autor_nombre: "Luz" }), "Ana"),

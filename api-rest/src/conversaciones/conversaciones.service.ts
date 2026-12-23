@@ -150,6 +150,9 @@ export class ConversacionesService {
       return;
     }
 
+    // Si el original es de antes de conectar, se guarda como llega.
+    if (m.editado && (await this.repo.corregir(canal, m))) return;
+
     const r = await this.repo.recibir(canal, m);
     // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
     if (r.nuevo && r.sin_nombre)

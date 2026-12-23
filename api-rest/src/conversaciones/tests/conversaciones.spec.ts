@@ -92,6 +92,7 @@ const armar = (
       sin_nombre: true,
     }),
     borrar: jest.fn().mockResolvedValue(['c1/conversaciones/7/a.jpg']),
+    corregir: jest.fn().mockResolvedValue(true),
     anotarCierre: jest.fn(),
     ultimoCierre: jest.fn().mockResolvedValue(null),
     lista: jest.fn().mockResolvedValue([CHAT]),
@@ -650,14 +651,14 @@ describe('WhatsApp (§27)', () => {
     pagina_id: null,
   } as const;
   const chat = { ...CHAT, contacto_id_externo: '56911112222' };
-  const de = (value: object) => ({
+  const de = (value: object, field = 'messages') => ({
     object: 'whatsapp_business_account',
     entry: [
       {
         id: 'CUENTA',
         changes: [
           {
-            field: 'messages',
+            field,
             value: { metadata: { phone_number_id: 'NUM' }, ...value },
           },
         ],
@@ -700,6 +701,35 @@ describe('WhatsApp (§27)', () => {
       [5],
       '+56911112222',
     );
+  });
+
+  it('lo corregido desde el teléfono cambia el mensaje; si no está, se guarda', async () => {
+    const x = armar({ canal });
+    const corrige = de(
+      {
+        message_echoes: [
+          {
+            to: '56911112222',
+            id: 'e2',
+            type: 'edit',
+            edit: {
+              original_message_id: 'e1',
+              message: { type: 'text', text: { body: 'Son $60.000' } },
+            },
+          },
+        ],
+      },
+      'smb_message_echoes',
+    );
+    await x.llega(corrige);
+    expect(x.repo.corregir).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 5 }),
+      expect.objectContaining({ id: 'e1', texto: 'Son $60.000' }),
+    );
+    expect(x.repo.recibir).not.toHaveBeenCalled();
+    x.repo.corregir.mockResolvedValue(false);
+    await x.llega(corrige);
+    expect(x.repo.recibir).toHaveBeenCalledTimes(1);
   });
 
   it('si WhatsApp avisa que no llegó, se dice por qué', async () => {
