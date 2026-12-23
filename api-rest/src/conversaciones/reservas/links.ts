@@ -2,6 +2,15 @@ import { inicioDelDiaEnChile } from 'src/asistente/herramientas/comun';
 
 const HORA = 3_600_000;
 
+/** Hecha en un ensayo (doc 28 §26): no existe en Aloha. Una de verdad tiene
+ *  su número desde que queda `reservada`. */
+export const esSimulada = (r: {
+  estado: string;
+  aloha_reserva_id: string | null;
+}): boolean =>
+  !r.aloha_reserva_id &&
+  ['reservada', 'confirmada', 'liberada'].includes(r.estado);
+
 /** Los links de pago de Aloha (doc 28 §23). */
 export interface LinkDePago {
   url: string | null;

@@ -17,12 +17,13 @@ import {
 import { LinksDePagoClient } from 'src/aloha/links-de-pago.client';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { hoyEnChile } from 'src/oportunidades/analisis/comun';
-import type { User } from 'src/users/entities/user.entity';
 import { ConversacionesRepository } from '../conversaciones.repository';
-import { linkCreado, linksDe, unaNoche } from './links';
+import { esSimulada, linkCreado, linksDe, unaNoche } from './links';
 import { reservaParaBelia, type ReservaParaBelia } from './para-belia';
 import {
   ReservasDelChatRepository,
+  type Quien,
+  type ReservaDelChat,
   type ReservaEnAloha,
 } from './reservas.repository';
 
@@ -39,6 +40,8 @@ const DEL_LINK: Record<FinDelLink, string> = {
 };
 const pesos = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
+export type NovedadDelPago = 'pagada' | 'vencida';
+
 /** La pantalla pide el chat a cada rato: a Aloha, una vez por minuto. */
 const MIRADA_MS = 60_000;
 
@@ -53,6 +56,14 @@ const CON_PLATA = ['completed', 'in_transit', 'processing'];
  */
 @Injectable()
 export class PagoDeLaReservaService {
+  /** Quien atiende el chat se entera (doc 28 §26). Dice si se hizo cargo. */
+  alCambiar?: (
+    empresa: number,
+    chatId: number,
+    r: ReservaDelChat,
+    que: NovedadDelPago,
+  ) => Promise<boolean>;
+
   private revisando = false;
   private readonly miradas = new Map<number, number>();
   /** Las que se están mirando: dos a la vez anotarían dos veces. */
@@ -71,7 +82,13 @@ export class PagoDeLaReservaService {
   }
 
   /** Crea el link por una noche. Si ya hay uno vigente, usa ese. */
-  async crearLink(user: User, chatId: number, id: number): Promise<void> {
+  async crearLink(
+    user: Quien,
+    chatId: number,
+    id: number,
+    simulado = false,
+  ): Promise<void> {
+    if (simulado) return this.simularLink(user.company_id, chatId, id);
     if (!this.conector.puedeReservar)
       throw new BadRequestException(
         'Cobrar en Aloha desde el chat todavía está apagado.',
@@ -128,6 +145,51 @@ export class PagoDeLaReservaService {
         'Aloha no entregó el link. Intenta de nuevo: si alcanzó a crearse, se usa ese mismo.',
       );
     }
+  }
+
+  /** El link de un ensayo: una dirección que no existe en internet. */
+  private async simularLink(empresa: number, chatId: number, id: number) {
+    const r = await this.repo.pedirLink(empresa, chatId, id);
+    if (!r || !esSimulada(r))
+      throw new ConflictException('Esa reserva ya tiene link o cambió.');
+    await this.repo.guardarLink(empresa, id, {
+      link_pago: `https://pago-simulado.invalid/${String(id)}`,
+      link_monto: unaNoche(r),
+    });
+    await this.nota(
+      empresa,
+      chatId,
+      'Ensayo: reserva y link simulados. En Aloha no se creó nada.',
+      EVENTIA,
+    );
+  }
+
+  /** En un ensayo, hace como que pagó o como que se cumplió el plazo. */
+  async simular(empresa: number, chatId: number, que: 'pagar' | 'vencer') {
+    const r = await this.repo.delChat(empresa, chatId);
+    if (!r || r.estado !== 'reservada' || !esSimulada(r))
+      throw new ConflictException('No hay una reserva simulada por pagar.');
+    if (que === 'vencer') {
+      if (!(await this.alCambiar?.(empresa, chatId, r, 'vencida')))
+        await this.liberar(
+          { ...EVENTIA, company_id: empresa, full_name: EVENTIA.nombre },
+          chatId,
+          r.id,
+        );
+      return;
+    }
+    const pagada = await this.repo.pasar(empresa, chatId, r.id, 'reservada', {
+      estado: 'confirmada',
+      pagado: Number(r.link_monto ?? unaNoche(r)),
+    });
+    if (!pagada) throw new ConflictException('Esa reserva ya cambió.');
+    await this.nota(
+      empresa,
+      chatId,
+      `Ensayo: pago simulado de ${pesos(Number(pagada.pagado))}.`,
+      EVENTIA,
+    );
+    await this.alCambiar?.(empresa, chatId, pagada, 'pagada');
   }
 
   private async links(llamar: Llamar<Lectura>, reserva: string) {
@@ -219,6 +281,7 @@ export class PagoDeLaReservaService {
   ): Promise<ReservaParaBelia | null> {
     let r = await this.repo.delChat(empresa, chatId);
     if (!r) return null;
+    if (esSimulada(r)) return reservaParaBelia(r, true, hoyEnChile());
     let segura = this.aloha.conectado && this.conector.usaAloha(empresa);
     if (segura && ['reservada', 'liberada'].includes(r.estado)) {
       segura = await this.mirarAhora(empresa, chatId);
@@ -257,6 +320,7 @@ export class PagoDeLaReservaService {
         { estado, pagado },
       );
       if (paso) await this.nota(empresa, r.conversacion_id, nota, EVENTIA);
+      return paso;
     };
 
     if (enAloha.status === 'cancelled') {
@@ -277,11 +341,15 @@ export class PagoDeLaReservaService {
       );
     }
     if (r.estado === 'liberada') return;
-    if (pagado > 0)
-      return quedar(
+    if (pagado > 0) {
+      const pagada = await quedar(
         'confirmada',
         `Aloha registró el pago: ${pesos(pagado)} de ${pesos(Number(r.total))}.`,
       );
+      if (pagada)
+        await this.alCambiar?.(empresa, r.conversacion_id, pagada, 'pagada');
+      return;
+    }
     if (enAloha.status !== 'pending')
       return quedar(
         'confirmada',
@@ -291,13 +359,14 @@ export class PagoDeLaReservaService {
   }
 
   /** Se cumplió el plazo sin pago: el chat vuelve a la bandeja, una vez. Suelta
-   *  una persona: la llave de sistema no cancela lo que no creó (404) y la otra
+   *  una persona, o BelIA si atiende sola (§26): la llave de sistema no cancela lo que no creó (404) y la otra
    *  vía exige que alguien confirme. */
   private async avisarPlazo(empresa: number, r: ReservaEnAloha) {
     if (!r.vence_en || Date.parse(r.vence_en) > Date.now()) return;
     const chat = r.conversacion_id;
     const notas = await this.chats.notas(chat, empresa);
     if (notas.some((n) => n.texto === PLAZO_CUMPLIDO)) return;
+    if (await this.alCambiar?.(empresa, chat, r, 'vencida')) return;
     await this.chats.anotar(chat, empresa, PLAZO_CUMPLIDO, EVENTIA);
     await this.chats.cambiar(chat, empresa, {
       estado: 'persona',
@@ -306,8 +375,22 @@ export class PagoDeLaReservaService {
     });
   }
 
-  /** Cancela en Aloha una reserva sin pago. La aprobó una persona. */
-  async liberar(user: User, chatId: number, id: number): Promise<void> {
+  /** Cancela en Aloha una reserva sin pago. */
+  async liberar(user: Quien, chatId: number, id: number): Promise<void> {
+    const deEnsayo = await this.repo.delChat(user.company_id, chatId);
+    if (
+      deEnsayo?.id === id &&
+      deEnsayo.estado === 'reservada' &&
+      esSimulada(deEnsayo)
+    ) {
+      await this.repo.pasar(user.company_id, chatId, id, 'reservada', {
+        estado: 'liberada',
+        pagado: 0,
+        resuelta_por: user.id,
+        resuelta_por_nombre: user.full_name,
+      });
+      return;
+    }
     if (!this.conector.puedeReservar)
       throw new BadRequestException(
         'Liberar cabañas desde el chat todavía está apagado.',

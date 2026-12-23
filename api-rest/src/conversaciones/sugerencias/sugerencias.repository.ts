@@ -118,7 +118,7 @@ export class SugerenciasRepository {
     cambios: {
       estado: EstadoDeSugerencia;
       texto_enviado?: string;
-      resuelta_por: string;
+      resuelta_por: string | null;
     },
   ): Promise<void> {
     const { error } = await this.supabase.client

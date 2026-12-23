@@ -242,6 +242,27 @@ export class ConversacionesRepository {
     return count ?? 0;
   }
 
+  /** Un chat de ensayo: nace a cargo de BelIA (doc 28 §26). */
+  async abrirEnsayo(
+    canal: Canal,
+    contacto: string,
+    nombre: string,
+  ): Promise<Conversacion> {
+    const { data, error } = await this.supabase.client
+      .from('conversaciones')
+      .insert({
+        company_id: canal.company_id,
+        canal_id: canal.id,
+        contacto_id_externo: contacto,
+        contacto_nombre: nombre,
+        estado: 'belia',
+      })
+      .select(DE_LA_CONVERSACION)
+      .single();
+    if (error) throw error;
+    return data as unknown as Conversacion;
+  }
+
   async una(id: number, companyId: number): Promise<Conversacion | null> {
     const { data, error } = await this.supabase.client
       .from('conversaciones')
@@ -470,7 +491,7 @@ export class ConversacionesRepository {
    *  la base: un mensaje repetido no cuenta dos veces. */
   async recibir(
     canal: Canal,
-    m: MensajeQueLlega,
+    m: Omit<MensajeQueLlega, 'canal' | 'cuenta' | 'app' | 'borrado'>,
   ): Promise<{ conversacion_id: number; nuevo: boolean; sin_nombre: boolean }> {
     const { data, error } = await this.supabase.client.rpc(
       'recibir_mensaje_de_conversacion',
@@ -551,7 +572,8 @@ export class ConversacionesRepository {
     companyId: number,
     conversacionId: number,
     texto: string,
-    autor: { id: string; nombre: string },
+    autor: { id: string | null; nombre: string },
+    de: 'persona' | 'belia' = 'persona',
   ): Promise<number> {
     const { data, error } = await this.supabase.client
       .from('mensajes_de_conversacion')
@@ -559,7 +581,7 @@ export class ConversacionesRepository {
         company_id: companyId,
         conversacion_id: conversacionId,
         sentido: 'sale',
-        autor: 'persona',
+        autor: de,
         autor_id: autor.id,
         autor_nombre: autor.nombre,
         texto,

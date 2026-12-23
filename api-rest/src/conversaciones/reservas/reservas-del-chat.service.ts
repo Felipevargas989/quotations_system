@@ -17,11 +17,12 @@ import {
   type Mensaje,
 } from '../conversaciones.repository';
 import { fichaDe, huespedDe, yaVioElTotal } from './datos-del-cliente';
-import { plazoDePago, unaNoche } from './links';
+import { esSimulada, plazoDePago, unaNoche } from './links';
 import {
   ReservasDelChatRepository,
   type DatosDeReserva,
   type EstadoDeReserva,
+  type Quien,
   type ReservaDelChat,
 } from './reservas.repository';
 
@@ -53,7 +54,7 @@ const idDeLaReserva = (r: unknown): string | null => {
 /**
  * LA RESERVA DESDE EL CHAT (doc 28 §22, sprint 8). BelIA la prepara con lo que
  * el cliente escribió; una persona la aprueba y Eventia la crea en Aloha.
- * BelIA no puede llamar a `reservar`: solo lo hace la puerta del equipo.
+ * A `reservar` llegan la puerta del equipo y BelIA cuando atiende sola (§26).
  */
 @Injectable()
 export class ReservasDelChatService {
@@ -154,7 +155,8 @@ export class ReservasDelChatService {
       link_monto: r.link_monto === null ? null : Number(r.link_monto),
       pagado: r.pagado === null ? null : Number(r.pagado),
       estado: colgada ? ('por_revisar' as const) : r.estado,
-      se_puede: this.conector.puedeReservar,
+      simulada: esSimulada(r),
+      se_puede: esSimulada(r) || this.conector.puedeReservar,
     };
   }
 
@@ -166,9 +168,15 @@ export class ReservasDelChatService {
     });
   }
 
-  /** La aprobó una persona: se revisa de nuevo y se crea en Aloha. */
-  async reservar(user: User, chatId: number, id: number): Promise<void> {
-    if (!this.conector.puedeReservar)
+  /** La aprobó una persona, o BelIA si atiende sola: se revisa de nuevo y se
+   *  crea en Aloha. `simulada`, en un ensayo: se revisa igual, no se crea. */
+  async reservar(
+    user: Quien,
+    chatId: number,
+    id: number,
+    simulada = false,
+  ): Promise<void> {
+    if (!simulada && !this.conector.puedeReservar)
       throw new BadRequestException(
         'Reservar en Aloha desde el chat todavía está apagado.',
       );
@@ -206,6 +214,10 @@ export class ReservasDelChatService {
             ? `Ya no se puede reservar: ${ahora.problema}`
             : 'La cabaña o su valor cambiaron desde que se le dijo al cliente. No se reservó.',
         );
+      }
+      if (simulada) {
+        await quedar('reservada', { vence_en: plazoDePago(r.llegada) });
+        return;
       }
       creada = await this.conector.paraReservar(
         user.company_id,
@@ -274,7 +286,7 @@ export class ReservasDelChatService {
       );
   }
 
-  private pedidoDe(r: ReservaDelChat, user: User, ficha: string | null) {
+  private pedidoDe(r: ReservaDelChat, user: Quien, ficha: string | null) {
     return {
       property_id: (this.config.get<string>('ALOHA_PROPIEDAD') ?? '').trim(),
       unit_id: r.unidad_id,

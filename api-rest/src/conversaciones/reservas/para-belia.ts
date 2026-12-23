@@ -1,3 +1,4 @@
+import { cuando } from './avisos';
 import { unaNoche } from './links';
 import type { ReservaDelChat } from './reservas.repository';
 
@@ -11,17 +12,6 @@ export interface ReservaParaBelia {
   /** Ya hay una hecha: no prepara otra encima. */
   hecha: boolean;
 }
-
-const cuando = (momento: string) =>
-  new Date(momento).toLocaleString('es-CL', {
-    timeZone: 'America/Santiago',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
 
 /** Desde cuándo vale lo que se sabe: una sugerencia anterior ya no sirve. */
 export const cambioDeLaReserva = (r: ReservaDelChat | null): number =>

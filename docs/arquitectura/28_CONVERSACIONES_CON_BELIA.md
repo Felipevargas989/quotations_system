@@ -1255,3 +1255,31 @@ link lo registra Aloha.
 - **Lo que cuesta el link** (dicho por Felipe el 22-12-2026): 1,5 % de la
   transacción, y la plata llega al banco en un par de horas. No se devuelve a
   la tarjeta: la devolución la hace una persona y la comisión se pierde.
+
+## 26. BelIA atiende sola: el ensayo (22-12-2026)
+
+Felipe: *«Déjalo construido mientras y hagamos fase de experimentación por
+acá»*. Sin migración.
+
+- **Qué chats:** solo los que están en estado `belia`. Todo lo que entra nace
+  en `persona`, así que hoy son únicamente los de ensayo.
+- **Cómo se ensaya:** en el laboratorio, «Ensayar con BelIA» abre un chat en
+  el canal de prueba y el administrador escribe en «Escribir como cliente».
+- **Qué hace:** manda lo que antes solo sugería. Cuando el cliente ya vio el
+  valor y dio sus datos, reserva, crea el link y le manda el monto, el plazo y
+  la dirección. Esos textos son fijos (`reservas/avisos.ts`): no los escribe la
+  IA. Al pagar, le confirma; al cumplirse el plazo, suelta la cabaña y le avisa.
+- **En un ensayo, la reserva, el link y el pago son simulados.** Lee la
+  disponibilidad y el valor reales, pero no escribe en Aloha aunque
+  `ALOHA_RESERVAS` esté prendida. Una simulada es la que no tiene número de
+  Aloha (`esSimulada`). «Simular que pagó» y «Simular que no pagó» siguen el
+  recorrido.
+- **Cuándo pasa a una persona:** lo que dicen sus reglas, un monto o enlace sin
+  aprobar (no lo manda), si algo falla, y una llegada para hoy después de las
+  19:00. Si una persona responde, BelIA deja de contestar ese chat.
+- **De verdad está apagado.** La variable `BELIA_SOLA` no está puesta, y además
+  ningún chat real pasa a `belia`. Falta: que Aloha acepte que un sistema
+  confirme sin una persona, el interruptor por canal y la escalera (§5.6). Lo
+  de los ensayos no cuenta para la racha: queda sin `resuelta_por`.
+- **La hora tope de las 19:00** es la que ya regía; Felipe está viendo si pasa
+  a las 20:00.

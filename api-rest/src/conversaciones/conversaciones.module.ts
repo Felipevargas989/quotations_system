@@ -13,14 +13,17 @@ import { MetaController } from './meta/meta.controller';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
+import { AtiendeSolaService } from './sola/atiende-sola.service';
+import { EnsayoController } from './sola/ensayo.controller';
+import { EnsayoService } from './sola/ensayo.service';
 import { SugerenciasRepository } from './sugerencias/sugerencias.repository';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
 
 /** La bandeja de los canales de afuera (doc 28). */
 @Module({
   imports: [AlohaModule, ClientsModule, PaymentsModule, StorageModule],
-  // La de Meta va primero: `conversaciones/meta` no debe caer en `:id`.
-  controllers: [MetaController, ConversacionesController],
+  // Van primero: `conversaciones/meta` y `/ensayo` no deben caer en `:id`.
+  controllers: [MetaController, EnsayoController, ConversacionesController],
   providers: [
     ConversacionesService,
     ConversacionesRepository,
@@ -35,6 +38,9 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     ReservasDelChatRepository,
     // Su link de pago y las 48 horas (doc 28 §23).
     PagoDeLaReservaService,
+    // Contesta y reserva sola; hoy, solo en los ensayos (doc 28 §26).
+    AtiendeSolaService,
+    EnsayoService,
   ],
 })
 export class ConversacionesModule {}

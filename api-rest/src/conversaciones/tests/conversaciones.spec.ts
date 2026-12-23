@@ -129,6 +129,10 @@ const armar = (
     descartar: jest.fn(),
     alResponder: jest.fn(),
   };
+  const sola = {
+    conectar: jest.fn(),
+    turno: jest.fn().mockResolvedValue(undefined),
+  };
   const servicio = new ConversacionesService(
     { get: (k: string) => env[k] } as never,
     repo as never,
@@ -146,6 +150,8 @@ const armar = (
     mockPinoLogger() as never,
     sugerencias as never,
     { delChat: () => Promise.resolve(null) } as never,
+    { mirar: jest.fn() } as never,
+    sola as never,
   );
   const llega = (cuerpo: unknown) => {
     const b = Buffer.from(JSON.stringify(cuerpo));
@@ -159,6 +165,7 @@ const armar = (
     archivos,
     clienteDelChat,
     sugerencias,
+    sola,
   };
 };
 
@@ -618,4 +625,14 @@ describe('cerrar con motivo, avisar que se responde y los archivos (§16)', () =
     });
     await expect(servicio.archivo(7, USUARIO, 3, 5)).rejects.toThrow('no está');
   });
+});
+
+it('si responde una persona un chat de BelIA, ella deja de contestar', async () => {
+  const x = armar({ chat: { ...CHAT, estado: 'belia' } });
+  await x.servicio.responder(7, USUARIO, 'Hola, sigo yo');
+  expect(x.repo.cambiar).toHaveBeenCalledWith(
+    7,
+    1,
+    expect.objectContaining({ estado: 'persona' }),
+  );
 });

@@ -30,6 +30,7 @@ import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 import type { MotivoDeCierre } from './motivos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
+import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
 
 /** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
@@ -43,7 +44,8 @@ const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 /**
  * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
  * e Instagram entran a Eventia y los responde una persona. BelIA le sugiere
- * la respuesta (§18), nunca la manda.
+ * la respuesta (§18); sola atiende únicamente los chats en estado `belia`
+ * (§26), que hoy son los de ensayo.
  *
  * Variables del motor (las pone Felipe en Railway):
  *  - `META_APP_SECRET`: firma los avisos y cifra las llaves guardadas.
@@ -63,8 +65,13 @@ export class ConversacionesService {
     private readonly sugerencias: SugerenciasService,
     private readonly reservas: ReservasDelChatService,
     private readonly pagos: PagoDeLaReservaService,
+    private readonly sola: AtiendeSolaService,
   ) {
     this.logger.setContext(ConversacionesService.name);
+    this.sola.conectar(
+      async (canal, chat, texto) =>
+        (await this.salir(canal, chat, texto, null)) === null,
+    );
   }
 
   private variable(nombre: string): string {
@@ -129,6 +136,8 @@ export class ConversacionesService {
       void this.ponerNombre(canal, r.conversacion_id, m.contacto);
     if (r.nuevo && m.adjuntos.length)
       void this.copiarArchivos(canal, r.conversacion_id);
+    if (r.nuevo && m.sentido === 'entra')
+      void this.sola.turno(canal.company_id, r.conversacion_id);
   }
 
   /** Los archivos también se copian aparte. Si algo falla, se vuelve a
@@ -215,6 +224,9 @@ export class ConversacionesService {
     ]);
     void this.archivos.copiar(user.company_id, id, mensajes);
     if (reserva) void this.pagos.mirar(user.company_id, id);
+    // Si el motor se reinició a medio turno, lo retoma.
+    if (conversacion.estado === 'belia')
+      void this.sola.turno(user.company_id, id);
     return {
       conversacion,
       mensajes: mensajes.map((m) => ({
@@ -483,11 +495,36 @@ export class ConversacionesService {
         'El mensaje es muy largo para Instagram. Sepáralo en dos.',
       );
 
-    // Primero queda anotado: si el motor se cae a medio camino, se ve.
-    const mensajeId = await this.repo.anotarSalida(user.company_id, id, texto, {
+    const motivo = await this.salir(canal, conversacion, texto, user);
+    if (motivo !== null) return { enviado: false, motivo };
+    await this.repo.tomarSiEstaLibre(id, user.company_id, {
       id: user.id,
       nombre: user.full_name,
     });
+    await this.sugerencias.alResponder(user, id, texto, sugerencia);
+    return { enviado: true, motivo: null };
+  }
+
+  /** Anota, manda y pone al día el chat. Sin `user`, lo escribe BelIA.
+   *  Devuelve por qué no salió, o null si salió. */
+  private async salir(
+    canal: Canal,
+    conversacion: Conversacion,
+    texto: string,
+    user: User | null,
+  ): Promise<string | null> {
+    const { id } = conversacion;
+    const empresa = canal.company_id;
+    // Primero queda anotado: si el motor se cae a medio camino, se ve.
+    const mensajeId = await this.repo.anotarSalida(
+      empresa,
+      id,
+      texto,
+      user
+        ? { id: user.id, nombre: user.full_name }
+        : { id: null, nombre: 'BelIA' },
+      user ? 'persona' : 'belia',
+    );
 
     let idExterno: string;
     try {
@@ -496,28 +533,26 @@ export class ConversacionesService {
       if (!(error instanceof ErrorDeMeta)) throw error;
       await this.repo.marcarFallo(mensajeId, error.message);
       if (error.codigo === 190)
-        await this.repo.cambiarCanal(canal.id, user.company_id, {
+        await this.repo.cambiarCanal(canal.id, empresa, {
           ultimo_error: error.message,
         });
-      return { enviado: false, motivo: error.message };
+      return error.message;
     }
 
     await this.repo.marcarEnviado(mensajeId, id, idExterno);
-    await this.repo.cambiar(id, user.company_id, {
+    await this.repo.cambiar(id, empresa, {
       ultimo_mensaje: resumenDe(texto, []),
       ultimo_mensaje_en: new Date().toISOString(),
       ultimo_sentido: 'sale',
       sin_leer: 0,
       pospuesta_hasta: null,
       escribe_en: null,
-      ...(conversacion.estado === 'cerrada' ? { estado: 'persona' } : {}),
+      // Responde una persona: el chat es suyo y BelIA deja de contestar.
+      ...(user && conversacion.estado !== 'persona'
+        ? { estado: 'persona' }
+        : {}),
     });
-    await this.repo.tomarSiEstaLibre(id, user.company_id, {
-      id: user.id,
-      nombre: user.full_name,
-    });
-    await this.sugerencias.alResponder(user, id, texto, sugerencia);
-    return { enviado: true, motivo: null };
+    return null;
   }
 
   private async mandar(

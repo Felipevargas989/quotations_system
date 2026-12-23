@@ -16,11 +16,13 @@ import { sinAvisoAnterior, textoDeReserva } from "./reservas";
 const reservarCabana = vi.fn();
 const crearLinkDePago = vi.fn();
 const liberarReserva = vi.fn();
+const simularPago = vi.fn();
 vi.mock("../../services/conversaciones.service", () => ({
   reservarCabana: (...a: unknown[]) => reservarCabana(...a) as unknown,
   crearLinkDePago: (...a: unknown[]) => crearLinkDePago(...a) as unknown,
   liberarReserva: (...a: unknown[]) => liberarReserva(...a) as unknown,
   descartarReserva: vi.fn(),
+  simularPago: (...a: unknown[]) => simularPago(...a) as unknown,
 }));
 
 const RESERVA: ReservaDelChat = {
@@ -42,6 +44,7 @@ const RESERVA: ReservaDelChat = {
   link_pago: null,
   link_monto: null,
   pagado: null,
+  simulada: false,
   se_puede: true,
 };
 const onAvisar = vi.fn();
@@ -135,4 +138,17 @@ it("si no se sabe, manda a mirar en Aloha y no ofrece reservar", () => {
   pintar({ estado: "por_revisar" });
   expect(screen.getByText("Revísala en Aloha")).toBeInTheDocument();
   expect(screen.queryByText("Reservar en Aloha")).toBeNull();
+});
+
+it("la de un ensayo no ofrece tocar Aloha, solo simular el pago", async () => {
+  simularPago.mockResolvedValue({ ok: true });
+  pintar({
+    estado: "reservada",
+    simulada: true,
+    link_pago: "https://x.invalid",
+  });
+  expect(screen.queryByText("Liberar cabaña")).not.toBeInTheDocument();
+  expect(screen.queryByText("Reservada en Aloha")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("Simular que pagó"));
+  await waitFor(() => expect(simularPago).toHaveBeenCalledWith(7, "pagar"));
 });

@@ -258,3 +258,12 @@ describe('reservar', () => {
     expect(quedo()).toMatchObject({ estado: 'por_revisar' });
   });
 });
+
+// Ensayos (doc 28 §26): la conexión está prendida y aun así no se usa.
+it('una simulada se revisa igual, pero nunca se crea en Aloha', async () => {
+  const x = armar();
+  await x.servicio.reservar(USUARIO, 7, 3, true);
+  expect(x.llamar).not.toHaveBeenCalled();
+  expect(x.quedo()).toMatchObject({ estado: 'reservada' });
+  expect(x.quedo()).not.toHaveProperty('aloha_reserva_id');
+});

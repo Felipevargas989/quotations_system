@@ -135,6 +135,8 @@ export interface ReservaDelChat {
   link_monto: number | null;
   /** Lo que Aloha dice que se pagó. */
   pagado: number | null;
+  /** De un ensayo: en Aloha no existe. */
+  simulada: boolean;
   /** Si aquí está prendido reservar en Aloha. */
   se_puede: boolean;
 }
@@ -253,6 +255,16 @@ export const liberarReserva = async (id: number, cual: number) =>
     "POST",
     {},
   )) as ReservaDelChat | null;
+
+/** Un chat de ensayo nuevo, que atiende BelIA sola (doc 28 §26). */
+export const abrirEnsayo = async () =>
+  (await apiRequest(`${BASE}/ensayo`, "POST", {})) as Conversacion;
+
+export const escribirComoCliente = async (id: number, texto: string) =>
+  apiRequest(`${BASE}/ensayo/${String(id)}/mensaje`, "POST", { texto });
+
+export const simularPago = async (id: number, que: "pagar" | "vencer") =>
+  apiRequest(`${BASE}/ensayo/${String(id)}/simular`, "POST", { que });
 
 export const descartarReserva = async (id: number, cual: number) =>
   apiRequest(
