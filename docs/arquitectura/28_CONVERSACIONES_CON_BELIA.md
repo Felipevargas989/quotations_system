@@ -1415,16 +1415,15 @@ respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en e
 - **Prender «Responde sola» no contesta lo que ya estaba esperando:** parte con
   el próximo mensaje, o al abrir el chat.
 
-**El cliente grande.** Felipe: *«no puede atender un cliente grande un chat
-automático»*; el monto, *«el mismo que está en Eventia como cotización grande»*.
+**Las empresas.** Felipe pidió primero pasar a un ejecutivo las cotizaciones
+grandes (*«no puede atender un cliente grande un chat automático»*) y ese mismo
+día lo simplificó: *«cualquier empresa a persona»*.
 
-- En el chat todavía no hay monto, así que el motor lo traduce a personas: el
-  monto de Mi empresa dividido por lo que gasta por persona la empresa que más
-  gasta de cada cuatro, según las ventas de 18 meses. Medido el 23-12-2026:
-  $3.000.000 entre $83.500, desde 36 personas.
-- BelIA anota si es una empresa o institución y cuántos son. Si llega al
-  número, pasa el chat apenas lo sabe, sin pedir más datos, y la nota dice
-  «Cliente grande». Lo revisa el motor: pasa aunque ella quiera seguir.
-- Los eventos más chicos también los termina una persona, con los datos ya
-  juntos. Cuando BelIA cotice sola, sobre el monto grande no saldrá ninguna sin
-  una persona, tampoco de particulares.
+- Si escribe por una empresa, un colegio, un servicio público u otra
+  institución, BelIA lo pasa apenas lo sabe, sin pedir datos y sin importar
+  cuántos sean. Lo asegura el motor (`es_empresa`): pasa aunque ella quiera
+  seguir. Una familia, un grupo de amigos o un club de adulto mayor los
+  atiende ella.
+- Los eventos de particulares también los termina una persona, con los datos ya
+  juntos. Cuando BelIA cotice sola, sobre el monto de cotización grande de Mi
+  empresa no saldrá ninguna sin que la revise una persona.

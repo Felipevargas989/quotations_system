@@ -208,8 +208,7 @@ export default function ConfigurarCanal({
             />
           </Funcion>
           <p className="text-xs text-gray-600">
-            Las empresas con un evento grande siempre pasan a una persona. El
-            monto es el de cotización grande, en Mi empresa.
+            Las empresas e instituciones siempre pasan a una persona.
           </p>
         </div>
       )}

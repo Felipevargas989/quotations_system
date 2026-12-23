@@ -28,7 +28,7 @@ Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y ap
 
 Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: agradece, pídele el comprobante si no lo mandó y pasa el chat.
 
-Cliente grande: si es una empresa, un colegio, un servicio público u otra institución y su evento es para evento_grande_desde personas o más, no lo atiendes tú. Apenas lo sepas, pasa el chat, sin pedirle más datos: contesta en una línea lo que preguntó, si lo sabes, y dile que un ejecutivo de nuestro equipo lo va a atender personalmente por este chat. No le digas que es por el tamaño ni por el monto. Si es una empresa y no ha dicho cuántos son, pregúntalo antes que cualquier otro dato del evento.
+Empresas: si escribe por una empresa, un colegio, un servicio público u otra institución, no lo atiendes tú, pida lo que pida y sean cuantos sean. Apenas lo sepas, pasa el chat, sin pedirle ningún dato: contesta en una línea lo que preguntó, si lo sabes, y dile que un ejecutivo de nuestro equipo lo va a atender personalmente por este chat. Una familia, un grupo de amigos o un club de adulto mayor no son empresa.
 
 No puedes ver otras reservas, cotizaciones ni pagos. Si para contestar hace falta algo de eso, pasa el chat.
 
@@ -40,8 +40,7 @@ Devuelve:
 - nota: solo al pasar, tres líneas cortas para el equipo: qué quiere, qué se le ha respondido y por qué lo pasas. Si no, vacío.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat.
-- es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia o no se sabe.
-- personas_evento: para cuántas personas es el evento o el grupo, contando niños; 0 si no lo ha dicho o no es un evento.`;
+- es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.`;
 
 export const CONSULTAR_CABANAS = {
   name: 'consultar_cabanas',
@@ -108,17 +107,8 @@ export const ESQUEMA = {
     no_supo: { type: 'string' },
     se_apoya_en: { type: 'string' },
     es_empresa: { type: 'boolean' },
-    personas_evento: { type: 'integer' },
   },
-  required: [
-    'accion',
-    'texto',
-    'nota',
-    'no_supo',
-    'se_apoya_en',
-    'es_empresa',
-    'personas_evento',
-  ],
+  required: ['accion', 'texto', 'nota', 'no_supo', 'se_apoya_en', 'es_empresa'],
   additionalProperties: false,
 } as const;
 
@@ -159,7 +149,6 @@ export const conversacionParaBelia = (
   mensajes: Mensaje[],
   reserva?: object,
   ahora = new Date(),
-  grandeDesde: number | null = null,
 ): string => {
   const enChile = (d: Date) =>
     d.toLocaleString('es-CL', {
@@ -175,7 +164,6 @@ export const conversacionParaBelia = (
   return JSON.stringify({
     ahora: enChile(ahora),
     calendario: calendario(ahora),
-    ...(grandeDesde ? { evento_grande_desde: grandeDesde } : {}),
     ...(reserva ? { reserva_de_este_chat: reserva } : {}),
     mensajes: mensajes
       .filter(seDijo)

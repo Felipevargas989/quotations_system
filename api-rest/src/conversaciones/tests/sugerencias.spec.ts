@@ -2,7 +2,6 @@ import { cerebroPara } from 'src/cerebro/cerebro';
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import type { Mensaje } from '../conversaciones.repository';
-import { esClienteGrande, grandeDesde } from '../sugerencias/cliente-grande';
 import {
   comoSalio,
   conversacionParaBelia,
@@ -52,7 +51,6 @@ const armar = (
     prepara?: object;
     suya?: object | null;
     guardada?: object | null;
-    grande?: number | null;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -69,7 +67,6 @@ const armar = (
     pendiente: jest.fn(() => Promise.resolve(guardada)),
     resolver: jest.fn(),
     gastado: jest.fn().mockResolvedValue(o.gastado ?? 0),
-    grandeDesde: jest.fn().mockResolvedValue(o.grande ?? null),
   };
   const chats = {
     mensajes: jest.fn().mockResolvedValue(o.mensajes ?? [mensaje()]),
@@ -130,47 +127,15 @@ const armar = (
   return { servicio, repo, chats, uso, create, estadias, reservas };
 };
 
-describe('el cliente grande', () => {
-  const venta = (total: number, personas = 1) => ({ total, personas });
-
-  it('desde cuántas personas: el monto contra el gasto alto', () => {
-    // De 10.000 a 120.000 por persona: solo 1 de cada 4 pasa de 90.000.
-    const ventas = Array.from({ length: 12 }, (_, i) =>
-      venta((i + 1) * 10_000 * 20, 20),
-    );
-    expect(grandeDesde(3_000_000, ventas)).toBe(34);
-    expect(grandeDesde(3_000_000, ventas.slice(0, 3))).toBe(35);
-    expect(grandeDesde(null, ventas)).toBeNull();
-  });
-
-  it('solo una empresa, y desde ese número', () => {
-    const e = (es_empresa: boolean, personas_evento: number) =>
-      esClienteGrande(36, { es_empresa, personas_evento });
-    expect(e(true, 36)).toBe(true);
-    expect(e(true, 35)).toBe(false);
-    expect(e(false, 200)).toBe(false);
-    expect(
-      esClienteGrande(null, { es_empresa: true, personas_evento: 90 }),
-    ).toBe(false);
-  });
-
-  it('pasa a un ejecutivo aunque BelIA quiera seguir', async () => {
-    const { servicio, create } = armar({
-      grande: 36,
-      escrito: { ...ESCRITO, es_empresa: true, personas_evento: 80 },
-    });
+describe('una empresa', () => {
+  it.each([
+    [true, 'pasar'],
+    [false, 'responder'],
+  ])('es_empresa %s: %s, aunque BelIA quiera seguir', async (es, accion) => {
+    const { servicio } = armar({ escrito: { ...ESCRITO, es_empresa: es } });
     const r = await servicio.para(1, CHAT, canal());
-    expect(r).toMatchObject({
-      estado: 'lista',
-      sugerencia: { accion: 'pasar' },
-    });
-    expect(JSON.stringify(r)).toContain('Cliente grande: empresa, 80 personas');
-    const [pedido] = create.mock.calls[0] as [
-      { messages: { content: string }[] },
-    ];
-    expect(JSON.parse(pedido.messages[0].content)).toMatchObject({
-      evento_grande_desde: 36,
-    });
+    expect(r).toMatchObject({ estado: 'lista', sugerencia: { accion } });
+    expect(JSON.stringify(r).includes('lo toma un ejecutivo')).toBe(es);
   });
 });
 
