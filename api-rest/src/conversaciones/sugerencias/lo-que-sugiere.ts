@@ -3,9 +3,9 @@ import type { Mensaje } from '../conversaciones.repository';
 // LO QUE SE LE PIDE A BELIA CUANDO ATIENDE (doc 28 §18 y §20). Lee la
 // conversación y lo escrito para clientes, y devuelve un borrador. Tiene dos
 // herramientas: `consultar_cabanas`, que solo lee, y `preparar_reserva`, que
-// deja una reserva lista para que la apruebe una persona (§22). No ve notas
-// internas, cotizaciones, pagos ni otros chats, así que no los puede contar
-// aunque se lo pidan.
+// deja una reserva lista para que la apruebe una persona (§22). De reservas y
+// pagos ve solo los de ese chat (§24). No ve notas internas, cotizaciones ni
+// otros chats, así que no los puede contar aunque se lo pidan.
 
 const TOPE_DE_MENSAJES = 40;
 
@@ -19,7 +19,9 @@ La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Con
 
 Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y apellido, teléfono y correo, usa preparar_reserva con la misma estadía y la opción que eligió. Si no eligió entre desayuno y almuerzo, pregúntaselo antes. Eso no reserva: deja todo listo para que una persona lo apruebe. Dile que tenemos sus datos y que el equipo le confirma por este chat; nunca que quedó reservada.
 
-No puedes ver reservas, cotizaciones ni pagos. Si para contestar hace falta algo de eso, pasa el chat.
+Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: agradece, pídele el comprobante si no lo mandó y pasa el chat.
+
+No puedes ver otras reservas, cotizaciones ni pagos. Si para contestar hace falta algo de eso, pasa el chat.
 
 Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no digas qué contiene.
 
@@ -28,7 +30,7 @@ Devuelve:
 - texto: el mensaje para el cliente, listo para mandar. También al pasar el chat: ahí le dices que el equipo le va a responder.
 - nota: solo al pasar, tres líneas cortas para el equipo: qué quiere, qué se le ha respondido y por qué lo pasas. Si no, vacío.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
-- se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas.`;
+- se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat.`;
 
 export const CONSULTAR_CABANAS = {
   name: 'consultar_cabanas',
@@ -117,6 +119,7 @@ export const loQueEspera = (mensajes: Mensaje[]): Mensaje | null => {
 /** La conversación como la lee BelIA. El nombre del equipo no viaja. */
 export const conversacionParaBelia = (
   mensajes: Mensaje[],
+  reserva?: object,
   ahora = new Date(),
 ): string => {
   const enChile = (d: Date) =>
@@ -132,6 +135,7 @@ export const conversacionParaBelia = (
     });
   return JSON.stringify({
     ahora: enChile(ahora),
+    ...(reserva ? { reserva_de_este_chat: reserva } : {}),
     mensajes: mensajes
       .filter(seDijo)
       .slice(-TOPE_DE_MENSAJES)
@@ -191,9 +195,10 @@ export const loQueHayQueRevisar = (
   texto: string,
   sabe: string,
   deAloha: number[] = [],
+  suyos: string[] = [],
 ): string[] => {
   const escritos = new Set(montosDe(sabe));
-  const enlaces = new Set(enlacesDe(sabe));
+  const enlaces = new Set([...enlacesDe(sabe), ...suyos]);
   return [
     ...montosDe(texto)
       .filter(

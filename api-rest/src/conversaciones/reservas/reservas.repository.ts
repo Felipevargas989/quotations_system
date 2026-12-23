@@ -37,6 +37,7 @@ export interface ReservaDelChat extends DatosDeReserva {
   aloha_reserva_id: string | null;
   link_pago: string | null;
   link_monto: number | null;
+  link_pedido_en: string | null;
   pagado: number | null;
 }
 
@@ -53,7 +54,7 @@ const LIBERADA_MS = 7 * 86_400_000;
 
 const TABLA = 'reservas_de_conversacion';
 const COLUMNAS =
-  'id, estado, unidad_id, cabana, tarifa_id, tarifa, llegada, salida, personas, total, nombre, apellido, telefono, correo, vence_en, resuelta_por_nombre, resuelta_en, aloha_reserva_id, link_pago, link_monto, pagado';
+  'id, estado, unidad_id, cabana, tarifa_id, tarifa, llegada, salida, personas, total, nombre, apellido, telefono, correo, vence_en, resuelta_por_nombre, resuelta_en, aloha_reserva_id, link_pago, link_monto, link_pedido_en, pagado';
 
 @Injectable()
 export class ReservasDelChatRepository {
@@ -187,7 +188,8 @@ export class ReservasDelChatRepository {
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from(TABLA)
-      .update(link)
+      // La hora en que quedó: BelIA rehace lo que pensó antes.
+      .update({ ...link, link_pedido_en: new Date().toISOString() })
       .eq('id', id)
       .eq('company_id', companyId);
     if (error) throw error;
