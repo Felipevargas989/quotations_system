@@ -54,7 +54,7 @@ export class EnsayoService {
       adjuntos: [],
       enviadoEn: new Date().toISOString(),
     });
-    void this.sola.turno(user.company_id, id);
+    void this.sola.alLlegar(user.company_id, id);
     return { ok: true };
   }
 

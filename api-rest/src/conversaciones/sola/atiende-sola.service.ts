@@ -26,7 +26,7 @@ import {
   SILENCIO_MS,
   SugerenciasService,
 } from '../sugerencias/sugerencias.service';
-import { atiendeBelia, horaEnChile } from './quien-atiende';
+import { atiendeBelia, horaEnChile, puedeRetomar } from './quien-atiende';
 
 /** Desde esta hora ya no se reserva para llegar el mismo día. */
 export const HORA_TOPE_MISMO_DIA = 19;
@@ -91,6 +91,23 @@ export class AtiendeSolaService {
     return new Promise((listo) => setTimeout(listo, ms));
   }
 
+  /** Escribió el cliente: si BelIA lo había pasado y nadie lo tomó, lo
+   *  retoma como estaba antes (§33). Nunca lanza. */
+  async alLlegar(empresa: number, chatId: number): Promise<void> {
+    try {
+      const chat = await this.chats.una(chatId, empresa);
+      if (
+        chat?.vuelve_a &&
+        puedeRetomar(chat, await this.chats.mensajes(chatId, empresa))
+      )
+        // `vuelve_a` queda: lo pendiente del equipo sigue sin verse.
+        await this.chats.cambiar(chatId, empresa, { estado: chat.vuelve_a });
+    } catch (error) {
+      this.logger.warn(`sin retomar el chat ${chatId}: ${mensajeDe(error)}`);
+    }
+    return this.turno(empresa, chatId);
+  }
+
   /** Contesta lo que esté esperando. Un turno a la vez por chat. Nunca lanza. */
   async turno(empresa: number, chatId: number): Promise<void> {
     if (this.enTurno.has(chatId)) {
@@ -138,10 +155,11 @@ export class AtiendeSolaService {
       if (r.estado !== 'lista')
         return this.pasar(
           empresa,
-          chatId,
+          esta.chat,
           r.estado === 'sin_cupo'
             ? 'Se acabó el cupo de IA del mes: no pude contestar.'
             : 'No pude escribir la respuesta. Contéstale tú.',
+          true,
         );
       // Pensar toma segundos: pudo escribir otra cosa o tomarlo una persona.
       const sigue = await this.leer(empresa, chatId);
@@ -162,8 +180,9 @@ export class AtiendeSolaService {
     if (s.avisos.length)
       return this.pasar(
         empresa,
-        chat.id,
+        chat,
         `No mandé mi respuesta: ${s.avisos.join('; ')}. Quedó como sugerencia.`,
+        true,
       );
 
     let texto = s.texto;
@@ -182,8 +201,9 @@ export class AtiendeSolaService {
     if (!(await this.enviar(canal, chat, texto)))
       return this.pasar(
         empresa,
-        chat.id,
+        chat,
         'Mi respuesta no salió. Contéstale tú.',
+        true,
       );
     await this.sugerencias.alResponder(
       this.quien(empresa),
@@ -192,8 +212,12 @@ export class AtiendeSolaService {
       texto === s.texto ? s.id : undefined,
     );
     // Al pasar, la nota con el resumen ya la dejó `alResponder`.
-    if (porQue) await this.pasar(empresa, chat.id, porQue);
-    else if (s.accion === 'pasar') await this.pasar(empresa, chat.id);
+    if (porQue) await this.pasar(empresa, chat, porQue);
+    else if (s.accion === 'pasar')
+      await this.pasar(empresa, chat, undefined, s.puede_seguir);
+    // Contestó otra cosa, y lo que dejó al equipo sigue pendiente.
+    else if (chat.vuelve_a)
+      await this.chats.cambiar(chat.id, empresa, { sin_leer: 1 });
   }
 
   /** Da el paso que le toque a la cotización del chat: crearla o mandarla.
@@ -213,7 +237,7 @@ export class AtiendeSolaService {
         if (canal.cotiza_sola && !lista.por_revisar.length) return true;
         await this.pasar(
           empresa,
-          chat.id,
+          chat,
           [
             total
               ? `Dejé armada la cotización N° ${n} por ${pesos(total)}. Revísala y mándala desde aquí.`
@@ -232,14 +256,14 @@ export class AtiendeSolaService {
         if (motivo)
           await this.pasar(
             empresa,
-            chat.id,
+            chat,
             `La cotización está armada, pero no salió: ${motivo}`,
           );
       }
     } catch (error) {
       await this.pasar(
         empresa,
-        chat.id,
+        chat,
         `No terminé su cotización: ${mensajeDe(error)}`,
       );
     }
@@ -274,15 +298,25 @@ export class AtiendeSolaService {
       : { problema: 'La reserva no quedó clara: revísala en Aloha.' };
   }
 
-  /** El chat queda para una persona, sin leer y arriba. */
-  private async pasar(empresa: number, chatId: number, nota?: string) {
+  /** El chat queda para una persona, sin leer y arriba. Con `retoma`, BelIA
+   *  sigue si el cliente vuelve a escribir antes que el equipo. */
+  private async pasar(
+    empresa: number,
+    chat: Conversacion,
+    nota?: string,
+    retoma = false,
+  ) {
     if (nota)
-      await this.chats.anotar(chatId, empresa, nota, {
+      await this.chats.anotar(chat.id, empresa, nota, {
         id: null,
         nombre: 'BelIA',
       });
-    await this.chats.cambiar(chatId, empresa, {
+    await this.chats.cambiar(chat.id, empresa, {
       estado: 'persona',
+      vuelve_a:
+        retoma && (chat.estado === 'nueva' || chat.estado === 'belia')
+          ? chat.estado
+          : null,
       pospuesta_hasta: null,
       sin_leer: 1,
     });
@@ -303,7 +337,11 @@ export class AtiendeSolaService {
         await this.pagos.liberar(this.quien(empresa), chatId, r.id);
       const texto = que === 'pagada' ? avisoDePago(r) : avisoDePlazoCumplido(r);
       if (!(await this.enviar(esta.canal, esta.chat, texto)))
-        await this.pasar(empresa, chatId, `No le llegó este aviso: ${texto}`);
+        await this.pasar(
+          empresa,
+          esta.chat,
+          `No le llegó este aviso: ${texto}`,
+        );
       return true;
     } catch (error) {
       this.logger.warn(

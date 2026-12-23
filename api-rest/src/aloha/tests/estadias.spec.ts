@@ -189,6 +189,18 @@ it.each([
   expect(await ver()).toMatchObject({ cabanas: [{ opciones: [] }] });
 });
 
+it('una tarifa cerrada para esos días lo dice, sin precio', async () => {
+  const { ver } = armar({
+    cot: {
+      ...COTIZACION,
+      warnings: [{ code: 'RATE_PLAN_CLOSED_TO_ARRIVAL' }],
+    },
+  });
+  const r = JSON.stringify(await ver());
+  expect(r).toContain('No se ofrece para llegar');
+  expect(r).not.toContain('"total"');
+});
+
 it('con menos noches que el mínimo dice el mínimo, sin precio', async () => {
   const { ver } = armar({
     cot: {

@@ -79,8 +79,9 @@ export class ReservasDelChatService {
     companyId: number,
     pedido: Record<string, unknown>,
     mensajes: Mensaje[],
+    telefono: string | null = null,
   ): Promise<{ datos: DatosDeReserva } | { problema: string }> {
-    const huesped = huespedDe(pedido, mensajes);
+    const huesped = huespedDe(pedido, mensajes, telefono);
     if ('problema' in huesped) return huesped;
     const estadia = await this.cotizar(companyId, {
       llegada: typeof pedido.llegada === 'string' ? pedido.llegada : '',
@@ -118,6 +119,8 @@ export class ReservasDelChatService {
     const o = c.opciones.find((x) => /almuerzo/i.test(x.tarifa) === p.almuerzo);
     if (o?.minimo_de_noches)
       return { problema: `El mínimo es de ${o.minimo_de_noches} noches.` };
+    if (o?.no_se_vende)
+      return { problema: `${o.tarifa}: ${o.no_se_vende} Ofrécele la otra.` };
     if (!o?.total)
       return { problema: 'Esa opción no tiene valor: pasa el chat.' };
     return {

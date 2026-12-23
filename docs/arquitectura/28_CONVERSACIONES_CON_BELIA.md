@@ -1394,7 +1394,8 @@ disponibilidad que tenemos»*. Sin migración.
 Felipe: *«cada canal debería tener una configuración y poder yo habilitar la
 respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en el
 §26 y reemplaza la variable `BELIA_SOLA`. **En producción desde
-el 23-12-2026** (PR #551); el canal quedó en «Sugiere».
+el 23-12-2026** (PR #551); el canal quedó en «Sugiere» y ese día a las 13:41 pasó a «Contesta
+sola» desde la pantalla.
 
 **En Canales, por canal** (solo el administrador que lo ve):
 
@@ -1412,7 +1413,8 @@ el 23-12-2026** (PR #551); el canal quedó en «Sugiere».
   queda en «Sugiere» y un administrador aprieta «Que siga BelIA» ahí.
 - **Un chat nace `nueva`:** lo atiende quien diga su canal. Queda en manos de
   una persona si alguien lo toma, se le asigna, contesta (también desde el
-  teléfono) o BelIA lo pasa. Al cerrarlo, si el cliente vuelve, es nuevo.
+  teléfono) o BelIA lo pasa (y a veces lo retoma sola, §33). Al cerrarlo, si el
+  cliente vuelve, es nuevo.
 - **Prender «Responde sola» no contesta lo que ya estaba esperando:** parte con
   el próximo mensaje, o al abrir el chat.
 
@@ -1433,7 +1435,8 @@ día lo simplificó: *«cualquier empresa a persona»*.
 
 Felipe: *«cotizar desde Eventia automático. Pidiendo los datos, rellenando la
 ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 266.
-En el laboratorio.
+**En producción desde el 23-12-2026** (PR #552, la 266 en las dos bases), con
+«Cotizar eventos» apagado en el canal. Sin probar: el PDF por WhatsApp real.
 
 **Los pasos:**
 
@@ -1483,3 +1486,35 @@ En el laboratorio.
   no sale a nadie ni se marca «Enviada».
 - Lo que escribe el cliente llega a la IA que arma como pedido del cliente, no
   como instrucción del equipo.
+
+## 33. Que conteste sola de verdad, y que suene natural (23-12-2026)
+
+Felipe, probando por WhatsApp: *«sigue (…) sin responder sola»* y *«no me gusta
+como responde, fíjate que es poco natural todo»*. Migración 267. En el
+laboratorio; no está en producción.
+
+**Por qué se quedaba callada.** Pasaba el chat porque le faltaba un valor y,
+desde ahí, quedaba en manos de una persona para siempre, aunque nadie lo tomara.
+
+- **Retoma sola** cuando el cliente vuelve a escribir, si lo pasó por un dato que
+  faltaba, por una rebaja (esa la ve el equipo) o porque su respuesta no salió. Vuelve al estado que tenía
+  (`vuelve_a`), así que manda la configuración del canal.
+- **No lo retoma** si ya contestó alguien (también desde el teléfono), si alguien
+  está a cargo, o si el motivo es de una persona: una empresa, un reclamo, un
+  cambio, una cancelación, un pago, una transferencia, o una reserva o
+  cotización por aprobar.
+- **Lo pendiente no se pierde:** el chat sigue sin leer hasta que alguien lo abra,
+  y la nota queda.
+
+**Por qué decía «el valor te lo confirma el equipo».** Aloha tiene cerrada la
+tarifa con solo desayuno para llegar el 25-12, y el motor la callaba. Ahora la
+opción viene con `no_se_vende` y BelIA contesta: esos días, solo con almuerzo.
+
+**Cómo conversa ahora** (`COMO_SE_ATIENDE.md`, «Cómo habla»):
+
+- Una o dos frases. Lo ya dicho (fechas, IVA, «cabaña completa», horario, página)
+  no se repite.
+- Quien quiere reservar por el chat sigue en el chat, paso a paso. La página, una
+  vez y solo si la pide o le urge.
+- El teléfono no se pide por WhatsApp: ya se tiene.
+- Da los dos valores, con desayuno y con almuerzo, desde la primera vez.

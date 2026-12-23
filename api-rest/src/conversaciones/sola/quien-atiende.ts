@@ -1,4 +1,8 @@
-import type { Canal, Conversacion } from '../conversaciones.repository';
+import type {
+  Canal,
+  Conversacion,
+  Mensaje,
+} from '../conversaciones.repository';
 
 // QUIÉN ATIENDE UN CHAT (doc 28 §31). El canal dice cómo se atiende a todos;
 // `persona` y `belia` son la decisión sobre un chat y mandan sobre el canal.
@@ -33,6 +37,24 @@ export const atiendeBelia = (
     chat.estado === 'nueva' &&
     canal.belia === 'sola' &&
     (canal.cuando === 'siempre' || esDeNoche(ahora))
+  );
+};
+
+/** BelIA pasó el chat porque le faltaba un dato y el cliente volvió a
+ *  escribir (§33). Si alguien del equipo lo tomó o ya contestó, aunque sea
+ *  desde el teléfono, sigue siendo suyo. */
+export const puedeRetomar = (
+  chat: Pick<Conversacion, 'estado' | 'asignada_a' | 'vuelve_a'>,
+  mensajes: Pick<Mensaje, 'sentido' | 'autor' | 'estado'>[],
+): boolean => {
+  const ultima = mensajes
+    .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
+    .at(-1);
+  return (
+    chat.estado === 'persona' &&
+    !!chat.vuelve_a &&
+    !chat.asignada_a &&
+    (!ultima || ultima.autor === 'belia')
   );
 };
 
