@@ -74,46 +74,74 @@ const valores = (aviso: Record<string, unknown>) =>
   lista(aviso.entry)
     .flatMap((e) => lista(obj(e).changes))
     .map(obj)
-    .filter((c) => c.field === 'messages')
     .flatMap((c) => {
       const valor = obj(c.value);
       const cuenta = id(obj(valor.metadata).phone_number_id);
-      return cuenta ? [{ cuenta, valor }] : [];
+      return cuenta ? [{ campo: id(c.field), cuenta, valor }] : [];
     });
 
+const telefono = (v: unknown): string | null =>
+  id(v)?.replace(/^\+/, '') || null;
+
+/** Lo que manda el cliente (`messages`) y lo que sale del número por fuera
+ *  de Eventia: desde la app del teléfono (`smb_message_echoes`) o por otra
+ *  vía (`message_echoes`). */
 export const mensajesDeWhatsapp = (
   aviso: Record<string, unknown>,
 ): MensajeQueLlega[] =>
-  valores(aviso).flatMap(({ cuenta, valor }) =>
-    lista(valor.messages).flatMap((x): MensajeQueLlega[] => {
-      const m = obj(x);
-      const mid = id(m.id);
-      const contacto = id(m.from) ?? id(m.from_user_id);
-      const tipo = id(m.type) ?? 'otro';
-      if (!mid || !contacto || SE_DEJAN_PASAR.has(tipo)) return [];
-      const quien = lista(valor.contacts)
-        .map(obj)
-        .find((c) => id(c.wa_id) === contacto || id(c.user_id) === contacto);
-      const borrado = tipo === 'revoke';
-      const segundos = Number(m.timestamp);
-      return [
-        {
-          canal: 'whatsapp',
-          cuenta,
-          contacto,
-          nombre: texto(obj(quien?.profile).name)?.trim().slice(0, 120) ?? null,
-          id: (borrado && id(obj(m.revoke).original_message_id)) || mid,
-          sentido: 'entra',
-          ...loQueDice(tipo, m),
-          enviadoEn: new Date(
-            segundos > 0 ? segundos * 1000 : Date.now(),
-          ).toISOString(),
-          borrado,
-          app: null,
-        },
-      ];
-    }),
-  );
+  valores(aviso).flatMap(({ campo, cuenta, valor }) => {
+    const sale = campo === 'smb_message_echoes' || campo === 'message_echoes';
+    if (!sale && campo !== 'messages') return [];
+    return lista(sale ? valor.message_echoes : valor.messages).flatMap(
+      (x): MensajeQueLlega[] => {
+        const m = obj(x);
+        const mid = id(m.id);
+        const contacto = sale
+          ? (telefono(m.to) ?? id(m.to_user_id))
+          : (id(m.from) ?? id(m.from_user_id));
+        const tipo = id(m.type) ?? 'otro';
+        if (!mid || !contacto || SE_DEJAN_PASAR.has(tipo)) return [];
+        const quien = lista(valor.contacts)
+          .map(obj)
+          .find((c) => id(c.wa_id) === contacto || id(c.user_id) === contacto);
+        const borrado = tipo === 'revoke';
+        const corregido = obj(obj(m.edit).message);
+        const queda =
+          tipo === 'edit'
+            ? loQueDice(id(corregido.type) ?? 'otro', corregido)
+            : loQueDice(tipo, m);
+        // Lo que corrige el equipo cambia el mensaje. Lo que corrige el
+        // cliente entra como uno nuevo: alguien tiene que verlo.
+        const editado = tipo === 'edit' && sale;
+        if (tipo === 'edit' && !sale && queda.texto)
+          queda.texto = `Corrigió su mensaje: ${queda.texto}`;
+        const original = borrado
+          ? id(obj(m.revoke).original_message_id)
+          : editado
+            ? id(obj(m.edit).original_message_id)
+            : null;
+        const segundos = Number(m.timestamp);
+        return [
+          {
+            canal: 'whatsapp',
+            cuenta,
+            contacto,
+            nombre:
+              texto(obj(quien?.profile).name)?.trim().slice(0, 120) ?? null,
+            id: original ?? mid,
+            sentido: sale ? 'sale' : 'entra',
+            ...queda,
+            enviadoEn: new Date(
+              segundos > 0 ? segundos * 1000 : Date.now(),
+            ).toISOString(),
+            borrado,
+            ...(editado ? { editado } : {}),
+            app: null,
+          },
+        ];
+      },
+    );
+  });
 
 export type FalloDeWhatsapp = {
   cuenta: string;

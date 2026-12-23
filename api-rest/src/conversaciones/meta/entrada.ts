@@ -48,6 +48,8 @@ export type MensajeQueLlega = {
   adjuntos: Adjunto[];
   enviadoEn: string;
   borrado: boolean;
+  /** Corrige el texto de uno que ya salió. */
+  editado?: boolean;
   /** La app que lo mandó, en un eco. */
   app: string | null;
 };
