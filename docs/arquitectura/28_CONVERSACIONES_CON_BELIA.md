@@ -1244,7 +1244,7 @@ link lo registra Aloha.
 - **Se paga una noche por link** y el resto al llegar.
 - **El plazo sin pago** ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
   de la víspera de la llegada y, si llegan hoy o mañana, son 2 horas. Las 2
-  horas las propuse yo: por confirmar con Felipe.
+  horas, aprobadas por Felipe el 22-12-2026.
 - **En pausa:** la lectura del comprobante y su búsqueda en Clay (sprint 9 y la
   llave T5). Se mira después de un mes, contando cuántos piden transferir. De
   14 reservas directas de diciembre revisadas, 11 pagaron por transferencia.
