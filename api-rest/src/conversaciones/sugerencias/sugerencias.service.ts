@@ -307,7 +307,9 @@ export class SugerenciasService {
             }
             const visto = await this.consultar(companyId, b.input);
             if ('cabanas' in visto)
-              for (const o of visto.cabanas.flatMap((c) => c.opciones))
+              for (const o of [visto, ...(visto.otras_fechas ?? [])]
+                .flatMap((f) => f.cabanas)
+                .flatMap((c) => c.opciones))
                 if (o.total) precios.push(o.total);
             return {
               type: 'tool_result',
@@ -338,7 +340,7 @@ export class SugerenciasService {
         companyId,
         typeof p.llegada === 'string' ? p.llegada : '',
         typeof p.salida === 'string' ? p.salida : '',
-        Number(p.personas),
+        p.personas == null ? null : Number(p.personas),
         hoyEnChile(),
       );
     } catch (error) {

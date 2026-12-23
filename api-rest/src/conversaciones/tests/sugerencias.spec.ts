@@ -225,6 +225,19 @@ describe('las cabañas, desde Aloha', () => {
     expect(uso.anotar).toHaveBeenCalledTimes(2);
   });
 
+  it('el precio de una fecha vecina también vale', async () => {
+    const { servicio } = armar({
+      pide: 1,
+      escrito: CON_PRECIO,
+      aloha: jest
+        .fn()
+        .mockResolvedValue({ cabanas: [], otras_fechas: [VISTO] }),
+    });
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { avisos: [] },
+    });
+  });
+
   it('un precio que Aloha no dio sale con aviso', async () => {
     const { servicio } = armar({ escrito: CON_PRECIO });
     const r = await servicio.para(1, CHAT, canal());
@@ -354,6 +367,17 @@ describe('lo que lee', () => {
     expect(leido).toContain('[mandó: foto]');
     for (const no of ['Persona Equis', 'borrado', 'no salió'])
       expect(leido).not.toContain(no);
+  });
+
+  it('lleva los días que vienen con su nombre, en hora de Chile', () => {
+    const { calendario } = JSON.parse(
+      conversacionParaBelia([], undefined, new Date('2026-12-24T02:00:00Z')),
+    ) as { calendario: string[] };
+    expect(calendario.slice(0, 3)).toEqual([
+      'miércoles 2026-12-23',
+      'jueves 2026-12-24',
+      'viernes 2026-12-25',
+    ]);
   });
 
   it('una respuesta que no salió no cuenta como respondida', () => {
