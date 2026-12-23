@@ -12,7 +12,19 @@ export interface Canal {
   nombre: string;
   activo: boolean;
   ultimo_error: string | null;
+  /** Qué hace BelIA aquí (doc 28 §31). */
+  belia: "apagada" | "sugiere" | "sola";
+  cuando: "siempre" | "noche";
+  /** Reserva y cobra sin que una persona lo apruebe. */
+  reserva_sola: boolean;
+  /** Falso mientras Aloha no lo autorice. */
+  puede_reservar: boolean;
+  privado: boolean;
 }
+
+export type CambiosDelCanal = Partial<
+  Pick<Canal, "nombre" | "belia" | "cuando" | "reserva_sola">
+>;
 
 export interface Conversacion {
   id: number;
@@ -20,7 +32,8 @@ export interface Conversacion {
   /** En WhatsApp, su teléfono; en los demás, un id de Meta. */
   contacto_id_externo: string;
   contacto_nombre: string | null;
-  estado: "belia" | "persona" | "cerrada";
+  /** `nueva`: nadie lo tomó, lo atiende quien diga su canal. */
+  estado: "nueva" | "belia" | "persona" | "cerrada";
   sin_leer: number;
   ultimo_mensaje: string | null;
   ultimo_mensaje_en: string | null;
@@ -181,6 +194,10 @@ export const getChat = async (id: number) =>
     reserva: ReservaDelChat | null;
     /** Otra persona que está respondiendo ahora. */
     escribe: string | null;
+    /** Ahora mismo contesta BelIA sola. */
+    atiende_belia: boolean;
+    /** Si esta persona le puede dejar el chat a BelIA. */
+    se_puede_dejar: boolean;
   };
 
 /** El número del menú: cuántos chats esperan respuesta. */
@@ -293,6 +310,10 @@ export const cambiarEstado = async (
     motivo ? { estado: "cerrada", motivo } : { estado: "persona" },
   );
 
+/** «Que siga BelIA» o «Lo tomo yo». */
+export const quienAtiende = async (id: number, quien: "belia" | "persona") =>
+  apiRequest(`${BASE}/${String(id)}/estado`, "PATCH", { estado: quien });
+
 export const getCliente = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}/cliente`, "GET")) as FichaDelCliente;
 
@@ -346,6 +367,13 @@ export const conectarWhatsapp = async (d: {
     cuenta: d.cuenta.trim(),
     llave: d.llave.trim(),
   })) as Canal[];
+
+export const configurarCanal = async (id: number, cambios: CambiosDelCanal) =>
+  (await apiRequest(
+    `${BASE}/canales/${String(id)}`,
+    "PATCH",
+    cambios,
+  )) as Canal[];
 
 export const desconectarCanal = async (id: number) =>
   (await apiRequest(`${BASE}/canales/${String(id)}`, "DELETE")) as Canal[];

@@ -10,7 +10,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 | Pieza | Archivo |
 |---|---|
-| La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx`, `Canales.tsx` |
+| La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
+| Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts`, `sugerencias/cliente-grande.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `borradores.ts` |
 | Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
 | La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
@@ -50,7 +51,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/ensayo` | administrador | Abre un chat de ensayo que atiende BelIA sola. Solo si hay un canal `prueba` |
 | `POST /conversaciones/ensayo/:id/mensaje` | administrador | Escribe como si fuera el cliente. Solo en un canal `prueba` |
 | `POST /conversaciones/ensayo/:id/simular` | administrador | `pagar` o `vencer` una reserva simulada |
-| `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir |
+| `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo |
 | `POST /conversaciones/respuestas` | permiso `conversaciones` | Guardar una nueva |
@@ -58,17 +59,18 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `DELETE /conversaciones/respuestas/:id` | permiso `conversaciones` | Eliminar una |
 | `POST /conversaciones/canales` | administrador | Conecta la página dueña de la llave y su Instagram |
 | `POST /conversaciones/canales/whatsapp` | administrador | Conecta un número de WhatsApp de la API oficial, sin sacarlo de donde está (doc 28 §27) |
+| `PATCH /conversaciones/canales/:id` | administrador | Nombre y cómo atiende BelIA en ese canal (doc 28 §31) |
 | `DELETE /conversaciones/canales/:id` | administrador | Desconecta y borra la llave; los chats quedan |
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
 
 ## 4. Las tablas (migraciones 256 a 261)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`; la 262, `reservas_de_conversacion`; la 263 le agrega el link (`link_*`), `pagado` y los estados `confirmada` y `liberada`.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`; la 262, `reservas_de_conversacion`; la 263 le agrega el link (`link_*`), `pagado` y los estados `confirmada` y `liberada`; la 265, `belia`, `cuando` y `reserva_sola` en el canal y el estado `nueva` del chat.
 
 ## 5. Variables del motor
 
-`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla). De la reserva: `ALOHA_RESERVAS` (`si` la prende; apagada, la tarjeta se ve pero no reserva, no cobra ni libera cabañas). `BELIA_SOLA`: sin poner; ver §6.
+`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla). De la reserva: `ALOHA_RESERVAS` (`si` la prende; apagada, la tarjeta se ve pero no reserva, no cobra ni libera cabañas). `BELIA_SOLA` ya no se usa (doc 28 §31).
 
 ## 6. Reglas
 
@@ -87,7 +89,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **Los archivos** se copian al depósito privado apenas llegan, solo desde servidores de Meta y hasta 25 MB. La ruta no sale del motor: se abren por su puerta, que revisa el canal. Si el cliente borra el mensaje, se borra la copia.
 - Un cierre es una fila en `cierres_de_conversacion`: un chat que se reabre y se cierra de nuevo cuenta dos veces.
 - **BelIA ofrece antes de preguntar** (doc 28 §30): `consultar_cabanas` funciona sin saber cuántos son (tamaños que quedan, sin valor) y, si no queda, `EstadiasDeAlohaService` trae hasta 2 fechas vecinas.
-- **BelIA contesta sola únicamente un chat en estado `belia`** (doc 28 §26, `AtiendeSolaService`): hoy, los de ensayo. En uno de verdad exige además `BELIA_SOLA=si`. En un ensayo la reserva y el link son simulados (sin `aloha_reserva_id`, `esSimulada`) y nada se escribe en Aloha. En los demás chats la sugerencia no sale sola (§18). Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
+- **Quién contesta lo dice `atiendeBelia`** (doc 28 §31, `sola/quien-atiende.ts`), y nadie más lo decide: un chat `nueva` sigue lo que diga su canal; `belia` y `persona` son la decisión sobre ese chat. Contestar (también desde el teléfono), tomarlo o asignarlo lo deja en `persona`.
+- **Un cliente grande no lo atiende BelIA** (`cliente-grande.ts`): una empresa cuyo evento llega a las personas que calcula el motor pasa siempre a una persona, aunque la IA quiera seguir.
+- **Reservar sola** exige `reserva_sola` en el canal y, fuera de un ensayo, `ALOHA_RESERVAS`. En un ensayo la reserva y el link son simulados (sin `aloha_reserva_id`, `esSimulada`) y nada se escribe en Aloha. En los demás chats la sugerencia no sale sola (§18). Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
 - **El pago lo dice Aloha** (doc 28 §23): `PagoDeLaReservaService.revisar` mira cada 5 minutos las reservas que esperan pago; a las 48 horas sin pago avisa en el chat. Liberar lo aprueba una persona (`liberar`): la llave de sistema no cancela lo que no creó.
 - **La reserva la aprueba una persona** (doc 28 §22): `preparar_reserva` solo guarda la tarjeta, con datos que el cliente escribió y un total que ya vio. `ReservasDelChatService.reservar` es la única puerta que escribe en Aloha; toma la fila (`preparada` → `creando`) antes de llamar, para no reservar dos veces.
 - Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado, ni lo dio Aloha en esa consulta, sale con aviso y sin «Enviar así».

@@ -1380,3 +1380,43 @@ disponibilidad que tenemos»*. Sin migración.
   fecha y qué quieren hacer; el formulario, para quien prefiera mandar todo.
 - **Más humana** (Felipe: *«debe ser más humano, más fluido»*): contesta lo
   último, no repite lo pendiente ni el horario, y no saluda dos veces.
+
+## 31. Cada canal con su configuración (23-12-2026)
+
+Felipe: *«cada canal debería tener una configuración y poder yo habilitar la
+respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en el
+§26 y reemplaza la variable `BELIA_SOLA`.
+
+**En Canales, por canal** (solo el administrador que lo ve):
+
+| Qué | Opciones |
+|---|---|
+| Nombre | El que quiera el equipo. Al reconectar se conserva |
+| BelIA | Apagada (ni sugiere) · Sugiere (la de partida) · Responde sola |
+| Cuándo responde sola | Siempre · Solo de noche, de 19:00 a 9:00; de día, sugiere |
+| Reservar cabañas con cobro | Apagado, la deja preparada y una persona la aprueba. Con candado hasta que Aloha lo autorice (`ALOHA_RESERVAS`) |
+| Cotizar eventos | Con candado: por construir (sprint 7). Pedirá los datos, llenará la ficha y mandará el PDF por el chat |
+
+- **No hay lista de «a quién le responde sola».** Felipe: *«si son muchos
+  chats (…) eso no me convence»*. El canal vale para todos y cada chat tiene un
+  botón: «Lo tomo yo» y «Que siga BelIA». Para probar en un solo chat, el canal
+  queda en «Sugiere» y un administrador aprieta «Que siga BelIA» ahí.
+- **Un chat nace `nueva`:** lo atiende quien diga su canal. Queda en manos de
+  una persona si alguien lo toma, se le asigna, contesta (también desde el
+  teléfono) o BelIA lo pasa. Al cerrarlo, si el cliente vuelve, es nuevo.
+- **Prender «Responde sola» no contesta lo que ya estaba esperando:** parte con
+  el próximo mensaje, o al abrir el chat.
+
+**El cliente grande.** Felipe: *«no puede atender un cliente grande un chat
+automático»*; el monto, *«el mismo que está en Eventia como cotización grande»*.
+
+- En el chat todavía no hay monto, así que el motor lo traduce a personas: el
+  monto de Mi empresa dividido por lo que gasta por persona la empresa que más
+  gasta de cada cuatro, según las ventas de 18 meses. Medido el 23-12-2026:
+  $3.000.000 entre $83.500, desde 36 personas.
+- BelIA anota si es una empresa o institución y cuántos son. Si llega al
+  número, pasa el chat apenas lo sabe, sin pedir más datos, y la nota dice
+  «Cliente grande». Lo revisa el motor: pasa aunque ella quiera seguir.
+- Los eventos más chicos también los termina una persona, con los datos ya
+  juntos. Cuando BelIA cotice sola, sobre el monto grande no saldrá ninguna sin
+  una persona, tampoco de particulares.

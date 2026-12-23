@@ -2,6 +2,7 @@ import { mockPinoLogger } from '../../testing/mocks';
 import type { ReservaDelChat } from '../reservas/reservas.repository';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import { EnsayoService } from '../sola/ensayo.service';
+import { atiendeBelia, puedeDejarselo } from '../sola/quien-atiende';
 
 /**
  * BELIA ATIENDE SOLA (doc 28 §26). Lo que no puede fallar: contestar un chat
@@ -51,7 +52,7 @@ const armar = (
   o: {
     estado?: string;
     tipo?: string;
-    env?: string;
+    canal?: object;
     sugerencia?: object;
     respuesta?: object;
     guardadas?: (ReservaDelChat | null)[];
@@ -64,9 +65,17 @@ const armar = (
   let contestado = false;
   const chats = {
     una: jest.fn(() => Promise.resolve(chat)),
-    canales: jest
-      .fn()
-      .mockResolvedValue([{ id: 1, tipo: o.tipo ?? 'prueba', activo: true }]),
+    canales: jest.fn().mockResolvedValue([
+      {
+        id: 1,
+        tipo: o.tipo ?? 'prueba',
+        activo: true,
+        belia: 'sugiere',
+        cuando: 'siempre',
+        reserva_sola: true,
+        ...o.canal,
+      },
+    ]),
     mensajes: jest.fn(() =>
       Promise.resolve(
         contestado
@@ -113,7 +122,6 @@ const armar = (
     return Promise.resolve(o.sale ?? true);
   });
   const servicio = new SinEspera(
-    { get: () => o.env } as never,
     chats as never,
     sugerencias as never,
     reservas as never,
@@ -143,13 +151,17 @@ describe('qué chats contesta sola', () => {
     expect(x.enviar).not.toHaveBeenCalled();
   });
 
-  it('uno de verdad, solo con BELIA_SOLA prendida', async () => {
-    const apagada = armar({ tipo: 'messenger' });
-    await apagada.servicio.turno(1, 7);
-    expect(apagada.enviar).not.toHaveBeenCalled();
-    const prendida = armar({ tipo: 'messenger', env: 'si' });
-    await prendida.servicio.turno(1, 7);
-    expect(prendida.enviar).toHaveBeenCalledTimes(1);
+  it('uno nuevo, solo si su canal responde solo', async () => {
+    const sugiere = armar({ tipo: 'whatsapp', estado: 'nueva' });
+    await sugiere.servicio.turno(1, 7);
+    expect(sugiere.enviar).not.toHaveBeenCalled();
+    const sola = armar({
+      tipo: 'whatsapp',
+      estado: 'nueva',
+      canal: { belia: 'sola' },
+    });
+    await sola.servicio.turno(1, 7);
+    expect(sola.enviar).toHaveBeenCalledTimes(1);
   });
 
   it('si una persona lo toma mientras piensa, no contesta', async () => {
@@ -193,7 +205,62 @@ describe('cuándo se lo deja a una persona', () => {
   });
 });
 
+describe('quién atiende', () => {
+  const canal = (o = {}) =>
+    ({ activo: true, belia: 'sola', cuando: 'siempre', ...o }) as never;
+  const chat = (estado: string) => ({ estado }) as never;
+  // Verano en Chile: UTC-3.
+  const a = (hora: string) => new Date(`2027-01-05T${hora}:00-03:00`);
+
+  it('el chat que tomó una persona es suyo en cualquier canal', () => {
+    expect(atiendeBelia(canal(), chat('persona'))).toBe(false);
+    expect(atiendeBelia(canal(), chat('cerrada'))).toBe(false);
+  });
+
+  it('apagada o desconectado, no contesta ni el que le dejaron', () => {
+    expect(atiendeBelia(canal({ belia: 'apagada' }), chat('belia'))).toBe(
+      false,
+    );
+    expect(atiendeBelia(canal({ activo: false }), chat('belia'))).toBe(false);
+  });
+
+  it.each([
+    ['18:59', false],
+    ['19:00', true],
+    ['00:30', true],
+    ['08:59', true],
+    ['09:00', false],
+  ])('solo de noche, a las %s: %s', (hora, si) => {
+    const noche = canal({ cuando: 'noche' });
+    expect(atiendeBelia(noche, chat('nueva'), a(hora))).toBe(si);
+    // El que le dejaron a ella no mira la hora.
+    expect(atiendeBelia(noche, chat('belia'), a(hora))).toBe(true);
+  });
+
+  it('donde solo sugiere, se lo deja un administrador', () => {
+    const sugiere = canal({ belia: 'sugiere' });
+    expect(puedeDejarselo(sugiere, 'administrador')).toBe(true);
+    expect(puedeDejarselo(sugiere, 'recepcion')).toBe(false);
+    expect(puedeDejarselo(canal(), 'recepcion')).toBe(true);
+    expect(puedeDejarselo(canal({ belia: 'apagada' }), 'administrador')).toBe(
+      false,
+    );
+  });
+});
+
 describe('la reserva sola', () => {
+  it('sin el interruptor la deja lista y la aprueba una persona', async () => {
+    const x = armar({ guardadas: [LISTA], canal: { reserva_sola: false } });
+    await x.servicio.turno(1, 7);
+    expect(x.reservas.reservar).not.toHaveBeenCalled();
+    expect(x.chat.estado).toBe('persona');
+    expect(x.notas()[0]).toContain('falta que la apruebes');
+    // Tampoco suelta la que tomó una persona.
+    x.chat.estado = 'belia';
+    expect(await x.pagos.alCambiar(1, 7, HECHA, 'vencida')).toBe(false);
+    expect(x.pagos.liberar).not.toHaveBeenCalled();
+  });
+
   it('en un ensayo es simulada, y manda el monto y el link', async () => {
     const x = armar({ guardadas: [LISTA, HECHA] });
     await x.servicio.turno(1, 7);

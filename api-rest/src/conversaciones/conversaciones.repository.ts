@@ -7,7 +7,11 @@ import {
   type TipoDeCanal,
 } from './meta/entrada';
 
-export type EstadoDeConversacion = 'belia' | 'persona' | 'cerrada';
+/** `nueva`: nadie lo tomó, lo atiende quien diga su canal (migración 265). */
+export type EstadoDeConversacion = 'nueva' | 'belia' | 'persona' | 'cerrada';
+
+/** Qué hace BelIA en un canal. */
+export type ModoDeBelia = 'apagada' | 'sugiere' | 'sola';
 
 /** Qué parte de la bandeja se mira. */
 export type Vista = 'abiertas' | 'pospuestas' | 'cerradas' | 'todas';
@@ -43,6 +47,11 @@ export interface Canal {
   ultimo_error: string | null;
   /** Privado: los user_id que lo ven (migración 258). */
   solo_para: string[] | null;
+  /** Cómo atiende BelIA (migración 265). */
+  belia: ModoDeBelia;
+  cuando: 'siempre' | 'noche';
+  /** Reserva y cobra sin que una persona lo apruebe. */
+  reserva_sola: boolean;
 }
 
 export interface Conversacion {
@@ -155,7 +164,15 @@ export class ConversacionesRepository {
   }
 
   async guardarCanal(
-    canal: Omit<Canal, 'id' | 'activo' | 'ultimo_error' | 'solo_para'> & {
+    canal: Pick<
+      Canal,
+      | 'company_id'
+      | 'tipo'
+      | 'nombre'
+      | 'id_externo'
+      | 'pagina_id'
+      | 'llave_cifrada'
+    > & {
       conectado_por_nombre: string | null;
       /** Solo en uno nuevo: al reconectar se respeta lo elegido. */
       solo_para?: string[];
@@ -178,7 +195,9 @@ export class ConversacionesRepository {
   async cambiarCanal(
     id: number,
     companyId: number,
-    cambios: Partial<Pick<Canal, 'activo' | 'llave_cifrada' | 'ultimo_error'>>,
+    cambios: Partial<
+      Omit<Canal, 'id' | 'company_id' | 'tipo' | 'id_externo' | 'solo_para'>
+    >,
   ): Promise<boolean> {
     const { data, error } = await this.supabase.client
       .from('canales_de_conversacion')

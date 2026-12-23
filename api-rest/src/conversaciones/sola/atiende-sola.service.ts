@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { hoyEnChile } from 'src/oportunidades/analisis/comun';
@@ -25,6 +24,7 @@ import {
   SILENCIO_MS,
   SugerenciasService,
 } from '../sugerencias/sugerencias.service';
+import { atiendeBelia, horaEnChile } from './quien-atiende';
 
 /** Desde esta hora ya no se reserva para llegar el mismo día. */
 export const HORA_TOPE_MISMO_DIA = 19;
@@ -37,23 +37,13 @@ type Enviar = (
   texto: string,
 ) => Promise<boolean>;
 
-const horaEnChile = (ahora: Date) =>
-  Number(
-    ahora.toLocaleString('en-GB', {
-      timeZone: 'America/Santiago',
-      hour: '2-digit',
-      hour12: false,
-    }),
-  );
-
 /**
- * BELIA ATIENDE SOLA (doc 28 §26). Toma los chats en estado `belia`: manda lo
- * que antes solo sugería y, si el cliente ya dio todo, reserva y manda el link.
+ * BELIA ATIENDE SOLA (doc 28 §26 y §31). Qué chats son suyos lo dice
+ * `atiendeBelia`, según la configuración del canal. Manda lo que antes solo
+ * sugería y, si el canal tiene prendido reservar, reserva y manda el link.
  *
  * En un canal de prueba la reserva y el link son SIMULADOS: en Aloha no se
- * escribe nada. En uno de verdad está apagado hasta que `BELIA_SOLA` diga «si»
- * (Aloha pide que una persona confirme cada cambio) y hoy ningún chat de
- * verdad pasa a `belia`.
+ * escribe nada. En uno de verdad hace falta además `ALOHA_RESERVAS`.
  */
 @Injectable()
 export class AtiendeSolaService {
@@ -63,7 +53,6 @@ export class AtiendeSolaService {
   private readonly otraVez = new Set<number>();
 
   constructor(
-    private readonly config: ConfigService,
     private readonly chats: ConversacionesRepository,
     private readonly sugerencias: SugerenciasService,
     private readonly reservas: ReservasDelChatService,
@@ -80,24 +69,13 @@ export class AtiendeSolaService {
       this.novedad(empresa, chatId, r, que);
   }
 
-  private atiende(canal: Canal | undefined, chat: Conversacion | null) {
-    return (
-      chat?.estado === 'belia' &&
-      !!canal?.activo &&
-      (canal.tipo === 'prueba' ||
-        this.config.get<string>('BELIA_SOLA')?.trim() === 'si')
-    );
-  }
-
   private async leer(empresa: number, chatId: number) {
     const [chat, canales] = await Promise.all([
       this.chats.una(chatId, empresa),
       this.chats.canales(empresa),
     ]);
     const canal = canales.find((c) => c.id === chat?.canal_id);
-    return this.atiende(canal, chat)
-      ? { chat: chat as Conversacion, canal: canal as Canal }
-      : null;
+    return chat && canal && atiendeBelia(canal, chat) ? { chat, canal } : null;
   }
 
   private quien(empresa: number): Quien {
@@ -182,7 +160,9 @@ export class AtiendeSolaService {
     let porQue: string | null = null;
     if (s.accion === 'responder') {
       const lista = await this.pagos.guardada(empresa, chat.id);
-      if (lista?.estado === 'preparada') {
+      if (lista?.estado === 'preparada' && !canal.reserva_sola)
+        porQue = 'Dejé lista la reserva de la cabaña: falta que la apruebes.';
+      else if (lista?.estado === 'preparada') {
         const hecha = await this.reservarYCobrar(empresa, canal, chat, lista);
         if ('texto' in hecha) texto = hecha.texto;
         else porQue = hecha.problema;
@@ -258,7 +238,7 @@ export class AtiendeSolaService {
   ): Promise<boolean> {
     try {
       const esta = await this.leer(empresa, chatId);
-      if (!esta) return false;
+      if (!esta?.canal.reserva_sola) return false;
       if (que === 'vencida')
         await this.pagos.liberar(this.quien(empresa), chatId, r.id);
       const texto = que === 'pagada' ? avisoDePago(r) : avisoDePlazoCumplido(r);
