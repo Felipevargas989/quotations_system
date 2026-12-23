@@ -9,9 +9,10 @@ import {
   type Canal,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import ConectarWhatsapp from "./ConectarWhatsapp";
 import { CANAL } from "./conversaciones";
 
-/** Conectar o desconectar una página. Solo el administrador. */
+/** Conectar o desconectar una página o un WhatsApp. Solo el administrador. */
 export default function Canales({
   canales,
   onCerrar,
@@ -127,6 +128,7 @@ export default function Canales({
             </button>
           </div>
         </form>
+        <ConectarWhatsapp alTerminar={refrescar} />
       </div>
     </Modal>
   );

@@ -26,7 +26,16 @@ import {
   type MensajeQueLlega,
   type TipoDeCanal,
 } from './meta/entrada';
-import { ErrorDeMeta, MetaClient } from './meta/meta.client';
+import {
+  ErrorDeMeta,
+  explicarErrorDeMeta,
+  MetaClient,
+} from './meta/meta.client';
+import {
+  esTelefono,
+  fallosDeWhatsapp,
+  type FalloDeWhatsapp,
+} from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
@@ -43,7 +52,7 @@ const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 
 /**
  * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
- * e Instagram entran a Eventia y los responde una persona. BelIA le sugiere
+ * Instagram y WhatsApp (§27) entran a Eventia y los responde una persona. BelIA le sugiere
  * la respuesta (§18); sola atiende únicamente los chats en estado `belia`
  * (§26), que hoy son los de ensayo.
  *
@@ -111,7 +120,18 @@ export class ConversacionesService {
     }
     for (const mensaje of mensajesDelAviso(cuerpo))
       await this.guardarLoQueLlega(mensaje);
+    for (const fallo of fallosDeWhatsapp(cuerpo)) await this.noLlego(fallo);
     return 'recibido';
+  }
+
+  private async noLlego(f: FalloDeWhatsapp): Promise<void> {
+    const canal = await this.repo.canalDe('whatsapp', f.cuenta);
+    if (canal?.activo)
+      await this.repo.noLlego(
+        canal,
+        f.id,
+        explicarErrorDeMeta(f.codigo ?? undefined),
+      );
   }
 
   private async guardarLoQueLlega(m: MensajeQueLlega): Promise<void> {
@@ -133,7 +153,7 @@ export class ConversacionesService {
     const r = await this.repo.recibir(canal, m);
     // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
     if (r.nuevo && r.sin_nombre)
-      void this.ponerNombre(canal, r.conversacion_id, m.contacto);
+      void this.ponerNombre(canal, r.conversacion_id, m);
     if (r.nuevo && m.adjuntos.length)
       void this.copiarArchivos(canal, r.conversacion_id);
     if (r.nuevo && m.sentido === 'entra')
@@ -148,6 +168,7 @@ export class ConversacionesService {
         canal.company_id,
         id,
         await this.repo.mensajes(id, canal.company_id),
+        this.llaveDeArchivos(canal),
       );
     } catch (error) {
       this.logger.warn(
@@ -159,14 +180,17 @@ export class ConversacionesService {
   private async ponerNombre(
     canal: Canal,
     conversacionId: number,
-    contacto: string,
+    m: MensajeQueLlega,
   ): Promise<void> {
     try {
-      const nombre = await this.meta.nombreDe(
-        this.llaveDe(canal),
-        canal.tipo,
-        contacto,
-      );
+      const nombre =
+        canal.tipo === 'whatsapp'
+          ? m.nombre
+          : await this.meta.nombreDe(
+              this.llaveDe(canal),
+              canal.tipo,
+              m.contacto,
+            );
       if (nombre)
         await this.repo.cambiar(conversacionId, canal.company_id, {
           contacto_nombre: nombre,
@@ -176,6 +200,13 @@ export class ConversacionesService {
         `sin el nombre del contacto en ${canal.tipo}: ${(error as Error).message}`,
       );
     }
+  }
+
+  /** Los archivos de WhatsApp se bajan con la llave; los demás, sin ella. */
+  private llaveDeArchivos(canal: Canal): string | undefined {
+    return canal.tipo === 'whatsapp' && canal.llave_cifrada
+      ? this.llaveDe(canal)
+      : undefined;
   }
 
   private llaveDe(canal: Canal): string {
@@ -213,7 +244,7 @@ export class ConversacionesService {
   }
 
   async chat(id: number, user: User) {
-    const { conversacion } = await this.exigir(id, user);
+    const { conversacion, canal } = await this.exigir(id, user);
     const [mensajes, notas, cierre, reserva] = await Promise.all([
       this.repo.mensajes(id, user.company_id),
       this.repo.notas(id, user.company_id),
@@ -222,7 +253,8 @@ export class ConversacionesService {
         : null,
       this.reservas.delChat(user.company_id, id),
     ]);
-    void this.archivos.copiar(user.company_id, id, mensajes);
+    if (mensajes.some((m) => m.adjuntos.length))
+      void this.copiarArchivos(canal, id);
     if (reserva) void this.pagos.mirar(user.company_id, id);
     // Si el motor se reinició a medio turno, lo retoma.
     if (conversacion.estado === 'belia')
@@ -279,12 +311,16 @@ export class ConversacionesService {
   // ---- El cliente (doc 28 §16) ----
 
   async cliente(id: number, user: User) {
-    const { conversacion } = await this.exigir(id, user);
+    const { conversacion, canal } = await this.exigir(id, user);
     const canales = await this.canalesDe(user);
+    const contacto = conversacion.contacto_id_externo;
     return this.clienteDelChat.ficha(
       user,
       conversacion,
       canales.map((c) => c.id),
+      canal.tipo === 'whatsapp' && esTelefono(contacto)
+        ? `+${contacto}`
+        : undefined,
     );
   }
 
@@ -562,6 +598,13 @@ export class ConversacionesService {
   ): Promise<string> {
     // El canal de ensayo no sale a ninguna parte.
     if (canal.tipo === 'prueba') return `prueba-${randomUUID()}`;
+    if (canal.tipo === 'whatsapp')
+      return this.meta.enviarWhatsapp(
+        this.llaveDe(canal),
+        canal.id_externo,
+        conversacion.contacto_id_externo,
+        texto,
+      );
     return this.meta.enviar(
       this.llaveDe(canal),
       canal.pagina_id ?? canal.id_externo,
@@ -620,6 +663,61 @@ export class ConversacionesService {
       if (!(error instanceof ErrorDeMeta)) throw error;
       throw new BadRequestException(
         'Meta no reconoció la llave. Tiene que ser la de una página, con permiso de mensajes.',
+      );
+    }
+    return this.canales(user);
+  }
+
+  /** Conecta un número de la API oficial. Se suma a los sistemas que ya lo
+   *  usan: no lo registra de nuevo ni lo saca de donde está. */
+  async conectarWhatsapp(
+    user: User,
+    dto: { numero: string; cuenta: string; llave: string },
+  ) {
+    if (!this.secreto)
+      throw new ServiceUnavailableException(
+        'Falta configurar la app de Meta en el servidor.',
+      );
+    const llave = dto.llave.trim();
+    try {
+      const numero = await this.meta.numeroDeWhatsapp(
+        llave,
+        dto.cuenta,
+        dto.numero,
+      );
+      if (!numero)
+        throw new BadRequestException('Ese número no es de esa cuenta.');
+      const ya = await this.repo.canalDe('whatsapp', numero.id);
+      if (ya && ya.company_id !== user.company_id)
+        throw new ConflictException(
+          'Ese número ya está conectado en otra empresa.',
+        );
+      const intactos = await this.meta.suscribirWhatsapp(
+        llave,
+        dto.cuenta,
+        this.variable('META_APP_ID'),
+      );
+      await this.repo.guardarCanal({
+        company_id: user.company_id,
+        tipo: 'whatsapp',
+        nombre: numero.nombre,
+        id_externo: numero.id,
+        pagina_id: null,
+        llave_cifrada: cifrar(llave, this.secreto),
+        conectado_por_nombre: user.full_name,
+      });
+      if (!intactos) {
+        const canal = await this.repo.canalDe('whatsapp', numero.id);
+        if (canal)
+          await this.repo.cambiarCanal(canal.id, user.company_id, {
+            ultimo_error:
+              'Al conectar cambió la conexión de otro sistema con este número. Revisa que Aloha siga recibiendo mensajes.',
+          });
+      }
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new BadRequestException(
+        'Meta no aceptó esos datos. Revisa los dos identificadores y que la llave tenga permiso de WhatsApp.',
       );
     }
     return this.canales(user);

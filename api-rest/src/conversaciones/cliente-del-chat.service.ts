@@ -66,6 +66,7 @@ export class ClienteDelChat {
     user: User,
     c: Conversacion,
     canales: number[],
+    telefono?: string,
   ): Promise<FichaDelCliente> {
     const cliente = c.client_id
       ? await this.repo.cliente(c.client_id, user.company_id)
@@ -73,7 +74,7 @@ export class ClienteDelChat {
     if (!cliente)
       return {
         cliente: null,
-        sugeridos: await this.sugeridos(user, c),
+        sugeridos: await this.sugeridos(user, c, telefono),
         cotizaciones: [],
         ve_cotizaciones: false,
         otros_chats: [],
@@ -94,13 +95,17 @@ export class ClienteDelChat {
     };
   }
 
-  private async sugeridos(user: User, c: Conversacion) {
+  private async sugeridos(user: User, c: Conversacion, telefono?: string) {
     const mensajes = await this.repo.mensajes(c.id, user.company_id);
     const { correo, celular } = datosEscritos(
       mensajes.filter((m) => m.autor === 'cliente').map((m) => m.texto ?? ''),
     );
     return this.clientes.coincidencias(
-      { name: c.contacto_nombre ?? '', email: correo, phone: celular },
+      {
+        name: c.contacto_nombre ?? '',
+        email: correo,
+        phone: telefono ?? celular,
+      },
       user.company_id,
     );
   }

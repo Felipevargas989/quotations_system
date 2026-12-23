@@ -111,12 +111,14 @@ describe('los archivos del chat', () => {
       guardarDelMotor: jest.fn().mockResolvedValue({ url: 'c1/x.jpg' }),
       remove: jest.fn().mockResolvedValue({ deleted: true }),
     };
+    const meta = { enlaceDelArchivo: jest.fn().mockResolvedValue(URL_META) };
     const servicio = new ArchivosDelChat(
       repo as never,
       storage as never,
+      meta as never,
       mockPinoLogger() as never,
     );
-    return { servicio, repo, storage };
+    return { servicio, repo, storage, meta };
   };
   const mensaje = (url: string) => [
     { id: 3, adjuntos: [{ tipo: 'image', url }] },
@@ -150,6 +152,28 @@ describe('los archivos del chat', () => {
     expect(storage.guardarDelMotor).toHaveBeenCalledTimes(1);
     expect(repo.guardarAdjuntos).toHaveBeenCalledWith(3, 1, [
       { tipo: 'image', url: URL_META, ruta: 'c1/x.jpg' },
+    ]);
+  });
+
+  it('uno de WhatsApp se pide con la llave, que no va a un salto', async () => {
+    const { servicio, repo, meta } = armar();
+    const deWhatsapp = [
+      { id: 4, adjuntos: [{ tipo: 'image', url: null, id: 'media-1' }] },
+    ];
+    const f = responde(
+      new Response(null, { status: 302, headers: { location: URL_META } }),
+      foto(),
+    );
+    await servicio.copiar(1, 7, deWhatsapp);
+    expect(f).not.toHaveBeenCalled();
+    await servicio.copiar(1, 7, deWhatsapp, 'llave');
+    expect(meta.enlaceDelArchivo).toHaveBeenCalledWith('llave', 'media-1');
+    expect(f.mock.calls[0][1]).toMatchObject({
+      headers: { Authorization: 'Bearer llave' },
+    });
+    expect(f.mock.calls[1][1]).not.toHaveProperty('headers');
+    expect(repo.guardarAdjuntos).toHaveBeenCalledWith(4, 1, [
+      { tipo: 'image', url: null, id: 'media-1', ruta: 'c1/x.jpg' },
     ]);
   });
 

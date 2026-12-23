@@ -491,7 +491,7 @@ export class ConversacionesRepository {
    *  la base: un mensaje repetido no cuenta dos veces. */
   async recibir(
     canal: Canal,
-    m: Omit<MensajeQueLlega, 'canal' | 'cuenta' | 'app' | 'borrado'>,
+    m: Omit<MensajeQueLlega, 'canal' | 'cuenta' | 'app' | 'borrado' | 'nombre'>,
   ): Promise<{ conversacion_id: number; nuevo: boolean; sin_nombre: boolean }> {
     const { data, error } = await this.supabase.client.rpc(
       'recibir_mensaje_de_conversacion',
@@ -599,6 +599,37 @@ export class ConversacionesRepository {
       .update({ estado: 'fallo', error: motivo })
       .eq('id', id);
     if (error) throw error;
+  }
+
+  /** WhatsApp avisó después que uno nuestro no llegó. Si era lo último del
+   *  chat, vuelve a quedar sin responder. */
+  async noLlego(
+    canal: Canal,
+    idExterno: string,
+    motivo: string,
+  ): Promise<void> {
+    const { data, error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .update({ estado: 'fallo', error: motivo })
+      .eq('company_id', canal.company_id)
+      .eq('id_externo', idExterno)
+      .eq('sentido', 'sale')
+      .select('conversacion_id, texto');
+    if (error) throw error;
+    for (const m of (data ?? []) as {
+      conversacion_id: number;
+      texto: string | null;
+    }[]) {
+      const { error: e2 } = await this.supabase.client
+        .from('conversaciones')
+        .update({ ultimo_sentido: 'entra' })
+        .eq('id', m.conversacion_id)
+        .eq('company_id', canal.company_id)
+        .eq('canal_id', canal.id)
+        .eq('ultimo_sentido', 'sale')
+        .eq('ultimo_mensaje', resumenDe(m.texto, []));
+      if (e2) throw e2;
+    }
   }
 
   /** Salió. Si el eco de Meta llegó antes que su respuesta, ya hay una fila

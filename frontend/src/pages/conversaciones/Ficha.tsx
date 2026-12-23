@@ -16,6 +16,7 @@ import {
   diaEnPalabras,
   horaDe,
   nombreDe,
+  telefonoDe,
 } from "./conversaciones";
 
 function Cotizacion({ q }: { readonly q: CotizacionEnElChat }) {
@@ -142,7 +143,9 @@ export default function Ficha({
   });
   const fecha = (iso: string | null) =>
     iso ? `${diaEnPalabras(iso)}, ${horaDe(iso)}` : "—";
+  const telefono = telefonoDe(c, canal?.tipo);
   const datos: [string, string][] = [
+    ...(telefono ? [["Teléfono", telefono] as [string, string]] : []),
     ["Canal", canal ? CANAL[canal.tipo].nombre : "—"],
     ["Cuenta", canal?.nombre ?? "—"],
     ["A cargo", c.asignada_nombre ?? "Nadie"],

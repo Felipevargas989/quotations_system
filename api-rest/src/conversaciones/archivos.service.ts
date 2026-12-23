@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { StorageService } from 'src/storage/storage.service';
 import { ConversacionesRepository } from './conversaciones.repository';
 import type { Adjunto } from './meta/entrada';
+import { MetaClient } from './meta/meta.client';
 
 // LOS ARCHIVOS DEL CHAT (doc 28 §16, 22-12-2026). El enlace que manda Meta
 // vence: la foto o el comprobante se copia al depósito privado.
@@ -46,8 +47,11 @@ export const esDeMeta = (enlace: string): boolean => {
   }
 };
 
-const faltaCopiar = (a: Adjunto) =>
-  SE_COPIA.has(a.tipo) && !a.ruta && !!a.url && esDeMeta(a.url);
+/** Con un id (WhatsApp) hace falta la llave del canal para pedirlo. */
+const faltaCopiar = (a: Adjunto, llave?: string) =>
+  SE_COPIA.has(a.tipo) &&
+  !a.ruta &&
+  (a.id ? !!llave : !!a.url && esDeMeta(a.url));
 
 @Injectable()
 export class ArchivosDelChat {
@@ -58,6 +62,7 @@ export class ArchivosDelChat {
   constructor(
     private readonly repo: ConversacionesRepository,
     private readonly storage: StorageService,
+    private readonly meta: MetaClient,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ArchivosDelChat.name);
@@ -68,16 +73,21 @@ export class ArchivosDelChat {
     companyId: number,
     conversacionId: number,
     mensajes: { id: number; adjuntos: Adjunto[] }[],
+    llave?: string,
   ): Promise<void> {
     for (const m of mensajes) {
-      if (!m.adjuntos.some(faltaCopiar) || this.intentados.has(m.id)) continue;
+      if (
+        !m.adjuntos.some((a) => faltaCopiar(a, llave)) ||
+        this.intentados.has(m.id)
+      )
+        continue;
       this.intentados.add(m.id);
       const rutas: string[] = [];
       try {
         const adjuntos: Adjunto[] = [];
         for (const a of m.adjuntos) {
-          const ruta = faltaCopiar(a)
-            ? await this.guardar(companyId, conversacionId, a.url as string)
+          const ruta = faltaCopiar(a, llave)
+            ? await this.guardar(companyId, conversacionId, a, llave)
             : null;
           if (ruta) rutas.push(ruta);
           adjuntos.push(ruta ? { ...a, ruta } : a);
@@ -99,10 +109,17 @@ export class ArchivosDelChat {
   private async guardar(
     companyId: number,
     conversacionId: number,
-    enlace: string,
+    a: Adjunto,
+    llave?: string,
   ): Promise<string | null> {
     try {
-      const { contenido, mime } = await this.bajar(enlace);
+      const conLlave = a.id ? llave : undefined;
+      const enlace =
+        a.id && conLlave
+          ? await this.meta.enlaceDelArchivo(conLlave, a.id)
+          : a.url;
+      if (!enlace) throw new Error('Meta no dio el enlace');
+      const { contenido, mime } = await this.bajar(enlace, conLlave);
       const { url } = await this.storage.guardarDelMotor(
         companyId,
         'conversaciones',
@@ -120,12 +137,20 @@ export class ArchivosDelChat {
 
   private async bajar(
     enlace: string,
+    llave?: string,
   ): Promise<{ contenido: Buffer; mime: string }> {
     const signal = AbortSignal.timeout(TOPE_MS);
     let destino = enlace;
     for (let salto = 0; salto <= SALTOS; salto++) {
       if (!esDeMeta(destino)) throw new Error('el enlace no es de Meta');
-      const r = await fetch(destino, { redirect: 'manual', signal });
+      const r = await fetch(destino, {
+        redirect: 'manual',
+        signal,
+        // Solo al primero, que lo dio Meta: a un salto no va la llave.
+        ...(llave && salto === 0
+          ? { headers: { Authorization: `Bearer ${llave}` } }
+          : {}),
+      });
       const siguiente = r.headers.get('location');
       if (r.status >= 300 && r.status < 400 && siguiente) {
         await r.body?.cancel();

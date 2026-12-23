@@ -1297,3 +1297,31 @@ acá»*. Sin migración.
   visto el precio, primero lo dio. Demora entre 14 y 23 segundos, 10 de ellos
   de espera. **Por afinar:** cuando atiende sola todavía dice que el equipo lo
   aprueba.
+
+## 27. WhatsApp en la bandeja (23-12-2026)
+
+Felipe: *«y conectar whatsapp 2?»* y, sobre la cuenta en Meta, *«es de valle
+del sol»* (dicho por él; se comprueba al conectar). Va antes que Messenger e
+Instagram. Migración 264. **Corrige el §10.2:** no hace falta sacar el número
+de Aloha.
+
+- **Se suma, no se muda.** Eventia se agrega a los sistemas que reciben los
+  avisos de la cuenta (`subscribed_apps`). La documentación habla de «todas
+  las apps suscritas», en plural. Nunca se registra el número de nuevo. Al
+  conectar se comparan los sistemas de antes y de después: si el de Aloha
+  cambió, el canal lo dice en rojo.
+- **Qué hace:** recibe textos, fotos, audios, videos, documentos, botones,
+  ubicaciones y contactos; responde textos dentro de las 24 horas; reconoce al
+  cliente por su teléfono; y si WhatsApp avisa después que un mensaje no llegó,
+  lo marca y el chat vuelve a «sin responder».
+- **Lo que se conteste en Aloha no se ve en Eventia.** La documentación no
+  ofrece un aviso para eso. Mientras estén los dos, el equipo responde desde
+  **un solo lugar**, o el cliente recibe dos respuestas.
+- **Sin confirmar en la documentación, se mide al conectar:** que los dos
+  reciban cada mensaje, que los dos puedan enviar, y si a una app propia con su
+  propia cuenta le piden revisión de Meta. Por eso primero va un número de
+  prueba.
+- **Costo:** 1.000 respuestas gratis al mes por número; desde ahí se cobra. La
+  cuenta necesita un medio de pago o Meta deja de entregar al pasar el tope.
+- **Todavía no:** plantillas (escribir pasadas las 24 horas) ni mandar fotos.
+- BelIA igual pide el teléfono para reservar, aunque se vea en el chat.

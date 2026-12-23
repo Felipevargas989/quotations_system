@@ -57,6 +57,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `PATCH /conversaciones/respuestas/:id` | permiso `conversaciones` | Cambiar una |
 | `DELETE /conversaciones/respuestas/:id` | permiso `conversaciones` | Eliminar una |
 | `POST /conversaciones/canales` | administrador | Conecta la página dueña de la llave y su Instagram |
+| `POST /conversaciones/canales/whatsapp` | administrador | Conecta un número de WhatsApp de la API oficial, sin sacarlo de donde está (doc 28 §27) |
 | `DELETE /conversaciones/canales/:id` | administrador | Desconecta y borra la llave; los chats quedan |
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
@@ -73,6 +74,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 - **Quién ve cada canal** (doc 28 §14): por cargo o privado para algunas personas, en Permisos por cargo. Toda puerta de un chat pasa por `exigir`, y la bandeja filtra por `canalesDe`: **una puerta nueva también**. Un canal que la persona no ve responde «no existe».
 - Sin firma válida no se guarda nada.
+- **WhatsApp** (doc 28 §27, `meta/whatsapp.ts`, migración 264): el contacto es su teléfono, o un id si lo oculta. **Nunca se llama a `/register`**: el número ya está registrado y lo usa Aloha. Los archivos se piden con la llave y su id dura 7 días. Un mensaje aceptado puede fallar después: vuelve a «sin responder».
 - El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
 - Lo que el equipo escribe en Business Suite o en Instagram entra como «Desde Meta» y deja el chat leído.
 - Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.

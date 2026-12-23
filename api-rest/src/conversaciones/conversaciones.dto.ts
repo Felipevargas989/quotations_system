@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -88,6 +89,20 @@ export class RespuestaGuardadaDto {
   @IsString()
   @MaxLength(2000)
   texto: string;
+}
+
+export class ConectarWhatsappDto {
+  @Matches(/^\d{6,20}$/)
+  numero: string;
+
+  /** La cuenta de WhatsApp Business dueña del número. */
+  @Matches(/^\d{6,20}$/)
+  cuenta: string;
+
+  @IsString()
+  @MinLength(20)
+  @MaxLength(1000)
+  llave: string;
 }
 
 export class ConectarDto {
