@@ -1249,6 +1249,9 @@ link lo registra Aloha.
 
 - **Si el cliente quiere transferir**, BelIA pasa el chat de inmediato: no
   insiste, no da datos de una cuenta ni dice que se puede.
+- **Los datos de la cuenta los manda una persona** (Felipe, 22-12-2026), con la
+  cabaña ya tomada y desde una respuesta guardada. BelIA no los da. Se revisa
+  cuando ella responda sola de noche.
 - **Se paga una noche por link** y el resto al llegar.
 - **El plazo sin pago** ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
   de la víspera de la llegada y, si llegan hoy o mañana, son 2 horas. Las 2
