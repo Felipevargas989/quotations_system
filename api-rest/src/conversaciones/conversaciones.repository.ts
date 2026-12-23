@@ -493,7 +493,10 @@ export class ConversacionesRepository {
    *  la base: un mensaje repetido no cuenta dos veces. */
   async recibir(
     canal: Canal,
-    m: Omit<MensajeQueLlega, 'canal' | 'cuenta' | 'app' | 'borrado' | 'nombre'>,
+    m: Omit<
+      MensajeQueLlega,
+      'canal' | 'cuenta' | 'app' | 'borrado' | 'editado' | 'nombre'
+    >,
   ): Promise<{ conversacion_id: number; nuevo: boolean; sin_nombre: boolean }> {
     const { data, error } = await this.supabase.client.rpc(
       'recibir_mensaje_de_conversacion',
@@ -532,6 +535,34 @@ export class ConversacionesRepository {
       .select('id');
     if (error) throw error;
     return (data ?? []).length > 0;
+  }
+
+  /** Cambia el texto de un mensaje que se corrigió desde afuera. Dice si
+   *  estaba. */
+  async corregir(canal: Canal, m: MensajeQueLlega): Promise<boolean> {
+    const { data, error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .update({ texto: m.texto })
+      .eq('company_id', canal.company_id)
+      .eq('id_externo', m.id)
+      .eq('sentido', 'sale')
+      .neq('estado', 'borrado')
+      .select('conversacion_id, enviado_en, adjuntos');
+    if (error) throw error;
+    const [uno] = (data ?? []) as {
+      conversacion_id: number;
+      enviado_en: string;
+      adjuntos: Adjunto[];
+    }[];
+    if (!uno) return false;
+    const { error: e2 } = await this.supabase.client
+      .from('conversaciones')
+      .update({ ultimo_mensaje: resumenDe(m.texto, uno.adjuntos) })
+      .eq('id', uno.conversacion_id)
+      .eq('company_id', canal.company_id)
+      .eq('ultimo_mensaje_en', uno.enviado_en);
+    if (e2) throw e2;
+    return true;
   }
 
   /** El cliente lo borró: aquí también se borra lo que decía. Devuelve las

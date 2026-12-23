@@ -120,7 +120,7 @@ export const horasParaResponder = (
 export const quienEscribio = (m: Mensaje, contacto: string) => {
   if (m.autor === "cliente") return contacto;
   if (m.autor === "belia") return "BelIA";
-  if (m.autor === "afuera") return "Desde Meta";
+  if (m.autor === "afuera") return "Fuera de Eventia";
   return m.autor_nombre ?? "Equipo";
 };
 
