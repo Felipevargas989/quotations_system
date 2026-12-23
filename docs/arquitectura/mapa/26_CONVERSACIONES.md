@@ -44,7 +44,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `PATCH /conversaciones/:id/sugerencia/:cual/descartar` | permiso `conversaciones` | La persona no la quiso |
 | `POST /conversaciones/:id/reserva/:cual` | permiso `conversaciones` | Aprueba la reserva que dejó lista BelIA y la crea en Aloha (doc 28 §22) |
 | `POST /conversaciones/:id/reserva/:cual/link` | permiso `conversaciones` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
-| `POST /conversaciones/:id/reserva/:cual/liberar` | permiso `conversaciones` | Cancela en Aloha la reserva sin pago (doc 28 §23) |
+| `POST /conversaciones/:id/reserva/:cual/liberar` | permiso `conversaciones` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
 | `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |

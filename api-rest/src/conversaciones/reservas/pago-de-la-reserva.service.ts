@@ -14,6 +14,7 @@ import {
   type Lectura,
   type Llamar,
 } from 'src/aloha/conector/mcp';
+import { LinksDePagoClient } from 'src/aloha/links-de-pago.client';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import type { User } from 'src/users/entities/user.entity';
 import { ConversacionesRepository } from '../conversaciones.repository';
@@ -27,15 +28,20 @@ const EVENTIA = { id: null, nombre: 'Eventia' };
 export const PLAZO_CUMPLIDO =
   'Se cumplió el plazo sin pago. Si no mandó un comprobante, libera la cabaña.';
 /** Cancelar la reserva no anula su link (medido el 22-12-2026). */
-const linkVivo = (r: { link_pago: string | null }) =>
-  r.link_pago ? ' Su link de pago sigue vivo: anúlalo en Aloha.' : '';
+type FinDelLink = 'sin_link' | 'anulado' | 'vivo' | 'con_plata';
+const DEL_LINK: Record<FinDelLink, string> = {
+  sin_link: '',
+  anulado: ' Su link de pago quedó anulado.',
+  vivo: ' Su link de pago sigue vivo: anúlalo en Aloha.',
+  con_plata: ' Su link de pago tiene un pago hecho o en camino.',
+};
 const pesos = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
 /** La pantalla pide el chat a cada rato: a Aloha, una vez por minuto. */
 const MIRADA_MS = 60_000;
 
 /** Un link pagado o con la plata en camino: esa cabaña no se suelta. */
-const CON_PLATA = ['completed', 'in_transit'];
+const CON_PLATA = ['completed', 'in_transit', 'processing'];
 
 /**
  * EL PAGO DE LA RESERVA DEL CHAT (doc 28 §23). El link lo aprueba una persona,
@@ -53,6 +59,7 @@ export class PagoDeLaReservaService {
     private readonly chats: ConversacionesRepository,
     private readonly conector: ConectorDeAlohaService,
     private readonly aloha: AlohaClient,
+    private readonly pagos: LinksDePagoClient,
     private readonly config: ConfigService,
     private readonly logger: PinoLogger,
   ) {
@@ -126,6 +133,24 @@ export class PagoDeLaReservaService {
     );
   }
 
+  /** Anula los links. Uno que no se pudo queda vivo y la nota lo dice. */
+  private async anular(urls: (string | null)[]): Promise<FinDelLink> {
+    let fin: FinDelLink = 'sin_link';
+    for (const url of new Set(urls)) {
+      if (!url) continue;
+      try {
+        const estado = await this.pagos.anular(url);
+        if (CON_PLATA.includes(estado)) return 'con_plata';
+        if (estado === 'active') fin = 'vivo';
+        else if (fin === 'sin_link') fin = 'anulado';
+      } catch (error) {
+        this.logger.warn(`un link quedó sin anular: ${mensajeDe(error)}`);
+        fin = 'vivo';
+      }
+    }
+    return fin;
+  }
+
   /** Mira en Aloha las que esperan pago. Una que falla no frena al resto. */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async revisar(): Promise<void> {
@@ -192,12 +217,16 @@ export class PagoDeLaReservaService {
           'por_revisar',
           `Ojo: la reserva está cancelada en Aloha y tiene ${pesos(pagado)} pagados.`,
         );
-      if (r.estado === 'reservada')
-        await quedar(
-          'liberada',
-          `La reserva se canceló en Aloha.${linkVivo(r)}`,
-        );
-      return;
+      if (r.estado !== 'reservada') return;
+      const fin: FinDelLink = !r.link_pago
+        ? 'sin_link'
+        : this.conector.puedeReservar
+          ? await this.anular([r.link_pago])
+          : 'vivo';
+      return quedar(
+        fin === 'con_plata' ? 'por_revisar' : 'liberada',
+        `La reserva se canceló en Aloha.${DEL_LINK[fin]}`,
+      );
     }
     if (r.estado === 'liberada') return;
     if (pagado > 0)
@@ -241,6 +270,8 @@ export class PagoDeLaReservaService {
     );
     if (!r) throw new ConflictException('Esa reserva ya cambió.');
     const reserva = r.aloha_reserva_id;
+    // La cambia el pedido de más abajo.
+    let fin = (r.link_pago ? 'vivo' : 'sin_link') as FinDelLink;
     try {
       const antes = await this.aloha.reserva(reserva);
       const conPlata = await this.conector.paraReservar(
@@ -252,7 +283,15 @@ export class PagoDeLaReservaService {
             links.some((l) => CON_PLATA.includes(l.estado))
           )
             return true;
-          if (antes.status !== 'pending') return false;
+          if (!['pending', 'cancelled'].includes(antes.status ?? ''))
+            return false;
+          // Primero el link: si justo lo pagaron, la cabaña no se suelta.
+          fin = await this.anular([
+            r.link_pago,
+            ...links.filter((l) => l.estado === 'active').map((l) => l.url),
+          ]);
+          if (fin === 'con_plata') return true;
+          if (antes.status === 'cancelled') return false;
           const vista = (await llamar('prepare_change_booking_status', {
             booking_id: reserva,
             status: 'cancelled',
@@ -275,7 +314,7 @@ export class PagoDeLaReservaService {
     const ahora = await this.aloha.reserva(reserva).catch(() => null);
     if (ahora?.status !== 'cancelled')
       throw new BadGatewayException(
-        'Aloha no la canceló. Mírala en Aloha o intenta de nuevo.',
+        `Aloha no la canceló.${fin === 'anulado' ? DEL_LINK.anulado : ''} Mírala en Aloha o intenta de nuevo.`,
       );
     await this.repo.pasar(empresa, chatId, id, 'reservada', {
       estado: 'liberada',
@@ -286,7 +325,7 @@ export class PagoDeLaReservaService {
     await this.nota(
       empresa,
       chatId,
-      `Liberada en Aloha: ${r.cabana}.${linkVivo(r)}`,
+      `Liberada en Aloha: ${r.cabana}.${DEL_LINK[fin]}`,
       {
         id: user.id,
         nombre: user.full_name,
