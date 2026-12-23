@@ -122,7 +122,7 @@ export class ReservasDelChatService {
       tarifa: o.tarifa,
       llegada: visto.llegada,
       salida: visto.salida,
-      personas: visto.personas,
+      personas: p.personas,
       total: o.total,
     };
   }
