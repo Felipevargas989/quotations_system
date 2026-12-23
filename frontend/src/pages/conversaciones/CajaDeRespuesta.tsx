@@ -7,12 +7,10 @@ import {
   avisarQueEscribo,
   getRespuestas,
   responder,
-  type ReservaDelChat,
   type RespuestaGuardada,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
-import Reserva from "./Reserva";
 import Respuestas from "./Respuestas";
 import Sugerencia from "./Sugerencia";
 import { mostrarEnviando } from "./alInstante";
@@ -32,7 +30,6 @@ export default function CajaDeRespuesta({
   chat,
   activo,
   esperaRespuesta,
-  reserva,
   aviso,
   onEnviado,
 }: {
@@ -40,7 +37,6 @@ export default function CajaDeRespuesta({
   readonly activo: boolean;
   /** El mensaje del cliente que sigue sin respuesta, si lo hay. */
   readonly esperaRespuesta: number | null;
-  readonly reserva: ReservaDelChat | null;
   readonly aviso: React.ReactNode;
   readonly onEnviado: () => unknown;
 }) {
@@ -152,17 +148,6 @@ export default function CajaDeRespuesta({
 
   return (
     <>
-      {reserva && (
-        <Reserva
-          chat={chat}
-          reserva={reserva}
-          onCambio={onEnviado}
-          onAvisar={(t) => {
-            escribir(t);
-            caja.current?.focus();
-          }}
-        />
-      )}
       {/* Con algo escrito en la caja, manda lo de la persona. */}
       {activo &&
         esperaRespuesta !== null &&

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, PenLine, StickyNote } from "lucide-react";
 import MenuDeAcciones from "../../components/MenuDeAcciones";
 import { toast } from "../../components/toast/Toast";
+import { useAuth } from "../../contexts/AuthContext";
 import {
   cambiarEstado,
   getChat,
@@ -21,7 +22,9 @@ import CajaDeNota from "./CajaDeNota";
 import CajaDeRespuesta from "./CajaDeRespuesta";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
+import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
+import { guardarBorrador, leerBorrador } from "./borradores";
 import {
   MOTIVO_DE_CIERRE,
   conNotas,
@@ -122,7 +125,10 @@ export default function Chat({
   const qc = useQueryClient();
   const { id } = deLaLista;
   const fin = useRef<HTMLDivElement>(null);
+  const quien = useAuth().user?.id ?? "";
   const [anotando, setAnotando] = useState(false);
+  // Cada aviso escrito desde la reserva: la caja parte de nuevo con él.
+  const [avisos, setAvisos] = useState(0);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
@@ -137,11 +143,12 @@ export default function Chat({
   const mensajes = data?.mensajes ?? [];
   const ultimo = mensajes[mensajes.length - 1]?.id;
   const notas = data?.notas ?? [];
+  const reserva = data?.reserva ?? null;
   const ultimaNota = notas[notas.length - 1]?.id;
 
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "nearest" });
-  }, [ultimo, ultimaNota]);
+  }, [ultimo, ultimaNota, reserva?.id, reserva?.estado]);
 
   // Con el chat a la vista, lo que llega queda leído.
   useEffect(() => {
@@ -270,6 +277,20 @@ export default function Chat({
             {data.cierre.autor_nombre ?? "Equipo"}
           </p>
         )}
+        {/* Entre los mensajes: para aprobarla hay que poder leer el chat. */}
+        {reserva && (
+          <Reserva
+            chat={id}
+            reserva={reserva}
+            onCambio={refrescar}
+            onAvisar={(t) => {
+              const antes = leerBorrador(quien, id).trim();
+              guardarBorrador(quien, id, antes ? `${antes}\n${t}` : t);
+              setAnotando(false);
+              setAvisos((n) => n + 1);
+            }}
+          />
+        )}
         <div ref={fin} />
       </div>
 
@@ -310,10 +331,10 @@ export default function Chat({
         <CajaDeNota chat={id} onGuardada={refrescar} />
       ) : (
         <CajaDeRespuesta
+          key={avisos}
           chat={id}
           activo={Boolean(canal?.activo)}
           esperaRespuesta={cerrada ? null : esperaRespuesta(mensajes)}
-          reserva={data?.reserva ?? null}
           onEnviado={refrescar}
           aviso={
             <span className={horas ? "text-gray-500" : "text-amber-700"}>
