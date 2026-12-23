@@ -125,6 +125,8 @@ export default function Chat({
   const qc = useQueryClient();
   const { id } = deLaLista;
   const fin = useRef<HTMLDivElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const alFinal = useRef(true);
   const quien = useAuth().user?.id ?? "";
   const [anotando, setAnotando] = useState(false);
   // Cada aviso escrito desde la reserva: la caja parte de nuevo con él.
@@ -149,6 +151,17 @@ export default function Chat({
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "nearest" });
   }, [ultimo, ultimaNota, reserva?.id, reserva?.estado]);
+
+  // Al aparecer la sugerencia el chat se achica: lo último (la reserva por
+  // aprobar) tiene que seguir a la vista, salvo que se esté leyendo arriba.
+  useEffect(() => {
+    if (!lista.current) return;
+    const vigia = new ResizeObserver(() => {
+      if (alFinal.current) fin.current?.scrollIntoView({ block: "nearest" });
+    });
+    vigia.observe(lista.current);
+    return () => vigia.disconnect();
+  }, []);
 
   // Con el chat a la vista, lo que llega queda leído.
   useEffect(() => {
@@ -247,7 +260,13 @@ export default function Chat({
         <ACargo conversacion={conversacion} onCambio={refrescar} />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3">
+      <div
+        ref={lista}
+        onScroll={({ currentTarget: c }) => {
+          alFinal.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
+        }}
+        className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3"
+      >
         {isLoading && <p className="text-sm text-gray-500">Cargando…</p>}
         {isError && (
           <p className="text-sm text-red-700">
