@@ -15,7 +15,6 @@ import {
   type Llamar,
 } from 'src/aloha/conector/mcp';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
-import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import type { User } from 'src/users/entities/user.entity';
 import { ConversacionesRepository } from '../conversaciones.repository';
 import { linkCreado, linksDe, unaNoche } from './links';
@@ -25,6 +24,8 @@ import {
 } from './reservas.repository';
 
 const EVENTIA = { id: null, nombre: 'Eventia' };
+export const PLAZO_CUMPLIDO =
+  'Se cumplió el plazo sin pago. Si no mandó un comprobante, libera la cabaña.';
 const pesos = (n: number) => `$${n.toLocaleString('es-CL')}`;
 
 /** La pantalla pide el chat a cada rato: a Aloha, una vez por minuto. */
@@ -36,8 +37,8 @@ const CON_PLATA = ['completed', 'in_transit'];
 /**
  * EL PAGO DE LA RESERVA DEL CHAT (doc 28 §23). El link lo aprueba una persona,
  * porque Aloha lo pide para cada cambio. Que se pagó lo dice Aloha, nunca el
- * cliente. Sin pago al cumplirse el plazo, la cabaña se suelta sola; ante
- * cualquier duda, no.
+ * cliente. Sin pago al cumplirse el plazo, avisa; soltar la cabaña también lo
+ * aprueba una persona.
  */
 @Injectable()
 export class PagoDeLaReservaService {
@@ -203,40 +204,83 @@ export class PagoDeLaReservaService {
         'confirmada',
         'La reserva se confirmó en Aloha, sin pago registrado.',
       );
-    if (await this.seSuelta(empresa, r)) {
-      const c = await this.aloha.cancelarReserva(r.aloha_reserva_id);
-      if (c.status !== 'cancelled')
-        throw new Error(`Aloha la dejó en ${c.status ?? 'nada'}`);
-      await quedar(
-        'liberada',
-        `Pasaron las 48 horas sin pago: ${r.cabana} quedó libre en Aloha.`,
-      );
-    }
+    await this.avisarPlazo(empresa, r);
   }
 
-  /** Solo sin ninguna señal de pago. */
-  private async seSuelta(empresa: number, r: ReservaEnAloha) {
-    if (!this.conector.puedeReservar) return false;
-    if (!r.vence_en || Date.parse(r.vence_en) > Date.now()) return false;
-    // El día de la llegada ya lo ve recepción.
-    if (r.llegada <= hoyEnChile()) return false;
-    // Un archivo después de reservar puede ser el comprobante.
-    const mensajes = await this.chats.mensajes(r.conversacion_id, empresa);
-    const desde = Date.parse(r.resuelta_en ?? '') || 0;
-    if (
-      mensajes.some(
-        (m) =>
-          m.sentido === 'entra' &&
-          m.adjuntos.length > 0 &&
-          Date.parse(m.enviado_en) > desde,
-      )
-    )
-      return false;
-    // Sin poder leer los links no se sabe: no se suelta.
-    const links = await this.conector.conAloha(empresa, (llamar) =>
-      this.links(llamar, r.aloha_reserva_id),
+  /** Se cumplió el plazo sin pago: el chat vuelve a la bandeja, una vez. Suelta
+   *  una persona: la llave de sistema no cancela lo que no creó (404) y la otra
+   *  vía exige que alguien confirme. */
+  private async avisarPlazo(empresa: number, r: ReservaEnAloha) {
+    if (!r.vence_en || Date.parse(r.vence_en) > Date.now()) return;
+    const chat = r.conversacion_id;
+    const notas = await this.chats.notas(chat, empresa);
+    if (notas.some((n) => n.texto === PLAZO_CUMPLIDO)) return;
+    await this.chats.anotar(chat, empresa, PLAZO_CUMPLIDO, EVENTIA);
+    await this.chats.cambiar(chat, empresa, {
+      estado: 'persona',
+      pospuesta_hasta: null,
+      sin_leer: 1,
+    });
+  }
+
+  /** Cancela en Aloha una reserva sin pago. La aprobó una persona. */
+  async liberar(user: User, chatId: number, id: number): Promise<void> {
+    if (!this.conector.puedeReservar)
+      throw new BadRequestException(
+        'Liberar cabañas desde el chat todavía está apagado.',
+      );
+    const empresa = user.company_id;
+    const r = (await this.repo.enAloha(empresa, chatId)).find(
+      (x) => x.id === id && x.estado === 'reservada',
     );
-    return !!links && !links.some((l) => CON_PLATA.includes(l.estado));
+    if (!r) throw new ConflictException('Esa reserva ya cambió.');
+    const reserva = r.aloha_reserva_id;
+    try {
+      const antes = await this.aloha.reserva(reserva);
+      const conPlata = await this.conector.paraReservar(
+        empresa,
+        async (llamar) => {
+          const links = await this.links(llamar, reserva);
+          if (
+            Number(antes.paid_amount ?? 0) > 0 ||
+            links.some((l) => CON_PLATA.includes(l.estado))
+          )
+            return true;
+          if (antes.status !== 'pending') return false;
+          const vista = (await llamar('prepare_change_booking_status', {
+            booking_id: reserva,
+            status: 'cancelled',
+          })) as { confirmation_id?: unknown };
+          await llamar('confirm_action', {
+            confirmation_id: vista.confirmation_id,
+          });
+          return false;
+        },
+      );
+      if (conPlata)
+        throw new ConflictException(
+          'Tiene un pago hecho o en camino: no se liberó.',
+        );
+    } catch (error) {
+      if (error instanceof ConflictException) throw error;
+      // Puede haberse cancelado igual: lo dice la lectura que sigue.
+      this.logger.warn(`al liberar la reserva ${id}: ${mensajeDe(error)}`);
+    }
+    const ahora = await this.aloha.reserva(reserva).catch(() => null);
+    if (ahora?.status !== 'cancelled')
+      throw new BadGatewayException(
+        'Aloha no la canceló. Mírala en Aloha o intenta de nuevo.',
+      );
+    await this.repo.pasar(empresa, chatId, id, 'reservada', {
+      estado: 'liberada',
+      pagado: 0,
+      resuelta_por: user.id,
+      resuelta_por_nombre: user.full_name,
+    });
+    await this.nota(empresa, chatId, `Liberada en Aloha: ${r.cabana}.`, {
+      id: user.id,
+      nombre: user.full_name,
+    });
   }
 
   private async nota(

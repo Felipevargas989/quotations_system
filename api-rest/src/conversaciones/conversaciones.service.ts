@@ -452,6 +452,12 @@ export class ConversacionesService {
     return this.reservas.delChat(user.company_id, id);
   }
 
+  async liberarReserva(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.pagos.liberar(user, id, cual);
+    return this.reservas.delChat(user.company_id, id);
+  }
+
   async descartarReserva(id: number, user: User, cual: number) {
     await this.exigir(id, user);
     await this.reservas.descartar(user, id, cual);

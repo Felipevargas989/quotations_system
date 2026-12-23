@@ -251,6 +251,18 @@ export class ConversacionesController {
     return this.conversaciones.crearLink(id, user, cual);
   }
 
+  // Cancela en Aloha la que no se pagó (§23).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/reserva/:cual/liberar')
+  liberarReserva(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.liberarReserva(id, user, cual);
+  }
+
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Patch(':id/reserva/:cual/descartar')

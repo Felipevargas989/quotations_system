@@ -3,7 +3,7 @@
 -- ============================================================
 -- Doc 28 §23. La reserva hecha desde un chat lleva su link de pago, queda
 -- `confirmada` cuando Aloha registra el pago (o alguien la confirma allá) y
--- `liberada` cuando se cancela: a las 48 horas sin pago, o a mano en Aloha.
+-- `liberada` cuando se cancela, desde el chat o en Aloha.
 --
 -- `link_pedido_en` se toma en un solo paso: dos personas a la vez no crean
 -- dos links.

@@ -1183,16 +1183,16 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   pasa a «Reserva confirmada». Si la cancelan allá, también se entera. Lo mismo
   al abrir el chat, a lo más una vez por minuto: en el laboratorio los relojes
   están apagados y es la única vía.
-- **A las 48 horas sin pago la cabaña se suelta sola.** Esto va por la llave de
-  sistema de Aloha, la misma que libera las cabañas de grupos, no por la
-  conexión para asistentes.
-- **No se suelta** si el cliente mandó un archivo después de reservar (puede ser
-  el comprobante), si el link está pagado o con el pago en camino, si no se
-  pueden leer los links, si ya es el día de la llegada o si `ALOHA_RESERVAS`
-  está apagado. Queda «Se cumplió el plazo sin pago» y lo ve una persona.
+- **A las 48 horas sin pago** el chat vuelve a la bandeja con el aviso, y una
+  persona toca «Liberar cabaña». **Sola no se puede** (medido el 22-12-2026): la
+  llave de sistema solo cancela lo que creó ella (404 con esta) y la conexión
+  para asistentes exige que alguien confirme cada cambio. Va en las preguntas
+  para Aloha, junto con reservar sin un toque.
+- **No se libera** si hay un pago hecho o en camino, o si no se pueden leer los
+  links. Después de cancelar se vuelve a leer en Aloha antes de decir que quedó
+  libre.
 - **Una transferencia** no la ve Eventia hasta que alguien la registra en
-  Aloha. Si el cliente solo lo escribe, sin mandar el comprobante, la cabaña se
-  suelta igual.
+  Aloha: por eso, antes de liberar, pregunta por el comprobante.
 - **Si pagan después de soltada**, avisa: «está cancelada en Aloha y tiene $X
   pagados». Se mira por 7 días.
 - **Sin medir** (hace falta una reserva real): la forma de la respuesta al crear
