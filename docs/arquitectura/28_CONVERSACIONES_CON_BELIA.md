@@ -1283,3 +1283,9 @@ acá»*. Sin migración.
   de los ensayos no cuenta para la racha: queda sin `resuelta_por`.
 - **La hora tope de las 19:00** es la que ya regía; Felipe está viendo si pasa
   a las 20:00.
+- **Primer ensayo en el laboratorio (22-12-2026):** dio el valor real, reservó
+  sola, mandó monto, plazo y link, confirmó el pago simulado y pasó a una
+  persona la pregunta por la devolución. Con «resérvala al tiro» sin haber
+  visto el precio, primero lo dio. Demora entre 14 y 23 segundos, 10 de ellos
+  de espera. **Por afinar:** cuando atiende sola todavía dice que el equipo lo
+  aprueba.
