@@ -21,6 +21,8 @@ export interface DatosDelEvento {
   /** Qué quieren, con sus palabras. */
   pedido: string;
   tipo_cliente: string;
+  /** El club o grupo, si lo dijo: es el cliente; `nombre`, el contacto. */
+  grupo: string | null;
   nombre: string;
   telefono: string | null;
   correo: string | null;
@@ -51,7 +53,7 @@ const A_MEDIAS_MS = 5 * 60_000;
 
 const TABLA = 'cotizaciones_de_conversacion';
 const COLUMNAS =
-  'id, estado, tipo_evento, fecha, fecha_termino, adultos, ninos, alojan, pedido, tipo_cliente, nombre, telefono, correo, cotizacion_id, por_revisar, resuelta_en, resuelta_por, cotizacion:quotations ( quotation_number, total_amount, quotation_status, event_date, people_count )';
+  'id, estado, tipo_evento, fecha, fecha_termino, adultos, ninos, alojan, pedido, tipo_cliente, grupo, nombre, telefono, correo, cotizacion_id, por_revisar, resuelta_en, resuelta_por, cotizacion:quotations ( quotation_number, total_amount, quotation_status, event_date, people_count )';
 
 @Injectable()
 export class CotizacionesDelChatRepository {

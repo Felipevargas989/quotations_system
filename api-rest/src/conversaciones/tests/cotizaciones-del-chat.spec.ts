@@ -91,7 +91,7 @@ const armar = (
     guardada?: object;
     q?: object;
     total?: number;
-    nota?: string;
+    dudas?: string[];
     parecidos?: object[];
     graves?: string[];
     tope?: boolean;
@@ -148,7 +148,7 @@ const armar = (
         ? Promise.reject(o.alGenerar)
         : Promise.resolve({
             total_amount: o.total ?? 500000,
-            nota: o.nota ?? '',
+            por_revisar: o.dudas ?? [],
           }),
     ),
   };
@@ -229,7 +229,7 @@ describe('crearla', () => {
     ['alojan', { guardada: { alojan: true } }, 'cabañas'],
     ['descuento', { q: { discount_percentage: 15 } }, 'descuento'],
     ['grave', { graves: ['Falta el almuerzo.'] }, 'Falta el almuerzo'],
-    ['no tenemos algo', { nota: 'NO TENEMOS karaoke' }, 'karaoke'],
+    ['no tenemos algo', { dudas: ['No va: karaoke'] }, 'karaoke'],
     [
       'encima',
       { guardada: { fecha: new Date().toISOString().slice(0, 10) } },
@@ -254,6 +254,38 @@ describe('crearla', () => {
     const r = await x.servicio.crear(YO, CHAT, 4);
     expect(x.clientes.create).toHaveBeenCalled();
     expect(r.por_revisar.join()).toContain('Pedro Otro');
+  });
+
+  it('el mismo dominio de correo solo importa si es de una institución', async () => {
+    const parecido = (tipo: string) => ({
+      parecidos: [
+        { cliente_id: 'x', nombre: 'Otro', tipo, motivos: ['dominio'] },
+      ],
+    });
+    const particular = await armar(parecido('Particulares')).servicio.crear(
+      YO,
+      CHAT,
+      4,
+    );
+    expect(particular.por_revisar).toEqual([]);
+    const empresa = await armar(parecido('Empresas')).servicio.crear(
+      YO,
+      CHAT,
+      4,
+    );
+    expect(empresa.por_revisar.join()).toContain('Otro');
+  });
+
+  it('un club es el cliente, y la persona su contacto', async () => {
+    const x = armar({ guardada: { grupo: 'Club Los Aromos' } });
+    await x.servicio.crear(YO, CHAT, 4);
+    expect(x.clientes.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Club Los Aromos',
+        contact_person: 'Ana Prueba',
+      }),
+      1,
+    );
   });
 
   it('mismo correo y nombre: usa su ficha, y si es de empresa lo avisa', async () => {

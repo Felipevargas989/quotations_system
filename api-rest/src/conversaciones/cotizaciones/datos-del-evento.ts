@@ -73,6 +73,9 @@ export const eventoDe = (
   const nombre = texto('nombre');
   if (!loEscribio(nombre) || nombre.length > 120)
     return { problema: 'Falta a nombre de quién va: pregúntaselo.' };
+  const grupo = texto('grupo');
+  if (grupo && (!loEscribio(grupo) || grupo.length > 120))
+    return { problema: 'Escribe el nombre del grupo tal como lo dijo.' };
   const correo = texto('correo').toLowerCase();
   if (correo && !escrito.correos.has(correo))
     return { problema: 'Ese correo no es el que escribió: pídeselo.' };
@@ -92,6 +95,7 @@ export const eventoDe = (
     alojan: pedido.alojan === true || (!!termino && termino !== fecha),
     pedido: quieren,
     tipo_cliente,
+    grupo: grupo && grupo !== nombre ? grupo : null,
     nombre,
     telefono: suyo ?? telefono,
     correo: correo || null,
