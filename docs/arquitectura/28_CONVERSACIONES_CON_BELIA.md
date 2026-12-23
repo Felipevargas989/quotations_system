@@ -1195,9 +1195,14 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   Aloha: por eso, antes de liberar, pregunta por el comprobante.
 - **Si pagan después de soltada**, avisa: «está cancelada en Aloha y tiene $X
   pagados». Se mira por 7 días.
-- **Cancelar la reserva NO anula su link:** sigue «Waiting for payment» y sin
-  vencimiento. La conexión no trae cómo anularlo: se hace a mano en Aloha, y la
-  nota del chat lo pide al liberar.
+- **Cancelar la reserva NO anula su link:** sigue pagable y sin vencimiento. Al
+  liberar, Eventia lo anula **antes** de soltar la cabaña con la API de pagos de
+  Aloha (`DELETE /payment-links/{id}`, llave aparte `ALOHA_PAGOS_KEY`; el id es
+  el final de la dirección del link). Si justo lo pagaron, no la suelta. Sin la
+  llave, o si falla, la libera igual y la nota pide anularlo a mano. También lo
+  anula si la reserva se canceló en Aloha.
+- **La API de pagos manda sobre la de reservas:** recién anulado el link de la
+  VDSQ-001034, pagos decía `cancelled` y `get_payment_links`, todavía `active`.
 - **Prueba real del 22-12-2026** (VDSQ-001034, cabaña para 2, $48.000): reserva,
   link, aviso con el link, plazo cumplido y «Liberar cabaña». Quedó cancelada
   en Aloha y la cabaña volvió a estar disponible. **Sin probar:** un pago de

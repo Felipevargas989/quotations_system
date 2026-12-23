@@ -10,6 +10,7 @@ import { ConectorDeAlohaService } from './conector/conector.service';
 import { ConexionConAlohaRepository } from './conector/conexion.repository';
 import { VueltaDeAlohaController } from './conector/vuelta.controller';
 import { EstadiasDeAlohaService } from './estadias.service';
+import { LinksDePagoClient } from './links-de-pago.client';
 import { PagosDeAlohaRepository } from './pagos.repository';
 import { ReservasDeAlohaRepository } from './reservas.repository';
 
@@ -28,6 +29,7 @@ import { ReservasDeAlohaRepository } from './reservas.repository';
     CierresDeCabanasRepository,
     AlohaRepository,
     AlohaClient,
+    LinksDePagoClient,
     ReservasDeAlohaRepository,
     PagosDeAlohaRepository,
     ConectorDeAlohaService,
@@ -38,6 +40,8 @@ import { ReservasDeAlohaRepository } from './reservas.repository';
   // Cotizaciones libera las cabañas al anular o cambiar la fecha (§5.2).
   exports: [
     AlohaClient,
+    // Anular el link de una reserva del chat (doc 28 §23).
+    LinksDePagoClient,
     ReservasDeAlohaRepository,
     CierresDeCabanasService,
     // El canal de la reserva, para el cobro en recepción (doc 26 §7).

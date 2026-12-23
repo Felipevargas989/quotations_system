@@ -43,6 +43,7 @@ const armar = (
     apagado?: boolean;
     tomado?: boolean;
     sinConexion?: boolean;
+    alAnular?: () => Promise<string>;
   } = {},
 ) => {
   const fila = { ...FILA, ...o.fila };
@@ -75,6 +76,9 @@ const armar = (
       .fn()
       .mockResolvedValue({ status: 'pending', paid_amount: '0', ...o.aloha }),
   };
+  const pagos = {
+    anular: jest.fn(o.alAnular ?? (() => Promise.resolve('cancelled'))),
+  };
   const usar = (_e: number, hacer: (l: typeof llamar) => unknown) =>
     Promise.resolve(o.sinConexion ? null : hacer(llamar));
   const servicio = new PagoDeLaReservaService(
@@ -87,12 +91,13 @@ const armar = (
       conAloha: usar,
     } as never,
     aloha as never,
+    pagos as never,
     { get: () => '1' } as never,
     mockPinoLogger() as never,
   );
   const llamadas = (que: string) =>
     llamar.mock.calls.filter(([q]) => q === que);
-  return { servicio, repo, chats, aloha, llamadas };
+  return { servicio, repo, chats, aloha, pagos, llamadas };
 };
 
 describe('el link', () => {
@@ -212,7 +217,7 @@ describe('las 48 horas', () => {
 
 describe('liberar', () => {
   it('la cancela y lo comprueba en Aloha', async () => {
-    const { servicio, repo, chats, aloha, llamadas } = armar({
+    const { servicio, repo, chats, aloha, pagos, llamadas } = armar({
       fila: { link_pago: LINK.checkout_url },
       links: [con(LINK)],
     });
@@ -234,6 +239,25 @@ describe('liberar', () => {
     expect(chats.anotar).toHaveBeenCalledWith(
       7,
       1,
+      expect.stringContaining('quedó anulado'),
+      expect.anything(),
+    );
+    expect(pagos.anular).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el link no se pudo anular, la libera y lo dice', async () => {
+    const { servicio, chats, aloha } = armar({
+      fila: { link_pago: LINK.checkout_url },
+      links: [con(LINK)],
+      alAnular: () => Promise.reject(new Error('403')),
+    });
+    aloha.reserva
+      .mockResolvedValueOnce({ status: 'pending', paid_amount: '0' })
+      .mockResolvedValueOnce({ status: 'cancelled' });
+    await servicio.liberar(USUARIO, 7, 3);
+    expect(chats.anotar).toHaveBeenCalledWith(
+      7,
+      1,
       expect.stringContaining('anúlalo en Aloha'),
       expect.anything(),
     );
@@ -241,6 +265,10 @@ describe('liberar', () => {
 
   it.each([
     ['ya pagó', { aloha: { paid_amount: '78000' } }],
+    [
+      'lo pagaron justo al anular el link',
+      { links: [con(LINK)], alAnular: () => Promise.resolve('completed') },
+    ],
     ['el pago va en camino', { links: [con({ status: 'in_transit' })] }],
     ['el link está pagado', { links: [con({ status: 'completed' })] }],
     ['no se pueden leer los links', { links: [{ items: [] }] }],
