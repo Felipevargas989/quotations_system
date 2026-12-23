@@ -106,6 +106,27 @@ export interface RespuestaGuardada {
   texto: string;
 }
 
+/** La reserva de cabaña de un chat (doc 28 §22). */
+export interface ReservaDelChat {
+  id: number;
+  estado: "preparada" | "creando" | "reservada" | "por_revisar";
+  cabana: string;
+  tarifa: string;
+  llegada: string;
+  salida: string;
+  personas: number;
+  total: number;
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  correo: string;
+  /** Hasta cuándo se guarda sin el pago. */
+  vence_en: string | null;
+  resuelta_por_nombre: string | null;
+  /** Si aquí está prendido reservar en Aloha. */
+  se_puede: boolean;
+}
+
 export type Vista =
   | "abiertas"
   | "sin_responder"
@@ -140,6 +161,8 @@ export const getChat = async (id: number) =>
     notas: Nota[];
     /** El último cierre, si está cerrado. */
     cierre: Cierre | null;
+    /** La cabaña que dejó lista BelIA, o que ya se reservó desde aquí. */
+    reserva: ReservaDelChat | null;
     /** Otra persona que está respondiendo ahora. */
     escribe: string | null;
   };
@@ -194,6 +217,21 @@ export const getSugerencia = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}/sugerencia`, "POST", {})) as
     | { estado: "lista"; sugerencia: SugerenciaDeBelia }
     | { estado: "nada" | "espera" | "sin_cupo" | "no_pudo" };
+
+/** Crea la reserva en Aloha: bloquea la cabaña de verdad. */
+export const reservarCabana = async (id: number, cual: number) =>
+  (await apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}`,
+    "POST",
+    {},
+  )) as ReservaDelChat | null;
+
+export const descartarReserva = async (id: number, cual: number) =>
+  apiRequest(
+    `${BASE}/${String(id)}/reserva/${String(cual)}/descartar`,
+    "PATCH",
+    {},
+  );
 
 export const descartarSugerencia = async (id: number, cual: number) =>
   apiRequest(

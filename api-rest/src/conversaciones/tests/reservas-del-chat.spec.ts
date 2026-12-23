@@ -1,0 +1,225 @@
+import { RechazoDeAloha } from 'src/aloha/conector/mcp';
+import type { User } from 'src/users/entities/user.entity';
+import { mockPinoLogger } from '../../testing/mocks';
+import type { Mensaje } from '../conversaciones.repository';
+import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
+
+/**
+ * LA RESERVA DESDE EL CHAT (doc 28 §22). Lo que no puede fallar: reservar dos
+ * veces, a otro precio, a nombre de alguien inventado, o decir que no quedó
+ * cuando no se sabe.
+ */
+const dice = (sentido: 'entra' | 'sale', texto: string) =>
+  ({ sentido, texto, estado: 'recibido', adjuntos: [] }) as unknown as Mensaje;
+const CHAT = [
+  dice('sale', 'Con desayuno son $156.000 en total. ¿Quieres reservarla?'),
+  dice(
+    'entra',
+    'Sí! Soy Ana Muñoz Prueba, 9 1111 2222, mi correo es ana@ejemplo.cl.',
+  ),
+];
+const PEDIDO = {
+  llegada: '2027-01-05',
+  salida: '2027-01-07',
+  personas: 2,
+  con_almuerzo: false,
+  nombre: 'Ana',
+  apellido: 'Munoz',
+  telefono: '911112222',
+  correo: 'Ana@ejemplo.cl',
+};
+const VISTO = {
+  llegada: '2027-01-05',
+  salida: '2027-01-07',
+  personas: 2,
+  cabanas: [
+    {
+      unidad_id: 'u2',
+      cabana: 'Cabaña para 2 Personas',
+      opciones: [
+        { tarifa_id: 'des', tarifa: 'Cabaña con desayuno', total: 156000 },
+        {
+          tarifa_id: 'alm',
+          tarifa: 'Cabaña con desayuno y almuerzo',
+          total: 199600,
+        },
+      ],
+    },
+  ],
+};
+const FILA = {
+  id: 3,
+  unidad_id: 'u2',
+  cabana: 'Cabaña para 2 Personas',
+  tarifa_id: 'des',
+  tarifa: 'Cabaña con desayuno',
+  llegada: '2027-01-05',
+  salida: '2027-01-07',
+  personas: 2,
+  total: 156000,
+  nombre: 'Ana',
+  apellido: 'Munoz',
+  telefono: '+56911112222',
+  correo: 'ana@ejemplo.cl',
+};
+const USUARIO = { id: 'u1', company_id: 1, full_name: 'Equipo' } as User;
+const VISTA = {
+  confirmation_id: 'c1',
+  preview: { changes: [{ field: 'total', to: '156.000 CLP' }] },
+};
+
+const armar = (
+  o: {
+    visto?: object;
+    vista?: object;
+    confirma?: () => Promise<unknown>;
+    tomada?: boolean;
+    apagado?: boolean;
+  } = {},
+) => {
+  const llamar = jest.fn<Promise<unknown>, [string, object]>((que) =>
+    que === 'confirm_action'
+      ? (o.confirma?.() ?? Promise.resolve({ booking: { id: 'b1' } }))
+      : Promise.resolve(o.vista ?? VISTA),
+  );
+  const repo = {
+    pasar: jest
+      .fn()
+      .mockResolvedValue(FILA)
+      .mockResolvedValueOnce(o.tomada ? null : FILA),
+  };
+  const servicio = new ReservasDelChatService(
+    repo as never,
+    { anotar: jest.fn().mockResolvedValue(undefined) } as never,
+    { ver: jest.fn().mockResolvedValue(o.visto ?? VISTO) } as never,
+    {
+      puedeReservar: !o.apagado,
+      paraReservar: (_e: number, hacer: (l: typeof llamar) => unknown) =>
+        hacer(llamar),
+    } as never,
+    { get: () => 'prop' } as never,
+    mockPinoLogger() as never,
+  );
+  const quedo = () =>
+    (
+      repo.pasar.mock.calls.at(-1) as [number, number, number, string, object]
+    )[4];
+  const confirmo = () =>
+    llamar.mock.calls.some(([q]) => q === 'confirm_action');
+  return { servicio, repo, llamar, quedo, confirmo };
+};
+
+describe('preparar', () => {
+  it('deja los datos del cliente y la tarifa que eligió', async () => {
+    expect(await armar().servicio.preparar(1, PEDIDO, CHAT)).toEqual({
+      datos: expect.objectContaining({
+        tarifa_id: 'des',
+        total: 156000,
+        telefono: '+56911112222',
+        correo: 'ana@ejemplo.cl',
+      }) as unknown,
+    });
+  });
+
+  it.each([
+    ['un correo que no escribió', { correo: 'otra@ejemplo.cl' }, 'correo'],
+    ['un correo a medias', { correo: 'na@ejemplo.cl' }, 'correo'],
+    ['un teléfono que no escribió', { telefono: '933334444' }, 'teléfono'],
+    ['sin apellido', { apellido: '' }, 'apellido'],
+    ['un apellido inventado', { apellido: 'Rojas' }, 'apellido'],
+    ['un total que no se le ha dicho', { con_almuerzo: true }, '199.600'],
+  ])('no la deja lista con %s', async (_q, cambio, dice) => {
+    const r = await armar().servicio.preparar(
+      1,
+      { ...PEDIDO, ...cambio },
+      CHAT,
+    );
+    expect(r).toEqual({ problema: expect.stringContaining(dice) as string });
+  });
+
+  it('sin cabaña libre lo dice', async () => {
+    const { servicio } = armar({ visto: { cabanas: [], aviso: 'No queda' } });
+    expect(await servicio.preparar(1, PEDIDO, CHAT)).toEqual({
+      problema: 'No queda',
+    });
+  });
+});
+
+describe('reservar', () => {
+  it('la crea con lo aprobado y queda con plazo', async () => {
+    const { servicio, llamar, quedo } = armar();
+    await servicio.reservar(USUARIO, 7, 3);
+    expect(llamar).toHaveBeenNthCalledWith(
+      1,
+      'prepare_create_booking',
+      expect.objectContaining({
+        unit_id: 'u2',
+        rate_plan_id: 'des',
+        start_date: '2027-01-05',
+        contact_email: 'ana@ejemplo.cl',
+      }),
+    );
+    expect(llamar).toHaveBeenLastCalledWith('confirm_action', {
+      confirmation_id: 'c1',
+    });
+    expect(quedo()).toMatchObject({
+      estado: 'reservada',
+      aloha_reserva_id: 'b1',
+      vence_en: expect.any(String) as string,
+    });
+  });
+
+  it.each([
+    ['está apagado', { apagado: true }],
+    ['otra persona ya la tomó', { tomada: true }],
+  ])('no llama a Aloha si %s', async (_q, o) => {
+    const { servicio, llamar } = armar(o);
+    await expect(servicio.reservar(USUARIO, 7, 3)).rejects.toThrow();
+    expect(llamar).not.toHaveBeenCalled();
+  });
+
+  it('si el valor cambió, no reserva y vence', async () => {
+    const { servicio, confirmo, quedo } = armar({
+      visto: {
+        ...VISTO,
+        cabanas: [
+          {
+            ...VISTO.cabanas[0],
+            opciones: [{ ...VISTO.cabanas[0].opciones[0], total: 160000 }],
+          },
+        ],
+      },
+    });
+    await expect(servicio.reservar(USUARIO, 7, 3)).rejects.toThrow('cambiaron');
+    expect(confirmo()).toBe(false);
+    expect(quedo()).toMatchObject({ estado: 'vencida' });
+  });
+
+  it('no confirma si la vista previa trae otro total', async () => {
+    const { servicio, confirmo, quedo } = armar({
+      vista: { ...VISTA, preview: { changes: [] } },
+    });
+    await expect(servicio.reservar(USUARIO, 7, 3)).rejects.toThrow();
+    expect(confirmo()).toBe(false);
+    expect(quedo()).toMatchObject({ estado: 'preparada' });
+  });
+
+  it.each([
+    ['Aloha dice que no', new RechazoDeAloha('no'), 'preparada'],
+    ['Aloha no contesta', new Error('timeout'), 'por_revisar'],
+  ])('al confirmar, si %s', async (_q, error, estado) => {
+    const { servicio, quedo } = armar({
+      confirma: () => Promise.reject(error),
+    });
+    await expect(servicio.reservar(USUARIO, 7, 3)).rejects.toThrow();
+    expect(quedo()).toMatchObject({ estado });
+  });
+
+  it('confirmada sin número, hay que mirarla en Aloha', async () => {
+    const { servicio, quedo } = armar({
+      confirma: () => Promise.resolve({ status: 'ok' }),
+    });
+    await servicio.reservar(USUARIO, 7, 3);
+    expect(quedo()).toMatchObject({ estado: 'por_revisar' });
+  });
+});

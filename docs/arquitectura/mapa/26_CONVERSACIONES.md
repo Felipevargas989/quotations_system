@@ -55,11 +55,11 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 4. Las tablas (migraciones 256 a 261)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`; la 262, `reservas_de_conversacion`.
 
 ## 5. Variables del motor
 
-`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla).
+`META_APP_SECRET` (firma los avisos y cifra las llaves), `META_VERIFY_TOKEN` y `META_APP_ID` (reconoce el eco de lo que mandó Eventia). Sin la primera, la puerta responde 503. De la sugerencia: `MODELO_ATENDER` (de fábrica, Sonnet) y `TOPE_ATENDER_USD` (50 al mes por empresa, aparte del cupo de la ventanilla). De la reserva: `ALOHA_RESERVAS` (`si` la prende; apagada, la tarjeta se ve pero no reserva).
 
 ## 6. Reglas
 
@@ -77,6 +77,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **Los archivos** se copian al depósito privado apenas llegan, solo desde servidores de Meta y hasta 25 MB. La ruta no sale del motor: se abren por su puerta, que revisa el canal. Si el cliente borra el mensaje, se borra la copia.
 - Un cierre es una fila en `cierres_de_conversacion`: un chat que se reabre y se cierra de nuevo cuenta dos veces.
 - **La sugerencia nunca sale sola** (doc 28 §18): BelIA no tiene puerta para enviar. Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. No ve notas, cotizaciones, pagos ni otros chats.
+- **La reserva la aprueba una persona** (doc 28 §22): `preparar_reserva` solo guarda la tarjeta, con datos que el cliente escribió y un total que ya vio. `ReservasDelChatService.reservar` es la única puerta que escribe en Aloha; toma la fila (`preparada` → `creando`) antes de llamar, para no reservar dos veces.
 - Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado, ni lo dio Aloha en esa consulta, sale con aviso y sin «Enviar así».
 - La pantalla muestra antes de que el motor confirme (`frontend/src/pages/conversaciones/alInstante.ts`). Si algo no resulta, lo repone: lo que no salió vuelve a la caja.
 - Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
@@ -93,4 +94,5 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 1. **Cambiar `META_APP_SECRET` deja ilegibles las llaves guardadas**: hay que volver a conectar los canales.
 2. **Si la puerta falla una hora seguida, Meta deja de avisar** y hay que volver a conectar la página. Lo que se escribió entremedio no llega solo.
 3. **La firma se revisa sobre el cuerpo crudo** (`rawBody` en `main.ts`): reinterpretar el JSON la rompe con la primera tilde.
-4. **El eco**: si se deja de reconocer, un mensaje propio se vería repetido y, con BelIA, podría contestarse a sí misma.
+4. **Reservar escribe en el Aloha de verdad, también desde el laboratorio**: bloquea la cabaña y le escribe al huésped. Con `por_revisar` no se reintenta: puede haber quedado creada.
+5. **El eco**: si se deja de reconocer, un mensaje propio se vería repetido y, con BelIA, podría contestarse a sí misma.

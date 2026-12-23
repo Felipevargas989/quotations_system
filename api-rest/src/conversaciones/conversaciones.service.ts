@@ -28,6 +28,7 @@ import {
 } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 import type { MotivoDeCierre } from './motivos';
+import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
 
 /** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
@@ -59,6 +60,7 @@ export class ConversacionesService {
     private readonly clienteDelChat: ClienteDelChat,
     private readonly logger: PinoLogger,
     private readonly sugerencias: SugerenciasService,
+    private readonly reservas: ReservasDelChatService,
   ) {
     this.logger.setContext(ConversacionesService.name);
   }
@@ -201,12 +203,13 @@ export class ConversacionesService {
 
   async chat(id: number, user: User) {
     const { conversacion } = await this.exigir(id, user);
-    const [mensajes, notas, cierre] = await Promise.all([
+    const [mensajes, notas, cierre, reserva] = await Promise.all([
       this.repo.mensajes(id, user.company_id),
       this.repo.notas(id, user.company_id),
       conversacion.estado === 'cerrada'
         ? this.repo.ultimoCierre(id, user.company_id)
         : null,
+      this.reservas.delChat(user.company_id, id),
     ]);
     void this.archivos.copiar(user.company_id, id, mensajes);
     return {
@@ -220,6 +223,7 @@ export class ConversacionesService {
       })),
       notas,
       cierre,
+      reserva,
       escribe: this.quienEscribe(conversacion, user),
     };
   }
@@ -428,6 +432,20 @@ export class ConversacionesService {
   async descartarSugerencia(id: number, user: User, cual: number) {
     await this.exigir(id, user);
     await this.sugerencias.descartar(user, id, cual);
+    return { ok: true };
+  }
+
+  // ---- La reserva que dejó lista BelIA (doc 28 §22) ----
+
+  async reservar(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.reservas.reservar(user, id, cual);
+    return this.reservas.delChat(user.company_id, id);
+  }
+
+  async descartarReserva(id: number, user: User, cual: number) {
+    await this.exigir(id, user);
+    await this.reservas.descartar(user, id, cual);
     return { ok: true };
   }
 

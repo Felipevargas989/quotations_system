@@ -21,7 +21,10 @@ import {
   ConversacionesRepository,
   type Canal,
   type Conversacion,
+  type Mensaje,
 } from '../conversaciones.repository';
+import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
+import type { DatosDeReserva } from '../reservas/reservas.repository';
 import {
   comoSalio,
   CONSULTAR_CABANAS,
@@ -30,6 +33,7 @@ import {
   INSTRUCCIONES,
   loQueEspera,
   loQueHayQueRevisar,
+  PREPARAR_RESERVA,
 } from './lo-que-sugiere';
 import {
   SugerenciasRepository,
@@ -67,6 +71,7 @@ export class SugerenciasService {
     private readonly chats: ConversacionesRepository,
     private readonly usoDeIa: UsoDeIaService,
     private readonly estadias: EstadiasDeAlohaService,
+    private readonly reservas: ReservasDelChatService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SugerenciasService.name);
@@ -125,7 +130,7 @@ export class SugerenciasService {
     companyId: number,
     chatId: number,
     mensajeId: number,
-    mensajes: Parameters<typeof conversacionParaBelia>[0],
+    mensajes: Mensaje[],
   ): Promise<RespuestaSugerida> {
     const mes = `${hoyEnChile().slice(0, 7)}-01`;
     const gastado = await this.repo.gastado(
@@ -137,11 +142,11 @@ export class SugerenciasService {
     const sabe = cerebroPara(companyId, 'atender');
     const modelo = this.modelo;
     try {
-      const { r, precios } = await this.conversar(
+      const { r, precios, reserva } = await this.conversar(
         companyId,
         modelo,
         sabe,
-        conversacionParaBelia(mensajes),
+        mensajes,
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
       if (r.stop_reason !== 'end_turn')
@@ -158,6 +163,10 @@ export class SugerenciasService {
       const texto = escrito.texto.trim();
       if (!texto) throw new Error('vino sin texto');
       const accion = escrito.accion === 'pasar' ? 'pasar' : 'responder';
+      // Antes que el texto: si dice que el equipo confirma, tiene que haber
+      // algo que confirmar.
+      if (reserva)
+        await this.reservas.guardar(companyId, chatId, mensajeId, reserva);
       return this.aLaVista(
         await this.repo.guardar(companyId, chatId, {
           mensaje_id: mensajeId,
@@ -184,11 +193,16 @@ export class SugerenciasService {
     companyId: number,
     modelo: string,
     sabe: string,
-    conversacion: string,
-  ): Promise<{ r: Anthropic.Message; precios: number[] }> {
+    mensajes: Mensaje[],
+  ): Promise<{
+    r: Anthropic.Message;
+    precios: number[];
+    reserva?: DatosDeReserva;
+  }> {
     const precios: number[] = [];
+    let reserva: DatosDeReserva | undefined;
     const messages: Anthropic.MessageParam[] = [
-      { role: 'user', content: conversacion },
+      { role: 'user', content: conversacionParaBelia(mensajes) },
     ];
     for (let vuelta = 0; ; vuelta++) {
       const inicio = Date.now();
@@ -200,7 +214,7 @@ export class SugerenciasService {
           effort: 'medium',
           format: jsonSchemaOutputFormat(ESQUEMA),
         },
-        tools: [CONSULTAR_CABANAS],
+        tools: [CONSULTAR_CABANAS, PREPARAR_RESERVA],
         // Con las consultas gastadas, contesta con lo que tiene.
         tool_choice: { type: vuelta < TOPE_DE_CONSULTAS ? 'auto' : 'none' },
         system: [
@@ -227,11 +241,33 @@ export class SugerenciasService {
         inicio,
       });
       if (r.stop_reason !== 'tool_use' || vuelta >= TOPE_DE_CONSULTAS)
-        return { r, precios };
+        return { r, precios, reserva };
       const respuestas = await Promise.all(
         r.content
           .filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
           .map(async (b): Promise<Anthropic.ToolResultBlockParam> => {
+            if (b.name === PREPARAR_RESERVA.name) {
+              const lista = await this.dejarLista(companyId, b.input, mensajes);
+              if ('datos' in lista) {
+                reserva = lista.datos;
+                precios.push(lista.datos.total);
+              }
+              return {
+                type: 'tool_result',
+                tool_use_id: b.id,
+                content: JSON.stringify(
+                  'datos' in lista
+                    ? {
+                        lista: true,
+                        cabana: lista.datos.cabana,
+                        tarifa: lista.datos.tarifa,
+                        total: lista.datos.total,
+                        ojo: 'Todavía no está reservada: la confirma el equipo.',
+                      }
+                    : lista,
+                ),
+              };
+            }
             const visto = await this.consultar(companyId, b.input);
             if ('cabanas' in visto)
               for (const o of visto.cabanas.flatMap((c) => c.opciones))
@@ -239,7 +275,10 @@ export class SugerenciasService {
             return {
               type: 'tool_result',
               tool_use_id: b.id,
-              content: JSON.stringify(visto),
+              // Los códigos de Aloha no le sirven a la IA.
+              content: JSON.stringify(visto, (k, v: unknown) =>
+                k.endsWith('_id') ? undefined : v,
+              ),
             };
           }),
       );
@@ -270,6 +309,23 @@ export class SugerenciasService {
       return {
         problema: 'El sistema de reservas no respondió: pasa el chat.',
       };
+    }
+  }
+
+  private async dejarLista(
+    companyId: number,
+    pedido: unknown,
+    mensajes: Mensaje[],
+  ) {
+    try {
+      return await this.reservas.preparar(
+        companyId,
+        (pedido ?? {}) as Record<string, unknown>,
+        mensajes,
+      );
+    } catch (error) {
+      this.logger.warn(`sin preparar la reserva: ${mensajeDe(error)}`);
+      return { problema: 'El sistema de reservas no respondió: pasa el chat.' };
     }
   }
 

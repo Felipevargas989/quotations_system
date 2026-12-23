@@ -20,6 +20,8 @@ import {
   pagadoFuera,
   SinPermiso,
   TOPE_POR_LECTURA,
+  type Escritura,
+  type Lectura,
   type Llamar,
   type ReservaDelConector,
 } from './mcp';
@@ -39,7 +41,7 @@ const porque = (e: unknown) =>
  * dice de qué OTA viene una reserva; el conector para asistentes sí. Una
  * persona de la empresa autoriza a Eventia con su usuario de Aloha y el
  * motor lee: el canal, y para BelIA la disponibilidad y el valor de una
- * estadía (doc 28 §21). Solo lee. Si no está conectado o falla, la pantalla pide el
+ * estadía (doc 28 §21). Escribe solo por `paraReservar` (doc 28 §22). Si no está conectado o falla, la pantalla pide el
  * canal a mano: nunca frena un cobro.
  */
 @Injectable()
@@ -292,6 +294,28 @@ export class ConectorDeAlohaService {
   async conAloha<T>(
     companyId: number,
     leer: (llamar: Llamar) => Promise<T>,
+  ): Promise<T | null> {
+    return this.conSesion(companyId, leer);
+  }
+
+  /** Crear reservas es aparte de leer: bloquean una cabaña de verdad y
+   *  Aloha le escribe al huésped. Apagado hasta que Felipe lo prenda. */
+  get puedeReservar(): boolean {
+    return this.config.get<string>('ALOHA_RESERVAS')?.trim() === 'si';
+  }
+
+  /** La única puerta que escribe. Null si la empresa no está conectada. */
+  async paraReservar<T>(
+    companyId: number,
+    hacer: (llamar: Llamar<Lectura | Escritura>) => Promise<T>,
+  ): Promise<T | null> {
+    if (!this.puedeReservar) return null;
+    return this.conSesion(companyId, hacer);
+  }
+
+  private async conSesion<T>(
+    companyId: number,
+    leer: (llamar: Llamar<Lectura | Escritura>) => Promise<T>,
   ): Promise<T | null> {
     if (!this.usaAloha(companyId)) return null;
     const permiso = await this.permiso(companyId);

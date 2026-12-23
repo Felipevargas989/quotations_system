@@ -227,6 +227,29 @@ export class ConversacionesController {
     return this.conversaciones.descartarSugerencia(id, user, cual);
   }
 
+  // Aprueba la reserva que dejó lista BelIA: la crea en Aloha (§22).
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Post(':id/reserva/:cual')
+  reservar(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.reservar(id, user, cual);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Patch(':id/reserva/:cual/descartar')
+  descartarReserva(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('cual', ParseIntPipe) cual: number,
+    @CurrentUser() user: User,
+  ) {
+    return this.conversaciones.descartarReserva(id, user, cual);
+  }
+
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Patch(':id/estado')

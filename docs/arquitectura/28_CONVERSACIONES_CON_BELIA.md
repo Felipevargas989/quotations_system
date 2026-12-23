@@ -1131,3 +1131,37 @@ Sin migración.
 - **La reserva, lo que viene:** `prepare_create_booking` acepta al huésped
   nuevo en el mismo paso y vuelve a cotizar al confirmar. Aloha exige que una
   persona confirme cada reserva: parte con un toque del equipo (§5.6).
+
+**Comparado el 22-12-2026:** 10 estadías escritas como cliente, con las dos
+tarifas y las tres temporadas, contra lo que cotiza Aloha: 20 de 20 valores
+iguales. De paso se corrigió que dijera «queda una cabaña» cuando había seis:
+ahora lo dice solo si de verdad queda una.
+
+## 22. La reserva desde el chat (sprint 8, 22-12-2026, laboratorio)
+
+Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
+
+1. El cliente ya vio el valor, dice que quiere reservar y da nombre, apellido,
+   teléfono y correo.
+2. BelIA usa `preparar_reserva`. El motor revisa que esos datos los haya
+   **escrito el cliente** y que el total ya se le haya dicho: ni un correo
+   inventado ni un precio que no vio.
+3. En el chat aparece la tarjeta «Reserva lista para aprobar».
+4. Una persona toca «Reservar en Aloha» y confirma. Eventia cotiza de nuevo:
+   si cambió la cabaña o el valor, no reserva y lo dice. Si calza, la crea.
+5. Queda la nota interna, el plazo de 48 horas y el aviso al cliente escrito
+   en la caja para mandarlo.
+
+- **BelIA no puede reservar**: su herramienta solo guarda la tarjeta. La única
+  puerta que escribe en Aloha es la del equipo.
+- **Interruptor `ALOHA_RESERVAS=si`**, apagado de fábrica y en el laboratorio:
+  no hay Aloha de prueba, así que toda reserva bloquea una cabaña de verdad y
+  le manda al huésped los mensajes automáticos de Aloha.
+- **Si Aloha no contesta al confirmar**, queda «Revísala en Aloha»: no se dice
+  que falló, porque pudo quedar creada, y no se ofrece intentar otra vez.
+- **Un huésped que ya está en Aloha** (mismo correo o teléfono) se rechaza y
+  se reserva en Aloha. Usar su ficha, pendiente.
+- **Sin medir:** qué devuelve Aloha al confirmar y si la reserva nace pendiente
+  o confirmada. Se ve con la primera de prueba, con el OK de Felipe.
+- **Falta:** el link de pago, liberar sola a las 48 horas si no llega el pago y
+  validar el pago (sprint 9).
