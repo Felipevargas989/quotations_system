@@ -140,22 +140,40 @@ export class ReservasDelChatRepository {
     return data as unknown as ReservaDelChat | null;
   }
 
-  /** Toma el pedido del link: null si ya tiene, o si otro lo está creando. */
+  /** Toma el pedido del link: null si ya tiene, o si otro lo está creando.
+   *  Lee y toma con filtros simples: PostgREST falla con un `or` al
+   *  actualizar («column does not exist», medido el 22-12-2026). */
   async pedirLink(
     companyId: number,
     conversacionId: number,
     id: number,
   ): Promise<ReservaDelChat | null> {
-    const colgado = new Date(Date.now() - LINK_COLGADO_MS).toISOString();
-    const { data, error } = await this.supabase.client
+    const { data: antes, error: alLeer } = await this.supabase.client
+      .from(TABLA)
+      .select('link_pedido_en')
+      .eq('id', id)
+      .eq('company_id', companyId)
+      .eq('conversacion_id', conversacionId)
+      .maybeSingle();
+    if (alLeer) throw alLeer;
+    const pedido = (antes as { link_pedido_en: string | null } | null)
+      ?.link_pedido_en;
+    if (pedido && Date.parse(pedido) > Date.now() - LINK_COLGADO_MS)
+      return null;
+    const toma = this.supabase.client
       .from(TABLA)
       .update({ link_pedido_en: new Date().toISOString() })
       .eq('id', id)
       .eq('company_id', companyId)
       .eq('conversacion_id', conversacionId)
       .eq('estado', 'reservada')
-      .is('link_pago', null)
-      .or(`link_pedido_en.is.null,link_pedido_en.lt.${colgado}`)
+      .is('link_pago', null);
+    // Solo si nadie lo tomó desde que se leyó.
+    const { data, error } = await (
+      pedido
+        ? toma.eq('link_pedido_en', pedido)
+        : toma.is('link_pedido_en', null)
+    )
       .select(COLUMNAS)
       .maybeSingle();
     if (error) throw error;
