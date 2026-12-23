@@ -5,6 +5,10 @@ import { esTelefono } from './whatsapp';
 
 const API = 'https://graph.facebook.com/v27.0';
 const TOPE_MS = 10_000;
+/** Subir un PDF toma más que mandar un texto. */
+const TOPE_DE_SUBIDA_MS = 60_000;
+/** Lo que cabe en el texto que acompaña un documento. */
+const TOPE_DEL_PIE = 1024;
 
 /** Meta contestó que no, con su motivo en palabras de la casa. */
 export class ErrorDeMeta extends Error {
@@ -48,17 +52,20 @@ export class MetaClient {
     llave: string,
     ruta: string,
     cuerpo?: unknown,
+    topeMs = TOPE_MS,
   ): Promise<T> {
+    const archivo = cuerpo instanceof FormData;
     let respuesta: Response;
     try {
       respuesta = await fetch(`${API}${ruta}`, {
         method: cuerpo === undefined ? 'GET' : 'POST',
         headers: {
           Authorization: `Bearer ${llave}`,
-          'Content-Type': 'application/json',
+          // Con un archivo, el tipo y su separador los pone `fetch`.
+          ...(archivo ? {} : { 'Content-Type': 'application/json' }),
         },
-        body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-        signal: AbortSignal.timeout(TOPE_MS),
+        body: cuerpo === undefined || archivo ? cuerpo : JSON.stringify(cuerpo),
+        signal: AbortSignal.timeout(topeMs),
       });
     } catch {
       throw new ErrorDeMeta(
@@ -99,11 +106,56 @@ export class MetaClient {
   // ---- WhatsApp (doc 28 §27) ----
   // Nunca `/register`: el número ya está registrado y lo usa otro sistema.
 
-  async enviarWhatsapp(
+  enviarWhatsapp(
     llave: string,
     numeroId: string,
     contacto: string,
     texto: string,
+  ): Promise<string> {
+    return this.porWhatsapp(llave, numeroId, contacto, {
+      type: 'text',
+      text: { body: texto },
+    });
+  }
+
+  /** Un PDF con su texto: se sube y se manda por su id. */
+  async enviarDocumento(
+    llave: string,
+    numeroId: string,
+    contacto: string,
+    pdf: { nombre: string; contenido: Buffer },
+    texto: string,
+  ): Promise<string> {
+    const cuerpo = new FormData();
+    cuerpo.append('messaging_product', 'whatsapp');
+    cuerpo.append('type', 'application/pdf');
+    cuerpo.append(
+      'file',
+      new Blob([new Uint8Array(pdf.contenido)], { type: 'application/pdf' }),
+      pdf.nombre,
+    );
+    const { id: archivo } = await this.pedir<{ id?: string }>(
+      llave,
+      `/${encodeURIComponent(numeroId)}/media`,
+      cuerpo,
+      TOPE_DE_SUBIDA_MS,
+    );
+    if (!archivo) throw new ErrorDeMeta('Meta no recibió el archivo.');
+    return this.porWhatsapp(llave, numeroId, contacto, {
+      type: 'document',
+      document: {
+        id: archivo,
+        filename: pdf.nombre,
+        caption: texto.slice(0, TOPE_DEL_PIE),
+      },
+    });
+  }
+
+  private async porWhatsapp(
+    llave: string,
+    numeroId: string,
+    contacto: string,
+    mensaje: object,
   ): Promise<string> {
     const r = await this.pedir<{ messages?: { id?: string }[] }>(
       llave,
@@ -112,8 +164,7 @@ export class MetaClient {
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
         ...(esTelefono(contacto) ? { to: contacto } : { recipient: contacto }),
-        type: 'text',
-        text: { body: texto },
+        ...mensaje,
       },
     );
     const mid = r.messages?.[0]?.id;

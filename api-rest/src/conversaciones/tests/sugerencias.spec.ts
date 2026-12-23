@@ -9,6 +9,7 @@ import {
   loQueHayQueRevisar,
 } from '../sugerencias/lo-que-sugiere';
 import { SugerenciasService } from '../sugerencias/sugerencias.service';
+import { SIN_COTIZACION } from './piezas';
 
 /**
  * LA RESPUESTA SUGERIDA (doc 28 §18). Lo que no puede fallar: que no se
@@ -51,6 +52,7 @@ const armar = (
     prepara?: object;
     suya?: object | null;
     guardada?: object | null;
+    cotizaciones?: object;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -122,6 +124,7 @@ const armar = (
     estadias as never,
     reservas as never,
     pagos as never,
+    (o.cotizaciones ?? SIN_COTIZACION) as never,
     mockPinoLogger() as never,
   );
   return { servicio, repo, chats, uso, create, estadias, reservas };
@@ -136,6 +139,54 @@ describe('una empresa', () => {
     const r = await servicio.para(1, CHAT, canal());
     expect(r).toMatchObject({ estado: 'lista', sugerencia: { accion } });
     expect(JSON.stringify(r).includes('lo toma un ejecutivo')).toBe(es);
+  });
+});
+
+describe('los datos de un evento (doc 28 §32)', () => {
+  const pedir = async (o: { escrito?: object; hecha?: boolean } = {}) => {
+    const cotizaciones = {
+      guardada: () => Promise.resolve(null),
+      paraBelia: () =>
+        Promise.resolve(
+          o.hecha ? { datos: {}, montos: [], hecha: true } : null,
+        ),
+      seCotiza: () =>
+        Promise.resolve({
+          tiposDeEvento: ['Matrimonios'],
+          tiposDeCliente: ['Particulares'],
+          minimo: 10,
+        }),
+      telefonoDe: () => '+56911112222',
+      preparar: jest.fn(() => ({ datos: { nombre: 'Ana' } })),
+      guardar: jest.fn(),
+    };
+    const x = armar({ cotizaciones, escrito: { ...ESCRITO, ...o.escrito } });
+    x.create.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      usage: { input_tokens: 1, output_tokens: 1 },
+      content: [
+        { type: 'tool_use', id: 'c', name: 'preparar_cotizacion', input: {} },
+      ],
+    });
+    await x.servicio.para(1, CHAT, canal());
+    return { ...cotizaciones, create: x.create };
+  };
+
+  it('los guarda, y nunca manda el teléfono a la IA', async () => {
+    const x = await pedir();
+    expect(x.guardar).toHaveBeenCalledWith(1, 7, 10, { nombre: 'Ana' });
+    expect(JSON.stringify(x.create.mock.calls)).not.toContain('911112222');
+  });
+
+  it('de una empresa no guarda nada', async () => {
+    const x = await pedir({ escrito: { es_empresa: true } });
+    expect(x.guardar).not.toHaveBeenCalled();
+  });
+
+  it('con una ya hecha no prepara otra encima', async () => {
+    const x = await pedir({ hecha: true });
+    expect(x.preparar).not.toHaveBeenCalled();
+    expect(x.guardar).not.toHaveBeenCalled();
   });
 });
 

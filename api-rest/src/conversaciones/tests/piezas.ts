@@ -1,0 +1,34 @@
+import type { User } from 'src/users/entities/user.entity';
+import { SalidaDelChat } from '../salida.service';
+
+export const USUARIO = {
+  id: 'u1',
+  company_id: 1,
+  full_name: 'Persona de Prueba',
+  role: 'administrador',
+} as User;
+
+/** Un chat que no pide cotizar nada. */
+export const SIN_COTIZACION = {
+  guardada: () => Promise.resolve(null),
+  paraBelia: () => Promise.resolve(null),
+  seCotiza: () => Promise.resolve(null),
+  telefonoDe: () => null,
+} as never;
+
+/** La salida de verdad y un chat sin cotización, para armar la bandeja. */
+export const salidaYCotizaciones = (
+  env: Record<string, string | undefined>,
+  repo: unknown,
+  meta: unknown = {},
+  archivos: unknown = {},
+) =>
+  [
+    new SalidaDelChat(
+      { get: (k: string) => env[k] } as never,
+      repo as never,
+      meta as never,
+      archivos as never,
+    ),
+    { delChat: () => Promise.resolve(null) } as never,
+  ] as const;

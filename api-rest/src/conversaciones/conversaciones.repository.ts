@@ -52,6 +52,8 @@ export interface Canal {
   cuando: 'siempre' | 'noche';
   /** Reserva y cobra sin que una persona lo apruebe. */
   reserva_sola: boolean;
+  /** Manda sola la cotización de un evento (migración 266). */
+  cotiza_sola: boolean;
 }
 
 export interface Conversacion {

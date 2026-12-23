@@ -24,6 +24,7 @@ import CajaDeRespuesta from "./CajaDeRespuesta";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
 import QuienAtiende from "./QuienAtiende";
+import Cotizacion from "./Cotizacion";
 import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
 import { pasoDeLaReserva, sinAvisoAnterior } from "./reservas";
@@ -175,11 +176,12 @@ export default function Chat({
   const ultimo = mensajes[mensajes.length - 1]?.id;
   const notas = data?.notas ?? [];
   const reserva = data?.reserva ?? null;
+  const cotizacion = data?.cotizacion ?? null;
   const ultimaNota = notas[notas.length - 1]?.id;
 
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "nearest" });
-  }, [ultimo, ultimaNota, reserva?.id, reserva?.estado]);
+  }, [ultimo, ultimaNota, reserva?.id, reserva?.estado, cotizacion?.estado]);
 
   // Al aparecer la sugerencia el chat se achica: lo último (la reserva por
   // aprobar) tiene que seguir a la vista, salvo que se esté leyendo arriba.
@@ -351,6 +353,9 @@ export default function Chat({
               setAvisos((n) => n + 1);
             }}
           />
+        )}
+        {cotizacion && (
+          <Cotizacion chat={id} cotizacion={cotizacion} onCambio={refrescar} />
         )}
         <div ref={fin} />
       </div>
