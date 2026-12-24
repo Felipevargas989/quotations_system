@@ -1642,6 +1642,9 @@ mensajes de quien no tiene un rol en la app, y la respuesta desde Eventia sale.
 
 - **El nombre:** el perfil de la persona pide un permiso con revisión de Meta. La
   conversación de la página lo trae con la llave de hoy (medido): se pide ahí.
+  El chat que quedó sin nombre lo toma al abrirlo (`nombre-del-contacto.ts`). El
+  permiso no se pidió: daría además solo la foto. Se verá cuando otras empresas
+  conecten su página.
 - **El anuncio** (`meta/anuncio.ts`): Meta lo manda en `message.referral`, o solo,
   antes del mensaje, si ya había un chat; en ese caso espera una hora en la
   memoria del motor. Se guarda como un adjunto del mensaje (`tipo: 'anuncio'`, con
