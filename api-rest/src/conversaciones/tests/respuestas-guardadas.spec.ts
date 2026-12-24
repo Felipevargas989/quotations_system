@@ -26,6 +26,14 @@ const armar = (hay: object[] = [ADULTOS]) => {
     respuestas: jest.fn().mockResolvedValue(hay),
     guardarRespuesta: jest.fn().mockResolvedValue(true),
     borrarRespuesta: jest.fn(),
+    mensajes: jest.fn().mockResolvedValue([
+      { sentido: 'entra', estado: 'recibido', texto: 'tengo $20.000' },
+      {
+        sentido: 'sale',
+        estado: 'enviado',
+        texto: 'Son $34.300. La piscina, $10.000.',
+      },
+    ]),
     bajarPdf: jest.fn().mockResolvedValue(Buffer.from('%PDF')),
   };
   const storage = { remove: jest.fn().mockResolvedValue({ deleted: true }) };
@@ -140,6 +148,10 @@ describe('las que puede usar BelIA', () => {
       await servicio.paraBelia(1, true, salio(PDF.nombre, 'fallo')),
     ).toMatchObject([{ ya_salio: false }]);
   });
+});
+
+it('recuerda el valor aprobado que ya se le dijo', async () => {
+  expect(await armar().servicio.valoresDichos(1, 7)).toEqual([34300]);
 });
 
 describe('el PDF por Messenger', () => {

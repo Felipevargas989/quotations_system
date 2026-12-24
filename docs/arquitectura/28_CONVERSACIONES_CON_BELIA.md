@@ -1703,6 +1703,10 @@ PDF»*.
 - **Messenger ya manda PDF.** Texto y archivo son dos mensajes: el archivo se sube
   antes, para que no salga el texto solo. Cotizar por Messenger sigue apagado
   (`cotizaPorAqui`): sus avisos y notas hablan de WhatsApp. Instagram no recibe PDF.
+- **La cotización tiene que calzar con lo dicho.** Quien la arma sabe qué valor por
+  persona ya se le dio; si el total da otro, no sale sola («Se le dijo $34.300 por
+  persona y da $41.800»). Salió en el ensayo: al laboratorio le falta el paquete
+  «Full day: adulto mayor», que en producción sí está y da $34.300.
 - Si el PDF no se puede leer, BelIA contesta igual y pasa el chat con una nota.
 - La primera es la de adultos mayores, a $34.300. Las de matrimonio y paseo de curso
   esperan que sus folletos calcen con los precios de Eventia.
