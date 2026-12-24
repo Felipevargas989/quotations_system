@@ -607,3 +607,10 @@ export const getMuestraDeAvisos = async () =>
   (await apiRequest(`${BASE}/avisos/muestra`, "GET")) as MuestraDeAvisos;
 export const mandarAvisoAhora = async () =>
   (await apiRequest(`${BASE}/avisos/ahora`, "POST")) as Avisos;
+
+/** En un ensayo: el cliente no contesta. Primero BelIA le recuerda y, a la
+ *  segunda, el chat se cierra. */
+export const simularSilencio = async (id: number) =>
+  (await apiRequest(`${BASE}/ensayo/${String(id)}/simular`, "POST", {
+    que: "silencio",
+  })) as { hizo: "recordado" | "cerrado" };
