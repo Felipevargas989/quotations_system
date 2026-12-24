@@ -1543,4 +1543,10 @@ OK («Súbelo», 23-12-2026).
   `no_se_vende` dice ahora qué día no se puede llegar o salir, y ella ofrece un
   día antes o después.
 - El cierre (25-12-2026 y 1-1-2027, las 9 tarifas sin almuerzo) lo puso soporte de
-  Aloha el 17-11-2026, según el registro de actividad de Aloha.
+  Aloha el 17-11-2026, según el registro de actividad de Aloha. Se quitó el
+  23-12-2026 con el OK de Felipe («Quita el cierre»).
+
+**Habla en nombre de la empresa.** Felipe, 23-12-2026: *«No puede decir asumo, sino
+que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regla y en
+cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. A producción
+con su OK («Súbelo», 23-12-2026).
