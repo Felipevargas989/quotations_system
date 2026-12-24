@@ -1551,8 +1551,8 @@ que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regl
 cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. A producción
 con su OK («Súbelo», 23-12-2026).
 
-**Menos notas internas.** Felipe, 23-12-2026: *«demasiada nota interna»*. En el
-laboratorio, sin migración.
+**Menos notas internas.** Felipe, 23-12-2026: *«demasiada nota interna»*. A
+producción con su OK («Súbelo», 23-12-2026), sin migración.
 
 - La nota de BelIA es una frase: qué tiene que hacer el equipo.
 - Lo que ya dice la tarjeta (reserva por aprobar, cotización armada, link creado) no
@@ -1565,8 +1565,8 @@ laboratorio, sin migración.
 
 La primera reserva real de Felipe (VDSQ-001038, ya cancelada y con su link anulado)
 le mandó dos veces el mismo aviso: después de enviarlo, la tarjeta seguía ofreciendo
-«Escribir el aviso». Pidió *«que este proceso sea limpio»*. En el laboratorio, sin
-migración. Reemplaza los tres toques de §22 y §23.
+«Escribir el aviso». Pidió *«que este proceso sea limpio»*. A producción con su OK
+(«Súbelo», 23-12-2026), sin migración. Reemplaza los tres toques de §22 y §23.
 
 - **«Reservar y mandar link»:** bloquea la cabaña, crea el link y se lo manda al
   cliente. `mandarLink` revisa que ese link no haya salido ya en el chat.
