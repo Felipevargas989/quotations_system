@@ -192,9 +192,12 @@ export const prepararCotizacion = (puede: {
       grupo: {
         type: 'string',
         description:
-          'El nombre del club o del grupo, con sus palabras («club de adulto mayor Los Aromos»). Vacío si no dijo ninguno.',
+          'Solo el nombre del club o del grupo, con sus palabras («club de adulto mayor Los Aromos»). El sector, la comuna o la ciudad no van aquí: van en pedido. Vacío si no dijo ninguno.',
       },
-      nombre: { type: 'string', description: 'La persona a cargo' },
+      nombre: {
+        type: 'string',
+        description: 'La persona a cargo, con nombre y apellido',
+      },
       telefono: { type: 'string', description: 'Solo si lo escribió' },
       correo: { type: 'string', description: 'Solo si lo escribió' },
     },
