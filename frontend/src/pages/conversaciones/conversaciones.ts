@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 import type {
   Conversacion,
+  Etiqueta,
   Mensaje,
   MotivoDeCierre,
   Nota,
@@ -36,6 +37,33 @@ export const CANAL: Record<
     chip: "bg-amber-50 text-amber-700 border-amber-200",
     punto: "bg-amber-500",
     avatar: "bg-amber-100 text-amber-800",
+  },
+};
+
+/** En qué quedó el cliente (doc 28 §51). */
+export const ETIQUETA: Record<
+  Etiqueta,
+  { nombre: string; chip: string; punto: string }
+> = {
+  reservo_cabana: {
+    nombre: "Reservó cabaña",
+    chip: "bg-green-50 text-green-800 border-green-200",
+    punto: "bg-green-500",
+  },
+  por_pagar: {
+    nombre: "Reserva por pagar",
+    chip: "bg-amber-50 text-amber-800 border-amber-200",
+    punto: "bg-amber-500",
+  },
+  cotizacion_enviada: {
+    nombre: "Cotización enviada",
+    chip: "bg-blue-50 text-blue-800 border-blue-200",
+    punto: "bg-blue-500",
+  },
+  evento_confirmado: {
+    nombre: "Evento confirmado",
+    chip: "bg-violet-50 text-violet-800 border-violet-200",
+    punto: "bg-violet-500",
   },
 };
 

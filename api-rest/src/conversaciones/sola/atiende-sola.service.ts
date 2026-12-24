@@ -78,6 +78,16 @@ export class AtiendeSolaService {
       this.novedad(empresa, chatId, r, que);
   }
 
+  /** Un mensaje que ella inicia, si el chat sigue siendo suyo (§51). */
+  async escribir(
+    empresa: number,
+    chatId: number,
+    texto: string,
+  ): Promise<boolean> {
+    const esta = await this.leer(empresa, chatId);
+    return !!esta && this.enviar(esta.canal, esta.chat, texto);
+  }
+
   private async donde(empresa: number, chatId: number) {
     const [chat, canales] = await Promise.all([
       this.chats.una(chatId, empresa),
@@ -235,6 +245,11 @@ export class AtiendeSolaService {
       await this.pasar(empresa, chat, porQue ?? undefined);
     else if (s.accion === 'pasar')
       await this.pasar(empresa, chat, undefined, s.puede_seguir);
+    // Se despidió: en un par de horas se cierra solo (§51).
+    else if (s.se_despide && !chat.vuelve_a)
+      await this.chats.cambiar(chat.id, empresa, {
+        despedida_en: new Date().toISOString(),
+      });
     // Contestó otra cosa, y lo que dejó al equipo sigue pendiente.
     else if (chat.vuelve_a)
       await this.chats.cambiar(chat.id, empresa, { sin_leer: 1 });

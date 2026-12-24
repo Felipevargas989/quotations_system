@@ -6,6 +6,7 @@ import {
 } from "../../services/conversaciones.service";
 import Cabanas from "./Cabanas";
 import Historia from "./Historia";
+import Etiquetas from "./Etiquetas";
 import QuienEs from "./QuienEs";
 import {
   CANAL,
@@ -49,6 +50,7 @@ export default function Ficha({
       <h2 className="font-semibold text-base text-gray-900 break-words">
         {nombreDe(c)}
       </h2>
+      <Etiquetas etiquetas={c.etiquetas} />
       {f ? (
         <>
           <QuienEs

@@ -13,13 +13,15 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import type {
-  ACargoDe,
-  ModoDeBelia,
-  Orden,
-  Vista,
-} from './conversaciones.repository';
 import { MOTIVOS_DE_CIERRE, type MotivoDeCierre } from './motivos';
+import {
+  ETIQUETAS,
+  type ACargoDe,
+  type Etiqueta,
+  type ModoDeBelia,
+  type Orden,
+  type Vista,
+} from './tipos';
 
 export class BandejaDto {
   @IsOptional()
@@ -42,6 +44,10 @@ export class BandejaDto {
   @IsOptional()
   @Matches(/^(todos|mias|belia|sin_asignar|[0-9a-f-]{36})$/)
   de?: ACargoDe;
+
+  @IsOptional()
+  @IsIn(ETIQUETAS)
+  etiqueta?: Etiqueta;
 }
 
 export class AsignarDto {
@@ -157,6 +163,10 @@ export class ConfigurarCanalDto {
   @IsOptional()
   @IsBoolean()
   cotiza_sola?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cierra_sola?: boolean;
 }
 
 export class ConectarWhatsappDto {

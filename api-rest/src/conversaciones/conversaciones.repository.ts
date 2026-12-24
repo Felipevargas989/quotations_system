@@ -7,139 +7,25 @@ import {
   type MensajeQueLlega,
   type TipoDeCanal,
 } from './meta/entrada';
+import type {
+  Canal,
+  Cierre,
+  ClienteReconocido,
+  Conversacion,
+  CotizacionDelCliente,
+  Filtro,
+  Mensaje,
+  Nota,
+  RespuestaGuardada,
+} from './tipos';
 
-/** `nueva`: nadie lo tomó, lo atiende quien diga su canal (migración 265). */
-export type EstadoDeConversacion = 'nueva' | 'belia' | 'persona' | 'cerrada';
-
-/** Qué hace BelIA en un canal. */
-export type ModoDeBelia = 'apagada' | 'sugiere' | 'sola';
-
-/** Qué parte de la bandeja se mira. */
-export type Vista = 'abiertas' | 'pospuestas' | 'cerradas' | 'todas';
-export type Orden = 'nuevas' | 'antiguas';
-/** `todos`, `mias`, `belia`, `sin_asignar` o el id de una persona. */
-export type ACargoDe = string;
-
-/** Lo que se pide de la bandeja. `persona`: quién la mira. */
-export interface Filtro {
-  vista: Vista;
-  orden: Orden;
-  sinResponder: boolean;
-  /** Lo que además tiene que cumplir (`para-el-equipo.ts`). */
-  asi: string[];
-  de: ACargoDe;
-  persona: string;
-}
-
-/** Un texto del equipo que se inserta con «/» (migración 257). */
-export interface RespuestaGuardada {
-  id: number;
-  atajo: string;
-  texto: string;
-  /** El archivo que sale con ella (migración 268). */
-  pdf: { nombre: string; ruta: string } | null;
-  /** Si BelIA la puede usar, y en qué caso. */
-  belia: boolean;
-  cuando: string | null;
-}
-
-/** Un canal conectado (migración 256). `llave_cifrada` no sale del motor. */
-export interface Canal {
-  id: number;
-  company_id: number;
-  tipo: TipoDeCanal;
-  nombre: string;
-  id_externo: string;
-  pagina_id: string | null;
-  llave_cifrada: string | null;
-  activo: boolean;
-  ultimo_error: string | null;
-  /** Privado: los user_id que lo ven (migración 258). */
-  solo_para: string[] | null;
-  /** Cómo atiende BelIA (migración 265). */
-  belia: ModoDeBelia;
-  cuando: 'siempre' | 'noche';
-  /** Reserva y cobra sin que una persona lo apruebe. */
-  reserva_sola: boolean;
-  /** Manda sola la cotización de un evento (migración 266). */
-  cotiza_sola: boolean;
-}
-
-export interface Conversacion {
-  id: number;
-  canal_id: number;
-  contacto_id_externo: string;
-  contacto_nombre: string | null;
-  estado: EstadoDeConversacion;
-  sin_leer: number;
-  ultimo_mensaje: string | null;
-  ultimo_mensaje_en: string | null;
-  ultimo_sentido: 'entra' | 'sale' | null;
-  ultimo_del_cliente_en: string | null;
-  /** Fuera de «Abiertas» hasta esa hora. Ya pasada, es un recordatorio. */
-  pospuesta_hasta: string | null;
-  /** Quién está a cargo (migración 259). */
-  asignada_a: string | null;
-  asignada_nombre: string | null;
-  /** BelIA lo pasó y puede retomarlo: el estado que tenía (migración 267). */
-  vuelve_a: 'nueva' | 'belia' | null;
-  /** Desde cuándo espera a alguien del equipo (migración 269). */
-  espera_equipo_en: string | null;
-  /** El cliente de Eventia, confirmado por una persona (migración 260). */
-  client_id: string | null;
-  /** Quién está escribiendo una respuesta. Vale unos segundos. */
-  escribe_id: string | null;
-  escribe_nombre: string | null;
-  escribe_en: string | null;
-  created_at: string;
-}
-
-export interface Cierre {
-  motivo: string;
-  autor_nombre: string | null;
-  created_at: string;
-}
-
-export interface ClienteReconocido {
-  id: string;
-  name: string;
-  client_type: string | null;
-  email: string | null;
-  phone: string | null;
-}
-
-export interface CotizacionDelCliente {
-  id: string;
-  quotation_number: number | null;
-  quotation_status: string;
-  event_type: string | null;
-  event_date: string | null;
-  people_count: number | null;
-  total_amount: number | string | null;
-}
-
-/** Lo que el equipo se deja escrito. El cliente nunca la ve. */
-export interface Nota {
-  id: number;
-  texto: string;
-  autor_nombre: string | null;
-  created_at: string;
-}
-
-export interface Mensaje {
-  id: number;
-  sentido: 'entra' | 'sale';
-  autor: 'cliente' | 'persona' | 'belia' | 'afuera';
-  autor_nombre: string | null;
-  texto: string | null;
-  adjuntos: Adjunto[];
-  estado: 'recibido' | 'enviando' | 'enviado' | 'fallo' | 'borrado';
-  error: string | null;
-  enviado_en: string;
-}
+export * from './tipos';
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, espera_equipo_en, client_id, escribe_id, escribe_nombre, escribe_en, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, espera_equipo_en, client_id, escribe_id, escribe_nombre, escribe_en, recordado_en, despedida_en, created_at';
+/** La vista que además trae las etiquetas (migración 272). */
+const BANDEJA = 'bandeja_de_conversaciones';
+const CON_ETIQUETAS = `${DE_LA_CONVERSACION}, etiquetas`;
 const DEL_MENSAJE =
   'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
 const TOPE_DE_CHATS = 200;
@@ -235,8 +121,8 @@ export class ConversacionesRepository {
   ): Promise<Conversacion[]> {
     if (!canales.length) return [];
     let q = this.supabase.client
-      .from('conversaciones')
-      .select(DE_LA_CONVERSACION)
+      .from(BANDEJA)
+      .select(CON_ETIQUETAS)
       .eq('company_id', companyId)
       .in('canal_id', canales);
     if (o.vista === 'cerradas') q = q.eq('estado', 'cerrada');
@@ -247,6 +133,7 @@ export class ConversacionesRepository {
         .neq('estado', 'cerrada')
         .gt('pospuesta_hasta', new Date().toISOString());
     if (o.sinResponder) q = q.eq('ultimo_sentido', 'entra');
+    if (o.etiqueta) q = q.contains('etiquetas', [o.etiqueta]);
     for (const asi of o.asi) q = q.or(asi);
     if (o.de === 'sin_asignar') q = q.is('asignada_a', null);
     else if (o.de !== 'todos')
@@ -306,8 +193,8 @@ export class ConversacionesRepository {
 
   async una(id: number, companyId: number): Promise<Conversacion | null> {
     const { data, error } = await this.supabase.client
-      .from('conversaciones')
-      .select(DE_LA_CONVERSACION)
+      .from(BANDEJA)
+      .select(CON_ETIQUETAS)
       .eq('id', id)
       .eq('company_id', companyId)
       .maybeSingle();
@@ -318,7 +205,7 @@ export class ConversacionesRepository {
   async cambiar(
     id: number,
     companyId: number,
-    cambios: Partial<Omit<Conversacion, 'id' | 'canal_id'>>,
+    cambios: Partial<Omit<Conversacion, 'id' | 'canal_id' | 'etiquetas'>>,
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('conversaciones')
@@ -403,7 +290,7 @@ export class ConversacionesRepository {
     id: number,
     companyId: number,
     motivo: string,
-    autor: { id: string; nombre: string },
+    autor: { id: string | null; nombre: string },
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('cierres_de_conversacion')
