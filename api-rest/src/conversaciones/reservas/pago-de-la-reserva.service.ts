@@ -132,12 +132,6 @@ export class PagoDeLaReservaService {
         link_pago: link.url,
         link_monto: link.monto ?? monto,
       });
-      await this.nota(
-        user.company_id,
-        chatId,
-        `Link de pago creado: ${pesos(link.monto ?? monto)}.`,
-        { id: user.id, nombre: user.full_name },
-      );
     } catch (error) {
       this.logger.warn(`sin link para la reserva ${id}: ${mensajeDe(error)}`);
       await this.repo.soltarLink(user.company_id, id);
@@ -156,12 +150,6 @@ export class PagoDeLaReservaService {
       link_pago: `https://pago-simulado.invalid/${String(id)}`,
       link_monto: unaNoche(r),
     });
-    await this.nota(
-      empresa,
-      chatId,
-      'Ensayo: reserva y link simulados. En Aloha no se creó nada.',
-      EVENTIA,
-    );
   }
 
   /** En un ensayo, hace como que pagó o como que se cumplió el plazo. */

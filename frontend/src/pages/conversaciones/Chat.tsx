@@ -27,8 +27,7 @@ import QuienAtiende from "./QuienAtiende";
 import Cotizacion from "./Cotizacion";
 import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
-import { pasoDeLaReserva, sinAvisoAnterior } from "./reservas";
-import { guardarBorrador, leerBorrador } from "./borradores";
+import { linkMandado, pasoDeLaReserva, quedoAtras } from "./reservas";
 import {
   MOTIVO_DE_CIERRE,
   conNotas,
@@ -37,6 +36,7 @@ import {
   horaDe,
   horasParaResponder,
   nombreDe,
+  notasALaVista,
   porDia,
   quienEscribio,
 } from "./conversaciones";
@@ -100,7 +100,16 @@ function Globo({
   );
 }
 
-function NotaInterna({ nota }: { readonly nota: Nota }) {
+function NotaInterna({
+  nota,
+  anteriores,
+  onVerlas,
+}: {
+  readonly nota: Nota;
+  /** Cuántas de BelIA quedaron guardadas detrás de esta. */
+  readonly anteriores: number;
+  readonly onVerlas: () => void;
+}) {
   return (
     <div className="mx-auto max-w-[90%] rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
       <p className="flex items-center gap-1 text-[11px] text-amber-800 mb-0.5">
@@ -109,6 +118,17 @@ function NotaInterna({ nota }: { readonly nota: Nota }) {
         {horaDe(nota.created_at)}
       </p>
       <p className="whitespace-pre-wrap break-words">{nota.texto}</p>
+      {anteriores > 0 && (
+        <button
+          type="button"
+          onClick={onVerlas}
+          className="mt-1 text-xs text-amber-800 hover:underline"
+        >
+          {anteriores === 1
+            ? "Ver la nota anterior"
+            : `Ver las ${String(anteriores)} notas anteriores`}
+        </button>
+      )}
     </div>
   );
 }
@@ -152,14 +172,11 @@ export default function Chat({
   const lista = useRef<HTMLDivElement>(null);
   const alFinal = useRef(true);
   const altoVisto = useRef(0);
-  const { user, userRole } = useAuth();
-  const quien = user?.id ?? "";
+  const { userRole } = useAuth();
   const ensayo = canal?.tipo === "prueba" && userRole === "administrador";
   const [escribe, setEscribe] = useState<Caja>(
     ensayo && deLaLista.estado === "belia" ? "cliente" : "responder",
   );
-  // Cada aviso escrito desde la reserva: la caja parte de nuevo con él.
-  const [avisos, setAvisos] = useState(0);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
@@ -174,7 +191,9 @@ export default function Chat({
   const cerrada = conversacion.estado === "cerrada";
   const mensajes = data?.mensajes ?? [];
   const ultimo = mensajes[mensajes.length - 1]?.id;
+  const [todas, setTodas] = useState(false);
   const notas = data?.notas ?? [];
+  const aLaVista = notasALaVista(notas);
   const reserva = data?.reserva ?? null;
   const cotizacion = data?.cotizacion ?? null;
   const ultimaNota = notas[notas.length - 1]?.id;
@@ -317,12 +336,21 @@ export default function Chat({
             No se pudo cargar el chat. Se vuelve a intentar solo.
           </p>
         )}
-        {porDia(conNotas(mensajes, notas)).map((g) => (
+        {porDia(conNotas(mensajes, todas ? notas : aLaVista.notas)).map((g) => (
           <div key={g.mensajes[0].enviado_en} className="space-y-2">
             <p className="text-center text-xs text-gray-500">{g.dia}</p>
             {g.mensajes.map((m) =>
               "nota" in m ? (
-                <NotaInterna key={`nota-${String(m.nota.id)}`} nota={m.nota} />
+                <NotaInterna
+                  key={`nota-${String(m.nota.id)}`}
+                  nota={m.nota}
+                  anteriores={
+                    !todas && m.nota === aLaVista.vigente
+                      ? aLaVista.anteriores
+                      : 0
+                  }
+                  onVerlas={() => setTodas(true)}
+                />
               ) : (
                 <Globo
                   key={m.mensaje.id}
@@ -341,17 +369,12 @@ export default function Chat({
           </p>
         )}
         {/* Entre los mensajes: para aprobarla hay que poder leer el chat. */}
-        {reserva && (
+        {reserva && !quedoAtras(reserva, mensajes) && (
           <Reserva
             chat={id}
             reserva={reserva}
+            mandado={linkMandado(reserva, mensajes)}
             onCambio={refrescar}
-            onAvisar={(t) => {
-              const antes = sinAvisoAnterior(leerBorrador(quien, id));
-              guardarBorrador(quien, id, antes ? `${antes}\n${t}` : t);
-              setEscribe("responder");
-              setAvisos((n) => n + 1);
-            }}
           />
         )}
         {cotizacion && (
@@ -402,7 +425,6 @@ export default function Chat({
         <CajaDeNota chat={id} onGuardada={refrescar} />
       ) : (
         <CajaDeRespuesta
-          key={avisos}
           chat={id}
           activo={Boolean(canal?.activo)}
           // Si contesta BelIA sola, no hay nada que sugerir.

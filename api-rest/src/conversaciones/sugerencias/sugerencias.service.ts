@@ -220,7 +220,7 @@ export class SugerenciasService {
       const accion =
         empresa || escrito.accion === 'pasar' ? 'pasar' : 'responder';
       const nota = [
-        empresa && 'Es una empresa o institución: lo toma un ejecutivo.',
+        empresa && 'Es una empresa: la toma un ejecutivo.',
         escrito.nota.trim(),
       ]
         .filter(Boolean)

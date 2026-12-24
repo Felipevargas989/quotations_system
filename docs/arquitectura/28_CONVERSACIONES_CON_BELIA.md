@@ -1155,10 +1155,9 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
    **escrito el cliente** y que el total ya se le haya dicho: ni un correo
    inventado ni un precio que no vio.
 3. En el chat aparece la tarjeta «Reserva lista para aprobar».
-4. Una persona toca «Reservar en Aloha» y confirma. Eventia cotiza de nuevo:
+4. Una persona toca «Reservar y mandar link» (§34) y confirma. Eventia cotiza de nuevo:
    si cambió la cabaña o el valor, no reserva y lo dice. Si calza, la crea.
-5. Queda la nota interna, el plazo de 48 horas y el aviso al cliente escrito
-   en la caja para mandarlo.
+5. Queda el plazo de 48 horas y al cliente le sale el aviso con el link (§34).
 
 - **BelIA no puede reservar**: su herramienta solo guarda la tarjeta. La única
   puerta que escribe en Aloha es la del equipo.
@@ -1550,3 +1549,30 @@ OK («Súbelo», 23-12-2026).
 que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regla y en
 cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. A producción
 con su OK («Súbelo», 23-12-2026).
+
+**Menos notas internas.** Felipe, 23-12-2026: *«demasiada nota interna»*. A
+producción con su OK («Súbelo», 23-12-2026), sin migración.
+
+- La nota de BelIA es una frase: qué tiene que hacer el equipo.
+- Lo que ya dice la tarjeta (reserva por aprobar, cotización armada, link creado) no
+  deja nota.
+- En el chat se ve solo la última de BelIA, con «Ver las N notas anteriores»
+  (`notasALaVista`). Las de una persona y las de Eventia (pagos, plazos) se ven
+  siempre. Ninguna se borra.
+
+## 34. Reservar con un solo toque (23-12-2026)
+
+La primera reserva real de Felipe (VDSQ-001038, ya cancelada y con su link anulado)
+le mandó dos veces el mismo aviso: después de enviarlo, la tarjeta seguía ofreciendo
+«Escribir el aviso». Pidió *«que este proceso sea limpio»*. A producción con su OK
+(«Súbelo», 23-12-2026), sin migración. Reemplaza los tres toques de §22 y §23.
+
+- **«Reservar y mandar link»:** bloquea la cabaña, crea el link y se lo manda al
+  cliente. `mandarLink` revisa que ese link no haya salido ya en el chat.
+- **Si algo queda a medias**, el error dice que la cabaña ya está reservada y la
+  tarjeta ofrece «Mandar link de pago». Con el link enviado, ya no lo ofrece.
+- El aviso es el mismo si aprueba una persona o si BelIA reserva sola:
+  `avisoDeReserva`, con el total, el link, el plazo y lo que falta pagar.
+- «Reservada en Aloha» y «Link creado» ya no dejan nota: lo dice la tarjeta.
+- Una reserva cancelada sale de la vista cuando la conversación sigue.
+- Aprobada desde un ensayo, la reserva es siempre simulada.

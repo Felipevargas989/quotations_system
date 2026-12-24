@@ -7,7 +7,6 @@ import {
   type Canal,
   type Conversacion,
 } from '../conversaciones.repository';
-import { pesos } from '../cotizaciones/avisos';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
 import {
   avisoDePago,
@@ -187,10 +186,12 @@ export class AtiendeSolaService {
 
     let texto = s.texto;
     let porQue: string | null = null;
+    // Lo que ya se ve en la tarjeta de la reserva no se repite en una nota.
+    let porAprobar = false;
     if (s.accion === 'responder') {
       const lista = await this.pagos.guardada(empresa, chat.id);
       if (lista?.estado === 'preparada' && !canal.reserva_sola)
-        porQue = 'Dejé lista la reserva de la cabaña: falta que la apruebes.';
+        porAprobar = true;
       else if (lista?.estado === 'preparada') {
         const hecha = await this.reservarYCobrar(empresa, canal, chat, lista);
         if ('texto' in hecha) texto = hecha.texto;
@@ -212,7 +213,8 @@ export class AtiendeSolaService {
       texto === s.texto ? s.id : undefined,
     );
     // Al pasar, la nota con el resumen ya la dejó `alResponder`.
-    if (porQue) await this.pasar(empresa, chat, porQue);
+    if (porQue || porAprobar)
+      await this.pasar(empresa, chat, porQue ?? undefined);
     else if (s.accion === 'pasar')
       await this.pasar(empresa, chat, undefined, s.puede_seguir);
     // Contestó otra cosa, y lo que dejó al equipo sigue pendiente.
@@ -238,12 +240,10 @@ export class AtiendeSolaService {
         await this.pasar(
           empresa,
           chat,
-          [
-            total
-              ? `Dejé armada la cotización N° ${n} por ${pesos(total)}. Revísala y mándala desde aquí.`
-              : `Creé el requerimiento N° ${n}, pero falta armarlo.`,
-            ...lista.por_revisar,
-          ].join('\n'),
+          // Armada, la tarjeta ya dice cuánto vale y qué revisar.
+          total
+            ? undefined
+            : `Creé el requerimiento N° ${n}, pero falta armarlo.`,
         );
       } else if (
         c?.estado === 'lista' &&

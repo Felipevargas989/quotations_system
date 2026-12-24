@@ -323,7 +323,8 @@ describe('la reserva sola', () => {
     await x.servicio.turno(1, 7);
     expect(x.reservas.reservar).not.toHaveBeenCalled();
     expect(x.chat.estado).toBe('persona');
-    expect(x.notas()[0]).toContain('falta que la apruebes');
+    // La tarjeta ya lo dice: sin nota.
+    expect(x.notas()).toHaveLength(0);
     // Tampoco suelta la que tomó una persona.
     x.chat.estado = 'belia';
     expect(await x.pagos.alCambiar(1, 7, HECHA, 'vencida')).toBe(false);

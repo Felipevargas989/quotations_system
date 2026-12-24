@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -10,6 +11,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { cifrar } from 'src/aloha/conector/cifrado';
 import { tieneDerecho } from 'src/auth/derechos';
 import { PermisosService } from 'src/auth/permisos.service';
+import { mensajeDe } from 'src/logging/mensaje-de-error';
 import type { User } from 'src/users/entities/user.entity';
 import { ArchivosDelChat } from './archivos.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
@@ -39,6 +41,7 @@ import {
   type FalloDeWhatsapp,
 } from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
+import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { mandaDocumentos, SalidaDelChat } from './salida.service';
@@ -267,7 +270,10 @@ export class ConversacionesService {
       })),
       notas,
       cierre,
-      reserva,
+      reserva: reserva && {
+        ...reserva,
+        se_puede: reserva.se_puede || canal.tipo === 'prueba',
+      },
       cotizacion,
       escribe: this.quienEscribe(conversacion, user),
       atiende_belia: deBelia,
@@ -513,16 +519,49 @@ export class ConversacionesService {
 
   // ---- La reserva que dejó lista BelIA (doc 28 §22) ----
 
+  /** Un solo toque: reserva, crea el link y se lo manda al cliente. */
   async reservar(id: number, user: User, cual: number) {
-    await this.exigir(id, user);
-    await this.reservas.reservar(user, id, cual);
-    return this.reservas.delChat(user.company_id, id);
+    const { canal } = await this.exigir(id, user);
+    // Desde un chat de ensayo nunca se bloquea una cabaña de verdad.
+    await this.reservas.reservar(user, id, cual, canal.tipo === 'prueba');
+    const hecha = await this.reservas.delChat(user.company_id, id);
+    if (hecha?.estado !== 'reservada') return hecha;
+    try {
+      return await this.mandarLink(id, user, cual);
+    } catch (error) {
+      throw new BadGatewayException(
+        `La cabaña quedó reservada, pero falta mandar el link. ${mensajeDe(error)}`,
+      );
+    }
   }
 
-  async crearLink(id: number, user: User, cual: number) {
-    await this.exigir(id, user);
-    await this.pagos.crearLink(user, id, cual);
-    return this.reservas.delChat(user.company_id, id);
+  /** El link de pago y su aviso al cliente, una sola vez. */
+  async mandarLink(id: number, user: User, cual: number) {
+    const { conversacion, canal } = await this.exigir(id, user);
+    const empresa = user.company_id;
+    let r = await this.pagos.guardada(empresa, id);
+    if (r?.id === cual && r.estado === 'reservada' && !r.link_pago) {
+      await this.pagos.crearLink(user, id, cual, canal.tipo === 'prueba');
+      r = await this.pagos.guardada(empresa, id);
+    }
+    const link = r?.link_pago;
+    if (!r || r.id !== cual || r.estado !== 'reservada' || !link)
+      throw new ConflictException('Esa reserva ya cambió.');
+    const yaSalio = (await this.repo.mensajes(id, empresa)).some(
+      (m) =>
+        m.sentido === 'sale' && m.estado !== 'fallo' && m.texto?.includes(link),
+    );
+    if (!yaSalio) {
+      const texto = avisoDeReserva(r);
+      const motivo = await this.salida.salir(canal, conversacion, texto, user);
+      if (motivo)
+        throw new BadRequestException(`El mensaje no salió: ${motivo}`);
+      await this.repo.tomarSiEstaLibre(id, empresa, {
+        id: user.id,
+        nombre: user.full_name,
+      });
+    }
+    return this.reservas.delChat(empresa, id);
   }
 
   async liberarReserva(id: number, user: User, cual: number) {
