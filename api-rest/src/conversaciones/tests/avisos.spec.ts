@@ -273,6 +273,8 @@ describe('el envío', () => {
   };
   const plantilla = (m: { enviarPlantilla: jest.Mock }) =>
     (m.enviarPlantilla.mock.calls as string[][])[0][3];
+  const textos = (m: { enviarWhatsapp: jest.Mock }) =>
+    (m.enviarWhatsapp.mock.calls as string[][]).map((c) => c[3]);
   const reciente = () => new Date(Date.now() - 3_600_000).toISOString();
 
   it('sin la ventana abierta manda una sola plantilla, una vez al día', async () => {
@@ -285,12 +287,45 @@ describe('el envío', () => {
     expect(correos.leer).not.toHaveBeenCalled();
   });
 
-  it('con la ventana abierta manda los dos textos enteros', async () => {
+  it('con la ventana abierta manda los dos textos enteros y pide un «ok» aparte', async () => {
     const { servicio, meta } = armar({ escribio_en: reciente() });
     await servicio.revisar(A_LAS_8);
-    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(2);
+    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(3);
+    expect(textos(meta)[2]).toContain('«ok»');
     expect(meta.enviarPlantilla).not.toHaveBeenCalled();
   });
+
+  it('quien contestó a las 8:02 recibe el de mañana a las 8:00', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-25T11:00:20Z'));
+    const { servicio, meta } = armar({ escribio_en: '2026-12-24T11:02:00Z' });
+    await servicio.revisar(new Date());
+    jest.useRealTimers();
+    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    // Escribió a las 15:00 y ya son las 14:10 del otro día.
+    ['2026-12-23T18:00:00Z', '2026-12-24T17:10:00Z', 1],
+    // A las 20:00: se cierra a las 3 de la mañana.
+    ['2026-12-23T06:00:00Z', '2026-12-23T23:00:00Z', 1],
+    // A las 20:00, pero alcanza al de las 8:00.
+    ['2026-12-23T11:05:00Z', '2026-12-23T23:00:00Z', 0],
+    // De madrugada no molesta.
+    ['2026-12-23T08:00:00Z', '2026-12-24T07:30:00Z', 0],
+    // Ya se cerró.
+    ['2026-12-22T18:00:00Z', '2026-12-24T17:10:00Z', 0],
+  ])(
+    'escribió %s, son %s: recuerda el «ok» %i vez',
+    async (escribio_en, son, veces) => {
+      jest.useFakeTimers().setSystemTime(new Date(son));
+      const { servicio, meta } = armar({ escribio_en });
+      await servicio.revisar(new Date());
+      await servicio.revisar(new Date());
+      jest.useRealTimers();
+      expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(veces);
+      expect(meta.enviarPlantilla).not.toHaveBeenCalled();
+    },
+  );
 
   it('a otra hora solo avisa los chats, uno por chat', async () => {
     const { servicio, repo, meta } = armar({ escribio_en: reciente() });

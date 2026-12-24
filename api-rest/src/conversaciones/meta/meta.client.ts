@@ -32,6 +32,8 @@ export function explicarErrorDeMeta(codigo?: number, sub?: number): string {
     return 'La llave del canal venció. Hay que volver a conectar el canal.';
   if (codigo === 131026)
     return 'WhatsApp no pudo entregarlo: puede que ese número ya no use WhatsApp.';
+  if (codigo === 132001)
+    return 'WhatsApp no deja escribir primero sin una plantilla. Escríbele «aviso» a BelIA desde ese teléfono y sale completo.';
   if (codigo === 551 || codigo === 200)
     return 'Esta persona no está recibiendo mensajes, o falta un permiso en Meta.';
   if ([4, 613, 130429, 131056].includes(codigo ?? 0))
@@ -42,7 +44,27 @@ export function explicarErrorDeMeta(codigo?: number, sub?: number): string {
 export type PaginaConectable = {
   id: string;
   nombre: string;
+  /** La de la página: puede salir de una llave de usuario del sistema. */
+  llave: string;
   instagram: { id: string; nombre: string } | null;
+};
+
+type PaginaDeMeta = {
+  id: string;
+  name: string;
+  instagram_business_account?: { id: string; username?: string };
+};
+
+const comoPagina = (r: PaginaDeMeta, llave: string): PaginaConectable => {
+  const ig = r.instagram_business_account;
+  return {
+    id: r.id,
+    nombre: r.name,
+    llave,
+    instagram: ig
+      ? { id: ig.id, nombre: ig.username ? `@${ig.username}` : r.name }
+      : null,
+  };
 };
 
 /** Conectó, pero la llave no deja activar los avisos: se hace en Meta. */
@@ -255,18 +277,23 @@ export class MetaClient {
     llave: string,
     cuenta: string,
     numeroId: string,
-  ): Promise<{ id: string; nombre: string } | null> {
+  ): Promise<{ id: string; nombre: string; soloTelefono: boolean } | null> {
     const r = await this.pedir<{
       data?: {
         id: string;
+        platform_type?: string;
         display_phone_number?: string;
         verified_name?: string;
       }[];
-    }>(llave, `/${encodeURIComponent(cuenta)}/phone_numbers?limit=100`);
+    }>(
+      llave,
+      `/${encodeURIComponent(cuenta)}/phone_numbers?limit=100&fields=id,display_phone_number,verified_name,platform_type`,
+    );
     const n = r.data?.find((x) => x.id === numeroId);
     return n
       ? {
           id: n.id,
+          soloTelefono: !!n.platform_type && n.platform_type !== 'CLOUD_API',
           nombre:
             [n.verified_name, n.display_phone_number]
               .filter(Boolean)
@@ -316,11 +343,7 @@ export class MetaClient {
 
   /** La página dueña de la llave y su Instagram, si lo tiene unido. */
   async pagina(llave: string): Promise<PaginaConectable> {
-    let r: {
-      id: string;
-      name: string;
-      instagram_business_account?: { id: string; username?: string };
-    };
+    let r: PaginaDeMeta;
     try {
       r = await this.pedir(
         llave,
@@ -330,14 +353,7 @@ export class MetaClient {
       if (!sinPermiso(error)) throw error;
       return this.paginaPorSuLlave(llave);
     }
-    const ig = r.instagram_business_account;
-    return {
-      id: r.id,
-      nombre: r.name,
-      instagram: ig
-        ? { id: ig.id, nombre: ig.username ? `@${ig.username}` : r.name }
-        : null,
-    };
+    return comoPagina(r, llave);
   }
 
   /** La llave que genera la app de Meta solo trae el permiso de mensajes y
@@ -351,6 +367,8 @@ export class MetaClient {
         scopes?: string[];
       };
     }>(llave, '/debug_token', { method: 'GET', input_token: llave });
+    if (data?.is_valid && ['SYSTEM_USER', 'USER'].includes(data.type ?? ''))
+      return this.paginaDelUsuario(llave);
     if (
       data?.type !== 'PAGE' ||
       !data.is_valid ||
@@ -361,8 +379,62 @@ export class MetaClient {
     return {
       id: data.profile_id,
       nombre: 'Página de Facebook',
+      llave,
       instagram: null,
     };
+  }
+
+  /** Una llave de usuario del sistema no vence y sirve para todo: de ella
+   *  sale la llave de su página (doc 28 §55). */
+  private async paginaDelUsuario(llave: string): Promise<PaginaConectable> {
+    const { data = [] } = await this.pedir<{
+      data?: (PaginaDeMeta & { access_token?: string })[];
+    }>(
+      llave,
+      '/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}',
+    );
+    const [pagina] = data;
+    if (data.length !== 1 || !pagina.access_token)
+      throw new ErrorDeMeta('La llave tiene que ser de una sola página.');
+    return comoPagina(pagina, pagina.access_token);
+  }
+
+  /** Instagram avisa por su propia lista en la app. La dirección es la misma
+   *  que ya usa la página. Falso si quedó sin activar. */
+  async activarAvisosDeInstagram(
+    app: string,
+    secreto: string,
+    palabra: string,
+  ): Promise<boolean> {
+    if (!app || !palabra) return false;
+    const llave = `${app}|${secreto}`;
+    const ruta = `/${encodeURIComponent(app)}/subscriptions`;
+    try {
+      const { data = [] } = await this.pedir<{
+        data?: {
+          object?: string;
+          callback_url?: string;
+          active?: boolean;
+          fields?: { name?: string }[];
+        }[];
+      }>(llave, ruta);
+      const de = (objeto: string) => data.find((s) => s.object === objeto);
+      const ya = de('instagram');
+      if (ya?.active && ya.fields?.some((f) => f.name === 'messages'))
+        return true;
+      const direccion = de('page')?.callback_url;
+      if (!direccion) return false;
+      await this.pedir(llave, ruta, {
+        object: 'instagram',
+        callback_url: direccion,
+        verify_token: palabra,
+        fields: ['messages'],
+      });
+      return true;
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      return false;
+    }
   }
 
   /** Le pide a Meta que avise los mensajes de esta página. Falso si la
@@ -414,7 +486,11 @@ export class MetaClient {
 
   /** Los últimos mensajes con esa persona, como los tiene la página: también
    *  los que Meta contestó sola, que no llegan por aviso (doc 28 §40). */
-  async mensajesDe(llave: string, contacto: string): Promise<DeLaPagina[]> {
+  async mensajesDe(
+    llave: string,
+    contacto: string,
+    tipo: TipoDeCanal = 'messenger',
+  ): Promise<DeLaPagina[]> {
     const r = await this.pedir<{
       data?: {
         messages?: {
@@ -428,7 +504,7 @@ export class MetaClient {
       }[];
     }>(
       llave,
-      `/me/conversations?platform=messenger&user_id=${encodeURIComponent(contacto)}` +
+      `/me/conversations?platform=${tipo}&user_id=${encodeURIComponent(contacto)}` +
         '&fields=messages.limit(25){id,message,from,created_time}',
     );
     return (r.data ?? [])

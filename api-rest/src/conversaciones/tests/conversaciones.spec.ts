@@ -114,9 +114,11 @@ const armar = (
     pagina: jest.fn().mockResolvedValue({
       id: 'PAG',
       nombre: 'Página',
+      llave: 'llave-de-la-pagina',
       instagram: { id: 'IG', nombre: '@cuenta' },
     }),
     suscribir: jest.fn().mockResolvedValue(true),
+    activarAvisosDeInstagram: jest.fn().mockResolvedValue(true),
     enviarWhatsapp: jest.fn().mockResolvedValue('w-nuevo'),
     numeroDeWhatsapp: jest
       .fn()
@@ -422,10 +424,10 @@ describe('los canales', () => {
   it('conecta la página y su Instagram, con la llave cifrada', async () => {
     const { servicio, repo, meta } = armar();
     const canales = await servicio.conectar(USUARIO, ' llave-nueva ');
-    expect(meta.suscribir).toHaveBeenCalledWith('llave-nueva', 'PAG');
+    expect(meta.suscribir).toHaveBeenCalledWith('llave-de-la-pagina', 'PAG');
     const guardados = repo.guardarCanal.mock.calls.map(([c]) => c as Canal);
     expect(guardados.map((c) => c.tipo)).toEqual(['messenger', 'instagram']);
-    expect(JSON.stringify(guardados)).not.toContain('llave-nueva');
+    expect(JSON.stringify(guardados)).not.toMatch(/llave-(nueva|de-la)/);
     expect(JSON.stringify(canales)).not.toContain('llave');
   });
 
@@ -749,6 +751,19 @@ describe('WhatsApp (§27)', () => {
     expect(
       nuevo.repo.guardarCanal.mock.calls.map(([c]) => (c as Canal).solo_para),
     ).toEqual([['u1'], ['u1'], ['u1']]);
+  });
+
+  it('uno que funciona solo en el teléfono no se toca', async () => {
+    const x = armar({ canal });
+    x.meta.numeroDeWhatsapp.mockResolvedValue({
+      id: 'NUM',
+      nombre: 'X',
+      soloTelefono: true,
+    });
+    await expect(x.servicio.conectarWhatsapp(USUARIO, datos)).rejects.toThrow(
+      'solo en el teléfono',
+    );
+    expect(x.meta.suscribirWhatsapp).not.toHaveBeenCalled();
   });
 
   it('un número de otra cuenta o de otra empresa no se conecta', async () => {
