@@ -1607,3 +1607,22 @@ cliente»*. En el laboratorio, sin migración.
   teléfono se busca con y sin espacios: Aloha compara el texto tal cual.
 - **Tope:** Aloha entrega las últimas 20 de cada huésped.
 
+## 37. Messenger con la llave que genera la app de Meta (24-12-2026)
+
+Felipe: *«Sí, Messenger»*. Se conecta con BelIA **sugiriendo**, para ver qué
+preguntan por ahí antes de decidir las respuestas tipo.
+
+- **La llave de la app trae solo `pages_messaging`** (medido el 24-12-2026). Con
+  ella Meta no deja leer la página ni activar los avisos, y conectar fallaba.
+  Ahora, si falta ese permiso, de qué página es lo dice la propia llave
+  (`debug_token`, siempre en el cuerpo, nunca en la dirección).
+- **Los avisos se activan en Meta:** Messenger → Configuración de la API → la
+  página → «Agregar suscripciones» (`messages` y `message_echoes`). El canal lo
+  dice en rojo hasta que entra el primer mensaje.
+- **Queda sin Instagram:** esa llave no lo muestra. Es otro caso de uso en Meta.
+- **Vence:** el acceso a los datos dura 90 días desde que se autoriza la página;
+  hay que autorizarla de nuevo antes.
+- **Por comprobar:** que Meta entregue los mensajes de quien no tiene un rol en la
+  app. Su documentación dice que para la página propia no hace falta revisión; la
+  pantalla de la app dice que sí.
+
