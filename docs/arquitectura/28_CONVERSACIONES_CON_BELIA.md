@@ -1626,3 +1626,10 @@ preguntan por ahí antes de decidir las respuestas tipo.
   app. Su documentación dice que para la página propia no hace falta revisión; la
   pantalla de la app dice que sí.
 
+## 38. El almuerzo de la cabaña (24-12-2026)
+
+BelIA no sabía qué incluye el almuerzo de la cabaña: mandaba la carta del
+restaurante y pasaba el chat. Ahora lo sabe (`COMO_SE_ATIENDE.md`, Cabañas), con lo
+que dice la tarifa «Cabaña con desayuno y almuerzo» de Aloha. Felipe cambió el pollo
+al jugo: con puré, no con arroz (*«Sí, con puré»*). **Si cambia la minuta, se cambia
+en los dos lados.**
