@@ -9,7 +9,7 @@ import {
   loQueHayQueRevisar,
 } from '../sugerencias/lo-que-sugiere';
 import { SugerenciasService } from '../sugerencias/sugerencias.service';
-import { SIN_COTIZACION } from './piezas';
+import { SIN_COTIZACION, SIN_GUARDADAS } from './piezas';
 
 /**
  * LA RESPUESTA SUGERIDA (doc 28 §18). Lo que no puede fallar: que no se
@@ -53,6 +53,7 @@ const armar = (
     suya?: object | null;
     guardada?: object | null;
     cotizaciones?: object;
+    guardadas?: object;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -125,6 +126,7 @@ const armar = (
     reservas as never,
     pagos as never,
     (o.cotizaciones ?? SIN_COTIZACION) as never,
+    (o.guardadas ?? SIN_GUARDADAS) as never,
     mockPinoLogger() as never,
   );
   return { servicio, repo, chats, uso, create, estadias, reservas };
@@ -552,5 +554,49 @@ describe('qué se hizo con ella', () => {
     await expect(
       servicio.alResponder(USUARIO, 7, 'x'),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('las respuestas guardadas (doc 28 §41)', () => {
+  const guardadas = {
+    paraBelia: () =>
+      Promise.resolve([
+        {
+          id: 4,
+          atajo: 'adultos',
+          texto: 'El día completo vale $34.300 por persona.',
+          cuando: 'Un club de adulto mayor pregunta por venir por el día',
+          belia: true,
+          pdf: { nombre: 'a.pdf', ruta: 'c1/respuestas-guardadas/a.pdf' },
+        },
+      ]),
+  };
+  const texto = 'Hola, el día completo vale $34.300 por persona.';
+
+  it('ve la aprobada, y su monto no se avisa', async () => {
+    const x = armar({
+      guardadas,
+      escrito: { ...ESCRITO, texto, respuesta: 4 },
+    });
+    expect(await x.servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { respuesta_id: 4, avisos: [] },
+    });
+    const pedido = JSON.stringify(x.create.mock.calls[0]);
+    expect(pedido).toContain('Un club de adulto mayor pregunta');
+    expect(pedido).not.toContain('respuestas-guardadas/a.pdf');
+  });
+
+  it('una que no se le mostró no se adjunta', async () => {
+    const x = armar({ guardadas, escrito: { ...ESCRITO, respuesta: 99 } });
+    expect(await x.servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { respuesta_id: null },
+    });
+  });
+
+  it('sin ella, ese monto sí se avisa', async () => {
+    const x = armar({ escrito: { ...ESCRITO, texto } });
+    const r = await x.servicio.para(1, CHAT, canal());
+    expect(JSON.stringify(r)).toContain('34.300');
+    expect(r).not.toMatchObject({ sugerencia: { avisos: [] } });
   });
 });

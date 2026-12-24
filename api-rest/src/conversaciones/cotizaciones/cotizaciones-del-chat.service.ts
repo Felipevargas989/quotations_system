@@ -37,7 +37,7 @@ import {
 } from '../conversaciones.repository';
 import { esTelefono } from '../meta/whatsapp';
 import type { Quien } from '../reservas/reservas.repository';
-import { mandaDocumentos, SalidaDelChat } from '../salida.service';
+import { cotizaPorAqui, SalidaDelChat } from '../salida.service';
 import { avisoDeCotizacion, pesos } from './avisos';
 import {
   CotizacionesDelChatRepository,
@@ -92,7 +92,7 @@ export class CotizacionesDelChatService {
     companyId: number,
     canal: Pick<Canal, 'tipo'>,
   ): Promise<LoQueSePuede | null> {
-    if (!mandaDocumentos(canal)) return null;
+    if (!cotizaPorAqui(canal)) return null;
     const { derechos } = await this.derechos.deEmpresa(companyId);
     if (!tieneDerecho(derechos, 'cotizar_con_ia')) return null;
     const [tiposDeEvento, tipos, { data: empresa }] = await Promise.all([
@@ -415,7 +415,7 @@ export class CotizacionesDelChatService {
     id: number,
   ): Promise<string | null> {
     const empresa = quien.company_id;
-    if (!canal.activo || !mandaDocumentos(canal))
+    if (!canal.activo || !cotizaPorAqui(canal))
       throw new BadRequestException(
         'Por este canal no se puede mandar el PDF.',
       );

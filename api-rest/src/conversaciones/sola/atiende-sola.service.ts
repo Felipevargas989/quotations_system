@@ -19,6 +19,8 @@ import {
 } from '../reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { Quien, ReservaDelChat } from '../reservas/reservas.repository';
+import { RespuestasGuardadas } from '../respuestas-guardadas.service';
+import type { Documento } from '../salida.service';
 import { loQueEspera } from '../sugerencias/lo-que-sugiere';
 import type { Sugerencia } from '../sugerencias/sugerencias.repository';
 import {
@@ -36,6 +38,7 @@ type Enviar = (
   canal: Canal,
   chat: Conversacion,
   texto: string,
+  pdf?: Documento,
 ) => Promise<boolean>;
 
 /**
@@ -61,6 +64,7 @@ export class AtiendeSolaService {
     private readonly reservas: ReservasDelChatService,
     private readonly pagos: PagoDeLaReservaService,
     private readonly cotizaciones: CotizacionesDelChatService,
+    private readonly guardadas: RespuestasGuardadas,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AtiendeSolaService.name);
@@ -199,7 +203,14 @@ export class AtiendeSolaService {
       }
     }
 
-    if (!(await this.enviar(canal, chat, texto)))
+    let pdf: Documento | null = null;
+    if (texto === s.texto && s.respuesta_id)
+      try {
+        pdf = await this.guardadas.documento(empresa, s.respuesta_id);
+      } catch {
+        porQue = 'Le contesté sin el PDF: no lo pude abrir. Mándaselo tú.';
+      }
+    if (!(await this.enviar(canal, chat, texto, pdf ?? undefined)))
       return this.pasar(
         empresa,
         chat,
