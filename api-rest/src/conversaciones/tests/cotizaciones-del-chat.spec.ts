@@ -433,6 +433,7 @@ describe('BelIA sola', () => {
       {} as never,
       {} as never,
       cotizaciones as never,
+      {} as never,
       mockPinoLogger() as never,
     );
     await sola.turno(1, 7);

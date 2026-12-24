@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -10,6 +11,7 @@ import {
   MaxLength,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import type {
   ACargoDe,
@@ -61,6 +63,11 @@ export class ResponderDto {
   @IsOptional()
   @IsInt()
   sugerencia?: number;
+
+  /** La respuesta guardada cuyo PDF va con el mensaje. */
+  @IsOptional()
+  @IsInt()
+  respuesta?: number;
 }
 
 export class CambiarEstadoDto {
@@ -87,6 +94,16 @@ export class PosponerDto {
   hasta: string | null;
 }
 
+class PdfDeRespuestaDto {
+  @IsString()
+  @MaxLength(200)
+  nombre: string;
+
+  @IsString()
+  @MaxLength(500)
+  ruta: string;
+}
+
 export class RespuestaGuardadaDto {
   @IsString()
   @MaxLength(40)
@@ -95,6 +112,22 @@ export class RespuestaGuardadaDto {
   @IsString()
   @MaxLength(2000)
   texto: string;
+
+  /** Vacío: se le quita. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PdfDeRespuestaDto)
+  pdf?: PdfDeRespuestaDto | null;
+
+  /** Si BelIA la puede usar, y en qué caso. */
+  @IsOptional()
+  @IsBoolean()
+  belia?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  cuando?: string;
 }
 
 /** Solo lo que cambia (doc 28 §31). */

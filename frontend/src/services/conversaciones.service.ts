@@ -132,10 +132,21 @@ export interface Mensaje {
   enviado_en: string;
 }
 
+/** El archivo de una respuesta, en el depósito privado (doc 28 §41). */
+export interface PdfDeRespuesta {
+  nombre: string;
+  ruta: string;
+}
+
 export interface RespuestaGuardada {
   id: number;
   atajo: string;
   texto: string;
+  /** Sale con el mensaje. */
+  pdf: PdfDeRespuesta | null;
+  /** Si BelIA la puede usar, y en qué caso. */
+  belia: boolean;
+  cuando: string | null;
 }
 
 /** La reserva de cabaña de un chat (doc 28 §22). */
@@ -274,10 +285,13 @@ export const responder = async (
   texto: string,
   /** La sugerencia de BelIA de la que partió, si la usó. */
   sugerencia?: number,
+  /** La respuesta guardada cuyo PDF va con el mensaje. */
+  respuesta?: number,
 ) =>
   (await apiRequest(`${BASE}/${String(id)}/responder`, "POST", {
     texto,
     ...(sugerencia ? { sugerencia } : {}),
+    ...(respuesta ? { respuesta } : {}),
   })) as { enviado: boolean; motivo: string | null };
 
 /** Lo que BelIA respondería (doc 28 §18). */
@@ -291,6 +305,9 @@ export interface SugerenciaDeBelia {
   se_apoya_en: string | null;
   /** Precios o enlaces que no están entre los aprobados. */
   avisos: string[];
+  /** La respuesta guardada que eligió: su PDF sale con el mensaje. */
+  respuesta_id: number | null;
+  respuesta?: { pdf: PdfDeRespuesta | null } | null;
 }
 
 export const getSugerencia = async (id: number) =>
@@ -414,15 +431,21 @@ export const posponer = async (id: number, hasta: string | null) =>
 export const getRespuestas = async () =>
   (await apiRequest(`${BASE}/respuestas`, "GET")) as RespuestaGuardada[];
 
-export const guardarRespuesta = async (r: {
+export const guardarRespuesta = async ({
+  id,
+  ...r
+}: {
   id?: number;
   atajo: string;
   texto: string;
+  pdf?: PdfDeRespuesta | null;
+  belia?: boolean;
+  cuando?: string;
 }) =>
   (await apiRequest(
-    `${BASE}/respuestas${r.id ? `/${String(r.id)}` : ""}`,
-    r.id ? "PATCH" : "POST",
-    { atajo: r.atajo, texto: r.texto },
+    `${BASE}/respuestas${id ? `/${String(id)}` : ""}`,
+    id ? "PATCH" : "POST",
+    r,
   )) as RespuestaGuardada[];
 
 export const borrarRespuesta = async (id: number) =>

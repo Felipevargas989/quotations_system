@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type {
+  RespuestaGuardada,
+  SugerenciaDeBelia,
+} from "../../services/conversaciones.service";
+import CajaDeRespuesta from "./CajaDeRespuesta";
+import Respuestas from "./Respuestas";
+
+const { responder, guardar, getSugerencia, quien, ADULTOS } = vi.hoisted(
+  () => ({
+    responder: vi.fn(),
+    guardar: vi.fn(),
+    getSugerencia: vi.fn(),
+    quien: { userRole: "administrador", user: { id: "u1" }, userName: "Ana" },
+    ADULTOS: {
+      id: 4,
+      atajo: "adultos mayores",
+      texto: "El día completo vale $34.300.",
+      pdf: { nombre: "Full day.pdf", ruta: "c1/respuestas-guardadas/a.pdf" },
+      belia: true,
+      cuando: "Un club pregunta",
+    } as RespuestaGuardada,
+  }),
+);
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => quien }));
+vi.mock("../../services/storage.service", () => ({
+  uploadPdfDeRespuesta: vi.fn(),
+  resolveStorageUrl: vi.fn(),
+}));
+vi.mock("../../services/conversaciones.service", () => ({
+  responder: (...a: unknown[]) => responder(...a) as unknown,
+  guardarRespuesta: (...a: unknown[]) => guardar(...a) as unknown,
+  getSugerencia: () => getSugerencia() as unknown,
+  getRespuestas: () => Promise.resolve([ADULTOS]),
+  avisarQueEscribo: () => Promise.resolve(),
+  borrarRespuesta: vi.fn(),
+  descartarSugerencia: vi.fn(),
+}));
+
+beforeEach(() => {
+  sessionStorage.clear();
+  quien.userRole = "administrador";
+  responder.mockReset().mockResolvedValue({ enviado: true, motivo: null });
+  guardar.mockReset().mockResolvedValue([ADULTOS]);
+  getSugerencia.mockReset().mockResolvedValue({ estado: "nada" });
+});
+afterEach(cleanup);
+
+const con = (hijo: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      {hijo}
+    </QueryClientProvider>,
+  );
+const caja = (espera: number | null = null) =>
+  con(
+    <CajaDeRespuesta
+      chat={7}
+      activo
+      esperaRespuesta={espera}
+      aviso={null}
+      onEnviado={vi.fn()}
+    />,
+  );
+const elegir = async () => {
+  fireEvent.change(screen.getByLabelText("Respuesta"), {
+    target: { value: "/adul" },
+  });
+  fireEvent.mouseDown(await screen.findByRole("option"));
+};
+
+it("la respuesta elegida con «/» sale con su PDF", async () => {
+  caja();
+  await elegir();
+  expect(screen.getByText("Full day.pdf")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+  await waitFor(() =>
+    expect(responder).toHaveBeenCalledWith(7, ADULTOS.texto, undefined, 4),
+  );
+  expect(screen.queryByText("Full day.pdf")).toBeNull();
+});
+
+it("el PDF se puede quitar, y vuelve si el mensaje no salió", async () => {
+  caja();
+  await elegir();
+  fireEvent.click(screen.getByLabelText("Quitar el PDF"));
+  fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+  await waitFor(() =>
+    expect(responder).toHaveBeenCalledWith(
+      7,
+      ADULTOS.texto,
+      undefined,
+      undefined,
+    ),
+  );
+  responder.mockResolvedValue({ enviado: false, motivo: "no" });
+  await elegir();
+  fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+  expect(await screen.findByText("Full day.pdf")).toBeInTheDocument();
+});
+
+it("«Enviar así» manda el PDF que eligió BelIA", async () => {
+  getSugerencia.mockResolvedValue({
+    estado: "lista",
+    sugerencia: {
+      id: 9,
+      accion: "responder",
+      texto: "Hola",
+      nota: null,
+      no_supo: null,
+      se_apoya_en: null,
+      avisos: [],
+      respuesta_id: 4,
+      respuesta: { pdf: ADULTOS.pdf },
+    } satisfies SugerenciaDeBelia,
+  });
+  caja(50);
+  expect(await screen.findByText("Full day.pdf")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Enviar así" }));
+  await waitFor(() => expect(responder).toHaveBeenCalledWith(7, "Hola", 9, 4));
+});
+
+it("para BelIA hay que decir cuándo la usa", async () => {
+  con(<Respuestas respuestas={[ADULTOS]} onCerrar={vi.fn()} />);
+  fireEvent.click(screen.getByText("Editar"));
+  const cuando = screen.getByLabelText("Cuándo la usa");
+  fireEvent.change(cuando, { target: { value: " " } });
+  expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  fireEvent.change(cuando, { target: { value: "Un club" } });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+  await waitFor(() =>
+    expect(guardar).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 4, belia: true, cuando: "Un club" }),
+    ),
+  );
+});
+
+it("quien no administra no cambia lo que usa BelIA", () => {
+  quien.userRole = "recepcion";
+  con(<Respuestas respuestas={[ADULTOS]} onCerrar={vi.fn()} />);
+  expect(screen.queryByText("Editar")).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
+});

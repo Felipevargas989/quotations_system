@@ -33,7 +33,8 @@ export default function Archivo({
   const anuncio = a.tipo === "anuncio";
   const nombre = anuncio
     ? `Respondió el anuncio${a.titulo ? ` «${a.titulo}»` : ""}`
-    : nombreDelAdjunto(a.tipo);
+    : // Lo que mandamos dice cómo se llama.
+      (a.titulo ?? nombreDelAdjunto(a.tipo));
   const Icono = anuncio ? Megaphone : Paperclip;
   const cerrar = () => setUrl(null);
   const clase = url && comoSeVe(a.tipo, url);
