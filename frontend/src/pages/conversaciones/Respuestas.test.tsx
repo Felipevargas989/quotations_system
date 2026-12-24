@@ -72,7 +72,6 @@ const caja = (espera: number | null = null) =>
       chat={7}
       activo
       esperaRespuesta={espera}
-      aviso={null}
       onEnviado={vi.fn()}
     />,
   );
@@ -92,6 +91,17 @@ it("la respuesta elegida con «/» sale con su PDF", async () => {
     expect(responder).toHaveBeenCalledWith(7, ADULTOS.texto, undefined, 4),
   );
   expect(screen.queryByText("Full day.pdf")).toBeNull();
+});
+
+it("un emoticón entra donde está el cursor", () => {
+  caja();
+  const donde = screen.getByLabelText<HTMLTextAreaElement>("Respuesta");
+  fireEvent.change(donde, { target: { value: "Hola, Ana" } });
+  donde.setSelectionRange(4, 4);
+  fireEvent.click(screen.getByRole("button", { name: "Emoticones" }));
+  fireEvent.click(screen.getByRole("button", { name: "👋" }));
+  expect(donde.value).toBe("Hola👋, Ana");
+  fireEvent.change(donde, { target: { value: "" } });
 });
 
 it("el PDF se puede quitar, y vuelve si el mensaje no salió", async () => {

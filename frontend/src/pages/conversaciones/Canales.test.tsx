@@ -10,18 +10,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   configurarCanal,
-  quienAtiende,
   type Canal,
 } from "../../services/conversaciones.service";
 import Canales from "./Canales";
-import QuienAtiende from "./QuienAtiende";
 
 vi.mock("../../services/conversaciones.service", () => ({
   configurarCanal: vi.fn(() => Promise.resolve([])),
   desconectarCanal: vi.fn(),
   conectarCanal: vi.fn(),
   conectarWhatsapp: vi.fn(),
-  quienAtiende: vi.fn(() => Promise.resolve()),
 }));
 
 const CANAL: Canal = {
@@ -96,27 +93,5 @@ describe("la configuración de un canal", () => {
         nombre: "WhatsApp Recepción",
       }),
     );
-  });
-});
-
-describe("quién responde el chat", () => {
-  it("se toma y se devuelve", async () => {
-    ver(<QuienAtiende chat={7} belia sePuedeDejar onCambio={() => 0} />);
-    fireEvent.click(screen.getByRole("button", { name: "Lo tomo yo" }));
-    await waitFor(() =>
-      expect(quienAtiende).toHaveBeenCalledWith(7, "persona"),
-    );
-  });
-
-  it("no se ofrece a quien no puede", () => {
-    ver(
-      <QuienAtiende
-        chat={7}
-        belia={false}
-        sePuedeDejar={false}
-        onCambio={() => 0}
-      />,
-    );
-    expect(screen.queryByRole("button")).toBeNull();
   });
 });
