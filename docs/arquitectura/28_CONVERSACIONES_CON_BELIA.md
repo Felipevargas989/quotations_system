@@ -1532,3 +1532,14 @@ políticas»*. Sin migración.
   condiciones de un evento (la hoja de Mi empresa, migración 252), la salida tarde
   (Guía de la casa: media noche) y cómo es cada cabaña (la página).
 - Si cambian en Mi empresa hay que cambiarlas también en `COMO_SE_ATIENDE.md`.
+
+**Tercera vuelta, de la prueba de Felipe a las 20:57.** En el laboratorio.
+
+- Nombró la cabaña de 6 sin su valor: `consultar_cabanas` tiene ahora `todas`,
+  que trae cada cabaña libre con sus valores. Para reservar una más grande que la
+  que corresponde pasa el chat: `preparar_reserva` solo toma la que corresponde.
+- «¿Por qué solo desayuno no?» la hizo pasar el chat y hablar de «el sistema».
+  `no_se_vende` dice ahora qué día no se puede llegar o salir, y ella ofrece un
+  día antes o después.
+- El cierre (25-12-2026 y 1-1-2027, las 9 tarifas sin almuerzo) lo puso soporte de
+  Aloha el 17-11-2026, según el registro de actividad de Aloha.

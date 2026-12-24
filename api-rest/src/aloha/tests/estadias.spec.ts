@@ -193,12 +193,39 @@ it('una tarifa cerrada para esos días lo dice, sin precio', async () => {
   const { ver } = armar({
     cot: {
       ...COTIZACION,
-      warnings: [{ code: 'RATE_PLAN_CLOSED_TO_ARRIVAL' }],
+      warnings: [{ code: 'RATE_PLAN_CLOSED_TO_ARRIVAL', date: '2027-01-05' }],
     },
   });
   const r = JSON.stringify(await ver());
-  expect(r).toContain('No se ofrece para llegar');
+  expect(r).toContain('no se puede llegar el martes 5 de enero');
   expect(r).not.toContain('"total"');
+});
+
+it('con todas, cada cabaña que queda trae su valor, aunque falten personas', async () => {
+  const { servicio, llamar } = armar({ quedan: { u4: 3, u6: 2 } });
+  for (const personas of [null, 5]) {
+    const r = await servicio.ver(
+      1,
+      '2027-01-05',
+      '2027-01-07',
+      personas,
+      '2026-12-22',
+      true,
+    );
+    expect('cabanas' in r && r.cabanas.map((c) => c.cabana)).toEqual([
+      'Cabaña para 4 personas',
+      'Cabaña para 6 personas',
+    ]);
+    expect(
+      'cabanas' in r &&
+        r.cabanas.every((c) => c.opciones.every((o) => o.total)),
+    ).toBe(true);
+  }
+  // Nunca se cotiza una cabaña con más gente que su cupo.
+  expect(llamar).toHaveBeenCalledWith(
+    'quote_stay',
+    expect.objectContaining({ unit_id: 'u4', adults: 4 }),
+  );
 });
 
 it('con menos noches que el mínimo dice el mínimo, sin precio', async () => {

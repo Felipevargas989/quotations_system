@@ -306,6 +306,7 @@ describe('las cabañas, desde Aloha', () => {
       '2027-01-07',
       2,
       expect.any(String),
+      false,
     );
     expect(uso.anotar).toHaveBeenCalledTimes(2);
   });
