@@ -1710,3 +1710,11 @@ PDF»*.
 - Si el PDF no se puede leer, BelIA contesta igual y pasa el chat con una nota.
 - La primera es la de adultos mayores, a $34.300. Las de matrimonio y paseo de curso
   esperan que sus folletos calcen con los precios de Eventia.
+
+## 42. Al que cancela y pregunta por la plata, se le dice la regla (24-12-2026)
+
+Felipe: *«Sí, que la diga»*. BelIA pasaba el chat sin nombrar las 48 horas y el
+cliente quedaba esperando una devolución que quizás no le tocaba. Ahora la dice en el
+mismo mensaje en que lo pasa, sin resolver su caso: la excepción es del equipo. Si no
+pregunta por la plata, no se la nombra. Es solo de cabañas reservadas directo. Está en
+`COMO_SE_ATIENDE.md`; sin migración ni código.
