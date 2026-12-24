@@ -52,7 +52,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     // La reserva que ella deja lista (doc 28 §22).
     ReservasDelChatService,
     ReservasDelChatRepository,
-    // Su link de pago y las 48 horas (doc 28 §23).
+    // Su link de pago y el plazo para pagarlo (doc 28 §23 y §35).
     PagoDeLaReservaService,
     // La cotización de un evento, desde el chat (doc 28 §32).
     CotizacionesDelChatService,
