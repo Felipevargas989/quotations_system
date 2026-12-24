@@ -2451,8 +2451,9 @@ se deshizo por SQL. Quedaron las dos cosas:
   «Nómina 23-12-2026 · 50 personas · $5.791.625. ¿Ya la cargaste al banco?».
   «Sí, ya la cargué» genera; «No» deja la ventana abierta. El anticipo no
   pregunta: se genera y se paga después, desde la nómina.
-- **«Reabrir», en la nómina abierta**, al lado de «Pagar una a una». Avisa que
-  si ya se cargó se pagaría dos veces, y pide confirmar. Sus eventos y días
+- **«Reabrir», en la nómina abierta**, al lado de «Pagar una a una». Pregunta
+  en una sola línea, «¿Reabrir? Solo si no la cargaste al banco.» (Felipe,
+  24-12: el aviso en caja era «muy invasivo»). Sus eventos y días
   vuelven a «Liquidaciones por pagar», todavía liquidados.
 
 **Cuándo no se puede:** si una sola persona está pagada o seleccionada en el

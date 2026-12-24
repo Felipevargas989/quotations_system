@@ -645,15 +645,7 @@ function NominaAbierta({
         <span className="flex-1" />
         {/* Se generó sin cargarla al banco (doc 10 §29). */}
         {pendientes === porPersona.length && nomina.tipo !== "anticipo" && (
-          <BotonReabrirNomina
-            id={nomina.id}
-            personas={porPersona.length}
-            total={porPersona.reduce(
-              (t, p) => t + p.totalJornada + p.totalPropina,
-              0,
-            )}
-            onReabierta={onVolver}
-          />
+          <BotonReabrirNomina id={nomina.id} onReabierta={onVolver} />
         )}
         <button
           type="button"

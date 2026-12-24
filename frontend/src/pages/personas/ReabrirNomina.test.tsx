@@ -64,25 +64,20 @@ describe("GenerarNomina", () => {
 });
 
 describe("BotonReabrirNomina", () => {
-  it("avisa del doble pago y reabre solo al confirmar", async () => {
+  it("pregunta en una línea y reabre solo al confirmar", async () => {
     s.reabrirNomina.mockResolvedValue({ personas: 50, total: 5791625 });
     const onReabierta = vi.fn();
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <BotonReabrirNomina
-          id={23}
-          personas={50}
-          total={5791625}
-          onReabierta={onReabierta}
-        />
+        <BotonReabrirNomina id={23} onReabierta={onReabierta} />
       </QueryClientProvider>,
     );
     clic("Reabrir");
     expect(s.reabrirNomina).not.toHaveBeenCalled();
-    expect(screen.getByText(/se pagaría dos veces/)).toHaveTextContent(
-      "50 personas · $5.791.625",
-    );
-    clic("No la cargué, reabrir");
+    expect(
+      screen.getByText("¿Reabrir? Solo si no la cargaste al banco."),
+    ).toBeInTheDocument();
+    clic("Sí, reabrir");
     await waitFor(() => expect(onReabierta).toHaveBeenCalled());
     expect(s.reabrirNomina).toHaveBeenCalledWith(23);
   });
