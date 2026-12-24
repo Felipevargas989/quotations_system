@@ -17,13 +17,9 @@ const gente = (n: number) => `${String(n)} ${n === 1 ? "persona" : "personas"}`;
  *  seleccionado en el banco (el motor lo vuelve a revisar). */
 export function BotonReabrirNomina({
   id,
-  personas,
-  total,
   onReabierta,
 }: {
   readonly id: number;
-  readonly personas: number;
-  readonly total: number;
   readonly onReabierta: () => void;
 }) {
   const [preguntando, setPreguntando] = useState(false);
@@ -52,20 +48,15 @@ export function BotonReabrirNomina({
         Reabrir
       </button>
     );
+  // Una sola línea (Felipe, 24-12: el aviso en caja era «muy invasivo»).
   return (
-    <div className="flex flex-col items-end gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-      <p className="text-xs text-amber-800">
-        Vuelven a por pagar {gente(personas)} · {clp(total)}. Si ya la cargaste
-        al banco, se pagaría dos veces.
-      </p>
-      <ConfirmInline
-        question="¿Seguro que no la cargaste al banco?"
-        yesLabel="No la cargué, reabrir"
-        busy={reabrir.isPending}
-        onYes={() => reabrir.mutate()}
-        onNo={() => setPreguntando(false)}
-      />
-    </div>
+    <ConfirmInline
+      question="¿Reabrir? Solo si no la cargaste al banco."
+      yesLabel="Sí, reabrir"
+      busy={reabrir.isPending}
+      onYes={() => reabrir.mutate()}
+      onNo={() => setPreguntando(false)}
+    />
   );
 }
 
