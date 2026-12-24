@@ -118,7 +118,10 @@ describe('el aviso del restaurante', () => {
       estadia('6'),
     ],
     detalles: [
-      detalle('1', { ninos: 1 }),
+      detalle('1', {
+        ninos: 1,
+        nota: 'Llega a las 7 \nEl desayuno será llevado a la cabaña',
+      }),
       detalle('2', { tarifa: 'Cabaña con desayuno y almuerzo' }),
       detalle('3', { tarifa: 'Cabaña con desayuno y almuerzo' }),
       detalle('6', { tarifa: 'Eventia · grupos' }),
@@ -147,6 +150,9 @@ describe('el aviso del restaurante', () => {
       '*Almuerzos: 173*\n• Cabaña 2, Huésped 2: 4\n• Evento Santo Tomás: 169 (54 niños)',
     );
     expect(texto).not.toContain('Ingreso');
+    expect(texto).toMatch(
+      /\*Notas\*\n• Cabaña 1, Huésped 1: El desayuno será llevado a la cabaña$/,
+    );
   });
 
   it('el mismo almuerzo en dos cajas no cuenta doble', () => {

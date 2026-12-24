@@ -2035,6 +2035,8 @@ mismo WhatsApp. Migración 273 (`restaurante`, `contingencias`, `hora_restaurant
   con almuerzo, desde el día siguiente a la llegada hasta el de salida. Las cabañas que
   cerró un evento (tarifa «Eventia · grupos») no se cuentan: su comida va en la
   cotización. De cada evento salen las comidas de ese día, con tope en sus personas.
+  Al final va lo que la nota de una cabaña dice de su comida («el desayuno se lleva a la
+  cabaña», una alergia).
 - **Contingencias.** Los chats que esperan a una persona y los correos sin contestar:
   visita, devolución, cliente molesto, cambio o anulación, problema con un pago, huésped
   con un problema u otra urgencia. La misma lectura con Haiku que ya elegía los correos
