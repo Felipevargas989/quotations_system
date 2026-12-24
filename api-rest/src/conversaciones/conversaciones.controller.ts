@@ -262,16 +262,16 @@ export class ConversacionesController {
     return this.conversaciones.reservar(id, user, cual);
   }
 
-  // El link de pago de esa reserva, por una noche (§23).
+  // Le manda al cliente el link de esa reserva, si no le llegó (§23).
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Post(':id/reserva/:cual/link')
-  crearLink(
+  mandarLink(
     @Param('id', ParseIntPipe) id: number,
     @Param('cual', ParseIntPipe) cual: number,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.crearLink(id, user, cual);
+    return this.conversaciones.mandarLink(id, user, cual);
   }
 
   // Cancela en Aloha la que no se pagó (§23).

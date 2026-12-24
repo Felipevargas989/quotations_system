@@ -12,10 +12,7 @@ import { EstadiasDeAlohaService } from 'src/aloha/estadias.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import type { User } from 'src/users/entities/user.entity';
-import {
-  ConversacionesRepository,
-  type Mensaje,
-} from '../conversaciones.repository';
+import { type Mensaje } from '../conversaciones.repository';
 import { fichaDe, huespedDe, yaVioElTotal } from './datos-del-cliente';
 import { esSimulada, plazoDePago, unaNoche } from './links';
 import {
@@ -60,7 +57,6 @@ const idDeLaReserva = (r: unknown): string | null => {
 export class ReservasDelChatService {
   constructor(
     private readonly repo: ReservasDelChatRepository,
-    private readonly chats: ConversacionesRepository,
     private readonly estadias: EstadiasDeAlohaService,
     private readonly conector: ConectorDeAlohaService,
     private readonly config: ConfigService,
@@ -280,18 +276,6 @@ export class ReservasDelChatService {
       aloha_reserva_id: alohaId,
       vence_en: plazoDePago(r.llegada),
     });
-    await this.chats
-      .anotar(
-        chatId,
-        user.company_id,
-        `Reservada en Aloha: ${r.cabana}, ${r.llegada} a ${r.salida}, $${Number(r.total).toLocaleString('es-CL')}. Falta el pago.`,
-        { id: user.id, nombre: user.full_name },
-      )
-      .catch((error: unknown) =>
-        this.logger.warn(
-          `sin la nota de la reserva ${id}: ${mensajeDe(error)}`,
-        ),
-      );
   }
 
   private pedidoDe(r: ReservaDelChat, user: Quien, ficha: string | null) {

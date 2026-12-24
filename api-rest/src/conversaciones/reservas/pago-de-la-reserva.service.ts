@@ -150,12 +150,6 @@ export class PagoDeLaReservaService {
       link_pago: `https://pago-simulado.invalid/${String(id)}`,
       link_monto: unaNoche(r),
     });
-    await this.nota(
-      empresa,
-      chatId,
-      'Ensayo: reserva y link simulados. En Aloha no se creó nada.',
-      EVENTIA,
-    );
   }
 
   /** En un ensayo, hace como que pagó o como que se cumplió el plazo. */

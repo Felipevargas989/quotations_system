@@ -96,7 +96,6 @@ const armar = (
   };
   const servicio = new ReservasDelChatService(
     repo as never,
-    { anotar: jest.fn().mockResolvedValue(undefined) } as never,
     { ver: jest.fn().mockResolvedValue(o.visto ?? VISTO) } as never,
     {
       puedeReservar: !o.apagado,
