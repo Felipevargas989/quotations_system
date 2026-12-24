@@ -18,6 +18,8 @@ export type FuncionDeIa =
   | 'seguimiento_belia'
   // BelIA lee el comprobante de un pago (doc 20 §27 y doc 14, 10-12-2026).
   | 'leer_comprobante'
+  // Cuáles correos esperan algo del equipo (doc 28 §46).
+  | 'correos_por_resolver'
   // La respuesta sugerida a un cliente (doc 28 §18). Tiene su propio cupo.
   | 'atender_cliente';
 
