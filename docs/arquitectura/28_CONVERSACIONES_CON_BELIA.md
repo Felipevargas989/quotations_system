@@ -1452,7 +1452,7 @@ ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 
 | Cómo está el canal | Qué pasa |
 |---|---|
 | Sugiere | La tarjeta del chat muestra los datos. Una persona aprieta «Crear cotización» y después «Enviar por el chat» |
-| Responde sola, interruptor apagado | BelIA la crea y la arma; pasa el chat para que una persona la mande |
+| Responde sola, interruptor apagado | BelIA junta los datos y pasa el chat; una persona la crea y la manda (§52) |
 | Responde sola, interruptor prendido | BelIA la crea, la arma y la manda, salvo lo de abajo |
 
 **No la manda sola, y pasa el chat diciendo por qué, si:**
@@ -1596,7 +1596,7 @@ Felipe: *«al cuadro del lado, ¿puede aparecer si hice algún evento con ellos,
 cuánta gente fue, y si registro reservas? para ver como el historial del
 cliente»*. A producción con su OK («súbelo», 23-12-2026), sin migración.
 
-- **Eventos con nosotros:** las aceptadas y realizadas, con la gente de cada una y
+- **Eventos con nosotros** (reemplazado por el §53)**:** las aceptadas y realizadas, con la gente de cada una y
   arriba el resumen («2 eventos realizados · hasta 120 personas»). Lo demás va en
   «Otras cotizaciones». Se leen hasta 40, tres a la vista. Mismos permisos (§16).
 - **Cabañas** (`GET /conversaciones/:id/cabanas`, `CabanasDelCliente`): sus reservas
@@ -1924,3 +1924,47 @@ que **nace apagado**.
 - **Para probarlo:** los relojes no corren en el laboratorio. En un ensayo, «Simular que
   no contesta» adelanta el tiempo: la primera vez BelIA le escribe y la segunda se
   cierra. Funciona aunque el interruptor esté apagado.
+
+## 52. Antes de cotizar, ver si hay lugar (24-12-2026)
+
+La 898 (15 personas, 5 al 7 de marzo de 2027) se armó y se mandó con el complejo
+tomado por Joker (873, 4 al 10) y ninguna cabaña libre en Aloha. La tarjeta avisaba
+«ya hay un evento aceptado», sin decir cuál, y nada lo impedía. Felipe: *«tiene que
+haber un cruce, decirle justo en esa fecha no tengo disponible antes de enviarle la
+cotización»*. Sin migración.
+
+- **`HayLugarService`** cruza la fecha con los eventos aceptados y, si alojan, con el
+  cupo de las cabañas libres en Aloha todas esas noches.
+
+| Qué encuentra | Qué pasa |
+|---|---|
+| No caben en las cabañas, o hay otro evento con exclusividad | No hay lugar: BelIA lo dice y ofrece los mismos días de otra semana |
+| Caben, pero hay otro evento | Sigue, y lo mira una persona: dos eventos pueden convivir |
+| Aloha no contesta | No se afirma nada: lo mira una persona |
+
+- **Cuándo se mira:** apenas se sabe la fecha y cuántos son (`ver_fecha_de_grupo`), al
+  dejar los datos listos y otra vez al mandar. Sin lugar no sale, aunque la mande una
+  persona.
+- **Nunca ofrece una temporada más cara que la pedida.** Felipe, 24-12: a la 898 se le
+  ofreció febrero después de una cotización a tarifa baja: *«viene el cliente y lo
+  cobra»*. Busca hasta 10 semanas adelante.
+- **Marzo:** las noches de viernes a domingo son temporada media, como en Aloha. Una
+  sola regla, `temporadaDe` (`quotations/generar/fechas.ts`), arma y revisa: si el
+  alojamiento no calza con la noche, la cotización no sale.
+- Al equipo se le dice quién está y en qué fechas; al cliente, nunca.
+- **«Cotizar eventos» apagado ya no crea nada:** BelIA deja los datos y una persona
+  aprieta «Crear cotización». Cambia la segunda fila de la tabla del §32.
+
+## 53. La última cotización, en la ficha (24-12-2026)
+
+Felipe: *«la casilla azul de cotización enviada no debería seguir apareciendo ahí,
+sino al lado, en la descripción del cliente… generalmente siempre se habla de la
+última cotización. Y si tiene historial de cabañas, eso»*. Solo pantalla.
+
+- La tarjeta azul está en el chat mientras hay algo que hacer (crear, enviar o
+  descartar). Enviada, sale del chat.
+- La ficha muestra **«Última cotización»**, que se abre al apretarla; las demás, en
+  «Ver las N». Reemplaza «Eventos con nosotros» y «Otras cotizaciones» (§36).
+- «Cabañas» aparece solo si tiene reservas en Aloha.
+- **Precios:** en «Cómo se atiende» quedó que un valor vale solo para sus fechas y que
+  la temporada alta nunca va con un valor de otra.

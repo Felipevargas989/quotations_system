@@ -8,6 +8,7 @@ import { QuotationFollowupsService } from 'src/quotation-followups/quotation-fol
 import type { User } from 'src/users/entities/user.entity';
 import { fechaEnChile } from '../seguimiento/elegibles';
 import {
+  type AceptadaQueChoca,
   type ChoqueDeFecha,
   choquesDe,
   type CotizacionDelChoque,
@@ -62,6 +63,25 @@ export class ChoquesDeFechaService {
   async cotizacionesConTope(companyId: number): Promise<Set<string>> {
     const choques = await this.calcular(companyId);
     return new Set(choques.map((c) => c.quotation_id));
+  }
+
+  /** Los eventos aceptados que caen en esas fechas, menos los que ya se
+   *  revisaron con «Sí, puede seguir». Sin `id`, una que todavía no existe. */
+  async aceptadasEn(
+    companyId: number,
+    q: { id?: string; event_date: string; event_end_date: string | null },
+  ): Promise<AceptadaQueChoca[]> {
+    const hoy = fechaEnChile();
+    const [aceptadas, decisiones] = await Promise.all([
+      this.repositorio.cotizaciones(companyId, ['aceptada'], hoy, true),
+      q.id ? this.repositorio.decisiones(companyId) : [],
+    ]);
+    return choquesDe({
+      vivas: [{ ...q, id: q.id ?? '', quotation_number: 0, cliente: null }],
+      aceptadas: aceptadas.map(aAceptada),
+      decisiones,
+      hoy,
+    }).map((c) => c.aceptada);
   }
 
   private async calcular(companyId: number): Promise<ChoqueDeFecha[]> {

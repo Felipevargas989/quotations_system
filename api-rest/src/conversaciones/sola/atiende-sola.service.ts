@@ -266,6 +266,11 @@ export class AtiendeSolaService {
     const yo = this.quien(empresa);
     try {
       if (c?.estado === 'preparada') {
+        // Apagado, no crea nada: quedan los datos y la crea una persona.
+        if (!canal.cotiza_sola) {
+          await this.pasar(empresa, chat);
+          return false;
+        }
         if (soloEnsaya(canal)) {
           await this.pasar(
             empresa,
@@ -277,7 +282,7 @@ export class AtiendeSolaService {
         const lista = await this.cotizaciones.crear(yo, canal, chat, c.id);
         const n = String(lista.cotizacion?.quotation_number ?? '');
         const total = Number(lista.cotizacion?.total_amount) || 0;
-        if (canal.cotiza_sola && !lista.por_revisar.length) return true;
+        if (!lista.por_revisar.length) return true;
         await this.pasar(
           empresa,
           chat,

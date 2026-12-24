@@ -202,6 +202,24 @@ export class EstadiasDeAlohaService {
     );
   }
 
+  /** Cuántas personas caben en las cabañas que quedan libres todas esas
+   *  noches. Null: esta empresa no usa Aloha. */
+  async cupoDelGrupo(
+    companyId: number,
+    llegada: string,
+    salida: string,
+  ): Promise<number | null> {
+    if (!this.aloha.conectado || !this.conector.usaAloha(companyId))
+      return null;
+    const noches = Math.round((Date.parse(salida) - Date.parse(llegada)) / DIA);
+    const e = { llegada, salida, noches, personas: null };
+    const tipos =
+      (await this.conector.conAloha(companyId, (llamar) =>
+        this.porElConector(llamar, e),
+      )) ?? (await this.porLaLlave(e));
+    return tipos.reduce((n, t) => n + t.quedan * t.cupo, 0);
+  }
+
   private async responder(
     e: Estadia,
     hoy: string,

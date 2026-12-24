@@ -16,7 +16,6 @@ import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { marcaDesdeFila } from 'src/marketing/marca';
 import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
-import { ChoquesDeFechaService } from 'src/quotations/choques/choques.service';
 import {
   QuotationStatus,
   RequestType,
@@ -47,11 +46,13 @@ import {
 } from './cotizaciones-del-chat.repository';
 import {
   comentarioDelChat,
+  esFecha,
   eventoDe,
   MINIMO_DE_PERSONAS,
   soloEnsaya,
   type LoQueSePuede,
 } from './datos-del-evento';
+import { HayLugarService, lugarParaBelia } from './hay-lugar.service';
 import { cotizacionParaBelia, type CotizacionParaBelia } from './para-belia';
 
 /** Con menos días que estos, la cocina no alcanza sin que lo vea alguien. */
@@ -59,6 +60,18 @@ const DIAS_PARA_PREPARARSE = 3;
 
 const enDias = (hoy: string, n: number) =>
   new Date(Date.parse(hoy) + n * 86_400_000).toISOString().slice(0, 10);
+
+const delGrupo = (
+  c: Pick<
+    DatosDelEvento,
+    'fecha' | 'fecha_termino' | 'adultos' | 'ninos' | 'alojan'
+  >,
+) => ({
+  fecha: c.fecha,
+  fecha_termino: c.fecha_termino,
+  personas: c.adultos + c.ninos,
+  alojan: c.alojan,
+});
 
 /**
  * LA COTIZACIÓN DESDE EL CHAT (doc 28 §32). BelIA junta los datos; aquí se
@@ -79,7 +92,7 @@ export class CotizacionesDelChatService {
     private readonly guardadas: QuotationsRepository,
     private readonly armador: GenerarCotizacionService,
     private readonly revision: RevisionDelEnvioService,
-    private readonly choques: ChoquesDeFechaService,
+    private readonly lugar: HayLugarService,
     private readonly envio: EnvioCotizacionService,
     private readonly bitacora: QuotationFollowupsService,
     private readonly respuestas: RespuestasGuardadas,
@@ -125,15 +138,44 @@ export class CotizacionesDelChatService {
       : null;
   }
 
-  /** Revisa lo que juntó BelIA. No guarda ni crea nada. */
-  preparar(
+  /** ¿Hay lugar ese día para ese grupo? Se mira antes de pedir los datos. */
+  async verFecha(companyId: number, pedido: Record<string, unknown>) {
+    const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const fecha = texto(pedido.fecha);
+    const termino = texto(pedido.fecha_de_termino);
+    const personas = Number(pedido.personas);
+    if (!esFecha(fecha) || fecha <= hoyEnChile())
+      return { problema: 'Falta la fecha, desde mañana en adelante.' };
+    if (termino && (!esFecha(termino) || termino < fecha))
+      return { problema: 'La fecha de término no calza: pregúntasela.' };
+    if (!Number.isInteger(personas) || personas < 1)
+      return { problema: 'Falta cuántos son: pregúntaselo.' };
+    return lugarParaBelia(
+      await this.lugar.ver(
+        companyId,
+        {
+          fecha,
+          fecha_termino: termino || null,
+          personas,
+          alojan: pedido.alojan === true,
+        },
+        true,
+      ),
+    );
+  }
+
+  /** Revisa lo que juntó BelIA, y que ese día haya lugar. No guarda nada. */
+  async preparar(
+    companyId: number,
     pedido: Record<string, unknown>,
     mensajes: Mensaje[],
     puede: LoQueSePuede,
     telefono: string | null,
-  ): { datos: DatosDelEvento } | { problema: string } {
+  ): Promise<{ datos: DatosDelEvento } | object> {
     const datos = eventoDe(pedido, mensajes, puede, hoyEnChile(), telefono);
-    return 'problema' in datos ? datos : { datos };
+    if ('problema' in datos) return datos;
+    const lugar = await this.lugar.ver(companyId, delGrupo(datos), true);
+    return lugar.hay === 'no' ? lugarParaBelia(lugar) : { datos };
   }
 
   guardar(
@@ -399,10 +441,10 @@ export class CotizacionesDelChatService {
   ): Promise<string[]> {
     const empresa = user.company_id;
     const hecha = await this.armador.generar(id, user, 'Desde el chat');
-    const [{ data: q }, { data: fila }, conTope] = await Promise.all([
+    const [{ data: q }, { data: fila }, lugar] = await Promise.all([
       this.guardadas.findOne(id),
       this.empresas.findOne(empresa),
-      this.choques.cotizacionesConTope(empresa),
+      this.lugar.ver(empresa, { ...delGrupo(c), cotizacion_id: id }),
     ]);
     if (!q) throw new ConflictException('La cotización ya no existe.');
     const tope = Number(fila?.high_value_threshold) || 0;
@@ -419,10 +461,7 @@ export class CotizacionesDelChatService {
       ...(tope && hecha.total_amount > tope
         ? [`Pasa de ${pesos(tope)}, el monto de cotización grande.`]
         : []),
-      ...(conTope.has(id) ? ['Ese día ya hay un evento aceptado.'] : []),
-      ...(c.alojan
-        ? ['Se quedan a alojar: mira si quedan cabañas en Aloha.']
-        : []),
+      ...lugar.notas,
       ...(c.fecha < enDias(hoyEnChile(), DIAS_PARA_PREPARARSE)
         ? ['El evento es en menos de 3 días.']
         : []),
@@ -456,7 +495,24 @@ export class CotizacionesDelChatService {
     const { data: q } = await this.guardadas.findOne(c.cotizacion_id);
     if (!q || q.company_id !== empresa || !c.cotizacion)
       throw new ConflictException('La cotización ya no existe.');
-    const { graves } = await this.revision.revisar(q, empresa);
+    const [{ graves }, lugar] = await Promise.all([
+      this.revision.revisar(q, empresa),
+      this.lugar.ver(empresa, {
+        ...delGrupo(c),
+        ...(q.event_date && {
+          fecha: String(q.event_date).slice(0, 10),
+          fecha_termino: q.event_end_date
+            ? String(q.event_end_date).slice(0, 10)
+            : null,
+        }),
+        personas: q.people_count ?? c.adultos + c.ninos,
+        cotizacion_id: q.id,
+      }),
+    ]);
+    if (lugar.hay === 'no')
+      throw new BadRequestException(
+        `No la mandé: no hay lugar para esa fecha. ${lugar.notas.join(' ')}`,
+      );
     const problemas = [...reparosDelPortero(q, 'por el chat'), ...graves];
     if (q.request_type !== RequestType.COTIZACION)
       problemas.unshift('Todavía no está armada.');
