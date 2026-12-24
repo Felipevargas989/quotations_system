@@ -235,6 +235,8 @@ Felipe: *"tengo muchos convenios con clientes dando vuelta"*; eligió «Aceptar 
 
 27. **Un cliente puede facturarse a varios RUT, y lo que se guarda cabe entero en la factura** (doc 19 §9.10 y §9.12, 04-11-2026): cada razón social tiene los largos del archivo de facturacion.cl (razón social 100, giro 40, dirección 60, comuna y ciudad 20, correos 200), la pantalla los cuenta mientras se escribe y el motor rechaza lo que no cabe. El RUT se revisa con dígito verificador, como en Personas, y va una sola vez por cliente. Evidencia: `facturacion/datos-del-receptor.ts`, `razones-sociales/razon-social.dto.ts`, `DatosDeFacturacion.tsx`, pruebas `razones-sociales.spec.ts` y `datosDeFacturacion.test.ts`.
 
+28. **Un cliente nuevo queda escrito siempre igual** (Felipe, 24-12-2026: *"tiene que ser lo más homogénea posible para que la base de datos tenga algún sentido"*). `ClientsService.create` pasa todo por `ordenarFicha` (`clients/nombre-ordenado.ts`), por cualquier camino. Club: «Club de Adulto Mayor El Despertar» (sin comillas); un taller, un comité o un nombre de persona quedan como están. Particular y contacto: nombre y apellido con mayúscula. Lo escrito todo en mayúsculas se ordena, respetando siglas (JUNJI, SpA). Teléfono `+56XXXXXXXXX` y correo en minúsculas. El sector o la comuna van en el pedido, no en el nombre. No toca a los que ya existían ni lo que se edita a mano en la ficha. **Quien cree una cotización con ese contacto** usa `ordenarPersona`: `contact_name` se une a la persona por el nombre.
+
 ## 7. Conexiones con otros módulos
 
 **Quién lo usa:**

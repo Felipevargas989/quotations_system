@@ -369,7 +369,7 @@ datos conversando, de a uno o dos por mensaje, nunca la lista completa:
 2. cuántos adultos y cuántos niños (a un club de adulto mayor no le pregunta por
    niños), y si van por el día o se quedan a alojar;
 3. qué comidas quieren, y si necesitan algo más, como salón o música;
-4. a nombre de quién va, y un teléfono o correo si el sistema no tiene el
+4. a nombre de quién va (nombre y apellido), y un teléfono o correo si el sistema no tiene el
    teléfono.
 
 No vuelve a pedir lo que ya dijeron. Si no saben qué comidas pedir, propone

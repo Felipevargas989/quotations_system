@@ -439,7 +439,7 @@ export default function ClientsPage() {
                     setFormData((prev) => ({ ...prev, name: e.target.value }))
                   }
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Nombre completo o empresa"
+                  placeholder="Nombre y apellido, club o empresa"
                 />
               </div>
 
@@ -619,7 +619,7 @@ export default function ClientsPage() {
                       }))
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Nombre del contacto principal"
+                    placeholder="Nombre y apellido"
                   />
                   {/* Correo y teléfono DE LA PERSONA, para todo tipo de
                       cliente (boceto 30-07). */}

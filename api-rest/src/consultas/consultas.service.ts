@@ -10,6 +10,7 @@ import { tieneDerecho } from 'src/auth/derechos';
 import { DerechosService } from 'src/auth/derechos.service';
 import { ClientContactsRepository } from 'src/clients/client-contacts.controller';
 import { ClientsService } from 'src/clients/clients.service';
+import { ordenarPersona } from 'src/clients/nombre-ordenado';
 import { CompaniesRepository } from 'src/companies/companies.repository';
 import { escaparHtml } from 'src/email/templates/utils';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
@@ -318,6 +319,8 @@ export class ConsultasService {
       c.email,
       undefined,
     );
+    // Igual a como quedó en la ficha: la cotización los une por el nombre.
+    const persona = ordenarPersona(c.name);
     let clientId: string;
     if (existente) {
       clientId = existente.id;
@@ -338,7 +341,7 @@ export class ConsultasService {
         if (!yaEsta) {
           await this.contactos.create(companyId, {
             client_id: clientId,
-            name: c.name,
+            name: persona,
             email: c.email,
             phone: c.phone,
             is_primary: false,
@@ -376,7 +379,11 @@ export class ConsultasService {
     this.logger.info(`consulta ${id} convertida: cliente ${clientId}`);
     // contact_name viaja para que el cotizador preseleccione a la
     // persona (el motor la vincula al guardar vía resolveContactId).
-    return { consulta: actualizada, client_id: clientId, contact_name: c.name };
+    return {
+      consulta: actualizada,
+      client_id: clientId,
+      contact_name: persona,
+    };
   }
 
   async descartar(id: number, companyId: number) {

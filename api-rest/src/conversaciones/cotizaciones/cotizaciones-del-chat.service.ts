@@ -10,6 +10,7 @@ import { permisosDelCargo } from 'src/auth/permisos';
 import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
 import { ClientsService } from 'src/clients/clients.service';
 import { esElMismoCliente } from 'src/clients/coincidencias';
+import { ordenarGrupo, ordenarPersona } from 'src/clients/nombre-ordenado';
 import { pctDeAbono } from 'src/companies/abono-para-reservar';
 import { CompaniesRepository } from 'src/companies/companies.repository';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
@@ -284,7 +285,7 @@ export class CotizacionesDelChatService {
       const nueva = (await this.cotizaciones.create(
         {
           client_id: cliente,
-          contact_name: c.nombre,
+          contact_name: ordenarPersona(c.nombre),
           event_type: c.tipo_evento,
           event_date: c.fecha,
           event_end_date: c.fecha_termino ?? undefined,
@@ -367,7 +368,9 @@ export class CotizacionesDelChatService {
         return suyo.id;
       }
     }
-    const nombre = c.grupo ?? c.nombre;
+    const nombre = c.grupo
+      ? ordenarGrupo(c.grupo, c.tipo_cliente)
+      : ordenarPersona(c.nombre);
     const parecidos = await this.clientes.coincidencias(
       {
         name: nombre,

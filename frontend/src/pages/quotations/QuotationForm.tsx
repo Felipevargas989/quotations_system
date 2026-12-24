@@ -1846,7 +1846,7 @@ export default function QuotationForm() {
                   setTouchedFields((prev) => ({ ...prev, name: true }))
                 }
                 className={`w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${shouldShowError("name") ? "border-red-500" : ""}`}
-                placeholder="Nombre completo o empresa"
+                placeholder="Nombre y apellido, club o empresa"
               />
               {shouldShowError("name") && (
                 <p className="text-red-500 text-sm mt-1">{clientErrors.name}</p>
@@ -1925,7 +1925,7 @@ export default function QuotationForm() {
                   }))
                 }
                 className={`w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${shouldShowError("contact_person") ? "border-red-500" : ""}`}
-                placeholder="Nombre del contacto principal"
+                placeholder="Nombre y apellido"
               />
               {shouldShowError("contact_person") && (
                 <p className="text-red-500 text-sm mt-1">
