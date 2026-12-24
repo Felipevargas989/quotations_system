@@ -47,6 +47,7 @@ import {
   montosDe,
   PREPARAR_RESERVA,
   prepararCotizacion,
+  respuestasParaBelia,
 } from './lo-que-sugiere';
 import {
   SugerenciasRepository,
@@ -339,14 +340,8 @@ export class SugerenciasService {
           ...(suya && { reserva_de_este_chat: suya.datos }),
           ...(cotizacion && { cotizacion_de_este_chat: cotizacion.datos }),
           ...(telefono && { telefono_del_chat: 'lo tenemos' }),
-          ...(tipo.length && {
-            respuestas_guardadas: tipo.map((t) => ({
-              id: t.id,
-              cuando: t.cuando,
-              texto: t.texto,
-              lleva_pdf: Boolean(t.pdf) && !t.ya_salio,
-              ...(t.ya_salio && { pdf_ya_enviado: true }),
-            })),
+          ...(tipo.some((t) => t.ya_salio) && {
+            pdf_ya_enviado: tipo.filter((t) => t.ya_salio).map((t) => t.id),
           }),
         }),
       },
@@ -374,6 +369,20 @@ export class SugerenciasService {
             text: `${INSTRUCCIONES}\n\n---\n\n${sabe}`,
             cache_control: { type: 'ephemeral', ttl: '1h' },
           },
+          // Aparte y también en la caché: pueden ser muchas, y son las mismas
+          // para todos los chats del canal (§49).
+          ...(tipo.length
+            ? [
+                {
+                  type: 'text' as const,
+                  text: respuestasParaBelia(tipo),
+                  cache_control: {
+                    type: 'ephemeral' as const,
+                    ttl: '1h' as const,
+                  },
+                },
+              ]
+            : []),
         ],
         messages,
       });
