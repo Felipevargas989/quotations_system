@@ -8,6 +8,10 @@ import { Lock } from "lucide-react";
 // mueven como cualquier botón, y el lector de pantalla dice si está
 // prendido. Con `candado` no se mueve y muestra el candado; el porqué va
 // en `motivo` (el aviso del navegador al pasar el mouse).
+//
+// El candado va DENTRO de la perilla (24-12-2026): al costado corría el
+// interruptor y dejaba de calzar con los de arriba y abajo. Con o sin
+// candado mide lo mismo.
 export default function Interruptor({
   prendido,
   onCambiar,
@@ -27,7 +31,10 @@ export default function Interruptor({
 }) {
   const quieto = candado || ocupado;
   return (
-    <span className="inline-flex items-center gap-1.5" title={motivo}>
+    <span
+      className="inline-flex shrink-0 items-center align-middle"
+      title={motivo}
+    >
       <button
         type="button"
         role="switch"
@@ -37,19 +44,29 @@ export default function Interruptor({
         disabled={quieto}
         onClick={() => onCambiar(!prendido)}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
-          prendido ? "bg-blue-600" : "bg-gray-300"
-        } ${candado ? "opacity-50 cursor-not-allowed" : ocupado ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
+          candado
+            ? prendido
+              ? "bg-blue-300"
+              : "bg-gray-200"
+            : prendido
+              ? "bg-blue-600"
+              : "bg-gray-300"
+        } ${candado ? "cursor-not-allowed" : ocupado ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+          className={`inline-flex h-5 w-5 transform items-center justify-center rounded-full bg-white shadow transition-transform ${
             prendido ? "translate-x-5" : "translate-x-0.5"
           }`}
-        />
+        >
+          {candado && (
+            <Lock
+              className={`h-3 w-3 ${prendido ? "text-blue-700" : "text-gray-600"}`}
+              strokeWidth={2.5}
+            />
+          )}
+        </span>
       </button>
-      {candado && (
-        <Lock className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
-      )}
     </span>
   );
 }

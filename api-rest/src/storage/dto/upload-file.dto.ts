@@ -14,6 +14,8 @@ export const KINDS = [
   // Brochure del embudo de consultas (05-09): el PDF que se adjunta al
   // correo automático; category lleva el tipo de evento.
   'consulta-brochure',
+  // El PDF de una respuesta guardada del chat (doc 28 §41).
+  'respuesta-guardada',
   // Comprobante subido por el CLIENTE desde el portal (Fase 2b). No se
   // sube por /storage/upload (esa ruta exige sesión): lo usa el portal
   // internamente con el token del mandante ya validado.

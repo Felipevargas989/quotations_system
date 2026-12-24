@@ -49,7 +49,8 @@ import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { RespuestasAutomaticas } from './respuestas-automaticas';
-import { mandaDocumentos, SalidaDelChat } from './salida.service';
+import { RespuestasGuardadas } from './respuestas-guardadas.service';
+import { cotizaPorAqui, SalidaDelChat } from './salida.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
@@ -88,13 +89,14 @@ export class ConversacionesService {
     private readonly sola: AtiendeSolaService,
     private readonly salida: SalidaDelChat,
     private readonly cotizaciones: CotizacionesDelChatService,
+    private readonly guardadas: RespuestasGuardadas,
   ) {
     this.logger.setContext(ConversacionesService.name);
     this.nombres = new NombreDelContacto(repo, meta, salida);
     this.automaticas = new RespuestasAutomaticas(repo, meta, salida);
     this.sola.conectar(
-      async (canal, chat, texto) =>
-        (await this.salida.salir(canal, chat, texto, null)) === null,
+      async (canal, chat, texto, pdf) =>
+        (await this.salida.salir(canal, chat, texto, null, pdf)) === null,
     );
   }
 
@@ -464,41 +466,6 @@ export class ConversacionesService {
     return { ok: true };
   }
 
-  // ---- Respuestas guardadas ----
-
-  respuestas(companyId: number) {
-    return this.repo.respuestas(companyId);
-  }
-
-  async guardarRespuesta(
-    user: User,
-    escrita: { atajo: string; texto: string },
-    id?: number,
-  ) {
-    // El atajo se busca escribiendo «/»: sin barra delante ni espacios
-    // dobles.
-    const atajo = escrita.atajo.trim().replace(/^\/+/, '').replace(/\s+/g, ' ');
-    const texto = escrita.texto.trim();
-    if (!atajo || !texto)
-      throw new BadRequestException('Escribe el nombre y el texto.');
-    const guardada = await this.repo.guardarRespuesta(user.company_id, {
-      id,
-      atajo,
-      texto,
-      quien: user.full_name,
-    });
-    if (guardada === null)
-      throw new NotFoundException('Esa respuesta ya no existe.');
-    if (!guardada)
-      throw new ConflictException('Ya hay una respuesta con ese nombre.');
-    return this.respuestas(user.company_id);
-  }
-
-  async borrarRespuesta(id: number, companyId: number) {
-    await this.repo.borrarRespuesta(id, companyId);
-    return this.respuestas(companyId);
-  }
-
   // ---- Lo que sugiere BelIA (doc 28 §18) ----
 
   async sugerencia(id: number, user: User) {
@@ -605,6 +572,7 @@ export class ConversacionesService {
     user: User,
     escrito: string,
     sugerencia?: number,
+    respuesta?: number,
   ) {
     const texto = escrito.trim();
     if (!texto) throw new BadRequestException('Escribe un mensaje.');
@@ -619,7 +587,17 @@ export class ConversacionesService {
         'El mensaje es muy largo para Instagram. Sepáralo en dos.',
       );
 
-    const motivo = await this.salida.salir(canal, conversacion, texto, user);
+    // La respuesta guardada de la que partió: su PDF va con el mensaje.
+    const pdf = respuesta
+      ? await this.guardadas.documento(user.company_id, respuesta)
+      : null;
+    const motivo = await this.salida.salir(
+      canal,
+      conversacion,
+      texto,
+      user,
+      pdf ?? undefined,
+    );
     if (motivo !== null) return { enviado: false, motivo };
     await this.repo.tomarSiEstaLibre(id, user.company_id, {
       id: user.id,
@@ -646,7 +624,7 @@ export class ConversacionesService {
       puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
       cotiza_sola: c.cotiza_sola,
       puede_cotizar:
-        mandaDocumentos(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
+        cotizaPorAqui(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),
     }));
   }

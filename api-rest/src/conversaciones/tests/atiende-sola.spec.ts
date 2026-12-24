@@ -7,7 +7,7 @@ import {
   puedeDejarselo,
   puedeRetomar,
 } from '../sola/quien-atiende';
-import { SIN_COTIZACION } from './piezas';
+import { SIN_COTIZACION, SIN_GUARDADAS } from './piezas';
 
 /**
  * BELIA ATIENDE SOLA (doc 28 §26). Lo que no puede fallar: contestar un chat
@@ -64,6 +64,7 @@ const armar = (
     alReservar?: () => Promise<void>;
     sale?: boolean;
     ultimo?: number;
+    respuestas?: object;
   } = {},
 ) => {
   const chat = { id: 7, canal_id: 1, estado: o.estado ?? 'belia' };
@@ -132,6 +133,7 @@ const armar = (
     reservas as never,
     pagos as never,
     SIN_COTIZACION,
+    (o.respuestas ?? SIN_GUARDADAS) as never,
     mockPinoLogger() as never,
   );
   servicio.conectar(enviar);
@@ -399,4 +401,31 @@ it('hacer de cliente solo se puede en un canal de prueba', async () => {
   await expect(ensayo.simular(user, 7, 'pagar')).rejects.toThrow('no existe');
   await expect(ensayo.nuevo(user)).rejects.toThrow('canal de prueba');
   expect(chats.recibir).not.toHaveBeenCalled();
+});
+
+describe('la respuesta guardada que eligió (doc 28 §41)', () => {
+  const pdf = { nombre: 'a.pdf', contenido: Buffer.from('%PDF') };
+
+  it('sale con su PDF', async () => {
+    const documento = jest.fn().mockResolvedValue(pdf);
+    const x = armar({
+      sugerencia: { respuesta_id: 4 },
+      respuestas: { documento },
+    });
+    await x.servicio.turno(1, 7);
+    expect(documento).toHaveBeenCalledWith(1, 4);
+    expect((x.enviar.mock.calls[0] as unknown[])[3]).toBe(pdf);
+    expect(x.chat.estado).toBe('belia');
+  });
+
+  it('si el PDF no se abre, contesta y avisa al equipo', async () => {
+    const x = armar({
+      sugerencia: { respuesta_id: 4 },
+      respuestas: { documento: jest.fn().mockRejectedValue(new Error('no')) },
+    });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat.estado).toBe('persona');
+    expect(x.notas().join()).toContain('sin el PDF');
+  });
 });

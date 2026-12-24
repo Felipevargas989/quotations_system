@@ -16,6 +16,12 @@ export const SIN_COTIZACION = {
   telefonoDe: () => null,
 } as never;
 
+/** Sin respuestas guardadas que BelIA use. */
+export const SIN_GUARDADAS = {
+  paraBelia: () => Promise.resolve([]),
+  documento: () => Promise.resolve(null),
+} as never;
+
 /** La salida de verdad y un chat sin cotización, para armar la bandeja. */
 export const salidaYCotizaciones = (
   env: Record<string, string | undefined>,
@@ -31,4 +37,5 @@ export const salidaYCotizaciones = (
       archivos as never,
     ),
     { delChat: () => Promise.resolve(null) } as never,
+    SIN_GUARDADAS,
   ] as const;

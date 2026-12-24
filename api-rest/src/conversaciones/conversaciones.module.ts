@@ -19,6 +19,7 @@ import { MetaController } from './meta/meta.controller';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
+import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { EnsayoController } from './sola/ensayo.controller';
@@ -46,6 +47,8 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     ArchivosDelChat,
     ClienteDelChat,
     CabanasDelCliente,
+    // Los textos que se repiten, con su PDF (doc 28 §41).
+    RespuestasGuardadas,
     // Lo que sale por cada canal, con o sin un PDF.
     SalidaDelChat,
     // La respuesta que sugiere BelIA (doc 28 §18).

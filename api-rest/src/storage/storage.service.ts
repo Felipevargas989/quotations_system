@@ -118,6 +118,14 @@ export class StorageService {
         )}`;
         break;
       }
+      case 'respuesta-guardada': {
+        if (file.mimetype !== 'application/pdf')
+          throw new BadRequestException('Tiene que ser un PDF.');
+        path = `c${companyId}/respuestas-guardadas/${ts}_${sanitize(
+          file.originalname,
+        )}`;
+        break;
+      }
       case 'event-document': {
         const q = soloId(dto.quotation_id, 'quotation_id');
         const cat = sanitize(dto.category || 'general');

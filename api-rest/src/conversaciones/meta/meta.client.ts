@@ -112,6 +112,51 @@ export class MetaClient {
     return r.message_id;
   }
 
+  /** Por Messenger el texto y el archivo son dos mensajes. El archivo se sube
+   *  antes de decir nada: si Meta no lo recibe, no sale el texto solo. */
+  async enviarConArchivo(
+    llave: string,
+    paginaId: string,
+    contacto: string,
+    pdf: { nombre: string; contenido: Buffer },
+    texto: string,
+  ): Promise<string> {
+    const pagina = encodeURIComponent(paginaId);
+    const cuerpo = new FormData();
+    cuerpo.append(
+      'message',
+      JSON.stringify({
+        attachment: { type: 'file', payload: { is_reusable: true } },
+      }),
+    );
+    cuerpo.append(
+      'filedata',
+      new Blob([new Uint8Array(pdf.contenido)], { type: 'application/pdf' }),
+      pdf.nombre,
+    );
+    const { attachment_id: archivo } = await this.pedir<{
+      attachment_id?: string;
+    }>(llave, `/${pagina}/message_attachments`, cuerpo, TOPE_DE_SUBIDA_MS);
+    if (!archivo) throw new ErrorDeMeta('Meta no recibió el archivo.');
+    const mid = await this.enviar(llave, paginaId, contacto, texto);
+    try {
+      await this.pedir(llave, `/${pagina}/messages`, {
+        recipient: { id: contacto },
+        messaging_type: 'RESPONSE',
+        message: {
+          attachment: { type: 'file', payload: { attachment_id: archivo } },
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new ErrorDeMeta(
+        `El texto salió, pero el PDF no: ${error.message}`,
+        error.codigo,
+      );
+    }
+    return mid;
+  }
+
   // ---- WhatsApp (doc 28 §27) ----
   // Nunca `/register`: el número ya está registrado y lo usa otro sistema.
 

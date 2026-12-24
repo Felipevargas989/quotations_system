@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ConfigurarCanalDto } from './conversaciones.dto';
 import type { Canal } from './conversaciones.repository';
-import { mandaDocumentos } from './salida.service';
+import { cotizaPorAqui } from './salida.service';
 
 /** Lo que se guarda al configurar un canal, ya revisado (doc 28 §31). */
 export const cambiosDelCanal = (
@@ -17,7 +17,7 @@ export const cambiosDelCanal = (
     throw new BadRequestException(
       'Todavía no se puede reservar sola: falta que Aloha lo autorice.',
     );
-  if (dto.cotiza_sola && !(puede.cotizar && mandaDocumentos(canal)))
+  if (dto.cotiza_sola && !(puede.cotizar && cotizaPorAqui(canal)))
     throw new BadRequestException(
       'En este canal todavía no se pueden mandar cotizaciones.',
     );

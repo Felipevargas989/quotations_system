@@ -96,6 +96,7 @@ const armar = (
     graves?: string[];
     tope?: boolean;
     alGenerar?: Error;
+    dichos?: number[];
     noSale?: string;
     rival?: boolean;
   } = {},
@@ -189,6 +190,7 @@ const armar = (
     } as never,
     envio as never,
     bitacora as never,
+    { valoresDichos: () => Promise.resolve(o.dichos ?? []) } as never,
     mockPinoLogger() as never,
   );
   return {
@@ -223,9 +225,19 @@ describe('crearla', () => {
     );
   });
 
+  it('con el mismo valor que se le dijo, sale; y quien la arma lo sabe', async () => {
+    const x = armar({ dichos: [20000] });
+    const r = await x.servicio.crear(YO, CHAT, 4);
+    expect(r.por_revisar).toEqual([]);
+    expect(JSON.stringify(x.cotizaciones.create.mock.calls)).toContain(
+      'por persona: $20.000',
+    );
+  });
+
   it.each([
     ['grande', { total: 3000001 }, '3.000.000'],
     ['mismo día que otro evento', { tope: true }, 'ya hay un evento'],
+    ['otro valor que el que se le dijo', { dichos: [34300] }, '$34.300'],
     ['alojan', { guardada: { alojan: true } }, 'cabañas'],
     ['descuento', { q: { discount_percentage: 15 } }, 'descuento'],
     ['grave', { graves: ['Falta el almuerzo.'] }, 'Falta el almuerzo'],
@@ -433,6 +445,7 @@ describe('BelIA sola', () => {
       {} as never,
       {} as never,
       cotizaciones as never,
+      {} as never,
       mockPinoLogger() as never,
     );
     await sola.turno(1, 7);
