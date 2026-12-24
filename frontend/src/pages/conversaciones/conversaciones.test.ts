@@ -62,6 +62,15 @@ describe("la bandeja", () => {
     expect(
       quienEscribio(mensaje({ autor: "persona", autor_nombre: "Luz" }), "Ana"),
     ).toBe("Luz");
+    expect(
+      quienEscribio(
+        mensaje({
+          autor: "afuera",
+          autor_nombre: "Respuesta automática de Meta",
+        }),
+        "Ana",
+      ),
+    ).toBe("Respuesta automática de Meta");
     const grupos = porDia(
       [
         mensaje({ id: 1, enviado_en: "2026-12-20T15:00:00Z" }),
@@ -195,6 +204,7 @@ describe("con qué se abre un archivo", () => {
     const firmada = "https://x/a.pdf?token=1";
     expect(comoSeVe("file", firmada)).toBe("visor");
     expect(comoSeVe("image", "https://x/sin-extension")).toBe("visor");
+    expect(comoSeVe("anuncio", "https://x/sin-extension")).toBe("visor");
     expect(comoSeVe("audio", "https://x/a.mp4")).toBe("audio");
     expect(comoSeVe("video", "https://x/a.mp4")).toBe("video");
     expect(comoSeVe("file", "https://x/a.xlsx?token=1")).toBe("enlace");

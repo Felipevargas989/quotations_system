@@ -24,6 +24,7 @@ export async function mostrarEnviando(
   id: number,
   texto: string,
   autor: string | null,
+  pdf?: string,
 ) {
   // Una lectura que venía de antes lo borraría.
   await qc.cancelQueries({ queryKey: llave(id) });
@@ -33,7 +34,7 @@ export async function mostrarEnviando(
     autor: "persona",
     autor_nombre: autor,
     texto,
-    adjuntos: [],
+    adjuntos: pdf ? [{ tipo: "file", titulo: pdf, se_abre: false }] : [],
     estado: "enviando",
     error: null,
     enviado_en: new Date().toISOString(),

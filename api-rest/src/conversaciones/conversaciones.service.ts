@@ -24,8 +24,10 @@ import {
   type Filtro,
 } from './conversaciones.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
+import { AnunciosSueltos } from './meta/anuncio';
 import {
   mensajesDelAviso,
+  paraLaPantalla,
   verificarFirmaMeta,
   type MensajeQueLlega,
   type TipoDeCanal,
@@ -33,6 +35,7 @@ import {
 import {
   ErrorDeMeta,
   explicarErrorDeMeta,
+  FALTAN_LOS_AVISOS,
   MetaClient,
 } from './meta/meta.client';
 import {
@@ -41,10 +44,13 @@ import {
   type FalloDeWhatsapp,
 } from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
+import { NombreDelContacto } from './nombre-del-contacto';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
-import { mandaDocumentos, SalidaDelChat } from './salida.service';
+import { RespuestasAutomaticas } from './respuestas-automaticas';
+import { RespuestasGuardadas } from './respuestas-guardadas.service';
+import { cotizaPorAqui, SalidaDelChat } from './salida.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
@@ -83,13 +89,20 @@ export class ConversacionesService {
     private readonly sola: AtiendeSolaService,
     private readonly salida: SalidaDelChat,
     private readonly cotizaciones: CotizacionesDelChatService,
+    private readonly guardadas: RespuestasGuardadas,
   ) {
     this.logger.setContext(ConversacionesService.name);
+    this.nombres = new NombreDelContacto(repo, meta, salida);
+    this.automaticas = new RespuestasAutomaticas(repo, meta, salida);
     this.sola.conectar(
-      async (canal, chat, texto) =>
-        (await this.salida.salir(canal, chat, texto, null)) === null,
+      async (canal, chat, texto, pdf) =>
+        (await this.salida.salir(canal, chat, texto, null, pdf)) === null,
     );
   }
+
+  private readonly anuncios = new AnunciosSueltos();
+  private readonly nombres: NombreDelContacto;
+  private readonly automaticas: RespuestasAutomaticas;
 
   private variable(nombre: string): string {
     return (this.config.get<string>(nombre) ?? '').trim();
@@ -126,7 +139,7 @@ export class ConversacionesService {
     } catch {
       return 'recibido';
     }
-    for (const mensaje of mensajesDelAviso(cuerpo))
+    for (const mensaje of this.anuncios.poner(cuerpo, mensajesDelAviso(cuerpo)))
       await this.guardarLoQueLlega(mensaje);
     for (const fallo of fallosDeWhatsapp(cuerpo)) await this.noLlego(fallo);
     return 'recibido';
@@ -152,6 +165,10 @@ export class ConversacionesService {
       this.logger.warn(`mensaje de ${m.canal} para una cuenta sin conectar`);
       return;
     }
+    if (canal.ultimo_error === FALTAN_LOS_AVISOS)
+      await this.repo.cambiarCanal(canal.id, canal.company_id, {
+        ultimo_error: null,
+      });
     if (m.borrado) {
       const rutas = await this.repo.borrar(canal, m);
       if (rutas.length) await this.archivos.borrar(canal.company_id, rutas);
@@ -164,11 +181,13 @@ export class ConversacionesService {
     const r = await this.repo.recibir(canal, m);
     // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
     if (r.nuevo && r.sin_nombre)
-      void this.ponerNombre(canal, r.conversacion_id, m);
+      void this.nombres.poner(canal, r.conversacion_id, m.contacto, m.nombre);
     if (r.nuevo && m.adjuntos.length)
       void this.copiarArchivos(canal, r.conversacion_id);
-    if (r.nuevo && m.sentido === 'entra')
+    if (r.nuevo && m.sentido === 'entra') {
       void this.sola.alLlegar(canal.company_id, r.conversacion_id);
+      this.automaticas.alLlegar(canal, r.conversacion_id, m.contacto);
+    }
   }
 
   /** Los archivos también se copian aparte. Si algo falla, se vuelve a
@@ -184,31 +203,6 @@ export class ConversacionesService {
     } catch (error) {
       this.logger.warn(
         `sin copiar los archivos del chat ${id}: ${(error as Error).message}`,
-      );
-    }
-  }
-
-  private async ponerNombre(
-    canal: Canal,
-    conversacionId: number,
-    m: MensajeQueLlega,
-  ): Promise<void> {
-    try {
-      const nombre =
-        canal.tipo === 'whatsapp'
-          ? m.nombre
-          : await this.meta.nombreDe(
-              this.salida.llaveDe(canal),
-              canal.tipo,
-              m.contacto,
-            );
-      if (nombre)
-        await this.repo.cambiar(conversacionId, canal.company_id, {
-          contacto_nombre: nombre,
-        });
-    } catch (error) {
-      this.logger.warn(
-        `sin el nombre del contacto en ${canal.tipo}: ${(error as Error).message}`,
       );
     }
   }
@@ -256,6 +250,9 @@ export class ConversacionesService {
     if (mensajes.some((m) => m.adjuntos.length))
       void this.copiarArchivos(canal, id);
     if (reserva) void this.pagos.mirar(user.company_id, id);
+    if (!conversacion.contacto_nombre)
+      void this.nombres.alAbrir(canal, conversacion);
+    void this.automaticas.alAbrir(canal, conversacion);
     const deBelia = atiendeBelia(canal, conversacion);
     // Si el motor se reinició a medio turno, lo retoma.
     if (deBelia) void this.sola.turno(user.company_id, id);
@@ -263,10 +260,7 @@ export class ConversacionesService {
       conversacion,
       mensajes: mensajes.map((m) => ({
         ...m,
-        adjuntos: m.adjuntos.map(({ tipo, url, ruta }) => ({
-          tipo,
-          se_abre: Boolean(ruta ?? url),
-        })),
+        adjuntos: m.adjuntos.map(paraLaPantalla),
       })),
       notas,
       cierre,
@@ -472,41 +466,6 @@ export class ConversacionesService {
     return { ok: true };
   }
 
-  // ---- Respuestas guardadas ----
-
-  respuestas(companyId: number) {
-    return this.repo.respuestas(companyId);
-  }
-
-  async guardarRespuesta(
-    user: User,
-    escrita: { atajo: string; texto: string },
-    id?: number,
-  ) {
-    // El atajo se busca escribiendo «/»: sin barra delante ni espacios
-    // dobles.
-    const atajo = escrita.atajo.trim().replace(/^\/+/, '').replace(/\s+/g, ' ');
-    const texto = escrita.texto.trim();
-    if (!atajo || !texto)
-      throw new BadRequestException('Escribe el nombre y el texto.');
-    const guardada = await this.repo.guardarRespuesta(user.company_id, {
-      id,
-      atajo,
-      texto,
-      quien: user.full_name,
-    });
-    if (guardada === null)
-      throw new NotFoundException('Esa respuesta ya no existe.');
-    if (!guardada)
-      throw new ConflictException('Ya hay una respuesta con ese nombre.');
-    return this.respuestas(user.company_id);
-  }
-
-  async borrarRespuesta(id: number, companyId: number) {
-    await this.repo.borrarRespuesta(id, companyId);
-    return this.respuestas(companyId);
-  }
-
   // ---- Lo que sugiere BelIA (doc 28 §18) ----
 
   async sugerencia(id: number, user: User) {
@@ -613,6 +572,7 @@ export class ConversacionesService {
     user: User,
     escrito: string,
     sugerencia?: number,
+    respuesta?: number,
   ) {
     const texto = escrito.trim();
     if (!texto) throw new BadRequestException('Escribe un mensaje.');
@@ -627,7 +587,17 @@ export class ConversacionesService {
         'El mensaje es muy largo para Instagram. Sepáralo en dos.',
       );
 
-    const motivo = await this.salida.salir(canal, conversacion, texto, user);
+    // La respuesta guardada de la que partió: su PDF va con el mensaje.
+    const pdf = respuesta
+      ? await this.guardadas.documento(user.company_id, respuesta)
+      : null;
+    const motivo = await this.salida.salir(
+      canal,
+      conversacion,
+      texto,
+      user,
+      pdf ?? undefined,
+    );
     if (motivo !== null) return { enviado: false, motivo };
     await this.repo.tomarSiEstaLibre(id, user.company_id, {
       id: user.id,
@@ -654,7 +624,7 @@ export class ConversacionesService {
       puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
       cotiza_sola: c.cotiza_sola,
       puede_cotizar:
-        mandaDocumentos(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
+        cotizaPorAqui(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),
     }));
   }
@@ -703,7 +673,7 @@ export class ConversacionesService {
           );
         if (ya) conocidas.set(c.id, ya.nombre);
       }
-      await this.meta.suscribir(limpia, pagina.id);
+      const avisa = await this.meta.suscribir(limpia, pagina.id);
       for (const c of cuentas)
         await this.repo.guardarCanal({
           company_id: user.company_id,
@@ -715,6 +685,7 @@ export class ConversacionesService {
           llave_cifrada: cifrar(limpia, this.secreto),
           conectado_por_nombre: user.full_name,
           ...(conocidas.has(c.id) ? {} : { solo_para: [user.id] }),
+          ...(avisa ? {} : { ultimo_error: FALTAN_LOS_AVISOS }),
         });
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;

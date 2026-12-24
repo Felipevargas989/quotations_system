@@ -1,18 +1,32 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import ConfirmInline from "../../components/ConfirmInline";
+import Interruptor from "../../components/Interruptor";
 import Modal from "../../components/Modal";
 import { toast } from "../../components/toast/Toast";
+import { useAuth } from "../../contexts/AuthContext";
 import {
   borrarRespuesta,
   guardarRespuesta,
+  type PdfDeRespuesta,
   type RespuestaGuardada,
 } from "../../services/conversaciones.service";
+import { uploadPdfDeRespuesta } from "../../services/storage.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import PdfAdjunto from "./PdfAdjunto";
 
-const VACIA = { id: undefined as number | undefined, atajo: "", texto: "" };
+const VACIA = {
+  id: undefined as number | undefined,
+  atajo: "",
+  texto: "",
+  pdf: null as PdfDeRespuesta | null,
+  belia: false,
+  cuando: "",
+};
+const MAXIMO = 5 * 1024 * 1024;
 
-/** Los textos que el equipo repite. Son de todos los que atienden. */
+/** Los textos que el equipo repite, con su PDF. Son de todos los que
+ *  atienden; cuáles usa BelIA lo decide el administrador (doc 28 §41). */
 export default function Respuestas({
   respuestas,
   onCerrar,
@@ -21,19 +35,35 @@ export default function Respuestas({
   readonly onCerrar: () => void;
 }) {
   const qc = useQueryClient();
+  const administra = useAuth().userRole === "administrador";
+  const archivo = useRef<HTMLInputElement>(null);
   const [escrita, setEscrita] = useState(VACIA);
   const [borrando, setBorrando] = useState<number | null>(null);
   const ponerAlDia = (lista: RespuestaGuardada[]) =>
     qc.setQueryData(["respuestas-guardadas"], lista);
 
   const guardar = useMutation({
-    mutationFn: () => guardarRespuesta(escrita),
+    mutationFn: () => {
+      const { belia, cuando, ...resto } = escrita;
+      return guardarRespuesta(administra ? { ...resto, belia, cuando } : resto);
+    },
     onSuccess: (lista) => {
       ponerAlDia(lista);
       setEscrita(VACIA);
       toast.success("Respuesta guardada");
     },
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo guardar")),
+  });
+  const subir = useMutation({
+    mutationFn: async (f: File) => {
+      if (f.type !== "application/pdf") throw new Error("Tiene que ser un PDF");
+      if (f.size > MAXIMO) throw new Error("El PDF pesa más de 5 MB");
+      const r = await uploadPdfDeRespuesta(f);
+      if (!r.url) throw new Error(r.error ?? "No se pudo subir");
+      return { nombre: f.name, ruta: r.url };
+    },
+    onSuccess: (pdf) => setEscrita((e) => ({ ...e, pdf })),
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo subir")),
   });
   const borrar = useMutation({
     mutationFn: borrarRespuesta,
@@ -65,8 +95,19 @@ export default function Respuestas({
                 <span className="font-medium text-gray-900 truncate">
                   /{r.atajo}
                 </span>
+                {r.pdf && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-xs text-red-700">
+                    PDF
+                  </span>
+                )}
+                {r.belia && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-xs text-violet-800">
+                    BelIA
+                  </span>
+                )}
                 <span className="flex-1" />
-                {borrando === r.id ? (
+                {/* Lo que BelIA manda sola lo cambia solo el administrador. */}
+                {r.belia && !administra ? null : borrando === r.id ? (
                   <ConfirmInline
                     question="¿Eliminar?"
                     busy={borrar.isPending}
@@ -77,7 +118,9 @@ export default function Respuestas({
                   <>
                     <button
                       type="button"
-                      onClick={() => setEscrita(r)}
+                      onClick={() =>
+                        setEscrita({ ...r, cuando: r.cuando ?? "" })
+                      }
                       className="text-xs text-blue-700 hover:underline"
                     >
                       Editar
@@ -128,6 +171,64 @@ export default function Respuestas({
             aria-label="Texto de la respuesta"
             className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
           />
+          <input
+            ref={archivo}
+            type="file"
+            accept="application/pdf"
+            hidden
+            aria-label="PDF de la respuesta"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) subir.mutate(f);
+            }}
+          />
+          <div className="flex items-center gap-3 text-sm">
+            {escrita.pdf && (
+              <PdfAdjunto
+                pdf={escrita.pdf}
+                onQuitar={() => setEscrita({ ...escrita, pdf: null })}
+              />
+            )}
+            <button
+              type="button"
+              disabled={subir.isPending}
+              onClick={() => archivo.current?.click()}
+              className="shrink-0 text-blue-700 hover:underline disabled:opacity-50"
+            >
+              {subir.isPending
+                ? "Subiendo…"
+                : escrita.pdf
+                  ? "Cambiar"
+                  : "+ Adjuntar PDF"}
+            </button>
+          </div>
+          {administra && (
+            <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-3 text-sm font-medium text-violet-900">
+                BelIA puede usarla
+                <Interruptor
+                  prendido={escrita.belia}
+                  onCambiar={(belia) => setEscrita({ ...escrita, belia })}
+                  etiqueta="BelIA puede usarla"
+                />
+              </div>
+              {escrita.belia && (
+                <label className="block text-xs font-medium text-violet-900">
+                  Cuándo la usa
+                  <input
+                    value={escrita.cuando}
+                    onChange={(e) =>
+                      setEscrita({ ...escrita, cuando: e.target.value })
+                    }
+                    maxLength={300}
+                    placeholder="Un club de adulto mayor pregunta por venir por el día"
+                    className="mt-1 w-full px-3 py-1.5 border border-violet-200 rounded-lg bg-white text-sm font-normal text-gray-900"
+                  />
+                </label>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             {escrita.id && (
               <button
@@ -143,6 +244,8 @@ export default function Respuestas({
               disabled={
                 !escrita.atajo.trim() ||
                 !escrita.texto.trim() ||
+                (escrita.belia && !escrita.cuando.trim()) ||
+                subir.isPending ||
                 guardar.isPending
               }
               className="px-4 py-1.5 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"

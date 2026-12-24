@@ -150,6 +150,9 @@ equipo la revisa antes de enviarla.
 - **17-10, Felipe**: la base son los paquetes y los menús guardados; si no
   encajan, se adaptan (un plato por otro en su sección, una comida más o
   una menos), no se arma de cero.
+- **24-12, lámina de Felipe**: el día completo de un club de adulto mayor es el
+  paquete «Full day: adulto mayor», tal cual, sin cambiarle platos: es lo que
+  dice la lámina que ya se le mandó.
 
 ## La nota (para el equipo, nunca para el cliente)
 

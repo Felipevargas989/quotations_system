@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
 
 ## 1. Qué es
 
@@ -11,8 +11,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Pieza | Archivo |
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
+| Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que esperan respuesta; se ve sin abrir la lista |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
-| Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `borradores.ts` |
+| Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
 | Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
 | La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`, `Historia.tsx`, `Cabanas.tsx`; `api-rest/src/conversaciones/cabanas-del-cliente.service.ts`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
 | Las fotos y archivos | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
@@ -24,7 +25,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
 | Leer un aviso y revisar su firma | `api-rest/src/conversaciones/meta/entrada.ts` |
-| Hablar con Meta | `api-rest/src/conversaciones/meta/meta.client.ts` |
+| El anuncio que respondió el cliente, y el nombre en Messenger (§39) | `api-rest/src/conversaciones/meta/anuncio.ts`, `nombre-del-contacto.ts`, `meta.client.ts` (`nombreDe`) |
+| Lo que Meta contesta sola: el saludo y los botones de un anuncio (§40) | `api-rest/src/conversaciones/respuestas-automaticas.ts` |
+| Hablar con Meta (y conectar una página con una llave que solo trae mensajes, §37) | `api-rest/src/conversaciones/meta/meta.client.ts` |
 | Las reglas | `api-rest/src/conversaciones/conversaciones.service.ts` |
 | La base | `api-rest/src/conversaciones/conversaciones.repository.ts` |
 
@@ -59,9 +62,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/ensayo/:id/simular` | administrador | `pagar` o `vencer` una reserva simulada |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
-| `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo |
+| `GET /conversaciones/respuestas` | permiso `conversaciones` | Las respuestas guardadas del equipo, con su PDF |
 | `POST /conversaciones/respuestas` | permiso `conversaciones` | Guardar una nueva |
-| `PATCH /conversaciones/respuestas/:id` | permiso `conversaciones` | Cambiar una |
+| `PATCH /conversaciones/respuestas/:id` | permiso `conversaciones` | Cambiar una; las que usa BelIA, solo el administrador |
 | `DELETE /conversaciones/respuestas/:id` | permiso `conversaciones` | Eliminar una |
 | `POST /conversaciones/canales` | administrador | Conecta la página dueña de la llave y su Instagram |
 | `POST /conversaciones/canales/whatsapp` | administrador | Conecta un número de WhatsApp de la API oficial, sin sacarlo de donde está (doc 28 §27) |
@@ -72,7 +75,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 4. Las tablas (migraciones 256 a 261)
 
-`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`; la 262, `reservas_de_conversacion`; la 263 le agrega el link (`link_*`), `pagado` y los estados `confirmada` y `liberada`; la 265, `belia`, `cuando` y `reserva_sola` en el canal y el estado `nueva` del chat; la 267, `conversaciones.vuelve_a` y `sugerencias_de_conversacion.puede_seguir`.
+`canales_de_conversacion`, `conversaciones` y `mensajes_de_conversacion`. Lo que llega se guarda con la función `recibir_mensaje_de_conversacion`, que pone al día la conversación en el mismo paso. La 257 agrega `conversaciones.pospuesta_hasta` y `respuestas_guardadas`; la 258, `canales_de_conversacion.solo_para`; la 259, `conversaciones.asignada_a` y `asignada_nombre`, y la tabla `notas_de_conversacion`; la 260, `conversaciones.client_id` y `escribe_*`, y la tabla `cierres_de_conversacion`; la 261, `sugerencias_de_conversacion` y la función `gasto_de_ia`; la 262, `reservas_de_conversacion`; la 263 le agrega el link (`link_*`), `pagado` y los estados `confirmada` y `liberada`; la 265, `belia`, `cuando` y `reserva_sola` en el canal y el estado `nueva` del chat; la 267, `conversaciones.vuelve_a` y `sugerencias_de_conversacion.puede_seguir`; la 268, `pdf`, `belia` y `cuando` en `respuestas_guardadas`, y `sugerencias_de_conversacion.respuesta_id`.
 
 ## 5. Variables del motor
 

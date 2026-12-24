@@ -31,13 +31,20 @@ import { cambioDeLaReserva } from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { DatosDeReserva, Quien } from '../reservas/reservas.repository';
 import {
+  RespuestasGuardadas,
+  type RespuestaParaBelia,
+} from '../respuestas-guardadas.service';
+import { mandaDocumentos } from '../salida.service';
+import {
   comoSalio,
   CONSULTAR_CABANAS,
   conversacionParaBelia,
+  enlacesDe,
   ESQUEMA,
   INSTRUCCIONES,
   loQueEspera,
   loQueHayQueRevisar,
+  montosDe,
   PREPARAR_RESERVA,
   prepararCotizacion,
 } from './lo-que-sugiere';
@@ -80,6 +87,7 @@ export class SugerenciasService {
     private readonly reservas: ReservasDelChatService,
     private readonly pagos: PagoDeLaReservaService,
     private readonly cotizaciones: CotizacionesDelChatService,
+    private readonly guardadas: RespuestasGuardadas,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(SugerenciasService.name);
@@ -182,10 +190,11 @@ export class SugerenciasService {
     const sabe = cerebroPara(companyId, 'atender');
     const modelo = this.modelo;
     try {
-      const [suya, suCotizacion, puede] = await Promise.all([
+      const [suya, suCotizacion, puede, tipo] = await Promise.all([
         this.pagos.paraBelia(companyId, chatId),
         this.cotizaciones.paraBelia(companyId, chatId),
         this.cotizaciones.seCotiza(companyId, canal),
+        this.guardadas.paraBelia(companyId, mandaDocumentos(canal), mensajes),
       ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
@@ -199,6 +208,7 @@ export class SugerenciasService {
           cotizacion: suCotizacion,
           puede,
           telefono: this.cotizaciones.telefonoDe(canal, chat),
+          tipo,
         },
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
@@ -212,7 +222,11 @@ export class SugerenciasService {
       ) as Record<
         'accion' | 'texto' | 'nota' | 'no_supo' | 'se_apoya_en',
         string
-      > & { es_empresa?: boolean; puede_seguir?: boolean };
+      > & {
+        es_empresa?: boolean;
+        puede_seguir?: boolean;
+        respuesta?: number;
+      };
       const texto = escrito.texto.trim();
       if (!texto) throw new Error('vino sin texto');
       // A una empresa la atiende siempre una persona, aunque BelIA siga.
@@ -240,7 +254,14 @@ export class SugerenciasService {
           accion === 'pasar' && !empresa && escrito.puede_seguir === true,
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
-        avisos: loQueHayQueRevisar(texto, sabe, precios, suya?.enlaces),
+        // Solo una de las que se le mostraron.
+        respuesta_id:
+          tipo.find((t) => t.id === escrito.respuesta && !t.ya_salio)?.id ??
+          null,
+        avisos: loQueHayQueRevisar(texto, sabe, precios, [
+          ...(suya?.enlaces ?? []),
+          ...tipo.flatMap((t) => enlacesDe(t.texto)),
+        ]),
         modelo,
         created_at: leida,
       } as const;
@@ -269,6 +290,7 @@ export class SugerenciasService {
       cotizacion: Awaited<ReturnType<CotizacionesDelChatService['paraBelia']>>;
       puede: Awaited<ReturnType<CotizacionesDelChatService['seCotiza']>>;
       telefono: string | null;
+      tipo: RespuestaParaBelia[];
     },
   ): Promise<{
     r: Anthropic.Message;
@@ -276,10 +298,11 @@ export class SugerenciasService {
     reserva?: DatosDeReserva;
     evento?: DatosDelEvento;
   }> {
-    const { reserva: suya, cotizacion, puede, telefono } = suyo;
+    const { reserva: suya, cotizacion, puede, telefono, tipo } = suyo;
     const precios: number[] = [
       ...(suya?.montos ?? []),
       ...(cotizacion?.montos ?? []),
+      ...tipo.flatMap((t) => montosDe(t.texto)),
     ];
     let reserva: DatosDeReserva | undefined;
     let evento: DatosDelEvento | undefined;
@@ -290,6 +313,15 @@ export class SugerenciasService {
           ...(suya && { reserva_de_este_chat: suya.datos }),
           ...(cotizacion && { cotizacion_de_este_chat: cotizacion.datos }),
           ...(telefono && { telefono_del_chat: 'lo tenemos' }),
+          ...(tipo.length && {
+            respuestas_guardadas: tipo.map((t) => ({
+              id: t.id,
+              cuando: t.cuando,
+              texto: t.texto,
+              lleva_pdf: Boolean(t.pdf) && !t.ya_salio,
+              ...(t.ya_salio && { pdf_ya_enviado: true }),
+            })),
+          }),
         }),
       },
     ];

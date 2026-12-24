@@ -90,6 +90,28 @@ describe("la pestaña «Pulseras» (§9.49)", () => {
     expect(screen.queryByText("la tabla de lo vendido")).toBeNull();
   });
 
+  it("las que entraron sin pulsera se ven aparte, sin saldo negativo (§9.88)", async () => {
+    s.getPulseras.mockResolvedValue({
+      ...RESUMEN,
+      entregadas: 133,
+      vendidas: 66,
+      deberian_quedar: 100,
+      sin_pulsera: 33,
+      turnos: [{ ...RESUMEN.turnos[0], deberian: 0, sin_pulsera: 2 }],
+      entregas: [{ ...RESUMEN.entregas[0], sin_pulsera: 33 }],
+    });
+    abrir();
+    await screen.findByText("Entregadas");
+    expect(
+      within(cifra("Deberían quedar")).getByText("100"),
+    ).toBeInTheDocument();
+    expect(
+      within(cifra("Vendidas")).getByText("33 sin pulsera"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Antes, 33 sin pulsera")).toBeInTheDocument();
+    expect(screen.getByText("2 sin pulsera")).toBeInTheDocument();
+  });
+
   it("«Calza» en verde cuando lo contado es lo que debería quedar", async () => {
     s.getPulseras.mockResolvedValue({ ...RESUMEN, diferencia: 0 });
     abrir();

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Paperclip } from "lucide-react";
+import { Megaphone, Paperclip } from "lucide-react";
 import FileViewLink from "../../components/FileViewLink";
 import Modal from "../../components/Modal";
 import { toast } from "../../components/toast/Toast";
@@ -30,19 +30,26 @@ export default function Archivo({
     onSuccess: (r) => setUrl(r.url),
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo abrir")),
   });
-  const nombre = nombreDelAdjunto(a.tipo);
+  const anuncio = a.tipo === "anuncio";
+  const nombre = anuncio
+    ? `Respondió el anuncio${a.titulo ? ` «${a.titulo}»` : ""}`
+    : // Lo que mandamos dice cómo se llama.
+      (a.titulo ?? nombreDelAdjunto(a.tipo));
+  const Icono = anuncio ? Megaphone : Paperclip;
   const cerrar = () => setUrl(null);
   const clase = url && comoSeVe(a.tipo, url);
 
   return (
     <div className="flex items-center gap-1.5 mt-1">
-      <Paperclip className="w-3.5 h-3.5 shrink-0" />
+      <Icono
+        className={`w-3.5 h-3.5 shrink-0 ${anuncio ? "text-violet-700" : ""}`}
+      />
       {a.se_abre ? (
         <button
           type="button"
           disabled={abrir.isPending}
           onClick={() => abrir.mutate()}
-          className="text-blue-700 underline disabled:opacity-50"
+          className="text-left text-blue-700 underline disabled:opacity-50"
         >
           {abrir.isPending ? "Abriendo…" : nombre}
         </button>

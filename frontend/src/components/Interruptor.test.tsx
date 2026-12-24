@@ -59,6 +59,12 @@ describe("Interruptor", () => {
     );
   });
 
+  it("el candado va dentro: no corre el interruptor", () => {
+    const { boton } = pintar({ candado: true });
+    expect(boton.querySelector("svg")).toBeInTheDocument();
+    expect(boton.parentElement?.children).toHaveLength(1);
+  });
+
   it("mientras guarda no acepta otro toque", async () => {
     const { onCambiar, boton } = pintar({ ocupado: true });
     await userEvent.click(boton);

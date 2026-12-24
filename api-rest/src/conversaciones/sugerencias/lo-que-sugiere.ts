@@ -51,7 +51,9 @@ Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y ap
 
 Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: agradece, pídele el comprobante si no lo mandó y pasa el chat.
 
-Eventos y grupos: si tienes preparar_cotizacion, junta los datos conversando, de a uno o dos por mensaje: qué quieren hacer, la fecha, cuántos adultos y cuántos niños, si van por el día o se quedan a alojar, qué comidas y servicios quieren y a nombre de quién va. El teléfono o el correo pídelo solo si telefono_del_chat no viene. Apenas estén, úsala: no cotiza ni reserva nada, deja los datos listos. Si te devuelve un problema, pide lo que falta. Si queda lista, contesta («responder») con los datos en una línea, para que el cliente corrija, y dile que le estamos preparando la cotización y se la mandamos por este chat. No digas cuánto vale, cuánto se demora ni que la fecha está disponible o reservada.
+Si viene respuestas_guardadas, son respuestas que la empresa ya aprobó. Si lo que escribió el cliente calza con el «cuando» de una, contesta con esa y pon su id en respuesta: usa su texto casi igual, sin cambiar los montos ni lo que incluye, y quítale solo lo que ya se dijo en el chat. Un monto que está ahí sí se puede decir. Si lleva_pdf, el archivo sale junto con tu mensaje: no digas que lo mandarás después. Si dice pdf_ya_enviado, el cliente ya lo tiene: contesta su duda sin repetir todo ni decir que se lo mandas de nuevo. Elige una sola, y si ninguna calza, contesta con lo que sabes y deja respuesta en 0. Nunca ofrezcas un archivo que no está en la lista.
+
+Eventos y grupos: preguntar no es cotizar. Si solo quiere saber si se hace, cuánto vale, qué incluye o cómo es, contéstale eso y haz una sola pregunta que lo ayude a avanzar; no le pidas los datos para una cotización. Recién se cotiza cuando la pide, o cuando ya contó su fecha y cuántos son y quiere seguir adelante con su evento. Si dio esos datos y no está claro que la quiera, pregúntale si le preparamos la cotización. Cuando sí corresponde y tienes preparar_cotizacion, junta los datos conversando, de a uno o dos por mensaje: qué quieren hacer, la fecha, cuántos adultos y cuántos niños, si van por el día o se quedan a alojar, qué comidas y servicios quieren y a nombre de quién va. El teléfono o el correo pídelo solo si telefono_del_chat no viene. Apenas estén, úsala: no cotiza ni reserva nada, deja los datos listos. Si te devuelve un problema, pide lo que falta. Si queda lista, contesta («responder») con los datos en una línea, para que el cliente corrija, y dile que le estamos preparando la cotización y se la mandamos por este chat. No digas cuánto vale, cuánto se demora ni que la fecha está disponible o reservada.
 
 Si viene cotizacion_de_este_chat, es lo que el sistema sabe de su cotización y manda sobre lo dicho antes. Si todavía se está preparando, dilo así. Si ya se le mandó, contesta con esos datos. Si quiere cambiarla, aceptarla, pagarla u otra distinta, pasa el chat.
 
@@ -68,7 +70,8 @@ Devuelve:
 - puede_seguir: solo importa al pasar. true si lo único que falta es un dato que tiene que confirmar el equipo y puedes seguir contestando lo demás; también si pidió una rebaja: esa la ve el equipo y tú sigues con lo demás. false si pidió una persona, reclama, quiere cambiar o cancelar algo, habla de un pago, una transferencia o un comprobante, o escribe por una institución.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
-- es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.`;
+- es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.
+- respuesta: el id de la respuesta guardada en que te basaste; 0 si ninguna.`;
 
 export const CONSULTAR_CABANAS = {
   name: 'consultar_cabanas',
@@ -185,6 +188,7 @@ export const ESQUEMA = {
     se_apoya_en: { type: 'string' },
     puede_seguir: { type: 'boolean' },
     es_empresa: { type: 'boolean' },
+    respuesta: { type: 'integer' },
   },
   required: [
     'accion',
@@ -194,6 +198,7 @@ export const ESQUEMA = {
     'no_supo',
     'se_apoya_en',
     'es_empresa',
+    'respuesta',
   ],
   additionalProperties: false,
 } as const;
@@ -260,7 +265,11 @@ export const conversacionParaBelia = (
         cuando: enChile(new Date(m.enviado_en)),
         texto: [
           m.texto,
-          ...m.adjuntos.map((a) => `[mandó: ${ARCHIVO[a.tipo] ?? 'archivo'}]`),
+          ...m.adjuntos.map((a) =>
+            a.tipo === 'anuncio'
+              ? `[responde a nuestro anuncio${a.titulo ? ` «${a.titulo}»` : ''}]`
+              : `[mandó: ${ARCHIVO[a.tipo] ?? 'archivo'}${a.titulo ? ` «${a.titulo}»` : ''}]`,
+          ),
         ]
           .filter(Boolean)
           .join(' '),
@@ -277,7 +286,7 @@ export const montosDe = (texto: string): number[] => [
   ),
 ];
 
-const enlacesDe = (texto: string): string[] =>
+export const enlacesDe = (texto: string): string[] =>
   [...texto.matchAll(/(?:https?:\/\/|www\.)[^\s<>()]+/gi)].map((m) =>
     m[0].replace(/[.,;:!?»"']+$/, ''),
   );

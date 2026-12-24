@@ -16,7 +16,7 @@ const TOPE_BYTES = 25 * 1024 * 1024;
 const TOPE_MS = 30_000;
 const SALTOS = 3;
 /** Una historia o una publicación no es un archivo que mandó el cliente. */
-const SE_COPIA = new Set(['image', 'audio', 'video', 'file']);
+const SE_COPIA = new Set(['image', 'audio', 'video', 'file', 'anuncio']);
 
 const EXTENSION: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -41,7 +41,11 @@ const EXTENSION: Record<string, string> = {
 export const esDeMeta = (enlace: string): boolean => {
   try {
     const u = new URL(enlace);
-    return u.protocol === 'https:' && DE_META.test(u.hostname);
+    if (u.protocol !== 'https:') return false;
+    // La foto de un anuncio viene por aquí y salta a `fbcdn`.
+    const deAnuncio =
+      u.hostname === 'www.facebook.com' && u.pathname === '/ads/image/';
+    return deAnuncio || DE_META.test(u.hostname);
   } catch {
     return false;
   }

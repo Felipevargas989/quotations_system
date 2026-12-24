@@ -9,22 +9,29 @@ import type {
 import { ZONA_CHILE } from "../../utils/dates";
 
 /** Cómo se ve cada canal: el mismo color en la lista, el chat y la ficha. */
-export const CANAL: Record<TipoDeCanal, { nombre: string; chip: string }> = {
+export const CANAL: Record<
+  TipoDeCanal,
+  { nombre: string; chip: string; punto: string }
+> = {
   messenger: {
     nombre: "Messenger",
     chip: "bg-blue-50 text-blue-700 border-blue-200",
+    punto: "bg-blue-500",
   },
   instagram: {
     nombre: "Instagram",
     chip: "bg-pink-50 text-pink-700 border-pink-200",
+    punto: "bg-pink-500",
   },
   whatsapp: {
     nombre: "WhatsApp",
     chip: "bg-green-50 text-green-700 border-green-200",
+    punto: "bg-green-500",
   },
   prueba: {
     nombre: "Prueba",
     chip: "bg-amber-50 text-amber-700 border-amber-200",
+    punto: "bg-amber-500",
   },
 };
 
@@ -46,6 +53,7 @@ export const comoSeVe = (
 ): "visor" | "audio" | "video" | "enlace" => {
   if (tipo === "audio" || tipo === "video") return tipo;
   return tipo === "image" ||
+    tipo === "anuncio" ||
     /\.(jpe?g|png|webp|gif|pdf|docx)$/i.test(url.split("?")[0])
     ? "visor"
     : "enlace";
@@ -120,7 +128,7 @@ export const horasParaResponder = (
 export const quienEscribio = (m: Mensaje, contacto: string) => {
   if (m.autor === "cliente") return contacto;
   if (m.autor === "belia") return "BelIA";
-  if (m.autor === "afuera") return "Fuera de Eventia";
+  if (m.autor === "afuera") return m.autor_nombre ?? "Fuera de Eventia";
   return m.autor_nombre ?? "Equipo";
 };
 

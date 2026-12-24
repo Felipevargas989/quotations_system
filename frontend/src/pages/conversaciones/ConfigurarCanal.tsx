@@ -63,10 +63,13 @@ function Opciones<T extends string>({
 function Funcion({
   titulo,
   detalle,
+  motivo,
   children,
 }: {
   readonly titulo: string;
   readonly detalle: string;
+  /** Por qué está con candado: a la vista, que en el celular no hay mouse. */
+  readonly motivo?: string;
   readonly children: ReactNode;
 }) {
   return (
@@ -74,6 +77,7 @@ function Funcion({
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-gray-900">{titulo}</p>
         <p className="text-xs text-gray-600">{detalle}</p>
+        {motivo && <p className="text-xs text-amber-700">{motivo}</p>}
       </div>
       {children}
     </div>
@@ -118,6 +122,12 @@ export default function ConfigurarCanal({
     else if (limpio !== c.nombre) guardar.mutate({ nombre: limpio });
   };
   const ocupado = guardar.isPending;
+  const faltaParaReservar = c.puede_reservar
+    ? undefined
+    : "Falta que Aloha lo autorice";
+  const faltaParaCotizar = c.puede_cotizar
+    ? undefined
+    : "Por ahora, solo por WhatsApp y con un plan que cotiza con IA";
 
   return (
     <div className="space-y-5">
@@ -183,15 +193,14 @@ export default function ConfigurarCanal({
                 ? "Cuando responde sola, reserva y manda el link de pago."
                 : "Deja la reserva preparada y una persona la aprueba."
             }
+            motivo={faltaParaReservar}
           >
             <Interruptor
               etiqueta="Reservar cabañas con cobro"
               prendido={c.reserva_sola}
               ocupado={ocupado}
               candado={!c.puede_reservar}
-              motivo={
-                c.puede_reservar ? undefined : "Falta que Aloha lo autorice"
-              }
+              motivo={faltaParaReservar}
               onCambiar={(reserva_sola) => guardar.mutate({ reserva_sola })}
             />
           </Funcion>
@@ -202,17 +211,14 @@ export default function ConfigurarCanal({
                 ? "Cuando responde sola, crea la cotización y manda el PDF por el chat."
                 : "La deja armada y una persona la manda."
             }
+            motivo={faltaParaCotizar}
           >
             <Interruptor
               etiqueta="Cotizar eventos"
               prendido={c.cotiza_sola}
               ocupado={ocupado}
               candado={!c.puede_cotizar}
-              motivo={
-                c.puede_cotizar
-                  ? undefined
-                  : "Por ahora, solo por WhatsApp y con un plan que cotiza con IA"
-              }
+              motivo={faltaParaCotizar}
               onCambiar={(cotiza_sola) => guardar.mutate({ cotiza_sola })}
             />
           </Funcion>

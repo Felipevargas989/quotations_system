@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BUCKET_PRIVADO } from 'src/storage/storage.service';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import {
   resumenDe,
@@ -32,6 +33,11 @@ export interface RespuestaGuardada {
   id: number;
   atajo: string;
   texto: string;
+  /** El archivo que sale con ella (migración 268). */
+  pdf: { nombre: string; ruta: string } | null;
+  /** Si BelIA la puede usar, y en qué caso. */
+  belia: boolean;
+  cuando: string | null;
 }
 
 /** Un canal conectado (migración 256). `llave_cifrada` no sale del motor. */
@@ -181,15 +187,16 @@ export class ConversacionesRepository {
       conectado_por_nombre: string | null;
       /** Solo en uno nuevo: al reconectar se respeta lo elegido. */
       solo_para?: string[];
+      ultimo_error?: string;
     },
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('canales_de_conversacion')
       .upsert(
         {
+          ultimo_error: null,
           ...canal,
           activo: true,
-          ultimo_error: null,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'tipo,id_externo' },
@@ -452,7 +459,7 @@ export class ConversacionesRepository {
   async respuestas(companyId: number): Promise<RespuestaGuardada[]> {
     const { data, error } = await this.supabase.client
       .from('respuestas_guardadas')
-      .select('id, atajo, texto')
+      .select('id, atajo, texto, pdf, belia, cuando')
       .eq('company_id', companyId)
       .order('atajo');
     if (error) throw error;
@@ -463,24 +470,26 @@ export class ConversacionesRepository {
    *  existe. */
   async guardarRespuesta(
     companyId: number,
-    r: { id?: number; atajo: string; texto: string; quien: string },
+    {
+      id,
+      quien,
+      ...r
+    }: Omit<RespuestaGuardada, 'id'> & {
+      id?: number;
+      quien: string;
+    },
   ): Promise<boolean | null> {
     const tabla = this.supabase.client.from('respuestas_guardadas');
     const { data, error } = await (
-      r.id === undefined
+      id === undefined
         ? tabla.insert({
+            ...r,
             company_id: companyId,
-            atajo: r.atajo,
-            texto: r.texto,
-            creada_por_nombre: r.quien,
+            creada_por_nombre: quien,
           })
         : tabla
-            .update({
-              atajo: r.atajo,
-              texto: r.texto,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', r.id)
+            .update({ ...r, updated_at: new Date().toISOString() })
+            .eq('id', id)
             .eq('company_id', companyId)
     ).select('id');
     if (error?.code === '23505') return false;
@@ -495,6 +504,15 @@ export class ConversacionesRepository {
       .eq('id', id)
       .eq('company_id', companyId);
     if (error) throw error;
+  }
+
+  /** El PDF de una respuesta. La ruta ya se revisó al guardarla. */
+  async bajarPdf(ruta: string): Promise<Buffer> {
+    const { data, error } = await this.supabase.client.storage
+      .from(BUCKET_PRIVADO)
+      .download(ruta);
+    if (error) throw error;
+    return Buffer.from(await data.arrayBuffer());
   }
 
   // ---- Mensajes ----
@@ -648,6 +666,63 @@ export class ConversacionesRepository {
       .single();
     if (error) throw error;
     return (data as { id: number }).id;
+  }
+
+  /** Lo que salió de este chat, por aquí o por fuera. */
+  async loQueSalio(
+    id: number,
+    companyId: number,
+  ): Promise<{ id_externo: string | null; texto: string | null }[]> {
+    const { data, error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .select('id_externo, texto')
+      .eq('conversacion_id', id)
+      .eq('company_id', companyId)
+      .eq('sentido', 'sale')
+      .order('id', { ascending: false })
+      .limit(TOPE_DE_MENSAJES);
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  /** Una que contestó Meta sola (doc 28 §40). El chat no pasa a ser de una
+   *  persona y sigue sin leer; si es lo último, queda respondido. */
+  async anotarAutomatica(
+    companyId: number,
+    conversacionId: number,
+    m: {
+      id_externo: string;
+      texto: string;
+      autor_nombre: string;
+      enviado_en: string;
+      resumen: string;
+    },
+  ): Promise<void> {
+    const { resumen, ...mensaje } = m;
+    const { error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .insert({
+        ...mensaje,
+        company_id: companyId,
+        conversacion_id: conversacionId,
+        sentido: 'sale',
+        autor: 'afuera',
+        estado: 'enviado',
+      });
+    // 23505: otra lectura la guardó recién.
+    if (error?.code === '23505') return;
+    if (error) throw error;
+    const { error: alPonerAlDia } = await this.supabase.client
+      .from('conversaciones')
+      .update({
+        ultimo_mensaje: resumen,
+        ultimo_mensaje_en: m.enviado_en,
+        ultimo_sentido: 'sale',
+      })
+      .eq('id', conversacionId)
+      .eq('company_id', companyId)
+      .lt('ultimo_mensaje_en', m.enviado_en);
+    if (alPonerAlDia) throw alPonerAlDia;
   }
 
   async marcarFallo(id: number, motivo: string): Promise<void> {

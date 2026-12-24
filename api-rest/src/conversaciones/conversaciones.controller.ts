@@ -28,6 +28,7 @@ import {
   RespuestaGuardadaDto,
 } from './conversaciones.dto';
 import { ConversacionesService } from './conversaciones.service';
+import { RespuestasGuardadas } from './respuestas-guardadas.service';
 
 // LA BANDEJA (doc 28 §5.4). De fábrica: recepción, vendedores y el
 // administrador. Conectar un canal, solo el administrador.
@@ -40,7 +41,10 @@ const ATIENDEN = [
 @Derecho('conversaciones')
 @Controller('conversaciones')
 export class ConversacionesController {
-  constructor(private readonly conversaciones: ConversacionesService) {}
+  constructor(
+    private readonly conversaciones: ConversacionesService,
+    private readonly guardadas: RespuestasGuardadas,
+  ) {}
 
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
@@ -66,14 +70,14 @@ export class ConversacionesController {
   @Permiso('conversaciones')
   @Get('respuestas')
   respuestas(@CurrentUser() user: User) {
-    return this.conversaciones.respuestas(user.company_id);
+    return this.guardadas.todas(user.company_id);
   }
 
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Post('respuestas')
   crearRespuesta(@Body() dto: RespuestaGuardadaDto, @CurrentUser() user: User) {
-    return this.conversaciones.guardarRespuesta(user, dto);
+    return this.guardadas.guardar(user, dto);
   }
 
   @Roles(...ATIENDEN)
@@ -84,7 +88,7 @@ export class ConversacionesController {
     @Body() dto: RespuestaGuardadaDto,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.guardarRespuesta(user, dto, id);
+    return this.guardadas.guardar(user, dto, id);
   }
 
   @Roles(...ATIENDEN)
@@ -94,7 +98,7 @@ export class ConversacionesController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.borrarRespuesta(id, user.company_id);
+    return this.guardadas.borrar(user, id);
   }
 
   @Roles(...ADMIN_ONLY)
@@ -239,7 +243,13 @@ export class ConversacionesController {
     @Body() dto: ResponderDto,
     @CurrentUser() user: User,
   ) {
-    return this.conversaciones.responder(id, user, dto.texto, dto.sugerencia);
+    return this.conversaciones.responder(
+      id,
+      user,
+      dto.texto,
+      dto.sugerencia,
+      dto.respuesta,
+    );
   }
 
   // Lo que BelIA respondería (§18). Es POST: si no existe, la escribe.

@@ -247,6 +247,82 @@ describe('La cuenta de las pulseras (§9.49)', () => {
   });
 });
 
+describe('Nunca en negativo (§9.88, Felipe 22-12-2026)', () => {
+  const dia = (n: number, hora: string) => `2026-11-${n}T${hora}:00Z`;
+
+  it('con −33 y una entrega de 100, parte en 100; las 33 quedan en la entrega', () => {
+    const turnos = [
+      turno({ id: 1, cerrada_en: dia(17, '23:00'), pulseras_contadas: 0 }),
+      turno({ id: 2, abierta_en: dia(18, '12:00') }),
+    ];
+    const ventas = [
+      venta({ turno_de_caja_id: 1, pulseras: 59 }),
+      venta({ turno_de_caja_id: 2, created_at: dia(18, '15:00'), pulseras: 7 }),
+    ];
+    const primera = entrega(1, 33, dia(17, '11:00'));
+    const antes = contarPulseras([primera], turnos, ventas);
+    expect(antes).toMatchObject({
+      deberian_quedar: 0,
+      sin_pulsera: 33,
+      diferencia: 0,
+    });
+    const entregas = [primera, entrega(2, 100, dia(18, '21:00'))];
+    const c = contarPulseras(entregas, turnos, ventas);
+    expect(c).toMatchObject({
+      entregadas: 133,
+      vendidas: 66,
+      deberian_quedar: 100,
+      sin_pulsera: 33,
+      sin_pulsera_al_entregar: { 1: 0, 2: 33 },
+    });
+    // Lo vendido después baja desde las 100, y el cierre también parte ahí.
+    const d = contarPulseras(
+      entregas,
+      [
+        turnos[0],
+        { ...turnos[1], cerrada_en: dia(18, '23:00'), pulseras_contadas: 96 },
+      ],
+      [
+        ...ventas,
+        venta({
+          turno_de_caja_id: 2,
+          created_at: dia(18, '22:00'),
+          pulseras: 4,
+        }),
+      ],
+    );
+    expect(d.deberian_quedar).toBe(96);
+    expect(d.turnos[0]).toMatchObject({
+      deberian: 96,
+      diferencia: 0,
+      sin_pulsera: 7,
+    });
+    expect(d.turnos[1]).toMatchObject({
+      deberian: 0,
+      diferencia: 0,
+      sin_pulsera: 26,
+    });
+  });
+
+  it('si quedaban, la entrega nueva se suma (como antes)', () => {
+    const c = contarPulseras(
+      [entrega(1, 30, dia(17, '11:00')), entrega(2, 100, dia(17, '18:00'))],
+      [turno({})],
+      [venta({ pulseras: 10 })],
+    );
+    expect(c).toMatchObject({ deberian_quedar: 120, sin_pulsera: 0 });
+  });
+
+  it('una entrega con la caja cerrada también parte de cero', () => {
+    const c = contarPulseras(
+      [entrega(1, 5, dia(17, '11:00')), entrega(2, 100, dia(18, '02:00'))],
+      [turno({ cerrada_en: dia(17, '23:00'), pulseras_contadas: 0 })],
+      [venta({ pulseras: 8 })],
+    );
+    expect(c).toMatchObject({ deberian_quedar: 100, sin_pulsera: 3 });
+  });
+});
+
 const pulserasRepo = (o: Partial<Record<string, unknown>> = {}) => ({
   conPulsera: jest.fn().mockResolvedValue(new Set([26])),
   entregas: jest
@@ -345,7 +421,7 @@ describe('La pestaña «Pulseras» (§9.49)', () => {
       contadas: 92,
       diferencia: 1,
       ventas_directas: [{ created_at: '2026-11-17T16:00:00Z', pulseras: 3 }],
-      entregas: [{ cantidad: 100, por: 'Pedro' }],
+      entregas: [{ cantidad: 100, por: 'Pedro', sin_pulsera: 0 }],
     });
     expect(r.turnos[0]).toMatchObject({ id: 7, vendidas: 9 });
   });

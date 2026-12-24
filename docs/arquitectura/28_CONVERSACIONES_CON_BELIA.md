@@ -1607,3 +1607,114 @@ cliente»*. A producción con su OK («súbelo», 23-12-2026), sin migración.
   teléfono se busca con y sin espacios: Aloha compara el texto tal cual.
 - **Tope:** Aloha entrega las últimas 20 de cada huésped.
 
+## 37. Messenger con la llave que genera la app de Meta (24-12-2026)
+
+Felipe: *«Sí, Messenger»*. Se conecta con BelIA **sugiriendo**, para ver qué
+preguntan por ahí antes de decidir las respuestas tipo.
+
+- **La llave de la app trae solo `pages_messaging`** (medido el 24-12-2026). Con
+  ella Meta no deja leer la página ni activar los avisos, y conectar fallaba.
+  Ahora, si falta ese permiso, de qué página es lo dice la propia llave
+  (`debug_token`, siempre en el cuerpo, nunca en la dirección).
+- **Los avisos se activan en Meta:** Messenger → Configuración de la API → la
+  página → «Agregar suscripciones» (`messages` y `message_echoes`). El canal lo
+  dice en rojo hasta que entra el primer mensaje.
+- **Queda sin Instagram:** esa llave no lo muestra. Es otro caso de uso en Meta.
+- **Vence:** el acceso a los datos dura 90 días desde que se autoriza la página;
+  hay que autorizarla de nuevo antes.
+- **Por comprobar:** que Meta entregue los mensajes de quien no tiene un rol en la
+  app. Su documentación dice que para la página propia no hace falta revisión; la
+  pantalla de la app dice que sí.
+
+## 38. El almuerzo de la cabaña (24-12-2026)
+
+BelIA no sabía qué incluye el almuerzo de la cabaña: mandaba la carta del
+restaurante y pasaba el chat. Ahora lo sabe (`COMO_SE_ATIENDE.md`, Cabañas), con lo
+que dice la tarifa «Cabaña con desayuno y almuerzo» de Aloha. Felipe cambió el pollo
+al jugo: con puré, no con arroz (*«Sí, con puré»*). **Si cambia la minuta, se cambia
+en los dos lados.**
+
+## 39. El nombre y el anuncio en Messenger (24-12-2026)
+
+El primer cliente real llegó desde un anuncio y se veía «Sin nombre» y sin el
+anuncio. Con eso quedó comprobado lo pendiente del §37: Meta sí entrega los
+mensajes de quien no tiene un rol en la app, y la respuesta desde Eventia sale.
+
+- **El nombre:** el perfil de la persona pide un permiso con revisión de Meta. La
+  conversación de la página lo trae con la llave de hoy (medido): se pide ahí.
+  El chat que quedó sin nombre lo toma al abrirlo (`nombre-del-contacto.ts`). El
+  permiso no se pidió: daría además solo la foto. Se verá cuando otras empresas
+  conecten su página.
+- **El anuncio** (`meta/anuncio.ts`): Meta lo manda en `message.referral`, o solo,
+  antes del mensaje, si ya había un chat; en ese caso espera una hora en la
+  memoria del motor. Se guarda como un adjunto del mensaje (`tipo: 'anuncio'`, con
+  título y foto), sin migración. BelIA lo lee como «responde a nuestro anuncio
+  «…»». En WhatsApp viene con otra forma y se lee igual.
+- El registro del motor dice qué partes trae cada aviso de Messenger, sin su
+  contenido: sirve para saber si Meta mandó el anuncio.
+- **No se recupera** el anuncio de los chats que ya llegaron.
+- Comprobado esa noche con un cliente real: llegaron su nombre y su anuncio. La
+  foto viene por `www.facebook.com/ads/image/`, y se copia al depósito.
+- Los saludos automáticos de Meta no llegan como aviso: ver el §40.
+
+## 40. Lo que Meta contesta sola (24-12-2026)
+
+Los anuncios traen botones con preguntas («¿La tinaja viene incluida?») que Meta
+contesta sola, y un saludo. Meta no avisa que los mandó: en Eventia el chat salía
+«sin responder», y BelIA o una persona podían repetir lo ya dicho.
+
+- **Se leen de la conversación de la página**, 8 segundos después de cada mensaje
+  del cliente y al abrir un chat de antes (`respuestas-automaticas.ts`).
+- **Cómo se reconocen:** Eventia no la tiene y salió entre 5 segundos antes y 9
+  después de un mensaje del cliente. Medido en 25 chats: de 3 antes a 5 después.
+- **Cómo se ven:** firmadas «Respuesta automática de Meta». BelIA también las lee.
+- **El chat queda respondido** si la automática es lo último, pero sigue sin leer
+  y sin dueño: nadie del equipo lo ha tomado.
+- «X respondió un anuncio» no se copia: el anuncio ya se muestra (§39).
+- **Antes de que BelIA conteste sola en Messenger** hay que apagar esas respuestas
+  en Meta, o el cliente recibirá dos.
+
+## 41. Respuestas guardadas con PDF, y preguntar no es cotizar (24-12-2026)
+
+Felipe: *«no es la idea que cada vez que alguien consulte quiera una cotización
+nueva, sino que responder cosas tipo»*, y con el folleto: *«tenéis que adjuntar el
+PDF»*.
+
+**La respuesta guardada** (migración 268) puede llevar un PDF, y un interruptor
+«BelIA puede usarla» con «Cuándo la usa». No hay una lista aparte para BelIA.
+
+| Quién la usa | Qué pasa |
+|---|---|
+| El equipo, con «/» | El PDF queda sobre la caja; se ve y se puede quitar |
+| BelIA sugiere | La tarjeta muestra el PDF; «Enviar así» manda los dos |
+| BelIA sola | Los manda directo |
+
+- **Lo que usa BelIA lo cambia solo el administrador**: ella lo manda sin que nadie
+  lo lea. Las demás, todo el que atiende.
+- **Un monto de una respuesta aprobada cuenta como aprobado.** Es la única forma de
+  dar el precio de un evento sin cotizarlo.
+- **El mismo PDF no se repite** en un chat, pero BelIA sigue viendo esa respuesta
+  para contestar dudas. Lo que dice la lámina de adultos mayores está además en
+  `COMO_SE_ATIENDE.md`: ella no lee el PDF. **Si cambia uno, se cambia el otro.**
+- **Informar primero, cotizar después.** Al que pregunta se le contesta, con el
+  folleto y una sola pregunta. `preparar_cotizacion` se usa cuando la pide, o cuando
+  dio fecha y personas y quiere avanzar. Empresas y colegios siguen pasando a una
+  persona.
+- **Messenger ya manda PDF.** Texto y archivo son dos mensajes: el archivo se sube
+  antes, para que no salga el texto solo. Cotizar por Messenger sigue apagado
+  (`cotizaPorAqui`): sus avisos y notas hablan de WhatsApp. Instagram no recibe PDF.
+- **La cotización tiene que calzar con lo dicho.** Quien la arma sabe qué valor por
+  persona ya se le dio; si el total da otro, no sale sola («Se le dijo $34.300 por
+  persona y da $41.800»). Salió en el ensayo: al laboratorio le falta el paquete
+  «Full day: adulto mayor», que en producción sí está y da $34.300.
+- Si el PDF no se puede leer, BelIA contesta igual y pasa el chat con una nota.
+- La primera es la de adultos mayores, a $34.300. Las de matrimonio y paseo de curso
+  esperan que sus folletos calcen con los precios de Eventia.
+
+## 42. Al que cancela y pregunta por la plata, se le dice la regla (24-12-2026)
+
+Felipe: *«Sí, que la diga»*. BelIA pasaba el chat sin nombrar las 48 horas y el
+cliente quedaba esperando una devolución que quizás no le tocaba. Ahora la dice en el
+mismo mensaje en que lo pasa, sin resolver su caso: la excepción es del equipo. Si no
+pregunta por la plata, no se la nombra. Es solo de cabañas reservadas directo. Está en
+`COMO_SE_ATIENDE.md`; sin migración ni código.

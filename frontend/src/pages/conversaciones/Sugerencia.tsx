@@ -7,6 +7,7 @@ import {
   type SugerenciaDeBelia,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import PdfAdjunto from "./PdfAdjunto";
 
 /** Lo que BelIA respondería (doc 28 §18). Nada sale sin un clic de aquí. */
 export default function Sugerencia({
@@ -99,6 +100,11 @@ export default function Sugerencia({
         <p className="mt-1 whitespace-pre-wrap break-words text-gray-900">
           {s.texto}
         </p>
+        {s.respuesta?.pdf && (
+          <div className="mt-2">
+            <PdfAdjunto pdf={s.respuesta.pdf} />
+          </div>
+        )}
         {s.nota && (
           <p className="mt-2 whitespace-pre-wrap break-words text-xs text-amber-900">
             <span className="font-medium">Nota para el equipo:</span> {s.nota}

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { DeLaPagina } from '../respuestas-automaticas';
 import type { TipoDeCanal } from './entrada';
 import { id, lista, obj } from './leer';
 import { esTelefono } from './whatsapp';
@@ -43,6 +44,14 @@ export type PaginaConectable = {
   nombre: string;
   instagram: { id: string; nombre: string } | null;
 };
+
+/** Conectó, pero la llave no deja activar los avisos: se hace en Meta. */
+export const FALTAN_LOS_AVISOS =
+  'Falta un paso en Meta: en la app, Messenger → Configuración de la API → tu página → «Agregar suscripciones», marca messages y message_echoes. Este aviso se quita solo con el primer mensaje.';
+
+/** Meta contestó que a la llave le falta un permiso. */
+const sinPermiso = (e: unknown): boolean =>
+  e instanceof ErrorDeMeta && [10, 100, 200].includes(e.codigo ?? 0);
 
 /** La conversación con Meta. La llave va siempre en la cabecera, nunca en
  *  la dirección: las direcciones quedan en los registros. */
@@ -101,6 +110,51 @@ export class MetaClient {
     );
     if (!r.message_id) throw new ErrorDeMeta('Meta no confirmó el mensaje.');
     return r.message_id;
+  }
+
+  /** Por Messenger el texto y el archivo son dos mensajes. El archivo se sube
+   *  antes de decir nada: si Meta no lo recibe, no sale el texto solo. */
+  async enviarConArchivo(
+    llave: string,
+    paginaId: string,
+    contacto: string,
+    pdf: { nombre: string; contenido: Buffer },
+    texto: string,
+  ): Promise<string> {
+    const pagina = encodeURIComponent(paginaId);
+    const cuerpo = new FormData();
+    cuerpo.append(
+      'message',
+      JSON.stringify({
+        attachment: { type: 'file', payload: { is_reusable: true } },
+      }),
+    );
+    cuerpo.append(
+      'filedata',
+      new Blob([new Uint8Array(pdf.contenido)], { type: 'application/pdf' }),
+      pdf.nombre,
+    );
+    const { attachment_id: archivo } = await this.pedir<{
+      attachment_id?: string;
+    }>(llave, `/${pagina}/message_attachments`, cuerpo, TOPE_DE_SUBIDA_MS);
+    if (!archivo) throw new ErrorDeMeta('Meta no recibió el archivo.');
+    const mid = await this.enviar(llave, paginaId, contacto, texto);
+    try {
+      await this.pedir(llave, `/${pagina}/messages`, {
+        recipient: { id: contacto },
+        messaging_type: 'RESPONSE',
+        message: {
+          attachment: { type: 'file', payload: { attachment_id: archivo } },
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new ErrorDeMeta(
+        `El texto salió, pero el PDF no: ${error.message}`,
+        error.codigo,
+      );
+    }
+    return mid;
   }
 
   // ---- WhatsApp (doc 28 §27) ----
@@ -238,11 +292,20 @@ export class MetaClient {
 
   /** La página dueña de la llave y su Instagram, si lo tiene unido. */
   async pagina(llave: string): Promise<PaginaConectable> {
-    const r = await this.pedir<{
+    let r: {
       id: string;
       name: string;
       instagram_business_account?: { id: string; username?: string };
-    }>(llave, '/me?fields=id,name,instagram_business_account{id,username}');
+    };
+    try {
+      r = await this.pedir(
+        llave,
+        '/me?fields=id,name,instagram_business_account{id,username}',
+      );
+    } catch (error) {
+      if (!sinPermiso(error)) throw error;
+      return this.paginaPorSuLlave(llave);
+    }
     const ig = r.instagram_business_account;
     return {
       id: r.id,
@@ -253,13 +316,45 @@ export class MetaClient {
     };
   }
 
-  /** Le pide a Meta que avise los mensajes de esta página. */
-  async suscribir(llave: string, paginaId: string): Promise<void> {
-    await this.pedir(
-      llave,
-      `/${encodeURIComponent(paginaId)}/subscribed_apps`,
-      { subscribed_fields: ['messages', 'message_echoes'] },
-    );
+  /** La llave que genera la app de Meta solo trae el permiso de mensajes y
+   *  no deja leer la página. De quién es, lo dice la propia llave. */
+  private async paginaPorSuLlave(llave: string): Promise<PaginaConectable> {
+    const { data } = await this.pedir<{
+      data?: {
+        type?: string;
+        is_valid?: boolean;
+        profile_id?: string;
+        scopes?: string[];
+      };
+    }>(llave, '/debug_token', { method: 'GET', input_token: llave });
+    if (
+      data?.type !== 'PAGE' ||
+      !data.is_valid ||
+      !data.profile_id ||
+      !data.scopes?.includes('pages_messaging')
+    )
+      throw new ErrorDeMeta('La llave no es de una página con mensajes.');
+    return {
+      id: data.profile_id,
+      nombre: 'Página de Facebook',
+      instagram: null,
+    };
+  }
+
+  /** Le pide a Meta que avise los mensajes de esta página. Falso si la
+   *  llave no tiene permiso para pedirlo. */
+  async suscribir(llave: string, paginaId: string): Promise<boolean> {
+    try {
+      await this.pedir(
+        llave,
+        `/${encodeURIComponent(paginaId)}/subscribed_apps`,
+        { subscribed_fields: ['messages', 'message_echoes'] },
+      );
+      return true;
+    } catch (error) {
+      if (!sinPermiso(error)) throw error;
+      return false;
+    }
   }
 
   async nombreDe(
@@ -267,18 +362,61 @@ export class MetaClient {
     tipo: TipoDeCanal,
     contacto: string,
   ): Promise<string | null> {
-    const campos =
-      tipo === 'instagram' ? 'name,username' : 'first_name,last_name';
+    const quien = encodeURIComponent(contacto);
+    let nombre: string | undefined;
+    if (tipo === 'messenger') {
+      // El perfil pide un permiso con revisión de Meta. La conversación trae el
+      // nombre con la llave de la página (doc 28 §39).
+      const r = await this.pedir<{
+        data?: {
+          participants?: { data?: { id?: string; name?: string }[] };
+        }[];
+      }>(
+        llave,
+        `/me/conversations?platform=messenger&user_id=${quien}&fields=participants`,
+      );
+      nombre = r.data
+        ?.flatMap((c) => c.participants?.data ?? [])
+        .find((p) => p.id === contacto)?.name;
+    } else {
+      const r = await this.pedir<{ name?: string; username?: string }>(
+        llave,
+        `/${quien}?fields=name,username`,
+      );
+      nombre = r.name || (r.username ? `@${r.username}` : '');
+    }
+    return nombre?.trim().slice(0, 120) || null;
+  }
+
+  /** Los últimos mensajes con esa persona, como los tiene la página: también
+   *  los que Meta contestó sola, que no llegan por aviso (doc 28 §40). */
+  async mensajesDe(llave: string, contacto: string): Promise<DeLaPagina[]> {
     const r = await this.pedir<{
-      name?: string;
-      username?: string;
-      first_name?: string;
-      last_name?: string;
-    }>(llave, `/${encodeURIComponent(contacto)}?fields=${campos}`);
-    const nombre =
-      tipo === 'instagram'
-        ? r.name || (r.username ? `@${r.username}` : '')
-        : [r.first_name, r.last_name].filter(Boolean).join(' ');
-    return nombre.trim().slice(0, 120) || null;
+      data?: {
+        messages?: {
+          data?: {
+            id: string;
+            message?: string;
+            from?: { id?: string };
+            created_time: string;
+          }[];
+        };
+      }[];
+    }>(
+      llave,
+      `/me/conversations?platform=messenger&user_id=${encodeURIComponent(contacto)}` +
+        '&fields=messages.limit(25){id,message,from,created_time}',
+    );
+    return (r.data ?? [])
+      .flatMap((c) => c.messages?.data ?? [])
+      .map((m) => ({
+        id: m.id,
+        texto: m.message ?? '',
+        delCliente: m.from?.id === contacto,
+        // Viene como «+0000», sin los dos puntos.
+        enviadoEn: new Date(
+          m.created_time.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'),
+        ).toISOString(),
+      }));
   }
 }

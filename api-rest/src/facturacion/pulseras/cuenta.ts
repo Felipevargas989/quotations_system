@@ -20,7 +20,11 @@
  *   conteo (nulo, no cero) no corta: lo suyo pasa al siguiente.
  * - Arriba: entregadas − vendidas = deberían quedar ahora; contadas es el
  *   último conteo, y su diferencia la de ese cierre contra todo lo de antes
- *   (la suma de las diferencias de cada cierre).
+ *   (la suma de las diferencias de cada cierre, si nunca faltó pulsera).
+ * - NUNCA EN NEGATIVO (§9.88; Felipe, 22-12-2026: *"si hoy día entregué 100,
+ *   el chequeo debería partir de las 100 que entregué ahora"*): lo vendido
+ *   de más es gente que entró sin pulsera. Se anota aparte (`sin_pulsera`)
+ *   y la entrega siguiente parte de cero. Si quedaban, se suman.
  */
 
 export interface EntregaDePulseras {
@@ -58,12 +62,21 @@ export interface CierreConPulseras {
   deberian: number | null;
   contadas: number | null;
   diferencia: number | null;
+  /** Las que se vendieron sin haber pulsera desde el conteo anterior;
+   *  nulo si ese cierre no contó. */
+  sin_pulsera: number | null;
 }
 
 export interface CuentaDePulseras {
   entregadas: number;
   vendidas: number;
+  /** Nunca negativo (§9.88). */
   deberian_quedar: number;
+  /** Las vendidas sin haber pulsera, en total: entregadas + estas −
+   *  vendidas = deberían quedar. */
+  sin_pulsera: number;
+  /** Por entrega (su id), las que había en contra y esa entrega cerró. */
+  sin_pulsera_al_entregar: Record<number, number>;
   contadas: number | null;
   contadas_en: string | null;
   diferencia: number | null;
@@ -93,6 +106,38 @@ export const pulserasDe = (
 
 const ms = (iso: string) => Date.parse(iso);
 
+/** Un saldo que no se arrastra en negativo (§9.88): lo que falta al llegar
+ *  una entrega, o al contar, queda como «sin pulsera». */
+class Saldo {
+  private saldo = 0;
+  private cerradas = 0;
+
+  get quedan() {
+    return Math.max(0, this.saldo);
+  }
+
+  get sinPulsera() {
+    return this.cerradas + Math.max(0, -this.saldo);
+  }
+
+  vender(n: number) {
+    this.saldo -= n;
+  }
+
+  /** Devuelve las que había en contra. */
+  entregar(n: number) {
+    const enContra = Math.max(0, -this.saldo);
+    this.cerradas += enContra;
+    this.saldo = this.quedan + n;
+    return enContra;
+  }
+
+  contar(n: number) {
+    this.saldo = n;
+    this.cerradas = 0;
+  }
+}
+
 export const contarPulseras = (
   entregas: EntregaDePulseras[],
   turnos: TurnoConPulseras[],
@@ -102,6 +147,8 @@ export const contarPulseras = (
     entregadas: 0,
     vendidas: 0,
     deberian_quedar: 0,
+    sin_pulsera: 0,
+    sin_pulsera_al_entregar: {},
     contadas: null,
     contadas_en: null,
     diferencia: null,
@@ -131,17 +178,37 @@ export const contarPulseras = (
     );
     return t?.id ?? null;
   };
-  const porTurno = new Map<number, number>();
+  const porTurno = new Map<number, VentaConPulseras[]>();
   for (const v of descontadas) {
     const id = turnoDe(v);
-    if (id != null) porTurno.set(id, (porTurno.get(id) ?? 0) + v.pulseras);
+    if (id != null) porTurno.set(id, [...(porTurno.get(id) ?? []), v]);
   }
 
-  let base = 0;
-  let entregadasDesde = 0;
-  let vendidasDesde = 0;
-  let acumE = 0;
-  let acumV = 0;
+  // Dos saldos con la misma regla: el de arriba (todo lo entregado menos
+  // todo lo vendido) y el de los cierres (parte de lo contado).
+  const arriba = new Saldo();
+  const cierre = new Saldo();
+  const alEntregar = new Map<number, number>();
+  const mover = (entran: EntregaDePulseras[], salen: VentaConPulseras[]) => {
+    const pasos = [
+      ...entran.map((e) => ({ en: ms(e.created_at), entrega: e, venta: 0 })),
+      ...salen.map((v) => ({
+        en: ms(v.created_at),
+        entrega: null,
+        venta: v.pulseras,
+      })),
+    ].sort((a, b) => a.en - b.en || (a.entrega ? 0 : 1) - (b.entrega ? 0 : 1));
+    for (const p of pasos) {
+      if (p.entrega) {
+        cierre.entregar(p.entrega.cantidad);
+        alEntregar.set(p.entrega.id, arriba.entregar(p.entrega.cantidad));
+      } else {
+        cierre.vender(p.venta);
+        arriba.vender(p.venta);
+      }
+    }
+  };
+
   let anterior = -Infinity;
   let ultimo: {
     contadas: number;
@@ -149,28 +216,28 @@ export const contarPulseras = (
     diferencia: number;
   } | null = null;
   const filas: CierreConPulseras[] = [];
+  const idsDeTurnos = new Set(enOrden.map((t) => t.id));
   for (const t of enOrden) {
     const hasta = t.cerrada_en == null ? Infinity : ms(t.cerrada_en);
-    const entregadas = ordenadas
-      .filter((e) => ms(e.created_at) > anterior && ms(e.created_at) <= hasta)
-      .reduce((s, e) => s + e.cantidad, 0);
-    const vendidas = porTurno.get(t.id) ?? 0;
-    entregadasDesde += entregadas;
-    vendidasDesde += vendidas;
-    acumE += entregadas;
-    acumV += vendidas;
+    const entran = ordenadas.filter(
+      (e) => ms(e.created_at) > anterior && ms(e.created_at) <= hasta,
+    );
+    const entregadas = entran.reduce((s, e) => s + e.cantidad, 0);
+    const salen = porTurno.get(t.id) ?? [];
+    const vendidas = salen.reduce((s, v) => s + v.pulseras, 0);
+    mover(entran, salen);
     let deberian: number | null = null;
     let diferencia: number | null = null;
+    let sinPulsera: number | null = null;
     if (t.cerrada_en != null && t.pulseras_contadas != null) {
-      deberian = base + entregadasDesde - vendidasDesde;
+      deberian = cierre.quedan;
+      sinPulsera = cierre.sinPulsera;
       diferencia = t.pulseras_contadas - deberian;
-      base = t.pulseras_contadas;
-      entregadasDesde = 0;
-      vendidasDesde = 0;
+      cierre.contar(t.pulseras_contadas);
       ultimo = {
         contadas: t.pulseras_contadas,
         en: t.cerrada_en,
-        diferencia: t.pulseras_contadas - (acumE - acumV),
+        diferencia: t.pulseras_contadas - arriba.quedan,
       };
     }
     filas.push({
@@ -184,16 +251,25 @@ export const contarPulseras = (
       deberian,
       contadas: t.pulseras_contadas,
       diferencia,
+      sin_pulsera: sinPulsera,
     });
     anterior = hasta;
   }
+
+  // Lo que no cayó en ningún turno (todavía no abre el siguiente).
+  mover(
+    ordenadas.filter((e) => !alEntregar.has(e.id)),
+    descontadas.filter((v) => !idsDeTurnos.has(turnoDe(v) ?? -1)),
+  );
 
   const entregadas = ordenadas.reduce((s, e) => s + e.cantidad, 0);
   const vendidas = descontadas.reduce((s, v) => s + v.pulseras, 0);
   return {
     entregadas,
     vendidas,
-    deberian_quedar: entregadas - vendidas,
+    deberian_quedar: arriba.quedan,
+    sin_pulsera: arriba.sinPulsera,
+    sin_pulsera_al_entregar: Object.fromEntries(alEntregar),
     contadas: ultimo?.contadas ?? null,
     contadas_en: ultimo?.en ?? null,
     diferencia: ultimo?.diferencia ?? null,
