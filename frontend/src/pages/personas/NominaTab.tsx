@@ -8,7 +8,9 @@ import { eventosQueryOptions } from "./FichasTab";
 import Modal from "../../components/Modal";
 import CuerpoDeRevision from "./RevisionDeNomina";
 import DesgloseDePago from "./DesgloseDePago";
+import GenerarNomina from "./GenerarNomina";
 import PagoUnoAUno from "./PagoUnoAUno";
+import { BotonReabrirNomina, FilaReabierta } from "./ReabrirNomina";
 import { estadoDelPago } from "./estadoDelPago";
 import {
   reabrirLiquidacion,
@@ -40,6 +42,8 @@ import { formatISOUTCDateToString, formatMomento } from "../../utils/dates";
 
 const clp = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CL");
 const iso = (v: string | null | undefined) => (v ? String(v).slice(0, 10) : "");
+/** El nombre con que nace la nómina, y el que muestra la pregunta. */
+const nombreDeHoy = () => `Nómina ${new Date().toLocaleDateString("es-CL")}`;
 /** Lo que identifica una liquidación ante el motor: su día o su evento. */
 const origenDe = (l: LiquidacionPendiente) =>
   l.tipo === "dia" ? { day: l.day! } : { quotation_id: l.quotation_id! };
@@ -90,56 +94,60 @@ export default function NominaTab() {
           <ul className="divide-y divide-gray-100">
             {nominas.map((n) => (
               <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => setAbierta(n.id)}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50"
-                >
-                  <FileText className="w-4 h-4 text-gray-400" />
-                  <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-2 font-medium text-gray-900 min-w-0">
-                      {/* El anticipo de una persona (doc 10 §18). */}
-                      {n.tipo === "anticipo" && (
-                        <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-normal text-violet-800">
-                          Anticipo
+                {n.estado === "reabierta" ? (
+                  <FilaReabierta n={n} />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAbierta(n.id)}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50"
+                  >
+                    <FileText className="w-4 h-4 text-gray-400" />
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-2 font-medium text-gray-900 min-w-0">
+                        {/* El anticipo de una persona (doc 10 §18). */}
+                        {n.tipo === "anticipo" && (
+                          <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-normal text-violet-800">
+                            Anticipo
+                          </span>
+                        )}
+                        <span className="truncate">
+                          {n.tipo === "anticipo"
+                            ? n.label.replace(/^Anticipo · /, "")
+                            : n.label}
                         </span>
-                      )}
-                      <span className="truncate">
-                        {n.tipo === "anticipo"
-                          ? n.label.replace(/^Anticipo · /, "")
-                          : n.label}
+                      </span>
+                      <span className="block text-xs text-gray-500">
+                        {formatISOUTCDateToString(iso(n.created_at))}
+                        {n.personas !== undefined &&
+                          ` · ${n.pagadas ?? 0} de ${n.personas} pagadas`}
+                        {/* Seleccionadas en el banco, sin aprobar (doc 10
+                          §22): la nómina sigue «En el banco». */}
+                        {(n.seleccionadas ?? 0) > 0 &&
+                          ` · ${String(n.seleccionadas)} seleccionadas`}
                       </span>
                     </span>
-                    <span className="block text-xs text-gray-500">
-                      {formatISOUTCDateToString(iso(n.created_at))}
-                      {n.personas !== undefined &&
-                        ` · ${n.pagadas ?? 0} de ${n.personas} pagadas`}
-                      {/* Seleccionadas en el banco, sin aprobar (doc 10
-                          §22): la nómina sigue «En el banco». */}
-                      {(n.seleccionadas ?? 0) > 0 &&
-                        ` · ${String(n.seleccionadas)} seleccionadas`}
-                    </span>
-                  </span>
-                  {/* COLUMNAS DE ANCHO FIJO (Felipe, 17-08): la plata a la
+                    {/* COLUMNAS DE ANCHO FIJO (Felipe, 17-08): la plata a la
                       derecha en su columna, y el chip con un ancho único
                       para los dos estados. Sin esto cada fila calculaba
                       lo suyo y la lista bailaba. */}
-                  <span className="w-28 text-right tabular-nums text-gray-900 shrink-0">
-                    {n.total !== undefined && n.total > 0 ? clp(n.total) : ""}
-                  </span>
-                  {/* EL ESTADO SE DEDUCE, no se guarda: una nómina está
+                    <span className="w-28 text-right tabular-nums text-gray-900 shrink-0">
+                      {n.total !== undefined && n.total > 0 ? clp(n.total) : ""}
+                    </span>
+                    {/* EL ESTADO SE DEDUCE, no se guarda: una nómina está
                       pagada cuando no le queda nadie por pagar. Así no
                       hay una marca que se pueda quedar mintiendo. */}
-                  <span
-                    className={`w-24 text-center text-xs px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
-                      n.estado === "pagada"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-blue-50 text-blue-700 border-blue-200"
-                    }`}
-                  >
-                    {n.estado === "pagada" ? "Pagada" : "En el banco"}
-                  </span>
-                </button>
+                    <span
+                      className={`w-24 text-center text-xs px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
+                        n.estado === "pagada"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-blue-50 text-blue-700 border-blue-200"
+                      }`}
+                    >
+                      {n.estado === "pagada" ? "Pagada" : "En el banco"}
+                    </span>
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -242,7 +250,7 @@ function LiquidacionesPorPagar({
   const generar = useMutation({
     mutationFn: () =>
       createPayroll({
-        label: `Nómina ${new Date().toLocaleDateString("es-CL")}`,
+        label: nombreDeHoy(),
         quotation_ids: elegidas
           .filter((l) => l.tipo === "evento")
           .map((l) => l.quotation_id!)
@@ -505,16 +513,16 @@ function RevisarAntesDeGenerar({
     refetchOnMount: "always",
   });
 
+  const resumen = previa
+    ? `${previa.personas.length} ${
+        previa.personas.length === 1 ? "persona" : "personas"
+      } · ${clp(previa.total)}`
+    : "";
+
   return (
     <Modal
       titulo="Revisa antes de subir al banco"
-      subtitulo={
-        previa
-          ? `${previa.personas.length} ${
-              previa.personas.length === 1 ? "persona" : "personas"
-            } · ${clp(previa.total)}`
-          : undefined
-      }
+      subtitulo={resumen || undefined}
       ancho="max-w-6xl"
       onCerrar={onCerrar}
       pie={
@@ -545,14 +553,12 @@ function RevisarAntesDeGenerar({
                 </button>
               ))}
           </div>
-          <button
-            type="button"
-            onClick={onGenerar}
-            disabled={generando || !previa || previa.sin_rut.length > 0}
-            className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-black disabled:opacity-40 whitespace-nowrap"
-          >
-            {generando ? "Generando…" : "Generar nómina"}
-          </button>
+          <GenerarNomina
+            resumen={`${nombreDeHoy()} · ${resumen}`}
+            generando={generando}
+            deshabilitado={generando || !previa || previa.sin_rut.length > 0}
+            onGenerar={onGenerar}
+          />
         </>
       }
     >
@@ -637,6 +643,10 @@ function NominaAbierta({
             procesados» y «Se cayó el banco» viven en el pie del modal
             (doc 10 §22). Sigue prendido con todas seleccionadas. */}
         <span className="flex-1" />
+        {/* Se generó sin cargarla al banco (doc 10 §29). */}
+        {pendientes === porPersona.length && nomina.tipo !== "anticipo" && (
+          <BotonReabrirNomina id={nomina.id} onReabierta={onVolver} />
+        )}
         <button
           type="button"
           onClick={() => setPagando(true)}
