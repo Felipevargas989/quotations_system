@@ -1873,3 +1873,16 @@ la vigésima parte. Lo del chat lleva solo `pdf_ya_enviado`, con los id. Sin mig
 
 - **No ahorran por sí solas:** BelIA lee el mensaje y escribe cada respuesta igual.
 - **Lo que repite `COMO_SE_ATIENDE.md` se cambia en los dos lados.**
+
+## 50. El chat en una sola fila y con colores (24-12-2026)
+
+Felipe: *«más colores, más claridad, más orden: hay dos filas arriba con el nombre y
+abajo más botones»*. Maqueta aprobada el mismo día. Sin migración ni cambios de motor.
+
+- **Una fila arriba:** nombre y canal, quién atiende, posponer y cerrar.
+- **Un solo botón para quién atiende** (`QuienAtiende`; `ACargo.tsx` salió): BelIA, «Lo
+  tomo yo», pasarlo a otra persona o dejarlo sin asignar.
+- **Un color por quien escribe:** cliente blanco, BelIA morado, equipo azul y lo
+  automático de Meta gris punteado.
+- **La caja:** el plazo de 24 horas en verde, ámbar (4 horas o menos) o rojo, las
+  respuestas guardadas en un botón y los emoticones de siempre (`Emoticones.tsx`).

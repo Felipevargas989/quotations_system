@@ -11,27 +11,31 @@ import { ZONA_CHILE } from "../../utils/dates";
 /** Cómo se ve cada canal: el mismo color en la lista, el chat y la ficha. */
 export const CANAL: Record<
   TipoDeCanal,
-  { nombre: string; chip: string; punto: string }
+  { nombre: string; chip: string; punto: string; avatar: string }
 > = {
   messenger: {
     nombre: "Messenger",
     chip: "bg-blue-50 text-blue-700 border-blue-200",
     punto: "bg-blue-500",
+    avatar: "bg-blue-100 text-blue-800",
   },
   instagram: {
     nombre: "Instagram",
     chip: "bg-pink-50 text-pink-700 border-pink-200",
     punto: "bg-pink-500",
+    avatar: "bg-pink-100 text-pink-800",
   },
   whatsapp: {
     nombre: "WhatsApp",
     chip: "bg-green-50 text-green-700 border-green-200",
     punto: "bg-green-500",
+    avatar: "bg-green-100 text-green-800",
   },
   prueba: {
     nombre: "Prueba",
     chip: "bg-amber-50 text-amber-700 border-amber-200",
     punto: "bg-amber-500",
+    avatar: "bg-amber-100 text-amber-800",
   },
 };
 
@@ -124,6 +128,10 @@ export const horasParaResponder = (
   const queda = new Date(ultimoDelCliente).getTime() + VENTANA_MS - ahora;
   return Math.max(0, Math.ceil(queda / 3_600_000));
 };
+
+/** Lo que Meta contesta sola (`respuestas-automaticas.ts` del motor). */
+export const esDeMeta = (m: Pick<Mensaje, "autor" | "autor_nombre">) =>
+  m.autor === "afuera" && m.autor_nombre === "Respuesta automática de Meta";
 
 export const quienEscribio = (m: Mensaje, contacto: string) => {
   if (m.autor === "cliente") return contacto;

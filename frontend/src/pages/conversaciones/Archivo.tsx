@@ -18,11 +18,14 @@ export default function Archivo({
   mensaje,
   cual,
   adjunto: a,
+  claro = false,
 }: {
   readonly chat: number;
   readonly mensaje: number;
   readonly cual: number;
   readonly adjunto: Adjunto;
+  /** Sobre un globo oscuro. */
+  readonly claro?: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const abrir = useMutation({
@@ -49,7 +52,7 @@ export default function Archivo({
           type="button"
           disabled={abrir.isPending}
           onClick={() => abrir.mutate()}
-          className="text-left text-blue-700 underline disabled:opacity-50"
+          className={`text-left underline disabled:opacity-50 ${claro ? "text-white" : "text-blue-700"}`}
         >
           {abrir.isPending ? "Abriendo…" : nombre}
         </button>
