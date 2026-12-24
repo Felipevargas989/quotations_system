@@ -177,6 +177,8 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
             Cada día a las
           </p>
           <SelectWithSearch
+            sinLimpiar
+            tamano="sm"
             options={HORAS}
             value={String(a.hora)}
             onChange={(h) => {
@@ -192,6 +194,8 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
             Desde qué WhatsApp
           </p>
           <SelectWithSearch
+            sinLimpiar
+            tamano="sm"
             options={a.canales.map((c) => ({
               value: String(c.id),
               label: c.nombre,
