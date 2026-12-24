@@ -1533,7 +1533,8 @@ políticas»*. Sin migración. A producción con su OK («Súbelo»).
   (Guía de la casa: media noche) y cómo es cada cabaña (la página).
 - Si cambian en Mi empresa hay que cambiarlas también en `COMO_SE_ATIENDE.md`.
 
-**Tercera vuelta, de la prueba de Felipe a las 20:57.** En el laboratorio.
+**Tercera vuelta, de la prueba de Felipe a las 20:57.** A producción con su
+OK («Súbelo», 23-12-2026).
 
 - Nombró la cabaña de 6 sin su valor: `consultar_cabanas` tiene ahora `todas`,
   que trae cada cabaña libre con sus valores. Para reservar una más grande que la
