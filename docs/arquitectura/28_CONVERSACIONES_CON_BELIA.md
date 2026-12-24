@@ -1734,8 +1734,7 @@ abrir la lista. «A cargo» trae además a cada persona que ve los canales.
 | BelIA lo pasó, o alguien se lo asignó a otra persona | aunque lo último sea el «lo consultamos» de BelIA |
 | El cliente escribió y ahí BelIA no contesta sola | lo lleva una persona, el canal solo sugiere, o es de día en uno de noche |
 
-- Antes, 4 de los 6 derivados de producción no salían en «Sin responder»: lo último
-  era el mensaje de BelIA.
+- Antes, un derivado no salía en «Sin responder» si lo último era el mensaje de BelIA.
 - `conversaciones.espera_equipo_en` (migración 269) se borra cuando alguien del
   equipo contesta (también desde el teléfono), lo cierra o se lo deja a BelIA. Tomarlo
   o leerlo no la borra: el cliente sigue esperando.
