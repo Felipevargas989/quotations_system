@@ -558,10 +558,12 @@ describe('qué se hizo con ella', () => {
 });
 
 describe('las respuestas guardadas (doc 28 §41)', () => {
+  let yaSalio = false;
   const guardadas = {
     paraBelia: () =>
       Promise.resolve([
         {
+          ya_salio: yaSalio,
           id: 4,
           atajo: 'adultos',
           texto: 'El día completo vale $34.300 por persona.',
@@ -584,6 +586,18 @@ describe('las respuestas guardadas (doc 28 §41)', () => {
     const pedido = JSON.stringify(x.create.mock.calls[0]);
     expect(pedido).toContain('Un club de adulto mayor pregunta');
     expect(pedido).not.toContain('respuestas-guardadas/a.pdf');
+  });
+
+  it('con el PDF ya mandado, su monto vale y el archivo no se repite', async () => {
+    yaSalio = true;
+    const x = armar({
+      guardadas,
+      escrito: { ...ESCRITO, texto, respuesta: 4 },
+    });
+    expect(await x.servicio.para(1, CHAT, canal())).toMatchObject({
+      sugerencia: { respuesta_id: null, avisos: [] },
+    });
+    yaSalio = false;
   });
 
   it('una que no se le mostró no se adjunta', async () => {

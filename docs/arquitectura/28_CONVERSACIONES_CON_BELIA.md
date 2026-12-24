@@ -1693,7 +1693,9 @@ PDF»*.
   lo lea. Las demás, todo el que atiende.
 - **Un monto de una respuesta aprobada cuenta como aprobado.** Es la única forma de
   dar el precio de un evento sin cotizarlo.
-- **El mismo PDF no se repite** en un chat: las que ya salieron no se le muestran.
+- **El mismo PDF no se repite** en un chat, pero BelIA sigue viendo esa respuesta
+  para contestar dudas. Lo que dice la lámina de adultos mayores está además en
+  `COMO_SE_ATIENDE.md`: ella no lee el PDF. **Si cambia uno, se cambia el otro.**
 - **Informar primero, cotizar después.** Al que pregunta se le contesta, con el
   folleto y una sola pregunta. `preparar_cotizacion` se usa cuando la pide, o cuando
   dio fecha y personas y quiere avanzar. Empresas y colegios siguen pasando a una

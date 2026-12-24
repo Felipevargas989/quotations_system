@@ -22,7 +22,6 @@ import {
   type Canal,
   type Conversacion,
   type Mensaje,
-  type RespuestaGuardada,
 } from '../conversaciones.repository';
 import type { DatosDelEvento } from '../cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
@@ -31,7 +30,10 @@ import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
 import { cambioDeLaReserva } from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { DatosDeReserva, Quien } from '../reservas/reservas.repository';
-import { RespuestasGuardadas } from '../respuestas-guardadas.service';
+import {
+  RespuestasGuardadas,
+  type RespuestaParaBelia,
+} from '../respuestas-guardadas.service';
 import { mandaDocumentos } from '../salida.service';
 import {
   comoSalio,
@@ -253,7 +255,9 @@ export class SugerenciasService {
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         // Solo una de las que se le mostraron.
-        respuesta_id: tipo.find((t) => t.id === escrito.respuesta)?.id ?? null,
+        respuesta_id:
+          tipo.find((t) => t.id === escrito.respuesta && !t.ya_salio)?.id ??
+          null,
         avisos: loQueHayQueRevisar(texto, sabe, precios, [
           ...(suya?.enlaces ?? []),
           ...tipo.flatMap((t) => enlacesDe(t.texto)),
@@ -286,7 +290,7 @@ export class SugerenciasService {
       cotizacion: Awaited<ReturnType<CotizacionesDelChatService['paraBelia']>>;
       puede: Awaited<ReturnType<CotizacionesDelChatService['seCotiza']>>;
       telefono: string | null;
-      tipo: RespuestaGuardada[];
+      tipo: RespuestaParaBelia[];
     },
   ): Promise<{
     r: Anthropic.Message;
@@ -314,7 +318,8 @@ export class SugerenciasService {
               id: t.id,
               cuando: t.cuando,
               texto: t.texto,
-              lleva_pdf: Boolean(t.pdf),
+              lleva_pdf: Boolean(t.pdf) && !t.ya_salio,
+              ...(t.ya_salio && { pdf_ya_enviado: true }),
             })),
           }),
         }),
