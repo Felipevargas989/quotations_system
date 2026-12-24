@@ -7,18 +7,24 @@ import {
   avisarQueEscribo,
   getRespuestas,
   responder,
+  type PdfDeRespuesta,
   type RespuestaGuardada,
+  type SugerenciaDeBelia,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
+import PdfAdjunto from "./PdfAdjunto";
 import Respuestas from "./Respuestas";
 import Sugerencia from "./Sugerencia";
 import { mostrarEnviando } from "./alInstante";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import { insertarRespuesta, loQueSigueALaBarra } from "./conversaciones";
 
+/** El PDF que va con el mensaje, y la respuesta guardada de la que viene. */
+type Adjunto = { id: number; pdf: PdfDeRespuesta };
+
 /** Lo que sale, y la sugerencia de BelIA de la que partió. */
-type Saliente = { texto: string; sugerencia?: number };
+type Saliente = { texto: string; sugerencia?: number; adjunto?: Adjunto };
 
 /** Cada cuánto se avisa a los demás mientras se escribe. El motor lo da por
  *  terminado a los 12 segundos (`ESCRIBIENDO_MS`). */
@@ -53,6 +59,16 @@ export default function CajaDeRespuesta({
   // De qué sugerencia partió lo que está en la caja: se guarda con ella.
   const llaveDeOrigen = `${String(chat)}:sugerencia`;
   const origen = () => Number(leerBorrador(quien, llaveDeOrigen)) || undefined;
+  // El PDF que va con lo que está en la caja: también se guarda con ella.
+  const llaveDelPdf = `${String(chat)}:pdf`;
+  const [adjunto, setAdjunto] = useState<Adjunto | undefined>(() => {
+    const guardado = leerBorrador(quien, llaveDelPdf);
+    return guardado ? (JSON.parse(guardado) as Adjunto) : undefined;
+  });
+  const adjuntar = (a?: Adjunto) => {
+    setAdjunto(a);
+    guardarBorrador(quien, llaveDelPdf, a ? JSON.stringify(a) : "");
+  };
   const caja = useRef<HTMLTextAreaElement>(null);
   const avisado = useRef(0);
 
@@ -61,7 +77,10 @@ export default function CajaDeRespuesta({
     setElegida(0);
     setSinLista(false);
     guardarBorrador(quien, chat, t);
-    if (!t.trim()) guardarBorrador(quien, llaveDeOrigen, "");
+    if (!t.trim()) {
+      guardarBorrador(quien, llaveDeOrigen, "");
+      adjuntar();
+    }
     if (t.trim() && Date.now() - avisado.current > AVISAR_CADA_MS) {
       avisado.current = Date.now();
       // Es solo un aviso: si falla, se sigue escribiendo igual.
@@ -91,16 +110,25 @@ export default function CajaDeRespuesta({
       llaveDeOrigen,
       m.sugerencia ? String(m.sugerencia) : "",
     );
+    adjuntar(m.adjunto);
   };
 
   const enviar = useMutation({
-    mutationFn: (m: Saliente) => responder(chat, m.texto.trim(), m.sugerencia),
+    mutationFn: (m: Saliente) =>
+      responder(chat, m.texto.trim(), m.sugerencia, m.adjunto?.id),
     // Pasa al chat de inmediato y la caja queda libre. Si no salió, se repone.
     onMutate: (m) => {
       setTexto("");
       guardarBorrador(quien, chat, "");
       guardarBorrador(quien, llaveDeOrigen, "");
-      return mostrarEnviando(qc, chat, m.texto.trim(), userName);
+      adjuntar();
+      return mostrarEnviando(
+        qc,
+        chat,
+        m.texto.trim(),
+        userName,
+        m.adjunto?.pdf.nombre,
+      );
     },
     onSuccess: (r, m) => {
       if (r.enviado) return;
@@ -117,11 +145,17 @@ export default function CajaDeRespuesta({
 
   const usar = (r: RespuestaGuardada) => {
     escribir(insertarRespuesta(texto, r.texto));
+    if (r.pdf) adjuntar({ id: r.id, pdf: r.pdf });
     caja.current?.focus();
   };
 
+  const elDe = (s: SugerenciaDeBelia): Adjunto | undefined =>
+    s.respuesta_id && s.respuesta?.pdf
+      ? { id: s.respuesta_id, pdf: s.respuesta.pdf }
+      : undefined;
+
   const mandar = () => {
-    if (puedeEnviar) enviar.mutate({ texto, sugerencia: origen() });
+    if (puedeEnviar) enviar.mutate({ texto, sugerencia: origen(), adjunto });
   };
 
   const alTeclear = (e: React.KeyboardEvent) => {
@@ -161,11 +195,16 @@ export default function CajaDeRespuesta({
             ultimoMensaje={esperaRespuesta}
             reserva={reserva}
             onEnviar={(s) =>
-              enviar.mutate({ texto: s.texto, sugerencia: s.id })
+              enviar.mutate({
+                texto: s.texto,
+                sugerencia: s.id,
+                adjunto: elDe(s),
+              })
             }
             onCorregir={(s) => {
               guardarBorrador(quien, llaveDeOrigen, String(s.id));
               escribir(s.texto);
+              adjuntar(elDe(s));
               caja.current?.focus();
             }}
           />
@@ -213,6 +252,11 @@ export default function CajaDeRespuesta({
             Respuestas guardadas ( / )
           </button>
         </div>
+        {adjunto && (
+          <div className="mb-1.5">
+            <PdfAdjunto pdf={adjunto.pdf} onQuitar={() => adjuntar()} />
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <textarea
             ref={caja}

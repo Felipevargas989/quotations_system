@@ -161,6 +161,10 @@ export const deletePaymentReceipt = async (url: string): Promise<boolean> =>
 export const uploadConsultaBrochure = (file: File, eventType: string) =>
   subir(file, { kind: "consulta-brochure", category: eventType });
 
+/** El PDF de una respuesta guardada del chat (doc 28 §41). */
+export const uploadPdfDeRespuesta = (file: File) =>
+  subir(file, { kind: "respuesta-guardada" });
+
 export const validateImageFile = (
   file: File,
 ): { valid: boolean; error?: string } => {

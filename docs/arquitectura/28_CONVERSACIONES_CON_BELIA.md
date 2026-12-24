@@ -1673,3 +1673,34 @@ contesta sola, y un saludo. Meta no avisa que los mandó: en Eventia el chat sal
 - «X respondió un anuncio» no se copia: el anuncio ya se muestra (§39).
 - **Antes de que BelIA conteste sola en Messenger** hay que apagar esas respuestas
   en Meta, o el cliente recibirá dos.
+
+## 41. Respuestas guardadas con PDF, y preguntar no es cotizar (24-12-2026)
+
+Felipe: *«no es la idea que cada vez que alguien consulte quiera una cotización
+nueva, sino que responder cosas tipo»*, y con el folleto: *«tenéis que adjuntar el
+PDF»*.
+
+**La respuesta guardada** (migración 268) puede llevar un PDF, y un interruptor
+«BelIA puede usarla» con «Cuándo la usa». No hay una lista aparte para BelIA.
+
+| Quién la usa | Qué pasa |
+|---|---|
+| El equipo, con «/» | El PDF queda sobre la caja; se ve y se puede quitar |
+| BelIA sugiere | La tarjeta muestra el PDF; «Enviar así» manda los dos |
+| BelIA sola | Los manda directo |
+
+- **Lo que usa BelIA lo cambia solo el administrador**: ella lo manda sin que nadie
+  lo lea. Las demás, todo el que atiende.
+- **Un monto de una respuesta aprobada cuenta como aprobado.** Es la única forma de
+  dar el precio de un evento sin cotizarlo.
+- **El mismo PDF no se repite** en un chat: las que ya salieron no se le muestran.
+- **Informar primero, cotizar después.** Al que pregunta se le contesta, con el
+  folleto y una sola pregunta. `preparar_cotizacion` se usa cuando la pide, o cuando
+  dio fecha y personas y quiere avanzar. Empresas y colegios siguen pasando a una
+  persona.
+- **Messenger ya manda PDF.** Texto y archivo son dos mensajes: el archivo se sube
+  antes, para que no salga el texto solo. Cotizar por Messenger sigue apagado
+  (`cotizaPorAqui`): sus avisos y notas hablan de WhatsApp. Instagram no recibe PDF.
+- Si el PDF no se puede leer, BelIA contesta igual y pasa el chat con una nota.
+- La primera es la de adultos mayores, a $34.300. Las de matrimonio y paseo de curso
+  esperan que sus folletos calcen con los precios de Eventia.

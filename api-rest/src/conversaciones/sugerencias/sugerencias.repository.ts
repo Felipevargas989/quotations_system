@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { RespuestaGuardada } from '../conversaciones.repository';
 
 export type EstadoDeSugerencia =
   | 'propuesta'
@@ -21,6 +22,9 @@ export interface Sugerencia {
   no_supo: string | null;
   se_apoya_en: string | null;
   avisos: string[];
+  /** La respuesta guardada que eligió; su PDF sale con el mensaje (§41). */
+  respuesta_id: number | null;
+  respuesta?: Pick<RespuestaGuardada, 'pdf'> | null;
   estado: EstadoDeSugerencia;
   /** Cuándo se leyó lo que sabía al escribirla. */
   created_at: string;
@@ -28,7 +32,7 @@ export interface Sugerencia {
 
 const TABLA = 'sugerencias_de_conversacion';
 const COLUMNAS =
-  'id, mensaje_id, accion, texto, nota, puede_seguir, no_supo, se_apoya_en, avisos, estado, created_at';
+  'id, mensaje_id, accion, texto, nota, puede_seguir, no_supo, se_apoya_en, avisos, respuesta_id, respuesta:respuestas_guardadas(pdf), estado, created_at';
 
 @Injectable()
 export class SugerenciasRepository {

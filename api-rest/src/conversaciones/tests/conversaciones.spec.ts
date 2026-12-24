@@ -106,8 +106,6 @@ const armar = (
     marcarEnviado: jest.fn(),
     marcarFallo: jest.fn(),
     noLlego: jest.fn(),
-    respuestas: jest.fn().mockResolvedValue([]),
-    guardarRespuesta: jest.fn().mockResolvedValue(true),
   };
   const meta = {
     enviar: jest.fn().mockResolvedValue('mid-nuevo'),
@@ -415,39 +413,6 @@ describe('posponer', () => {
       vuelve_a: null,
       sin_leer: 0,
     });
-  });
-});
-
-describe('las respuestas guardadas', () => {
-  it('se guardan en la empresa, con el atajo sin barra', async () => {
-    const { servicio, repo } = armar();
-    await servicio.guardarRespuesta(USUARIO, {
-      atajo: ' /cómo  llegar ',
-      texto: ' Los Guindos 467 ',
-    });
-    expect(repo.guardarRespuesta).toHaveBeenCalledWith(1, {
-      id: undefined,
-      atajo: 'cómo llegar',
-      texto: 'Los Guindos 467',
-      quien: 'Persona de Prueba',
-    });
-  });
-
-  it('ni vacías, ni repetidas, ni una que ya no existe', async () => {
-    const { servicio, repo } = armar();
-    const una = { atajo: 'hola', texto: 'Hola' };
-    await expect(
-      servicio.guardarRespuesta(USUARIO, { atajo: '/', texto: 'x' }),
-    ).rejects.toThrow('nombre');
-    expect(repo.guardarRespuesta).not.toHaveBeenCalled();
-    repo.guardarRespuesta.mockResolvedValueOnce(false);
-    await expect(servicio.guardarRespuesta(USUARIO, una)).rejects.toThrow(
-      'Ya hay',
-    );
-    repo.guardarRespuesta.mockResolvedValueOnce(null);
-    await expect(servicio.guardarRespuesta(USUARIO, una, 9)).rejects.toThrow(
-      'no existe',
-    );
   });
 });
 

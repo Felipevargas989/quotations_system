@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { BUCKET_PRIVADO } from 'src/storage/storage.service';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import {
   resumenDe,
@@ -32,6 +33,11 @@ export interface RespuestaGuardada {
   id: number;
   atajo: string;
   texto: string;
+  /** El archivo que sale con ella (migración 268). */
+  pdf: { nombre: string; ruta: string } | null;
+  /** Si BelIA la puede usar, y en qué caso. */
+  belia: boolean;
+  cuando: string | null;
 }
 
 /** Un canal conectado (migración 256). `llave_cifrada` no sale del motor. */
@@ -453,7 +459,7 @@ export class ConversacionesRepository {
   async respuestas(companyId: number): Promise<RespuestaGuardada[]> {
     const { data, error } = await this.supabase.client
       .from('respuestas_guardadas')
-      .select('id, atajo, texto')
+      .select('id, atajo, texto, pdf, belia, cuando')
       .eq('company_id', companyId)
       .order('atajo');
     if (error) throw error;
@@ -464,24 +470,26 @@ export class ConversacionesRepository {
    *  existe. */
   async guardarRespuesta(
     companyId: number,
-    r: { id?: number; atajo: string; texto: string; quien: string },
+    {
+      id,
+      quien,
+      ...r
+    }: Omit<RespuestaGuardada, 'id'> & {
+      id?: number;
+      quien: string;
+    },
   ): Promise<boolean | null> {
     const tabla = this.supabase.client.from('respuestas_guardadas');
     const { data, error } = await (
-      r.id === undefined
+      id === undefined
         ? tabla.insert({
+            ...r,
             company_id: companyId,
-            atajo: r.atajo,
-            texto: r.texto,
-            creada_por_nombre: r.quien,
+            creada_por_nombre: quien,
           })
         : tabla
-            .update({
-              atajo: r.atajo,
-              texto: r.texto,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', r.id)
+            .update({ ...r, updated_at: new Date().toISOString() })
+            .eq('id', id)
             .eq('company_id', companyId)
     ).select('id');
     if (error?.code === '23505') return false;
@@ -496,6 +504,15 @@ export class ConversacionesRepository {
       .eq('id', id)
       .eq('company_id', companyId);
     if (error) throw error;
+  }
+
+  /** El PDF de una respuesta. La ruta ya se revisó al guardarla. */
+  async bajarPdf(ruta: string): Promise<Buffer> {
+    const { data, error } = await this.supabase.client.storage
+      .from(BUCKET_PRIVADO)
+      .download(ruta);
+    if (error) throw error;
+    return Buffer.from(await data.arrayBuffer());
   }
 
   // ---- Mensajes ----

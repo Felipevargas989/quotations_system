@@ -20,6 +20,10 @@ export interface Documento {
 
 /** Por dónde se pueden mandar documentos. */
 export const mandaDocumentos = (canal: Pick<Canal, 'tipo'>): boolean =>
+  canal.tipo !== 'instagram';
+
+/** Por dónde se manda una cotización: su aviso y su nota son de WhatsApp. */
+export const cotizaPorAqui = (canal: Pick<Canal, 'tipo'>): boolean =>
   canal.tipo === 'whatsapp' || canal.tipo === 'prueba';
 
 /** LO QUE SALE por un canal: lo escribe una persona, o BelIA sin `user`. */
@@ -61,6 +65,7 @@ export class SalidaDelChat {
       ? [
           {
             tipo: 'file',
+            titulo: documento.nombre,
             url: null,
             ruta: await this.archivos.guardarDocumento(empresa, id, documento),
           },
@@ -132,13 +137,12 @@ export class SalidaDelChat {
             contacto,
             texto,
           );
-    if (documento)
-      throw new ErrorDeMeta('Por este canal todavía no se mandan archivos.');
-    return this.meta.enviar(
-      this.llaveDe(canal),
-      canal.pagina_id ?? canal.id_externo,
-      contacto,
-      texto,
-    );
+    if (documento && !mandaDocumentos(canal))
+      throw new ErrorDeMeta('Por este canal no se mandan archivos.');
+    const llave = this.llaveDe(canal);
+    const pagina = canal.pagina_id ?? canal.id_externo;
+    return documento
+      ? this.meta.enviarConArchivo(llave, pagina, contacto, documento, texto)
+      : this.meta.enviar(llave, pagina, contacto, texto);
   }
 }
