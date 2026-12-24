@@ -46,23 +46,25 @@ const historia = (cotizaciones: CotizacionEnElChat[]) =>
     />,
   );
 
-it("separa los eventos hechos de las cotizaciones que no fueron", () => {
+it("muestra la última cotización y deja las demás a un clic", () => {
   historia([
     cot(1, "realizada", 80),
+    cot(3, "enviada", 120),
     cot(2, "rechazada", 300),
-    cot(3, "realizada", 120),
   ]);
-  expect(
-    screen.getByText("2 eventos realizados · hasta 120 personas"),
-  ).toBeInTheDocument();
-  expect(screen.getByText("Otras cotizaciones")).toBeInTheDocument();
-  expect(screen.getByText("Paseo · 80 personas")).toBeInTheDocument();
+  expect(screen.getByText("Última cotización")).toBeInTheDocument();
+  expect(screen.getByText("N° 3").closest("a")).toHaveAttribute(
+    "href",
+    "/negocio/3",
+  );
+  expect(screen.queryByText("N° 2")).toBeNull();
+  fireEvent.click(screen.getByText("Ver las 3"));
+  expect(screen.getByText("N° 1")).toBeInTheDocument();
 });
 
-it("una vendida que aún no se hace no cuenta como realizada", () => {
-  historia([cot(1, "aceptada", 80)]);
-  expect(screen.queryByText(/realizado/)).toBeNull();
-  expect(screen.getByText("N° 1")).toBeInTheDocument();
+it("sin cotizaciones no muestra nada", () => {
+  historia([]);
+  expect(screen.queryByText("Última cotización")).toBeNull();
 });
 
 const cabanas = () =>
@@ -97,12 +99,16 @@ it("cuenta solo las estadías hechas y deja las canceladas al final", async () =
   expect(screen.getByText("Cancelada")).toBeInTheDocument();
 });
 
-it("si Aloha no responde lo dice, y sin Aloha no aparece", async () => {
+it("si Aloha no responde lo dice, y sin historial no aparece", async () => {
   getCabanas.mockRejectedValue(new Error("x"));
   cabanas();
   expect(await screen.findByText("No se pudo leer Aloha.")).toBeInTheDocument();
   cleanup();
-  getCabanas.mockResolvedValue(null);
-  cabanas();
-  await vi.waitFor(() => expect(screen.queryByText("Cabañas")).toBeNull());
+  for (const nada of [null, []]) {
+    getCabanas.mockClear().mockResolvedValue(nada);
+    cabanas();
+    await vi.waitFor(() => expect(getCabanas).toHaveBeenCalled());
+    expect(screen.queryByText("Cabañas")).toBeNull();
+    cleanup();
+  }
 });

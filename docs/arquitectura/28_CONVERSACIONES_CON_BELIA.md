@@ -1596,7 +1596,7 @@ Felipe: *«al cuadro del lado, ¿puede aparecer si hice algún evento con ellos,
 cuánta gente fue, y si registro reservas? para ver como el historial del
 cliente»*. A producción con su OK («súbelo», 23-12-2026), sin migración.
 
-- **Eventos con nosotros:** las aceptadas y realizadas, con la gente de cada una y
+- **Eventos con nosotros** (reemplazado por el §53)**:** las aceptadas y realizadas, con la gente de cada una y
   arriba el resumen («2 eventos realizados · hasta 120 personas»). Lo demás va en
   «Otras cotizaciones». Se leen hasta 40, tres a la vista. Mismos permisos (§16).
 - **Cabañas** (`GET /conversaciones/:id/cabanas`, `CabanasDelCliente`): sus reservas
@@ -1954,3 +1954,17 @@ cotización»*. Sin migración.
 - Al equipo se le dice quién está y en qué fechas; al cliente, nunca.
 - **«Cotizar eventos» apagado ya no crea nada:** BelIA deja los datos y una persona
   aprieta «Crear cotización». Cambia la segunda fila de la tabla del §32.
+
+## 53. La última cotización, en la ficha (24-12-2026)
+
+Felipe: *«la casilla azul de cotización enviada no debería seguir apareciendo ahí,
+sino al lado, en la descripción del cliente… generalmente siempre se habla de la
+última cotización. Y si tiene historial de cabañas, eso»*. Solo pantalla.
+
+- La tarjeta azul está en el chat mientras hay algo que hacer (crear, enviar o
+  descartar). Enviada, sale del chat.
+- La ficha muestra **«Última cotización»**, que se abre al apretarla; las demás, en
+  «Ver las N». Reemplaza «Eventos con nosotros» y «Otras cotizaciones» (§36).
+- «Cabañas» aparece solo si tiene reservas en Aloha.
+- **Precios:** en «Cómo se atiende» quedó que un valor vale solo para sus fechas y que
+  la temporada alta nunca va con un valor de otra.

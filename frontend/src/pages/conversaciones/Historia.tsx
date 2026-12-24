@@ -10,19 +10,6 @@ import { chipEstado, etiquetaEstado } from "../../utils/estadoCotizacion";
 import { pesos } from "../../utils/reembolsosDelEvento";
 import { CANAL, cuandoCorto } from "./conversaciones";
 
-const VENDIDAS = new Set(["aceptada", "realizada"]);
-const A_LA_VISTA = 3;
-
-/** «2 eventos realizados · hasta 120 personas». */
-const resumenDeEventos = (hechos: CotizacionEnElChat[]) => {
-  const n = hechos.length;
-  const mayor = Math.max(...hechos.map((q) => q.people_count ?? 0));
-  const cuantos =
-    n === 1 ? "1 evento realizado" : `${String(n)} eventos realizados`;
-  if (!mayor) return cuantos;
-  return `${cuantos} · ${n === 1 ? "" : "hasta "}${String(mayor)} personas`;
-};
-
 function Cotizacion({ q }: { readonly q: CotizacionEnElChat }) {
   return (
     <li>
@@ -73,29 +60,34 @@ function Cotizacion({ q }: { readonly q: CotizacionEnElChat }) {
   );
 }
 
-function Lista({ filas }: { readonly filas: CotizacionEnElChat[] }) {
+/** La última a la vista, que es de la que se conversa; las demás, a un clic. */
+function UltimaCotizacion({ filas }: { readonly filas: CotizacionEnElChat[] }) {
   const [todas, setTodas] = useState(false);
+  const orden = [...filas].sort(
+    (a, b) => (b.quotation_number ?? 0) - (a.quotation_number ?? 0),
+  );
   return (
-    <>
+    <section>
+      <h3 className="text-xs text-gray-500 mb-1">Última cotización</h3>
       <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100">
-        {(todas ? filas : filas.slice(0, A_LA_VISTA)).map((q) => (
+        {(todas ? orden : orden.slice(0, 1)).map((q) => (
           <Cotizacion key={q.id} q={q} />
         ))}
       </ul>
-      {!todas && filas.length > A_LA_VISTA && (
+      {!todas && orden.length > 1 && (
         <button
           type="button"
           onClick={() => setTodas(true)}
           className="mt-1 text-xs text-blue-700 hover:underline"
         >
-          Ver las {filas.length}
+          Ver las {orden.length}
         </button>
       )}
-    </>
+    </section>
   );
 }
 
-/** Lo que ha hecho con nosotros (doc 28 §16 y §36). */
+/** Lo que ha hecho con nosotros (doc 28 §16 y §53). */
 export default function Historia({
   f,
   canales,
@@ -105,38 +97,9 @@ export default function Historia({
   readonly canales: Canal[];
   readonly onAbrir: (c: Conversacion) => void;
 }) {
-  const eventos = f.cotizaciones.filter((q) =>
-    VENDIDAS.has(q.quotation_status),
-  );
-  const hechos = eventos.filter((q) => q.quotation_status === "realizada");
-  const otras = f.cotizaciones.filter((q) => !VENDIDAS.has(q.quotation_status));
   return (
     <>
-      {f.ve_cotizaciones && (
-        <>
-          <section>
-            <h3 className="text-xs text-gray-500 mb-1">Eventos con nosotros</h3>
-            {eventos.length ? (
-              <>
-                {hechos.length > 0 && (
-                  <p className="mb-1.5 font-medium text-emerald-700">
-                    {resumenDeEventos(hechos)}
-                  </p>
-                )}
-                <Lista filas={eventos} />
-              </>
-            ) : (
-              <p className="text-gray-500">Todavía no ha hecho eventos.</p>
-            )}
-          </section>
-          {otras.length > 0 && (
-            <section>
-              <h3 className="text-xs text-gray-500 mb-1">Otras cotizaciones</h3>
-              <Lista filas={otras} />
-            </section>
-          )}
-        </>
-      )}
+      {f.cotizaciones.length > 0 && <UltimaCotizacion filas={f.cotizaciones} />}
       {f.otros_chats.length > 0 && (
         <section>
           <h3 className="text-xs text-gray-500 mb-1">Sus otros chats</h3>
