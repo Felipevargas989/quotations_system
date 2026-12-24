@@ -453,9 +453,8 @@ describe('BelIA sola', () => {
     const x = await turno(o);
     expect(x.cotizaciones.enviar).not.toHaveBeenCalled();
     expect(x.chat.estado).toBe('persona');
-    expect(String((x.chats.anotar.mock.calls[0] as unknown[])[2])).toContain(
-      'N° 900',
-    );
+    // La tarjeta dice el valor y qué revisar: sin nota.
+    expect(x.chats.anotar).not.toHaveBeenCalled();
   });
 
   it('la que creó una persona no la manda ella', async () => {

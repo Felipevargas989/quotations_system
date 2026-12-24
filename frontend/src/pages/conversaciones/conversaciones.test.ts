@@ -13,6 +13,7 @@ import {
   horasParaResponder,
   iniciales,
   insertarRespuesta,
+  notasALaVista,
   loQueSigueALaBarra,
   opcionesParaPosponer,
   pasaLas24Horas,
@@ -157,6 +158,24 @@ describe("a cargo y notas (doc 28 §15)", () => {
       [nota],
     ).map((x) => ("nota" in x ? "nota" : x.mensaje.id));
     expect(orden).toEqual([1, "nota", 2]);
+  });
+
+  it("de BelIA se ve solo la última nota; las de una persona, siempre", () => {
+    const nota = (id: number, autor_nombre: string) => ({
+      id,
+      texto: "x",
+      autor_nombre,
+      created_at: "2026-12-21T04:05:00+00:00",
+    });
+    const r = notasALaVista([
+      nota(1, "BelIA"),
+      nota(2, "Camila"),
+      nota(3, "BelIA"),
+      nota(4, "Eventia"),
+    ]);
+    expect(r.notas.map((n) => n.id)).toEqual([2, 3, 4]);
+    expect(r.anteriores).toBe(1);
+    expect(notasALaVista([]).anteriores).toBe(0);
   });
 
   it("el borrador de la nota no se mezcla con el de la respuesta", () => {

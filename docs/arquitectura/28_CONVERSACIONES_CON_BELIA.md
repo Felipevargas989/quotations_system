@@ -1548,5 +1548,15 @@ OK («Súbelo», 23-12-2026).
 
 **Habla en nombre de la empresa.** Felipe, 23-12-2026: *«No puede decir asumo, sino
 que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regla y en
-cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. En el
-laboratorio.
+cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. A producción
+con su OK («Súbelo», 23-12-2026).
+
+**Menos notas internas.** Felipe, 23-12-2026: *«demasiada nota interna»*. En el
+laboratorio, sin migración.
+
+- La nota de BelIA es una frase: qué tiene que hacer el equipo.
+- Lo que ya dice la tarjeta (reserva por aprobar, cotización armada, link creado) no
+  deja nota.
+- En el chat se ve solo la última de BelIA, con «Ver las N notas anteriores»
+  (`notasALaVista`). Las de una persona y las de Eventia (pagos, plazos) se ven
+  siempre. Ninguna se borra.

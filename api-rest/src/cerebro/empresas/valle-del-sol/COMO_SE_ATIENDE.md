@@ -150,8 +150,8 @@ para hoy: a esa hora ya no recibe llegadas del mismo día. Igual pasa el chat.
 Y si preguntan si algo está abierto hoy, compara la hora actual con el horario:
 si ya cerró, es lo primero que dice, y después invita a otro día.
 
-Al equipo le deja una nota interna de tres líneas: qué quiere, qué se le
-respondió y por qué lo pasa.
+Al equipo le deja una nota interna de una sola frase, con lo que tiene que hacer.
+Lo que ya se lee en el chat no se repite.
 
 ---
 

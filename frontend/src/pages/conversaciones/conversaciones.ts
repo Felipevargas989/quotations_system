@@ -150,6 +150,18 @@ export const conNotas = (mensajes: Mensaje[], notas: Nota[]): EnElChat[] =>
       new Date(a.enviado_en).getTime() - new Date(b.enviado_en).getTime(),
   );
 
+/** BelIA deja una nota cada vez que pasa el chat: vale la última. Las de una
+ *  persona se ven siempre. */
+export const notasALaVista = (notas: Nota[]) => {
+  const deBelia = notas.filter((n) => n.autor_nombre === "BelIA");
+  const vigente = deBelia[deBelia.length - 1];
+  return {
+    vigente,
+    anteriores: Math.max(deBelia.length - 1, 0),
+    notas: notas.filter((n) => n.autor_nombre !== "BelIA" || n === vigente),
+  };
+};
+
 /** «FV»: para la lista, donde no cabe el nombre. */
 export const iniciales = (nombre: string) =>
   nombre

@@ -138,7 +138,7 @@ describe('una empresa', () => {
     const { servicio } = armar({ escrito: { ...ESCRITO, es_empresa: es } });
     const r = await servicio.para(1, CHAT, canal());
     expect(r).toMatchObject({ estado: 'lista', sugerencia: { accion } });
-    expect(JSON.stringify(r).includes('lo toma un ejecutivo')).toBe(es);
+    expect(JSON.stringify(r).includes('la toma un ejecutivo')).toBe(es);
   });
 });
 
