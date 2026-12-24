@@ -62,6 +62,8 @@ export interface Adjunto {
   tipo: string;
   /** Hay algo que abrir. El enlace se pide aparte: dura minutos. */
   se_abre: boolean;
+  /** Cómo se llama el anuncio que respondió. */
+  titulo?: string | null;
 }
 
 /** Por qué se cierra un chat (los mismos del motor: `motivos.ts`). */

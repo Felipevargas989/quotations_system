@@ -260,7 +260,11 @@ export const conversacionParaBelia = (
         cuando: enChile(new Date(m.enviado_en)),
         texto: [
           m.texto,
-          ...m.adjuntos.map((a) => `[mandó: ${ARCHIVO[a.tipo] ?? 'archivo'}]`),
+          ...m.adjuntos.map((a) =>
+            a.tipo === 'anuncio'
+              ? `[responde a nuestro anuncio${a.titulo ? ` «${a.titulo}»` : ''}]`
+              : `[mandó: ${ARCHIVO[a.tipo] ?? 'archivo'}]`,
+          ),
         ]
           .filter(Boolean)
           .join(' '),

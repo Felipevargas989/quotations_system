@@ -1633,3 +1633,22 @@ restaurante y pasaba el chat. Ahora lo sabe (`COMO_SE_ATIENDE.md`, Cabañas), co
 que dice la tarifa «Cabaña con desayuno y almuerzo» de Aloha. Felipe cambió el pollo
 al jugo: con puré, no con arroz (*«Sí, con puré»*). **Si cambia la minuta, se cambia
 en los dos lados.**
+
+## 39. El nombre y el anuncio en Messenger (24-12-2026)
+
+El primer cliente real llegó desde un anuncio y se veía «Sin nombre» y sin el
+anuncio. Con eso quedó comprobado lo pendiente del §37: Meta sí entrega los
+mensajes de quien no tiene un rol en la app, y la respuesta desde Eventia sale.
+
+- **El nombre:** el perfil de la persona pide un permiso con revisión de Meta. La
+  conversación de la página lo trae con la llave de hoy (medido): se pide ahí.
+- **El anuncio** (`meta/anuncio.ts`): Meta lo manda en `message.referral`, o solo,
+  antes del mensaje, si ya había un chat; en ese caso espera una hora en la
+  memoria del motor. Se guarda como un adjunto del mensaje (`tipo: 'anuncio'`, con
+  título y foto), sin migración. BelIA lo lee como «responde a nuestro anuncio
+  «…»». En WhatsApp viene con otra forma y se lee igual.
+- El registro del motor dice qué partes trae cada aviso de Messenger, sin su
+  contenido: sirve para saber si Meta mandó el anuncio.
+- **No se recupera** el anuncio de los chats que ya llegaron.
+- **Pendiente:** los saludos automáticos de Meta no llegan como aviso y Eventia no
+  los ve: BelIA puede preguntar algo que ese saludo ya preguntó.
