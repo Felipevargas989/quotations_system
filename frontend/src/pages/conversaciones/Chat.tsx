@@ -27,8 +27,7 @@ import QuienAtiende from "./QuienAtiende";
 import Cotizacion from "./Cotizacion";
 import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
-import { pasoDeLaReserva, sinAvisoAnterior } from "./reservas";
-import { guardarBorrador, leerBorrador } from "./borradores";
+import { linkMandado, pasoDeLaReserva, quedoAtras } from "./reservas";
 import {
   MOTIVO_DE_CIERRE,
   conNotas,
@@ -173,14 +172,11 @@ export default function Chat({
   const lista = useRef<HTMLDivElement>(null);
   const alFinal = useRef(true);
   const altoVisto = useRef(0);
-  const { user, userRole } = useAuth();
-  const quien = user?.id ?? "";
+  const { userRole } = useAuth();
   const ensayo = canal?.tipo === "prueba" && userRole === "administrador";
   const [escribe, setEscribe] = useState<Caja>(
     ensayo && deLaLista.estado === "belia" ? "cliente" : "responder",
   );
-  // Cada aviso escrito desde la reserva: la caja parte de nuevo con él.
-  const [avisos, setAvisos] = useState(0);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
@@ -373,17 +369,12 @@ export default function Chat({
           </p>
         )}
         {/* Entre los mensajes: para aprobarla hay que poder leer el chat. */}
-        {reserva && (
+        {reserva && !quedoAtras(reserva, mensajes) && (
           <Reserva
             chat={id}
             reserva={reserva}
+            mandado={linkMandado(reserva, mensajes)}
             onCambio={refrescar}
-            onAvisar={(t) => {
-              const antes = sinAvisoAnterior(leerBorrador(quien, id));
-              guardarBorrador(quien, id, antes ? `${antes}\n${t}` : t);
-              setEscribe("responder");
-              setAvisos((n) => n + 1);
-            }}
           />
         )}
         {cotizacion && (
@@ -434,7 +425,6 @@ export default function Chat({
         <CajaDeNota chat={id} onGuardada={refrescar} />
       ) : (
         <CajaDeRespuesta
-          key={avisos}
           chat={id}
           activo={Boolean(canal?.activo)}
           // Si contesta BelIA sola, no hay nada que sugerir.
