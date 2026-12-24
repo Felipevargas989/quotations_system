@@ -100,7 +100,7 @@ export default function EnsenarABelia({
               }
               rows={3}
               maxLength={500}
-              placeholder="Todas las cabañas tienen frigobar."
+              placeholder="Escríbelo como se lo dirías al cliente"
               className="mt-1 block w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm font-normal text-gray-900"
             />
           </label>
