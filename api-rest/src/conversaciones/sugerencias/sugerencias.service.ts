@@ -48,6 +48,7 @@ import {
   PREPARAR_RESERVA,
   prepararCotizacion,
   respuestasParaBelia,
+  VER_FECHA,
 } from './lo-que-sugiere';
 import {
   SugerenciasRepository,
@@ -361,7 +362,7 @@ export class SugerenciasService {
         tools: [
           CONSULTAR_CABANAS,
           PREPARAR_RESERVA,
-          ...(puede ? [prepararCotizacion(puede)] : []),
+          ...(puede ? [VER_FECHA, prepararCotizacion(puede)] : []),
         ],
         // Con las consultas gastadas, contesta con lo que tiene.
         tool_choice: { type: vuelta < TOPE_DE_CONSULTAS ? 'auto' : 'none' },
@@ -435,19 +436,31 @@ export class SugerenciasService {
                 ),
               };
             }
+            if (puede && b.name === VER_FECHA.name)
+              return {
+                type: 'tool_result',
+                tool_use_id: b.id,
+                content: JSON.stringify(
+                  await this.cotizaciones.verFecha(
+                    companyId,
+                    (b.input ?? {}) as Record<string, unknown>,
+                  ),
+                ),
+              };
             if (puede && b.name === 'preparar_cotizacion') {
               const lista = cotizacion?.hecha
                 ? {
                     problema:
                       'Ya tiene una cotización en este chat. Si quiere otra o cambiarla, pasa el chat.',
                   }
-                : this.cotizaciones.preparar(
+                : await this.cotizaciones.preparar(
+                    companyId,
                     (b.input ?? {}) as Record<string, unknown>,
                     mensajes,
                     puede,
                     telefono,
                   );
-              if ('datos' in lista) evento = lista.datos;
+              if ('datos' in lista) evento = lista.datos as DatosDelEvento;
               return {
                 type: 'tool_result',
                 tool_use_id: b.id,

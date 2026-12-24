@@ -25,7 +25,7 @@ export interface LoQueSePuede {
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const esFecha = (f: string) =>
+export const esFecha = (f: string) =>
   FECHA.test(f) &&
   !Number.isNaN(Date.parse(f)) &&
   new Date(f).toISOString().slice(0, 10) === f;

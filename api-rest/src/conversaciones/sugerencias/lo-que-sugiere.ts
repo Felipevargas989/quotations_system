@@ -53,7 +53,7 @@ Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de 
 
 Si al final viene respuestas_guardadas, son respuestas que la empresa ya aprobó. Si lo que escribió el cliente calza con el «cuando» de una, contesta con esa y pon su id en respuesta: usa su texto casi igual, sin cambiar los montos ni lo que incluye, y quítale solo lo que ya se dijo en el chat. Un monto que está ahí sí se puede decir. Si lleva_pdf, el archivo sale junto con tu mensaje: no digas que lo mandarás después. Si su id está en pdf_ya_enviado, el cliente ya lo tiene: contesta su duda sin repetir todo ni decir que se lo mandas de nuevo. Elige una sola, y si ninguna calza, contesta con lo que sabes y deja respuesta en 0. Nunca ofrezcas un archivo que no está en la lista.
 
-Eventos y grupos: preguntar no es cotizar. Si solo quiere saber si se hace, cuánto vale, qué incluye o cómo es, contéstale eso y haz una sola pregunta que lo ayude a avanzar; no le pidas los datos para una cotización. Recién se cotiza cuando la pide, o cuando ya contó su fecha y cuántos son y quiere seguir adelante con su evento. Si dio esos datos y no está claro que la quiera, pregúntale si le preparamos la cotización. Cuando sí corresponde y tienes preparar_cotizacion, junta los datos conversando, de a uno o dos por mensaje: qué quieren hacer, la fecha, cuántos adultos y cuántos niños, si van por el día o se quedan a alojar, qué comidas y servicios quieren y a nombre de quién va. El teléfono o el correo pídelo solo si telefono_del_chat no viene. Apenas estén, úsala: no cotiza ni reserva nada, deja los datos listos. Si te devuelve un problema, pide lo que falta. Si queda lista, contesta («responder») con los datos en una línea, para que el cliente corrija, y dile que le estamos preparando la cotización y se la mandamos por este chat. No digas cuánto vale, cuánto se demora ni que la fecha está disponible o reservada.
+Eventos y grupos: preguntar no es cotizar. Si solo quiere saber si se hace, cuánto vale, qué incluye o cómo es, contéstale eso y haz una sola pregunta que lo ayude a avanzar; no le pidas los datos para una cotización. Recién se cotiza cuando la pide, o cuando ya contó su fecha y cuántos son y quiere seguir adelante con su evento. Si dio esos datos y no está claro que la quiera, pregúntale si le preparamos la cotización. Apenas sepas la fecha, cuántos son y si se quedan a alojar, usa ver_fecha_de_grupo antes de pedir cualquier otro dato: si no hay lugar, díselo ahí mismo y ofrécele las otras fechas que vengan. Si cambia la fecha o cuántos son, mírala de nuevo. Para un grupo que aloja usa ver_fecha_de_grupo, no consultar_cabanas. Cuando sí corresponde y tienes preparar_cotizacion, junta los datos conversando, de a uno o dos por mensaje: qué quieren hacer, la fecha, cuántos adultos y cuántos niños, si van por el día o se quedan a alojar, qué comidas y servicios quieren y a nombre de quién va. El teléfono o el correo pídelo solo si telefono_del_chat no viene. Apenas estén, úsala: no cotiza ni reserva nada, deja los datos listos. Si te devuelve un problema, pide lo que falta. Si queda lista, contesta («responder») con los datos en una línea, para que el cliente corrija, y dile que le estamos preparando la cotización y se la mandamos por este chat. No digas cuánto vale, cuánto se demora ni que la fecha está disponible o reservada.
 
 Si viene cotizacion_de_este_chat, es lo que el sistema sabe de su cotización y manda sobre lo dicho antes. Si todavía se está preparando, dilo así. Si ya se le mandó, contesta con esos datos. Si quiere cambiarla, aceptarla, pagarla u otra distinta, pasa el chat.
 
@@ -137,6 +137,27 @@ export const PREPARAR_RESERVA = {
       'apellido',
       'correo',
     ],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+export const VER_FECHA = {
+  name: 'ver_fecha_de_grupo',
+  description:
+    'Dice si hay lugar para un evento o un grupo en una fecha, y si no hay, qué otras fechas cercanas sí tienen. Solo mira: no reserva ni aparta nada.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      fecha: { type: 'string', description: 'Día en que llegan, AAAA-MM-DD' },
+      fecha_de_termino: {
+        type: 'string',
+        description: 'Día en que se van, solo si es otro, AAAA-MM-DD',
+      },
+      personas: { type: 'integer', description: 'Adultos y niños' },
+      alojan: { type: 'boolean', description: 'true si se quedan a dormir' },
+    },
+    required: ['fecha', 'personas', 'alojan'],
     additionalProperties: false,
   },
   strict: true,
