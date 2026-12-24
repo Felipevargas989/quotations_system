@@ -651,6 +651,63 @@ export class ConversacionesRepository {
     return (data as { id: number }).id;
   }
 
+  /** Lo que salió de este chat, por aquí o por fuera. */
+  async loQueSalio(
+    id: number,
+    companyId: number,
+  ): Promise<{ id_externo: string | null; texto: string | null }[]> {
+    const { data, error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .select('id_externo, texto')
+      .eq('conversacion_id', id)
+      .eq('company_id', companyId)
+      .eq('sentido', 'sale')
+      .order('id', { ascending: false })
+      .limit(TOPE_DE_MENSAJES);
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  /** Una que contestó Meta sola (doc 28 §40). El chat no pasa a ser de una
+   *  persona y sigue sin leer; si es lo último, queda respondido. */
+  async anotarAutomatica(
+    companyId: number,
+    conversacionId: number,
+    m: {
+      id_externo: string;
+      texto: string;
+      autor_nombre: string;
+      enviado_en: string;
+      resumen: string;
+    },
+  ): Promise<void> {
+    const { resumen, ...mensaje } = m;
+    const { error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .insert({
+        ...mensaje,
+        company_id: companyId,
+        conversacion_id: conversacionId,
+        sentido: 'sale',
+        autor: 'afuera',
+        estado: 'enviado',
+      });
+    // 23505: otra lectura la guardó recién.
+    if (error?.code === '23505') return;
+    if (error) throw error;
+    const { error: alPonerAlDia } = await this.supabase.client
+      .from('conversaciones')
+      .update({
+        ultimo_mensaje: resumen,
+        ultimo_mensaje_en: m.enviado_en,
+        ultimo_sentido: 'sale',
+      })
+      .eq('id', conversacionId)
+      .eq('company_id', companyId)
+      .lt('ultimo_mensaje_en', m.enviado_en);
+    if (alPonerAlDia) throw alPonerAlDia;
+  }
+
   async marcarFallo(id: number, motivo: string): Promise<void> {
     const { error } = await this.supabase.client
       .from('mensajes_de_conversacion')

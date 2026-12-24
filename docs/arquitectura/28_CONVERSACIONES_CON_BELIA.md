@@ -1653,5 +1653,23 @@ mensajes de quien no tiene un rol en la app, y la respuesta desde Eventia sale.
 - El registro del motor dice qué partes trae cada aviso de Messenger, sin su
   contenido: sirve para saber si Meta mandó el anuncio.
 - **No se recupera** el anuncio de los chats que ya llegaron.
-- **Pendiente:** los saludos automáticos de Meta no llegan como aviso y Eventia no
-  los ve: BelIA puede preguntar algo que ese saludo ya preguntó.
+- Comprobado esa noche con un cliente real: llegaron su nombre y su anuncio. La
+  foto viene por `www.facebook.com/ads/image/`, y se copia al depósito.
+- Los saludos automáticos de Meta no llegan como aviso: ver el §40.
+
+## 40. Lo que Meta contesta sola (24-12-2026)
+
+Los anuncios traen botones con preguntas («¿La tinaja viene incluida?») que Meta
+contesta sola, y un saludo. Meta no avisa que los mandó: en Eventia el chat salía
+«sin responder», y BelIA o una persona podían repetir lo ya dicho.
+
+- **Se leen de la conversación de la página**, 8 segundos después de cada mensaje
+  del cliente y al abrir un chat de antes (`respuestas-automaticas.ts`).
+- **Cómo se reconocen:** Eventia no la tiene y salió entre 5 segundos antes y 9
+  después de un mensaje del cliente. Medido en 25 chats: de 3 antes a 5 después.
+- **Cómo se ven:** firmadas «Respuesta automática de Meta». BelIA también las lee.
+- **El chat queda respondido** si la automática es lo último, pero sigue sin leer
+  y sin dueño: nadie del equipo lo ha tomado.
+- «X respondió un anuncio» no se copia: el anuncio ya se muestra (§39).
+- **Antes de que BelIA conteste sola en Messenger** hay que apagar esas respuestas
+  en Meta, o el cliente recibirá dos.

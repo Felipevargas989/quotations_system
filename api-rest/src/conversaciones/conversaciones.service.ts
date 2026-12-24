@@ -48,6 +48,7 @@ import { NombreDelContacto } from './nombre-del-contacto';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
+import { RespuestasAutomaticas } from './respuestas-automaticas';
 import { mandaDocumentos, SalidaDelChat } from './salida.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
@@ -90,6 +91,7 @@ export class ConversacionesService {
   ) {
     this.logger.setContext(ConversacionesService.name);
     this.nombres = new NombreDelContacto(repo, meta, salida);
+    this.automaticas = new RespuestasAutomaticas(repo, meta, salida);
     this.sola.conectar(
       async (canal, chat, texto) =>
         (await this.salida.salir(canal, chat, texto, null)) === null,
@@ -98,6 +100,8 @@ export class ConversacionesService {
 
   private readonly anuncios = new AnunciosSueltos();
   private readonly nombres: NombreDelContacto;
+  private readonly automaticas: RespuestasAutomaticas;
+
   private variable(nombre: string): string {
     return (this.config.get<string>(nombre) ?? '').trim();
   }
@@ -178,8 +182,10 @@ export class ConversacionesService {
       void this.nombres.poner(canal, r.conversacion_id, m.contacto, m.nombre);
     if (r.nuevo && m.adjuntos.length)
       void this.copiarArchivos(canal, r.conversacion_id);
-    if (r.nuevo && m.sentido === 'entra')
+    if (r.nuevo && m.sentido === 'entra') {
       void this.sola.alLlegar(canal.company_id, r.conversacion_id);
+      this.automaticas.alLlegar(canal, r.conversacion_id, m.contacto);
+    }
   }
 
   /** Los archivos también se copian aparte. Si algo falla, se vuelve a
@@ -244,6 +250,7 @@ export class ConversacionesService {
     if (reserva) void this.pagos.mirar(user.company_id, id);
     if (!conversacion.contacto_nombre)
       void this.nombres.alAbrir(canal, conversacion);
+    void this.automaticas.alAbrir(canal, conversacion);
     const deBelia = atiendeBelia(canal, conversacion);
     // Si el motor se reinició a medio turno, lo retoma.
     if (deBelia) void this.sola.turno(user.company_id, id);
