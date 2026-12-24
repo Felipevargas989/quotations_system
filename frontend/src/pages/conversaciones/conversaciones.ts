@@ -46,6 +46,7 @@ export const comoSeVe = (
 ): "visor" | "audio" | "video" | "enlace" => {
   if (tipo === "audio" || tipo === "video") return tipo;
   return tipo === "image" ||
+    tipo === "anuncio" ||
     /\.(jpe?g|png|webp|gif|pdf|docx)$/i.test(url.split("?")[0])
     ? "visor"
     : "enlace";

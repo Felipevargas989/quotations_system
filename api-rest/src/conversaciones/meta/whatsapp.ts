@@ -1,3 +1,4 @@
+import { anuncioDe } from './anuncio';
 import type { Adjunto, MensajeQueLlega } from './entrada';
 import { id, lista, obj } from './leer';
 
@@ -113,6 +114,7 @@ export const mensajesDeWhatsapp = (
         const quien = lista(valor.contacts)
           .map(obj)
           .find((c) => id(c.wa_id) === contacto || id(c.user_id) === contacto);
+        const anuncio = sale ? null : anuncioDe(m.referral);
         const borrado = tipo === 'revoke';
         const corregido = obj(obj(m.edit).message);
         const queda =
@@ -139,7 +141,8 @@ export const mensajesDeWhatsapp = (
               texto(obj(quien?.profile).name)?.trim().slice(0, 120) ?? null,
             id: original ?? mid,
             sentido: sale ? 'sale' : 'entra',
-            ...queda,
+            texto: queda.texto,
+            adjuntos: anuncio ? [anuncio, ...queda.adjuntos] : queda.adjuntos,
             enviadoEn: new Date(
               segundos > 0 ? segundos * 1000 : Date.now(),
             ).toISOString(),

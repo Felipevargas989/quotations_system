@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { anuncioDe } from './anuncio';
 import { id, lista, obj } from './leer';
 import { mensajesDeWhatsapp } from './whatsapp';
 
@@ -30,6 +31,8 @@ export type Adjunto = {
   url: string | null;
   /** WhatsApp no manda un enlace: con este id se pide (dura 7 días). */
   id?: string;
+  /** De un anuncio: cómo se llama (doc 28 §39). */
+  titulo?: string | null;
   /** La copia en el depósito privado (doc 28 §16). No sale del motor. */
   ruta?: string;
 };
@@ -61,10 +64,18 @@ const NOMBRE_DEL_ADJUNTO: Record<string, string> = {
   video: 'Video',
   file: 'Archivo',
   story_mention: 'Mención en una historia',
+  anuncio: 'Anuncio',
 };
 
 export const nombreDelAdjunto = (tipo: string): string =>
   NOMBRE_DEL_ADJUNTO[tipo] ?? 'Adjunto';
+
+/** Lo que la pantalla necesita: el enlace se pide aparte. */
+export const paraLaPantalla = ({ tipo, titulo, url, ruta }: Adjunto) => ({
+  tipo,
+  titulo,
+  se_abre: Boolean(ruta ?? url),
+});
 
 /** La línea que se ve en la bandeja. */
 export const resumenDe = (texto: string | null, adjuntos: Adjunto[]): string =>
@@ -114,6 +125,8 @@ export function mensajesDelAviso(cuerpo: unknown): MensajeQueLlega[] {
       });
       if (mensaje.is_unsupported === true && !adjuntos.length)
         adjuntos.push({ tipo: 'otro', url: null });
+      const anuncio = sale ? null : anuncioDe(mensaje.referral);
+      if (anuncio) adjuntos.unshift(anuncio);
 
       const hora = Number(evento.timestamp);
       return [

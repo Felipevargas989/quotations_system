@@ -16,7 +16,7 @@ const TOPE_BYTES = 25 * 1024 * 1024;
 const TOPE_MS = 30_000;
 const SALTOS = 3;
 /** Una historia o una publicación no es un archivo que mandó el cliente. */
-const SE_COPIA = new Set(['image', 'audio', 'video', 'file']);
+const SE_COPIA = new Set(['image', 'audio', 'video', 'file', 'anuncio']);
 
 const EXTENSION: Record<string, string> = {
   'image/jpeg': 'jpg',
