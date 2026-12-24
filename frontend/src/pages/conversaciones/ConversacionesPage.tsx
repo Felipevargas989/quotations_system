@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Modal from "../../components/Modal";
+import SelectorDeFiltro from "../../components/selects/SelectorDeFiltro";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   abrirEnsayo,
@@ -70,13 +71,6 @@ const DE_QUIEN: { id: ACargoDe; nombre: string }[] = [
   { id: "mias", nombre: "Mías" },
   { id: "sin_asignar", nombre: "Sin asignar" },
 ];
-
-const chip = (activo: boolean) =>
-  `px-2.5 py-1 text-xs rounded-full border tabular-nums ${
-    activo
-      ? "bg-blue-50 text-blue-700 border-blue-300 font-medium"
-      : "text-gray-600 border-gray-200 hover:bg-gray-50"
-  }`;
 
 function Fila({
   c,
@@ -269,62 +263,63 @@ export default function ConversacionesPage() {
                 {orden === "nuevas" ? "Nuevas primero" : "Antiguas primero"}
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {VISTAS.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  aria-pressed={vista === v.id}
-                  onClick={() => {
-                    setVista(v.id);
-                    setAbierta(null);
-                  }}
-                  className={chip(vista === v.id)}
-                >
-                  {v.nombre}
-                  {v.id === "sin_responder" && data?.sin_responder ? (
-                    <span className="ml-1 font-bold text-amber-700">
-                      {data.sin_responder}
-                    </span>
-                  ) : null}
-                </button>
-              ))}
+            <div
+              className={`grid gap-1.5 ${tipos.length > 1 ? "grid-cols-[1fr_1fr_0.8fr]" : "grid-cols-2"}`}
+            >
+              <SelectorDeFiltro
+                titulo="Estado"
+                opciones={VISTAS.map((v) => ({
+                  valor: v.id,
+                  nombre: v.nombre,
+                  cantidad:
+                    v.id === "sin_responder" ? data?.sin_responder : undefined,
+                }))}
+                valor={vista}
+                sinFiltrar="abiertas"
+                aviso={
+                  data?.sin_responder
+                    ? {
+                        cantidad: data.sin_responder,
+                        texto: `${String(data.sin_responder)} sin responder`,
+                      }
+                    : undefined
+                }
+                onElegir={(v) => {
+                  setVista(v);
+                  setAbierta(null);
+                }}
+              />
+              <SelectorDeFiltro
+                titulo="A cargo"
+                opciones={DE_QUIEN.map((d) => ({
+                  valor: d.id,
+                  nombre: d.nombre,
+                }))}
+                valor={de}
+                sinFiltrar="todos"
+                onElegir={(d) => {
+                  setDe(d);
+                  setAbierta(null);
+                }}
+              />
+              {tipos.length > 1 && (
+                <SelectorDeFiltro<TipoDeCanal | "todos">
+                  titulo="Canal"
+                  opciones={[
+                    { valor: "todos", nombre: "Todos" },
+                    ...tipos.map((t) => ({
+                      valor: t,
+                      nombre: CANAL[t].nombre,
+                      punto: CANAL[t].punto,
+                    })),
+                  ]}
+                  valor={tipo ?? "todos"}
+                  sinFiltrar="todos"
+                  onElegir={(t) => setTipo(t === "todos" ? null : t)}
+                  haciaLaIzquierda
+                />
+              )}
             </div>
-            <div className="flex gap-3 text-xs" aria-label="A cargo de">
-              {DE_QUIEN.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  aria-pressed={de === d.id}
-                  onClick={() => {
-                    setDe(d.id);
-                    setAbierta(null);
-                  }}
-                  className={`pb-0.5 border-b-2 ${
-                    de === d.id
-                      ? "border-blue-600 text-blue-700 font-medium"
-                      : "border-transparent text-gray-600 hover:text-gray-900"
-                  }`}
-                >
-                  {d.nombre}
-                </button>
-              ))}
-            </div>
-            {tipos.length > 1 && (
-              <div className="flex flex-wrap gap-1.5">
-                {[null, ...tipos].map((t) => (
-                  <button
-                    key={t ?? "todos"}
-                    type="button"
-                    aria-pressed={tipo === t}
-                    onClick={() => setTipo(t)}
-                    className={chip(tipo === t)}
-                  >
-                    {t ? CANAL[t].nombre : "Todos"}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
           <div
             aria-busy={isPlaceholderData}
