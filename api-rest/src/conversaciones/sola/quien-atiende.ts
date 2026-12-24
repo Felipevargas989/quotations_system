@@ -3,6 +3,7 @@ import type {
   Conversacion,
   Mensaje,
 } from '../conversaciones.repository';
+import { esAutomatica } from '../respuestas-automaticas';
 
 // QUIÉN ATIENDE UN CHAT (doc 28 §31). El canal dice cómo se atiende a todos;
 // `persona` y `belia` son la decisión sobre un chat y mandan sobre el canal.
@@ -45,10 +46,12 @@ export const atiendeBelia = (
  *  desde el teléfono, sigue siendo suyo. */
 export const puedeRetomar = (
   chat: Pick<Conversacion, 'estado' | 'asignada_a' | 'vuelve_a'>,
-  mensajes: Pick<Mensaje, 'sentido' | 'autor' | 'estado'>[],
+  mensajes: Pick<Mensaje, 'sentido' | 'autor' | 'autor_nombre' | 'estado'>[],
 ): boolean => {
   const ultima = mensajes
-    .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
+    .filter(
+      (m) => m.sentido === 'sale' && m.estado !== 'fallo' && !esAutomatica(m),
+    )
     .at(-1);
   return (
     chat.estado === 'persona' &&

@@ -25,6 +25,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
 | Leer un aviso y revisar su firma | `api-rest/src/conversaciones/meta/entrada.ts` |
 | El anuncio que respondió el cliente, y el nombre en Messenger (§39) | `api-rest/src/conversaciones/meta/anuncio.ts`, `nombre-del-contacto.ts`, `meta.client.ts` (`nombreDe`) |
+| Lo que Meta contesta sola: el saludo y los botones de un anuncio (§40) | `api-rest/src/conversaciones/respuestas-automaticas.ts` |
 | Hablar con Meta (y conectar una página con una llave que solo trae mensajes, §37) | `api-rest/src/conversaciones/meta/meta.client.ts` |
 | Las reglas | `api-rest/src/conversaciones/conversaciones.service.ts` |
 | La base | `api-rest/src/conversaciones/conversaciones.repository.ts` |

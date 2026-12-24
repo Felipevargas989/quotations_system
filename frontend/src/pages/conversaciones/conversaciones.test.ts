@@ -62,6 +62,15 @@ describe("la bandeja", () => {
     expect(
       quienEscribio(mensaje({ autor: "persona", autor_nombre: "Luz" }), "Ana"),
     ).toBe("Luz");
+    expect(
+      quienEscribio(
+        mensaje({
+          autor: "afuera",
+          autor_nombre: "Respuesta automática de Meta",
+        }),
+        "Ana",
+      ),
+    ).toBe("Respuesta automática de Meta");
     const grupos = porDia(
       [
         mensaje({ id: 1, enviado_en: "2026-12-20T15:00:00Z" }),
