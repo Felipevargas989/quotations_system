@@ -125,16 +125,20 @@ describe('las que puede usar BelIA', () => {
 
   it('solo las prendidas, y con PDF solo donde se mandan', async () => {
     const { servicio } = armar([ADULTOS, { ...ADULTOS, id: 5, belia: false }]);
-    expect(await servicio.paraBelia(1, true, [])).toEqual([ADULTOS]);
+    expect(await servicio.paraBelia(1, true, [])).toEqual([
+      { ...ADULTOS, ya_salio: false },
+    ]);
     expect(await servicio.paraBelia(1, false, [])).toEqual([]);
   });
 
-  it('el mismo PDF no se repite, salvo que no haya salido', async () => {
+  it('sabe si el PDF ya salió, y no cuenta el que falló', async () => {
     const { servicio } = armar();
-    expect(await servicio.paraBelia(1, true, salio(PDF.nombre))).toEqual([]);
+    expect(await servicio.paraBelia(1, true, salio(PDF.nombre))).toMatchObject([
+      { id: 4, ya_salio: true },
+    ]);
     expect(
       await servicio.paraBelia(1, true, salio(PDF.nombre, 'fallo')),
-    ).toHaveLength(1);
+    ).toMatchObject([{ ya_salio: false }]);
   });
 });
 
