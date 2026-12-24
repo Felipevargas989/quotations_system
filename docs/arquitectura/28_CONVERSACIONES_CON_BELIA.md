@@ -1157,7 +1157,7 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
 3. En el chat aparece la tarjeta «Reserva lista para aprobar».
 4. Una persona toca «Reservar y mandar link» (§34) y confirma. Eventia cotiza de nuevo:
    si cambió la cabaña o el valor, no reserva y lo dice. Si calza, la crea.
-5. Queda el plazo de 48 horas y al cliente le sale el aviso con el link (§34).
+5. Queda el plazo para pagar (§35) y al cliente le sale el aviso con el link (§34).
 
 - **BelIA no puede reservar**: su herramienta solo guarda la tarjeta. La única
   puerta que escribe en Aloha es la del equipo.
@@ -1190,7 +1190,7 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   pasa a «Reserva confirmada». Si la cancelan allá, también se entera. Lo mismo
   al abrir el chat, a lo más una vez por minuto: en el laboratorio los relojes
   están apagados y es la única vía.
-- **A las 48 horas sin pago** el chat vuelve a la bandeja con el aviso, y una
+- **Al cumplirse el plazo (§35) sin pago** el chat vuelve a la bandeja con el aviso, y una
   persona toca «Liberar cabaña». **Sola no se puede** (medido el 22-12-2026): la
   llave de sistema solo cancela lo que creó ella (404 con esta) y la conexión
   para asistentes exige que alguien confirme cada cambio. Va en las preguntas
@@ -1253,7 +1253,7 @@ link lo registra Aloha.
   se ve cómo anda el link; después, si BelIA los da y una persona valida el
   pago (Felipe cree que en algún momento conviene).
 - **Se paga una noche por link** y el resto al llegar.
-- **El plazo sin pago** ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
+- **El plazo sin pago** (reemplazado por el §35) ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
   de la víspera de la llegada y, si llegan hoy o mañana, son 2 horas. Las 2
   horas, aprobadas por Felipe el 22-12-2026.
 - **En pausa:** la lectura del comprobante y su búsqueda en Clay (sprint 9 y la
@@ -1576,3 +1576,16 @@ le mandó dos veces el mismo aviso: después de enviarlo, la tarjeta seguía ofr
 - «Reservada en Aloha» y «Link creado» ya no dejan nota: lo dice la tarjeta.
 - Una reserva cancelada sale de la vista cuando la conversación sigue.
 - Aprobada desde un ensayo, la reserva es siempre simulada.
+
+## 35. La cabaña se guarda 1 hora sin pago (23-12-2026)
+
+Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, y eligió
+*«1 hora»*. En el laboratorio, sin migración. Reemplaza las 48 y las 2 horas de §23 y
+§25.
+
+- **Si reserva BelIA, 1 hora:** el cliente está en el chat. **Si la aprueba una
+  persona, 3 horas:** puede no estar mirando (`plazoDePago`).
+- El aviso dice la hora: «Te la guardamos hasta las 23:50 de hoy».
+- Al cumplirse, el reloj de cada 5 minutos la libera y anula el link, si el canal
+  reserva solo; si no, le avisa al equipo. Con un pago hecho o en camino, no.
+- Una ya reservada conserva el plazo que se le dijo al cliente.

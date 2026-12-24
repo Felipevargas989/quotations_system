@@ -153,7 +153,7 @@ describe('el link', () => {
   });
 });
 
-describe('las 48 horas', () => {
+describe('se cumple el plazo', () => {
   it('sin pago avisa y devuelve el chat a la bandeja, pero no cancela', async () => {
     const { servicio, repo, chats, llamadas } = armar({ links: [con(LINK)] });
     await servicio.revisar();
