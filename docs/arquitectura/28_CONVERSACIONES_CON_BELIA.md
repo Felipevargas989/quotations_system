@@ -1157,8 +1157,7 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
 3. En el chat aparece la tarjeta «Reserva lista para aprobar».
 4. Una persona toca «Reservar y mandar link» (§34) y confirma. Eventia cotiza de nuevo:
    si cambió la cabaña o el valor, no reserva y lo dice. Si calza, la crea.
-5. Queda la nota interna, el plazo de 48 horas y el aviso al cliente escrito
-   en la caja para mandarlo.
+5. Queda el plazo de 48 horas y al cliente le sale el aviso con el link (§34).
 
 - **BelIA no puede reservar**: su herramienta solo guarda la tarjeta. La única
   puerta que escribe en Aloha es la del equipo.
@@ -1490,8 +1489,8 @@ ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 
 ## 33. Que conteste sola de verdad, y que suene natural (23-12-2026)
 
 Felipe, probando por WhatsApp: *«sigue (…) sin responder sola»* y *«no me gusta
-como responde, fíjate que es poco natural todo»*. Migración 267. En el
-laboratorio; no está en producción.
+como responde, fíjate que es poco natural todo»*. Migración 267. En
+producción desde el 23-12-2026 (PR #553).
 
 **Por qué se quedaba callada.** Pasaba el chat porque le faltaba un valor y,
 desde ahí, quedaba en manos de una persona para siempre, aunque nadie lo tomara.
@@ -1522,7 +1521,7 @@ opción viene con `no_se_vende` y BelIA contesta: esos días, solo con almuerzo.
 **Segunda vuelta, misma noche.** Felipe: *«no repetir siempre como loro la página
 web (…) hacer las reservas cuando se las piden, pedir la información como si fuese
 una persona (…) debería tener como base de conocimiento todas nuestras
-políticas»*. Sin migración.
+políticas»*. Sin migración. A producción con su OK («Súbelo»).
 
 - **La página** va solo si piden fotos o reservar por internet, una vez.
 - **Toma la reserva como recepción**, en cinco pasos: días y cuántos, qué hay y
