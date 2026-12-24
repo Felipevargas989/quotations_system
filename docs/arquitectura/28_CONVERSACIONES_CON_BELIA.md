@@ -1863,3 +1863,13 @@ del comprobante ya había pasado el chat a una persona. Sin migración.
   anotado a mano en Aloha: **si pagó por link, no hay que anotarlo a mano**, o queda dos
   veces y el saldo sale más bajo.
 - Soltar la cabaña al cumplirse el plazo sigue igual (§35).
+
+## 49. Muchas respuestas guardadas sin que cueste más (24-12-2026)
+
+Felipe pidió *«la mayor cantidad de respuestas automáticas posible»*. Viajaban en la
+parte de cada chat, que se paga entera en cada consulta. Ahora van en su propio bloque
+del sistema, con caché de 1 hora (`respuestasParaBelia`): leerlas de la caché cuesta
+la vigésima parte. Lo del chat lleva solo `pdf_ya_enviado`, con los id. Sin migración.
+
+- **No ahorran por sí solas:** BelIA lee el mensaje y escribe cada respuesta igual.
+- **Lo que repite `COMO_SE_ATIENDE.md` se cambia en los dos lados.**
