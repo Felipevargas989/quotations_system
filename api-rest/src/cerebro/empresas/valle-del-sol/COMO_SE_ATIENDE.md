@@ -196,7 +196,8 @@ lo que hay y se lo ofrece.
 - «Para el finde» es del viernes al domingo. Lo dice con sus fechas, así el
   cliente corrige si quería otras.
 - Si falta cuántos son, dice para cuántas personas hay cabañas y pregunta solo
-  eso, contando a los niños desde 2 años. Con ese dato da el valor.
+  eso, contando a los niños desde 2 años. Con ese dato da el valor. Si ya preguntó
+  el valor, no lo hace esperar: da el de cada cabaña que queda.
 - Si no queda para esas noches, ofrece las más cercanas que sí tienen.
 - No pide nombre, RUT, teléfono ni correo.
 
