@@ -24,8 +24,10 @@ import {
   type Filtro,
 } from './conversaciones.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
+import { AnunciosSueltos } from './meta/anuncio';
 import {
   mensajesDelAviso,
+  paraLaPantalla,
   verificarFirmaMeta,
   type MensajeQueLlega,
   type TipoDeCanal,
@@ -92,6 +94,7 @@ export class ConversacionesService {
     );
   }
 
+  private readonly anuncios = new AnunciosSueltos();
   private variable(nombre: string): string {
     return (this.config.get<string>(nombre) ?? '').trim();
   }
@@ -127,7 +130,7 @@ export class ConversacionesService {
     } catch {
       return 'recibido';
     }
-    for (const mensaje of mensajesDelAviso(cuerpo))
+    for (const mensaje of this.anuncios.poner(cuerpo, mensajesDelAviso(cuerpo)))
       await this.guardarLoQueLlega(mensaje);
     for (const fallo of fallosDeWhatsapp(cuerpo)) await this.noLlego(fallo);
     return 'recibido';
@@ -268,10 +271,7 @@ export class ConversacionesService {
       conversacion,
       mensajes: mensajes.map((m) => ({
         ...m,
-        adjuntos: m.adjuntos.map(({ tipo, url, ruta }) => ({
-          tipo,
-          se_abre: Boolean(ruta ?? url),
-        })),
+        adjuntos: m.adjuntos.map(paraLaPantalla),
       })),
       notas,
       cierre,
