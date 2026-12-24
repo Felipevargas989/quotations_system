@@ -140,6 +140,8 @@ export type Permiso =
   | "cotizaciones"
   | "consultas"
   | "conversaciones"
+  // Enseñarle a BelIA, reservado al súper administrador (doc 28 §43).
+  | "belia_ensenar"
   | "clientes"
   | "belia"
   | "calendario"
@@ -260,6 +262,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
   administrador: [
     ...DE_TODOS,
     "conversaciones",
+    "belia_ensenar",
     "clientes",
     "postventa",
     "pagos_ordenar",

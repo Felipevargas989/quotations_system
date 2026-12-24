@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AlohaModule } from 'src/aloha/aloha.module';
+import { CerebroModule } from 'src/cerebro/cerebro.module';
 import { ClientsModule } from 'src/clients/clients.module';
 import { CompaniesModule } from 'src/companies/companies.module';
 import { PaymentsModule } from 'src/payments/payments.module';
@@ -14,6 +15,8 @@ import { ConversacionesRepository } from './conversaciones.repository';
 import { ConversacionesService } from './conversaciones.service';
 import { CotizacionesDelChatRepository } from './cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
+import { EnsenarController } from './ensenar/ensenar.controller';
+import { EnsenarService } from './ensenar/ensenar.service';
 import { MetaClient } from './meta/meta.client';
 import { MetaController } from './meta/meta.controller';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
@@ -31,6 +34,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
 @Module({
   imports: [
     AlohaModule,
+    CerebroModule,
     ClientsModule,
     CompaniesModule,
     PaymentsModule,
@@ -38,8 +42,14 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     QuotationsModule,
     StorageModule,
   ],
-  // Van primero: `conversaciones/meta` y `/ensayo` no deben caer en `:id`.
-  controllers: [MetaController, EnsayoController, ConversacionesController],
+  // Van primero: `conversaciones/meta`, `/ensayo` y `/ensenar` no deben caer
+  // en `:id`.
+  controllers: [
+    MetaController,
+    EnsayoController,
+    EnsenarController,
+    ConversacionesController,
+  ],
   providers: [
     ConversacionesService,
     ConversacionesRepository,
@@ -65,6 +75,8 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     // Contesta, reserva y cotiza sola (doc 28 §26 y §31).
     AtiendeSolaService,
     EnsayoService,
+    // Lo que Felipe le enseña para los clientes (doc 28 §43).
+    EnsenarService,
   ],
 })
 export class ConversacionesModule {}

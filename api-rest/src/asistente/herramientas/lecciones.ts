@@ -16,7 +16,7 @@ export const lecciones: Herramienta = {
   nombre: 'lecciones',
   descripcion:
     'Lo que aprendiste de las correcciones del equipo: las lecciones aprobadas (las lees al final ' +
-    'de tus reglas) y las que esperan a administración, cada una con su id, para qué vale, su ' +
+    'de tus reglas) y las que esperan al súper administrador, cada una con su id, para qué vale, su ' +
     'estado y quién la propuso. Para «¿qué aprendiste?» y antes de aprobar, descartar u olvidar una.',
   esquema: { type: 'object', properties: {} },
   cargos: SALES_AND_UP,
@@ -33,8 +33,8 @@ export const proponerLeccion: Herramienta = {
     'Propone anotar una lección: cuando la persona te corrige en cómo trabaja la casa (una regla que ' +
     'sirve para otras veces, no un dato de esta cotización) o explica por qué dijo «No» a una ' +
     'tarjeta. El texto, corto y general, en sus palabras. Nunca datos de un cliente, precios ni algo ' +
-    'que vaya contra las reglas de la casa. NO la anota: la persona la aprueba en la tarjeta (la de ' +
-    'administración queda aprobada; la de otro cargo espera a administración).',
+    'que vaya contra las reglas de la casa. NO la anota: la persona la aprueba en la tarjeta (la ' +
+    'del súper administrador queda aprobada; la de otra persona lo espera).',
   esquema: {
     type: 'object',
     properties: {
@@ -85,7 +85,7 @@ export const proponerLeccion: Herramienta = {
 export const proponerDecisionDeLeccion: Herramienta = {
   nombre: 'proponer_decision_de_leccion',
   descripcion:
-    'Solo administración: propone aprobar o descartar una lección que espera, u olvidar una ' +
+    'Solo el súper administrador: propone aprobar o descartar una lección que espera, u olvidar una ' +
     'aprobada (deja de leerse; nada se borra). Antes, busca su id con `lecciones`. NO cambia nada: ' +
     'la persona lo aprueba en la tarjeta.',
   esquema: {

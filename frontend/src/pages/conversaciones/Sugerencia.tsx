@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Pencil, Send, Sparkles, X } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import {
   descartarSugerencia,
   getSugerencia,
+  responderConDato,
   type SugerenciaDeBelia,
 } from "../../services/conversaciones.service";
+import { useAuth } from "../../contexts/AuthContext";
 import { humanizeApiError } from "../../utils/apiErrors";
 import PdfAdjunto from "./PdfAdjunto";
 
@@ -35,6 +38,24 @@ export default function Sugerencia({
     refetchOnWindowFocus: false,
     staleTime: Infinity,
     retry: false,
+  });
+  const ensena = useAuth().permisos.includes("belia_ensenar");
+  const [dato, setDato] = useState("");
+  const conDato = useMutation({
+    mutationFn: ({ s, guardar }: { s: number; guardar: boolean }) =>
+      responderConDato(chat, s, { texto: dato.trim(), guardar }),
+    onSuccess: (nueva, { guardar }) => {
+      setDato("");
+      qc.setQueryData(llave, nueva);
+      if (guardar) {
+        toast.success("BelIA lo aprendió");
+        void qc.invalidateQueries({ queryKey: ["lo-ensenado"] });
+      }
+    },
+    onError: (e) => {
+      toast.error(humanizeApiError(e, "No se pudo"));
+      void refetch();
+    },
   });
   const descartar = useMutation({
     mutationFn: (id: number) => descartarSugerencia(chat, id),
@@ -71,7 +92,7 @@ export default function Sugerencia({
   if (data?.estado !== "lista") return null;
 
   const s = data.sugerencia;
-  const ocupada = descartar.isPending;
+  const ocupada = descartar.isPending || conDato.isPending;
   return (
     <section
       aria-label="Respuesta sugerida por BelIA"
@@ -114,6 +135,43 @@ export default function Sugerencia({
           <p className="mt-1 text-xs text-gray-600">
             <span className="font-medium">No lo sabía:</span> {s.no_supo}
           </p>
+        )}
+        {s.no_supo && ensena && (
+          <form
+            className="mt-2 rounded-lg border border-violet-200 bg-white p-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              conDato.mutate({ s: s.id, guardar: true });
+            }}
+          >
+            <textarea
+              value={dato}
+              onChange={(e) => setDato(e.target.value)}
+              rows={2}
+              maxLength={500}
+              disabled={ocupada}
+              aria-label="La respuesta que no sabía"
+              placeholder="Dile la respuesta y la escribe de nuevo"
+              className="block w-full resize-none rounded border border-gray-300 px-2 py-1 text-sm"
+            />
+            <div className="mt-1.5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={ocupada || dato.trim().length < 10}
+                onClick={() => conDato.mutate({ s: s.id, guardar: false })}
+                className="whitespace-nowrap rounded-lg border border-gray-200 px-3 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Solo esta vez
+              </button>
+              <button
+                type="submit"
+                disabled={ocupada || dato.trim().length < 10}
+                className="whitespace-nowrap rounded-lg bg-violet-600 px-3 py-1 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50"
+              >
+                {conDato.isPending ? "Escribiendo…" : "Enseñar"}
+              </button>
+            </div>
+          </form>
         )}
         {s.avisos.map((a) => (
           <p

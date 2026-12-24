@@ -471,6 +471,15 @@ export class PermisosService {
     );
   }
 
+  /** Quienes ven alguno de esos canales, una vez cada uno. */
+  async quienesVenAlguno(companyId: number, canales: CanalConPersonas[]) {
+    const porCanal = await Promise.all(
+      canales.map((c) => this.quienesVenElCanal(companyId, c)),
+    );
+    const todos = new Map(porCanal.flat().map((p) => [p.id, p.nombre]));
+    return [...todos].map(([id, nombre]) => ({ id, nombre }));
+  }
+
   /** Un canal privado lo cambian quienes lo ven y el súper administrador.
    *  Si no, otro administrador se lo abriría solo. */
   private puedeAbrirlo(

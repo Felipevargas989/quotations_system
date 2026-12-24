@@ -31,6 +31,7 @@ export interface Sugerencia {
 }
 
 const TABLA = 'sugerencias_de_conversacion';
+const TOPE_DE_PREGUNTAS = 30;
 const COLUMNAS =
   'id, mensaje_id, accion, texto, nota, puede_seguir, no_supo, se_apoya_en, avisos, respuesta_id, respuesta:respuestas_guardadas(pdf), estado, created_at';
 
@@ -96,6 +97,41 @@ export class SugerenciasRepository {
       .eq('estado', 'propuesta');
     if (error) throw error;
     return this.deMensaje(companyId, conversacionId, s.mensaje_id);
+  }
+
+  /** Lo que le preguntaron y no supo, en los canales que esa persona ve. */
+  async noSupo(companyId: number, canales: number[]) {
+    if (!canales.length) return [];
+    const { data, error } = await this.supabase.client
+      .from(TABLA)
+      .select(
+        'id, no_supo, created_at, chat:conversaciones!inner(contacto_nombre, canal_id)',
+      )
+      .eq('company_id', companyId)
+      .in('chat.canal_id', canales)
+      .not('no_supo', 'is', null)
+      .is('no_supo_visto_en', null)
+      .order('id', { ascending: false })
+      .limit(TOPE_DE_PREGUNTAS);
+    if (error) throw error;
+    return (
+      (data ?? []) as unknown as {
+        id: number;
+        no_supo: string;
+        created_at: string;
+        chat: { contacto_nombre: string | null };
+      }[]
+    ).map(({ chat, ...p }) => ({ ...p, contacto: chat.contacto_nombre }));
+  }
+
+  /** Ya se le enseñó, o no hace falta. */
+  async noSupoVisto(companyId: number, id: number): Promise<void> {
+    const { error } = await this.supabase.client
+      .from(TABLA)
+      .update({ no_supo_visto_en: new Date().toISOString() })
+      .eq('id', id)
+      .eq('company_id', companyId);
+    if (error) throw error;
   }
 
   /** La que está a la vista en un chat. */
