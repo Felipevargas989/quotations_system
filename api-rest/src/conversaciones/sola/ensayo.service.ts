@@ -5,12 +5,16 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import type { User } from 'src/users/entities/user.entity';
+import { CierraSolaService } from '../cierre/cierra-sola.service';
 import {
   ConversacionesRepository,
   type Canal,
 } from '../conversaciones.repository';
 import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
 import { AtiendeSolaService } from './atiende-sola.service';
+
+/** `silencio`: el cliente no contesta (§51). */
+export type QueSimula = 'pagar' | 'vencer' | 'silencio';
 
 /**
  * ENSAYAR CON BELIA (doc 28 §26): el administrador escribe como si fuera el
@@ -22,6 +26,7 @@ export class EnsayoService {
     private readonly chats: ConversacionesRepository,
     private readonly sola: AtiendeSolaService,
     private readonly pagos: PagoDeLaReservaService,
+    private readonly cierra: CierraSolaService,
   ) {}
 
   async nuevo(user: User) {
@@ -88,8 +93,16 @@ export class EnsayoService {
     return { ok: true };
   }
 
-  async simular(user: User, id: number, que: 'pagar' | 'vencer') {
+  async simular(user: User, id: number, que: QueSimula) {
     await this.exigir(user, id);
+    if (que === 'silencio') {
+      const hizo = await this.cierra.simular(user.company_id, id);
+      if (!hizo)
+        throw new BadRequestException(
+          'Este chat no se cierra solo: espera al equipo, está pospuesto o tiene algo pendiente.',
+        );
+      return { ok: true, hizo };
+    }
     await this.pagos.simular(user.company_id, id, que);
     return { ok: true };
   }

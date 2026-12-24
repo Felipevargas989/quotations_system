@@ -1921,3 +1921,6 @@ que **nace apagado**.
   ahí se ve el evento (Felipe, el mismo día).
 - **Lo que contesta Meta sola vale como respuesta** (Felipe, el mismo día): no hay que
   apagarlo, y si el cliente no sigue, entra en estas reglas.
+- **Para probarlo:** los relojes no corren en el laboratorio. En un ensayo, «Simular que
+  no contesta» adelanta el tiempo: la primera vez BelIA le escribe y la segunda se
+  cierra. Funciona aunque el interruptor esté apagado.

@@ -149,8 +149,12 @@ describe('el reloj', () => {
       canales: jest.fn().mockResolvedValue([CANAL]),
       quietas: jest.fn().mockResolvedValue([{ ...CHAT, ...chat }]),
       siSigueIgual: jest.fn().mockResolvedValue(igual),
+      una: jest.fn().mockResolvedValue({ ...CHAT, canal_id: 1, ...chat }),
     };
     const chats = {
+      canales: jest
+        .fn()
+        .mockResolvedValue([{ ...CANAL, tipo: 'prueba', cierra_sola: false }]),
       anotarCierre: jest.fn().mockResolvedValue(undefined),
       mensajes: jest.fn().mockResolvedValue([
         {
@@ -207,5 +211,15 @@ describe('el reloj', () => {
     expect(repo.siSigueIgual.mock.invocationCallOrder[0]).toBeLessThan(
       sola.escribir.mock.invocationCallOrder[0],
     );
+  });
+
+  it('en un ensayo adelanta el tiempo: primero recuerda y después cierra', async () => {
+    jest.setSystemTime(CLIENTE + 0.1 * HORA);
+    const uno = armar({});
+    await expect(uno.servicio.simular(1, 7)).resolves.toBe('recordado');
+    const dos = armar({ recordado_en: iso(0.05) });
+    await expect(dos.servicio.simular(1, 7)).resolves.toBe('cerrado');
+    const espera = armar({ espera_equipo_en: iso(0.05) });
+    await expect(espera.servicio.simular(1, 7)).resolves.toBeNull();
   });
 });

@@ -22,6 +22,17 @@ export class CierraSolaRepository {
     return (data ?? []) as Canal[];
   }
 
+  async una(companyId: number, id: number): Promise<Quieta | null> {
+    const { data, error } = await this.supabase.client
+      .from('bandeja_de_conversaciones')
+      .select('*')
+      .eq('company_id', companyId)
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw error;
+    return data as unknown as Quieta | null;
+  }
+
   /** Los abiertos donde lo último fue nuestro, desde el más quieto. */
   async quietas(canal: Canal, antesDe: Date): Promise<Quieta[]> {
     const { data, error } = await this.supabase.client
