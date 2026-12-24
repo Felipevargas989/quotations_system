@@ -44,6 +44,7 @@ import {
   type FalloDeWhatsapp,
 } from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
+import { NombreDelContacto } from './nombre-del-contacto';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
@@ -88,6 +89,7 @@ export class ConversacionesService {
     private readonly cotizaciones: CotizacionesDelChatService,
   ) {
     this.logger.setContext(ConversacionesService.name);
+    this.nombres = new NombreDelContacto(repo, meta, salida);
     this.sola.conectar(
       async (canal, chat, texto) =>
         (await this.salida.salir(canal, chat, texto, null)) === null,
@@ -95,6 +97,7 @@ export class ConversacionesService {
   }
 
   private readonly anuncios = new AnunciosSueltos();
+  private readonly nombres: NombreDelContacto;
   private variable(nombre: string): string {
     return (this.config.get<string>(nombre) ?? '').trim();
   }
@@ -172,7 +175,7 @@ export class ConversacionesService {
     const r = await this.repo.recibir(canal, m);
     // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
     if (r.nuevo && r.sin_nombre)
-      void this.ponerNombre(canal, r.conversacion_id, m);
+      void this.nombres.poner(canal, r.conversacion_id, m.contacto, m.nombre);
     if (r.nuevo && m.adjuntos.length)
       void this.copiarArchivos(canal, r.conversacion_id);
     if (r.nuevo && m.sentido === 'entra')
@@ -192,31 +195,6 @@ export class ConversacionesService {
     } catch (error) {
       this.logger.warn(
         `sin copiar los archivos del chat ${id}: ${(error as Error).message}`,
-      );
-    }
-  }
-
-  private async ponerNombre(
-    canal: Canal,
-    conversacionId: number,
-    m: MensajeQueLlega,
-  ): Promise<void> {
-    try {
-      const nombre =
-        canal.tipo === 'whatsapp'
-          ? m.nombre
-          : await this.meta.nombreDe(
-              this.salida.llaveDe(canal),
-              canal.tipo,
-              m.contacto,
-            );
-      if (nombre)
-        await this.repo.cambiar(conversacionId, canal.company_id, {
-          contacto_nombre: nombre,
-        });
-    } catch (error) {
-      this.logger.warn(
-        `sin el nombre del contacto en ${canal.tipo}: ${(error as Error).message}`,
       );
     }
   }
@@ -264,6 +242,8 @@ export class ConversacionesService {
     if (mensajes.some((m) => m.adjuntos.length))
       void this.copiarArchivos(canal, id);
     if (reserva) void this.pagos.mirar(user.company_id, id);
+    if (!conversacion.contacto_nombre)
+      void this.nombres.alAbrir(canal, conversacion);
     const deBelia = atiendeBelia(canal, conversacion);
     // Si el motor se reinició a medio turno, lo retoma.
     if (deBelia) void this.sola.turno(user.company_id, id);
