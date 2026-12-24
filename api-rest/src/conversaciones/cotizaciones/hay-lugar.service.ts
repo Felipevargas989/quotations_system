@@ -4,6 +4,7 @@ import { EstadiasDeAlohaService } from 'src/aloha/estadias.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import { ChoquesDeFechaService } from 'src/quotations/choques/choques.service';
+import { temporadaMasCara } from 'src/quotations/generar/fechas';
 import { diaDelEvento } from './avisos';
 
 export interface FechaDelGrupo {
@@ -20,14 +21,20 @@ export interface Lugar {
   hay: 'si' | 'no' | 'revisar';
   /** Para el equipo: nombra a los otros eventos. Nunca al cliente. */
   notas: string[];
-  /** Los mismos días de otra semana, cuando ahí sí caben. */
+  /** Los mismos días de otra semana, cuando ahí sí caben. Nunca en una
+   *  temporada más cara que la pedida. */
   otras_fechas: string[];
 }
 
 const mover = (f: string, dias: number) =>
   new Date(Date.parse(f) + dias * 86_400_000).toISOString().slice(0, 10);
 const corta = (f: string) => f.slice(0, 10).split('-').reverse().join('-');
-const SEMANAS = [-7, 7, -14, 14];
+/** De la más cerca a la más lejos, de a pocas para no apurar a Aloha. */
+const TANDAS = [
+  [-7, 7, -14, 14],
+  [21, 28, 35, 42],
+  [49, 56, 63, 70],
+];
 const OTRAS_FECHAS = 2;
 
 /**
@@ -53,26 +60,34 @@ export class HayLugarService {
   ): Promise<Lugar> {
     const lugar = await this.mirar(companyId, g);
     if (lugar.hay !== 'no' || !conOtras) return lugar;
-    const vistas = await Promise.all(
-      SEMANAS.map((n) => ({
-        ...g,
-        fecha: mover(g.fecha, n),
-        fecha_termino: g.fecha_termino && mover(g.fecha_termino, n),
-      }))
-        .filter((x) => x.fecha > hoyEnChile())
-        .map(async (x) => ({ x, l: await this.mirar(companyId, x) })),
-    );
+    const tope = temporadaMasCara(g.fecha, g.fecha_termino);
+    const libres: FechaDelGrupo[] = [];
+    for (const tanda of TANDAS) {
+      const vistas = await Promise.all(
+        tanda
+          .map((n) => ({
+            ...g,
+            fecha: mover(g.fecha, n),
+            fecha_termino: g.fecha_termino && mover(g.fecha_termino, n),
+          }))
+          .filter(
+            (x) =>
+              x.fecha > hoyEnChile() &&
+              temporadaMasCara(x.fecha, x.fecha_termino) <= tope,
+          )
+          .map(async (x) => ({ x, l: await this.mirar(companyId, x) })),
+      );
+      libres.push(...vistas.filter((v) => v.l.hay === 'si').map((v) => v.x));
+      if (libres.length) break;
+    }
     return {
       ...lugar,
-      otras_fechas: vistas
-        .filter((v) => v.l.hay === 'si')
-        .slice(0, OTRAS_FECHAS)
-        .map(({ x }) =>
-          [x.fecha, x.fecha_termino]
-            .filter((f): f is string => !!f)
-            .map(diaDelEvento)
-            .join(' al '),
-        ),
+      otras_fechas: libres.slice(0, OTRAS_FECHAS).map((x) =>
+        [x.fecha, x.fecha_termino]
+          .filter((f): f is string => !!f)
+          .map(diaDelEvento)
+          .join(' al '),
+      ),
     };
   }
 

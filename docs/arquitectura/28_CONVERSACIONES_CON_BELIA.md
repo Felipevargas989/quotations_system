@@ -1945,6 +1945,12 @@ cotización»*. Sin migración.
 - **Cuándo se mira:** apenas se sabe la fecha y cuántos son (`ver_fecha_de_grupo`), al
   dejar los datos listos y otra vez al mandar. Sin lugar no sale, aunque la mande una
   persona.
+- **Nunca ofrece una temporada más cara que la pedida.** Felipe, 24-12: a la 898 se le
+  ofreció febrero después de una cotización a tarifa baja: *«viene el cliente y lo
+  cobra»*. Busca hasta 10 semanas adelante.
+- **Marzo:** las noches de viernes a domingo son temporada media, como en Aloha. Una
+  sola regla, `temporadaDe` (`quotations/generar/fechas.ts`), arma y revisa: si el
+  alojamiento no calza con la noche, la cotización no sale.
 - Al equipo se le dice quién está y en qué fechas; al cliente, nunca.
 - **«Cotizar eventos» apagado ya no crea nada:** BelIA deja los datos y una persona
   aprieta «Crear cotización». Cambia la segunda fila de la tabla del §32.
