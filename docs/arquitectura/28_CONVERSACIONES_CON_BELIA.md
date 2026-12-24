@@ -1754,3 +1754,18 @@ sugerencia y **no la manda**.
   para las respuestas guardadas que ella manda sola y para aprobar lo que propone
   aprender en su chat (antes, cualquier administrador). La «Guía de la casa» de Mi
   empresa sigue siendo de administración: no la lee al atender clientes.
+
+## 44. «Ensayar con BelIA» en producción (24-12-2026)
+
+Felipe: *«por qué el botón de ensayar con Belia no está en producción»* y *«Sí,
+tráelo»*. Sirve para probar lo que se le enseña, con los precios reales de Aloha.
+Sin migración.
+
+- **Solo el súper administrador** (`belia_ensenar`): es parte de enseñarle.
+- El canal de prueba se crea solo la primera vez, visible solo para quien ensaya.
+- **Nada de un ensayo queda en el negocio.** La reserva, el link y el pago ya eran
+  simulados (§26). La cotización no se crea, ni su cliente (`soloEnsaya`): BelIA junta
+  los datos, deja la tarjeta y pasa el chat con una nota. Solo el laboratorio, con
+  `EMAILS_SILENCED=1`, la crea para probarla entera.
+- Gasta del cupo de IA como cualquier chat, y lo que no supo en un ensayo también
+  aparece en «Le preguntaron y no supo».

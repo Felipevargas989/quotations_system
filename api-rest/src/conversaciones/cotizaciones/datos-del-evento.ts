@@ -6,6 +6,15 @@ import type { DatosDelEvento } from './cotizaciones-del-chat.repository';
 // los tipos salen de Eventia y los datos de la persona, de lo que escribió.
 
 /** Bajo esto no se cotiza un evento, si la empresa no puso el suyo. */
+/** En un ensayo no se crea la cotización: quedaría de verdad en Eventia, con
+ *  su cliente. Solo el laboratorio, con el correo silenciado, la crea. */
+export const soloEnsaya = (
+  canal: { tipo: string },
+  env: NodeJS.ProcessEnv = process.env,
+): boolean =>
+  canal.tipo === 'prueba' &&
+  (env.RAILWAY_SERVICE_NAME === 'api-rest' || env.EMAILS_SILENCED !== '1');
+
 export const MINIMO_DE_PERSONAS = 10;
 
 export interface LoQueSePuede {

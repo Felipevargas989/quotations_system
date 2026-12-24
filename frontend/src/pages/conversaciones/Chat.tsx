@@ -172,8 +172,8 @@ export default function Chat({
   const lista = useRef<HTMLDivElement>(null);
   const alFinal = useRef(true);
   const altoVisto = useRef(0);
-  const { userRole } = useAuth();
-  const ensayo = canal?.tipo === "prueba" && userRole === "administrador";
+  const { permisos } = useAuth();
+  const ensayo = canal?.tipo === "prueba" && permisos.includes("belia_ensenar");
   const [escribe, setEscribe] = useState<Caja>(
     ensayo && deLaLista.estado === "belia" ? "cliente" : "responder",
   );

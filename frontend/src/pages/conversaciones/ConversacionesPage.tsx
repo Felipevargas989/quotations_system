@@ -237,17 +237,16 @@ export default function ConversacionesPage() {
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="text-2xl font-bold text-gray-900">Conversaciones</h1>
         <span className="flex-1" />
-        {userRole === "administrador" &&
-          canales.some((c) => c.tipo === "prueba" && c.activo) && (
-            <button
-              type="button"
-              disabled={ensayar.isPending}
-              onClick={() => ensayar.mutate()}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
-            >
-              <Sparkles className="w-4 h-4" /> Ensayar con BelIA
-            </button>
-          )}
+        {permisos.includes("belia_ensenar") && (
+          <button
+            type="button"
+            disabled={ensayar.isPending}
+            onClick={() => ensayar.mutate()}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
+          >
+            <Sparkles className="w-4 h-4" /> Ensayar con BelIA
+          </button>
+        )}
         {permisos.includes("belia_ensenar") && (
           <button
             type="button"
