@@ -94,7 +94,7 @@ const armar = (
     dudas?: string[];
     parecidos?: object[];
     graves?: string[];
-    tope?: boolean;
+    lugar?: { hay: string; notas: string[] };
     alGenerar?: Error;
     dichos?: number[];
     noSale?: string;
@@ -186,7 +186,8 @@ const armar = (
       revisar: () => Promise.resolve({ graves: o.graves ?? [], avisos: [] }),
     } as never,
     {
-      cotizacionesConTope: () => Promise.resolve(new Set(o.tope ? ['q1'] : [])),
+      ver: () =>
+        Promise.resolve({ hay: 'si', notas: [], otras_fechas: [], ...o.lugar }),
     } as never,
     envio as never,
     bitacora as never,
@@ -262,9 +263,12 @@ describe('crearla', () => {
 
   it.each([
     ['grande', { total: 3000001 }, '3.000.000'],
-    ['mismo día que otro evento', { tope: true }, 'ya hay un evento'],
+    [
+      'mismo día que otro evento',
+      { lugar: { hay: 'revisar', notas: ['Esos días ya está Joker.'] } },
+      'Joker',
+    ],
     ['otro valor que el que se le dijo', { dichos: [34300] }, '$34.300'],
-    ['alojan', { guardada: { alojan: true } }, 'cabañas'],
     ['descuento', { q: { discount_percentage: 15 } }, 'descuento'],
     ['grave', { graves: ['Falta el almuerzo.'] }, 'Falta el almuerzo'],
     ['no tenemos algo', { dudas: ['No va: karaoke'] }, 'karaoke'],
@@ -409,6 +413,19 @@ describe('mandarla', () => {
     expect(x.salida.salir).not.toHaveBeenCalled();
   });
 
+  it('sin lugar ese día no sale, aunque la mande una persona', async () => {
+    const x = armar({
+      guardada: LISTA,
+      lugar: { hay: 'no', notas: ['En Aloha no quedan cabañas.'] },
+    });
+    const ella = { ...YO, id: 'u1' } as unknown as User;
+    await expect(
+      x.servicio.enviar(ella, canal('whatsapp'), CHAT, 4),
+    ).rejects.toThrow('no quedan cabañas');
+    expect(x.salida.salir).not.toHaveBeenCalled();
+    expect(x.ahora().estado).toBe('lista');
+  });
+
   it('si no salió, sigue por enviar', async () => {
     const x = armar({ guardada: LISTA, noSale: 'Pasaron 24 horas' });
     expect(await x.servicio.enviar(YO, canal('whatsapp'), CHAT, 4)).toBe(
@@ -490,10 +507,12 @@ describe('BelIA sola', () => {
   });
 
   it.each([
-    [{ cotiza_sola: false }],
-    [{ cotiza_sola: true, por_revisar: ['Se quedan a alojar'] }],
-  ])('%j: la deja armada y pasa el chat', async (o) => {
+    [{ cotiza_sola: false }, 0],
+    [{ cotiza_sola: true, por_revisar: ['Se quedan a alojar'] }, 1],
+  ])('%j: pasa el chat y no la manda', async (o, creadas) => {
     const x = await turno(o);
+    // Apagado, no crea nada en Eventia.
+    expect(x.cotizaciones.crear).toHaveBeenCalledTimes(creadas);
     expect(x.cotizaciones.enviar).not.toHaveBeenCalled();
     expect(x.chat.estado).toBe('persona');
     // La tarjeta dice el valor y qué revisar: sin nota.
