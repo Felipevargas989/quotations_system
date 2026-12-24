@@ -1,4 +1,6 @@
+import { OutlookDeLaCasa } from 'src/quotations/seguimiento/outlook';
 import { AvisosService, PLANTILLAS } from '../avisos/avisos.service';
+import { esCompartido } from '../avisos/correos-por-resolver.service';
 import {
   avisoDeChat,
   avisoDelDia,
@@ -78,6 +80,9 @@ describe('el aviso del día', () => {
     expect(texto).toContain('Cortar el pasto');
     expect(texto).not.toMatch(/\$|descuento|78\.000|Cobrar/);
     expect(sinPlata('Pago pendiente')).toBe('');
+    expect(sinPlata('[Desde formulario publico] --- Con piscina')).toBe(
+      'Con piscina',
+    );
   });
 
   it('un evento de varios días es de hoy mientras dura', () => {
@@ -172,6 +177,44 @@ it('el chat, la línea de la plantilla y lo que pide el teléfono', () => {
   expect(queAvisoPide('Ver pendientes')).toBe('pendientes');
   expect(queAvisoPide('gracias')).toBeNull();
   expect(queAvisoPide(null)).toBeNull();
+});
+
+it('solo lee los buzones compartidos y descarta lo ya contestado', async () => {
+  const pedidos: string[] = [];
+  const correo = (hilo: string, de: string, fecha: string) => ({
+    id: `${hilo}-${fecha}`,
+    conversationId: hilo,
+    from: { emailAddress: { address: de } },
+    receivedDateTime: fecha,
+  });
+  const outlook = new OutlookDeLaCasa({
+    secreto: 's',
+    inquilino: 'i',
+    aplicacion: 'a',
+    empresa: 'V',
+    buzones: ['contacto@casa.cl', 'felipe@casa.cl'],
+    fetch: ((url: string) => {
+      pedidos.push(decodeURIComponent(url));
+      const cuerpo = url.includes('oauth2')
+        ? { access_token: 't' }
+        : url.includes('sentitems') && url.includes('felipe')
+          ? { value: [correo('h1', 'felipe@casa.cl', '2026-12-24T10:00:00Z')] }
+          : url.includes('inbox')
+            ? {
+                value: [
+                  correo('h1', 'ana@cliente.cl', '2026-12-24T09:00:00Z'),
+                  correo('h2', 'eva@cliente.cl', '2026-12-24T08:00:00Z'),
+                ],
+              }
+            : { value: [] };
+      return Promise.resolve(new Response(JSON.stringify(cuerpo)));
+    }) as never,
+  });
+  const quedan = await outlook.sinContestar(3, esCompartido);
+  expect(quedan.map((m) => m.de)).toEqual(['eva@cliente.cl']);
+  expect(
+    pedidos.filter((u) => u.includes('felipe') && u.includes('inbox')),
+  ).toEqual([]);
 });
 
 describe('el envío', () => {
