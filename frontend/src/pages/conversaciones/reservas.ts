@@ -1,4 +1,7 @@
-import type { ReservaDelChat } from "../../services/conversaciones.service";
+import type {
+  Mensaje,
+  ReservaDelChat,
+} from "../../services/conversaciones.service";
 
 /** «5 de enero»: la fecha viene sin hora, no se convierte. */
 export const diaDeEstadia = (fecha: string) =>
@@ -26,10 +29,33 @@ export const pasoDeLaReserva = (r?: ReservaDelChat | null) =>
     ? ""
     : `${r.estado}${r.link_pago ? " con link" : ""}`;
 
-/** Quita un aviso de reserva anterior: si no, se manda dos veces. */
-export const sinAvisoAnterior = (borrador: string) =>
-  borrador.replace(/^Hola, .*Dejamos tomada tu .*$/gm, "").trim();
+/** Si al cliente ya le salió el link: no se ofrece mandarlo de nuevo. */
+export const linkMandado = (
+  r: ReservaDelChat,
+  mensajes: Pick<Mensaje, "sentido" | "estado" | "texto">[],
+) => {
+  const link = r.link_pago;
+  return (
+    !!link &&
+    mensajes.some(
+      (m) =>
+        m.sentido === "sale" &&
+        m.estado !== "fallo" &&
+        Boolean(m.texto?.includes(link)),
+    )
+  );
+};
 
-/** Lo que se le propone mandar al cliente cuando la cabaña ya está tomada. */
-export const textoDeReserva = (r: ReservaDelChat) =>
-  `Hola, ${r.nombre}. Dejamos tomada tu ${r.cabana.toLowerCase()}, del ${diaDeEstadia(r.llegada)} al ${diaDeEstadia(r.salida)}: $${r.total.toLocaleString("es-CL")} en total, con IVA. Para confirmarla falta el pago de una noche ($${(r.link_monto ?? r.una_noche).toLocaleString("es-CL")})${r.vence_en ? `, hasta el ${cuandoVence(r.vence_en)}` : ""}${r.link_pago ? `. Puedes pagarla aquí: ${r.link_pago}` : ". En un momento te mandamos el link de pago."}`;
+/** Una cancelada se deja de mostrar cuando la conversación sigue. */
+export const quedoAtras = (
+  r: ReservaDelChat,
+  mensajes: Pick<Mensaje, "enviado_en">[],
+) => {
+  const ultimo = mensajes[mensajes.length - 1];
+  return (
+    r.estado === "liberada" &&
+    !!r.resuelta_en &&
+    !!ultimo &&
+    Date.parse(ultimo.enviado_en) > Date.parse(r.resuelta_en)
+  );
+};

@@ -11,15 +11,15 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReservaDelChat } from "../../services/conversaciones.service";
 import Reserva from "./Reserva";
-import { sinAvisoAnterior, textoDeReserva } from "./reservas";
+import { linkMandado, quedoAtras } from "./reservas";
 
 const reservarCabana = vi.fn();
-const crearLinkDePago = vi.fn();
+const mandarLinkDePago = vi.fn();
 const liberarReserva = vi.fn();
 const simularPago = vi.fn();
 vi.mock("../../services/conversaciones.service", () => ({
   reservarCabana: (...a: unknown[]) => reservarCabana(...a) as unknown,
-  crearLinkDePago: (...a: unknown[]) => crearLinkDePago(...a) as unknown,
+  mandarLinkDePago: (...a: unknown[]) => mandarLinkDePago(...a) as unknown,
   liberarReserva: (...a: unknown[]) => liberarReserva(...a) as unknown,
   descartarReserva: vi.fn(),
   simularPago: (...a: unknown[]) => simularPago(...a) as unknown,
@@ -40,6 +40,7 @@ const RESERVA: ReservaDelChat = {
   correo: "ana@ejemplo.cl",
   vence_en: null,
   resuelta_por_nombre: null,
+  resuelta_en: null,
   una_noche: 78000,
   link_pago: null,
   link_monto: null,
@@ -47,15 +48,14 @@ const RESERVA: ReservaDelChat = {
   simulada: false,
   se_puede: true,
 };
-const onAvisar = vi.fn();
-const pintar = (r: Partial<ReservaDelChat> = {}) =>
+const pintar = (r: Partial<ReservaDelChat> = {}, mandado = false) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <Reserva
         chat={7}
         reserva={{ ...RESERVA, ...r }}
+        mandado={mandado}
         onCambio={vi.fn()}
-        onAvisar={onAvisar}
       />
     </QueryClientProvider>,
   );
@@ -69,7 +69,7 @@ afterEach(cleanup);
 it("no reserva hasta que se confirma", async () => {
   pintar();
   expect(screen.getByText(/5 de enero al 7 de enero/)).toBeInTheDocument();
-  fireEvent.click(screen.getByText("Reservar en Aloha"));
+  fireEvent.click(screen.getByText("Reservar y mandar link"));
   expect(reservarCabana).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Sí, reservar"));
   await waitFor(() => expect(reservarCabana).toHaveBeenCalledWith(7, 3));
@@ -77,38 +77,51 @@ it("no reserva hasta que se confirma", async () => {
 
 it("apagado no deja reservar", () => {
   pintar({ se_puede: false });
-  expect(screen.getByText("Reservar en Aloha")).toBeDisabled();
+  expect(screen.getByText("Reservar y mandar link")).toBeDisabled();
 });
 
-it("ya reservada deja escrito el aviso, con el plazo", () => {
-  pintar({ estado: "reservada", vence_en: "2026-12-25T15:00:00Z" });
-  fireEvent.click(screen.getByText("Escribir el aviso"));
-  expect(onAvisar).toHaveBeenCalledWith(
-    expect.stringMatching(/\$156\.000.*una noche.*25 de diciembre/),
-  );
-});
-
-it("el link pide confirmar, con el monto a la vista", async () => {
-  crearLinkDePago.mockResolvedValue(RESERVA);
-  pintar({ estado: "reservada" });
-  fireEvent.click(screen.getByText("Crear link de pago"));
+it("sin el link enviado, lo ofrece y pide confirmar con el monto", async () => {
+  mandarLinkDePago.mockResolvedValue(RESERVA);
+  pintar({ estado: "reservada", vence_en: "2099-12-25T15:00:00Z" });
+  expect(screen.getByText(/Falta mandar el link/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Mandar link de pago"));
   expect(screen.getByText(/\$78\.000, una noche/)).toBeInTheDocument();
-  expect(crearLinkDePago).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Sí, crear"));
-  await waitFor(() => expect(crearLinkDePago).toHaveBeenCalledWith(7, 3));
+  expect(mandarLinkDePago).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Sí, mandar"));
+  await waitFor(() => expect(mandarLinkDePago).toHaveBeenCalledWith(7, 3));
 });
 
-it("con link, el aviso lo lleva y no se ofrece otro", () => {
-  pintar({
-    estado: "reservada",
-    link_pago: "https://pago.ejemplo/x",
-    link_monto: 78000,
-  });
-  expect(screen.queryByText("Crear link de pago")).toBeNull();
-  fireEvent.click(screen.getByText("Escribir el aviso"));
-  expect(onAvisar).toHaveBeenCalledWith(
-    expect.stringMatching(/\$78\.000.*https:\/\/pago\.ejemplo\/x$/),
+it("con el link enviado, no lo ofrece de nuevo", () => {
+  pintar(
+    {
+      estado: "reservada",
+      link_pago: "https://x/1",
+      vence_en: "2099-12-25T15:00:00Z",
+    },
+    true,
   );
+  expect(screen.getByText(/Link enviado/)).toBeInTheDocument();
+  expect(screen.queryByText("Mandar link de pago")).toBeNull();
+});
+
+it("sabe si el link le salió al cliente", () => {
+  const r = { ...RESERVA, link_pago: "https://x/1" };
+  const m = (estado: "enviado" | "fallo") => [
+    { sentido: "sale" as const, estado, texto: "Paga aquí: https://x/1" },
+  ];
+  expect(linkMandado(r, m("enviado"))).toBe(true);
+  expect(linkMandado(r, m("fallo"))).toBe(false);
+  expect(linkMandado(RESERVA, m("enviado"))).toBe(false);
+});
+
+it("la cancelada se va cuando la conversación sigue", () => {
+  const r = {
+    ...RESERVA,
+    estado: "liberada" as const,
+    resuelta_en: "2026-12-24T01:00:00Z",
+  };
+  expect(quedoAtras(r, [{ enviado_en: "2026-12-24T00:00:00Z" }])).toBe(false);
+  expect(quedoAtras(r, [{ enviado_en: "2026-12-24T02:00:00Z" }])).toBe(true);
 });
 
 it("liberar pide confirmar y recuerda el comprobante", async () => {
@@ -122,12 +135,6 @@ it("liberar pide confirmar y recuerda el comprobante", async () => {
   await waitFor(() => expect(liberarReserva).toHaveBeenCalledWith(7, 3));
 });
 
-it("un aviso nuevo reemplaza al anterior y respeta lo demás", () => {
-  const viejo = textoDeReserva(RESERVA);
-  expect(sinAvisoAnterior(viejo)).toBe("");
-  expect(sinAvisoAnterior(`Traigan toallas\n${viejo}`)).toBe("Traigan toallas");
-});
-
 it("pagada dice cuánto, sin botones", () => {
   pintar({ estado: "confirmada", pagado: 78000 });
   expect(screen.getByText("Pagó $78.000 de $156.000")).toBeInTheDocument();
@@ -137,7 +144,7 @@ it("pagada dice cuánto, sin botones", () => {
 it("si no se sabe, manda a mirar en Aloha y no ofrece reservar", () => {
   pintar({ estado: "por_revisar" });
   expect(screen.getByText("Revísala en Aloha")).toBeInTheDocument();
-  expect(screen.queryByText("Reservar en Aloha")).toBeNull();
+  expect(screen.queryByText("Reservar y mandar link")).toBeNull();
 });
 
 it("la de un ensayo no ofrece tocar Aloha, solo simular el pago", async () => {
