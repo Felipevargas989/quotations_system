@@ -261,7 +261,13 @@ export default function CajaDeRespuesta({
             <PdfAdjunto pdf={adjunto.pdf} onQuitar={() => adjuntar()} />
           </div>
         )}
-        <div className="flex items-end gap-2">
+        <div className="flex items-start gap-2">
+          {/* La llave cambia al enviar: el panel se cierra. */}
+          <Emoticones
+            key={enviar.submittedAt}
+            desactivado={!activo}
+            onElegir={ponerEmoji}
+          />
           <button
             type="button"
             onClick={() => setVerRespuestas(true)}
@@ -271,7 +277,6 @@ export default function CajaDeRespuesta({
           >
             <Zap className="w-5 h-5" />
           </button>
-          <Emoticones desactivado={!activo} onElegir={ponerEmoji} />
           <textarea
             ref={caja}
             value={texto}
@@ -287,10 +292,13 @@ export default function CajaDeRespuesta({
           <button
             type="submit"
             disabled={!puedeEnviar}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+            aria-label="Enviar"
+            className="self-end flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
-            {enviar.isPending ? "Enviando…" : "Enviar"}
+            <span className="hidden sm:inline">
+              {enviar.isPending ? "Enviando…" : "Enviar"}
+            </span>
           </button>
         </div>
       </form>

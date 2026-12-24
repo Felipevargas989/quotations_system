@@ -99,9 +99,9 @@ export default function QuienAtiende({
       boton={
         <>
           <Icono className={ICONO} />
-          <span className="max-w-28 truncate">
-            {belia && <span className="hidden sm:inline">Responde </span>}
-            {nombre}
+          {/* En el celular lo dicen el color y el ícono. */}
+          <span className="hidden sm:inline max-w-36 truncate">
+            {belia ? "Responde BelIA" : nombre}
           </span>
           <ChevronDown className="w-3.5 h-3.5 shrink-0" />
         </>

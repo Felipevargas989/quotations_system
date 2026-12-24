@@ -313,7 +313,7 @@ export default function Chat({
 
   return (
     <section className="flex flex-col min-h-0 h-full" aria-label="Chat">
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-200">
+      <header className="flex items-center gap-2 px-2 sm:px-4 py-3 border-b border-gray-200">
         <button
           type="button"
           onClick={onVolver}
@@ -332,7 +332,7 @@ export default function Chat({
           <h2 className="font-semibold text-gray-900 truncate leading-tight">
             {contacto}
           </h2>
-          <div className="flex min-w-0 items-center gap-2 mt-0.5">
+          <div className="flex min-w-0 items-center gap-2 mt-0.5 overflow-hidden">
             {canal && <DeDonde canal={canal} />}
             <button
               type="button"
@@ -458,7 +458,7 @@ export default function Chat({
         )}
       </p>
 
-      <div className="flex items-center gap-2 px-3 pt-2 border-t border-gray-200 text-sm">
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-2 border-t border-gray-200 text-sm">
         <div role="tablist" aria-label="Qué escribir" className="flex gap-1">
           {CAJAS.filter((c) => c.id !== "cliente" || ensayo).map((c) => (
             <button
@@ -467,7 +467,7 @@ export default function Chat({
               role="tab"
               aria-selected={escribe === c.id}
               onClick={() => setEscribe(c.id)}
-              className={`px-2.5 py-1 rounded-lg ${
+              className={`px-2.5 py-1 rounded-lg whitespace-nowrap ${
                 escribe === c.id
                   ? `${c.color} font-medium`
                   : "text-gray-600 hover:bg-gray-100"
