@@ -571,9 +571,9 @@ export class ConversacionesService {
   // ---- La cotización que dejó lista BelIA (doc 28 §32) ----
 
   async crearCotizacion(id: number, user: User, cual: number) {
-    const { conversacion } = await this.exigir(id, user);
+    const { conversacion, canal } = await this.exigir(id, user);
     await this.cotizaciones.exigirQueLaVea(user, id, cual);
-    await this.cotizaciones.crear(user, conversacion, cual);
+    await this.cotizaciones.crear(user, canal, conversacion, cual);
     return this.cotizaciones.delChat(user, id);
   }
 

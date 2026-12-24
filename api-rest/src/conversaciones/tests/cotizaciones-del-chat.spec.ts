@@ -2,7 +2,7 @@ import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import type { Mensaje } from '../conversaciones.repository';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
-import { eventoDe } from '../cotizaciones/datos-del-evento';
+import { eventoDe, soloEnsaya } from '../cotizaciones/datos-del-evento';
 import { MetaClient } from '../meta/meta.client';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 
@@ -206,10 +206,36 @@ const armar = (
   };
 };
 
+const WHATSAPP = { tipo: 'whatsapp' } as const;
+
+describe('en un ensayo', () => {
+  it('no crea ni el cliente ni la cotización', async () => {
+    const x = armar();
+    await expect(
+      x.servicio.crear(YO, { tipo: 'prueba' }, CHAT, 4),
+    ).rejects.toThrow('ensayo');
+    expect(x.clientes.create).not.toHaveBeenCalled();
+    expect(x.cotizaciones.create).not.toHaveBeenCalled();
+  });
+
+  it('solo el laboratorio la crea; producción nunca', () => {
+    const prueba = { tipo: 'prueba' };
+    expect(soloEnsaya(prueba, { EMAILS_SILENCED: '1' })).toBe(false);
+    expect(soloEnsaya(prueba, {})).toBe(true);
+    expect(
+      soloEnsaya(prueba, {
+        RAILWAY_SERVICE_NAME: 'api-rest',
+        EMAILS_SILENCED: '1',
+      }),
+    ).toBe(true);
+    expect(soloEnsaya(WHATSAPP, {})).toBe(false);
+  });
+});
+
 describe('crearla', () => {
   it('sin nada raro queda lista para salir sola', async () => {
     const x = armar();
-    const r = await x.servicio.crear(YO, CHAT, 4);
+    const r = await x.servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(r).toMatchObject({ estado: 'lista', por_revisar: [] });
     expect(x.cotizaciones.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -227,7 +253,7 @@ describe('crearla', () => {
 
   it('con el mismo valor que se le dijo, sale; y quien la arma lo sabe', async () => {
     const x = armar({ dichos: [20000] });
-    const r = await x.servicio.crear(YO, CHAT, 4);
+    const r = await x.servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(r.por_revisar).toEqual([]);
     expect(JSON.stringify(x.cotizaciones.create.mock.calls)).toContain(
       'por persona: $20.000',
@@ -248,7 +274,7 @@ describe('crearla', () => {
       '3 días',
     ],
   ])('%s: la tiene que mirar una persona', async (_n, o, dice) => {
-    const r = await armar(o).servicio.crear(YO, CHAT, 4);
+    const r = await armar(o).servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(r.por_revisar.join(' ')).toContain(dice);
   });
 
@@ -263,7 +289,7 @@ describe('crearla', () => {
         },
       ],
     });
-    const r = await x.servicio.crear(YO, CHAT, 4);
+    const r = await x.servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(x.clientes.create).toHaveBeenCalled();
     expect(r.por_revisar.join()).toContain('Pedro Otro');
   });
@@ -276,12 +302,14 @@ describe('crearla', () => {
     });
     const particular = await armar(parecido('Particulares')).servicio.crear(
       YO,
+      WHATSAPP,
       CHAT,
       4,
     );
     expect(particular.por_revisar).toEqual([]);
     const empresa = await armar(parecido('Empresas')).servicio.crear(
       YO,
+      WHATSAPP,
       CHAT,
       4,
     );
@@ -290,7 +318,7 @@ describe('crearla', () => {
 
   it('un club es el cliente, y la persona su contacto', async () => {
     const x = armar({ guardada: { grupo: 'Club Los Aromos' } });
-    await x.servicio.crear(YO, CHAT, 4);
+    await x.servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(x.clientes.create).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Club Los Aromos',
@@ -311,7 +339,7 @@ describe('crearla', () => {
         },
       ],
     });
-    const r = await x.servicio.crear(YO, CHAT, 4);
+    const r = await x.servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(x.clientes.create).not.toHaveBeenCalled();
     expect(x.chats.cambiar).toHaveBeenCalledWith(7, 1, { client_id: 'suyo' });
     expect(r.por_revisar.join()).toContain('empresa');
@@ -319,14 +347,16 @@ describe('crearla', () => {
 
   it('si la IA no la arma, queda el requerimiento para una persona', async () => {
     const x = armar({ alGenerar: new Error('sin cupo') });
-    const r = await x.servicio.crear(YO, CHAT, 4);
+    const r = await x.servicio.crear(YO, WHATSAPP, CHAT, 4);
     expect(r).toMatchObject({ estado: 'lista', cotizacion_id: 'q1' });
     expect(r.por_revisar.join()).toContain('sin cupo');
   });
 
   it('dos a la vez crean una sola', async () => {
     const x = armar({ rival: true });
-    await expect(x.servicio.crear(YO, CHAT, 4)).rejects.toThrow('otra persona');
+    await expect(x.servicio.crear(YO, WHATSAPP, CHAT, 4)).rejects.toThrow(
+      'otra persona',
+    );
     expect(x.cotizaciones.create).not.toHaveBeenCalled();
   });
 });

@@ -49,6 +49,7 @@ import {
   comentarioDelChat,
   eventoDe,
   MINIMO_DE_PERSONAS,
+  soloEnsaya,
   type LoQueSePuede,
 } from './datos-del-evento';
 import { cotizacionParaBelia, type CotizacionParaBelia } from './para-belia';
@@ -209,9 +210,14 @@ export class CotizacionesDelChatService {
    *  `por_revisar`. Si no se pudo armar, igual queda el requerimiento. */
   async crear(
     quien: Quien,
+    canal: Pick<Canal, 'tipo'>,
     chat: Conversacion,
     id: number,
   ): Promise<CotizacionDelChat> {
+    if (soloEnsaya(canal))
+      throw new BadRequestException(
+        'Es un ensayo: aquí no se crea la cotización.',
+      );
     const empresa = quien.company_id;
     const c = await this.repo.delChat(empresa, chat.id);
     const firma = {
