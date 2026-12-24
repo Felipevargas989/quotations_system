@@ -429,6 +429,7 @@ export class SugerenciasService {
         typeof p.salida === 'string' ? p.salida : '',
         p.personas == null ? null : Number(p.personas),
         hoyEnChile(),
+        p.todas === true,
       );
     } catch (error) {
       this.logger.warn(`Aloha no respondió a BelIA: ${mensajeDe(error)}`);
