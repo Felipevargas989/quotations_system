@@ -1580,7 +1580,7 @@ le mandó dos veces el mismo aviso: después de enviarlo, la tarjeta seguía ofr
 ## 35. La cabaña se guarda 1 hora sin pago (23-12-2026)
 
 Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, y eligió
-*«1 hora»*. En el laboratorio, sin migración. Reemplaza las 48 y las 2 horas de §23 y
+*«1 hora»*. A producción con su OK («Súbelo», 23-12-2026), sin migración. Reemplaza las 48 y las 2 horas de §23 y
 §25.
 
 - **Si reserva BelIA, 1 hora:** el cliente está en el chat. **Si la aprueba una
