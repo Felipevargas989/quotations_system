@@ -1841,3 +1841,21 @@ no de Meta: estaba cerrado porque la nota y el origen decían «WhatsApp». Ahor
 `cotizaPorAqui` es «por dónde sale un PDF»: WhatsApp y Messenger. La cotización queda
 con origen «Meta» y su nota dice Messenger. BelIA pide un teléfono o un correo, que en
 Messenger no se conoce. Instagram sigue sin PDF, y por eso sin cotizar.
+
+## 48. El pago se confirma y se le dice al cliente al tiro (24-12-2026)
+
+La primera reserva real (VDSQ-001040): pagó por el link y nadie le avisó por el chat.
+El mensaje existía (`avisoDePago`), pero salía solo si BelIA seguía a cargo, y la foto
+del comprobante ya había pasado el chat a una persona. Sin migración.
+
+- **Al tiro:** el aviso firmado de Aloha (`/aloha/avisos`) mira esa reserva en el
+  momento (`AlohaService.alMoverse` → `PagoDeLaReservaService.alAvisar`). El reloj de 5
+  minutos queda de respaldo. No acorta lo que Aloha tarde en registrar el pago: ese
+  día fueron al menos 24 minutos, contra menos de 8 en otros dos.
+- **Siempre se le dice,** lo lleve quien lo lleve y también si la reserva la aprobó una
+  persona. El chat no cambia de manos y lo que el cliente había escrito sigue
+  esperando al equipo. Si no sale (24 horas), queda la nota de siempre.
+- **Una sola vez:** confirma el primero que llega (`pasar`). También confirma un pago
+  anotado a mano en Aloha: **si pagó por link, no hay que anotarlo a mano**, o queda dos
+  veces y el saldo sale más bajo.
+- Soltar la cabaña al cumplirse el plazo sigue igual (§35).

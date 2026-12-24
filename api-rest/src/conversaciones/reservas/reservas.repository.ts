@@ -211,6 +211,22 @@ export class ReservasDelChatRepository {
     if (error) throw error;
   }
 
+  /** El chat de una reserva de Aloha que todavía hay que mirar. */
+  async chatDe(companyId: number, reserva: string): Promise<number | null> {
+    const { data, error } = await this.supabase.client
+      .from(TABLA)
+      .select('conversacion_id')
+      .eq('company_id', companyId)
+      .eq('aloha_reserva_id', reserva)
+      .in('estado', ['reservada', 'liberada'])
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return (
+      (data as { conversacion_id: number } | null)?.conversacion_id ?? null
+    );
+  }
+
   /** Las que esperan pago, y las soltadas hace poco que tenían link. */
   async enAloha(
     companyId: number,

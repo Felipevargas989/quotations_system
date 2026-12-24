@@ -63,6 +63,7 @@ const armar = (
     guardarLink: jest.fn().mockResolvedValue(undefined),
     soltarLink: jest.fn().mockResolvedValue(undefined),
     enAloha: jest.fn().mockResolvedValue([fila]),
+    chatDe: jest.fn().mockResolvedValue(7),
     delChat: jest.fn().mockResolvedValue(fila),
     pasar: jest.fn().mockResolvedValue(fila),
   };
@@ -82,6 +83,7 @@ const armar = (
   };
   const usar = (_e: number, hacer: (l: typeof llamar) => unknown) =>
     Promise.resolve(o.sinConexion ? null : hacer(llamar));
+  const avisos: { alMoverse?: (e: number, r: string) => Promise<void> } = {};
   const servicio = new PagoDeLaReservaService(
     repo as never,
     chats as never,
@@ -95,11 +97,46 @@ const armar = (
     pagos as never,
     { get: () => '1' } as never,
     mockPinoLogger() as never,
+    avisos as never,
   );
   const llamadas = (que: string) =>
     llamar.mock.calls.filter(([q]) => q === que);
-  return { servicio, repo, chats, aloha, pagos, llamadas };
+  return { servicio, repo, chats, aloha, pagos, llamadas, avisos };
 };
+
+describe('el aviso de Aloha (§48)', () => {
+  const PAGADA = { status: 'confirmed', paid_amount: '78000' };
+
+  it('confirma al tiro, sin esperar el reloj', async () => {
+    const { repo, avisos } = armar({ aloha: PAGADA });
+    await avisos.alMoverse?.(1, 'b1');
+    expect(repo.chatDe).toHaveBeenCalledWith(1, 'b1');
+    expect(repo.enAloha).toHaveBeenCalledWith(1, 7);
+    expect(repo.pasar).toHaveBeenCalledWith(1, 7, 3, 'reservada', {
+      estado: 'confirmada',
+      pagado: 78000,
+    });
+  });
+
+  it('una que no nació en un chat no hace nada', async () => {
+    const { repo, aloha, avisos } = armar({ aloha: PAGADA });
+    repo.chatDe.mockResolvedValue(null);
+    await avisos.alMoverse?.(1, 'otra');
+    expect(aloha.reserva).not.toHaveBeenCalled();
+  });
+
+  it('si ya se estaba mirando, mira otra vez', async () => {
+    const { servicio, aloha, avisos } = armar();
+    await Promise.all([servicio.mirar(1, 7), avisos.alMoverse?.(1, 'b1')]);
+    expect(aloha.reserva).toHaveBeenCalledTimes(2);
+  });
+
+  it('un error no llega a la puerta de Aloha', async () => {
+    const { repo, avisos } = armar();
+    repo.chatDe.mockRejectedValue(new Error('base caída'));
+    await expect(avisos.alMoverse?.(1, 'b1')).resolves.toBeUndefined();
+  });
+});
 
 describe('el link', () => {
   it('cobra una noche, justo lo que se le dijo', async () => {

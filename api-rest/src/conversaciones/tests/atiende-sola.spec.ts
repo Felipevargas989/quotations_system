@@ -377,6 +377,45 @@ describe('la reserva sola', () => {
     expect(x.pagos.liberar).toHaveBeenCalledTimes(1);
   });
 
+  describe('el pago se confirma aunque lo lleve una persona (§48)', () => {
+    const pagada = { ...HECHA, estado: 'confirmada', pagado: 78000 };
+
+    it('le avisa, sigue siendo de la persona y lo pendiente queda', async () => {
+      const x = armar({ estado: 'persona', canal: { reserva_sola: false } });
+      Object.assign(x.chat, { ultimo_sentido: 'entra' });
+      expect(await x.pagos.alCambiar(1, 7, pagada, 'pagada')).toBe(true);
+      expect(dicho(x.enviar)).toContain('quedó confirmada');
+      expect(x.chat).toMatchObject({
+        estado: 'persona',
+        espera_equipo_en: expect.any(String) as string,
+        sin_leer: 1,
+      });
+    });
+
+    it('si ya contestó una persona, no se lo devuelve a BelIA', async () => {
+      const x = armar({ estado: 'persona' });
+      Object.assign(x.chat, { vuelve_a: 'nueva', ultimo_sentido: 'sale' });
+      x.chats.mensajes.mockResolvedValue([
+        { sentido: 'sale', autor: 'afuera', estado: 'enviado' },
+      ] as never);
+      await x.pagos.alCambiar(1, 7, pagada, 'pagada');
+      expect(x.chat).toMatchObject({ estado: 'persona', vuelve_a: null });
+      expect(x.chat).not.toHaveProperty('espera_equipo_en');
+    });
+
+    it('con el canal desconectado no manda nada', async () => {
+      const x = armar({ estado: 'persona', canal: { activo: false } });
+      expect(await x.pagos.alCambiar(1, 7, pagada, 'pagada')).toBe(false);
+      expect(x.enviar).not.toHaveBeenCalled();
+    });
+
+    it('el plazo cumplido de un chat de una persona no lo toca', async () => {
+      const x = armar({ estado: 'persona' });
+      expect(await x.pagos.alCambiar(1, 7, HECHA, 'vencida')).toBe(false);
+      expect(x.pagos.liberar).not.toHaveBeenCalled();
+    });
+  });
+
   it('si no pudo soltarla, queda el aviso de siempre al equipo', async () => {
     const x = armar();
     x.pagos.liberar.mockRejectedValue(new Error('Aloha no la canceló'));
