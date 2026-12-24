@@ -117,7 +117,7 @@ const armar = (
       nombre: 'Página',
       instagram: { id: 'IG', nombre: '@cuenta' },
     }),
-    suscribir: jest.fn(),
+    suscribir: jest.fn().mockResolvedValue(true),
     enviarWhatsapp: jest.fn().mockResolvedValue('w-nuevo'),
     numeroDeWhatsapp: jest
       .fn()

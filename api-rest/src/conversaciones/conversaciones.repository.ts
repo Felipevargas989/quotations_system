@@ -181,15 +181,16 @@ export class ConversacionesRepository {
       conectado_por_nombre: string | null;
       /** Solo en uno nuevo: al reconectar se respeta lo elegido. */
       solo_para?: string[];
+      ultimo_error?: string;
     },
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('canales_de_conversacion')
       .upsert(
         {
+          ultimo_error: null,
           ...canal,
           activo: true,
-          ultimo_error: null,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'tipo,id_externo' },
