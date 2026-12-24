@@ -1886,3 +1886,38 @@ abajo más botones»*. Maqueta aprobada el mismo día. Sin migración ni cambios
   automático de Meta gris punteado.
 - **La caja:** el plazo de 24 horas en verde, ámbar (4 horas o menos) o rojo, las
   respuestas guardadas en un botón y los emoticones de siempre (`Emoticones.tsx`).
+
+## 51. Los chats se cierran solos, y sus etiquetas (24-12-2026)
+
+Felipe: *«¿cuánto tiempo le damos antes que se cierre solo? (…) que esto no sea como
+una carga administrativa»* y *«un estado que diga reservó cabañas, como para
+filtrarlo»*. Migración 272. Un interruptor por canal, «Cerrar chats sin respuesta»,
+que **nace apagado**.
+
+| Qué pasa | Qué hace |
+|---|---|
+| El cliente se despide y no queda nada pendiente | Se cierra a las 2 horas |
+| Le preguntamos algo y no contesta | A las 20 horas BelIA le escribe **una vez**, entre 9:00 y 21:00 |
+| Sigue sin contestar | Se cierra a las 48 horas como «Dejó de responder» |
+| Vuelve a escribir | Se reabre solo, como siempre |
+
+- **Nunca se cierra solo** si espera a alguien del equipo, está pospuesto, el cliente
+  escribió último, o hay una reserva o cotización a medio camino.
+- **El que lleva una persona** también se cierra, a las 48 horas de nuestra última
+  respuesta, pero BelIA no le escribe. Si se le prometió algo, hay que posponerlo.
+- **El recordatorio es un texto fijo** (`recordatorio`): no gasta IA ni puede inventar
+  un valor. Va solo si lo último nuestro pedía algo o hay una cotización enviada; a
+  quien ya reservó no se le insiste. Se marca antes de mandarlo: nunca salen dos.
+- **La hora:** Meta deja escribir hasta 24 horas después del último mensaje del
+  cliente. Si las 20 horas caen de noche, sale a las 9:00 o, si ya no alcanza, la
+  noche anterior antes de las 21:00 (`cuandoRecordar`).
+- **La despedida la entiende BelIA** (`se_despide`), al contestar.
+- **Las etiquetas** (Reservó cabaña, Reserva por pagar, Cotización enviada, Evento
+  confirmado) salen de la reserva del chat y de las cotizaciones del chat o de su
+  cliente vinculado, en la vista `bandeja_de_conversaciones`. Nadie las marca. Al
+  elegir una, la bandeja pasa a «Todas»: quien reservó suele estar en uno cerrado.
+- Una reserva hecha en Aloha sin pasar por el chat no pone etiqueta.
+- **El vínculo con el evento no se construyó:** el chat se vincula al cliente y desde
+  ahí se ve el evento (Felipe, el mismo día).
+- **Lo que contesta Meta sola vale como respuesta** (Felipe, el mismo día): no hay que
+  apagarlo, y si el cliente no sigue, entra en estas reglas.

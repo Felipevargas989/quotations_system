@@ -32,6 +32,7 @@ const CANAL: Canal = {
   reserva_sola: false,
   puede_reservar: false,
   cotiza_sola: false,
+  cierra_sola: false,
   puede_cotizar: false,
   privado: true,
 };
@@ -67,6 +68,16 @@ describe("la configuración de un canal", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Cotizar eventos" }));
     await waitFor(() =>
       expect(configurarCanal).toHaveBeenCalledWith(1, { cotiza_sola: true }),
+    );
+  });
+
+  it("el cierre solo se prende por canal", async () => {
+    abrir();
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Cerrar chats sin respuesta" }),
+    );
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, { cierra_sola: true }),
     );
   });
 

@@ -25,6 +25,7 @@ import {
   type ACargoDe,
   type Canal,
   type Conversacion,
+  type Etiqueta,
   type Orden,
   type TipoDeCanal,
   type Vista,
@@ -36,11 +37,13 @@ import Canales from "./Canales";
 import Chat from "./Chat";
 import EnsenarABelia from "./EnsenarABelia";
 import DeDonde from "./DeDonde";
+import Etiquetas from "./Etiquetas";
 import Ficha from "./Ficha";
 import { adelantarChat } from "./alInstante";
 import { leerBorrador } from "./borradores";
 import {
   CANAL,
+  ETIQUETA,
   cuandoCorto,
   cuandoVuelve,
   iniciales,
@@ -165,6 +168,7 @@ function Fila({
           </span>
         ) : null}
       </span>
+      <Etiquetas etiquetas={c.etiquetas} />
       {espera && c.pospuesta_hasta && (
         <span
           className={`flex items-center gap-1 mt-1 text-xs ${espera === "recordatorio" ? "font-medium text-amber-700" : "text-gray-500"}`}
@@ -186,6 +190,7 @@ export default function ConversacionesPage() {
   const [orden, setOrden] = useState<Orden>("nuevas");
   const [de, setDe] = useState<ACargoDe>("todos");
   const [tipo, setTipo] = useState<TipoDeCanal | null>(null);
+  const [etiqueta, setEtiqueta] = useState<Etiqueta | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<Conversacion | null>(null);
   const [verCanales, setVerCanales] = useState(false);
@@ -193,8 +198,8 @@ export default function ConversacionesPage() {
   const [verFicha, setVerFicha] = useState(false);
 
   const { data, isLoading, isError, isPlaceholderData } = useQuery({
-    queryKey: ["conversaciones", vista, orden, de],
-    queryFn: () => getBandeja(vista, orden, de),
+    queryKey: ["conversaciones", vista, orden, de, etiqueta],
+    queryFn: () => getBandeja(vista, orden, de, etiqueta),
     refetchInterval: 10_000,
     // Al cambiar de filtro queda la lista de antes, no una en blanco.
     placeholderData: keepPreviousData,
@@ -299,9 +304,7 @@ export default function ConversacionesPage() {
                 {orden === "nuevas" ? "Nuevas primero" : "Antiguas primero"}
               </button>
             </div>
-            <div
-              className={`grid gap-1.5 ${tipos.length > 1 ? "grid-cols-[1fr_1fr_0.8fr]" : "grid-cols-2"}`}
-            >
+            <div className="grid grid-cols-2 gap-1.5">
               <SelectorDeFiltro
                 titulo="Estado"
                 opciones={VISTAS.map((v) => ({
@@ -357,9 +360,28 @@ export default function ConversacionesPage() {
                   valor={tipo ?? "todos"}
                   sinFiltrar="todos"
                   onElegir={(t) => setTipo(t === "todos" ? null : t)}
-                  haciaLaIzquierda
                 />
               )}
+              <SelectorDeFiltro<Etiqueta | "todas">
+                titulo="Etiqueta"
+                opciones={[
+                  { valor: "todas", nombre: "Todas" },
+                  ...(Object.keys(ETIQUETA) as Etiqueta[]).map((e) => ({
+                    valor: e,
+                    nombre: ETIQUETA[e].nombre,
+                    punto: ETIQUETA[e].punto,
+                  })),
+                ]}
+                valor={etiqueta ?? "todas"}
+                sinFiltrar="todas"
+                onElegir={(e) => {
+                  setEtiqueta(e === "todas" ? null : e);
+                  // Quien reservó suele estar en un chat ya cerrado.
+                  if (e !== "todas" && vista === "abiertas") setVista("todas");
+                  setAbierta(null);
+                }}
+                haciaLaIzquierda={tipos.length > 1}
+              />
             </div>
           </div>
           <div
@@ -387,15 +409,17 @@ export default function ConversacionesPage() {
                     ? "No se pudo cargar la bandeja. Se vuelve a intentar sola."
                     : conversaciones.length
                       ? "Nada calza con la búsqueda."
-                      : canales.some((c) => c.activo)
-                        ? de === "todos"
-                          ? VISTAS.find((v) => v.id === vista)?.vacia
-                          : de === "mias"
-                            ? "No tienes chats a cargo aquí."
-                            : de === "belia"
-                              ? "BelIA no está atendiendo chats aquí."
-                              : "No tiene chats a cargo aquí."
-                        : "No hay canales conectados que puedas ver."}
+                      : etiqueta
+                        ? "No hay chats con esa etiqueta aquí."
+                        : canales.some((c) => c.activo)
+                          ? de === "todos"
+                            ? VISTAS.find((v) => v.id === vista)?.vacia
+                            : de === "mias"
+                              ? "No tienes chats a cargo aquí."
+                              : de === "belia"
+                                ? "BelIA no está atendiendo chats aquí."
+                                : "No tiene chats a cargo aquí."
+                          : "No hay canales conectados que puedas ver."}
               </p>
             )}
           </div>

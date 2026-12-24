@@ -203,6 +203,18 @@ describe('qué chats contesta sola', () => {
   });
 });
 
+describe('cuando el cliente se despide', () => {
+  it('le contesta y lo deja anotado para cerrarlo', async () => {
+    const x = armar({ sugerencia: { se_despide: true } });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat).toHaveProperty('despedida_en');
+    const no = armar();
+    await no.servicio.turno(1, 7);
+    expect(no.chat).not.toHaveProperty('despedida_en');
+  });
+});
+
 describe('cuándo se lo deja a una persona', () => {
   it('al pasar el chat, lo dice y deja de contestar', async () => {
     const x = armar({ sugerencia: { accion: 'pasar', nota: 'Quiere X' } });

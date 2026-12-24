@@ -58,6 +58,7 @@ const CANAL: Canal = {
   cuando: 'siempre',
   reserva_sola: false,
   cotiza_sola: false,
+  cierra_sola: false,
 };
 const CHAT = {
   id: 7,

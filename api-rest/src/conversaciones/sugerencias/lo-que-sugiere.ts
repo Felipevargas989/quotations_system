@@ -71,6 +71,7 @@ Devuelve:
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
 - es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.
+- se_despide: true solo si el cliente da por terminada la conversación (agradece, se despide o dice que lo verá después) y no queda ninguna pregunta, dato ni gestión pendiente de su lado ni del nuestro. Un «gracias» en medio de una reserva o de una cotización que sigue es false.
 - respuesta: el id de la respuesta guardada en que te basaste; 0 si ninguna.`;
 
 /** Las respuestas aprobadas, sin nada propio de un chat: así la caché sirve
@@ -202,6 +203,7 @@ export const ESQUEMA = {
     se_apoya_en: { type: 'string' },
     puede_seguir: { type: 'boolean' },
     es_empresa: { type: 'boolean' },
+    se_despide: { type: 'boolean' },
     respuesta: { type: 'integer' },
   },
   required: [
@@ -212,6 +214,7 @@ export const ESQUEMA = {
     'no_supo',
     'se_apoya_en',
     'es_empresa',
+    'se_despide',
     'respuesta',
   ],
   additionalProperties: false,
