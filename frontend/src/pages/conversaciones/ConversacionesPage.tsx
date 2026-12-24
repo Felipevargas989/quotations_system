@@ -150,9 +150,9 @@ function Fila({
         {canal && <DeDonde canal={canal} />}
         <span className="flex-1" />
         {c.espera_equipo ? (
-          <span className="flex min-w-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800">
+          <span className="flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800">
             <UserRound aria-hidden="true" className="h-3 w-3 shrink-0" />
-            <span className="truncate">
+            <span className="max-w-24 truncate">
               Para {c.asignada_nombre?.trim().split(/\s+/)[0] ?? "el equipo"}
             </span>
           </span>

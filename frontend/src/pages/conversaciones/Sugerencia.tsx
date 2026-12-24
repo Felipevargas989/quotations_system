@@ -40,12 +40,14 @@ export default function Sugerencia({
     retry: false,
   });
   const ensena = useAuth().permisos.includes("belia_ensenar");
-  const [dato, setDato] = useState("");
+  // `null`: la caja está cerrada.
+  const [dato, setDato] = useState<string | null>(null);
+  const falta = (dato ?? "").trim().length < 10;
   const conDato = useMutation({
     mutationFn: ({ s, guardar }: { s: number; guardar: boolean }) =>
-      responderConDato(chat, s, { texto: dato.trim(), guardar }),
+      responderConDato(chat, s, { texto: (dato ?? "").trim(), guardar }),
     onSuccess: (nueva, { guardar }) => {
-      setDato("");
+      setDato(null);
       qc.setQueryData(llave, nueva);
       if (guardar) {
         toast.success("BelIA lo aprendió");
@@ -134,9 +136,19 @@ export default function Sugerencia({
         {s.no_supo && (
           <p className="mt-1 text-xs text-gray-600">
             <span className="font-medium">No lo sabía:</span> {s.no_supo}
+            {ensena && dato === null && (
+              <button
+                type="button"
+                disabled={ocupada}
+                onClick={() => setDato("")}
+                className="ml-2 font-medium text-violet-700 hover:underline disabled:opacity-50"
+              >
+                Enseñarle
+              </button>
+            )}
           </p>
         )}
-        {s.no_supo && ensena && (
+        {s.no_supo && ensena && dato !== null && (
           <form
             className="mt-2 rounded-lg border border-violet-200 bg-white p-2"
             onSubmit={(e) => {
@@ -145,6 +157,7 @@ export default function Sugerencia({
             }}
           >
             <textarea
+              autoFocus
               value={dato}
               onChange={(e) => setDato(e.target.value)}
               rows={2}
@@ -157,7 +170,7 @@ export default function Sugerencia({
             <div className="mt-1.5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
-                disabled={ocupada || dato.trim().length < 10}
+                disabled={ocupada || falta}
                 onClick={() => conDato.mutate({ s: s.id, guardar: false })}
                 className="whitespace-nowrap rounded-lg border border-gray-200 px-3 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
@@ -165,7 +178,7 @@ export default function Sugerencia({
               </button>
               <button
                 type="submit"
-                disabled={ocupada || dato.trim().length < 10}
+                disabled={ocupada || falta}
                 className="whitespace-nowrap rounded-lg bg-violet-600 px-3 py-1 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50"
               >
                 {conDato.isPending ? "Escribiendo…" : "Enseñar"}

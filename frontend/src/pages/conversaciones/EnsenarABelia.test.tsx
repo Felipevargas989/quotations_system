@@ -106,7 +106,8 @@ it("enseña desde una pregunta que no supo, y la pregunta sale", async () => {
 
 it("en el chat: solo esta vez no lo guarda", async () => {
   con(sugerencia);
-  fireEvent.change(await screen.findByLabelText("La respuesta que no sabía"), {
+  fireEvent.click(await screen.findByRole("button", { name: "Enseñarle" }));
+  fireEvent.change(screen.getByLabelText("La respuesta que no sabía"), {
     target: { value: "No tenemos sauna." },
   });
   fireEvent.click(screen.getByRole("button", { name: "Solo esta vez" }));
@@ -123,6 +124,6 @@ it("a otra persona no le aparece la caja para enseñar", async () => {
   con(sugerencia);
   await screen.findByText("Lo consultamos");
   expect(
-    screen.queryByLabelText("La respuesta que no sabía"),
+    screen.queryByRole("button", { name: "Enseñarle" }),
   ).not.toBeInTheDocument();
 });
