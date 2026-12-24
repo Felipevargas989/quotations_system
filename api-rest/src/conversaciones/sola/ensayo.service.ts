@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import type { User } from 'src/users/entities/user.entity';
-import { ConversacionesRepository } from '../conversaciones.repository';
+import {
+  ConversacionesRepository,
+  type Canal,
+} from '../conversaciones.repository';
 import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
 import { AtiendeSolaService } from './atiende-sola.service';
 
@@ -22,11 +25,7 @@ export class EnsayoService {
   ) {}
 
   async nuevo(user: User) {
-    const canal = (await this.chats.canales(user.company_id)).find(
-      (c) => c.tipo === 'prueba' && c.activo,
-    );
-    if (!canal)
-      throw new BadRequestException('Aquí no hay un canal de prueba.');
+    const canal = (await this.suCanal(user)) ?? (await this.crearCanal(user));
     const cuando = new Date().toLocaleString('es-CL', {
       timeZone: 'America/Santiago',
       day: '2-digit',
@@ -40,6 +39,37 @@ export class EnsayoService {
       `ensayo-${randomUUID()}`,
       `Ensayo ${cuando}`,
     );
+  }
+
+  private async suCanal(user: User) {
+    return (await this.chats.canales(user.company_id)).find(
+      (c) => c.tipo === 'prueba' && c.activo && this.loVe(user, c),
+    );
+  }
+
+  private loVe(user: User, canal: Pick<Canal, 'solo_para'>) {
+    return !canal.solo_para || canal.solo_para.includes(user.id);
+  }
+
+  /** La primera vez se hace solo, a la vista de quien ensaya y nadie más. */
+  private async crearCanal(user: User) {
+    await this.chats.guardarCanal({
+      company_id: user.company_id,
+      tipo: 'prueba',
+      nombre: 'Ensayos con BelIA',
+      id_externo: `ensayo-${String(user.company_id)}`,
+      pagina_id: null,
+      llave_cifrada: null,
+      conectado_por_nombre: user.full_name,
+      solo_para: [user.id],
+    });
+    const nuevo = await this.suCanal(user);
+    if (!nuevo) throw new BadRequestException('No se pudo abrir el ensayo.');
+    // En un ensayo la reserva es simulada: la hace sola.
+    await this.chats.cambiarCanal(nuevo.id, user.company_id, {
+      reserva_sola: true,
+    });
+    return nuevo;
   }
 
   async escribir(user: User, id: number, escrito: string) {
@@ -69,7 +99,7 @@ export class EnsayoService {
     const canal = (await this.chats.canales(user.company_id)).find(
       (c) => c.id === chat?.canal_id,
     );
-    if (!chat || canal?.tipo !== 'prueba')
+    if (!chat || canal?.tipo !== 'prueba' || !this.loVe(user, canal))
       throw new NotFoundException('Ese ensayo no existe.');
     return { chat, canal };
   }
