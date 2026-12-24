@@ -180,7 +180,11 @@ describe('PermisosService', () => {
       expect(deCamila).toContain('catalogo');
       expect(deCamila).toContain('facturacion_eventos');
       // Y nada más cambia.
-      const reservados = ['catalogo_productos', 'facturacion_ya_facturado'];
+      const reservados = [
+        'belia_ensenar',
+        'catalogo_productos',
+        'facturacion_ya_facturado',
+      ];
       expect(deCamila).toEqual(deFelipe.filter((p) => !reservados.includes(p)));
     });
 

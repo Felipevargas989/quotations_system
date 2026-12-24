@@ -8,6 +8,7 @@ import {
   type Conversacion,
 } from '../conversaciones.repository';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
+import { soloEnsaya } from '../cotizaciones/datos-del-evento';
 import {
   avisoDePago,
   avisoDePlazoCumplido,
@@ -244,7 +245,15 @@ export class AtiendeSolaService {
     const yo = this.quien(empresa);
     try {
       if (c?.estado === 'preparada') {
-        const lista = await this.cotizaciones.crear(yo, chat, c.id);
+        if (soloEnsaya(canal)) {
+          await this.pasar(
+            empresa,
+            chat,
+            'Ensayo: con un cliente, aquí creo la cotización con estos datos.',
+          );
+          return false;
+        }
+        const lista = await this.cotizaciones.crear(yo, canal, chat, c.id);
         const n = String(lista.cotizacion?.quotation_number ?? '');
         const total = Number(lista.cotizacion?.total_amount) || 0;
         if (canal.cotiza_sola && !lista.por_revisar.length) return true;
@@ -328,6 +337,7 @@ export class AtiendeSolaService {
         retoma && (chat.estado === 'nueva' || chat.estado === 'belia')
           ? chat.estado
           : null,
+      espera_equipo_en: new Date().toISOString(),
       pospuesta_hasta: null,
       sin_leer: 1,
     });

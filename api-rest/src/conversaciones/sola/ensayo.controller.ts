@@ -2,7 +2,7 @@ import { Body, Controller, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { IsIn, IsString, MaxLength, MinLength } from 'class-validator';
 import { CurrentUser } from 'src/auth';
 import { Derecho } from 'src/auth/derecho.decorator';
-import { DentroDe } from 'src/auth/permiso.decorator';
+import { Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { EnsayoService } from './ensayo.service';
@@ -19,10 +19,11 @@ class SimularDto {
   que: 'pagar' | 'vencer';
 }
 
-/** Escribirle a BelIA como si fuera un cliente (doc 28 §26). */
+/** Escribirle a BelIA como si fuera un cliente (doc 28 §26 y §44). Es parte
+ *  de enseñarle: solo el súper administrador. */
 @Derecho('conversaciones')
 @Roles(...ADMIN_ONLY)
-@DentroDe('conversaciones')
+@Permiso('belia_ensenar')
 @Controller('conversaciones/ensayo')
 export class EnsayoController {
   constructor(private readonly ensayo: EnsayoService) {}

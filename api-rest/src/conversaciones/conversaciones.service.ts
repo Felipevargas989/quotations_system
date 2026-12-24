@@ -45,6 +45,7 @@ import {
 } from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
 import { NombreDelContacto } from './nombre-del-contacto';
+import { conLaMarca, filtroParaElEquipo } from './para-el-equipo';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
@@ -179,6 +180,11 @@ export class ConversacionesService {
     if (m.editado && (await this.repo.corregir(canal, m))) return;
 
     const r = await this.repo.recibir(canal, m);
+    // Alguien del equipo contestó desde el teléfono.
+    if (r.nuevo && m.sentido === 'sale')
+      await this.repo.cambiar(r.conversacion_id, canal.company_id, {
+        espera_equipo_en: null,
+      });
     // El nombre se pide aparte: Meta espera la respuesta en 5 segundos.
     if (r.nuevo && r.sin_nombre)
       void this.nombres.poner(canal, r.conversacion_id, m.contacto, m.nombre);
@@ -216,24 +222,44 @@ export class ConversacionesService {
 
   // ---- La bandeja ----
 
-  async bandeja(user: User, o: Omit<Filtro, 'persona'>) {
+  async bandeja(
+    user: User,
+    {
+      espera,
+      ...o
+    }: Omit<Filtro, 'persona' | 'paraElEquipo'> & {
+      espera?: 'equipo';
+    },
+  ) {
     const canales = await this.canales(user);
     const ids = canales.map((c) => c.id);
-    const [conversaciones, sinResponder] = await Promise.all([
-      this.repo.lista(user.company_id, ids, { ...o, persona: user.id }),
-      this.repo.cuantasSinResponder(user.company_id, ids),
+    const paraElEquipo = filtroParaElEquipo(canales);
+    const [lista, sinResponder, esperan] = await Promise.all([
+      this.repo.lista(user.company_id, ids, {
+        ...o,
+        persona: user.id,
+        ...(espera && { paraElEquipo }),
+      }),
+      this.repo.cuantas(user.company_id, ids),
+      this.repo.cuantas(user.company_id, ids, paraElEquipo),
     ]);
-    return { conversaciones, sin_responder: sinResponder, canales };
+    return {
+      conversaciones: conLaMarca(canales, lista),
+      sin_responder: sinResponder,
+      para_el_equipo: esperan,
+      canales,
+    };
+  }
+
+  /** Quienes pueden tener un chat a cargo, para filtrar por persona. */
+  async equipoDeLaBandeja(user: User) {
+    const canales = await this.canalesDe(user);
+    return this.permisos.quienesVenAlguno(user.company_id, canales);
   }
 
   async sinResponder(user: User) {
-    const canales = await this.canalesDe(user);
-    return {
-      sin_responder: await this.repo.cuantasSinResponder(
-        user.company_id,
-        canales.map((c) => c.id),
-      ),
-    };
+    const ids = (await this.canalesDe(user)).map((c) => c.id);
+    return { sin_responder: await this.repo.cuantas(user.company_id, ids) };
   }
 
   async chat(id: number, user: User) {
@@ -356,6 +382,10 @@ export class ConversacionesService {
       asignada_a: quien?.id ?? null,
       asignada_nombre: quien?.nombre ?? null,
       vuelve_a: null,
+      // Derivado a otra persona: queda marcado hasta que alguien conteste.
+      ...(quien && quien.id !== user.id && conversacion.estado !== 'cerrada'
+        ? { espera_equipo_en: new Date().toISOString() }
+        : {}),
       // Con alguien a cargo, BelIA deja de contestar.
       ...(quien && conversacion.estado !== 'cerrada'
         ? { estado: 'persona' as const }
@@ -383,7 +413,6 @@ export class ConversacionesService {
     );
   }
 
-  /** El chat y su canal. Uno de un canal que no ve, para ella no existe. */
   /** El chat y su canal, si esa persona lo ve. Lo pide toda puerta. */
   async exigir(
     id: number,
@@ -433,6 +462,7 @@ export class ConversacionesService {
       estado,
       pospuesta_hasta: null,
       vuelve_a: null,
+      ...(estado === 'persona' ? {} : { espera_equipo_en: null }),
       ...(estado === 'cerrada' ? { sin_leer: 0 } : {}),
       ...(estado === 'belia'
         ? { asignada_a: null, asignada_nombre: null }
@@ -541,9 +571,9 @@ export class ConversacionesService {
   // ---- La cotización que dejó lista BelIA (doc 28 §32) ----
 
   async crearCotizacion(id: number, user: User, cual: number) {
-    const { conversacion } = await this.exigir(id, user);
+    const { conversacion, canal } = await this.exigir(id, user);
     await this.cotizaciones.exigirQueLaVea(user, id, cual);
-    await this.cotizaciones.crear(user, conversacion, cual);
+    await this.cotizaciones.crear(user, canal, conversacion, cual);
     return this.cotizaciones.delChat(user, id);
   }
 

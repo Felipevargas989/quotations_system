@@ -1718,3 +1718,54 @@ cliente quedaba esperando una devolución que quizás no le tocaba. Ahora la dic
 mismo mensaje en que lo pasa, sin resolver su caso: la excepción es del equipo. Si no
 pregunta por la plata, no se la nombra. Es solo de cabañas reservadas directo. Está en
 `COMO_SE_ATIENDE.md`; sin migración ni código.
+
+## 43. Lo que espera a una persona, y enseñarle a BelIA (24-12-2026)
+
+Felipe: *«cuando un chat sea derivado a alguien del equipo, debe estar marcado de
+alguna manera, y debo poder filtrar todos los que debe atender una persona»* y *«el
+entrenar a Belia debe ser un rol exclusivo mío»*.
+
+**La marca.** Borde ámbar y «Para el equipo», o «Para Camila» si tiene a alguien a
+cargo. El filtro «Estado» trae «Para el equipo» con su número, que es el que se ve sin
+abrir la lista. «A cargo» trae además a cada persona que ve los canales.
+
+| Un chat espera a una persona si | |
+|---|---|
+| BelIA lo pasó, o alguien se lo asignó a otra persona | aunque lo último sea el «lo consultamos» de BelIA |
+| El cliente escribió y ahí BelIA no contesta sola | lo lleva una persona, el canal solo sugiere, o es de día en uno de noche |
+
+- Antes, un derivado no salía en «Sin responder» si lo último era el mensaje de BelIA.
+- `conversaciones.espera_equipo_en` (migración 269) se borra cuando alguien del
+  equipo contesta (también desde el teléfono), lo cierra o se lo deja a BelIA. Tomarlo
+  o leerlo no la borra: el cliente sigue esperando.
+- La lista y el filtro usan la misma regla (`para-el-equipo.ts`).
+
+**Enseñar a BelIA** (botón en Conversaciones): las reglas que tiene, y lo que le
+preguntaron y no supo. En el chat, bajo «No lo sabía», se escribe la respuesta:
+«Enseñar» la guarda, «Solo esta vez» no. En los dos casos BelIA escribe de nuevo su
+sugerencia y **no la manda**.
+
+- Las reglas son lecciones (`cerebro_lecciones`) con la tarea nueva `atender`. Valen
+  desde la respuesta siguiente, sin publicar nada. Cambiar una deja la anterior
+  olvidada: nada se borra.
+- **Un monto escrito en una regla cuenta como aprobado.** Los de cabañas siguen
+  saliendo de Aloha: no se escriben ahí.
+- **Solo el súper administrador** (`belia_ensenar`, reservado, doc 22 §10). Lo mismo
+  para las respuestas guardadas que ella manda sola y para aprobar lo que propone
+  aprender en su chat (antes, cualquier administrador). La «Guía de la casa» de Mi
+  empresa sigue siendo de administración: no la lee al atender clientes.
+
+## 44. «Ensayar con BelIA» en producción (24-12-2026)
+
+Felipe: *«por qué el botón de ensayar con Belia no está en producción»* y *«Sí,
+tráelo»*. Sirve para probar lo que se le enseña, con los precios reales de Aloha.
+Sin migración.
+
+- **Solo el súper administrador** (`belia_ensenar`): es parte de enseñarle.
+- El canal de prueba se crea solo la primera vez, visible solo para quien ensaya.
+- **Nada de un ensayo queda en el negocio.** La reserva, el link y el pago ya eran
+  simulados (§26). La cotización no se crea, ni su cliente (`soloEnsaya`): BelIA junta
+  los datos, deja la tarjeta y pasa el chat con una nota. Solo el laboratorio, con
+  `EMAILS_SILENCED=1`, la crea para probarla entera.
+- Gasta del cupo de IA como cualquier chat, y lo que no supo en un ensayo también
+  aparece en «Le preguntaron y no supo».
