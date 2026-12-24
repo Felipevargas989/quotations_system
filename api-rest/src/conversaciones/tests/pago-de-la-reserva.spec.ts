@@ -263,7 +263,11 @@ describe('lo que sabe BelIA', () => {
       fila: { ...VIGENTE, link_pago: LINK.checkout_url, link_monto: 78000 },
     }).servicio.paraBelia(1, 7);
     expect(r).toMatchObject({
-      datos: { para_confirmar: 78000, como_pagar: LINK.checkout_url },
+      datos: {
+        para_confirmar: 78000,
+        como_pagar: LINK.checkout_url,
+        si_ya_pago: expect.stringContaining('hasta 30 minutos') as string,
+      },
       montos: [156000, 78000],
       enlaces: [LINK.checkout_url],
       hecha: true,

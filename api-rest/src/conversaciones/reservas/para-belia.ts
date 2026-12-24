@@ -90,6 +90,10 @@ export const reservaParaBelia = (
       para_confirmar: noche,
       ...(r.vence_en ? { plazo_para_pagar: cuando(r.vence_en) } : {}),
       como_pagar: r.link_pago ?? 'El equipo le va a mandar el link de pago.',
+      ...(r.link_pago && {
+        si_ya_pago:
+          'Si dice que pagó o manda una foto después del link: dale las gracias, dile que su pago se está confirmando, que puede demorar hasta 30 minutos y que le avisamos por aquí apenas esté listo. No digas que ya está recibido. Pasa el chat.',
+      }),
     },
     [noche],
     r.link_pago ? [r.link_pago] : [],

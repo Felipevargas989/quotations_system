@@ -1852,6 +1852,10 @@ del comprobante ya había pasado el chat a una persona. Sin migración.
   momento (`AlohaService.alMoverse` → `PagoDeLaReservaService.alAvisar`). El reloj de 5
   minutos queda de respaldo. No acorta lo que Aloha tarde en registrar el pago: ese
   día fueron al menos 24 minutos, contra menos de 8 en otros dos.
+- **«Tu pago se está confirmando».** Felipe, el mismo día: que se sepa que el pago va
+  en proceso y que puede tardar hasta 30 minutos. Lo dice el mensaje del link
+  (`avisoDeReserva`) y, si el cliente avisa que pagó o manda una foto, BelIA lo repite
+  (`si_ya_pago`) y pasa el chat igual.
 - **Siempre se le dice,** lo lleve quien lo lleve y también si la reserva la aprobó una
   persona. El chat no cambia de manos y lo que el cliente había escrito sigue
   esperando al equipo. Si no sale (24 horas), queda la nota de siempre.
