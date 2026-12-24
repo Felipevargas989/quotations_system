@@ -1594,7 +1594,7 @@ Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, 
 
 Felipe: *«al cuadro del lado, ¿puede aparecer si hice algún evento con ellos, de
 cuánta gente fue, y si registro reservas? para ver como el historial del
-cliente»*. En el laboratorio, sin migración.
+cliente»*. A producción con su OK («súbelo», 23-12-2026), sin migración.
 
 - **Eventos con nosotros:** las aceptadas y realizadas, con la gente de cada una y
   arriba el resumen («2 eventos realizados · hasta 120 personas»). Lo demás va en
