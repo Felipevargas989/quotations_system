@@ -145,7 +145,7 @@ El pago se hace a mano en el portal del banco: el sistema muestra **una persona 
     - Si no queda nada liquidado, responde 400 diciendo cuántas jornadas esperan el cierre de su evento o de su día.
     - En la revisión, "Generar nómina" queda deshabilitado si `previa.sin_rut` trae a alguien.
 
-15. **"Generar nómina".** La mutación `generar` llama a `createPayroll` → `POST /people/payrolls` `{label: "Nómina <fecha>", quotation_ids, dias}` (`CreatePayrollDto`) → `PeopleService.createPayroll`:
+15. **"Generar nómina".** Pregunta «¿Ya la cargaste al banco?» y recién con el sí genera; si se generó por error, «Reabrir» devuelve todo a por pagar (doc 10 §29). La mutación `generar` llama a `createPayroll` → `POST /people/payrolls` `{label: "Nómina <fecha>", quotation_ids, dias}` (`CreatePayrollDto`) → `PeopleService.createPayroll`:
     1. `reunirLiquidado` otra vez. Se paga lo que dice la base en ese instante, no lo que se vio en la revisión.
     2. Si alguna fila es de una persona sin `people.rut`: 400 con los nombres.
     3. `PeopleRepository.createPayroll` inserta en `payrolls` (`company_id`, `label`).

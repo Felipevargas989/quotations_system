@@ -12,6 +12,7 @@ import { PropinaDeOtrosEventosRepository } from './propina-de-otros-eventos.repo
 import { PropinaDeOtrosEventosService } from './propina-de-otros-eventos.service';
 import { PropinaRepartidaRepository } from './propina-repartida.repository';
 import { PropinaRepartidaService } from './propina-repartida.service';
+import { ReabrirNominaService } from './reabrir-nomina.service';
 import { TareasDelDiaRepository } from './tareas-del-dia.repository';
 import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaRepository } from './tipo-de-persona.repository';
@@ -40,6 +41,7 @@ import { TurnosService } from './turnos/turnos.service';
     AnticipoService,
     PagoEnElBancoService,
     PagoEnElBancoRepository,
+    ReabrirNominaService,
     TareasDelDiaService,
     TareasDelDiaRepository,
     // El link para confirmar turnos (doc 10 §27).

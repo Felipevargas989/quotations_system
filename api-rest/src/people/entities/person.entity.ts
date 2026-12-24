@@ -200,6 +200,11 @@ export class Payroll {
    *  la jornada (migración 219, doc 10 §18). */
   tipo?: 'nomina' | 'anticipo';
   created_at: Date;
+  /** Reabierta (migración 268, doc 10 §29): quién, cuándo y qué llevaba. */
+  reabierta_at?: Date | string | null;
+  reabierta_por?: string | null;
+  reabierta_personas?: number | null;
+  reabierta_total?: number | null;
 }
 
 /** El pago persona a persona de una nómina. Jornada y propina van POR
