@@ -40,8 +40,18 @@ export class PagoEnElBancoService {
   }
 
   private async pagosDe(payrollId: number, companyId: number) {
-    await this.people.findPayroll(payrollId, companyId);
+    await this.exigirVigente(payrollId, companyId);
     return this.people.findPagos(payrollId, companyId);
+  }
+
+  /** Una pestaña vieja no paga en una nómina reabierta (doc 10 §29). */
+  private async exigirVigente(payrollId: number, companyId: number) {
+    const nomina = await this.people.findPayroll(payrollId, companyId);
+    if (nomina.reabierta_at) {
+      throw new BadRequestException(
+        'Esta nómina se reabrió: sus pagos volvieron a Liquidaciones por pagar',
+      );
+    }
   }
 
   async seleccionar(
@@ -90,7 +100,7 @@ export class PagoEnElBancoService {
 
   /** Marcar o desmarcar a mano una persona (zona de riesgo 14). */
   async marcarPago(payrollId: number, dto: PagoDto, companyId: number) {
-    await this.people.findPayroll(payrollId, companyId);
+    await this.exigirVigente(payrollId, companyId);
     return this.people.upsertPago(
       companyId,
       payrollId,

@@ -1523,8 +1523,11 @@ export class PeopleService {
         pagadas,
         seleccionadas,
         total,
-        estado:
-          suyos.length > 0 && pagadas === suyos.length ? 'pagada' : 'banco',
+        estado: n.reabierta_at
+          ? 'reabierta'
+          : suyos.length > 0 && pagadas === suyos.length
+            ? 'pagada'
+            : 'banco',
       };
     });
   }

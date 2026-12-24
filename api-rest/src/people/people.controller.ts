@@ -57,6 +57,7 @@ import { PagoEnElBancoService } from './pago-en-el-banco.service';
 import { PeopleService } from './people.service';
 import { PropinaDeOtrosEventosService } from './propina-de-otros-eventos.service';
 import { PropinaRepartidaService } from './propina-repartida.service';
+import { ReabrirNominaService } from './reabrir-nomina.service';
 import { TareasDelDiaService } from './tareas-del-dia.service';
 import { TipoDePersonaService } from './tipo-de-persona.service';
 import { TurnosService } from './turnos/turnos.service';
@@ -88,6 +89,7 @@ export class PeopleController {
     private readonly tareas: TareasDelDiaService,
     // El pago sigue al banco: seleccionar y aprobar (doc 10 §22).
     private readonly pagoEnElBanco: PagoEnElBancoService,
+    private readonly reabrirNominaService: ReabrirNominaService,
     // El link para confirmar turnos (doc 10 §27).
     private readonly turnos: TurnosService,
   ) {
@@ -605,6 +607,17 @@ export class PeopleController {
       `POST /people/payrolls/${id}/aprobar ${dto.person_ids.length} fichas`,
     );
     return this.pagoEnElBanco.aprobar(+id, dto, user.company_id);
+  }
+
+  /** «Reabrir» una nómina que no se cargó al banco (doc 10 §29). */
+  @Permiso('personal')
+  @Post('payrolls/:id/reabrir')
+  reabrirNomina(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    this.logger.info(`POST /people/payrolls/${id}/reabrir`);
+    return this.reabrirNominaService.reabrir(id, user);
   }
 
   // ---- El historial de una persona (su pestaña de Pagos) ----

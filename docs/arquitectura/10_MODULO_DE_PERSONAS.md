@@ -332,6 +332,8 @@ Liquidación es puramente operativa"*. Las reglas:
   — la pantalla no ofrece el botón (la ficha viaja con `en_nomina`) y
   el backend lo rechaza igual. Da lo mismo si la nómina ya se pagó en
   el banco o no: entró a nómina, se bloqueó.
+  **Desde el 23-12-2026 hay una salida: reabrir la nómina entera, solo si
+  nadie está pagado ni seleccionado (§29).**
 - **Arriba, tres gráficos** (elegidos el 24-08): en nóminas por mes
   (jornadas vs propinas, barras apiladas), quiénes más reciben (top 5,
   6 meses), y propina promedio por día de restaurante contando SOLO los
@@ -2417,3 +2419,41 @@ hacemos o a los demás fichas»*.
 
 Piezas: `utils/estiloDeLaHoja.ts` (los estilos), `EncabezadoDeLaHoja.tsx`,
 `imprimirHoja(nodo, titulo, marca)` y `lugarDelCargo` en `planPorCargo.ts`.
+
+## 29. REABRIR LA NÓMINA QUE NO SE CARGÓ AL BANCO (23-12-2026, en el laboratorio; migración 268)
+
+Felipe: *«la nómina 23-12-2026, me pasó lo mismo: pinché y no cargué al
+banco. Tenemos que hacer un botón de reabrir o una confirmación de que
+estás seguro que cargaste esto al banco»*. Eran 50 personas por
+$5.791.625. El 18-12 le pasó con la nómina 18 (50 personas, $3.931.500) y
+se deshizo por SQL. Quedaron las dos cosas:
+
+- **«Generar nómina» pregunta primero.** Donde estaba el botón sale
+  «Nómina 23-12-2026 · 50 personas · $5.791.625. ¿Ya la cargaste al banco?».
+  «Sí, ya la cargué» genera; «No» deja la ventana abierta. El anticipo no
+  pregunta: se genera y se paga después, desde la nómina.
+- **«Reabrir», en la nómina abierta**, al lado de «Pagar una a una». Avisa que
+  si ya se cargó se pagaría dos veces, y pide confirmar. Sus eventos y días
+  vuelven a «Liquidaciones por pagar», todavía liquidados.
+
+**Cuándo no se puede:** si una sola persona está pagada o seleccionada en el
+banco, si es un anticipo o si ya se reabrió. El botón no sale, el motor lo
+rechaza y la base lo vuelve a revisar con las filas tomadas.
+
+**Queda registro.** La nómina no se borra: `payrolls` guarda
+`reabierta_at`, `reabierta_por`, `reabierta_por_id`, `reabierta_personas` y
+`reabierta_total`, y la lista la muestra como «Reabierta», sin abrirse. Una
+pestaña vieja no puede pagar en ella (`exigirVigente`).
+
+**Todo o nada:** la función `reabrir_nomina` suelta los sellos y la foto de
+lo pagado (§15.1) y quita a su gente en una sola transacción.
+
+**Quién puede:** el que puede generar la nómina (`@Permiso('personal')`).
+
+Reemplaza en parte el *«en nómina no hay vuelta atrás»* del 24-08: sigue
+valiendo desde que alguien está pagado o seleccionado.
+
+Piezas: `reabrir-nomina.service.ts`, `utils/reabrir-nomina.ts`,
+`PagoEnElBancoRepository.reabrirNomina`; en la pantalla `GenerarNomina.tsx` y
+`ReabrirNomina.tsx`. Pruebas: `reabrir-nomina.spec.ts` y
+`ReabrirNomina.test.tsx`. La 268 va **antes** del motor.
