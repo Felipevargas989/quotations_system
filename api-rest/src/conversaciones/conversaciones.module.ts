@@ -22,6 +22,7 @@ import { ConversacionesRepository } from './conversaciones.repository';
 import { ConversacionesService } from './conversaciones.service';
 import { CotizacionesDelChatRepository } from './cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
+import { HayLugarService } from './cotizaciones/hay-lugar.service';
 import { EnsenarController } from './ensenar/ensenar.controller';
 import { EnsenarService } from './ensenar/ensenar.service';
 import { MetaClient } from './meta/meta.client';
@@ -80,6 +81,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     // La cotización de un evento, desde el chat (doc 28 §32).
     CotizacionesDelChatService,
     CotizacionesDelChatRepository,
+    HayLugarService,
     // Contesta, reserva y cotiza sola (doc 28 §26 y §31).
     AtiendeSolaService,
     EnsayoService,

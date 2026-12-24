@@ -211,7 +211,7 @@ export default function ConfigurarCanal({
             detalle={
               c.cotiza_sola
                 ? "Cuando responde sola, crea la cotización y manda el PDF por el chat."
-                : "La deja armada y una persona la manda."
+                : "Junta los datos y una persona la crea y la manda."
             }
             motivo={faltaParaCotizar}
           >

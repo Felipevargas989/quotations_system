@@ -1452,7 +1452,7 @@ ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 
 | Cómo está el canal | Qué pasa |
 |---|---|
 | Sugiere | La tarjeta del chat muestra los datos. Una persona aprieta «Crear cotización» y después «Enviar por el chat» |
-| Responde sola, interruptor apagado | BelIA la crea y la arma; pasa el chat para que una persona la mande |
+| Responde sola, interruptor apagado | BelIA junta los datos y pasa el chat; una persona la crea y la manda (§52) |
 | Responde sola, interruptor prendido | BelIA la crea, la arma y la manda, salvo lo de abajo |
 
 **No la manda sola, y pasa el chat diciendo por qué, si:**
@@ -1924,3 +1924,27 @@ que **nace apagado**.
 - **Para probarlo:** los relojes no corren en el laboratorio. En un ensayo, «Simular que
   no contesta» adelanta el tiempo: la primera vez BelIA le escribe y la segunda se
   cierra. Funciona aunque el interruptor esté apagado.
+
+## 52. Antes de cotizar, ver si hay lugar (24-12-2026)
+
+La 898 (15 personas, 5 al 7 de marzo de 2027) se armó y se mandó con el complejo
+tomado por Joker (873, 4 al 10) y ninguna cabaña libre en Aloha. La tarjeta avisaba
+«ya hay un evento aceptado», sin decir cuál, y nada lo impedía. Felipe: *«tiene que
+haber un cruce, decirle justo en esa fecha no tengo disponible antes de enviarle la
+cotización»*. Sin migración.
+
+- **`HayLugarService`** cruza la fecha con los eventos aceptados y, si alojan, con el
+  cupo de las cabañas libres en Aloha todas esas noches.
+
+| Qué encuentra | Qué pasa |
+|---|---|
+| No caben en las cabañas, o hay otro evento con exclusividad | No hay lugar: BelIA lo dice y ofrece los mismos días de otra semana |
+| Caben, pero hay otro evento | Sigue, y lo mira una persona: dos eventos pueden convivir |
+| Aloha no contesta | No se afirma nada: lo mira una persona |
+
+- **Cuándo se mira:** apenas se sabe la fecha y cuántos son (`ver_fecha_de_grupo`), al
+  dejar los datos listos y otra vez al mandar. Sin lugar no sale, aunque la mande una
+  persona.
+- Al equipo se le dice quién está y en qué fechas; al cliente, nunca.
+- **«Cotizar eventos» apagado ya no crea nada:** BelIA deja los datos y una persona
+  aprieta «Crear cotización». Cambia la segunda fila de la tabla del §32.
