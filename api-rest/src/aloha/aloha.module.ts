@@ -39,6 +39,8 @@ import { ReservasDeAlohaRepository } from './reservas.repository';
   // Facturación las usa para «Por boletear» (doc 26 §4).
   // Cotizaciones libera las cabañas al anular o cambiar la fecha (§5.2).
   exports: [
+    // Avisa al chat apenas se mueve una reserva (doc 28 §48).
+    AlohaService,
     AlohaClient,
     // Anular el link de una reserva del chat (doc 28 §23).
     LinksDePagoClient,
