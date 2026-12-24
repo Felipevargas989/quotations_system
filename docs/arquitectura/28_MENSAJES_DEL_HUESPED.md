@@ -1,7 +1,8 @@
 # 28 · Los mensajes del huésped en las plataformas
 
 Estado: **los seis textos, APROBADOS por Felipe el 21-12-2026** (*«Apruebo los
-textos»*). Quedan preguntas abiertas (§7) y nada está
+textos»*). El párrafo
+del pago (2A y 2C), aprobado el 22-12. Quedan preguntas abiertas (§7) y nada está
 configurado en Aloha ni en las plataformas. Es la rama 3 del árbol de
 `28_CONVERSACIONES_CON_BELIA.md` (§12). Son mensajes del chat de Booking,
 Airbnb, Expedia y Agoda; no son correos.
@@ -58,8 +59,8 @@ usted, y «buen viaje» antes de llegar.
 
 ## 3. Los seis textos
 
-**Variables:** [NOMBRE], [LLEGADA], [SALIDA], [CABAÑA] y [WHATSAPP OFICIAL].
-El número oficial se escribe sin enlace. Los nombres de las variables en cada
+**Variables:** [NOMBRE], [LLEGADA], [SALIDA] y [CABAÑA]. El número oficial va
+escrito, sin enlace. Los nombres de las variables en cada
 sistema están en el §6.
 
 | N° | Mensaje | Cuándo sale | Booking | Airbnb | Expedia | Agoda |
@@ -87,7 +88,7 @@ nunca salga el checkout antes que la confirmación, como pasó en Booking.
 
 > Hola [NOMBRE]. Gracias por elegir Valle del Sol Quillón.
 >
-> Para responderte más rápido, escríbenos por WhatsApp al [WHATSAPP OFICIAL] con tu nombre y tu fecha de llegada. Atendemos todos los días de 9:00 a 19:00 horas.
+> Para responderte más rápido, escríbenos por WhatsApp al +56 9 7670 5424 con tu nombre y tu fecha de llegada. Atendemos todos los días de 9:00 a 19:00 horas.
 >
 > Los cambios de fecha y las cancelaciones se piden en Booking.
 
@@ -95,7 +96,7 @@ nunca salga el checkout antes que la confirmación, como pasó en Booking.
 
 > Hola [NOMBRE]. Gracias por elegir Valle del Sol Quillón.
 >
-> Si necesitas ayuda con tu llegada o durante tu estadía, puedes escribirnos por este chat o por WhatsApp al [WHATSAPP OFICIAL]. Atendemos todos los días de 9:00 a 19:00 horas.
+> Si necesitas ayuda con tu llegada o durante tu estadía, puedes escribirnos por este chat o por WhatsApp al +56 9 7670 5424. Atendemos todos los días de 9:00 a 19:00 horas.
 >
 > Los pagos y los cambios de tu reserva se hacen siempre en Airbnb.
 
@@ -121,7 +122,7 @@ nunca salga el checkout antes que la confirmación, como pasó en Booking.
 > Llegada: [LLEGADA], desde las 15:00 horas
 > Salida: [SALIDA], hasta las 12:00 horas
 >
-> Datos de pago: por la vía oficial. Escríbenos por WhatsApp al [WHATSAPP OFICIAL] y te indicamos el monto según tu tarifa.
+> Antes de tu llegada se paga el valor de una noche. Escríbenos por WhatsApp al +56 9 7670 5424 y te enviamos los datos de pago.
 >
 > Antes de tu llegada te enviaremos las reglas de la casa y cómo llegar.
 
@@ -143,12 +144,16 @@ nunca salga el checkout antes que la confirmación, como pasó en Booking.
 > Llegada: [LLEGADA], desde las 15:00 horas
 > Salida: [SALIDA], hasta las 12:00 horas
 >
-> Datos de pago: por la vía oficial. Escríbenos por este chat y te indicamos cómo seguir.
+> Antes de tu llegada se paga el valor de una noche. Escríbenos por este chat y te indicamos cómo seguir.
 >
 > Antes de tu llegada te enviaremos las reglas de la casa y cómo llegar.
 
 En 2A y 2C no dice «confirmada», porque el equipo informa que la reserva se
 asegura con el abono (pregunta 3).
+
+**El párrafo del pago de 2A y 2C cambió el 22-12-2026**, con el OK de Felipe
+(*«Apruebo el cambio»*): dice que se paga una noche antes de llegar
+(pregunta 3) y ya no «el monto según tu tarifa».
 
 ### 3. Reglas de la casa
 
@@ -173,7 +178,7 @@ asegura con el abono (pregunta 3).
 >
 > Cómo llegar: busca «Complejo Turístico Valle del Sol» en Waze. Estamos en Los Guindos 467, camino a Cerro Negro, Quillón. Al llegar, preséntate en recepción.
 >
-> Cuéntanos a qué hora llegas y la patente de tu vehículo, por WhatsApp al [WHATSAPP OFICIAL]. Recepción atiende hasta las 19:00 horas; si llegas más tarde, avísanos antes para recibirte.
+> Cuéntanos a qué hora llegas y la patente de tu vehículo, por WhatsApp al +56 9 7670 5424. Recepción atiende hasta las 19:00 horas; si llegas más tarde, avísanos antes para recibirte.
 >
 > Nuestro restaurante, Entre Pinos, atiende de 12:00 a 19:00 horas. Si piensas comer aquí, consúltanos antes si estará abierto ese día.
 >
@@ -321,15 +326,19 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
 
 ## 7. Preguntas para Felipe
 
-1. **¿Qué número es el oficial?** El 8585 o el WhatsApp 2. Los términos de
-   reserva publican además un tercero, el de la línea de reservas.
+1. **Respondida (21-12-2026).** Felipe: *«El WhatsApp 2»*, el que está
+   conectado a Aloha: **+56 9 7670 5424**, confirmado por él (*«Sí, es
+   ese»*). Ya está puesto en los textos de Booking y
+   Airbnb; los de Expedia y Agoda siguen sin número.
 2. **Respondida (21-12-2026).** Felipe: *«maqui y calafate son la 4 y 5 no
    tienen cocina»*. La línea «Tu cabaña no tiene cocina.» va en el mensaje 4
    de esas dos. La web les pone «Cocina equipada»: hay que corregirla.
-3. **¿Cuánto se paga antes de llegar en Booking y Expedia?** El mensaje dice
-   «el monto de la reserva», el equipo pide una noche y las tres reservas para
-   enero entraron con la tarifa no reembolsable, que según la política se paga
-   completa.
+3. **Respondida (21-12-2026).** En Booking y Expedia se paga una noche antes
+   de llegar. Felipe: *«Una noche»*. El mensaje que hoy sale en Booking dice
+   «el monto de la reserva»: se corrige al reemplazarlo. **Diferencia por
+   mirar en pantalla:** la política publicada en las plataformas dice pago
+   completo para la tarifa no reembolsable, que es la de las tres reservas de
+   enero.
 4. **¿El bozal se exige?** Los mensajes lo piden según el tamaño; las reglas
    nuevas no lo nombran. El texto propuesto no lo incluye.
 5. **¿Desde cuándo abre la piscina?** Una ficha dice 15 de diciembre y las
@@ -346,10 +355,20 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
 
 ## 8. Antes de configurar
 
-1. Textos aprobados el 21-12-2026. Falta que Felipe responda las preguntas 1
-   y 3 (la 2 está respondida).
+1. Textos aprobados el 21-12-2026. Las preguntas 1 a 3 están
+   respondidas y el párrafo del pago, aprobado el 22-12 (§3).
+   **Condición previa: que alguien atienda el WhatsApp 2 en Aloha** todos los
+   días de 9:00 a 19:00, como dicen los textos, y que se deje de responder ahí
+   «contáctenos al 8585». Al volver a medirlo el 21-12 había 42
+   conversaciones y 17 esperando respuesta, y ese mismo día se seguía
+   desviando. **Lo atiende recepción** (Felipe, 21-12-2026: *«Recepción»*).
+   **Todavía no está cumplida.** Falta avisarle a recepción, contestar los
+   chats que esperan y dejar de desviar al 8585. Sin esto, los mensajes con
+   número no se encienden.
+   Cada cambio en una plataforma necesita además el OK de Felipe.
 2. Mirar en pantalla los mensajes programados en Airbnb, Booking, Expedia,
    Agoda y los dos Aloha, y guardar una copia de cómo están.
-3. Confirmar ahí las reglas de Booking y Expedia que no se encontraron.
+3. Confirmar ahí las reglas de Booking y Expedia que no se encontraron, y qué
+   dice la política de la tarifa no reembolsable (pregunta 3).
 4. Apagar los mensajes antiguos al encender los nuevos, uno por plataforma.
 5. Revisar la primera reserva real de cada plataforma.
