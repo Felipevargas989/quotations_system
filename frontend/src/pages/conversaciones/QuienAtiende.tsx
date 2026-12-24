@@ -1,51 +1,112 @@
-import { useMutation } from "@tanstack/react-query";
-import { Sparkles, UserRound } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ChevronDown, Sparkles, UserRound, UserRoundX } from "lucide-react";
+import MenuDeAcciones, {
+  type AccionDelMenu,
+} from "../../components/MenuDeAcciones";
 import { toast } from "../../components/toast/Toast";
-import { quienAtiende } from "../../services/conversaciones.service";
+import { useAuth } from "../../contexts/AuthContext";
+import {
+  asignar,
+  getEquipo,
+  quienAtiende,
+  type Conversacion,
+} from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 
-/** Quién contesta este chat, y el botón para cambiarlo (doc 28 §31). */
+const ICONO = "w-4 h-4 shrink-0";
+
+/** Quién lleva el chat, BelIA o una persona, y a quién pasárselo: un solo
+ *  botón (doc 28 §50). Las personas son las que ven su canal. */
 export default function QuienAtiende({
-  chat,
+  conversacion: c,
   belia,
   sePuedeDejar,
   onCambio,
 }: {
-  readonly chat: number;
+  readonly conversacion: Conversacion;
+  /** Ahora contesta BelIA sola. */
   readonly belia: boolean;
   readonly sePuedeDejar: boolean;
   readonly onCambio: () => unknown;
 }) {
+  const { user } = useAuth();
+  const { data: equipo = [] } = useQuery({
+    queryKey: ["equipo-del-canal", c.canal_id],
+    queryFn: () => getEquipo(c.id),
+    staleTime: 60_000,
+  });
   const cambiar = useMutation({
-    mutationFn: (quien: "belia" | "persona") => quienAtiende(chat, quien),
+    mutationFn: (paso: () => Promise<unknown>) => paso(),
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo cambiar")),
     onSettled: onCambio,
   });
-  if (!belia && !sePuedeDejar) return null;
+  const cerrada = c.estado === "cerrada";
+  const esMio = !belia && c.asignada_a === user?.id;
+  const libre = !belia && !c.asignada_a;
+  const nombre = belia
+    ? "BelIA"
+    : esMio
+      ? "Tú"
+      : libre
+        ? "Sin asignar"
+        : (c.asignada_nombre ?? "Alguien");
+
+  const pasarA = (persona: string | null) => () =>
+    cambiar.mutate(() => asignar(c.id, persona));
+  const acciones: AccionDelMenu[] = [];
+  if (!cerrada && (belia || sePuedeDejar))
+    acciones.push({
+      texto: belia ? "BelIA" : "Que siga BelIA",
+      icono: <Sparkles className={`${ICONO} text-violet-700`} />,
+      actual: belia,
+      alElegir: () => cambiar.mutate(() => quienAtiende(c.id, "belia")),
+    });
+  const estoy = equipo.some((p) => p.id === user?.id);
+  if (esMio || estoy || (belia && !cerrada))
+    acciones.push({
+      texto: esMio ? "Lo llevas tú" : "Lo tomo yo",
+      icono: <UserRound className={`${ICONO} text-blue-700`} />,
+      actual: esMio,
+      alElegir: () =>
+        cambiar.mutate(() =>
+          belia || !estoy
+            ? quienAtiende(c.id, "persona")
+            : asignar(c.id, user?.id ?? null),
+        ),
+    });
+  for (const p of equipo.filter((p) => p.id !== user?.id)) {
+    const suyo = !belia && c.asignada_a === p.id;
+    acciones.push({
+      texto: suyo ? `Lo lleva ${p.nombre}` : `Pasarlo a ${p.nombre}`,
+      icono: <UserRound className={`${ICONO} text-gray-500`} />,
+      actual: suyo,
+      alElegir: pasarA(p.id),
+    });
+  }
+  if (!belia && c.asignada_a)
+    acciones.push({
+      texto: "Dejar sin asignar",
+      icono: <UserRoundX className={`${ICONO} text-gray-500`} />,
+      alElegir: pasarA(null),
+    });
+
   const Icono = belia ? Sparkles : UserRound;
   return (
-    <div
-      className={`flex items-center gap-2 px-4 py-1.5 text-sm border-b border-gray-200 ${
-        belia ? "bg-violet-50 text-violet-900" : "bg-white text-gray-600"
-      }`}
-    >
-      <Icono className="w-4 h-4 shrink-0" />
-      <span role="status">
-        {belia ? "Responde BelIA" : "Responde el equipo"}
-      </span>
-      <span className="flex-1" />
-      <button
-        type="button"
-        disabled={cambiar.isPending}
-        onClick={() => cambiar.mutate(belia ? "persona" : "belia")}
-        className={`px-3 py-1 text-xs font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${
-          belia
-            ? "border-violet-300 bg-white text-violet-800 hover:bg-violet-100"
-            : "border-gray-200 text-violet-700 hover:bg-violet-50"
-        }`}
-      >
-        {belia ? "Lo tomo yo" : "Que siga BelIA"}
-      </button>
-    </div>
+    <MenuDeAcciones
+      etiqueta={`Quién atiende: ${nombre}. Cambiar`}
+      desactivado={cambiar.isPending}
+      tono={belia ? "morado" : libre ? "gris" : "azul"}
+      boton={
+        <>
+          <Icono className={ICONO} />
+          {/* En el celular lo dicen el color y el ícono. */}
+          <span className="hidden sm:inline max-w-36 truncate">
+            {belia ? "Responde BelIA" : nombre}
+          </span>
+          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+        </>
+      }
+      acciones={acciones}
+    />
   );
 }

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, PenLine, StickyNote } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Bot,
+  Check,
+  PenLine,
+  Sparkles,
+  StickyNote,
+} from "lucide-react";
 import MenuDeAcciones from "../../components/MenuDeAcciones";
 import { toast } from "../../components/toast/Toast";
 import { useAuth } from "../../contexts/AuthContext";
@@ -16,7 +24,6 @@ import {
   type Nota,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import ACargo from "./ACargo";
 import Archivo from "./Archivo";
 import CajaDeNota from "./CajaDeNota";
 import CajaDelCliente from "./CajaDelCliente";
@@ -29,26 +36,49 @@ import Reserva from "./Reserva";
 import { mostrarLeido } from "./alInstante";
 import { linkMandado, pasoDeLaReserva, quedoAtras } from "./reservas";
 import {
+  CANAL,
   MOTIVO_DE_CIERRE,
   conNotas,
   cuandoVuelve,
+  esDeMeta,
   esperaRespuesta,
   horaDe,
   horasParaResponder,
+  iniciales,
   nombreDe,
   notasALaVista,
   porDia,
   quienEscribio,
 } from "./conversaciones";
 
+/** Un color por quien escribe: cliente blanco, BelIA morado, equipo azul y lo
+ *  automático de Meta gris punteado. */
 const globo = (m: Mensaje) => {
-  if (m.estado === "fallo") return "bg-red-50 border-red-200 text-red-900";
-  if (m.sentido === "entra") return "bg-white border-gray-200 text-gray-900";
+  if (m.estado === "fallo")
+    return {
+      caja: "bg-red-50 border-red-200 text-red-900",
+      dato: "text-red-700",
+    };
+  if (m.sentido === "entra")
+    return {
+      caja: "bg-white border-gray-200 text-gray-900",
+      dato: "text-gray-500",
+    };
   if (m.autor === "belia")
-    return "bg-violet-50 border-violet-200 text-violet-950";
-  if (m.autor === "afuera")
-    return "bg-slate-100 border-slate-200 text-gray-900";
-  return "bg-blue-50 border-blue-200 text-blue-950";
+    return {
+      caja: "bg-violet-100 border-violet-100 text-violet-950",
+      dato: "text-violet-700",
+    };
+  if (esDeMeta(m))
+    return {
+      caja: "bg-gray-100 border-dashed border-gray-400 text-gray-700",
+      dato: "text-gray-600",
+    };
+  return {
+    caja: "bg-blue-700 border-blue-700 text-white",
+    dato: "text-blue-100",
+    oscuro: true,
+  };
 };
 
 function Globo({
@@ -60,19 +90,27 @@ function Globo({
   readonly m: Mensaje;
   readonly contacto: string;
 }) {
+  const { caja, dato, oscuro } = globo(m);
+  const entra = m.sentido === "entra";
+  const Icono = m.autor === "belia" ? Sparkles : esDeMeta(m) ? Bot : null;
   return (
-    <div
-      className={`flex ${m.sentido === "entra" ? "justify-start" : "justify-end"}`}
-    >
+    <div className={`flex ${entra ? "justify-start" : "justify-end"}`}>
       <div
-        className={`max-w-[80%] rounded-2xl border px-3 py-2 text-sm ${globo(m)}`}
+        className={`max-w-[80%] rounded-2xl border px-3 py-2 text-sm ${caja}`}
       >
-        <p className="text-[11px] text-gray-500 mb-0.5">
-          {quienEscribio(m, contacto)} · {horaDe(m.enviado_en)}
-          {m.estado === "enviando" && " · enviando…"}
+        {/* El del cliente no lo repite: ya está arriba y a la izquierda. */}
+        <p
+          className={
+            entra
+              ? "sr-only"
+              : `flex items-center gap-1 text-[11px] font-medium mb-0.5 ${dato}`
+          }
+        >
+          {Icono && <Icono className="w-3 h-3 shrink-0" />}
+          {quienEscribio(m, contacto)}
         </p>
         {m.estado === "borrado" ? (
-          <p className="italic text-gray-500">Mensaje borrado</p>
+          <p className={`italic ${dato}`}>Mensaje borrado</p>
         ) : (
           <>
             {m.texto && (
@@ -85,6 +123,7 @@ function Globo({
                 mensaje={m.id}
                 cual={i}
                 adjunto={a}
+                claro={oscuro}
               />
             ))}
           </>
@@ -95,6 +134,12 @@ function Globo({
             No salió. {m.error}
           </p>
         )}
+        <p
+          className={`mt-0.5 text-[11px] tabular-nums ${dato} ${entra ? "" : "text-right"}`}
+        >
+          {m.estado === "enviando" && "Enviando… "}
+          {horaDe(m.enviado_en)}
+        </p>
       </div>
     </div>
   );
@@ -138,18 +183,18 @@ const CAJAS: { id: Caja; nombre: string; color: string }[] = [
   {
     id: "responder",
     nombre: "Responder",
-    color: "border-blue-600 text-blue-700",
+    color: "bg-blue-100 text-blue-800",
   },
   {
     id: "nota",
     nombre: "Nota interna",
-    color: "border-amber-600 text-amber-800",
+    color: "bg-amber-100 text-amber-900",
   },
   // Solo en un canal de prueba.
   {
     id: "cliente",
     nombre: "Escribir como cliente",
-    color: "border-violet-600 text-violet-700",
+    color: "bg-violet-100 text-violet-800",
   },
 ];
 
@@ -254,10 +299,21 @@ export default function Chat({
   });
 
   const horas = horasParaResponder(conversacion.ultimo_del_cliente_en);
+  const plazo = !canal?.activo
+    ? { texto: "Canal desconectado", color: "bg-red-100 text-red-800" }
+    : horas === 0
+      ? { texto: "Pasaron las 24 h", color: "bg-red-100 text-red-800" }
+      : {
+          texto: `Quedan ${String(horas)} h`,
+          color:
+            horas <= 4
+              ? "bg-amber-100 text-amber-800"
+              : "bg-green-100 text-green-800",
+        };
 
   return (
     <section className="flex flex-col min-h-0 h-full" aria-label="Chat">
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-gray-200">
+      <header className="flex items-center gap-2 px-2 sm:px-4 py-3 border-b border-gray-200">
         <button
           type="button"
           onClick={onVolver}
@@ -266,8 +322,42 @@ export default function Chat({
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h2 className="font-semibold text-gray-900 truncate">{contacto}</h2>
-        <span className="flex-1" />
+        <span
+          aria-hidden="true"
+          className={`hidden sm:flex w-10 h-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${canal ? CANAL[canal.tipo].avatar : "bg-gray-100 text-gray-700"}`}
+        >
+          {iniciales(contacto)}
+        </span>
+        <div className="flex-1 min-w-0">
+          <h2 className="font-semibold text-gray-900 truncate leading-tight">
+            {contacto}
+          </h2>
+          <div className="flex min-w-0 items-center gap-2 mt-0.5 overflow-hidden">
+            {canal && <DeDonde canal={canal} />}
+            <button
+              type="button"
+              onClick={onVerFicha}
+              className="xl:hidden shrink-0 text-xs text-blue-700 hover:underline"
+            >
+              Ver ficha
+            </button>
+          </div>
+        </div>
+        {data && (
+          <QuienAtiende
+            conversacion={conversacion}
+            belia={data.atiende_belia && !cerrada}
+            sePuedeDejar={data.se_puede_dejar}
+            onCambio={refrescar}
+          />
+        )}
+        {!cerrada && (
+          <Posponer
+            conversacion={conversacion}
+            ocupado={dormir.isPending}
+            onElegir={(hasta) => dormir.mutate(hasta)}
+          />
+        )}
         {cerrada ? (
           <button
             type="button"
@@ -281,7 +371,13 @@ export default function Chat({
           <MenuDeAcciones
             etiqueta="Cerrar chat: elige el motivo"
             desactivado={estado.isPending}
-            boton="Cerrar chat"
+            tono="verde"
+            boton={
+              <>
+                <Check className="w-4 h-4" />
+                <span className="hidden sm:inline">Cerrar</span>
+              </>
+            }
             acciones={Object.entries(MOTIVO_DE_CIERRE).map(
               ([motivo, texto]) => ({
                 texto,
@@ -290,37 +386,7 @@ export default function Chat({
             )}
           />
         )}
-        {/* Al borde: en el celular su menú se abre hacia la izquierda. */}
-        {!cerrada && (
-          <Posponer
-            conversacion={conversacion}
-            ocupado={dormir.isPending}
-            onElegir={(hasta) => dormir.mutate(hasta)}
-          />
-        )}
       </header>
-      <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-200">
-        {canal && <DeDonde canal={canal} />}
-        <button
-          type="button"
-          onClick={onVerFicha}
-          className="xl:hidden shrink-0 text-xs text-blue-700 hover:underline"
-        >
-          Ver ficha
-        </button>
-        <span className="flex-1" />
-        <ACargo conversacion={conversacion} onCambio={refrescar} />
-      </div>
-
-      {data && !cerrada && (
-        <QuienAtiende
-          chat={id}
-          belia={data.atiende_belia}
-          sePuedeDejar={data.se_puede_dejar}
-          onCambio={refrescar}
-        />
-      )}
-
       <div
         ref={lista}
         onScroll={({ currentTarget: c }) => {
@@ -392,27 +458,38 @@ export default function Chat({
         )}
       </p>
 
-      <div
-        role="tablist"
-        aria-label="Qué escribir"
-        className="flex gap-4 px-4 pt-2 border-t border-gray-200 text-sm"
-      >
-        {CAJAS.filter((c) => c.id !== "cliente" || ensayo).map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="tab"
-            aria-selected={escribe === c.id}
-            onClick={() => setEscribe(c.id)}
-            className={`pb-1.5 border-b-2 ${
-              escribe === c.id
-                ? `${c.color} font-medium`
-                : "border-transparent text-gray-500 hover:text-gray-900"
-            }`}
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-2 border-t border-gray-200 text-sm">
+        <div role="tablist" aria-label="Qué escribir" className="flex gap-1">
+          {CAJAS.filter((c) => c.id !== "cliente" || ensayo).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={escribe === c.id}
+              onClick={() => setEscribe(c.id)}
+              className={`px-2.5 py-1 rounded-lg whitespace-nowrap ${
+                escribe === c.id
+                  ? `${c.color} font-medium`
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              {c.nombre}
+            </button>
+          ))}
+        </div>
+        <span className="flex-1" />
+        {escribe === "responder" && (
+          <span
+            title={
+              canal?.activo && horas === 0
+                ? "Meta puede no dejar que salga la respuesta"
+                : undefined
+            }
+            className={`px-2 py-0.5 text-xs font-medium rounded-lg whitespace-nowrap ${plazo.color}`}
           >
-            {c.nombre}
-          </button>
-        ))}
+            {plazo.texto}
+          </span>
+        )}
       </div>
       {escribe === "cliente" ? (
         <CajaDelCliente
@@ -433,15 +510,6 @@ export default function Chat({
           }
           reserva={pasoDeLaReserva(data?.reserva)}
           onEnviado={refrescar}
-          aviso={
-            <span className={horas ? "text-gray-500" : "text-amber-700"}>
-              {!canal?.activo
-                ? "Este canal está desconectado: no se puede responder."
-                : horas
-                  ? `Quedan ${String(horas)} h para responder`
-                  : "Pasaron las 24 horas: Meta puede no dejar que salga"}
-            </span>
-          }
         />
       )}
     </section>

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Send } from "lucide-react";
+import { Send, Zap } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
+import Emoticones from "./Emoticones";
 import PdfAdjunto from "./PdfAdjunto";
 import Respuestas from "./Respuestas";
 import Sugerencia from "./Sugerencia";
@@ -30,6 +31,8 @@ type Saliente = { texto: string; sugerencia?: number; adjunto?: Adjunto };
  *  terminado a los 12 segundos (`ESCRIBIENDO_MS`). */
 const AVISAR_CADA_MS = 5000;
 
+const LARGO_MAXIMO = 2000;
+
 /** Donde se escribe: guarda lo que queda a medias y trae las respuestas
  *  guardadas con «/». */
 export default function CajaDeRespuesta({
@@ -37,7 +40,6 @@ export default function CajaDeRespuesta({
   activo,
   esperaRespuesta,
   reserva = "",
-  aviso,
   onEnviado,
 }: {
   readonly chat: number;
@@ -46,7 +48,6 @@ export default function CajaDeRespuesta({
   readonly esperaRespuesta: number | null;
   /** En qué va la reserva del chat (`pasoDeLaReserva`). */
   readonly reserva?: string;
-  readonly aviso: React.ReactNode;
   readonly onEnviado: () => unknown;
 }) {
   const { user, userName } = useAuth();
@@ -149,6 +150,20 @@ export default function CajaDeRespuesta({
     caja.current?.focus();
   };
 
+  /** Donde está el cursor, o encima de lo marcado. */
+  const ponerEmoji = (emoji: string) => {
+    const c = caja.current;
+    const desde = c?.selectionStart ?? texto.length;
+    const nuevo =
+      texto.slice(0, desde) + emoji + texto.slice(c?.selectionEnd ?? desde);
+    if (nuevo.length > LARGO_MAXIMO) return;
+    escribir(nuevo);
+    requestAnimationFrame(() => {
+      c?.focus();
+      c?.setSelectionRange(desde + emoji.length, desde + emoji.length);
+    });
+  };
+
   const elDe = (s: SugerenciaDeBelia): Adjunto | undefined =>
     s.respuesta_id && s.respuesta?.pdf
       ? { id: s.respuesta_id, pdf: s.respuesta.pdf }
@@ -241,42 +256,49 @@ export default function CajaDeRespuesta({
             ))}
           </ul>
         )}
-        <div className="flex items-center gap-2 text-xs mb-1.5">
-          {aviso}
-          <span className="flex-1" />
-          <button
-            type="button"
-            onClick={() => setVerRespuestas(true)}
-            className="text-blue-700 hover:underline whitespace-nowrap"
-          >
-            Respuestas guardadas ( / )
-          </button>
-        </div>
         {adjunto && (
           <div className="mb-1.5">
             <PdfAdjunto pdf={adjunto.pdf} onQuitar={() => adjuntar()} />
           </div>
         )}
-        <div className="flex items-end gap-2">
+        <div className="flex items-start gap-2">
+          {/* La llave cambia al enviar: el panel se cierra. */}
+          <Emoticones
+            key={enviar.submittedAt}
+            desactivado={!activo}
+            onElegir={ponerEmoji}
+          />
+          <button
+            type="button"
+            onClick={() => setVerRespuestas(true)}
+            aria-label="Respuestas guardadas"
+            title="Respuestas guardadas"
+            className="shrink-0 p-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
+          >
+            <Zap className="w-5 h-5" />
+          </button>
           <textarea
             ref={caja}
             value={texto}
             onChange={(e) => escribir(e.target.value)}
             onKeyDown={alTeclear}
             rows={2}
-            maxLength={2000}
+            maxLength={LARGO_MAXIMO}
             disabled={!activo}
-            placeholder="Escribe tu respuesta…"
+            placeholder="Escribe tu respuesta, o / para las guardadas"
             aria-label="Respuesta"
             className="flex-1 min-w-0 resize-none px-3 py-2 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
           />
           <button
             type="submit"
             disabled={!puedeEnviar}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+            aria-label="Enviar"
+            className="self-end flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
           >
             <Send className="w-4 h-4" />
-            {enviar.isPending ? "Enviando…" : "Enviar"}
+            <span className="hidden sm:inline">
+              {enviar.isPending ? "Enviando…" : "Enviar"}
+            </span>
           </button>
         </div>
       </form>
