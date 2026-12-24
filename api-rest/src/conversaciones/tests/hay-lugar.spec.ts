@@ -7,8 +7,8 @@ import {
 /** ¿HAY LUGAR? (doc 28 §52). El caso real: 15 personas del 5 al 7 de marzo,
  *  con Joker del 4 al 10 y ninguna cabaña libre. */
 const GRUPO = {
-  fecha: '2099-03-05',
-  fecha_termino: '2099-03-07',
+  fecha: '2099-03-06',
+  fecha_termino: '2099-03-08',
   personas: 15,
   alojan: true,
 };
@@ -39,9 +39,10 @@ const armar = (
   return { servicio, cupoDelGrupo };
 };
 
-it('sin cabañas no hay lugar: ofrece la misma semana corrida y no nombra a nadie', async () => {
+it('sin cabañas no hay lugar: ofrece otra fecha, nunca más cara, y no nombra a nadie', async () => {
   const { servicio } = armar(
-    (l) => (l === '2099-02-26' ? 64 : 0),
+    // Febrero está libre, pero es temporada alta: no se ofrece.
+    (l) => (l === '2099-02-27' || l === '2099-04-24' ? 64 : 0),
     (d) => (d === GRUPO.fecha ? [JOKER] : []),
   );
   const l = await servicio.ver(1, GRUPO, true);
@@ -50,7 +51,7 @@ it('sin cabañas no hay lugar: ofrece la misma semana corrida y no nombra a nadi
     'Joker (N° 873, 04-03-2099 al 10-03-2099)',
   );
   expect(l.otras_fechas).toHaveLength(1);
-  expect(l.otras_fechas[0]).toContain('26 de febrero');
+  expect(l.otras_fechas[0]).toContain('24 de abril');
   expect(JSON.stringify(lugarParaBelia(l))).not.toContain('Joker');
 });
 

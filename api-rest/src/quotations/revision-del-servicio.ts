@@ -16,6 +16,8 @@
 // GRAVE = la cotización no sale hasta corregirla o hasta que quien envía
 // escriba por qué sale igual. AVISO = sale, con el aviso a la vista.
 
+import { temporadaDe } from './generar/fechas';
+
 /** Categoría del catálogo → (id del servicio → nombre de su sección). */
 export type SeccionesDelCatalogo = Map<string, Map<string, string>>;
 
@@ -78,15 +80,6 @@ const diasEntre = (a: string, b: string): number =>
   );
 const ddmm = (fecha: string): string =>
   `${fecha.slice(8, 10)}-${fecha.slice(5, 7)}`;
-
-/** Temporada de la noche (COMO_SE_ARMA): baja 01-03 a 31-08, media 01-09
- *  a 15-12, alta 16-12 a 28-02. */
-export const temporadaDe = (fecha: string): 'baja' | 'media' | 'alta' => {
-  const md = fecha.slice(5, 7) + fecha.slice(8, 10);
-  if (md >= '0301' && md <= '0831') return 'baja';
-  if (md >= '0901' && md <= '1215') return 'media';
-  return 'alta';
-};
 
 /** Para comparar nombres de sección: sin tildes y en minúsculas. */
 const sinTildes = (t: string): string =>

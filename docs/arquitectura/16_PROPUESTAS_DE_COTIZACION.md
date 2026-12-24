@@ -60,7 +60,8 @@ y recién entonces la envíe.
    `ninos`; el cotizador no la deduce sola.
 8. **Temporadas de alojamiento:** baja del 01-03 al 31-08, media del 01-09
    al 15-12 y alta del 16-12 al 28-02 (16 al 31 de diciembre, alta: regla de
-   Felipe).
+   Felipe). En marzo, las noches de viernes, sábado y domingo son media, como
+   en Aloha (24-12-2026, por la 898).
 9. **Exclusividad según el día de la semana:** lunes a jueves $500.000,
    viernes a domingo $1.000.000, full $3.000.000 (catálogo de fijos).
 10. **Fechas:** si el cliente no tiene fecha, se mantiene la que puso
