@@ -27,6 +27,7 @@ interface Estadia {
   noches: number;
   /** Null: el cliente todavía no lo dice. */
   personas: number | null;
+  todas?: boolean;
 }
 
 /** Un tipo de cabaña con lo que queda y las tarifas directas que la venden. */
@@ -75,19 +76,18 @@ const esFecha = (f: string) =>
 const mover = (fecha: string, dias: number) =>
   new Date(Date.parse(fecha) + dias * DIA).toISOString().slice(0, 10);
 
+const unDia = (f: string) =>
+  new Date(f)
+    .toLocaleDateString('es-CL', {
+      timeZone: 'UTC',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })
+    .replace(',', '');
+
 const enPalabras = (e: { llegada: string; salida: string }) =>
-  [e.llegada, e.salida]
-    .map((f) =>
-      new Date(f)
-        .toLocaleDateString('es-CL', {
-          timeZone: 'UTC',
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-        })
-        .replace(',', ''),
-    )
-    .join(' al ');
+  [e.llegada, e.salida].map(unDia).join(' al ');
 
 const queCaben = (tipos: TipoLibre[], personas: number | null) =>
   tipos
@@ -113,6 +113,15 @@ const fechasVecinas = (e: Estadia): Estadia[] => [
 const esCierre = (w: { code?: string }) =>
   /CLOSED_TO_(ARRIVAL|DEPARTURE)$/.test(w.code ?? '');
 
+/** Qué día no se puede llegar o salir: es lo que el cliente pregunta. */
+const porQueNo = (avisos: { code?: string; date?: string }[], e: Estadia) =>
+  avisos
+    .map((w) => {
+      const llega = /ARRIVAL$/.test(w.code ?? '');
+      return `Con esta tarifa no se puede ${llega ? 'llegar' : 'salir'} el ${unDia(w.date ?? (llega ? e.llegada : e.salida))}.`;
+    })
+    .join(' ');
+
 const limpio = (nombre: string) => nombre.replace(/\s+/g, ' ').trim();
 
 /** Lo que se usa de `check_availability` y `quote_stay` (medido el
@@ -131,7 +140,7 @@ interface Disponibilidad {
 interface Cotizacion {
   available?: boolean;
   total?: { amount?: string; currency?: string } | null;
-  warnings?: { code?: string; min_stay?: number }[];
+  warnings?: { code?: string; min_stay?: number; date?: string }[];
 }
 
 /**
@@ -158,6 +167,8 @@ export class EstadiasDeAlohaService {
     salida: string,
     personas: number | null,
     hoy: string,
+    /** Cada cabaña que queda con su valor, no solo la que les corresponde. */
+    todas = false,
   ): Promise<RespuestaDeEstadia> {
     if (!this.aloha.conectado || !this.conector.usaAloha(companyId))
       return { problema: 'No hay conexión con el sistema de reservas.' };
@@ -172,7 +183,7 @@ export class EstadiasDeAlohaService {
     if (noches > TOPE_DE_NOCHES)
       return { problema: 'Una estadía tan larga la ve una persona.' };
 
-    const e = { llegada, salida, noches, personas };
+    const e = { llegada, salida, noches, personas, todas };
     return (
       (await this.conector.conAloha(companyId, async (llamar) =>
         this.responder(
@@ -197,7 +208,7 @@ export class EstadiasDeAlohaService {
     buscar: Buscar,
     opciones: Cotizar,
   ): Promise<RespuestaDeEstadia> {
-    const caben = queCaben(await buscar(e), e.personas);
+    const caben = queCaben(await buscar(e), e.todas ? null : e.personas);
     if (!caben.length)
       return {
         problema: 'No caben en una sola cabaña: lo ve una persona del equipo.',
@@ -215,6 +226,7 @@ export class EstadiasDeAlohaService {
         ...(otras_fechas.length ? { otras_fechas } : {}),
       };
     }
+    if (e.todas) return estadia;
     if (e.personas === null)
       return {
         ...estadia,
@@ -240,19 +252,20 @@ export class EstadiasDeAlohaService {
   }
 
   /** Sabiendo cuántos son, la más chica en que caben y su valor; si no,
-   *  cada tipo que queda, sin valor. */
+   *  cada tipo que queda, sin valor. Con `todas`, cada tipo con su valor. */
   private async loQueHay(
     e: Estadia,
     caben: TipoLibre[],
     opciones: Cotizar,
   ): Promise<CabanaParaLaEstadia[]> {
     const libres = caben.filter((t) => t.quedan > 0);
+    const conValor = e.todas || e.personas !== null;
     return Promise.all(
-      (e.personas === null ? libres : libres.slice(0, 1)).map(async (t) => ({
+      (e.todas || !conValor ? libres : libres.slice(0, 1)).map(async (t) => ({
         unidad_id: t.id,
         cabana: t.nombre,
         libres: t.quedan,
-        opciones: e.personas === null ? [] : await opciones(t, e),
+        opciones: conValor ? await opciones(t, e) : [],
       })),
     );
   }
@@ -343,7 +356,7 @@ export class EstadiasDeAlohaService {
           rate_plan_id: t.id,
           start_date: e.llegada,
           end_date: e.salida,
-          adults: e.personas ?? 1,
+          adults: Math.min(e.personas ?? 1, tipo.cupo || 1),
         })) as Cotizacion;
         // Al equipo Aloha solo le avisa; a un cliente no se le ofrece.
         const avisos = c.warnings ?? [];
@@ -359,7 +372,7 @@ export class EstadiasDeAlohaService {
           return {
             tarifa_id: t.id,
             tarifa: t.nombre,
-            no_se_vende: 'No se ofrece para llegar o salir esos días.',
+            no_se_vende: porQueNo(avisos, e),
           };
         const total = Number(c.total?.amount);
         if (

@@ -11,6 +11,20 @@ import type { Mensaje } from '../conversaciones.repository';
 const TOPE_DE_MENSAJES = 40;
 const DIAS_DEL_CALENDARIO = 14;
 
+const ESTADIA = {
+  llegada: { type: 'string', description: 'Día de llegada, AAAA-MM-DD' },
+  salida: {
+    type: 'string',
+    description:
+      'Día en que se van, AAAA-MM-DD. «Las noches del 27 y 28» es salida el 29.',
+  },
+  personas: {
+    type: 'integer',
+    description:
+      'Cuántas son, contando a los niños desde 2 años. Si el cliente no lo ha dicho, no lo mandes: nunca lo supongas.',
+  },
+};
+
 export const INSTRUCCIONES = `Eres BelIA y preparas la respuesta a un cliente que escribió por chat. Según el canal, sale directo o la lee antes una persona del equipo.
 
 Abajo está lo que sabes. «Cómo se atiende a un cliente» manda sobre todo lo demás cuando no calcen.
@@ -25,10 +39,11 @@ La página web no es una respuesta: si el dato lo sabes, dilo tú; si quiere res
 Cuando alguien pregunta por cabañas, atiende como un buen recepcionista: primero mira lo que hay y ofrécelo, y después pregunta una sola cosa. No contestes con una lista de datos por llenar.
 - Si dijo cuándo, aunque sea a medias («el finde», «el sábado», «la otra semana»), entiéndelo con el calendario y consulta de inmediato, sin esperar la salida ni cuántos son. «El fin de semana» es llegar el viernes e irse el domingo; un solo día, llegar ese día y quedarse el mínimo de noches de esa época. Di siempre los días con su fecha, para que el cliente corrija si quería otros.
 - Si no sabes cuántas personas son, consulta sin ese dato: di para cuántas personas hay cabañas y pregunta cuántos son. Es la única pregunta de ese mensaje.
+- Si pregunta qué cabañas hay, cuánto vale cada una, o por otra que la que le corresponde, consulta con todas: true y dile el valor de cada una que nombres, una por línea. Nunca nombres una cabaña libre sin su valor si lo tienes. Si quiere reservar una más grande que la que les corresponde, junta sus datos y pasa el chat (puede_seguir: true): preparar_reserva solo toma la que corresponde.
 - Si para esas noches no queda, dilo y ofrece lo que venga en otras_fechas, con sus días. Si no viene nada, pregunta si tiene otra fecha.
 - Solo si no dio ninguna pista de cuándo, pregunta para qué fecha.
 
-La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Consúltala también si el valor ya se dijo antes en el chat: pudo cambiar. Escribe los montos tal como vienen, sin sumar, redondear ni calcular. Si una tarifa trae no_se_vende, esa es la respuesta: dile que para esos días no se ofrece y dale el valor de la que sí; no pases el chat por eso. Si vienen los valores con desayuno y con almuerzo, da los dos. Si hay cabaña y no viene el total, igual dile primero que sí hay, para cuántas personas y qué días; después, que el valor se lo confirma el equipo por este chat, y pasa el chat. No mandes la página si no la pidió. No cuentes que algo falló. Si la consulta trae un problema que el cliente puede resolver, pídele el dato; si falla, pasa el chat.
+La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Consúltala también si el valor ya se dijo antes en el chat: pudo cambiar. Escribe los montos tal como vienen, sin sumar, redondear ni calcular. Si una tarifa trae no_se_vende, ahí dice qué día no se puede llegar o salir: cuéntaselo así, con tus palabras y sin nombrar «el sistema», y dale el valor de la que sí. Si pregunta por qué, eso mismo es la respuesta: no inventes otro motivo ni pases el chat. Si quiere justo esa tarifa, consulta un día antes o un día después y ofrécele lo que haya. Si vienen los valores con desayuno y con almuerzo, da los dos. Si hay cabaña y no viene el total, igual dile primero que sí hay, para cuántas personas y qué días; después, que el valor se lo confirma el equipo por este chat, y pasa el chat. No mandes la página si no la pidió. No cuentes que algo falló. Si la consulta trae un problema que el cliente puede resolver, pídele el dato; si falla, pasa el chat.
 
 Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y apellido, correo y teléfono (el teléfono no lo pidas si viene telefono_del_chat), usa preparar_reserva con la misma estadía y la opción que eligió. Si no eligió entre desayuno y almuerzo, pregúntaselo antes. Eso no reserva: deja todo listo para que una persona lo apruebe. Dile que tenemos sus datos y que el equipo le confirma por este chat; nunca que quedó reservada.
 
@@ -60,16 +75,11 @@ export const CONSULTAR_CABANAS = {
   input_schema: {
     type: 'object' as const,
     properties: {
-      llegada: { type: 'string', description: 'Día de llegada, AAAA-MM-DD' },
-      salida: {
-        type: 'string',
+      ...ESTADIA,
+      todas: {
+        type: 'boolean',
         description:
-          'Día en que se van, AAAA-MM-DD. «Las noches del 27 y 28» es salida el 29.',
-      },
-      personas: {
-        type: 'integer',
-        description:
-          'Cuántas son, contando a los niños desde 2 años. Si el cliente no lo ha dicho, no lo mandes: nunca lo supongas.',
+          'true para ver cada cabaña libre con su valor, no solo la que les corresponde. No necesita personas.',
       },
     },
     required: ['llegada', 'salida'],
@@ -85,7 +95,7 @@ export const PREPARAR_RESERVA = {
   input_schema: {
     type: 'object' as const,
     properties: {
-      ...CONSULTAR_CABANAS.input_schema.properties,
+      ...ESTADIA,
       con_almuerzo: {
         type: 'boolean',
         description: 'true si eligió desayuno y almuerzo; false, solo desayuno',
