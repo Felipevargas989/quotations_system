@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ConectorDeAlohaService } from 'src/aloha/conector/conector.service';
 
@@ -107,7 +107,8 @@ export class CabanasDelCliente {
       );
     });
     if (!leidas)
-      throw new ServiceUnavailableException('Aloha no está conectado.');
+      // 502: el 503 la vitrina lo avisa como falla de la base de datos.
+      throw new BadGatewayException('Aloha no está conectado.');
     const porId = new Map(
       leidas.flatMap(estadiasDe).map((e) => [e.id, e] as const),
     );

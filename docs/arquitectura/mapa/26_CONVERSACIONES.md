@@ -40,7 +40,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?sin_responder=si`; `?de=` todos, mias o sin_asignar |
 | `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes, sus notas internas, el último cierre y quién más está respondiendo |
 | `GET /conversaciones/:id/cliente` | permiso `conversaciones` | El cliente reconocido, sus últimas 40 cotizaciones con la gente y el saldo, y sus otros chats; sin reconocer, los parecidos |
-| `GET /conversaciones/:id/cabanas` | permiso `conversaciones` | Sus reservas en Aloha por correo y teléfono exactos (doc 28 §36); null si la empresa no usa Aloha, 503 si no está conectada |
+| `GET /conversaciones/:id/cabanas` | permiso `conversaciones` | Sus reservas en Aloha por correo y teléfono exactos (doc 28 §36); null si la empresa no usa Aloha, 502 si no está conectada |
 | `PATCH /conversaciones/:id/cliente` | permiso `conversaciones` | Confirma qué cliente es; con `null` se quita |
 | `GET /conversaciones/:id/archivos/:mensaje/:cual` | permiso `conversaciones` | El enlace de un archivo, por unos minutos |
 | `POST /conversaciones/:id/escribiendo` | permiso `conversaciones` | Avisa a los demás que se está respondiendo; vale 12 segundos |
