@@ -92,6 +92,8 @@ const DE_PLATA =
   /\$|descuent|valor|precio|pago|abono|saldo|factur|cobr|tarifa|cuota|presupuest/i;
 export const sinPlata = (texto: string | null): string =>
   (texto ?? '')
+    // Las marcas que deja Eventia: «[Desde formulario publico] ---».
+    .replace(/\[[^\]]*\]|-{2,}/g, '\n')
     .split(/(?<=[.!?])\s+|\n+/)
     .map((f) => f.trim())
     .filter((f) => f && !DE_PLATA.test(f))

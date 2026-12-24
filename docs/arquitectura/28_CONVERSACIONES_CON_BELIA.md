@@ -1829,8 +1829,9 @@ reenviemos nosotros a las comunidades»*. Migración 271; código en
   anotado y se ve en la pantalla; no se repite solo.
 - **Las cabañas se leen en vivo de Aloha**, porque sus avisos no cuentan las reservas
   sin pago. Si no contesta, lo guardado; sin nada, el aviso dice que no se pudo leer.
-- **Los correos:** lo último de cada hilo en los cinco buzones, de 3 días, que nadie
-  contestó desde ninguno. Haiku deja fuera la publicidad. Uso `correos_por_resolver`.
+- **Los correos:** lo último de cada hilo en contacto@, reservas@ y recepcion@, de 3
+  días, que nadie contestó desde ningún buzón. **Los de una persona (felipe@,
+  camila@) no se leen:** la primera muestra trajo un finiquito y cobranzas. Haiku deja fuera la publicidad. Uso `correos_por_resolver`.
 - «Ver muestra» arma los tres sin mandar nada, con su botón de copiar.
 
 ## 47. Cotizar eventos por Messenger (24-12-2026)

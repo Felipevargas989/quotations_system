@@ -346,8 +346,14 @@ export class OutlookDeLaCasa {
   }
 
   /** Lo último de cada hilo que llegó de afuera y nadie de la casa contestó
-   *  desde ningún buzón (doc 28 §46). Solo lee; del más nuevo al más viejo. */
-  async sinContestar(dias: number): Promise<MensajeDelBuzon[]> {
+   *  desde ningún buzón (doc 28 §46). Solo mira la entrada de los que
+   *  cumplen `cuales`. Solo lee; del más nuevo al más viejo. */
+  async sinContestar(
+    dias: number,
+    cuales: (buzon: string) => boolean,
+  ): Promise<MensajeDelBuzon[]> {
+    const compartidos = this.buzones.filter(cuales);
+    if (!compartidos.length) return [];
     const desde = new Date(this.ahora() - dias * 86_400_000)
       .toISOString()
       .replace(/\.\d+Z$/, 'Z');
@@ -362,9 +368,10 @@ export class OutlookDeLaCasa {
       return (datos.value ?? []).map(aMensaje);
     };
     const todos = (
-      await Promise.all(
-        this.buzones.flatMap((b) => [leer(b, 'inbox'), leer(b, 'sentitems')]),
-      )
+      await Promise.all([
+        ...compartidos.map((b) => leer(b, 'inbox')),
+        ...this.buzones.map((b) => leer(b, 'sentitems')),
+      ])
     )
       .flat()
       .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));

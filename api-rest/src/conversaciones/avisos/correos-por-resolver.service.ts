@@ -15,6 +15,10 @@ import type { CorreoPorResolver } from './textos';
 
 const DIAS = 3;
 const TOPE_DE_CORREOS = 60;
+/** Solo los buzones compartidos: los de una persona traen cosas privadas
+ *  (finiquitos, cobranzas) y este aviso lo lee todo el equipo. */
+export const esCompartido = (buzon: string): boolean =>
+  /^(contacto|reservas|recepcion)@/i.test(buzon);
 /** De estas direcciones nunca se espera una respuesta. */
 const AUTOMATICO =
   /(^|[._-])(no-?reply|no-?responder|noresponda|mailer|newsletter|notificacion(es)?|notifications?|bounce|postmaster)/i;
@@ -66,7 +70,7 @@ export class CorreosPorResolver {
   async leer(companyId: number): Promise<CorreoPorResolver[] | null> {
     try {
       const outlook = this.seguimiento.llaveDeOutlook();
-      const lista = (await outlook.sinContestar(DIAS))
+      const lista = (await outlook.sinContestar(DIAS, esCompartido))
         .filter((m) => !AUTOMATICO.test(m.de.split('@')[0]))
         .slice(0, TOPE_DE_CORREOS);
       return lista.length ? await this.elegir(companyId, lista) : [];
