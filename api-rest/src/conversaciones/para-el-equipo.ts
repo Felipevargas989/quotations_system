@@ -45,3 +45,33 @@ export const filtroParaElEquipo = (
         : [];
     }),
   ].join(',');
+
+/** Los que está atendiendo BelIA, para mirar cómo responde. */
+export const filtroDeBelia = (canales: DeQuien[], ahora = new Date()): string =>
+  ABIERTOS.flatMap((estado) => {
+    const ids = canales
+      .filter((c) => atiendeBelia(c, { estado }, ahora))
+      .map((c) => c.id);
+    return ids.length
+      ? `and(estado.eq.${estado},canal_id.in.(${ids.join(',')}))`
+      : [];
+  }).join(',') || 'id.eq.0';
+
+/** «BelIA» en «A cargo» no es una persona: se pide por quién contesta. */
+export const quePide = (
+  canales: DeQuien[],
+  espera?: 'equipo',
+  de = 'todos',
+) => {
+  const paraElEquipo = filtroParaElEquipo(canales);
+  const deBelia = filtroDeBelia(canales);
+  return {
+    paraElEquipo,
+    deBelia,
+    de: de === 'belia' ? 'todos' : de,
+    asi: [
+      ...(espera ? [paraElEquipo] : []),
+      ...(de === 'belia' ? [deBelia] : []),
+    ],
+  };
+};

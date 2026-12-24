@@ -99,7 +99,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.
 - «Sin responder» es que el último mensaje sea del cliente y el chat esté abierto y sin posponer. Leerlo no lo saca de ahí.
 - Un chat pospuesto vuelve a su hora como «Recordatorio», arriba, o antes si el cliente escribe. Responder o cerrar quita el recordatorio.
-- **A cargo** (doc 28 §15): quien responde primero un chat libre queda a cargo, solo si el mensaje salió. Responder el de otro no se lo quita. Estar a cargo no limita: el chat lo sigue viendo y respondiendo todo el que ve el canal.
+- **A cargo** (doc 28 §15; el filtro «BelIA», §43, son los que ella contesta sola ahora): quien responde primero un chat libre queda a cargo, solo si el mensaje salió. Responder el de otro no se lo quita. Estar a cargo no limita: el chat lo sigue viendo y respondiendo todo el que ve el canal.
 - **Las notas internas van en su propia tabla**, no entre los mensajes: ninguna salida las lee. No cambian el último mensaje ni el «Sin responder».
 - **El cliente lo confirma una persona** (doc 28 §16): Eventia solo sugiere, nunca enlaza sola.
 - **La plata del cliente** se ve con el permiso `cotizaciones` y si el cargo trabaja ese tipo de cliente (`AlcanceDeRecepcion`). Los otros chats, solo de los canales que ve.
