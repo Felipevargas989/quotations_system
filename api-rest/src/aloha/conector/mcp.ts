@@ -9,6 +9,7 @@ export type Lectura =
   | 'check_availability'
   | 'quote_stay'
   | 'list_guests'
+  | 'get_guest'
   | 'get_payment_links';
 export type Escritura =
   | 'prepare_create_booking'

@@ -179,6 +179,17 @@ export class ConversacionesController {
     return this.conversaciones.cliente(id, user);
   }
 
+  /** Sus reservas de cabaña en Aloha (§36). Null: la empresa no usa Aloha. */
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get(':id/cabanas')
+  async cabanas(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: User,
+  ) {
+    return { reservas: await this.conversaciones.cabanasDelCliente(id, user) };
+  }
+
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
   @Patch(':id/cliente')
