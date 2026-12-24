@@ -222,7 +222,7 @@ export type Vista =
   | "cerradas"
   | "todas";
 export type Orden = "nuevas" | "antiguas";
-/** `todos`, `mias`, `sin_asignar` o el id de una persona. */
+/** `todos`, `mias`, `belia` (los que atiende ella) o el id de una persona. */
 export type ACargoDe = string;
 
 const BASE = API_ROUTES.CONVERSACIONES;
@@ -243,6 +243,8 @@ export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
     sin_responder: number;
     /** Cuántas tiene que atender una persona (doc 28 §43). */
     para_el_equipo: number;
+    /** Cuántas está atendiendo BelIA. */
+    de_belia: number;
     canales: Canal[];
   };
 };

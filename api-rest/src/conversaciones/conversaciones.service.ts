@@ -45,7 +45,7 @@ import {
 } from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
 import { NombreDelContacto } from './nombre-del-contacto';
-import { conLaMarca, filtroParaElEquipo } from './para-el-equipo';
+import { conLaMarca, quePide } from './para-el-equipo';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
@@ -227,26 +227,29 @@ export class ConversacionesService {
     {
       espera,
       ...o
-    }: Omit<Filtro, 'persona' | 'paraElEquipo'> & {
+    }: Omit<Filtro, 'persona' | 'asi'> & {
       espera?: 'equipo';
     },
   ) {
     const canales = await this.canales(user);
     const ids = canales.map((c) => c.id);
-    const paraElEquipo = filtroParaElEquipo(canales);
-    const [lista, sinResponder, esperan] = await Promise.all([
+    const { asi, de, paraElEquipo, deBelia } = quePide(canales, espera, o.de);
+    const [lista, sinResponder, esperan, suyos] = await Promise.all([
       this.repo.lista(user.company_id, ids, {
         ...o,
+        de,
+        asi,
         persona: user.id,
-        ...(espera && { paraElEquipo }),
       }),
       this.repo.cuantas(user.company_id, ids),
       this.repo.cuantas(user.company_id, ids, paraElEquipo),
+      this.repo.cuantas(user.company_id, ids, deBelia),
     ]);
     return {
       conversaciones: conLaMarca(canales, lista),
       sin_responder: sinResponder,
       para_el_equipo: esperan,
+      de_belia: suyos,
       canales,
     };
   }

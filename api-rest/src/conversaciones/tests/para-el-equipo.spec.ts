@@ -1,4 +1,9 @@
-import { esperaAlEquipo, filtroParaElEquipo } from '../para-el-equipo';
+import {
+  esperaAlEquipo,
+  filtroDeBelia,
+  filtroParaElEquipo,
+  quePide,
+} from '../para-el-equipo';
 
 /**
  * LO QUE ESPERA A UNA PERSONA (doc 28 §43). Lo que no puede fallar: que un
@@ -58,5 +63,23 @@ describe('esperaAlEquipo', () => {
         'and(ultimo_sentido.eq.entra,estado.eq.persona,canal_id.in.(1,2,3))',
     );
     expect(filtroParaElEquipo([])).toBe('espera_equipo_en.not.is.null');
+  });
+});
+
+it('los de BelIA son los que contesta sola ahora', () => {
+  expect(filtroDeBelia([SOLA, SUGIERE, NOCHE], AL_MEDIODIA)).toBe(
+    'and(estado.eq.nueva,canal_id.in.(1)),' +
+      'and(estado.eq.belia,canal_id.in.(1,2,3))',
+  );
+  // Sin ninguno, la lista va vacía: no todos.
+  expect(filtroDeBelia([{ ...SOLA, belia: 'apagada' }])).toBe('id.eq.0');
+});
+
+it('pedir «BelIA» trae los suyos, no los de una persona', () => {
+  const { de, asi, deBelia } = quePide([SOLA], undefined, 'belia');
+  expect({ de, asi }).toEqual({ de: 'todos', asi: [deBelia] });
+  expect(quePide([SOLA], 'equipo', 'mias')).toMatchObject({
+    de: 'mias',
+    asi: [filtroParaElEquipo([SOLA])],
   });
 });

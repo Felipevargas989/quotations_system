@@ -197,12 +197,14 @@ Lo que ya se lee en el chat no se repite.
   de 6, tres dormitorios y 65 m², frente a la fuente. Todas tienen una cama de 2
   plazas y las demás son de 1 plaza.
 
-**El almuerzo de la cabaña** es de 14:00 a 16:00 en el restaurante: el menú del
+**El almuerzo de la cabaña** es de 12:30 a 16:00 en el restaurante: el menú del
 día, con ensalada, postre, pan con pebre y bebida, uno por persona y por noche.
 - **Por cada noche pagada va un desayuno y, si tomó la tarifa con almuerzo, un
   almuerzo**, por persona. En 4 noches son 4 y 4. El desayuno del último día va
-  incluido: es el de la última noche. Quien llega a mediodía puede almorzar ese
-  día; el almuerzo del día de salida ya no va.
+  incluido: es el de la última noche.
+- El almuerzo parte al día siguiente de llegar, y el último es el del día de
+  salida. Si prefiere almorzar el día que llega, se ve según disponibilidad y lo
+  confirma el equipo; en ese caso el del día de salida ya no va. Nunca los dos.
 - **La cabaña de 2 no tiene cocina, pero sí frigobar.**
 - Es el mismo para todos y lo define la cocina cada día. No es a la carta ni se
   cambia por un plato de la carta: a quien pregunta por este almuerzo no le manda
@@ -345,6 +347,7 @@ entran al sector de piscinas.
   olla con papas mayo; leche asada de postre.
 - Once: té, café, leche y jugo de naranja; pan amasado o corriente con
   mantequilla, palta y queso; bollería.
+- El valor no incluye el bus.
 - Si preguntan si incluye la piscina, eso lo confirma una persona.
 
 **A una empresa o institución** la atiende siempre una persona: se le dice que un

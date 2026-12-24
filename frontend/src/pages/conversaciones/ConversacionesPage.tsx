@@ -78,7 +78,7 @@ const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
 const DE_QUIEN: { id: ACargoDe; nombre: string }[] = [
   { id: "todos", nombre: "Todo el equipo" },
   { id: "mias", nombre: "Mías" },
-  { id: "sin_asignar", nombre: "Sin asignar" },
+  { id: "belia", nombre: "BelIA" },
 ];
 
 function Fila({
@@ -334,6 +334,7 @@ export default function ConversacionesPage() {
                 opciones={deQuien.map((d) => ({
                   valor: d.id,
                   nombre: d.nombre,
+                  cantidad: d.id === "belia" ? data?.de_belia : undefined,
                 }))}
                 valor={de}
                 sinFiltrar="todos"
@@ -391,8 +392,8 @@ export default function ConversacionesPage() {
                           ? VISTAS.find((v) => v.id === vista)?.vacia
                           : de === "mias"
                             ? "No tienes chats a cargo aquí."
-                            : de === "sin_asignar"
-                              ? "Aquí todos tienen a alguien a cargo."
+                            : de === "belia"
+                              ? "BelIA no está atendiendo chats aquí."
                               : "No tiene chats a cargo aquí."
                         : "No hay canales conectados que puedas ver."}
               </p>
