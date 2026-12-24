@@ -33,6 +33,7 @@ import {
 import {
   ErrorDeMeta,
   explicarErrorDeMeta,
+  FALTAN_LOS_AVISOS,
   MetaClient,
 } from './meta/meta.client';
 import {
@@ -152,6 +153,10 @@ export class ConversacionesService {
       this.logger.warn(`mensaje de ${m.canal} para una cuenta sin conectar`);
       return;
     }
+    if (canal.ultimo_error === FALTAN_LOS_AVISOS)
+      await this.repo.cambiarCanal(canal.id, canal.company_id, {
+        ultimo_error: null,
+      });
     if (m.borrado) {
       const rutas = await this.repo.borrar(canal, m);
       if (rutas.length) await this.archivos.borrar(canal.company_id, rutas);
@@ -703,7 +708,7 @@ export class ConversacionesService {
           );
         if (ya) conocidas.set(c.id, ya.nombre);
       }
-      await this.meta.suscribir(limpia, pagina.id);
+      const avisa = await this.meta.suscribir(limpia, pagina.id);
       for (const c of cuentas)
         await this.repo.guardarCanal({
           company_id: user.company_id,
@@ -715,6 +720,7 @@ export class ConversacionesService {
           llave_cifrada: cifrar(limpia, this.secreto),
           conectado_por_nombre: user.full_name,
           ...(conocidas.has(c.id) ? {} : { solo_para: [user.id] }),
+          ...(avisa ? {} : { ultimo_error: FALTAN_LOS_AVISOS }),
         });
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;

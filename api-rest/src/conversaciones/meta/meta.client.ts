@@ -44,6 +44,14 @@ export type PaginaConectable = {
   instagram: { id: string; nombre: string } | null;
 };
 
+/** Conectó, pero la llave no deja activar los avisos: se hace en Meta. */
+export const FALTAN_LOS_AVISOS =
+  'Falta un paso en Meta: en la app, Messenger → Configuración de la API → tu página → «Agregar suscripciones», marca messages y message_echoes. Este aviso se quita solo con el primer mensaje.';
+
+/** Meta contestó que a la llave le falta un permiso. */
+const sinPermiso = (e: unknown): boolean =>
+  e instanceof ErrorDeMeta && [10, 100, 200].includes(e.codigo ?? 0);
+
 /** La conversación con Meta. La llave va siempre en la cabecera, nunca en
  *  la dirección: las direcciones quedan en los registros. */
 @Injectable()
@@ -238,11 +246,20 @@ export class MetaClient {
 
   /** La página dueña de la llave y su Instagram, si lo tiene unido. */
   async pagina(llave: string): Promise<PaginaConectable> {
-    const r = await this.pedir<{
+    let r: {
       id: string;
       name: string;
       instagram_business_account?: { id: string; username?: string };
-    }>(llave, '/me?fields=id,name,instagram_business_account{id,username}');
+    };
+    try {
+      r = await this.pedir(
+        llave,
+        '/me?fields=id,name,instagram_business_account{id,username}',
+      );
+    } catch (error) {
+      if (!sinPermiso(error)) throw error;
+      return this.paginaPorSuLlave(llave);
+    }
     const ig = r.instagram_business_account;
     return {
       id: r.id,
@@ -253,13 +270,45 @@ export class MetaClient {
     };
   }
 
-  /** Le pide a Meta que avise los mensajes de esta página. */
-  async suscribir(llave: string, paginaId: string): Promise<void> {
-    await this.pedir(
-      llave,
-      `/${encodeURIComponent(paginaId)}/subscribed_apps`,
-      { subscribed_fields: ['messages', 'message_echoes'] },
-    );
+  /** La llave que genera la app de Meta solo trae el permiso de mensajes y
+   *  no deja leer la página. De quién es, lo dice la propia llave. */
+  private async paginaPorSuLlave(llave: string): Promise<PaginaConectable> {
+    const { data } = await this.pedir<{
+      data?: {
+        type?: string;
+        is_valid?: boolean;
+        profile_id?: string;
+        scopes?: string[];
+      };
+    }>(llave, '/debug_token', { method: 'GET', input_token: llave });
+    if (
+      data?.type !== 'PAGE' ||
+      !data.is_valid ||
+      !data.profile_id ||
+      !data.scopes?.includes('pages_messaging')
+    )
+      throw new ErrorDeMeta('La llave no es de una página con mensajes.');
+    return {
+      id: data.profile_id,
+      nombre: 'Página de Facebook',
+      instagram: null,
+    };
+  }
+
+  /** Le pide a Meta que avise los mensajes de esta página. Falso si la
+   *  llave no tiene permiso para pedirlo. */
+  async suscribir(llave: string, paginaId: string): Promise<boolean> {
+    try {
+      await this.pedir(
+        llave,
+        `/${encodeURIComponent(paginaId)}/subscribed_apps`,
+        { subscribed_fields: ['messages', 'message_echoes'] },
+      );
+      return true;
+    } catch (error) {
+      if (!sinPermiso(error)) throw error;
+      return false;
+    }
   }
 
   async nombreDe(
