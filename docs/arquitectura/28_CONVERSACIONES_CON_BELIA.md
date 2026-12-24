@@ -1548,5 +1548,5 @@ OK («Súbelo», 23-12-2026).
 
 **Habla en nombre de la empresa.** Felipe, 23-12-2026: *«No puede decir asumo, sino
 que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regla y en
-cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. En el
-laboratorio.
+cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. A producción
+con su OK («Súbelo», 23-12-2026).
