@@ -12,6 +12,9 @@ export interface ConfigDeAvisos {
   dia: boolean;
   pendientes: boolean;
   chats: boolean;
+  restaurante: boolean;
+  contingencias: boolean;
+  hora_restaurante: number;
   escribio_en: string | null;
 }
 
@@ -55,7 +58,7 @@ export class AvisosRepository {
 
   async guardar(
     companyId: number,
-    c: Omit<ConfigDeAvisos, 'company_id' | 'escribio_en'> & {
+    c: Partial<Omit<ConfigDeAvisos, 'company_id' | 'escribio_en'>> & {
       escribio_en?: null;
     },
   ): Promise<void> {
@@ -207,7 +210,7 @@ export class AvisosRepository {
     const { data, error } = await this.db
       .from('quotations')
       .select(
-        'quotation_number, event_date, event_end_date, people_count, children_count, observations, clients(name)',
+        'quotation_number, event_date, event_end_date, people_count, children_count, observations, items, clients(name)',
       )
       .eq('company_id', companyId)
       .in('quotation_status', ['aceptada', 'realizada'])

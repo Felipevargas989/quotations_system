@@ -1,4 +1,11 @@
-import { IsBoolean, IsInt, Matches, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class AvisosDto {
   @IsInt()
@@ -23,4 +30,19 @@ export class AvisosDto {
 
   @IsBoolean()
   chats: boolean;
+
+  // Opcionales: la pantalla de antes no los manda.
+  @IsOptional()
+  @IsBoolean()
+  restaurante?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  contingencias?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(15)
+  @Max(21)
+  hora_restaurante?: number;
 }

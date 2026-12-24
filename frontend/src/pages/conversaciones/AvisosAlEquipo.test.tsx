@@ -22,6 +22,8 @@ vi.mock("../../services/conversaciones.service", () => ({
   getMuestraDeAvisos: vi.fn(() =>
     Promise.resolve({
       dia: "*Valle del Sol*\nLlegan hoy",
+      restaurante: "Desayunos: 14",
+      contingencias: "No hay ninguna.",
       pendientes: "Pendientes: 2",
       chat: "Chat por atender",
       chat_de_ejemplo: true,
@@ -40,6 +42,9 @@ const AVISOS: Avisos = {
   dia: true,
   pendientes: true,
   chats: true,
+  restaurante: true,
+  contingencias: true,
+  hora_restaurante: 18,
   abierta: false,
   ultimo: null,
 };
@@ -85,6 +90,8 @@ it("la muestra se ve como llega, con sus negritas", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Ver muestra" }));
   expect((await screen.findByText("Valle del Sol")).tagName).toBe("B");
   expect(screen.getByText("Chat (ejemplo)")).toBeTruthy();
+  expect(screen.getByText("Desayunos: 14")).toBeTruthy();
+  expect(screen.getByText("No hay ninguna.")).toBeTruthy();
 });
 
 it("dice por qué no salió el último", async () => {
