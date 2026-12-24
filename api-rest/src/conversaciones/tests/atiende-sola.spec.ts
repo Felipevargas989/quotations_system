@@ -399,8 +399,35 @@ it('hacer de cliente solo se puede en un canal de prueba', async () => {
   const user = { company_id: 1 } as never;
   await expect(ensayo.escribir(user, 7, 'hola')).rejects.toThrow('no existe');
   await expect(ensayo.simular(user, 7, 'pagar')).rejects.toThrow('no existe');
-  await expect(ensayo.nuevo(user)).rejects.toThrow('canal de prueba');
   expect(chats.recibir).not.toHaveBeenCalled();
+});
+
+it('el canal de ensayo se crea solo, a la vista de quien ensaya', async () => {
+  const lista: object[] = [
+    { id: 1, tipo: 'prueba', activo: true, solo_para: ['otra'] },
+  ];
+  const chats = {
+    canales: jest.fn(() => Promise.resolve(lista)),
+    guardarCanal: jest.fn((c: object) => {
+      lista.push({ ...c, id: 2, activo: true });
+      return Promise.resolve();
+    }),
+    cambiarCanal: jest.fn().mockResolvedValue(true),
+    abrirEnsayo: jest.fn().mockResolvedValue({ id: 9 }),
+  };
+  const ensayo = new EnsayoService(chats as never, {} as never, {} as never);
+  const user = { id: 'yo', full_name: 'Yo', company_id: 1 } as never;
+  await ensayo.nuevo(user);
+  await ensayo.nuevo(user);
+  expect(chats.guardarCanal).toHaveBeenCalledTimes(1);
+  expect(chats.guardarCanal).toHaveBeenCalledWith(
+    expect.objectContaining({ tipo: 'prueba', solo_para: ['yo'] }),
+  );
+  expect(chats.abrirEnsayo).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 2 }),
+    expect.any(String),
+    expect.any(String),
+  );
 });
 
 describe('la respuesta guardada que eligió (doc 28 §41)', () => {
