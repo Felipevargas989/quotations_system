@@ -94,5 +94,5 @@ it("dice por qué no salió el último", async () => {
     ultimo: { error: "Falta la plantilla", created_at: "2026-12-24T11:00:00Z" },
   });
   expect(await screen.findByText(/Falta la plantilla/)).toBeTruthy();
-  expect(screen.getByText(/Vale por 24 horas/)).toBeTruthy();
+  expect(screen.getByText(/escríbele «aviso» a BelIA/)).toBeTruthy();
 });

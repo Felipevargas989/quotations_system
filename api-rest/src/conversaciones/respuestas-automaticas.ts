@@ -9,6 +9,8 @@ import { resumenDe } from './meta/entrada';
 import type { MetaClient } from './meta/meta.client';
 import type { SalidaDelChat } from './salida.service';
 
+const DE_LA_PAGINA = new Set<string>(['messenger', 'instagram']);
+
 // LO QUE META CONTESTA SOLA (doc 28 §40, 24-12-2026): el saludo y las
 // respuestas a los botones de un anuncio. Meta no avisa que las mandó, así que
 // se leen de la conversación de la página.
@@ -66,13 +68,13 @@ export class RespuestasAutomaticas {
   ) {}
 
   alLlegar(canal: Canal, id: number, contacto: string): void {
-    if (canal.tipo !== 'messenger') return;
+    if (!DE_LA_PAGINA.has(canal.tipo)) return;
     setTimeout(() => void this.buscar(canal, id, contacto), ESPERA_MS).unref();
   }
 
   /** Las de un chat que llegó antes, o si el motor se reinició. */
   async alAbrir(canal: Canal, c: Conversacion): Promise<void> {
-    if (canal.tipo !== 'messenger' || !canal.activo) return;
+    if (!DE_LA_PAGINA.has(canal.tipo) || !canal.activo) return;
     if (this.buscadas.get(c.id) === c.ultimo_del_cliente_en) return;
     this.buscadas.set(c.id, c.ultimo_del_cliente_en);
     await this.buscar(canal, c.id, c.contacto_id_externo);
@@ -85,6 +87,7 @@ export class RespuestasAutomaticas {
       const mensajes = await this.meta.mensajesDe(
         this.salida.llaveDe(canal),
         contacto,
+        canal.tipo,
       );
       const guardados = await this.repo.loQueSalio(id, empresa);
       for (const m of automaticas(mensajes, guardados))

@@ -1984,3 +1984,27 @@ de los teléfonos, de los correos, tiene que ser lo más homogénea posible»*. 
 - Si el cliente escribió un solo teléfono o un solo correo, se guarda aunque BelIA no lo
   copie (pasó en el ensayo).
 - Los clientes que ya existen no se tocan.
+
+## 55. Todos los canales en Eventia (24-12-2026)
+
+Felipe: *«integremos todo… le digo a recepción que trabaje desde acá directamente… que
+BelIA parta sugiriendo las respuestas, no enviando»*. Sin migración.
+
+- **Avisos sin plantilla.** Felipe: *«es un mensaje que cambia todos los días»*. Después
+  de los avisos va un mensaje aparte que pide un «ok»: contestarlo abre otras 24 horas.
+  El resguardo de la ventana baja de 10 minutos a 1: quien contesta a las 8:02 recibe el
+  de las 8:00. Si queda una hora, o a las 20:00 si se cierra de noche, lo recuerda una
+  vez. Cerrada, nadie puede escribirle: se abre escribiendo «aviso» (reemplaza las dos
+  plantillas del §46, que quedan como opción).
+- **Instagram** entra con la misma página. Sirve la llave de la página o la de un usuario
+  del sistema con una sola página: de esa se saca la de la página, y es la que se guarda.
+  Los avisos de Instagram se activan en la app con la dirección que ya usa la página.
+  Permisos que pide Meta: `instagram_basic`, `instagram_manage_messages`,
+  `pages_manage_metadata`, `pages_read_engagement`, `pages_show_list`; y en el teléfono,
+  permitir el acceso a los mensajes. **Meta dice que sin acceso avanzado solo se
+  contesta a personas con un rol en la app: hay que probarlo con un cliente real.**
+- **El 4058 8585** vive solo en la aplicación del teléfono. Usarlo en los dos lados lo
+  habilita un proveedor autorizado por Meta (§10.3). Antes de tocarlo Eventia mira
+  `platform_type` y, si no está habilitado, se niega sin cambiar nada.
+- **Recepción** ya tiene el permiso «Conversaciones». Un canal nuevo nace privado y en
+  «Sugiere»: se le abre en Canales.

@@ -25,18 +25,23 @@ import {
   type Filtro,
 } from './conversaciones.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
+import {
+  activarLosAvisos,
+  CAMBIO_OTRO_SISTEMA,
+  cuentasDe,
+  esperaElPrimerMensaje,
+  SOLO_EN_EL_TELEFONO,
+} from './meta/activar-avisos';
 import { AnunciosSueltos } from './meta/anuncio';
 import {
   mensajesDelAviso,
   paraLaPantalla,
   verificarFirmaMeta,
   type MensajeQueLlega,
-  type TipoDeCanal,
 } from './meta/entrada';
 import {
   ErrorDeMeta,
   explicarErrorDeMeta,
-  FALTAN_LOS_AVISOS,
   MetaClient,
 } from './meta/meta.client';
 import {
@@ -165,7 +170,7 @@ export class ConversacionesService {
       return;
     }
     if (await this.avisos.esElEquipo(canal, m)) return;
-    if (canal.ultimo_error === FALTAN_LOS_AVISOS)
+    if (esperaElPrimerMensaje(canal.ultimo_error))
       await this.repo.cambiarCanal(canal.id, canal.company_id, {
         ultimo_error: null,
       });
@@ -681,22 +686,20 @@ export class ConversacionesService {
     return this.canales(user);
   }
 
-  /** Conecta la página dueña de la llave y su Instagram, si lo tiene. Un
-   *  canal nuevo nace privado para quien lo conecta (doc 28 §28). */
-  async conectar(user: User, llave: string) {
+  private exigirApp(): void {
     if (!this.secreto)
       throw new ServiceUnavailableException(
         'Falta configurar la app de Meta en el servidor.',
       );
-    const limpia = llave.trim();
-    try {
-      const pagina = await this.meta.pagina(limpia);
-      const cuentas: { tipo: TipoDeCanal; id: string; nombre: string }[] = [
-        { tipo: 'messenger', id: pagina.id, nombre: pagina.nombre },
-      ];
-      if (pagina.instagram)
-        cuentas.push({ tipo: 'instagram', ...pagina.instagram });
+  }
 
+  /** Conecta la página dueña de la llave y su Instagram, si lo tiene. Un
+   *  canal nuevo nace privado para quien lo conecta (doc 28 §28). */
+  async conectar(user: User, llave: string) {
+    this.exigirApp();
+    try {
+      const pagina = await this.meta.pagina(llave.trim());
+      const cuentas = cuentasDe(pagina);
       const conocidas = new Map<string, string>();
       for (const c of cuentas) {
         const ya = await this.repo.canalDe(c.tipo, c.id);
@@ -706,8 +709,13 @@ export class ConversacionesService {
           );
         if (ya) conocidas.set(c.id, ya.nombre);
       }
-      const avisa = await this.meta.suscribir(limpia, pagina.id);
-      for (const c of cuentas)
+      const falta = await activarLosAvisos(this.meta, pagina, {
+        app: this.variable('META_APP_ID'),
+        secreto: this.secreto,
+        palabra: this.variable('META_VERIFY_TOKEN'),
+      });
+      for (const c of cuentas) {
+        const error = falta(c.tipo);
         await this.repo.guardarCanal({
           company_id: user.company_id,
           tipo: c.tipo,
@@ -715,15 +723,16 @@ export class ConversacionesService {
           nombre: conocidas.get(c.id) ?? c.nombre,
           id_externo: c.id,
           pagina_id: pagina.id,
-          llave_cifrada: cifrar(limpia, this.secreto),
+          llave_cifrada: cifrar(pagina.llave, this.secreto),
           conectado_por_nombre: user.full_name,
           ...(conocidas.has(c.id) ? {} : { solo_para: [user.id] }),
-          ...(avisa ? {} : { ultimo_error: FALTAN_LOS_AVISOS }),
+          ...(error && { ultimo_error: error }),
         });
+      }
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;
       throw new BadRequestException(
-        'Meta no reconoció la llave. Tiene que ser la de una página, con permiso de mensajes.',
+        'Meta no reconoció la llave. Tiene que ser la de una sola página, con permiso de mensajes.',
       );
     }
     return this.canales(user);
@@ -735,10 +744,7 @@ export class ConversacionesService {
     user: User,
     dto: { numero: string; cuenta: string; llave: string },
   ) {
-    if (!this.secreto)
-      throw new ServiceUnavailableException(
-        'Falta configurar la app de Meta en el servidor.',
-      );
+    this.exigirApp();
     const llave = dto.llave.trim();
     try {
       const numero = await this.meta.numeroDeWhatsapp(
@@ -748,6 +754,9 @@ export class ConversacionesService {
       );
       if (!numero)
         throw new BadRequestException('Ese número no es de esa cuenta.');
+      // No se toca nada: habilitarlo mal desconecta el teléfono.
+      if (numero.soloTelefono)
+        throw new BadRequestException(SOLO_EN_EL_TELEFONO);
       const ya = await this.repo.canalDe('whatsapp', numero.id);
       if (ya && ya.company_id !== user.company_id)
         throw new ConflictException(
@@ -767,15 +776,8 @@ export class ConversacionesService {
         llave_cifrada: cifrar(llave, this.secreto),
         conectado_por_nombre: user.full_name,
         ...(ya ? {} : { solo_para: [user.id] }),
+        ...(!intactos && { ultimo_error: CAMBIO_OTRO_SISTEMA }),
       });
-      if (!intactos) {
-        const canal = await this.repo.canalDe('whatsapp', numero.id);
-        if (canal)
-          await this.repo.cambiarCanal(canal.id, user.company_id, {
-            ultimo_error:
-              'Al conectar cambió la conexión de otro sistema con este número. Revisa que Aloha siga recibiendo mensajes.',
-          });
-      }
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;
       throw new BadRequestException(

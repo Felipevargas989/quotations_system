@@ -79,7 +79,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/respuestas` | permiso `conversaciones` | Guardar una nueva |
 | `PATCH /conversaciones/respuestas/:id` | permiso `conversaciones` | Cambiar una; las que usa BelIA, solo el administrador |
 | `DELETE /conversaciones/respuestas/:id` | permiso `conversaciones` | Eliminar una |
-| `POST /conversaciones/canales` | administrador | Conecta la página dueña de la llave y su Instagram |
+| `POST /conversaciones/canales` | administrador | Conecta la página de la llave (o del usuario del sistema) y su Instagram (`meta/activar-avisos.ts`) |
 | `POST /conversaciones/canales/whatsapp` | administrador | Conecta un número de WhatsApp de la API oficial, sin sacarlo de donde está (doc 28 §27) |
 | `PATCH /conversaciones/canales/:id` | administrador | Nombre y cómo atiende BelIA en ese canal (doc 28 §31) |
 | `DELETE /conversaciones/canales/:id` | administrador | Desconecta y borra la llave; los chats quedan |

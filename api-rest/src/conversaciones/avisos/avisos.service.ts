@@ -40,10 +40,16 @@ import {
   type ParaElDia,
 } from './textos';
 
-/** Meta deja escribir libre 24 horas desde lo último que escribió el otro. */
-const VENTANA_MS = 24 * 3_600_000 - 10 * 60_000;
+/** Meta deja escribir libre 24 horas desde lo último que escribió el otro.
+ *  Un minuto de resguardo: quien contesta a las 8:02 recibe el de las 8:00. */
+const VENTANA_MS = 24 * 3_600_000 - 60_000;
 const FUERA_DE_PLAZO = 131047;
 const UNA_HORA = 3_600_000;
+/** Aparte de los avisos: esos se reenvían tal cual. */
+const PIDE_UN_OK =
+  'Contéstame «ok» después de leerlos y mañana te llegan a la misma hora.';
+const POR_CERRARSE =
+  'Contéstame «ok» y mañana te llegan los avisos. Si no, WhatsApp no me deja escribirte hasta que me escribas tú.';
 
 /** Las dos plantillas que hay que crear en Meta, en español (doc 28 §46). */
 export const PLANTILLAS = {
@@ -51,10 +57,15 @@ export const PLANTILLAS = {
   chat: 'chat_por_atender',
 } as const;
 
+/** Para no despertar a nadie. */
+const ULTIMA_HORA = 20;
+
 interface Sale {
   texto: string;
   plantilla: { nombre: string; datos: string[] };
 }
+
+const SIN_PLANTILLA = { nombre: '', datos: [] };
 
 const horaEnChile = (ahora: Date): number =>
   Number(
@@ -337,9 +348,30 @@ export class AvisosService {
     }
   }
 
+  /** Queda una hora de ventana, o es de noche y se cierra antes del próximo. */
+  private porCerrarse(c: ConfigDeAvisos, ahora: Date): boolean {
+    const queda =
+      Date.parse(c.escribio_en ?? '') + VENTANA_MS - ahora.getTime();
+    if (!(queda > 0)) return false;
+    const hora = horaEnChile(ahora);
+    // A la hora del aviso no: ese ya pide el «ok».
+    if (hora <= c.hora || hora > ULTIMA_HORA) return false;
+    const faltan = (24 - hora + c.hora) * UNA_HORA;
+    return queda <= UNA_HORA || (hora === ULTIMA_HORA && queda < faltan);
+  }
+
   private async revisarUna(c: ConfigDeAvisos, ahora: Date): Promise<void> {
-    if ((c.dia || c.pendientes) && horaEnChile(ahora) === c.hora)
-      await this.unaVez(c, `dia:${hoyEnChile(ahora)}`, () => this.diarios(c));
+    const diario = c.dia || c.pendientes;
+    if (diario && horaEnChile(ahora) === c.hora)
+      await this.unaVez(c, `dia:${hoyEnChile(ahora)}`, async () => [
+        ...(await this.diarios(c)),
+        // Sin ventana no sale: la plantilla corta antes.
+        { texto: PIDE_UN_OK, plantilla: SIN_PLANTILLA },
+      ]);
+    if (diario && this.porCerrarse(c, ahora))
+      await this.unaVez(c, `cierra:${c.escribio_en}`, () =>
+        Promise.resolve([{ texto: POR_CERRARSE, plantilla: SIN_PLANTILLA }]),
+      );
     if (!c.chats) return;
     // Solo los recién pasados: al encenderlo no manda los de ayer.
     const desde = new Date(ahora.getTime() - UNA_HORA).toISOString();

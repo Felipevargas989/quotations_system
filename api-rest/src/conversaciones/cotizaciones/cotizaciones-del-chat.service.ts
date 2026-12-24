@@ -56,6 +56,12 @@ import {
 import { HayLugarService, lugarParaBelia } from './hay-lugar.service';
 import { cotizacionParaBelia, type CotizacionParaBelia } from './para-belia';
 
+/** De dónde llegó; los demás, WhatsApp. */
+const ORIGEN: Partial<Record<string, string>> = {
+  messenger: 'Meta',
+  instagram: 'Instagram',
+};
+
 /** Con menos días que estos, la cocina no alcanza sin que lo vea alguien. */
 const DIAS_PARA_PREPARARSE = 3;
 
@@ -302,7 +308,7 @@ export class CotizacionesDelChatService {
           ].join('\n'),
           quotation_status: QuotationStatus.SOLICITADA,
           request_type: RequestType.REQUERIMIENTO,
-          origen: canal.tipo === 'messenger' ? 'Meta' : 'WhatsApp',
+          origen: ORIGEN[canal.tipo] ?? 'WhatsApp',
         },
         empresa,
         quien.id ?? undefined,
@@ -570,9 +576,9 @@ export class CotizacionesDelChatService {
     if (canal.tipo === 'prueba') return;
     const nota = {
       quotation_id: q.id,
-      ...(canal.tipo === 'messenger'
+      ...(ORIGEN[canal.tipo]
         ? {
-            note: 'Cotización enviada por Messenger, con el PDF.',
+            note: `Cotización enviada por ${canal.tipo === 'instagram' ? 'Instagram' : 'Messenger'}, con el PDF.`,
             tipo: 'otro',
           }
         : {

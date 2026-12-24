@@ -31,11 +31,12 @@ export default function ConectarPagina({
         htmlFor="llave-de-la-pagina"
         className="block text-sm font-medium text-gray-900"
       >
-        Conectar una página de Facebook
+        Conectar Messenger e Instagram
       </label>
       <p className="text-xs text-gray-500 mt-0.5 mb-2">
-        Pega la llave de la página que entrega Meta. Si tiene un Instagram
-        unido, se conecta también. Se guarda cifrada y no se vuelve a mostrar.
+        Pega la llave del usuario del sistema de Meta, o la de la página. Si
+        tiene un Instagram unido, se conecta también. Se guarda cifrada y no se
+        vuelve a mostrar.
       </p>
       <div className="flex gap-2">
         <input
