@@ -550,3 +550,37 @@ export const configurarCanal = async (id: number, cambios: CambiosDelCanal) =>
 
 export const desconectarCanal = async (id: number) =>
   (await apiRequest(`${BASE}/canales/${String(id)}`, "DELETE")) as Canal[];
+
+// ---- Los avisos al equipo por WhatsApp (doc 28 §46) ----
+
+export interface ConfigDeAvisos {
+  canal_id: number;
+  telefono: string;
+  hora: number;
+  activo: boolean;
+  dia: boolean;
+  pendientes: boolean;
+  chats: boolean;
+}
+export interface Avisos extends Omit<ConfigDeAvisos, "canal_id"> {
+  canal_id: number | null;
+  canales: { id: number; nombre: string }[];
+  /** Puede recibir el texto entero ahora, sin plantilla. */
+  abierta: boolean;
+  ultimo: { error: string | null; created_at: string } | null;
+}
+export interface MuestraDeAvisos {
+  dia: string;
+  pendientes: string;
+  chat: string;
+  chat_de_ejemplo: boolean;
+}
+
+export const getAvisos = async () =>
+  (await apiRequest(`${BASE}/avisos`, "GET")) as Avisos;
+export const guardarAvisos = async (c: ConfigDeAvisos) =>
+  (await apiRequest(`${BASE}/avisos`, "PUT", c)) as Avisos;
+export const getMuestraDeAvisos = async () =>
+  (await apiRequest(`${BASE}/avisos/muestra`, "GET")) as MuestraDeAvisos;
+export const mandarAvisoAhora = async () =>
+  (await apiRequest(`${BASE}/avisos/ahora`, "POST")) as Avisos;

@@ -5,7 +5,7 @@ import {
   FALTAN_LOS_AVISOS,
   MetaClient,
 } from '../meta/meta.client';
-import { USUARIO } from './piezas';
+import { SIN_AVISOS, USUARIO } from './piezas';
 
 // La llave que genera la app de Meta trae solo `pages_messaging`: no deja
 // leer la página ni activar los avisos (doc 28 §37, 24-12-2026).
@@ -106,6 +106,8 @@ describe('en la bandeja', () => {
       { conectar: jest.fn() } as never,
       nada,
       nada,
+      nada,
+      SIN_AVISOS,
     );
     return { repo, servicio };
   };

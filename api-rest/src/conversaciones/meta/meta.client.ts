@@ -172,6 +172,30 @@ export class MetaClient {
     });
   }
 
+  /** Una plantilla aprobada por Meta: lo único que sale pasadas las 24
+   *  horas desde que el otro escribió. */
+  enviarPlantilla(
+    llave: string,
+    numeroId: string,
+    contacto: string,
+    nombre: string,
+    datos: string[],
+  ): Promise<string> {
+    return this.porWhatsapp(llave, numeroId, contacto, {
+      type: 'template',
+      template: {
+        name: nombre,
+        language: { code: 'es' },
+        components: [
+          {
+            type: 'body',
+            parameters: datos.map((text) => ({ type: 'text', text })),
+          },
+        ],
+      },
+    });
+  }
+
   /** Un PDF con su texto: se sube y se manda por su id. */
   async enviarDocumento(
     llave: string,

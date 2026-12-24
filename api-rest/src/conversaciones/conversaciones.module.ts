@@ -8,6 +8,11 @@ import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-foll
 import { QuotationsModule } from 'src/quotations/quotations.module';
 import { StorageModule } from 'src/storage/storage.module';
 import { ArchivosDelChat } from './archivos.service';
+import { AvisosCronService } from './avisos/avisos-cron.service';
+import { AvisosController } from './avisos/avisos.controller';
+import { AvisosRepository } from './avisos/avisos.repository';
+import { AvisosService } from './avisos/avisos.service';
+import { CorreosPorResolver } from './avisos/correos-por-resolver.service';
 import { CabanasDelCliente } from './cabanas-del-cliente.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
 import { ConversacionesController } from './conversaciones.controller';
@@ -42,12 +47,13 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     QuotationsModule,
     StorageModule,
   ],
-  // Van primero: `conversaciones/meta`, `/ensayo` y `/ensenar` no deben caer
-  // en `:id`.
+  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar` y `/avisos` no
+  // deben caer en `:id`.
   controllers: [
     MetaController,
     EnsayoController,
     EnsenarController,
+    AvisosController,
     ConversacionesController,
   ],
   providers: [
@@ -77,6 +83,11 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     EnsayoService,
     // Lo que Felipe le enseña para los clientes (doc 28 §43).
     EnsenarService,
+    // Los avisos al WhatsApp del equipo (doc 28 §46).
+    AvisosService,
+    AvisosRepository,
+    AvisosCronService,
+    CorreosPorResolver,
   ],
 })
 export class ConversacionesModule {}

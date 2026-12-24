@@ -1701,8 +1701,8 @@ PDF»*.
   dio fecha y personas y quiere avanzar. Empresas y colegios siguen pasando a una
   persona.
 - **Messenger ya manda PDF.** Texto y archivo son dos mensajes: el archivo se sube
-  antes, para que no salga el texto solo. Cotizar por Messenger sigue apagado
-  (`cotizaPorAqui`): sus avisos y notas hablan de WhatsApp. Instagram no recibe PDF.
+  antes, para que no salga el texto solo. Desde el §47 también cotiza. Instagram no
+  recibe PDF.
 - **La cotización tiene que calzar con lo dicho.** Quien la arma sabe qué valor por
   persona ya se le dio; si el total da otro, no sale sola («Se le dijo $34.300 por
   persona y da $41.800»). Salió en el ensayo: al laboratorio le falta el paquete
@@ -1799,4 +1799,44 @@ le pasa los grupos a un número que también vive en el teléfono, y su API de g
 no está disponible para esos números. Felipe eligió el 24-12 que le escriba **a un
 solo WhatsApp, el de recepción, y que el equipo lo reenvíe**. Son tres: el del día
 (cabañas y eventos de hoy, con sus observaciones), el de pendientes (correos y
-cosas por resolver) y el del chat que pasa a una persona. Sin construir.
+cosas por resolver) y el del chat que pasa a una persona. Construidos en el §46.
+
+## 46. Los avisos al equipo por WhatsApp (24-12-2026)
+
+Felipe: *«que escriba solamente al WhatsApp de recepción y que de este WhatsApp lo
+reenviemos nosotros a las comunidades»*. Migración 271; código en
+`conversaciones/avisos/`; pantalla en Canales → «Avisos al equipo» (administrador).
+
+- **Aviso del día:** cabañas que llegan y salen, eventos y observaciones de hoy, y el
+  próximo evento. **Va a los grupos: nunca lleva montos.** Una observación que habla
+  de plata (descuento, saldo, abono…) se deja fuera, frase por frase.
+- **Pendientes:** chats por atender, saldos de los que llegan, cotizaciones sin
+  enviar, seguimientos atrasados, comprobantes y correos por resolver. Interno.
+- **Chat para una persona:** el reloj mira cada minuto `espera_equipo_en`, en vez de
+  engancharse a cada lugar que pasa un chat. Uno por chat, y solo los de la última hora.
+- **Las 24 horas.** WhatsApp solo deja escribir libre dentro de las 24 horas desde lo
+  último que escribió ese teléfono. Dentro sale el texto entero; fuera, una plantilla.
+  Tocar su botón, o escribirle «aviso» o «pendientes» a BelIA, abre la ventana y trae
+  los textos. **Sin plantillas aprobadas igual funciona escribiendo «aviso».**
+- **Plantillas en Meta,** de utilidad, en español (`es`):
+  - `aviso_del_dia`: «Buenos días. Ya está el aviso del {{1}}: {{2}}. Toca el botón
+    para recibirlo completo.» Botón de respuesta rápida «Ver aviso».
+  - `chat_por_atender`: «Hay un chat por atender. Cliente: {{1}}. Necesita: {{2}}. Se
+    responde en Eventia, en Conversaciones.» Botón «Ver pendientes».
+- **Ese teléfono no es un cliente:** lo que escribe no entra a la bandeja ni lo
+  contesta BelIA (`esElEquipo`), mientras los avisos estén encendidos.
+- **Nada sale dos veces:** `avisos_enviados.clave` es única. Lo que falla queda
+  anotado y se ve en la pantalla; no se repite solo.
+- **Las cabañas se leen en vivo de Aloha**, porque sus avisos no cuentan las reservas
+  sin pago. Si no contesta, lo guardado; sin nada, el aviso dice que no se pudo leer.
+- **Los correos:** lo último de cada hilo en los cinco buzones, de 3 días, que nadie
+  contestó desde ninguno. Haiku deja fuera la publicidad. Uso `correos_por_resolver`.
+- «Ver muestra» arma los tres sin mandar nada, con su botón de copiar.
+
+## 47. Cotizar eventos por Messenger (24-12-2026)
+
+Felipe: *«¿por qué por Messenger no puedo cotizar eventos?»*. El límite era de Eventia,
+no de Meta: estaba cerrado porque la nota y el origen decían «WhatsApp». Ahora
+`cotizaPorAqui` es «por dónde sale un PDF»: WhatsApp y Messenger. La cotización queda
+con origen «Meta» y su nota dice Messenger. BelIA pide un teléfono o un correo, que en
+Messenger no se conoce. Instagram sigue sin PDF, y por eso sin cotizar.

@@ -259,7 +259,7 @@ export class CotizacionesDelChatService {
           ].join('\n'),
           quotation_status: QuotationStatus.SOLICITADA,
           request_type: RequestType.REQUERIMIENTO,
-          origen: 'WhatsApp',
+          origen: canal.tipo === 'messenger' ? 'Meta' : 'WhatsApp',
         },
         empresa,
         quien.id ?? undefined,
@@ -511,8 +511,15 @@ export class CotizacionesDelChatService {
     if (canal.tipo === 'prueba') return;
     const nota = {
       quotation_id: q.id,
-      note: 'Cotización enviada por WhatsApp, con el PDF.',
-      tipo: 'whatsapp',
+      ...(canal.tipo === 'messenger'
+        ? {
+            note: 'Cotización enviada por Messenger, con el PDF.',
+            tipo: 'otro',
+          }
+        : {
+            note: 'Cotización enviada por WhatsApp, con el PDF.',
+            tipo: 'whatsapp',
+          }),
     };
     const user = this.usuario(quien, []);
     await (

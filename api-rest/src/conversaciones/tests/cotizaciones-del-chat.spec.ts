@@ -418,10 +418,10 @@ describe('mandarla', () => {
     expect(x.envio.marcarEnviada).not.toHaveBeenCalled();
   });
 
-  it('por Messenger todavía no', async () => {
+  it('por Instagram no: no recibe PDF', async () => {
     const x = armar({ guardada: LISTA });
     await expect(
-      x.servicio.enviar(YO, canal('messenger'), CHAT, 4),
+      x.servicio.enviar(YO, canal('instagram'), CHAT, 4),
     ).rejects.toThrow('PDF');
   });
 });
