@@ -22,6 +22,12 @@ export const SIN_GUARDADAS = {
   documento: () => Promise.resolve(null),
 } as never;
 
+/** Ningún teléfono recibe los avisos del equipo. */
+export const SIN_AVISOS = {
+  esElEquipo: () => Promise.resolve(false),
+  noLlego: () => Promise.resolve(),
+} as never;
+
 /** La salida de verdad y un chat sin cotización, para armar la bandeja. */
 export const salidaYCotizaciones = (
   env: Record<string, string | undefined>,
@@ -38,4 +44,5 @@ export const salidaYCotizaciones = (
     ),
     { delChat: () => Promise.resolve(null) } as never,
     SIN_GUARDADAS,
+    SIN_AVISOS,
   ] as const;

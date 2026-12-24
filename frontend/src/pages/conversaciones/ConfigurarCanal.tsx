@@ -60,7 +60,7 @@ function Opciones<T extends string>({
   );
 }
 
-function Funcion({
+export function Funcion({
   titulo,
   detalle,
   motivo,
@@ -127,7 +127,9 @@ export default function ConfigurarCanal({
     : "Falta que Aloha lo autorice";
   const faltaParaCotizar = c.puede_cotizar
     ? undefined
-    : "Por ahora, solo por WhatsApp y con un plan que cotiza con IA";
+    : c.tipo === "instagram"
+      ? "Por Instagram no se puede mandar el PDF"
+      : "Falta un plan que cotiza con IA";
 
   return (
     <div className="space-y-5">

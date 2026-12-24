@@ -345,6 +345,34 @@ export class OutlookDeLaCasa {
       .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
   }
 
+  /** Lo último de cada hilo que llegó de afuera y nadie de la casa contestó
+   *  desde ningún buzón (doc 28 §46). Solo lee; del más nuevo al más viejo. */
+  async sinContestar(dias: number): Promise<MensajeDelBuzon[]> {
+    const desde = new Date(this.ahora() - dias * 86_400_000)
+      .toISOString()
+      .replace(/\.\d+Z$/, 'Z');
+    const leer = async (buzon: string, carpeta: 'inbox' | 'sentitems') => {
+      const datos = await this.llamar<{ value?: MensajeDeGraph[] }>(
+        'GET',
+        `/users/${this.buzon(buzon)}/mailFolders/${carpeta}/messages` +
+          `?$filter=${encodeURIComponent(`receivedDateTime ge ${desde}`)}` +
+          '&$orderby=receivedDateTime%20desc&$top=200' +
+          '&$select=id,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,isDraft',
+      );
+      return (datos.value ?? []).map(aMensaje);
+    };
+    const todos = (
+      await Promise.all(
+        this.buzones.flatMap((b) => [leer(b, 'inbox'), leer(b, 'sentitems')]),
+      )
+    )
+      .flat()
+      .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha));
+    const ultimo = new Map<string, MensajeDelBuzon>();
+    for (const m of todos) if (!ultimo.has(m.hilo)) ultimo.set(m.hilo, m);
+    return [...ultimo.values()].filter((m) => m.de && !this.esDeLaCasa(m.de));
+  }
+
   /** El texto de un mensaje, recortado. Solo lee. */
   async leerTexto(buzon: string, id: string, tope = 4000): Promise<string> {
     const b = this.buzon(buzon);

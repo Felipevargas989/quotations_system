@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { BellRing, Plus } from "lucide-react";
 import Modal from "../../components/Modal";
 import type { Canal } from "../../services/conversaciones.service";
+import AvisosAlEquipo from "./AvisosAlEquipo";
 import ConectarPagina from "./ConectarPagina";
 import ConectarWhatsapp from "./ConectarWhatsapp";
 import ConfigurarCanal from "./ConfigurarCanal";
@@ -26,11 +27,12 @@ export default function Canales({
   const qc = useQueryClient();
   // Sin elegir, el primero: la lista puede llegar con la ventana ya abierta.
   // `null` es «Conectar un canal».
-  const [elegido, setElegido] = useState<number | null>();
+  const [elegido, setElegido] = useState<number | "avisos" | null>();
   const canal =
     elegido === undefined
       ? (canales.find((c) => c.activo) ?? canales[0])
       : canales.find((c) => c.id === elegido);
+  const conectando = !canal && elegido !== "avisos";
   const refrescar = () =>
     void qc.invalidateQueries({ queryKey: ["conversaciones"] });
   const fila = (puesto: boolean) =>
@@ -76,9 +78,17 @@ export default function Canales({
           ))}
           <button
             type="button"
-            aria-current={!canal}
+            aria-current={elegido === "avisos"}
+            onClick={() => setElegido("avisos")}
+            className={`${fila(elegido === "avisos")} flex items-center gap-1.5 text-sm font-medium text-gray-900`}
+          >
+            <BellRing className="w-4 h-4 text-amber-600" /> Avisos al equipo
+          </button>
+          <button
+            type="button"
+            aria-current={conectando}
             onClick={() => setElegido(null)}
-            className={`${fila(!canal)} flex items-center gap-1.5 text-sm text-blue-700`}
+            className={`${fila(conectando)} flex items-center gap-1.5 text-sm text-blue-700`}
           >
             <Plus className="w-4 h-4" /> Conectar un canal
           </button>
@@ -90,7 +100,9 @@ export default function Canales({
               {canal.ultimo_error}
             </p>
           )}
-          {canal?.activo ? (
+          {elegido === "avisos" ? (
+            <AvisosAlEquipo />
+          ) : canal?.activo ? (
             <ConfigurarCanal key={canal.id} canal={canal} />
           ) : (
             <div className="space-y-6">

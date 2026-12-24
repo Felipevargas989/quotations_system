@@ -74,7 +74,7 @@ describe('cómo atiende cada canal (doc 28 §31)', () => {
       const x = armar({ canal: { tipo } });
       return x.servicio.configurar(5, user, { cotiza_sola: true });
     };
-    await expect(pedir('messenger', con)).rejects.toThrow('cotizaciones');
+    await expect(pedir('instagram', con)).rejects.toThrow('cotizaciones');
     await expect(
       pedir('whatsapp', { ...USUARIO, derechos: [] } as User),
     ).rejects.toThrow('cotizaciones');

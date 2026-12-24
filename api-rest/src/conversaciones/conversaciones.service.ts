@@ -14,6 +14,7 @@ import { PermisosService } from 'src/auth/permisos.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import type { User } from 'src/users/entities/user.entity';
 import { ArchivosDelChat } from './archivos.service';
+import { AvisosService } from './avisos/avisos.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
 import { cambiosDelCanal } from './configurar-canal';
 import type { ConfigurarCanalDto } from './conversaciones.dto';
@@ -65,10 +66,8 @@ export const ESCRIBIENDO_MS = 12_000;
 const TOPE_PARA_POSPONER_MS = 90 * 86_400_000;
 
 /**
- * CONVERSACIONES (doc 28, sprint 1, 21-12-2026): los mensajes de Messenger
- * Instagram y WhatsApp (§27) entran a Eventia y los responde una persona. BelIA le sugiere
- * la respuesta (§18) o contesta sola, según la configuración del canal (§31).
- *
+ * CONVERSACIONES (doc 28): los mensajes de Messenger, Instagram y WhatsApp.
+ * Los responde una persona, o BelIA según cada canal (§31).
  * Variables del motor (las pone Felipe en Railway):
  *  - `META_APP_SECRET`: firma los avisos y cifra las llaves guardadas.
  *  - `META_VERIFY_TOKEN`: la palabra con que Meta comprueba la dirección.
@@ -91,6 +90,7 @@ export class ConversacionesService {
     private readonly salida: SalidaDelChat,
     private readonly cotizaciones: CotizacionesDelChatService,
     private readonly guardadas: RespuestasGuardadas,
+    private readonly avisos: AvisosService,
   ) {
     this.logger.setContext(ConversacionesService.name);
     this.nombres = new NombreDelContacto(repo, meta, salida);
@@ -148,12 +148,10 @@ export class ConversacionesService {
 
   private async noLlego(f: FalloDeWhatsapp): Promise<void> {
     const canal = await this.repo.canalDe('whatsapp', f.cuenta);
-    if (canal?.activo)
-      await this.repo.noLlego(
-        canal,
-        f.id,
-        explicarErrorDeMeta(f.codigo ?? undefined),
-      );
+    if (!canal?.activo) return;
+    const motivo = explicarErrorDeMeta(f.codigo ?? undefined);
+    await this.repo.noLlego(canal, f.id, motivo);
+    await this.avisos.noLlego(canal, f.id, motivo);
   }
 
   private async guardarLoQueLlega(m: MensajeQueLlega): Promise<void> {
@@ -166,6 +164,7 @@ export class ConversacionesService {
       this.logger.warn(`mensaje de ${m.canal} para una cuenta sin conectar`);
       return;
     }
+    if (await this.avisos.esElEquipo(canal, m)) return;
     if (canal.ultimo_error === FALTAN_LOS_AVISOS)
       await this.repo.cambiarCanal(canal.id, canal.company_id, {
         ultimo_error: null,

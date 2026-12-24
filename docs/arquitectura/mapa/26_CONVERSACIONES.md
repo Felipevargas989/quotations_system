@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, lo que espera al equipo y enseñarle a BelIA, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, lo que espera al equipo, enseñarle a BelIA y los avisos al equipo, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
 
 ## 1. Qué es
 
@@ -12,6 +12,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
 | Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que tiene que atender una persona; se ve sin abrir la lista. La regla, en `api-rest/src/conversaciones/para-el-equipo.ts` (§43) |
+| Los avisos al WhatsApp del equipo (§46) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271) |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25) |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
@@ -64,6 +65,10 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
+| `GET /conversaciones/avisos` | administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
+| `PUT /conversaciones/avisos` | administrador | Guardarlo |
+| `GET /conversaciones/avisos/muestra` | administrador | Los tres textos como saldrían ahora, sin mandarlos |
+| `POST /conversaciones/avisos/ahora` | administrador | Mandarlos ahora |
 | `GET /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Las reglas para los clientes y lo que no supo (§43) |
 | `POST /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Una regla nueva, desde cero o desde una pregunta |
 | `PATCH /conversaciones/ensenar/:id` | permiso `belia_ensenar`, reservado al súper administrador | Cambiarla: la anterior queda olvidada |

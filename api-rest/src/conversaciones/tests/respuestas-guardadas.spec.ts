@@ -191,7 +191,8 @@ describe('el PDF por Messenger', () => {
 
   it('manda archivos, pero cotizaciones todavía no', () => {
     expect(mandaDocumentos({ tipo: 'messenger' })).toBe(true);
-    expect(cotizaPorAqui({ tipo: 'messenger' })).toBe(false);
+    expect(cotizaPorAqui({ tipo: 'messenger' })).toBe(true);
+    expect(cotizaPorAqui({ tipo: 'instagram' })).toBe(false);
     expect(mandaDocumentos({ tipo: 'instagram' })).toBe(false);
   });
 });

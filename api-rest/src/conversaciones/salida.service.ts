@@ -22,9 +22,9 @@ export interface Documento {
 export const mandaDocumentos = (canal: Pick<Canal, 'tipo'>): boolean =>
   canal.tipo !== 'instagram';
 
-/** Por dónde se manda una cotización: su aviso y su nota son de WhatsApp. */
+/** Por dónde se manda una cotización: hace falta poder mandar su PDF. */
 export const cotizaPorAqui = (canal: Pick<Canal, 'tipo'>): boolean =>
-  canal.tipo === 'whatsapp' || canal.tipo === 'prueba';
+  mandaDocumentos(canal);
 
 /** LO QUE SALE por un canal: lo escribe una persona, o BelIA sin `user`. */
 @Injectable()
