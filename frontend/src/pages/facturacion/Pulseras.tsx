@@ -52,8 +52,32 @@ function Cifra({
   );
 }
 
+/** §9.88: las que entraron sin pulsera (se vendieron sin que quedaran). El
+ *  saldo no baja de cero; acá queda cuántas fueron. */
+function SinPulsera({
+  cuantas,
+  antes = false,
+}: {
+  readonly cuantas: number | null | undefined;
+  readonly antes?: boolean;
+}) {
+  if (!cuantas) return null;
+  return (
+    <span className="block whitespace-nowrap text-xs font-medium text-amber-700">
+      {antes ? `Antes, ${cuantas} sin pulsera` : `${cuantas} sin pulsera`}
+    </span>
+  );
+}
+
 type Movimiento =
-  | { tipo: "entrega"; en: string; id: number; cantidad: number; por: string }
+  | {
+      tipo: "entrega";
+      en: string;
+      id: number;
+      cantidad: number;
+      por: string;
+      sinPulsera: number;
+    }
   | { tipo: "directa"; en: string; clave: string; pulseras: number }
   | {
       tipo: "turno";
@@ -70,6 +94,7 @@ const movimientos = (r: ResumenDePulseras): Movimiento[] =>
         id: e.id,
         cantidad: e.cantidad,
         por: e.por,
+        sinPulsera: e.sin_pulsera ?? 0,
       }),
     ),
     ...r.ventas_directas.map(
@@ -183,7 +208,9 @@ export default function Pulseras() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Cifra titulo="Entregadas" valor={r.entregadas} />
-        <Cifra titulo="Vendidas" valor={r.vendidas} />
+        <Cifra titulo="Vendidas" valor={r.vendidas}>
+          <SinPulsera cuantas={r.sin_pulsera} />
+        </Cifra>
         <Cifra titulo="Deberían quedar" valor={r.deberian_quedar} />
         <Cifra titulo="Contadas" valor={r.contadas}>
           {r.diferencia != null && r.contadas_en && (
@@ -229,6 +256,7 @@ export default function Pulseras() {
                       <span className="block truncate text-xs text-gray-500">
                         {m.por} · {fecha(m.en)}
                       </span>
+                      <SinPulsera cuantas={m.sinPulsera} antes />
                     </td>
                     <td className="py-1.5 text-right font-medium text-green-700">
                       +{m.cantidad}
@@ -261,6 +289,7 @@ export default function Pulseras() {
                           <span className="text-xs text-gray-500">
                             {m.turno.contadas} de {m.turno.deberian}
                           </span>
+                          <SinPulsera cuantas={m.turno.sin_pulsera} />
                         </span>
                       ) : (
                         <span className="text-gray-400">—</span>

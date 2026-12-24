@@ -21,6 +21,8 @@ export interface CierreConPulseras {
   contadas: number | null;
   /** Contadas − deberían: negativa, faltan. */
   diferencia: number | null;
+  /** Vendidas sin haber pulsera; opcional: el motor de antes no lo manda. */
+  sin_pulsera?: number | null;
 }
 
 export interface ResumenDePulseras {
@@ -28,7 +30,10 @@ export interface ResumenDePulseras {
   usa_pulsera: boolean;
   entregadas: number;
   vendidas: number;
+  /** Nunca negativo (§9.88). */
   deberian_quedar: number;
+  /** Vendidas sin haber pulsera, en total. */
+  sin_pulsera?: number;
   /** El último conteo; nulo antes del primero. */
   contadas: number | null;
   contadas_en: string | null;
@@ -37,7 +42,14 @@ export interface ResumenDePulseras {
    *  DTE» (sin solicitud): también descuenta; va en el movimiento. */
   ventas_directas: { created_at: string; pulseras: number }[];
   turnos: CierreConPulseras[];
-  entregas: { id: number; cantidad: number; creada_en: string; por: string }[];
+  entregas: {
+    id: number;
+    cantidad: number;
+    creada_en: string;
+    por: string;
+    /** Las que había en contra y esta entrega cerró: partió de cero. */
+    sin_pulsera?: number;
+  }[];
 }
 
 export const getPulseras = async (): Promise<ResumenDePulseras> =>

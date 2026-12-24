@@ -106,25 +106,28 @@ export class PulserasService {
 
   /** La pestaña «Pulseras»: las cuatro cifras, las entregas y los turnos. */
   async resumen(user: User): Promise<
-    CuentaDePulseras & {
+    Omit<CuentaDePulseras, 'sin_pulsera_al_entregar'> & {
       usa_pulsera: boolean;
       entregas: {
         id: number;
         cantidad: number;
         creada_en: string;
         por: string;
+        sin_pulsera: number;
       }[];
     }
   > {
     const { conPulsera, entregas, cuenta } = await this.cuenta(user.company_id);
+    const { sin_pulsera_al_entregar: alEntregar, ...resto } = cuenta;
     return {
-      ...cuenta,
+      ...resto,
       usa_pulsera: conPulsera.size > 0,
       entregas: [...entregas].reverse().map((e) => ({
         id: e.id,
         cantidad: e.cantidad,
         creada_en: e.created_at,
         por: e.entregada_por_nombre,
+        sin_pulsera: alEntregar[e.id] ?? 0,
       })),
     };
   }
