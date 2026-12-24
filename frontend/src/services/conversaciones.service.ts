@@ -86,9 +86,21 @@ export interface CotizacionEnElChat {
   quotation_status: string;
   event_type: string | null;
   event_date: string | null;
+  people_count: number | null;
   total_amount: number | string | null;
   /** Solo en las vendidas; negativo = pagó de más. */
   saldo: number | null;
+}
+
+/** Una reserva de cabaña en Aloha, por cualquier canal. */
+export interface EstadiaDelCliente {
+  id: string;
+  codigo: string;
+  cabana: string;
+  llegada: string;
+  salida: string;
+  noches: number;
+  estado: string;
 }
 
 export interface FichaDelCliente {
@@ -371,6 +383,14 @@ export const quienAtiende = async (id: number, quien: "belia" | "persona") =>
 
 export const getCliente = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}/cliente`, "GET")) as FichaDelCliente;
+
+/** `null`: la empresa no usa Aloha. */
+export const getCabanas = async (id: number) =>
+  (
+    (await apiRequest(`${BASE}/${String(id)}/cabanas`, "GET")) as {
+      reservas: EstadiaDelCliente[] | null;
+    }
+  ).reservas;
 
 /** `null`: el chat queda sin reconocer. */
 export const enlazarCliente = async (id: number, cliente: string | null) =>

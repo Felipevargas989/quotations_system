@@ -36,13 +36,15 @@ describe('el cliente del chat', () => {
         .fn()
         .mockResolvedValue(new Map([['a', { neto: 40, saldo: 60 }]])),
     };
+    const cabanas = { de: jest.fn().mockResolvedValue([]) };
     const servicio = new ClienteDelChat(
       repo as never,
       clientes as never,
       { trabaja: () => Promise.resolve(trabaja) } as never,
       saldos as never,
+      cabanas as never,
     );
-    return { servicio, repo, clientes, saldos };
+    return { servicio, repo, clientes, saldos, cabanas };
   };
 
   it('muestra sus cotizaciones; el saldo, solo de las vendidas', async () => {
@@ -83,6 +85,17 @@ describe('el cliente del chat', () => {
     expect(f.cliente).toBeNull();
     expect(f.sugeridos.map((s) => s.cliente_id)).toEqual(['c']);
     expect(repo.cambiar).not.toHaveBeenCalled();
+  });
+
+  it('busca sus cabañas por el cliente y por el WhatsApp que escribe', async () => {
+    const { servicio, repo, cabanas } = armar();
+    repo.cliente.mockResolvedValue({ email: 'a@b.cl', phone: '+56911112222' });
+    await servicio.cabanas(USUARIO, CHAT as Conversacion, '+56933334444');
+    expect(cabanas.de).toHaveBeenCalledWith(
+      1,
+      ['a@b.cl'],
+      ['+56911112222', '+56933334444'],
+    );
   });
 
   it('un cliente de otra empresa no se enlaza; con null se quita', async () => {

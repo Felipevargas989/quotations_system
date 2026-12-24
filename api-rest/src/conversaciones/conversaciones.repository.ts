@@ -103,6 +103,7 @@ export interface CotizacionDelCliente {
   quotation_status: string;
   event_type: string | null;
   event_date: string | null;
+  people_count: number | null;
   total_amount: number | string | null;
 }
 
@@ -133,7 +134,7 @@ const DEL_MENSAJE =
 const TOPE_DE_CHATS = 200;
 const TOPE_DE_MENSAJES = 200;
 /** En la ficha del chat van las últimas; el resto, en Clientes. */
-const TOPE_DE_COTIZACIONES = 6;
+const TOPE_DE_COTIZACIONES = 40;
 const TOPE_DE_OTROS_CHATS = 10;
 /** Abierta y sin postergar, o con la postergación ya cumplida. */
 const enLaBandeja = () =>
@@ -351,7 +352,7 @@ export class ConversacionesRepository {
     const { data, error } = await this.supabase.client
       .from('quotations')
       .select(
-        'id, quotation_number, quotation_status, event_type, event_date, total_amount',
+        'id, quotation_number, quotation_status, event_type, event_date, people_count, total_amount',
       )
       .eq('client_id', clienteId)
       .eq('company_id', companyId)
