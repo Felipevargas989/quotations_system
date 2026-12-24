@@ -763,3 +763,9 @@ pantalla no muestra el botón.
 
 El tercer bloque de la pestaña: quién ve cada canal, por cargo o privado
 para algunas personas. La regla y el porqué están en el doc 28 §14.
+
+## 13. «Enseñar a BelIA» (24-12-2026)
+
+Felipe: *«el entrenar a Belia debe ser un rol exclusivo mío»*. Permiso
+`belia_ensenar`, reservado al súper administrador (§10), con el derecho
+`conversaciones`. Qué cierra, en el doc 28 §43.

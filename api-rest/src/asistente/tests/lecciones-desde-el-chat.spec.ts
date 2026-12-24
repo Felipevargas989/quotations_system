@@ -86,7 +86,7 @@ describe('Anotar una lección', () => {
   it('a otro cargo le avisa que espera a administración', async () => {
     const { chat } = armar();
     const t = await chat.proponer(camila(), pedida);
-    expect(t.avisos[0]).toMatch(/esperando a administración/);
+    expect(t.avisos[0]).toMatch(/esperando al súper administrador/);
   });
 
   it('la que ya está anotada no se repite, aunque cambien tildes y mayúsculas', async () => {
@@ -119,7 +119,7 @@ describe('Anotar una lección', () => {
     expect(lecciones.crear).toHaveBeenLastCalledWith(
       expect.objectContaining({ estado: 'pendiente' }),
     );
-    expect(r.aviso).toMatch(/administración/);
+    expect(r.aviso).toMatch(/súper administrador/);
   });
 });
 
@@ -128,7 +128,7 @@ describe('Aprobar, descartar u olvidar una lección', () => {
     const { chat } = armar([leccion()]);
     await expect(
       chat.proponerDecision(camila(), { id: ID, decision: 'aprobar' }),
-    ).rejects.toThrow('administración');
+    ).rejects.toThrow('súper administrador');
   });
 
   it('se aprueba la que espera; no se olvida la que todavía no se aprueba', async () => {
@@ -146,7 +146,7 @@ describe('Aprobar, descartar u olvidar una lección', () => {
         id: ID,
         decision: 'olvidar',
       }),
-    ).rejects.toThrow('esperando a administración');
+    ).rejects.toThrow('esperando al súper administrador');
   });
 
   it('el «Sí» la mueve solo si sigue como estaba', async () => {

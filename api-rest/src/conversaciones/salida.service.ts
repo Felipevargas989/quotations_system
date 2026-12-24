@@ -105,6 +105,7 @@ export class SalidaDelChat {
       sin_leer: 0,
       pospuesta_hasta: null,
       escribe_en: null,
+      ...(user && { espera_equipo_en: null }),
       // Responde una persona: el chat es suyo y BelIA deja de contestar.
       ...(user && conversacion.estado !== 'persona'
         ? { estado: 'persona' }

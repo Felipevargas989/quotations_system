@@ -328,6 +328,7 @@ export class AtiendeSolaService {
         retoma && (chat.estado === 'nueva' || chat.estado === 'belia')
           ? chat.estado
           : null,
+      espera_equipo_en: new Date().toISOString(),
       pospuesta_hasta: null,
       sin_leer: 1,
     });

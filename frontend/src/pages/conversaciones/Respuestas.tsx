@@ -26,7 +26,7 @@ const VACIA = {
 const MAXIMO = 5 * 1024 * 1024;
 
 /** Los textos que el equipo repite, con su PDF. Son de todos los que
- *  atienden; cuáles usa BelIA lo decide el administrador (doc 28 §41). */
+ *  atienden; cuáles usa BelIA lo decide quien le enseña (doc 28 §41 y §43). */
 export default function Respuestas({
   respuestas,
   onCerrar,
@@ -35,7 +35,7 @@ export default function Respuestas({
   readonly onCerrar: () => void;
 }) {
   const qc = useQueryClient();
-  const administra = useAuth().userRole === "administrador";
+  const ensena = useAuth().permisos.includes("belia_ensenar");
   const archivo = useRef<HTMLInputElement>(null);
   const [escrita, setEscrita] = useState(VACIA);
   const [borrando, setBorrando] = useState<number | null>(null);
@@ -45,7 +45,7 @@ export default function Respuestas({
   const guardar = useMutation({
     mutationFn: () => {
       const { belia, cuando, ...resto } = escrita;
-      return guardarRespuesta(administra ? { ...resto, belia, cuando } : resto);
+      return guardarRespuesta(ensena ? { ...resto, belia, cuando } : resto);
     },
     onSuccess: (lista) => {
       ponerAlDia(lista);
@@ -106,8 +106,8 @@ export default function Respuestas({
                   </span>
                 )}
                 <span className="flex-1" />
-                {/* Lo que BelIA manda sola lo cambia solo el administrador. */}
-                {r.belia && !administra ? null : borrando === r.id ? (
+                {/* Lo que BelIA manda sola lo cambia solo quien le enseña. */}
+                {r.belia && !ensena ? null : borrando === r.id ? (
                   <ConfirmInline
                     question="¿Eliminar?"
                     busy={borrar.isPending}
@@ -203,7 +203,7 @@ export default function Respuestas({
                   : "+ Adjuntar PDF"}
             </button>
           </div>
-          {administra && (
+          {ensena && (
             <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2.5 space-y-2">
               <div className="flex items-center justify-between gap-3 text-sm font-medium text-violet-900">
                 BelIA puede usarla

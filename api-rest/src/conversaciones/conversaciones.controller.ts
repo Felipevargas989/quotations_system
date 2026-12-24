@@ -54,6 +54,7 @@ export class ConversacionesController {
       vista: q.vista ?? 'abiertas',
       orden: q.orden ?? 'nuevas',
       sinResponder: q.sin_responder === 'si',
+      espera: q.espera,
       de: q.de ?? 'todos',
     });
   }
@@ -64,6 +65,13 @@ export class ConversacionesController {
   @Get('sin-responder')
   sinResponder(@CurrentUser() user: User) {
     return this.conversaciones.sinResponder(user);
+  }
+
+  @Roles(...ATIENDEN)
+  @Permiso('conversaciones')
+  @Get('equipo')
+  equipoDeLaBandeja(@CurrentUser() user: User) {
+    return this.conversaciones.equipoDeLaBandeja(user);
   }
 
   @Roles(...ATIENDEN)

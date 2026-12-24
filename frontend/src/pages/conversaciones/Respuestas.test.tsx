@@ -21,7 +21,11 @@ const { responder, guardar, getSugerencia, quien, ADULTOS } = vi.hoisted(
     responder: vi.fn(),
     guardar: vi.fn(),
     getSugerencia: vi.fn(),
-    quien: { userRole: "administrador", user: { id: "u1" }, userName: "Ana" },
+    quien: {
+      permisos: ["belia_ensenar"],
+      user: { id: "u1" },
+      userName: "Ana",
+    },
     ADULTOS: {
       id: 4,
       atajo: "adultos mayores",
@@ -49,7 +53,7 @@ vi.mock("../../services/conversaciones.service", () => ({
 
 beforeEach(() => {
   sessionStorage.clear();
-  quien.userRole = "administrador";
+  quien.permisos = ["belia_ensenar"];
   responder.mockReset().mockResolvedValue({ enviado: true, motivo: null });
   guardar.mockReset().mockResolvedValue([ADULTOS]);
   getSugerencia.mockReset().mockResolvedValue({ estado: "nada" });
@@ -146,7 +150,7 @@ it("para BelIA hay que decir cuándo la usa", async () => {
 });
 
 it("quien no administra no cambia lo que usa BelIA", () => {
-  quien.userRole = "recepcion";
+  quien.permisos = [];
   con(<Respuestas respuestas={[ADULTOS]} onCerrar={vi.fn()} />);
   expect(screen.queryByText("Editar")).toBeNull();
   expect(screen.queryByRole("switch")).toBeNull();
