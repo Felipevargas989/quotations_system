@@ -511,6 +511,14 @@ export const aprobarEnElBanco = async (id: number, personIds: number[]) =>
     person_ids: personIds,
   })) as { pagadas: number; paid_at: string };
 
+/** «Reabrir» una nómina que no se cargó al banco (doc 10 §29): sus
+ *  liquidaciones vuelven a por pagar. */
+export const reabrirNomina = async (id: number) =>
+  (await apiRequest(
+    `${API_ROUTES.PEOPLE}/payrolls/${String(id)}/reabrir`,
+    "POST",
+  )) as { personas: number; total: number };
+
 /** Todo lo que esa persona ha trabajado: jornadas y propinas, con su
  *  evento y si ya se liquidaron. */
 export const getHistorial = async (personId: number) =>

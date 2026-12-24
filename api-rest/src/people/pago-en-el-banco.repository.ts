@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
 
@@ -61,5 +61,23 @@ export class PagoEnElBancoRepository {
       .select('person_id');
     if (error) throw error;
     return ((data ?? []) as { person_id: number }[]).map((f) => f.person_id);
+  }
+
+  /** Reabrir (doc 10 §29): todo o nada en la base, migración 270. */
+  async reabrirNomina(
+    companyId: number,
+    payrollId: number,
+    quien: { id: string; nombre: string },
+  ): Promise<{ personas: number; total: number }> {
+    const { data, error } = await this.supabase.client.rpc('reabrir_nomina', {
+      p_company_id: companyId,
+      p_payroll_id: payrollId,
+      p_usuario_id: quien.id,
+      p_usuario: quien.nombre,
+    });
+    // P0001 = una de las reglas de la función: su mensaje es para la persona.
+    if (error?.code === 'P0001') throw new BadRequestException(error.message);
+    if (error) throw error;
+    return data as { personas: number; total: number };
   }
 }

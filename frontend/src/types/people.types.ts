@@ -273,7 +273,12 @@ export interface Nomina {
   /** Lo que suma la nómina. */
   total?: number;
   /** "banco" = subida, pendiente de pago. "pagada" = no queda nadie. */
-  estado?: "banco" | "pagada";
+  estado?: "banco" | "pagada" | "reabierta";
+  /** Reabierta (doc 10 §29): quién, cuándo y qué llevaba. */
+  reabierta_at?: string | null;
+  reabierta_por?: string | null;
+  reabierta_personas?: number | null;
+  reabierta_total?: number | null;
   /** Los pozos sin repartir que la nómina DEJÓ FUERA. */
   fuera?: Pozo[];
 }
