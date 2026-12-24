@@ -85,11 +85,18 @@ export const eventoDe = (
   const grupo = texto('grupo');
   if (grupo && (!loEscribio(grupo) || grupo.length > 120))
     return { problema: 'Escribe el nombre del grupo tal como lo dijo.' };
-  const correo = texto('correo').toLowerCase();
+  // Si escribió uno solo, es ese aunque la IA no lo haya copiado.
+  const unico = (s: Set<string>) => (s.size === 1 ? [...s][0] : null);
+  const correo =
+    texto('correo').toLowerCase() || (unico(escrito.correos) ?? '');
   if (correo && !escrito.correos.has(correo))
     return { problema: 'Ese correo no es el que escribió: pídeselo.' };
   const dado = texto('telefono');
-  const suyo = dado ? conPais(dado) : null;
+  const suyo = dado
+    ? conPais(dado)
+    : telefono
+      ? null
+      : unico(escrito.telefonos);
   if (dado && (!suyo || !escrito.tieneTelefono(suyo)))
     return { problema: 'Ese teléfono no es el que escribió: pídeselo.' };
   if (!correo && !suyo && !telefono)
