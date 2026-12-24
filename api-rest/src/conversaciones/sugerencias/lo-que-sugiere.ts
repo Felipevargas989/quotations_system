@@ -64,7 +64,7 @@ Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no 
 Devuelve:
 - accion: «responder» si contestas con lo que sabes o pides los datos que faltan; «pasar» si según las reglas lo tiene que ver una persona.
 - texto: el mensaje para el cliente, listo para mandar. También al pasar el chat: ahí le dices que el equipo le va a responder.
-- nota: solo al pasar, tres líneas cortas para el equipo: qué quiere, qué se le ha respondido y por qué lo pasas. Si no, vacío.
+- nota: solo al pasar, una frase de hasta 20 palabras para el equipo: qué tiene que hacer. «Confirmar si hay tinaja hoy a las 21:00.» No repitas lo que se lee en el chat ni cuentes qué respondiste. Si no, vacío.
 - puede_seguir: solo importa al pasar. true si lo único que falta es un dato que tiene que confirmar el equipo y puedes seguir contestando lo demás; también si pidió una rebaja: esa la ve el equipo y tú sigues con lo demás. false si pidió una persona, reclama, quiere cambiar o cancelar algo, habla de un pago, una transferencia o un comprobante, o escribe por una institución.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
