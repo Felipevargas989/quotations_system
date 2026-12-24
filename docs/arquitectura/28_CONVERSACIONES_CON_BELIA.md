@@ -1981,4 +1981,6 @@ de los teléfonos, de los correos, tiene que ser lo más homogénea posible»*. 
   porque ahí el cliente puede ser una persona.
 - El sector o la comuna los deja en lo que pidieron, no en el nombre.
 - A la persona le pide nombre y apellido.
+- Si el cliente escribió un solo teléfono o un solo correo, se guarda aunque BelIA no lo
+  copie (pasó en el ensayo).
 - Los clientes que ya existen no se tocan.
