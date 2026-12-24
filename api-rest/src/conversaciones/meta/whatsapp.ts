@@ -10,6 +10,15 @@ import { id, lista, obj } from './leer';
 export const esTelefono = (contacto: string): boolean =>
   /^\d{8,15}$/.test(contacto);
 
+/** El teléfono de quien escribe, si el canal lo da. */
+export const telefonoDelChat = (
+  c: { contacto_id_externo: string },
+  canal: string,
+): string | undefined =>
+  canal === 'whatsapp' && esTelefono(c.contacto_id_externo)
+    ? `+${c.contacto_id_externo}`
+    : undefined;
+
 const ARCHIVOS: Record<string, string> = {
   image: 'image',
   audio: 'audio',

@@ -7,6 +7,7 @@ import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-foll
 import { QuotationsModule } from 'src/quotations/quotations.module';
 import { StorageModule } from 'src/storage/storage.module';
 import { ArchivosDelChat } from './archivos.service';
+import { CabanasDelCliente } from './cabanas-del-cliente.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
 import { ConversacionesController } from './conversaciones.controller';
 import { ConversacionesRepository } from './conversaciones.repository';
@@ -44,6 +45,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     MetaClient,
     ArchivosDelChat,
     ClienteDelChat,
+    CabanasDelCliente,
     // Lo que sale por cada canal, con o sin un PDF.
     SalidaDelChat,
     // La respuesta que sugiere BelIA (doc 28 §18).

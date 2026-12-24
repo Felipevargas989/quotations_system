@@ -943,7 +943,7 @@ Felipe: *«Sí, sigue»*, sobre lo que quedó en el §15. Migración 260.
   del equipo con «Es este»; también se busca en Clientes. Nunca se enlaza
   solo: mostrar las cotizaciones del cliente equivocado es peor que no
   mostrar nada.
-- **Su historia.** Las últimas 6 cotizaciones con estado, total y lo que debe
+- **Su historia** (ampliada en el §36)**.** Las últimas cotizaciones con estado, total y lo que debe
   (la misma cuenta de Post-Venta), y sus otros chats en todos los canales.
 - **Quién ve la plata.** Los permisos de siempre: «Cotizaciones» y los tipos
   de cliente de su cargo (doc 22 §9). Los otros chats, solo de los canales
@@ -1589,3 +1589,21 @@ Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, 
 - Al cumplirse, el reloj de cada 5 minutos la libera y anula el link, si el canal
   reserva solo; si no, le avisa al equipo. Con un pago hecho o en camino, no.
 - Una ya reservada conserva el plazo que se le dijo al cliente.
+
+## 36. La historia del cliente al lado del chat (23-12-2026)
+
+Felipe: *«al cuadro del lado, ¿puede aparecer si hice algún evento con ellos, de
+cuánta gente fue, y si registro reservas? para ver como el historial del
+cliente»*. A producción con su OK («súbelo», 23-12-2026), sin migración.
+
+- **Eventos con nosotros:** las aceptadas y realizadas, con la gente de cada una y
+  arriba el resumen («2 eventos realizados · hasta 120 personas»). Lo demás va en
+  «Otras cotizaciones». Se leen hasta 40, tres a la vista. Mismos permisos (§16).
+- **Cabañas** (`GET /conversaciones/:id/cabanas`, `CabanasDelCliente`): sus reservas
+  en Aloha por cualquier canal, sin montos. Se leen en vivo, aparte de la ficha:
+  `reservas_de_aloha` parte el 30-11-2026 y no trae el teléfono.
+- **A quién se busca:** correo y teléfono exactos del cliente reconocido, y el
+  WhatsApp de quien escribe aunque no esté reconocido. Nunca por nombre. El
+  teléfono se busca con y sin espacios: Aloha compara el texto tal cual.
+- **Tope:** Aloha entrega las últimas 20 de cada huésped.
+

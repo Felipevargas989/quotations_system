@@ -5,6 +5,7 @@ import { ClientsService } from 'src/clients/clients.service';
 import type { CoincidenciaCliente } from 'src/clients/coincidencias';
 import { SaldosDeEventosService } from 'src/payments/saldos-de-eventos.service';
 import type { User } from 'src/users/entities/user.entity';
+import { CabanasDelCliente } from './cabanas-del-cliente.service';
 import {
   ConversacionesRepository,
   type ClienteReconocido,
@@ -60,7 +61,21 @@ export class ClienteDelChat {
     private readonly clientes: ClientsService,
     private readonly alcance: AlcanceDeRecepcion,
     private readonly saldos: SaldosDeEventosService,
+    private readonly enAloha: CabanasDelCliente,
   ) {}
+
+  /** Sus reservas de cabaña (doc 28 §36). Aparte de la ficha, para que no la
+   *  frene Aloha. El teléfono de WhatsApp basta: es quien escribe. */
+  async cabanas(user: User, c: Conversacion, telefono?: string) {
+    const cliente = c.client_id
+      ? await this.repo.cliente(c.client_id, user.company_id)
+      : null;
+    return this.enAloha.de(
+      user.company_id,
+      [cliente?.email],
+      [cliente?.phone, telefono],
+    );
+  }
 
   async ficha(
     user: User,
