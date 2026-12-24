@@ -63,7 +63,7 @@ export class PagoEnElBancoRepository {
     return ((data ?? []) as { person_id: number }[]).map((f) => f.person_id);
   }
 
-  /** Reabrir (doc 10 §29): todo o nada en la base, migración 268. */
+  /** Reabrir (doc 10 §29): todo o nada en la base, migración 269. */
   async reabrirNomina(
     companyId: number,
     payrollId: number,

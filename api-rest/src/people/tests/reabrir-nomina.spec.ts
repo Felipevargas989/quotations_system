@@ -8,7 +8,7 @@ import { porQueNoSeReabre } from '../utils/reabrir-nomina';
 import { baseEnMemoria, type Fila } from './base-en-memoria';
 
 /**
- * REABRIR UNA NÓMINA QUE NO SE CARGÓ AL BANCO (doc 10 §29, migración 268).
+ * REABRIR UNA NÓMINA QUE NO SE CARGÓ AL BANCO (doc 10 §29, migración 269).
  * Las nóminas 18 y 23 (18 y 23-12-2026) se generaron sin cargarlas.
  */
 const pendiente = { person_id: 1, jornada_paid: false, propina_paid: false };
