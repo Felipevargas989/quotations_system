@@ -1,5 +1,3 @@
-import { inicioDelDiaEnChile } from 'src/asistente/herramientas/comun';
-
 const HORA = 3_600_000;
 
 /** Hecha en un ensayo (doc 28 §26): no existe en Aloha. Una de verdad tiene
@@ -56,16 +54,12 @@ export const linkCreado = (r: unknown): string | null => {
   );
 };
 
-/** Hasta cuándo se guarda sin pago: 48 horas, pero nunca más allá del día
- *  anterior a la llegada. Si llegan hoy o mañana, 2 horas (doc 28 §25). */
-export const plazoDePago = (llegada: string, ahora = Date.now()): string => {
-  const vispera = Date.parse(inicioDelDiaEnChile(llegada));
-  return new Date(
-    vispera - ahora <= 24 * HORA
-      ? ahora + 2 * HORA
-      : Math.min(ahora + 48 * HORA, vispera),
-  ).toISOString();
-};
+/** Hasta cuándo se guarda sin pago (doc 28 §35). Con BelIA el cliente está en
+ *  el chat: 1 hora. Si la aprueba una persona puede no estar mirando: 3. */
+export const plazoDePago = (
+  quien: { id: string | null },
+  ahora = Date.now(),
+): string => new Date(ahora + (quien.id === null ? 1 : 3) * HORA).toISOString();
 
 /** Se reserva pagando una noche (COMO_SE_ATIENDE.md). */
 export const unaNoche = (r: {

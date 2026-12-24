@@ -32,6 +32,14 @@ export const cuando = (momento: string) => {
   return `${fecha.replace(',', '')} a las ${hora}`;
 };
 
+/** «las 23:50 de hoy»; si ya es otro día, con la fecha. */
+const hastaCuando = (momento: string) => {
+  const [fecha, hora] = cuando(momento).split(' a las ');
+  return fecha === cuando(new Date().toISOString()).split(' a las ')[0]
+    ? `las ${hora} de hoy`
+    : `el ${fecha} a las ${hora}`;
+};
+
 /** «del 12 al 15 de enero»; con meses distintos, los dos. */
 const delAl = (llegada: string, salida: string) =>
   llegada.slice(0, 7) === salida.slice(0, 7)
@@ -48,7 +56,7 @@ export const avisoDeReserva = (r: ReservaDelChat): string => {
     `Listo, ${r.nombre}: te guardamos la ${estadia(r)}. Son ${pesos(total)} en total, con IVA.`,
     `Para confirmarla, paga una noche (${pesos(noche)}) en este link: ${r.link_pago ?? ''}`,
     [
-      r.vence_en && `Tienes plazo hasta el ${cuando(r.vence_en)}.`,
+      r.vence_en && `Te la guardamos hasta ${hastaCuando(r.vence_en)}.`,
       total > noche &&
         `Los ${pesos(total - noche)} que faltan los pagas al llegar.`,
     ]

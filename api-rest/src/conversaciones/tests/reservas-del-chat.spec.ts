@@ -165,12 +165,10 @@ describe('hasta cuándo se guarda sin pago', () => {
   const AHORA = Date.parse('2026-12-22T23:00:00Z');
 
   it.each([
-    ['llega en un mes: 48 horas', '2027-01-22', '2026-12-24T23:00:00.000Z'],
-    ['pasado mañana: la víspera', '2026-12-24', '2026-12-24T03:00:00.000Z'],
-    ['mañana: 2 horas', '2026-12-23', '2026-12-23T01:00:00.000Z'],
-    ['hoy: 2 horas', '2026-12-22', '2026-12-23T01:00:00.000Z'],
-  ])('%s', (_q, llegada, plazo) => {
-    expect(plazoDePago(llegada, AHORA)).toBe(plazo);
+    ['BelIA: 1 hora', null, '2026-12-23T00:00:00.000Z'],
+    ['una persona: 3 horas', 'u1', '2026-12-23T02:00:00.000Z'],
+  ])('%s', (_q, id, plazo) => {
+    expect(plazoDePago({ id }, AHORA)).toBe(plazo);
   });
 });
 

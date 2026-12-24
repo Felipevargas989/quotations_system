@@ -333,6 +333,14 @@ persona contestó desde cualquier lado (regla de §3.4).
 | C · Migrar el número a Eventia | Aloha pierde ese WhatsApp | Solo si Felipe lo decide |
 | D · Apagarlo y dejar solo el 8585 | Un WhatsApp menos que atender | Decisión de Felipe |
 
+**Decidido (21-12-2026).** Felipe: *«El WhatsApp 2»* es el número oficial en
+los mensajes a huéspedes de Booking y Airbnb. Es el +56 9 7670 5424
+(confirmado por él el mismo día). Antes de encenderlos hay que
+dejar de responder ahí «contáctenos al 8585» y tener a alguien que lo
+atienda en Aloha: al medirlo había 16 chats esperando, y BelIA todavía no
+puede contestar por ese número.
+Lo atiende **recepción** (Felipe, 22-12-2026: *«Recepción»*); falta avisarle.
+
 ### 10.3 WhatsApp 1 (8585) con la app del teléfono: coexistencia
 
 - El teléfono sigue funcionando y lo que se escribe ahí llega a Eventia.
@@ -1149,8 +1157,7 @@ Migración 262 (`reservas_de_conversacion`). Peldaño 1 de la escalera (§5.6).
 3. En el chat aparece la tarjeta «Reserva lista para aprobar».
 4. Una persona toca «Reservar y mandar link» (§34) y confirma. Eventia cotiza de nuevo:
    si cambió la cabaña o el valor, no reserva y lo dice. Si calza, la crea.
-5. Queda la nota interna, el plazo de 48 horas y el aviso al cliente escrito
-   en la caja para mandarlo.
+5. Queda el plazo para pagar (§35) y al cliente le sale el aviso con el link (§34).
 
 - **BelIA no puede reservar**: su herramienta solo guarda la tarjeta. La única
   puerta que escribe en Aloha es la del equipo.
@@ -1183,7 +1190,7 @@ pago en el link de pago»*, y *«Sí, sigue»*.
   pasa a «Reserva confirmada». Si la cancelan allá, también se entera. Lo mismo
   al abrir el chat, a lo más una vez por minuto: en el laboratorio los relojes
   están apagados y es la única vía.
-- **A las 48 horas sin pago** el chat vuelve a la bandeja con el aviso, y una
+- **Al cumplirse el plazo (§35) sin pago** el chat vuelve a la bandeja con el aviso, y una
   persona toca «Liberar cabaña». **Sola no se puede** (medido el 22-12-2026): la
   llave de sistema solo cancela lo que creó ella (404 con esta) y la conexión
   para asistentes exige que alguien confirme cada cambio. Va en las preguntas
@@ -1246,7 +1253,7 @@ link lo registra Aloha.
   se ve cómo anda el link; después, si BelIA los da y una persona valida el
   pago (Felipe cree que en algún momento conviene).
 - **Se paga una noche por link** y el resto al llegar.
-- **El plazo sin pago** ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
+- **El plazo sin pago** (reemplazado por el §35) ya no es siempre de 48 horas (`plazoDePago`): nunca pasa
   de la víspera de la llegada y, si llegan hoy o mañana, son 2 horas. Las 2
   horas, aprobadas por Felipe el 22-12-2026.
 - **En pausa:** la lectura del comprobante y su búsqueda en Clay (sprint 9 y la
@@ -1385,7 +1392,9 @@ disponibilidad que tenemos»*. Sin migración.
 
 Felipe: *«cada canal debería tener una configuración y poder yo habilitar la
 respuesta automática»*. Migración 265. Cierra el interruptor que faltaba en el
-§26 y reemplaza la variable `BELIA_SOLA`.
+§26 y reemplaza la variable `BELIA_SOLA`. **En producción desde
+el 23-12-2026** (PR #551); el canal quedó en «Sugiere» y ese día a las 13:41 pasó a «Contesta
+sola» desde la pantalla.
 
 **En Canales, por canal** (solo el administrador que lo ve):
 
@@ -1425,7 +1434,8 @@ día lo simplificó: *«cualquier empresa a persona»*.
 
 Felipe: *«cotizar desde Eventia automático. Pidiendo los datos, rellenando la
 ficha y enviando la cotización por el mismo chat el PDF enviado»*. Migración 266.
-En el laboratorio.
+**En producción desde el 23-12-2026** (PR #552, la 266 en las dos bases), con
+«Cotizar eventos» apagado en el canal. Sin probar: el PDF por WhatsApp real.
 
 **Los pasos:**
 
@@ -1479,8 +1489,8 @@ En el laboratorio.
 ## 33. Que conteste sola de verdad, y que suene natural (23-12-2026)
 
 Felipe, probando por WhatsApp: *«sigue (…) sin responder sola»* y *«no me gusta
-como responde, fíjate que es poco natural todo»*. Migración 267. En el
-laboratorio; no está en producción.
+como responde, fíjate que es poco natural todo»*. Migración 267. En
+producción desde el 23-12-2026 (PR #553).
 
 **Por qué se quedaba callada.** Pasaba el chat porque le faltaba un valor y,
 desde ahí, quedaba en manos de una persona para siempre, aunque nadie lo tomara.
@@ -1511,7 +1521,7 @@ opción viene con `no_se_vende` y BelIA contesta: esos días, solo con almuerzo.
 **Segunda vuelta, misma noche.** Felipe: *«no repetir siempre como loro la página
 web (…) hacer las reservas cuando se las piden, pedir la información como si fuese
 una persona (…) debería tener como base de conocimiento todas nuestras
-políticas»*. Sin migración.
+políticas»*. Sin migración. A producción con su OK («Súbelo»).
 
 - **La página** va solo si piden fotos o reservar por internet, una vez.
 - **Toma la reserva como recepción**, en cinco pasos: días y cuántos, qué hay y
@@ -1540,8 +1550,8 @@ que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regl
 cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. A producción
 con su OK («Súbelo», 23-12-2026).
 
-**Menos notas internas.** Felipe, 23-12-2026: *«demasiada nota interna»*. En el
-laboratorio, sin migración.
+**Menos notas internas.** Felipe, 23-12-2026: *«demasiada nota interna»*. A
+producción con su OK («Súbelo», 23-12-2026), sin migración.
 
 - La nota de BelIA es una frase: qué tiene que hacer el equipo.
 - Lo que ya dice la tarjeta (reserva por aprobar, cotización armada, link creado) no
@@ -1554,8 +1564,8 @@ laboratorio, sin migración.
 
 La primera reserva real de Felipe (VDSQ-001038, ya cancelada y con su link anulado)
 le mandó dos veces el mismo aviso: después de enviarlo, la tarjeta seguía ofreciendo
-«Escribir el aviso». Pidió *«que este proceso sea limpio»*. En el laboratorio, sin
-migración. Reemplaza los tres toques de §22 y §23.
+«Escribir el aviso». Pidió *«que este proceso sea limpio»*. A producción con su OK
+(«Súbelo», 23-12-2026), sin migración. Reemplaza los tres toques de §22 y §23.
 
 - **«Reservar y mandar link»:** bloquea la cabaña, crea el link y se lo manda al
   cliente. `mandarLink` revisa que ese link no haya salido ya en el chat.
@@ -1566,3 +1576,16 @@ migración. Reemplaza los tres toques de §22 y §23.
 - «Reservada en Aloha» y «Link creado» ya no dejan nota: lo dice la tarjeta.
 - Una reserva cancelada sale de la vista cuando la conversación sigue.
 - Aprobada desde un ensayo, la reserva es siempre simulada.
+
+## 35. La cabaña se guarda 1 hora sin pago (23-12-2026)
+
+Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, y eligió
+*«1 hora»*. En el laboratorio, sin migración. Reemplaza las 48 y las 2 horas de §23 y
+§25.
+
+- **Si reserva BelIA, 1 hora:** el cliente está en el chat. **Si la aprueba una
+  persona, 3 horas:** puede no estar mirando (`plazoDePago`).
+- El aviso dice la hora: «Te la guardamos hasta las 23:50 de hoy».
+- Al cumplirse, el reloj de cada 5 minutos la libera y anula el link, si el canal
+  reserva solo; si no, le avisa al equipo. Con un pago hecho o en camino, no.
+- Una ya reservada conserva el plazo que se le dijo al cliente.
