@@ -1771,3 +1771,32 @@ Sin migración.
   `EMAILS_SILENCED=1`, la crea para probarla entera.
 - Gasta del cupo de IA como cualquier chat, y lo que no supo en un ensayo también
   aparece en «Le preguntaron y no supo».
+
+## 45. Plan de trabajo pendiente (24-12-2026)
+
+Pedido por Felipe para los días siguientes: *«Anota esos 8 puntos para que no se
+nos olvide»*. En este orden:
+
+1. **Avisar cuando BelIA pasa un chat a una persona.** Hoy solo queda la marca en
+   la bandeja.
+2. **Abrirlo a recepción.** Hoy lo ve solo Felipe (`solo_para`); probarlo con un
+   usuario de recepción.
+3. **Probar el ciclo con plata real:** un pago por link, la cabaña que se libera
+   sola a la hora y el primer PDF a un cliente.
+4. **Mejorar cómo conversa:** el total de cabaña y tinaja, contestar todas las
+   preguntas, no quedarse callada tras el mensaje automático de Meta, y las 8
+   reglas sacadas de 65 chats, que Felipe aprueba una por una.
+5. **Retomar al que no contesta,** una vez y antes de las 24 horas.
+6. **Más respuestas tipo:** matrimonios, paseos de curso y graduaciones, con PDF.
+7. **Instagram.** Falta el permiso `instagram_manage_messages`.
+8. **Sacar el WhatsApp de Aloha,** cuando recepción trabaje cómoda en Eventia.
+
+De Felipe: apagar los mensajes automáticos de Meta, confirmar la lista de precios
+de las cabañas y decir quién atiende a las empresas.
+
+**Los avisos al equipo.** BelIA no puede escribir en grupos ni comunidades: Meta no
+le pasa los grupos a un número que también vive en el teléfono, y su API de grupos
+no está disponible para esos números. Felipe eligió el 24-12 que le escriba **a un
+solo WhatsApp, el de recepción, y que el equipo lo reenvíe**. Son tres: el del día
+(cabañas y eventos de hoy, con sus observaciones), el de pendientes (correos y
+cosas por resolver) y el del chat que pasa a una persona. Sin construir.
