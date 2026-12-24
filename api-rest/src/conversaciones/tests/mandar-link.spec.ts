@@ -106,12 +106,20 @@ it('desde un ensayo, la reserva es simulada', async () => {
   expect(x.pagos.crearLink).toHaveBeenCalledWith(USUARIO, 7, 3, true);
 });
 
+it('si vence hoy, el aviso dice solo la hora', () => {
+  jest.useFakeTimers({ now: new Date('2026-12-26T00:10:00Z') });
+  expect(avisoDeReserva({ ...HECHA, link_pago: LINK })).toContain(
+    'Te la guardamos hasta las 21:54 de hoy.',
+  );
+  jest.useRealTimers();
+});
+
 it('el aviso dice cuánto, cómo y hasta cuándo', () => {
   expect(avisoDeReserva({ ...HECHA, link_pago: LINK })).toBe(
     [
       'Listo, Ana: te guardamos la cabaña para 4 personas, del 12 al 15 de enero. Son $390.000 en total, con IVA.',
       `Para confirmarla, paga una noche ($130.000) en este link: ${LINK}`,
-      'Tienes plazo hasta el viernes 25 de diciembre a las 21:54. Los $260.000 que faltan los pagas al llegar.',
+      'Te la guardamos hasta el viernes 25 de diciembre a las 21:54. Los $260.000 que faltan los pagas al llegar.',
     ].join('\n\n'),
   );
 });

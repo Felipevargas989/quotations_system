@@ -220,7 +220,7 @@ export class ReservasDelChatService {
         );
       }
       if (simulada) {
-        await quedar('reservada', { vence_en: plazoDePago(r.llegada) });
+        await quedar('reservada', { vence_en: plazoDePago(user) });
         return;
       }
       creada = await this.conector.paraReservar(
@@ -274,7 +274,7 @@ export class ReservasDelChatService {
     }
     await quedar('reservada', {
       aloha_reserva_id: alohaId,
-      vence_en: plazoDePago(r.llegada),
+      vence_en: plazoDePago(user),
     });
   }
 
