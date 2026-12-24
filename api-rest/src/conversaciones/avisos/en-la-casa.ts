@@ -4,6 +4,7 @@ import {
   esDeHoy,
   fechaLarga,
   seccion,
+  sinPlata,
   unir,
   vigentes,
   type Estadia,
@@ -139,6 +140,10 @@ export const enLaCasa = (estadias: Estadia[], dia: string) =>
 export const amanecen = (estadias: Estadia[], dia: string) =>
   enLaCasa(estadias, dia).filter((e) => (e.llegada ?? '9') < dia);
 
+/** Lo que la cocina tiene que saber de una cabaña: «el desayuno será llevado
+ *  a la cabaña», una alergia. */
+const DE_COCINA = /desayun|almuerz|al[eé]rgi|cel[ií]ac|vegan|vegetarian/i;
+
 /** Las cabañas que cerró un evento: lo que comen va en su cotización. */
 const DE_UN_EVENTO = /eventia/i;
 const COMIDAS: [string, RegExp][] = [
@@ -162,6 +167,7 @@ export interface ParaElRestaurante {
 /** 4 · Cuántas comidas hay mañana, para reenviar al restaurante. */
 export function avisoDelRestaurante(d: ParaElRestaurante): string {
   const cabanas = amanecen(d.estadias ?? [], d.dia)
+    .sort((a, b) => Number(a.numero ?? 99) - Number(b.numero ?? 99))
     .map((e) => ({ e, d: d.detalles?.find((x) => x.id === e.reserva_id) }))
     .filter((x) => !DE_UN_EVENTO.test(x.d?.tarifa ?? ''));
   const eventos = d.eventos.filter((e) => esDeHoy(e, d.dia));
@@ -220,6 +226,15 @@ export function avisoDelRestaurante(d: ParaElRestaurante): string {
   return unir([
     `*Restaurante · mañana ${fechaLarga(d.dia)}*`,
     ...comidas,
+    seccion(
+      'Notas',
+      cabanas.flatMap(({ e, d: x }) =>
+        (x?.nota ?? '')
+          .split(/(?<=[.!?])\s+|\n+/)
+          .filter((f) => DE_COCINA.test(f) && sinPlata(f))
+          .map((f) => `• ${donde(e)}: ${sinPlata(f)}`),
+      ),
+    ),
     falta || (comidas.length ? '' : 'No hay desayunos ni almuerzos.'),
   ]);
 }
