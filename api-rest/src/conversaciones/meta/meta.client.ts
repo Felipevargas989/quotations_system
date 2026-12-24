@@ -316,18 +316,29 @@ export class MetaClient {
     tipo: TipoDeCanal,
     contacto: string,
   ): Promise<string | null> {
-    const campos =
-      tipo === 'instagram' ? 'name,username' : 'first_name,last_name';
-    const r = await this.pedir<{
-      name?: string;
-      username?: string;
-      first_name?: string;
-      last_name?: string;
-    }>(llave, `/${encodeURIComponent(contacto)}?fields=${campos}`);
-    const nombre =
-      tipo === 'instagram'
-        ? r.name || (r.username ? `@${r.username}` : '')
-        : [r.first_name, r.last_name].filter(Boolean).join(' ');
-    return nombre.trim().slice(0, 120) || null;
+    const quien = encodeURIComponent(contacto);
+    let nombre: string | undefined;
+    if (tipo === 'messenger') {
+      // El perfil pide un permiso con revisión de Meta. La conversación trae el
+      // nombre con la llave de la página (doc 28 §39).
+      const r = await this.pedir<{
+        data?: {
+          participants?: { data?: { id?: string; name?: string }[] };
+        }[];
+      }>(
+        llave,
+        `/me/conversations?platform=messenger&user_id=${quien}&fields=participants`,
+      );
+      nombre = r.data
+        ?.flatMap((c) => c.participants?.data ?? [])
+        .find((p) => p.id === contacto)?.name;
+    } else {
+      const r = await this.pedir<{ name?: string; username?: string }>(
+        llave,
+        `/${quien}?fields=name,username`,
+      );
+      nombre = r.name || (r.username ? `@${r.username}` : '');
+    }
+    return nombre?.trim().slice(0, 120) || null;
   }
 }
