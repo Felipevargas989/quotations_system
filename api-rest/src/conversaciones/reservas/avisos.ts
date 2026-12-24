@@ -62,6 +62,7 @@ export const avisoDeReserva = (r: ReservaDelChat): string => {
     ]
       .filter(Boolean)
       .join(' '),
+    'Cuando pagues, la confirmación puede demorar hasta 30 minutos. Te avisamos por aquí apenas esté lista.',
   ]
     .filter(Boolean)
     .join('\n\n');

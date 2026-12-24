@@ -120,6 +120,7 @@ it('el aviso dice cuánto, cómo y hasta cuándo', () => {
       'Listo, Ana: te guardamos la cabaña para 4 personas, del 12 al 15 de enero. Son $390.000 en total, con IVA.',
       `Para confirmarla, paga una noche ($130.000) en este link: ${LINK}`,
       'Te la guardamos hasta el viernes 25 de diciembre a las 21:54. Los $260.000 que faltan los pagas al llegar.',
+      'Cuando pagues, la confirmación puede demorar hasta 30 minutos. Te avisamos por aquí apenas esté lista.',
     ].join('\n\n'),
   );
 });
