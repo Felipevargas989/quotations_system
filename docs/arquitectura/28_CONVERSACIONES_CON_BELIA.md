@@ -1701,8 +1701,8 @@ PDF»*.
   dio fecha y personas y quiere avanzar. Empresas y colegios siguen pasando a una
   persona.
 - **Messenger ya manda PDF.** Texto y archivo son dos mensajes: el archivo se sube
-  antes, para que no salga el texto solo. Cotizar por Messenger sigue apagado
-  (`cotizaPorAqui`): sus avisos y notas hablan de WhatsApp. Instagram no recibe PDF.
+  antes, para que no salga el texto solo. Desde el §47 también cotiza. Instagram no
+  recibe PDF.
 - **La cotización tiene que calzar con lo dicho.** Quien la arma sabe qué valor por
   persona ya se le dio; si el total da otro, no sale sola («Se le dijo $34.300 por
   persona y da $41.800»). Salió en el ensayo: al laboratorio le falta el paquete
@@ -1771,3 +1771,105 @@ Sin migración.
   `EMAILS_SILENCED=1`, la crea para probarla entera.
 - Gasta del cupo de IA como cualquier chat, y lo que no supo en un ensayo también
   aparece en «Le preguntaron y no supo».
+
+## 45. Plan de trabajo pendiente (24-12-2026)
+
+Pedido por Felipe para los días siguientes: *«Anota esos 8 puntos para que no se
+nos olvide»*. En este orden:
+
+1. **Avisar cuando BelIA pasa un chat a una persona.** Hoy solo queda la marca en
+   la bandeja.
+2. **Abrirlo a recepción.** Hoy lo ve solo Felipe (`solo_para`); probarlo con un
+   usuario de recepción.
+3. **Probar el ciclo con plata real:** un pago por link, la cabaña que se libera
+   sola a la hora y el primer PDF a un cliente.
+4. **Mejorar cómo conversa:** el total de cabaña y tinaja, contestar todas las
+   preguntas, no quedarse callada tras el mensaje automático de Meta, y las 8
+   reglas sacadas de 65 chats, que Felipe aprueba una por una.
+5. **Retomar al que no contesta,** una vez y antes de las 24 horas.
+6. **Más respuestas tipo:** matrimonios, paseos de curso y graduaciones, con PDF.
+7. **Instagram.** Falta el permiso `instagram_manage_messages`.
+8. **Sacar el WhatsApp de Aloha,** cuando recepción trabaje cómoda en Eventia.
+
+De Felipe: apagar los mensajes automáticos de Meta, confirmar la lista de precios
+de las cabañas y decir quién atiende a las empresas.
+
+**Los avisos al equipo.** BelIA no puede escribir en grupos ni comunidades: Meta no
+le pasa los grupos a un número que también vive en el teléfono, y su API de grupos
+no está disponible para esos números. Felipe eligió el 24-12 que le escriba **a un
+solo WhatsApp, el de recepción, y que el equipo lo reenvíe**. Son tres: el del día
+(cabañas y eventos de hoy, con sus observaciones), el de pendientes (correos y
+cosas por resolver) y el del chat que pasa a una persona. Construidos en el §46.
+
+## 46. Los avisos al equipo por WhatsApp (24-12-2026)
+
+Felipe: *«que escriba solamente al WhatsApp de recepción y que de este WhatsApp lo
+reenviemos nosotros a las comunidades»*. Migración 271; código en
+`conversaciones/avisos/`; pantalla en Canales → «Avisos al equipo» (administrador).
+
+- **Aviso del día:** cabañas que llegan y salen, eventos y observaciones de hoy, y el
+  próximo evento. **Va a los grupos: nunca lleva montos.** Una observación que habla
+  de plata (descuento, saldo, abono…) se deja fuera, frase por frase.
+- **Pendientes:** chats por atender, saldos de los que llegan, cotizaciones sin
+  enviar, seguimientos atrasados, comprobantes y correos por resolver. Interno.
+- **Chat para una persona:** el reloj mira cada minuto `espera_equipo_en`, en vez de
+  engancharse a cada lugar que pasa un chat. Uno por chat, y solo los de la última hora.
+- **Las 24 horas.** WhatsApp solo deja escribir libre dentro de las 24 horas desde lo
+  último que escribió ese teléfono. Dentro sale el texto entero; fuera, una plantilla.
+  Tocar su botón, o escribirle «aviso» o «pendientes» a BelIA, abre la ventana y trae
+  los textos. **Sin plantillas aprobadas igual funciona escribiendo «aviso».**
+- **Plantillas en Meta,** de utilidad, en español (`es`):
+  - `aviso_del_dia`: «Buenos días. Ya está el aviso del {{1}}: {{2}}. Toca el botón
+    para recibirlo completo.» Botón de respuesta rápida «Ver aviso».
+  - `chat_por_atender`: «Hay un chat por atender. Cliente: {{1}}. Necesita: {{2}}. Se
+    responde en Eventia, en Conversaciones.» Botón «Ver pendientes».
+- **Ese teléfono no es un cliente:** lo que escribe no entra a la bandeja ni lo
+  contesta BelIA (`esElEquipo`), mientras los avisos estén encendidos.
+- **Nada sale dos veces:** `avisos_enviados.clave` es única. Lo que falla queda
+  anotado y se ve en la pantalla; no se repite solo.
+- **Las cabañas se leen en vivo de Aloha**, porque sus avisos no cuentan las reservas
+  sin pago. Si no contesta, lo guardado; sin nada, el aviso dice que no se pudo leer.
+- **Los correos:** lo último de cada hilo en contacto@, reservas@ y recepcion@, de 3
+  días, que nadie contestó desde ningún buzón. **Los de una persona (felipe@,
+  camila@) no se leen:** la primera muestra trajo un finiquito y cobranzas. Haiku deja fuera la publicidad. Uso `correos_por_resolver`.
+- «Ver muestra» arma los tres sin mandar nada, con su botón de copiar.
+
+## 47. Cotizar eventos por Messenger (24-12-2026)
+
+Felipe: *«¿por qué por Messenger no puedo cotizar eventos?»*. El límite era de Eventia,
+no de Meta: estaba cerrado porque la nota y el origen decían «WhatsApp». Ahora
+`cotizaPorAqui` es «por dónde sale un PDF»: WhatsApp y Messenger. La cotización queda
+con origen «Meta» y su nota dice Messenger. BelIA pide un teléfono o un correo, que en
+Messenger no se conoce. Instagram sigue sin PDF, y por eso sin cotizar.
+
+## 48. El pago se confirma y se le dice al cliente al tiro (24-12-2026)
+
+La primera reserva real (VDSQ-001040): pagó por el link y nadie le avisó por el chat.
+El mensaje existía (`avisoDePago`), pero salía solo si BelIA seguía a cargo, y la foto
+del comprobante ya había pasado el chat a una persona. Sin migración.
+
+- **Al tiro:** el aviso firmado de Aloha (`/aloha/avisos`) mira esa reserva en el
+  momento (`AlohaService.alMoverse` → `PagoDeLaReservaService.alAvisar`). El reloj de 5
+  minutos queda de respaldo. No acorta lo que Aloha tarde en registrar el pago: ese
+  día fueron al menos 24 minutos, contra menos de 8 en otros dos.
+- **«Tu pago se está confirmando».** Felipe, el mismo día: que se sepa que el pago va
+  en proceso y que puede tardar hasta 30 minutos. Lo dice el mensaje del link
+  (`avisoDeReserva`) y, si el cliente avisa que pagó o manda una foto, BelIA lo repite
+  (`si_ya_pago`) y pasa el chat igual.
+- **Siempre se le dice,** lo lleve quien lo lleve y también si la reserva la aprobó una
+  persona. El chat no cambia de manos y lo que el cliente había escrito sigue
+  esperando al equipo. Si no sale (24 horas), queda la nota de siempre.
+- **Una sola vez:** confirma el primero que llega (`pasar`). También confirma un pago
+  anotado a mano en Aloha: **si pagó por link, no hay que anotarlo a mano**, o queda dos
+  veces y el saldo sale más bajo.
+- Soltar la cabaña al cumplirse el plazo sigue igual (§35).
+
+## 49. Muchas respuestas guardadas sin que cueste más (24-12-2026)
+
+Felipe pidió *«la mayor cantidad de respuestas automáticas posible»*. Viajaban en la
+parte de cada chat, que se paga entera en cada consulta. Ahora van en su propio bloque
+del sistema, con caché de 1 hora (`respuestasParaBelia`): leerlas de la caché cuesta
+la vigésima parte. Lo del chat lleva solo `pdf_ya_enviado`, con los id. Sin migración.
+
+- **No ahorran por sí solas:** BelIA lee el mensaje y escribe cada respuesta igual.
+- **Lo que repite `COMO_SE_ATIENDE.md` se cambia en los dos lados.**

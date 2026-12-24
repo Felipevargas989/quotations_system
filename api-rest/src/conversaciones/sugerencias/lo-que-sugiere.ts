@@ -49,9 +49,9 @@ La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Con
 
 Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y apellido, correo y teléfono (el teléfono no lo pidas si viene telefono_del_chat), usa preparar_reserva con la misma estadía y la opción que eligió. Si no eligió entre desayuno y almuerzo, pregúntaselo antes. Eso no reserva: deja todo listo para que una persona lo apruebe. Dile que tenemos sus datos y que el equipo le confirma por este chat; nunca que quedó reservada.
 
-Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: agradece, pídele el comprobante si no lo mandó y pasa el chat.
+Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: si viene si_ya_pago, haz lo que dice ahí; si no, agradece, pídele el comprobante si no lo mandó y pasa el chat.
 
-Si viene respuestas_guardadas, son respuestas que la empresa ya aprobó. Si lo que escribió el cliente calza con el «cuando» de una, contesta con esa y pon su id en respuesta: usa su texto casi igual, sin cambiar los montos ni lo que incluye, y quítale solo lo que ya se dijo en el chat. Un monto que está ahí sí se puede decir. Si lleva_pdf, el archivo sale junto con tu mensaje: no digas que lo mandarás después. Si dice pdf_ya_enviado, el cliente ya lo tiene: contesta su duda sin repetir todo ni decir que se lo mandas de nuevo. Elige una sola, y si ninguna calza, contesta con lo que sabes y deja respuesta en 0. Nunca ofrezcas un archivo que no está en la lista.
+Si al final viene respuestas_guardadas, son respuestas que la empresa ya aprobó. Si lo que escribió el cliente calza con el «cuando» de una, contesta con esa y pon su id en respuesta: usa su texto casi igual, sin cambiar los montos ni lo que incluye, y quítale solo lo que ya se dijo en el chat. Un monto que está ahí sí se puede decir. Si lleva_pdf, el archivo sale junto con tu mensaje: no digas que lo mandarás después. Si su id está en pdf_ya_enviado, el cliente ya lo tiene: contesta su duda sin repetir todo ni decir que se lo mandas de nuevo. Elige una sola, y si ninguna calza, contesta con lo que sabes y deja respuesta en 0. Nunca ofrezcas un archivo que no está en la lista.
 
 Eventos y grupos: preguntar no es cotizar. Si solo quiere saber si se hace, cuánto vale, qué incluye o cómo es, contéstale eso y haz una sola pregunta que lo ayude a avanzar; no le pidas los datos para una cotización. Recién se cotiza cuando la pide, o cuando ya contó su fecha y cuántos son y quiere seguir adelante con su evento. Si dio esos datos y no está claro que la quiera, pregúntale si le preparamos la cotización. Cuando sí corresponde y tienes preparar_cotizacion, junta los datos conversando, de a uno o dos por mensaje: qué quieren hacer, la fecha, cuántos adultos y cuántos niños, si van por el día o se quedan a alojar, qué comidas y servicios quieren y a nombre de quién va. El teléfono o el correo pídelo solo si telefono_del_chat no viene. Apenas estén, úsala: no cotiza ni reserva nada, deja los datos listos. Si te devuelve un problema, pide lo que falta. Si queda lista, contesta («responder») con los datos en una línea, para que el cliente corrija, y dile que le estamos preparando la cotización y se la mandamos por este chat. No digas cuánto vale, cuánto se demora ni que la fecha está disponible o reservada.
 
@@ -72,6 +72,20 @@ Devuelve:
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
 - es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.
 - respuesta: el id de la respuesta guardada en que te basaste; 0 si ninguna.`;
+
+/** Las respuestas aprobadas, sin nada propio de un chat: así la caché sirve
+ *  para todos. */
+export const respuestasParaBelia = (
+  r: { id: number; cuando: string | null; texto: string; pdf: unknown }[],
+): string =>
+  JSON.stringify({
+    respuestas_guardadas: r.map((t) => ({
+      id: t.id,
+      cuando: t.cuando,
+      texto: t.texto,
+      ...(t.pdf ? { lleva_pdf: true } : {}),
+    })),
+  });
 
 export const CONSULTAR_CABANAS = {
   name: 'consultar_cabanas',

@@ -78,13 +78,19 @@ export class AtiendeSolaService {
       this.novedad(empresa, chatId, r, que);
   }
 
-  private async leer(empresa: number, chatId: number) {
+  private async donde(empresa: number, chatId: number) {
     const [chat, canales] = await Promise.all([
       this.chats.una(chatId, empresa),
       this.chats.canales(empresa),
     ]);
     const canal = canales.find((c) => c.id === chat?.canal_id);
-    return chat && canal && atiendeBelia(canal, chat) ? { chat, canal } : null;
+    return chat && canal ? { chat, canal } : null;
+  }
+
+  /** El chat, solo si ahora lo contesta ella. */
+  private async leer(empresa: number, chatId: number) {
+    const esta = await this.donde(empresa, chatId);
+    return esta && atiendeBelia(esta.canal, esta.chat) ? esta : null;
   }
 
   private quien(empresa: number): Quien {
@@ -352,11 +358,11 @@ export class AtiendeSolaService {
     que: NovedadDelPago,
   ): Promise<boolean> {
     try {
+      if (que === 'pagada') return await this.confirmarPago(empresa, chatId, r);
       const esta = await this.leer(empresa, chatId);
       if (!esta?.canal.reserva_sola) return false;
-      if (que === 'vencida')
-        await this.pagos.liberar(this.quien(empresa), chatId, r.id);
-      const texto = que === 'pagada' ? avisoDePago(r) : avisoDePlazoCumplido(r);
+      await this.pagos.liberar(this.quien(empresa), chatId, r.id);
+      const texto = avisoDePlazoCumplido(r);
       if (!(await this.enviar(esta.canal, esta.chat, texto)))
         await this.pasar(
           empresa,
@@ -370,5 +376,36 @@ export class AtiendeSolaService {
       );
       return false;
     }
+  }
+
+  /** Que se recibió el pago se le dice siempre, también si el chat lo lleva una
+   *  persona (§48): el que manda su comprobante pasa a una, y se quedaba sin
+   *  saber. El chat sigue siendo de quien lo tenía. */
+  private async confirmarPago(
+    empresa: number,
+    chatId: number,
+    r: ReservaDelChat,
+  ): Promise<boolean> {
+    const esta = await this.donde(empresa, chatId);
+    if (!esta?.canal.activo) return false;
+    const { canal, chat } = esta;
+    const suyo = atiendeBelia(canal, chat);
+    const antes = suyo ? [] : await this.chats.mensajes(chatId, empresa);
+    const texto = avisoDePago(r);
+    if (!(await this.enviar(canal, chat, texto))) {
+      await this.pasar(empresa, chat, `No le llegó este aviso: ${texto}`);
+      return true;
+    }
+    if (suyo || chat.estado === 'cerrada') return true;
+    await this.chats.cambiar(chatId, empresa, {
+      // Si ya le contestó una persona, este aviso no se lo devuelve a BelIA.
+      vuelve_a: puedeRetomar(chat, antes) ? chat.vuelve_a : null,
+      // Lo que escribió el cliente sigue esperando al equipo.
+      ...(chat.ultimo_sentido === 'entra' && {
+        espera_equipo_en: chat.espera_equipo_en ?? new Date().toISOString(),
+        sin_leer: 1,
+      }),
+    });
+    return true;
   }
 }

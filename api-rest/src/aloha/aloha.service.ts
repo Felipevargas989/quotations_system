@@ -44,6 +44,10 @@ export type ResultadoDelAviso =
  */
 @Injectable()
 export class AlohaService {
+  /** Una reserva se movió: el chat donde se hizo se entera (doc 28 §48). No
+   *  se espera: Aloha quiere su respuesta antes de 10 segundos. */
+  alMoverse?: (empresa: number, reserva: string) => Promise<void>;
+
   constructor(
     private readonly config: ConfigService,
     private readonly repo: AlohaRepository,
@@ -121,6 +125,8 @@ export class AlohaService {
     this.logger.info(`aviso de Aloha guardado (firma ${firma})`);
     if (firma === 'valida') await this.ponerAlDia(empresa, texto);
     if (firma === 'valida') await this.revertirPago(empresa, texto);
+    const reserva = firma === 'valida' ? reservaDelAviso(texto) : null;
+    if (reserva) void this.alMoverse?.(empresa, reserva);
     return { estado: 'guardado', firma };
   }
 

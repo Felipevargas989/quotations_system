@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, lo que espera al equipo y enseñarle a BelIA, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, lo que espera al equipo, enseñarle a BelIA y los avisos al equipo, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
 
 ## 1. Qué es
 
@@ -12,6 +12,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
 | Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que tiene que atender una persona; se ve sin abrir la lista. La regla, en `api-rest/src/conversaciones/para-el-equipo.ts` (§43) |
+| Los avisos al WhatsApp del equipo (§46) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271) |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25) |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
@@ -64,6 +65,10 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
+| `GET /conversaciones/avisos` | administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
+| `PUT /conversaciones/avisos` | administrador | Guardarlo |
+| `GET /conversaciones/avisos/muestra` | administrador | Los tres textos como saldrían ahora, sin mandarlos |
+| `POST /conversaciones/avisos/ahora` | administrador | Mandarlos ahora |
 | `GET /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Las reglas para los clientes y lo que no supo (§43) |
 | `POST /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Una regla nueva, desde cero o desde una pregunta |
 | `PATCH /conversaciones/ensenar/:id` | permiso `belia_ensenar`, reservado al súper administrador | Cambiarla: la anterior queda olvidada |
@@ -111,7 +116,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **A una empresa o institución no la atiende BelIA** (`sugerencias.service.ts`, `es_empresa`): pasa siempre a una persona, sin importar el tamaño y aunque la IA quiera seguir.
 - **Reservar sola** exige `reserva_sola` en el canal y, fuera de un ensayo, `ALOHA_RESERVAS`. En un ensayo la reserva y el link son simulados (sin `aloha_reserva_id`, `esSimulada`) y nada se escribe en Aloha; la cotización y su cliente no se crean fuera del laboratorio (`soloEnsaya`, §44). En los demás chats la sugerencia no sale sola (§18). Lee la conversación, lo escrito para clientes y, con `consultar_cabanas` (§20, `EstadiasDeAlohaService`, solo lectura), la disponibilidad y el valor que da Aloha en las tarifas directas de la casa, por el conector (§21); sin conectar, solo la disponibilidad. De reservas y pagos ve solo los de ese chat, recién mirados en Aloha (§24, `reservas/para-belia.ts`); si la reserva cambia, la sugerencia se rehace. No ve notas, cotizaciones ni otros chats.
 - **Cotizar un evento** (doc 28 §32, migración 266, `cotizaciones_de_conversacion`): `preparar_cotizacion` solo guarda datos. Sale sola únicamente con `cotiza_sola` en el canal y `por_revisar` vacío; toda razón nueva para que la mire una persona se agrega en `armar`. El estado se toma antes de crear y antes de mandar (`pasar`): dos a la vez no la duplican. En un canal `prueba` no se marca «Enviada», porque eso parte los correos de seguimiento.
-- **El pago lo dice Aloha** (doc 28 §23): `PagoDeLaReservaService.revisar` mira cada 5 minutos las reservas que esperan pago; a las 48 horas sin pago avisa en el chat. Liberar lo aprueba una persona (`liberar`): la llave de sistema no cancela lo que no creó.
+- **El pago lo dice Aloha** (doc 28 §23): el aviso de Aloha hace mirar la reserva en el momento (`alAvisar`, §48) y `PagoDeLaReservaService.revisar`, cada 5 minutos, queda de respaldo. El pago se le confirma al cliente siempre, también si el chat lo lleva una persona (`confirmarPago`). Al cumplirse el plazo sin pago (§35) avisa en el chat. Liberar lo aprueba una persona (`liberar`): la llave de sistema no cancela lo que no creó.
 - **La reserva la aprueba una persona** (doc 28 §22): `preparar_reserva` solo guarda la tarjeta, con datos que el cliente escribió y un total que ya vio. `ReservasDelChatService.reservar` es la única puerta que escribe en Aloha; toma la fila (`preparada` → `creando`) antes de llamar, para no reservar dos veces.
 - Se escribe una por mensaje del cliente, al abrir el chat y tras 10 segundos de silencio. Un monto o un enlace que no está en lo aprobado, ni lo dio Aloha en esa consulta, sale con aviso y sin «Enviar así».
 - La pantalla muestra antes de que el motor confirme (`frontend/src/pages/conversaciones/alInstante.ts`). Si algo no resulta, lo repone: lo que no salió vuelve a la caja.

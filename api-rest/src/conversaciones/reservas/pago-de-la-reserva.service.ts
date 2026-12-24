@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
+import { AlohaService } from 'src/aloha/aloha.service';
 import { ConectorDeAlohaService } from 'src/aloha/conector/conector.service';
 import {
   RechazoDeAloha,
@@ -77,8 +78,10 @@ export class PagoDeLaReservaService {
     private readonly pagos: LinksDePagoClient,
     private readonly config: ConfigService,
     private readonly logger: PinoLogger,
+    avisos: AlohaService,
   ) {
     this.logger.setContext(PagoDeLaReservaService.name);
+    avisos.alMoverse = (empresa, reserva) => this.alAvisar(empresa, reserva);
   }
 
   /** Crea el link por una noche. Si ya hay uno vigente, usa ese. */
@@ -238,6 +241,22 @@ export class PagoDeLaReservaService {
     )
       return;
     await this.mirarAhora(empresa, chatId);
+  }
+
+  /** Aloha avisó que se movió una reserva: se mira al tiro, sin esperar el
+   *  reloj, que queda de respaldo (§48). Nunca lanza. */
+  async alAvisar(empresa: number, reserva: string): Promise<void> {
+    try {
+      const chatId = await this.repo.chatDe(empresa, reserva);
+      if (!chatId) return;
+      // Una mirada en curso pudo leer Aloha antes del pago.
+      await this.mirando.get(chatId);
+      await this.mirarAhora(empresa, chatId);
+    } catch (error) {
+      this.logger.warn(
+        `sin mirar la reserva avisada ${reserva}: ${mensajeDe(error)}`,
+      );
+    }
   }
 
   /** Dice si Aloha contestó. Nunca lanza. */
