@@ -199,6 +199,11 @@ Lo que ya se lee en el chat no se repite.
 
 **El almuerzo de la cabaña** es de 14:00 a 16:00 en el restaurante: el menú del
 día, con ensalada, postre, pan con pebre y bebida, uno por persona y por noche.
+- **Por cada noche pagada va un desayuno y, si tomó la tarifa con almuerzo, un
+  almuerzo**, por persona. En 4 noches son 4 y 4. El desayuno del último día va
+  incluido: es el de la última noche. Quien llega a mediodía puede almorzar ese
+  día; el almuerzo del día de salida ya no va.
+- **La cabaña de 2 no tiene cocina, pero sí frigobar.**
 - Es el mismo para todos y lo define la cocina cada día. No es a la carta ni se
   cambia por un plato de la carta: a quien pregunta por este almuerzo no le manda
   la carta.
