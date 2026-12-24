@@ -41,7 +41,11 @@ const EXTENSION: Record<string, string> = {
 export const esDeMeta = (enlace: string): boolean => {
   try {
     const u = new URL(enlace);
-    return u.protocol === 'https:' && DE_META.test(u.hostname);
+    if (u.protocol !== 'https:') return false;
+    // La foto de un anuncio viene por aquí y salta a `fbcdn`.
+    const deAnuncio =
+      u.hostname === 'www.facebook.com' && u.pathname === '/ads/image/';
+    return deAnuncio || DE_META.test(u.hostname);
   } catch {
     return false;
   }

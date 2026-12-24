@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { DeLaPagina } from '../respuestas-automaticas';
 import type { TipoDeCanal } from './entrada';
 import { id, lista, obj } from './leer';
 import { esTelefono } from './whatsapp';
@@ -340,5 +341,37 @@ export class MetaClient {
       nombre = r.name || (r.username ? `@${r.username}` : '');
     }
     return nombre?.trim().slice(0, 120) || null;
+  }
+
+  /** Los últimos mensajes con esa persona, como los tiene la página: también
+   *  los que Meta contestó sola, que no llegan por aviso (doc 28 §40). */
+  async mensajesDe(llave: string, contacto: string): Promise<DeLaPagina[]> {
+    const r = await this.pedir<{
+      data?: {
+        messages?: {
+          data?: {
+            id: string;
+            message?: string;
+            from?: { id?: string };
+            created_time: string;
+          }[];
+        };
+      }[];
+    }>(
+      llave,
+      `/me/conversations?platform=messenger&user_id=${encodeURIComponent(contacto)}` +
+        '&fields=messages.limit(25){id,message,from,created_time}',
+    );
+    return (r.data ?? [])
+      .flatMap((c) => c.messages?.data ?? [])
+      .map((m) => ({
+        id: m.id,
+        texto: m.message ?? '',
+        delCliente: m.from?.id === contacto,
+        // Viene como «+0000», sin los dos puntos.
+        enviadoEn: new Date(
+          m.created_time.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'),
+        ).toISOString(),
+      }));
   }
 }
