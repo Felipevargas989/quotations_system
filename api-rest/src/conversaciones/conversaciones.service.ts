@@ -27,6 +27,7 @@ import {
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
 import {
   activarLosAvisos,
+  CAMBIO_OTRO_SISTEMA,
   cuentasDe,
   esperaElPrimerMensaje,
   SOLO_EN_EL_TELEFONO,
@@ -696,9 +697,8 @@ export class ConversacionesService {
    *  canal nuevo nace privado para quien lo conecta (doc 28 §28). */
   async conectar(user: User, llave: string) {
     this.exigirApp();
-    const limpia = llave.trim();
     try {
-      const pagina = await this.meta.pagina(limpia);
+      const pagina = await this.meta.pagina(llave.trim());
       const cuentas = cuentasDe(pagina);
       const conocidas = new Map<string, string>();
       for (const c of cuentas) {
@@ -776,15 +776,8 @@ export class ConversacionesService {
         llave_cifrada: cifrar(llave, this.secreto),
         conectado_por_nombre: user.full_name,
         ...(ya ? {} : { solo_para: [user.id] }),
+        ...(!intactos && { ultimo_error: CAMBIO_OTRO_SISTEMA }),
       });
-      if (!intactos) {
-        const canal = await this.repo.canalDe('whatsapp', numero.id);
-        if (canal)
-          await this.repo.cambiarCanal(canal.id, user.company_id, {
-            ultimo_error:
-              'Al conectar cambió la conexión de otro sistema con este número. Revisa que Aloha siga recibiendo mensajes.',
-          });
-      }
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;
       throw new BadRequestException(

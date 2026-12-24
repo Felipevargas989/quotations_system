@@ -8,6 +8,9 @@ import {
 export const FALTAN_LOS_DE_INSTAGRAM =
   'Falta un paso en Meta: en la app, Webhooks → Instagram, marca messages. Y en el Instagram del teléfono: Mensajes → Controles → Herramientas conectadas → permitir acceso a los mensajes. Este aviso se quita solo con el primer mensaje.';
 
+export const CAMBIO_OTRO_SISTEMA =
+  'Al conectar cambió la conexión de otro sistema con este número. Revisa que Aloha siga recibiendo mensajes.';
+
 export const SOLO_EN_EL_TELEFONO =
   'Ese número funciona solo en el teléfono: Meta todavía no lo habilita para otros sistemas. No se cambió nada.';
 

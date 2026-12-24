@@ -728,14 +728,15 @@ describe('WhatsApp (§27)', () => {
     x.meta.suscribirWhatsapp.mockResolvedValue(false);
     await x.servicio.conectarWhatsapp(USUARIO, datos);
     expect(x.repo.guardarCanal).toHaveBeenCalledWith(
-      expect.objectContaining({ tipo: 'whatsapp', id_externo: 'NUM' }),
+      expect.objectContaining({
+        tipo: 'whatsapp',
+        id_externo: 'NUM',
+        ultimo_error: expect.stringContaining('Aloha') as string,
+      }),
     );
     expect(JSON.stringify(x.repo.guardarCanal.mock.calls)).not.toContain(
       datos.llave,
     );
-    expect(x.repo.cambiarCanal).toHaveBeenCalledWith(5, 1, {
-      ultimo_error: expect.stringContaining('Aloha') as string,
-    });
   });
 
   it('uno nuevo nace privado; al reconectar se respeta lo elegido', async () => {
