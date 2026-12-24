@@ -18,6 +18,7 @@ import { PanelInvalidationInterceptor } from './cache/panel-invalidation.interce
 import { ClientsModule } from './clients/clients.module';
 import { TipoDelEventoGuard } from './clients/tipo-del-evento.guard';
 import { CompaniesModule } from './companies/companies.module';
+import { ConversacionesModule } from './conversaciones/conversaciones.module';
 import { CustomerSatisfactionSurveyModule } from './customer_satisfaction_survey/module';
 import { EmailModule } from './email/email.module';
 import { FacturacionModule } from './facturacion/facturacion.module';
@@ -111,6 +112,7 @@ import { UsoDeIaModule } from './uso-de-ia/uso-de-ia.module';
     // El robot de órdenes de compra de la rutina de correo (doc 23).
     RobotOcModule,
     AlohaModule,
+    ConversacionesModule,
   ],
   controllers: [HealthController],
   providers: [

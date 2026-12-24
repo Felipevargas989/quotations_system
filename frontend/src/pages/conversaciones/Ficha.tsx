@@ -1,0 +1,80 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getCliente,
+  type Canal,
+  type Conversacion,
+} from "../../services/conversaciones.service";
+import Cabanas from "./Cabanas";
+import Historia from "./Historia";
+import QuienEs from "./QuienEs";
+import {
+  CANAL,
+  diaEnPalabras,
+  horaDe,
+  nombreDe,
+  telefonoDe,
+} from "./conversaciones";
+
+/** Quién escribe: el cliente reconocido con su historia y, abajo, los datos
+ *  del chat. */
+export default function Ficha({
+  c,
+  canales,
+  onAbrir,
+}: {
+  readonly c: Conversacion;
+  readonly canales: Canal[];
+  readonly onAbrir: (c: Conversacion) => void;
+}) {
+  const qc = useQueryClient();
+  const canal = canales.find((k) => k.id === c.canal_id);
+  const { data: f, isError } = useQuery({
+    queryKey: ["cliente-del-chat", c.id],
+    queryFn: () => getCliente(c.id),
+    staleTime: 60_000,
+  });
+  const fecha = (iso: string | null) =>
+    iso ? `${diaEnPalabras(iso)}, ${horaDe(iso)}` : "—";
+  const telefono = telefonoDe(c, canal?.tipo);
+  const datos: [string, string][] = [
+    ...(telefono ? [["Teléfono", telefono] as [string, string]] : []),
+    ["Canal", canal ? CANAL[canal.tipo].nombre : "—"],
+    ["Cuenta", canal?.nombre ?? "—"],
+    ["A cargo", c.asignada_nombre ?? "Nadie"],
+    ["Primer mensaje", fecha(c.created_at)],
+    ["Último del cliente", fecha(c.ultimo_del_cliente_en)],
+  ];
+  return (
+    <aside className="p-4 space-y-4 text-sm" aria-label="Ficha">
+      <h2 className="font-semibold text-base text-gray-900 break-words">
+        {nombreDe(c)}
+      </h2>
+      {f ? (
+        <>
+          <QuienEs
+            chat={c.id}
+            f={f}
+            onCambio={() =>
+              // Todas: el otro chat del mismo cliente también cambia.
+              qc.invalidateQueries({ queryKey: ["cliente-del-chat"] })
+            }
+          />
+          {f.cliente && <Historia f={f} canales={canales} onAbrir={onAbrir} />}
+          <Cabanas chat={c.id} />
+        </>
+      ) : (
+        <p className="text-gray-500">
+          {isError ? "No se pudo cargar el cliente." : "Buscando al cliente…"}
+        </p>
+      )}
+      <dl className="space-y-2 border-t border-gray-200 pt-3">
+        {datos.map(([que, valor]) => (
+          <div key={que}>
+            <dt className="text-xs text-gray-500">{que}</dt>
+            <dd className="text-gray-900 break-words">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
+  );
+}

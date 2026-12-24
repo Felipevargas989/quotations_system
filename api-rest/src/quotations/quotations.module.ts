@@ -100,6 +100,10 @@ import { SeguimientoConIAService } from './seguimiento/seguimiento.service';
     EnvioConBeliaService,
     SeguimientoConBeliaService,
     RespuestaConBeliaService,
+    // La cotización que arma y manda BelIA por el chat (doc 28 §32).
+    EnvioCotizacionService,
+    GenerarCotizacionService,
+    RevisionDelEnvioService,
   ],
 })
 export class QuotationsModule {}

@@ -75,7 +75,9 @@ export type Derecho =
   | 'asistente'
   // La facturación electrónica por facturacion.cl (migración 184, doc 19):
   // las credenciales y los folios son de Valle del Sol.
-  | 'facturacion';
+  | 'facturacion'
+  // La bandeja de los canales de afuera (migración 256, doc 28).
+  | 'conversaciones';
 
 /** Lo que el motor calcula una vez y viaja en la sesión y en el perfil. */
 export type Derechos = {
@@ -168,6 +170,7 @@ export const PLAN_MINIMO: Record<Derecho, Plan | null> = {
   seguimiento_con_ia: null,
   asistente: 'cotiza',
   facturacion: null,
+  conversaciones: null,
 };
 
 /** Cómo se llama cada derecho cuando hay que explicárselo a una persona. */
@@ -193,6 +196,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   seguimiento_con_ia: 'El seguimiento con IA',
   asistente: 'BelIA, la asistente de Eventia',
   facturacion: 'La facturación electrónica',
+  conversaciones: 'El módulo Conversaciones',
 };
 
 /** Lo que el motor trata como empresa para calcular derechos. */
@@ -215,14 +219,11 @@ const SIN_NADA: Derechos = {
 const esPlan = (v: unknown): v is Plan =>
   v === 'cotiza' || v === 'gestiona' || v === 'crece';
 
+// Sale de PLAN_MINIMO y no de una lista aparte: con la lista, Conversaciones
+// quedó afuera y salía con candado aunque la empresa la tuviera (22-12-2026).
+// BelIA está en los planes y además puede venir como módulo propio.
 const esModuloPropio = (v: string): v is Derecho =>
-  v === 'personal' ||
-  v === 'marketing' ||
-  v === 'oportunidades' ||
-  v === 'cotizar_con_ia' ||
-  v === 'seguimiento_con_ia' ||
-  v === 'asistente' ||
-  v === 'facturacion';
+  v === 'asistente' || PLAN_MINIMO[v as Derecho] === null;
 
 /**
  * Los derechos de una empresa. Única fuente de verdad: lo llaman AuthGuard

@@ -26,6 +26,8 @@ export type Permiso =
   | 'requerimientos'
   | 'cotizaciones'
   | 'consultas'
+  // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
+  | 'conversaciones'
   | 'clientes'
   | 'belia'
   | 'calendario'
@@ -121,6 +123,13 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     nombre: 'Consultas',
     fabrica: CARGOS,
     derecho: 'consultas',
+  },
+  {
+    clave: 'conversaciones',
+    area: 'comercial',
+    nombre: 'Conversaciones',
+    fabrica: [R, V, A],
+    derecho: 'conversaciones',
   },
   {
     clave: 'clientes',
@@ -515,6 +524,33 @@ export const tiposQueTrabaja = (
     sinTipo,
   };
 };
+
+// ---- Quién ve cada canal de Conversaciones (doc 28 §14) ----
+
+export const claveDeCanal = (id: number): string => `canal:${id}`;
+
+/** Un canal conectado, con las personas para las que es privado. */
+export type CanalConPersonas = { id: number; solo_para?: string[] | null };
+
+/** ¿El cargo ve este canal? De fábrica, todos lo ven. */
+export const canalPrendido = (
+  cargo: string,
+  canalId: number,
+  filas: readonly FilaDePermiso[] = [],
+): boolean =>
+  filas.find((f) => f.cargo === cargo && f.permiso === claveDeCanal(canalId))
+    ?.prendido ?? true;
+
+/** ¿Lo ve esta persona? Privado: solo quienes están en la lista. Si no, lo
+ *  que diga su cargo. */
+export const veElCanal = (
+  quien: { id: string; role: string },
+  canal: CanalConPersonas,
+  filas: readonly FilaDePermiso[] = [],
+): boolean =>
+  canal.solo_para
+    ? canal.solo_para.includes(quien.id)
+    : canalPrendido(quien.role, canal.id, filas);
 
 /** Lo que marca una puerta: su `@Roles` de siempre y sus permisos. */
 export type MarcasDeLaPuerta = {

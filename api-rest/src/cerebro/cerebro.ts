@@ -13,7 +13,8 @@ import { aprobadasDe, seccionDeLecciones } from './lecciones';
 //    que antes repetía cada IA);
 //  - empresas/<carpeta>/EL_COMPLEJO.md: lo propio de una empresa;
 //  - empresas/<carpeta>/COMO_SE_ARMA.md y COMO_SE_ESCRIBE.md: las dos guías
-//    de trabajo, con sus lecciones; COMO_SE_POSTULA.md, la de Oportunidades.
+//    de trabajo, con sus lecciones; COMO_SE_POSTULA.md, la de Oportunidades;
+//    COMO_SE_ATIENDE.md, lo que se le puede decir a un cliente por chat.
 //
 // Cada IA lee lo que le toca: BelIA, todo; «✨ Crear con IA», lo común y
 // cómo se arma; «✉ Generar seguimiento», lo común y cómo se escribe. Las
@@ -30,8 +31,9 @@ import { aprobadasDe, seccionDeLecciones } from './lecciones';
 
 /** Para qué se lee: armar una cotización, escribir un correo, conversar o
  *  postular a una licitación (Oportunidades, doc 20 §17, mejora 6: lo
- *  común y lo del complejo, sin las guías de armar ni de escribir). */
-export type Tarea = 'armar' | 'escribir' | 'conversar' | 'postular';
+ *  común y lo del complejo, sin las guías de armar ni de escribir), o
+ *  atender a un CLIENTE por chat (doc 28 §17). */
+export type Tarea = 'armar' | 'escribir' | 'conversar' | 'postular' | 'atender';
 
 /** La empresa 1. Es la única con lo suyo escrito (el derecho de «Crear con
  *  IA» y del seguimiento con IA también es solo suyo). */
@@ -60,6 +62,11 @@ const leer = (ruta: string): string => {
   return texto;
 };
 
+/** Si la empresa tiene escrito cómo se atiende a un cliente por chat. Sin
+ *  eso, BelIA no le sugiere respuestas: solo sabría lo común. */
+export const sabeAtender = (companyId: number): boolean =>
+  companyId in CARPETAS;
+
 /** Lo que lee una IA de esta empresa para esta tarea, en orden: lo común,
  *  lo de la empresa y la guía de la tarea. */
 export function cerebroPara(
@@ -68,7 +75,12 @@ export function cerebroPara(
 ): string {
   const partes = [leer('LA_CASA.md')];
   const carpeta = companyId ? CARPETAS[companyId] : undefined;
-  if (carpeta) {
+  // A un cliente se le responde solo con lo escrito para clientes: ni lo del
+  // complejo (descuentos) ni la guía de la casa (RUT, exclusividad), que son
+  // del equipo (doc 28 §17).
+  if (carpeta && tarea === 'atender') {
+    partes.push(leer(`empresas/${carpeta}/COMO_SE_ATIENDE.md`));
+  } else if (carpeta) {
     partes.push(leer(`empresas/${carpeta}/EL_COMPLEJO.md`));
     if (tarea === 'armar' || tarea === 'conversar') {
       partes.push(leer(`empresas/${carpeta}/COMO_SE_ARMA.md`));

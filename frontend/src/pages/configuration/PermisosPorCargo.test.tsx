@@ -6,7 +6,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PantallaDePermisos,
+  cambiarCanal,
   cambiarPermiso,
+  canalPrivado,
   cambiarTipo,
   getPermisos,
   volverAFabrica,
@@ -19,6 +21,8 @@ import { textoDelUltimoCambio } from "./ultimoCambio";
 
 vi.mock("../../services/permisos.service", () => ({
   getPermisos: vi.fn(),
+  cambiarCanal: vi.fn(),
+  canalPrivado: vi.fn(),
   cambiarPermiso: vi.fn(),
   cambiarTipo: vi.fn(),
   volverAFabrica: vi.fn(),
@@ -226,7 +230,7 @@ describe("PermisosPorCargo", () => {
         .getAllByRole("cell")
         .map((c) => c.textContent),
     ).toEqual([
-      "Tipos de cliente",
+      expect.stringMatching(/^Tipos de cliente.*no en los chats$/),
       "Recepción",
       "Vendedor",
       "Operaciones",
@@ -277,5 +281,103 @@ describe("PermisosPorCargo", () => {
         /^Último cambio: Felipe prendió el tipo «Club Adulto Mayor» a Recepción/,
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("los canales de Conversaciones (doc 28 §14)", () => {
+  const conCanal = (soloPara: string[] | null, editable = true) =>
+    pantalla({
+      permisos: [
+        {
+          clave: "conversaciones",
+          area: "comercial",
+          nombre: "Conversaciones",
+          candado: null,
+          celdas: celdas(true, true, false, true),
+        },
+      ],
+      canales: [
+        {
+          id: 3,
+          tipo: "instagram",
+          nombre: "@cuenta",
+          celdas: celdas(true, true, true, true),
+          soloPara,
+          editable,
+        },
+      ],
+      personas: [
+        { id: "a", nombre: "Persona Uno", cargo: "administrador" },
+        { id: "b", nombre: "Persona Dos", cargo: "administrador" },
+      ],
+    });
+
+  it("sin canales, el bloque no aparece", async () => {
+    pintar();
+    await screen.findByText("Comercial");
+    expect(screen.queryByText("Canales de Conversaciones")).toBeNull();
+  });
+
+  it("un interruptor por cargo", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(null));
+    vi.mocked(cambiarCanal).mockResolvedValue(conCanal(null));
+    pintar();
+    await userEvent.click(
+      await screen.findByRole("switch", { name: "@cuenta de Recepción" }),
+    );
+    expect(cambiarCanal).toHaveBeenCalledWith({
+      cargo: "recepcion",
+      canal: 3,
+      prendido: false,
+    });
+    const sinConversaciones = screen.getByRole("switch", {
+      name: "@cuenta de Operaciones",
+    });
+    expect(sinConversaciones).toBeDisabled();
+    expect(sinConversaciones).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("privado: se eligen personas y reemplaza a los cargos", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(null));
+    vi.mocked(canalPrivado).mockResolvedValue(conCanal(["a"]));
+    pintar();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Elegir quién ve @cuenta" }),
+    );
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole("switch", { name: "@cuenta para Persona Uno" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(canalPrivado).toHaveBeenCalledWith(3, ["a"]);
+    expect(await screen.findByText(/Privado: Persona Uno/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("switch", { name: "@cuenta de Recepción" }),
+    ).toBeNull();
+  });
+
+  it("quien no puede abrirlo no ve el botón", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(["b"], false));
+    pintar();
+    await screen.findByText(/Privado: Persona Dos/);
+    expect(
+      screen.queryByRole("button", { name: "Elegir quién ve @cuenta" }),
+    ).toBeNull();
+  });
+
+  it("el último cambio lo dice sin nombrar un cargo", () => {
+    expect(
+      textoDelUltimoCambio(
+        {
+          quien: "Felipe",
+          cuando: "2026-12-22T12:00:00Z",
+          accion: "cambio",
+          cargo: null,
+          permiso: "canal_privado:3",
+          prendido: true,
+        },
+        () => "el canal «@cuenta»",
+      ),
+    ).toContain("Felipe dejó privado el canal «@cuenta»,");
   });
 });

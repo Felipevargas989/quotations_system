@@ -1,0 +1,31 @@
+import { BadRequestException } from '@nestjs/common';
+import type { ConfigurarCanalDto } from './conversaciones.dto';
+import type { Canal } from './conversaciones.repository';
+import { mandaDocumentos } from './salida.service';
+
+/** Lo que se guarda al configurar un canal, ya revisado (doc 28 §31). */
+export const cambiosDelCanal = (
+  canal: Pick<Canal, 'tipo'>,
+  dto: ConfigurarCanalDto,
+  puede: { reservar: boolean; cotizar: boolean },
+): Partial<
+  Pick<Canal, 'nombre' | 'belia' | 'cuando' | 'reserva_sola' | 'cotiza_sola'>
+> => {
+  const nombre = dto.nombre?.trim();
+  if (nombre === '') throw new BadRequestException('Escribe un nombre.');
+  if (dto.reserva_sola && canal.tipo !== 'prueba' && !puede.reservar)
+    throw new BadRequestException(
+      'Todavía no se puede reservar sola: falta que Aloha lo autorice.',
+    );
+  if (dto.cotiza_sola && !(puede.cotizar && mandaDocumentos(canal)))
+    throw new BadRequestException(
+      'En este canal todavía no se pueden mandar cotizaciones.',
+    );
+  return {
+    ...(nombre && { nombre }),
+    ...(dto.belia && { belia: dto.belia }),
+    ...(dto.cuando && { cuando: dto.cuando }),
+    ...(dto.reserva_sola !== undefined && { reserva_sola: dto.reserva_sola }),
+    ...(dto.cotiza_sola !== undefined && { cotiza_sola: dto.cotiza_sola }),
+  };
+};

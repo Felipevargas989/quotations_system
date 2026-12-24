@@ -1,0 +1,67 @@
+import { Module } from '@nestjs/common';
+import { AlohaModule } from 'src/aloha/aloha.module';
+import { ClientsModule } from 'src/clients/clients.module';
+import { CompaniesModule } from 'src/companies/companies.module';
+import { PaymentsModule } from 'src/payments/payments.module';
+import { QuotationFollowupsModule } from 'src/quotation-followups/quotation-followups.module';
+import { QuotationsModule } from 'src/quotations/quotations.module';
+import { StorageModule } from 'src/storage/storage.module';
+import { ArchivosDelChat } from './archivos.service';
+import { CabanasDelCliente } from './cabanas-del-cliente.service';
+import { ClienteDelChat } from './cliente-del-chat.service';
+import { ConversacionesController } from './conversaciones.controller';
+import { ConversacionesRepository } from './conversaciones.repository';
+import { ConversacionesService } from './conversaciones.service';
+import { CotizacionesDelChatRepository } from './cotizaciones/cotizaciones-del-chat.repository';
+import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
+import { MetaClient } from './meta/meta.client';
+import { MetaController } from './meta/meta.controller';
+import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
+import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
+import { ReservasDelChatRepository } from './reservas/reservas.repository';
+import { SalidaDelChat } from './salida.service';
+import { AtiendeSolaService } from './sola/atiende-sola.service';
+import { EnsayoController } from './sola/ensayo.controller';
+import { EnsayoService } from './sola/ensayo.service';
+import { SugerenciasRepository } from './sugerencias/sugerencias.repository';
+import { SugerenciasService } from './sugerencias/sugerencias.service';
+
+/** La bandeja de los canales de afuera (doc 28). */
+@Module({
+  imports: [
+    AlohaModule,
+    ClientsModule,
+    CompaniesModule,
+    PaymentsModule,
+    QuotationFollowupsModule,
+    QuotationsModule,
+    StorageModule,
+  ],
+  // Van primero: `conversaciones/meta` y `/ensayo` no deben caer en `:id`.
+  controllers: [MetaController, EnsayoController, ConversacionesController],
+  providers: [
+    ConversacionesService,
+    ConversacionesRepository,
+    MetaClient,
+    ArchivosDelChat,
+    ClienteDelChat,
+    CabanasDelCliente,
+    // Lo que sale por cada canal, con o sin un PDF.
+    SalidaDelChat,
+    // La respuesta que sugiere BelIA (doc 28 §18).
+    SugerenciasService,
+    SugerenciasRepository,
+    // La reserva que ella deja lista (doc 28 §22).
+    ReservasDelChatService,
+    ReservasDelChatRepository,
+    // Su link de pago y el plazo para pagarlo (doc 28 §23 y §35).
+    PagoDeLaReservaService,
+    // La cotización de un evento, desde el chat (doc 28 §32).
+    CotizacionesDelChatService,
+    CotizacionesDelChatRepository,
+    // Contesta, reserva y cotiza sola (doc 28 §26 y §31).
+    AtiendeSolaService,
+    EnsayoService,
+  ],
+})
+export class ConversacionesModule {}

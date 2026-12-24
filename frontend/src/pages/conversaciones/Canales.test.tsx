@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  configurarCanal,
+  quienAtiende,
+  type Canal,
+} from "../../services/conversaciones.service";
+import Canales from "./Canales";
+import QuienAtiende from "./QuienAtiende";
+
+vi.mock("../../services/conversaciones.service", () => ({
+  configurarCanal: vi.fn(() => Promise.resolve([])),
+  desconectarCanal: vi.fn(),
+  conectarCanal: vi.fn(),
+  conectarWhatsapp: vi.fn(),
+  quienAtiende: vi.fn(() => Promise.resolve()),
+}));
+
+const CANAL: Canal = {
+  id: 1,
+  tipo: "whatsapp",
+  nombre: "WhatsApp 2",
+  activo: true,
+  ultimo_error: null,
+  belia: "sugiere",
+  cuando: "siempre",
+  reserva_sola: false,
+  puede_reservar: false,
+  cotiza_sola: false,
+  puede_cotizar: false,
+  privado: true,
+};
+const ver = (ui: JSX.Element) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>,
+  );
+const abrir = (o: Partial<Canal> = {}) =>
+  ver(<Canales canales={[{ ...CANAL, ...o }]} onCerrar={() => undefined} />);
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+describe("la configuración de un canal", () => {
+  it("prende que responda sola", async () => {
+    abrir();
+    expect(screen.queryByText("Cuándo responde sola")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Responde sola" }));
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, { belia: "sola" }),
+    );
+  });
+
+  it("reservar queda con candado hasta que se pueda", () => {
+    abrir();
+    expect(
+      screen.getByRole("switch", { name: "Reservar cabañas con cobro" }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("cotizar eventos se prende donde se puede mandar el PDF", async () => {
+    abrir({ puede_cotizar: true });
+    fireEvent.click(screen.getByRole("switch", { name: "Cotizar eventos" }));
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, { cotiza_sola: true }),
+    );
+  });
+
+  it("con Aloha habilitado, se prende", async () => {
+    abrir({ puede_reservar: true });
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Reservar cabañas con cobro" }),
+    );
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, { reserva_sola: true }),
+    );
+  });
+
+  it("guarda el nombre al salir, y uno vacío no", async () => {
+    abrir();
+    const caja = screen.getByLabelText("Nombre del canal");
+    fireEvent.change(caja, { target: { value: "  " } });
+    fireEvent.blur(caja);
+    expect(configurarCanal).not.toHaveBeenCalled();
+    fireEvent.change(caja, { target: { value: "WhatsApp Recepción" } });
+    fireEvent.blur(caja);
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, {
+        nombre: "WhatsApp Recepción",
+      }),
+    );
+  });
+});
+
+describe("quién responde el chat", () => {
+  it("se toma y se devuelve", async () => {
+    ver(<QuienAtiende chat={7} belia sePuedeDejar onCambio={() => 0} />);
+    fireEvent.click(screen.getByRole("button", { name: "Lo tomo yo" }));
+    await waitFor(() =>
+      expect(quienAtiende).toHaveBeenCalledWith(7, "persona"),
+    );
+  });
+
+  it("no se ofrece a quien no puede", () => {
+    ver(
+      <QuienAtiende
+        chat={7}
+        belia={false}
+        sePuedeDejar={false}
+        onCambio={() => 0}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});

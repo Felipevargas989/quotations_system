@@ -42,6 +42,8 @@ export type PlanDeLaIA = {
   /** Para el equipo: qué armó, supuestos, lo que NO tenemos, la historia
    *  que usó y qué conviene preguntarle al cliente. */
   nota: string;
+  /** Lo que el cliente pidió y no se le puede dar (doc 28 §32). */
+  no_tenemos?: string[];
 };
 
 /** La forma exacta de PlanDeLaIA para la salida con estructura fija. */
@@ -128,6 +130,12 @@ export const ESQUEMA_DEL_PLAN = {
       additionalProperties: false,
     },
     nota: { type: 'string' },
+    no_tenemos: {
+      type: 'array',
+      description:
+        'Solo lo que el CLIENTE pidió en su pedido y no va, o va reemplazado por otra cosa, en una frase cada uno. Nunca lo que llevaron otros clientes ni lo que nadie pidió. Vacío si va todo.',
+      items: { type: 'string' },
+    },
   },
   required: [
     'cajas',
@@ -136,6 +144,7 @@ export const ESQUEMA_DEL_PLAN = {
     'descuento_porcentaje',
     'presupuesto_cliente',
     'nota',
+    'no_tenemos',
   ],
   additionalProperties: false,
 } as const;

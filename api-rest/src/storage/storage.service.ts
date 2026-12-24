@@ -199,16 +199,16 @@ export class StorageService {
 
   /**
    * Guarda en el balde privado un archivo que arma el MOTOR (no llega por
-   * /storage/upload): el convenio firmado en PDF (doc 24). La ruta la arma
-   * aquí, siempre bajo la carpeta de la empresa.
+   * /storage/upload): el convenio firmado en PDF (doc 24) y los archivos de
+   * los chats (doc 28 §16). La ruta la arma aquí, siempre bajo la carpeta de la empresa.
    */
   async guardarDelMotor(
     companyId: number,
-    carpeta: 'client-documents',
+    carpeta: 'client-documents' | 'conversaciones',
     subcarpeta: string,
     nombre: string,
     contenido: Buffer,
-    mime: 'application/pdf',
+    mime: string,
   ): Promise<{ url: string }> {
     const sub = soloId(subcarpeta, 'subcarpeta');
     const path = `c${companyId}/${carpeta}/${sub}/${this.stamp()}_${sanitize(
