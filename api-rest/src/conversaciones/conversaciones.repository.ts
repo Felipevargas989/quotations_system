@@ -17,7 +17,7 @@ export type ModoDeBelia = 'apagada' | 'sugiere' | 'sola';
 /** Qué parte de la bandeja se mira. */
 export type Vista = 'abiertas' | 'pospuestas' | 'cerradas' | 'todas';
 export type Orden = 'nuevas' | 'antiguas';
-/** `todos`, `mias`, `sin_asignar` o el id de una persona. */
+/** `todos`, `mias`, `belia`, `sin_asignar` o el id de una persona. */
 export type ACargoDe = string;
 
 /** Lo que se pide de la bandeja. `persona`: quién la mira. */
@@ -25,8 +25,8 @@ export interface Filtro {
   vista: Vista;
   orden: Orden;
   sinResponder: boolean;
-  /** Solo lo que espera a una persona (`filtroParaElEquipo`). */
-  paraElEquipo?: string;
+  /** Lo que además tiene que cumplir (`para-el-equipo.ts`). */
+  asi: string[];
   de: ACargoDe;
   persona: string;
 }
@@ -247,7 +247,7 @@ export class ConversacionesRepository {
         .neq('estado', 'cerrada')
         .gt('pospuesta_hasta', new Date().toISOString());
     if (o.sinResponder) q = q.eq('ultimo_sentido', 'entra');
-    if (o.paraElEquipo) q = q.or(o.paraElEquipo);
+    for (const asi of o.asi) q = q.or(asi);
     if (o.de === 'sin_asignar') q = q.is('asignada_a', null);
     else if (o.de !== 'todos')
       q = q.eq('asignada_a', o.de === 'mias' ? o.persona : o.de);

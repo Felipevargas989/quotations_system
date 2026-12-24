@@ -1727,7 +1727,9 @@ entrenar a Belia debe ser un rol exclusivo mío»*.
 
 **La marca.** Borde ámbar y «Para el equipo», o «Para Camila» si tiene a alguien a
 cargo. El filtro «Estado» trae «Para el equipo» con su número, que es el que se ve sin
-abrir la lista. «A cargo» trae además a cada persona que ve los canales.
+abrir la lista. «A cargo» trae «Todo el equipo», «Mías», «BelIA» con su número (los
+que contesta sola ahora, para mirar cómo responde; `filtroDeBelia`) y a cada persona
+que ve los canales. «Sin asignar» salió el 24-12-2026: Felipe pidió esas opciones.
 
 | Un chat espera a una persona si | |
 |---|---|
