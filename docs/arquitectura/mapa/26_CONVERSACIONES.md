@@ -1,6 +1,6 @@
 # 26 · Conversaciones
 
-> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
+> **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
 
 ## 1. Qué es
 
@@ -11,6 +11,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Pieza | Archivo |
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
+| Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que esperan respuesta; se ve sin abrir la lista |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
 | Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
