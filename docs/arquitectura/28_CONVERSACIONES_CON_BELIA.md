@@ -1968,3 +1968,19 @@ sino al lado, en la descripción del cliente… generalmente siempre se habla de
 - «Cabañas» aparece solo si tiene reservas en Aloha.
 - **Precios:** en «Cómo se atiende» quedó que un valor vale solo para sus fechas y que
   la temporada alta nunca va con un valor de otra.
+
+## 54. Un cliente nuevo queda escrito siempre igual (24-12-2026)
+
+Felipe, con la 898: *«la nomenclatura del nombre, de la empresa, el nombre de contacto,
+de los teléfonos, de los correos, tiene que ser lo más homogénea posible»*. Sin migración.
+
+- La regla es una sola y vale para todos los caminos, no solo para BelIA: mapa 09 §6,
+  regla 28 (`clients/nombre-ordenado.ts`).
+- BelIA sabe cuándo un grupo es un club: «Grupo "El Despertar"» y «Los Aromos» quedan
+  «Club de Adulto Mayor …». En las pantallas eso solo pasa si dice club o adulto mayor,
+  porque ahí el cliente puede ser una persona.
+- El sector o la comuna los deja en lo que pidieron, no en el nombre.
+- A la persona le pide nombre y apellido.
+- Si el cliente escribió un solo teléfono o un solo correo, se guarda aunque BelIA no lo
+  copie (pasó en el ensayo).
+- Los clientes que ya existen no se tocan.

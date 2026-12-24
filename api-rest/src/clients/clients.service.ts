@@ -14,6 +14,7 @@ import { CreateClientDto } from './dto/create-client.dto';
 import { RevisarClienteDto } from './dto/revisar-cliente.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { CreateClient } from './interfaces/clients.interfaces';
+import { ordenarFicha } from './nombre-ordenado';
 
 /** Código del 409 que las pantallas reconocen para mostrar el aviso. */
 export const CLIENTE_PARECIDO = 'CLIENTE_PARECIDO';
@@ -70,7 +71,8 @@ export class ClientsService {
    * mismo correo y el mismo nombre (`esElMismoCliente`): es ese cliente.
    */
   async crearDesdePantalla(dto: CreateClientDto, companyId: number) {
-    const { confirmado, ...datos } = dto;
+    const { confirmado, ...escritos } = dto;
+    const datos = ordenarFicha(escritos);
     const todas = await this.coincidencias(datos, companyId);
     const coincidencias = confirmado ? todas.filter(esElMismoCliente) : todas;
     if (coincidencias.length > 0) {
@@ -89,7 +91,10 @@ export class ClientsService {
     return this.create(datos, companyId);
   }
 
-  async create(createClientDto: CreateClientDto, companyId: number) {
+  /** Por acá nace todo cliente: con su nombre, correo y teléfono ordenados
+   *  (`nombre-ordenado.ts`, 24-12-2026). */
+  async create(escrito: CreateClientDto, companyId: number) {
+    const createClientDto = ordenarFicha(escrito);
     this.logger.info(
       `create client with createClientDto ${logSafe(createClientDto)}`,
     );

@@ -23,6 +23,7 @@ import {
   revisarLoQueCotiza,
 } from 'src/clients/alcance-de-recepcion';
 import { ClientsService } from 'src/clients/clients.service';
+import { ordenarPersona } from 'src/clients/nombre-ordenado';
 import { pctDeAbono } from 'src/companies/abono-para-reservar';
 import { condicionesDe } from 'src/companies/condiciones-de-la-reserva';
 import { Company } from 'src/companies/entities/company.entity';
@@ -415,7 +416,7 @@ export class QuotationsService {
       // Niños del evento (audiencias del Cotizador 2.0) y MANDANTE: quien
       // llenó el formulario queda como contacto de ESTA cotización.
       children_count: createQuotationPublicDto.children_count || 0,
-      contact_name: createQuotationPublicDto.name,
+      contact_name: ordenarPersona(createQuotationPublicDto.name),
       // Observaciones las ve el cliente (salen en el PDF): desde el
       // 19-10-2026 parten en blanco, sin la marca «[Desde formulario
       // publico]». Lo que escribió el visitante (con su presupuesto) es

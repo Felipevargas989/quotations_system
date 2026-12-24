@@ -40,7 +40,7 @@ describe('los datos que junta BelIA', () => {
       adultos: 20,
       ninos: 5,
       fecha_termino: null,
-      telefono: null,
+      telefono: '+56911112222',
       correo: 'ana@ejemplo.cl',
     });
   });
@@ -53,17 +53,33 @@ describe('los datos que junta BelIA', () => {
     [{ tipo_de_evento: 'Fiesta' }, 'tipo de evento'],
     [{ nombre: 'Pedro Otro' }, 'nombre'],
     [{ correo: 'otra@ejemplo.cl' }, 'correo'],
-    [{ correo: '' }, 'teléfono o un correo'],
   ])('%j: pide lo que falta', (o, dice) => {
     const r = revisar(o);
     expect('problema' in r && r.problema).toContain(dice);
   });
 
-  it('por WhatsApp no hay que pedir el teléfono', () => {
-    expect(revisar({ correo: '' }, '+56911112222')).toMatchObject({
-      telefono: '+56911112222',
-      correo: null,
+  const con = (texto: string, o: object, telefono: string | null = null) =>
+    eventoDe({ ...PEDIDO, ...o }, dijo(texto), PUEDE, '2099-01-10', telefono);
+
+  it('sin teléfono ni correo, los pide', () => {
+    expect(con('Soy Ana Prueba', { correo: '' })).toEqual({
+      problema: 'Falta un teléfono o un correo: pídeselo.',
     });
+  });
+
+  it('por WhatsApp no hay que pedir el teléfono', () => {
+    expect(con('Soy Ana Prueba', { correo: '' }, '+56911112222')).toMatchObject(
+      { telefono: '+56911112222', correo: null },
+    );
+  });
+
+  it('toma lo que escribió aunque la IA no lo copie; entre dos, no elige', () => {
+    expect(
+      con('Ana Prueba ana@ejemplo.cl +56 9 1111-2222', { correo: '' }),
+    ).toMatchObject({ telefono: '+56911112222', correo: 'ana@ejemplo.cl' });
+    expect(
+      con('Ana Prueba ana@ejemplo.cl, 911112222 o 933334444', {}),
+    ).toMatchObject({ telefono: null });
   });
 });
 

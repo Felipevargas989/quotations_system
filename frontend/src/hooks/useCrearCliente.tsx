@@ -135,9 +135,10 @@ export function useCrearCliente({
         queryClient.invalidateQueries({ queryKey: ["clients"] });
         // La persona principal nace con este nombre (garantía de
         // nacimiento del motor): queda marcada como contacto.
-        const persona =
-          (cliente.contact_person || "").trim() || cliente.name.trim() || null;
-        alElegir(nuevo as ClienteElegido, persona, "creado");
+        // Se toma del motor, que lo ordena al crear: así calza.
+        const creado = nuevo as ClienteElegido & { contact_person?: string };
+        const persona = creado.contact_person || creado.name || null;
+        alElegir(creado, persona, "creado");
       }
       toast.success("Cliente creado.");
       terminar();

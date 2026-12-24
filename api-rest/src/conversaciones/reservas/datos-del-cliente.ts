@@ -55,6 +55,16 @@ export const loQueEscribio = (mensajes: Mensaje[]) => {
           .map((p) => p.replace(/[.!?]+$/, ''))
           .filter((p) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(p)),
       ),
+      /** Los celulares chilenos que escribió, ya con +56. */
+      telefonos: new Set(
+        textos
+          .flatMap(
+            (t) =>
+              t.match(/(?<!\d)(?:\+?56[\s.-]*)?9(?:[\s.-]*\d){8}(?!\d)/g) ?? [],
+          )
+          .map((t) => conPais(t))
+          .filter((t): t is string => !!t),
+      ),
       tieneTelefono: (telefono: string) =>
         textos.some((t) => t.replace(/\D/g, '').includes(telefono.slice(-8))),
     },
