@@ -14,7 +14,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `borradores.ts` |
 | Quién está a cargo y las notas internas | `frontend/src/pages/conversaciones/ACargo.tsx`, `CajaDeNota.tsx` |
-| La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
+| La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`, `Historia.tsx`, `Cabanas.tsx`; `api-rest/src/conversaciones/cabanas-del-cliente.service.ts`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
 | Las fotos y archivos | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
 | La respuesta que sugiere BelIA | `api-rest/src/conversaciones/sugerencias/` (`lo-que-sugiere.ts`: lo que se le pide y la red de precios; `sugerencias.service.ts`: cuándo piensa y qué se hizo con ella); `frontend/src/pages/conversaciones/Sugerencia.tsx`. Lo que sabe, `cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md` |
 | BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
@@ -34,7 +34,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|---|
 | `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?sin_responder=si`; `?de=` todos, mias o sin_asignar |
 | `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes, sus notas internas, el último cierre y quién más está respondiendo |
-| `GET /conversaciones/:id/cliente` | permiso `conversaciones` | El cliente reconocido, sus últimas 6 cotizaciones con el saldo y sus otros chats; sin reconocer, los parecidos |
+| `GET /conversaciones/:id/cliente` | permiso `conversaciones` | El cliente reconocido, sus últimas 40 cotizaciones con la gente y el saldo, y sus otros chats; sin reconocer, los parecidos |
+| `GET /conversaciones/:id/cabanas` | permiso `conversaciones` | Sus reservas en Aloha por correo y teléfono exactos (doc 28 §36); null si la empresa no usa Aloha, 503 si no está conectada |
 | `PATCH /conversaciones/:id/cliente` | permiso `conversaciones` | Confirma qué cliente es; con `null` se quita |
 | `GET /conversaciones/:id/archivos/:mensaje/:cual` | permiso `conversaciones` | El enlace de un archivo, por unos minutos |
 | `POST /conversaciones/:id/escribiendo` | permiso `conversaciones` | Avisa a los demás que se está respondiendo; vale 12 segundos |

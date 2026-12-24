@@ -36,8 +36,8 @@ import {
   MetaClient,
 } from './meta/meta.client';
 import {
-  esTelefono,
   fallosDeWhatsapp,
+  telefonoDelChat,
   type FalloDeWhatsapp,
 } from './meta/whatsapp';
 import type { MotivoDeCierre } from './motivos';
@@ -319,15 +319,18 @@ export class ConversacionesService {
   async cliente(id: number, user: User) {
     const { conversacion, canal } = await this.exigir(id, user);
     const canales = await this.canalesDe(user);
-    const contacto = conversacion.contacto_id_externo;
     return this.clienteDelChat.ficha(
       user,
       conversacion,
       canales.map((c) => c.id),
-      canal.tipo === 'whatsapp' && esTelefono(contacto)
-        ? `+${contacto}`
-        : undefined,
+      telefonoDelChat(conversacion, canal.tipo),
     );
+  }
+
+  async cabanasDelCliente(id: number, user: User) {
+    const { conversacion: c, canal } = await this.exigir(id, user);
+    const telefono = telefonoDelChat(c, canal.tipo);
+    return this.clienteDelChat.cabanas(user, c, telefono);
   }
 
   async enlazarCliente(id: number, user: User, cliente: string | null) {
