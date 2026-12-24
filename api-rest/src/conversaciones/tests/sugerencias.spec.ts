@@ -586,6 +586,14 @@ describe('las respuestas guardadas (doc 28 §41)', () => {
     const pedido = JSON.stringify(x.create.mock.calls[0]);
     expect(pedido).toContain('Un club de adulto mayor pregunta');
     expect(pedido).not.toContain('respuestas-guardadas/a.pdf');
+    // Van en la parte que se guarda en la caché, no en lo de cada chat.
+    const { system, messages } = (x.create.mock.calls as unknown[][])[0][0] as {
+      system: { text: string; cache_control?: object }[];
+      messages: unknown;
+    };
+    expect(system.at(-1)?.text).toContain('respuestas_guardadas');
+    expect(system.at(-1)?.cache_control).toBeDefined();
+    expect(JSON.stringify(messages)).not.toContain('respuestas_guardadas');
   });
 
   it('con el PDF ya mandado, su monto vale y el archivo no se repite', async () => {
@@ -597,6 +605,7 @@ describe('las respuestas guardadas (doc 28 §41)', () => {
     expect(await x.servicio.para(1, CHAT, canal())).toMatchObject({
       sugerencia: { respuesta_id: null, avisos: [] },
     });
+    expect(JSON.stringify(x.create.mock.calls[0])).toContain('pdf_ya_enviado');
     yaSalio = false;
   });
 
