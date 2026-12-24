@@ -5,9 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { ensenaABelia } from 'src/auth/permisos';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { StorageService } from 'src/storage/storage.service';
-import { UserRole, type User } from 'src/users/entities/user.entity';
+import type { User } from 'src/users/entities/user.entity';
 import type { RespuestaGuardadaDto } from './conversaciones.dto';
 import {
   ConversacionesRepository,
@@ -36,8 +37,8 @@ const nombreDelPdf = (nombre: string): string =>
 
 /**
  * LAS RESPUESTAS GUARDADAS (doc 28 §13 y §41): los textos que se repiten, con
- * su PDF. Son de todo el equipo; las que además usa BelIA las maneja solo el
- * administrador, porque ella las manda sin que nadie las lea.
+ * su PDF. Son de todo el equipo; las que además usa BelIA las maneja solo
+ * quien le enseña (§43), porque ella las manda sin que nadie las lea.
  */
 @Injectable()
 export class RespuestasGuardadas {
@@ -57,10 +58,10 @@ export class RespuestasGuardadas {
     return (await this.todas(companyId)).find((r) => r.id === id);
   }
 
-  private exigirAdministrador(user: User) {
-    if (user.role !== UserRole.ADMINISTRADOR)
+  private exigirQueEnsene(user: User) {
+    if (!ensenaABelia(user))
       throw new BadRequestException(
-        'Lo que usa BelIA lo cambia solo el administrador.',
+        'Lo que usa BelIA lo cambia solo el súper administrador.',
       );
   }
 
@@ -81,7 +82,7 @@ export class RespuestasGuardadas {
       (escrita.cuando === undefined ? antes?.cuando : escrita.cuando.trim()) ||
       null;
     const pdf = escrita.pdf === undefined ? (antes?.pdf ?? null) : escrita.pdf;
-    if (belia || antes?.belia) this.exigirAdministrador(user);
+    if (belia || antes?.belia) this.exigirQueEnsene(user);
     if (belia && !cuando)
       throw new BadRequestException('Escribe cuándo la usa BelIA.');
     if (
@@ -110,7 +111,7 @@ export class RespuestasGuardadas {
 
   async borrar(user: User, id: number) {
     const antes = await this.una(id, user.company_id);
-    if (antes?.belia) this.exigirAdministrador(user);
+    if (antes?.belia) this.exigirQueEnsene(user);
     await this.repo.borrarRespuesta(id, user.company_id);
     if (antes?.pdf) await this.botar(antes.pdf.ruta, user.company_id);
     return this.todas(user.company_id);

@@ -35,7 +35,12 @@ export class BandejaDto {
   sin_responder?: 'si';
 
   @IsOptional()
-  @IsIn(['todos', 'mias', 'sin_asignar'])
+  @IsIn(['equipo'])
+  espera?: 'equipo';
+
+  /** `todos`, `mias`, `sin_asignar` o el id de una persona. */
+  @IsOptional()
+  @Matches(/^(todos|mias|sin_asignar|[0-9a-f-]{36})$/)
   de?: ACargoDe;
 }
 

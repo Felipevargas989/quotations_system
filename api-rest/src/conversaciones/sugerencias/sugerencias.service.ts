@@ -151,6 +151,26 @@ export class SugerenciasService {
     return nueva;
   }
 
+  /** La escribe otra vez: aprendió algo, o el equipo le dio un `dato` que
+   *  vale solo para esta respuesta (§43). */
+  async deNuevo(
+    companyId: number,
+    chat: Conversacion,
+    canal: Canal,
+    s: Sugerencia,
+    dato?: string,
+  ): Promise<RespuestaSugerida> {
+    return this.pensar(
+      companyId,
+      chat,
+      canal,
+      s.mensaje_id,
+      await this.chats.mensajes(chat.id, companyId),
+      s.id,
+      dato,
+    );
+  }
+
   /** Se escribió antes de que cambiara su reserva o le llegara su
    *  cotización: ya no es cierta. */
   private async quedoVieja(companyId: number, chatId: number, s: Sugerencia) {
@@ -178,6 +198,7 @@ export class SugerenciasService {
     mensajeId: number,
     mensajes: Mensaje[],
     anterior?: number,
+    dato?: string,
   ): Promise<RespuestaSugerida> {
     const chatId = chat.id;
     const mes = `${hoyEnChile().slice(0, 7)}-01`;
@@ -187,7 +208,12 @@ export class SugerenciasService {
     );
     if (gastado >= this.tope) return { estado: 'sin_cupo' };
 
-    const sabe = cerebroPara(companyId, 'atender');
+    const sabe = [
+      cerebroPara(companyId, 'atender'),
+      ...(dato
+        ? [`# Dato del equipo, solo para esta respuesta\n\n${dato}`]
+        : []),
+    ].join('\n\n---\n\n');
     const modelo = this.modelo;
     try {
       const [suya, suCotizacion, puede, tipo] = await Promise.all([

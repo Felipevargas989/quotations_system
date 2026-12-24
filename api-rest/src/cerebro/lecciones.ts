@@ -10,7 +10,15 @@ import type { Tarea } from './cerebro';
 // cambia. Si la base no responde, cada IA sigue con los archivos.
 
 /** Las de la migración 185: postular lee solo las de todas. */
-export type TareaDeLeccion = 'todas' | 'armar' | 'escribir' | 'conversar';
+export type TareaDeLeccion =
+  | 'todas'
+  | 'armar'
+  | 'escribir'
+  | 'conversar'
+  // Lo que se le dice a un cliente (doc 28 §43, migración 269).
+  | 'atender';
+/** Las que se proponen conversando con BelIA. La de los clientes se enseña en
+ *  Conversaciones. */
 export const TAREAS_DE_LECCION: readonly TareaDeLeccion[] = [
   'todas',
   'armar',
@@ -43,6 +51,7 @@ export const TAREA_EN_PALABRAS: Record<TareaDeLeccion, string> = {
   armar: 'armar cotizaciones',
   escribir: 'escribir los correos de seguimiento',
   conversar: 'BelIA en el chat',
+  atender: 'responderles a los clientes',
 };
 
 const aprobadas = new Map<number, Leccion[]>();

@@ -95,7 +95,7 @@ const armar = (
     anotarCierre: jest.fn(),
     ultimoCierre: jest.fn().mockResolvedValue(null),
     lista: jest.fn().mockResolvedValue([CHAT]),
-    cuantasSinResponder: jest.fn().mockResolvedValue(1),
+    cuantas: jest.fn().mockResolvedValue(1),
     mensajes: jest.fn().mockResolvedValue([]),
     notas: jest.fn().mockResolvedValue([]),
     anotar: jest.fn(),
@@ -411,6 +411,7 @@ describe('posponer', () => {
       estado: 'cerrada',
       pospuesta_hasta: null,
       vuelve_a: null,
+      espera_equipo_en: null,
       sin_leer: 0,
     });
   });
@@ -476,7 +477,7 @@ describe('quién ve cada canal (doc 28 §14)', () => {
     });
     expect(r.canales).toEqual([]);
     expect(repo.lista).toHaveBeenCalledWith(1, [], expect.anything());
-    expect(repo.cuantasSinResponder).toHaveBeenCalledWith(1, []);
+    expect(repo.cuantas).toHaveBeenCalledWith(1, []);
     for (const intento of [
       () => servicio.chat(7, OTRA),
       () => servicio.leida(7, OTRA),
