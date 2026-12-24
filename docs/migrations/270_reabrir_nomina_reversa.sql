@@ -1,4 +1,4 @@
--- Reversa de la 269. Va después de volver al motor anterior.
+-- Reversa de la 270. Va después de volver al motor anterior.
 -- Ojo: se pierde el registro de quién reabrió cada nómina, y las reabiertas
 -- vuelven a verse «En el banco», vacías.
 drop function if exists public.reabrir_nomina(integer, integer, uuid, text);

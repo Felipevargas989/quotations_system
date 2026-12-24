@@ -2439,7 +2439,7 @@ hacemos o a los demás fichas»*.
 Piezas: `utils/estiloDeLaHoja.ts` (los estilos), `EncabezadoDeLaHoja.tsx`,
 `imprimirHoja(nodo, titulo, marca)` y `lugarDelCargo` en `planPorCargo.ts`.
 
-## 29. REABRIR LA NÓMINA QUE NO SE CARGÓ AL BANCO (23-12-2026, en el laboratorio; migración 269)
+## 29. REABRIR LA NÓMINA QUE NO SE CARGÓ AL BANCO (23-12-2026, en producción desde el 24-12-2026, PR #570; migración 270)
 
 Felipe: *«la nómina 23-12-2026, me pasó lo mismo: pinché y no cargué al
 banco. Tenemos que hacer un botón de reabrir o una confirmación de que
@@ -2476,4 +2476,4 @@ valiendo desde que alguien está pagado o seleccionado.
 Piezas: `reabrir-nomina.service.ts`, `utils/reabrir-nomina.ts`,
 `PagoEnElBancoRepository.reabrirNomina`; en la pantalla `GenerarNomina.tsx` y
 `ReabrirNomina.tsx`. Pruebas: `reabrir-nomina.spec.ts` y
-`ReabrirNomina.test.tsx`. La 269 va **antes** del motor.
+`ReabrirNomina.test.tsx`. La 270 va **antes** del motor.

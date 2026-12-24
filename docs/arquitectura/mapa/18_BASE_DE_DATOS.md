@@ -191,7 +191,7 @@ Hay 58 tablas vigentes: 57 salen de las migraciones y `client_types` la usa el c
 | `staff_sheets` | Ciclo de la ficha de personal del evento: armando → confirmado → trabajado → cerrada | 08 | 77; 79, 86 |
 | `tip_pools` | Pozos de propina de un evento o de un día de restaurante | 08 | 77; 79, 83, 87 |
 | `person_reviews` | Estrellas y nota por persona y evento | 07 y 08 | 77; 79 |
-| `payrolls` | Nóminas (las reabiertas quedan, con `reabierta_at`: migración 269) | 08 | 77 |
+| `payrolls` | Nóminas (las reabiertas quedan, con `reabierta_at`: migración 270) | 08 | 77 |
 | `payroll_people` | Pago de jornada y de propina por persona dentro de una nómina | 08 | 77 |
 | `day_notes` | Recados del día, del día completo o de un evento | 07 | 78; 79 |
 

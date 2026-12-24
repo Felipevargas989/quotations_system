@@ -11,7 +11,7 @@ import { porQueNoSeReabre } from './utils/reabrir-nomina';
  * Sus liquidaciones vuelven a «Liquidaciones por pagar» y la nómina queda
  * como registro: quién la reabrió, cuándo, cuánta gente y cuánta plata.
  * Solo si nadie está pagado ni seleccionado en el banco. La base repite la
- * regla y lo hace todo o nada (`reabrir_nomina`, migración 269).
+ * regla y lo hace todo o nada (`reabrir_nomina`, migración 270).
  */
 @Injectable()
 export class ReabrirNominaService {

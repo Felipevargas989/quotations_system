@@ -1,5 +1,5 @@
 -- ============================================================
--- 269 · REABRIR UNA NÓMINA QUE NO SE CARGÓ AL BANCO (doc 10 §29, 23-12-2026)
+-- 270 · REABRIR UNA NÓMINA QUE NO SE CARGÓ AL BANCO (doc 10 §29, 23-12-2026)
 -- ============================================================
 -- Felipe: «la nómina 23-12-2026, me pasó lo mismo: pinché y no cargué al
 -- banco. Tenemos que hacer un botón de reabrir». El 18-12 había pasado con
