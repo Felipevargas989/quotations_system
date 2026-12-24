@@ -35,7 +35,8 @@ export default function Cabanas({ chat }: { readonly chat: number }) {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  if (data === null) return null;
+  // Solo si tiene historial (doc 28 §53).
+  if (isPending || (!isError && !data?.length)) return null;
   // Las canceladas al final: primero lo que vale.
   const filas = [...(data ?? [])].sort(
     (a, b) =>
@@ -45,12 +46,8 @@ export default function Cabanas({ chat }: { readonly chat: number }) {
   return (
     <section>
       <h3 className="text-xs text-gray-500 mb-1">Cabañas</h3>
-      {isPending ? (
-        <p className="text-gray-500">Buscando en Aloha…</p>
-      ) : isError ? (
+      {isError ? (
         <p className="text-gray-500">No se pudo leer Aloha.</p>
-      ) : !filas.length ? (
-        <p className="text-gray-500">Sin reservas con su correo o teléfono.</p>
       ) : (
         <>
           {hecho && (

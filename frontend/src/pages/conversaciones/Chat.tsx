@@ -274,6 +274,7 @@ export default function Chat({
     Promise.all([
       qc.invalidateQueries({ queryKey: ["conversacion", id] }),
       qc.invalidateQueries({ queryKey: ["conversaciones"] }),
+      qc.invalidateQueries({ queryKey: ["cliente-del-chat", id] }),
     ]);
 
   const estado = useMutation({
@@ -443,7 +444,8 @@ export default function Chat({
             onCambio={refrescar}
           />
         )}
-        {cotizacion && (
+        {/* La enviada ya está al lado, en la ficha (doc 28 §53). */}
+        {cotizacion && cotizacion.estado !== "enviada" && (
           <Cotizacion chat={id} cotizacion={cotizacion} onCambio={refrescar} />
         )}
         <div ref={fin} />

@@ -30,7 +30,8 @@ export default function Ficha({
   const qc = useQueryClient();
   const canal = canales.find((k) => k.id === c.canal_id);
   const { data: f, isError } = useQuery({
-    queryKey: ["cliente-del-chat", c.id],
+    // Con las etiquetas: al mandarse una cotización, la ficha se vuelve a leer.
+    queryKey: ["cliente-del-chat", c.id, String(c.etiquetas)],
     queryFn: () => getCliente(c.id),
     staleTime: 60_000,
   });
