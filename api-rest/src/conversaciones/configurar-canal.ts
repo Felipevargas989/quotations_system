@@ -9,7 +9,15 @@ export const cambiosDelCanal = (
   dto: ConfigurarCanalDto,
   puede: { reservar: boolean; cotizar: boolean },
 ): Partial<
-  Pick<Canal, 'nombre' | 'belia' | 'cuando' | 'reserva_sola' | 'cotiza_sola'>
+  Pick<
+    Canal,
+    | 'nombre'
+    | 'belia'
+    | 'cuando'
+    | 'reserva_sola'
+    | 'cotiza_sola'
+    | 'cierra_sola'
+  >
 > => {
   const nombre = dto.nombre?.trim();
   if (nombre === '') throw new BadRequestException('Escribe un nombre.');
@@ -27,5 +35,6 @@ export const cambiosDelCanal = (
     ...(dto.cuando && { cuando: dto.cuando }),
     ...(dto.reserva_sola !== undefined && { reserva_sola: dto.reserva_sola }),
     ...(dto.cotiza_sola !== undefined && { cotiza_sola: dto.cotiza_sola }),
+    ...(dto.cierra_sola !== undefined && { cierra_sola: dto.cierra_sola }),
   };
 };

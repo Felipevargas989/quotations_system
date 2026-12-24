@@ -655,6 +655,7 @@ export class ConversacionesService {
       /** Si aquí se puede prender que reserve sola. */
       puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
       cotiza_sola: c.cotiza_sola,
+      cierra_sola: c.cierra_sola,
       puede_cotizar:
         cotizaPorAqui(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),

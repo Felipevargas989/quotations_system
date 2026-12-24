@@ -19,6 +19,8 @@ export interface Sugerencia {
   nota: string | null;
   /** Al pasar: le falta un dato, pero puede contestar lo que siga (§33). */
   puede_seguir: boolean;
+  /** El cliente se despidió y no queda nada pendiente (§51). */
+  se_despide: boolean;
   no_supo: string | null;
   se_apoya_en: string | null;
   avisos: string[];
@@ -33,7 +35,7 @@ export interface Sugerencia {
 const TABLA = 'sugerencias_de_conversacion';
 const TOPE_DE_PREGUNTAS = 30;
 const COLUMNAS =
-  'id, mensaje_id, accion, texto, nota, puede_seguir, no_supo, se_apoya_en, avisos, respuesta_id, respuesta:respuestas_guardadas(pdf), estado, created_at';
+  'id, mensaje_id, accion, texto, nota, puede_seguir, se_despide, no_supo, se_apoya_en, avisos, respuesta_id, respuesta:respuestas_guardadas(pdf), estado, created_at';
 
 @Injectable()
 export class SugerenciasRepository {

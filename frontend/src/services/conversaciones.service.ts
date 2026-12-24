@@ -22,12 +22,29 @@ export interface Canal {
   /** Manda sola la cotización de un evento. */
   cotiza_sola: boolean;
   puede_cotizar: boolean;
+  /** Recuerda una vez y cierra los que quedaron quietos (§51). */
+  cierra_sola: boolean;
   privado: boolean;
 }
 
 export type CambiosDelCanal = Partial<
-  Pick<Canal, "nombre" | "belia" | "cuando" | "reserva_sola" | "cotiza_sola">
+  Pick<
+    Canal,
+    | "nombre"
+    | "belia"
+    | "cuando"
+    | "reserva_sola"
+    | "cotiza_sola"
+    | "cierra_sola"
+  >
 >;
+
+/** Salen de la reserva y las cotizaciones del chat: nadie las marca. */
+export type Etiqueta =
+  | "reservo_cabana"
+  | "por_pagar"
+  | "cotizacion_enviada"
+  | "evento_confirmado";
 
 export interface Conversacion {
   id: number;
@@ -49,6 +66,7 @@ export interface Conversacion {
   asignada_nombre: string | null;
   /** Tiene que atenderlo una persona (solo viene en la bandeja). */
   espera_equipo?: boolean;
+  etiquetas?: Etiqueta[];
   created_at: string;
 }
 
@@ -227,7 +245,12 @@ export type ACargoDe = string;
 
 const BASE = API_ROUTES.CONVERSACIONES;
 
-export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
+export const getBandeja = async (
+  vista: Vista,
+  orden: Orden,
+  de: ACargoDe,
+  etiqueta: Etiqueta | null = null,
+) => {
   const filtro =
     vista === "sin_responder"
       ? "vista=abiertas&sin_responder=si"
@@ -235,7 +258,7 @@ export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
         ? "vista=abiertas&espera=equipo"
         : `vista=${vista}`;
   return (await apiRequest(
-    `${BASE}?${filtro}&orden=${orden}&de=${de}`,
+    `${BASE}?${filtro}&orden=${orden}&de=${de}${etiqueta ? `&etiqueta=${etiqueta}` : ""}`,
     "GET",
   )) as {
     conversaciones: Conversacion[];
@@ -584,3 +607,10 @@ export const getMuestraDeAvisos = async () =>
   (await apiRequest(`${BASE}/avisos/muestra`, "GET")) as MuestraDeAvisos;
 export const mandarAvisoAhora = async () =>
   (await apiRequest(`${BASE}/avisos/ahora`, "POST")) as Avisos;
+
+/** En un ensayo: el cliente no contesta. Primero BelIA le recuerda y, a la
+ *  segunda, el chat se cierra. */
+export const simularSilencio = async (id: number) =>
+  (await apiRequest(`${BASE}/ensayo/${String(id)}/simular`, "POST", {
+    que: "silencio",
+  })) as { hizo: "recordado" | "cerrado" };

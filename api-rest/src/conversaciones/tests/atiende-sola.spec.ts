@@ -203,6 +203,18 @@ describe('qué chats contesta sola', () => {
   });
 });
 
+describe('cuando el cliente se despide', () => {
+  it('le contesta y lo deja anotado para cerrarlo', async () => {
+    const x = armar({ sugerencia: { se_despide: true } });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat).toHaveProperty('despedida_en');
+    const no = armar();
+    await no.servicio.turno(1, 7);
+    expect(no.chat).not.toHaveProperty('despedida_en');
+  });
+});
+
 describe('cuándo se lo deja a una persona', () => {
   it('al pasar el chat, lo dice y deja de contestar', async () => {
     const x = armar({ sugerencia: { accion: 'pasar', nota: 'Quiere X' } });
@@ -434,6 +446,7 @@ it('hacer de cliente solo se puede en un canal de prueba', async () => {
     chats as never,
     { turno: jest.fn() } as never,
     { simular: jest.fn() } as never,
+    {} as never,
   );
   const user = { company_id: 1 } as never;
   await expect(ensayo.escribir(user, 7, 'hola')).rejects.toThrow('no existe');
@@ -454,7 +467,12 @@ it('el canal de ensayo se crea solo, a la vista de quien ensaya', async () => {
     cambiarCanal: jest.fn().mockResolvedValue(true),
     abrirEnsayo: jest.fn().mockResolvedValue({ id: 9 }),
   };
-  const ensayo = new EnsayoService(chats as never, {} as never, {} as never);
+  const ensayo = new EnsayoService(
+    chats as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
   const user = { id: 'yo', full_name: 'Yo', company_id: 1 } as never;
   await ensayo.nuevo(user);
   await ensayo.nuevo(user);

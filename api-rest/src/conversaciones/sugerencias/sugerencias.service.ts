@@ -252,6 +252,7 @@ export class SugerenciasService {
       > & {
         es_empresa?: boolean;
         puede_seguir?: boolean;
+        se_despide?: boolean;
         respuesta?: number;
       };
       const texto = escrito.texto.trim();
@@ -279,6 +280,7 @@ export class SugerenciasService {
         nota: (accion === 'pasar' && nota) || null,
         puede_seguir:
           accion === 'pasar' && !empresa && escrito.puede_seguir === true,
+        se_despide: accion === 'responder' && escrito.se_despide === true,
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         // Solo una de las que se le mostraron.

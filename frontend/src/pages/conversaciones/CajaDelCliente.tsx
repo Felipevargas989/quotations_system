@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "../../components/toast/Toast";
-import { escribirComoCliente } from "../../services/conversaciones.service";
+import {
+  escribirComoCliente,
+  simularSilencio,
+} from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 
 /** Ensayar (doc 28 §26): lo escrito entra al chat como si fuera el cliente. */
@@ -25,6 +28,17 @@ export default function CajaDelCliente({
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo enviar")),
     onSettled: onEnviado,
   });
+  const callar = useMutation({
+    mutationFn: () => simularSilencio(chat),
+    onSuccess: ({ hizo }) =>
+      toast.success(
+        hizo === "recordado"
+          ? "Pasaron unas 20 horas: BelIA le escribió"
+          : "Pasó el plazo: el chat se cerró solo",
+      ),
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo simular")),
+    onSettled: onEnviado,
+  });
   const puede = Boolean(texto.trim()) && !enviar.isPending;
 
   return (
@@ -41,6 +55,19 @@ export default function CajaDelCliente({
           : esperando
             ? "BelIA está preparando su respuesta. Espera 10 segundos por si sigues escribiendo."
             : "Escribe como si fueras el cliente. BelIA contesta sola."}
+        {!esperando && (
+          <>
+            {" "}
+            <button
+              type="button"
+              disabled={callar.isPending}
+              onClick={() => callar.mutate()}
+              className="font-medium underline hover:text-violet-950 disabled:opacity-50"
+            >
+              Simular que no contesta
+            </button>
+          </>
+        )}
       </p>
       <div className="flex items-end gap-2">
         <textarea

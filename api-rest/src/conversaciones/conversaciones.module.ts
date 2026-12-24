@@ -14,6 +14,8 @@ import { AvisosRepository } from './avisos/avisos.repository';
 import { AvisosService } from './avisos/avisos.service';
 import { CorreosPorResolver } from './avisos/correos-por-resolver.service';
 import { CabanasDelCliente } from './cabanas-del-cliente.service';
+import { CierraSolaRepository } from './cierre/cierra-sola.repository';
+import { CierraSolaService } from './cierre/cierra-sola.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
 import { ConversacionesController } from './conversaciones.controller';
 import { ConversacionesRepository } from './conversaciones.repository';
@@ -81,6 +83,9 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     // Contesta, reserva y cotiza sola (doc 28 §26 y §31).
     AtiendeSolaService,
     EnsayoService,
+    // Recuerda una vez y cierra lo que quedó quieto (doc 28 §51).
+    CierraSolaService,
+    CierraSolaRepository,
     // Lo que Felipe le enseña para los clientes (doc 28 §43).
     EnsenarService,
     // Los avisos al WhatsApp del equipo (doc 28 §46).

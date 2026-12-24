@@ -56,6 +56,7 @@ export class ConversacionesController {
       sinResponder: q.sin_responder === 'si',
       espera: q.espera,
       de: q.de ?? 'todos',
+      etiqueta: q.etiqueta,
     });
   }
 

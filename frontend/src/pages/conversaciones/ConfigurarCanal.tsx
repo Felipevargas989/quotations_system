@@ -224,6 +224,21 @@ export default function ConfigurarCanal({
               onCambiar={(cotiza_sola) => guardar.mutate({ cotiza_sola })}
             />
           </Funcion>
+          <Funcion
+            titulo="Cerrar chats sin respuesta"
+            detalle={
+              c.cierra_sola
+                ? "A las 20 horas BelIA les escribe una vez y a las 48 se cierran. Si se despiden, a las 2 horas."
+                : "Los chats quedan abiertos hasta que alguien los cierre."
+            }
+          >
+            <Interruptor
+              etiqueta="Cerrar chats sin respuesta"
+              prendido={c.cierra_sola}
+              ocupado={ocupado}
+              onCambiar={(cierra_sola) => guardar.mutate({ cierra_sola })}
+            />
+          </Funcion>
           <p className="text-xs text-gray-600">
             Las empresas e instituciones siempre pasan a una persona.
           </p>
