@@ -16,6 +16,8 @@ import {
 } from './conversaciones.repository';
 import type { Documento } from './salida.service';
 
+export type RespuestaParaBelia = RespuestaGuardada & { ya_salio: boolean };
+
 /** Donde `POST /storage/upload` deja el PDF de una respuesta. */
 export const carpetaDePdf = (companyId: number) =>
   `c${companyId}/respuestas-guardadas/`;
@@ -135,19 +137,23 @@ export class RespuestasGuardadas {
   }
 
   /** Las que BelIA puede usar en este chat. Una con PDF no sirve donde no se
-   *  mandan archivos, y la que ya se mandó no se repite. */
+   *  mandan archivos. Con el PDF ya mandado la sigue viendo, para contestar
+   *  dudas, pero el archivo no se repite. */
   async paraBelia(
     companyId: number,
     mandaPdf: boolean,
     mensajes: Pick<Mensaje, 'sentido' | 'estado' | 'adjuntos'>[],
-  ): Promise<RespuestaGuardada[]> {
+  ): Promise<RespuestaParaBelia[]> {
     const mandados = new Set(
       mensajes
         .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
         .flatMap((m) => m.adjuntos.map((a) => a.titulo)),
     );
-    return (await this.todas(companyId)).filter(
-      (r) => r.belia && (!r.pdf || (mandaPdf && !mandados.has(r.pdf.nombre))),
-    );
+    return (await this.todas(companyId))
+      .filter((r) => r.belia && (!r.pdf || mandaPdf))
+      .map((r) => ({
+        ...r,
+        ya_salio: Boolean(r.pdf && mandados.has(r.pdf.nombre)),
+      }));
   }
 }
