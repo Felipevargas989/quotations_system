@@ -12,7 +12,7 @@ import { AvisosCronService } from './avisos/avisos-cron.service';
 import { AvisosController } from './avisos/avisos.controller';
 import { AvisosRepository } from './avisos/avisos.repository';
 import { AvisosService } from './avisos/avisos.service';
-import { CorreosPorResolver } from './avisos/correos-por-resolver.service';
+import { PorResolver } from './avisos/por-resolver.service';
 import { CabanasDelCliente } from './cabanas-del-cliente.service';
 import { CierraSolaRepository } from './cierre/cierra-sola.repository';
 import { CierraSolaService } from './cierre/cierra-sola.service';
@@ -94,7 +94,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     AvisosService,
     AvisosRepository,
     AvisosCronService,
-    CorreosPorResolver,
+    PorResolver,
   ],
 })
 export class ConversacionesModule {}

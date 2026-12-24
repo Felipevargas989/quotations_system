@@ -584,6 +584,9 @@ export interface ConfigDeAvisos {
   dia: boolean;
   pendientes: boolean;
   chats: boolean;
+  restaurante: boolean;
+  contingencias: boolean;
+  hora_restaurante: number;
 }
 export interface Avisos extends Omit<ConfigDeAvisos, "canal_id"> {
   canal_id: number | null;
@@ -594,6 +597,8 @@ export interface Avisos extends Omit<ConfigDeAvisos, "canal_id"> {
 }
 export interface MuestraDeAvisos {
   dia: string;
+  restaurante: string;
+  contingencias: string;
   pendientes: string;
   chat: string;
   chat_de_ejemplo: boolean;

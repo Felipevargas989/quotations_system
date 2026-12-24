@@ -7,6 +7,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { AlohaClient } from 'src/aloha/aloha.client';
 import { ConectorDeAlohaService } from 'src/aloha/conector/conector.service';
 import {
+  detallesDeReservas,
+  type DetalleDeReserva,
+} from 'src/aloha/conector/en-la-casa';
+import {
   filaDeLaReserva,
   ReservasDeAlohaRepository,
 } from 'src/aloha/reservas.repository';
@@ -27,9 +31,16 @@ import {
   type ChatQueEspera,
   type ConfigDeAvisos,
 } from './avisos.repository';
-import { CorreosPorResolver } from './correos-por-resolver.service';
+import {
+  avisoDelRestaurante,
+  diaSiguiente,
+  enLaCasa,
+  tinajasDeHoy,
+} from './en-la-casa';
+import { PorResolver } from './por-resolver.service';
 import {
   avisoDeChat,
+  avisoDeContingencias,
   avisoDelDia,
   avisoDePendientes,
   enUnaLinea,
@@ -65,6 +76,10 @@ interface Sale {
   plantilla: { nombre: string; datos: string[] };
 }
 
+/** Los que se arman para una hora del día. «chats» sale al momento. */
+type Cual = 'dia' | 'contingencias' | 'pendientes' | 'restaurante';
+const DE_LA_MANANA: Cual[] = ['dia', 'contingencias', 'pendientes'];
+
 const SIN_PLANTILLA = { nombre: '', datos: [] };
 
 const horaEnChile = (ahora: Date): number =>
@@ -95,7 +110,7 @@ export class AvisosService {
     private readonly aloha: AlohaClient,
     private readonly conector: ConectorDeAlohaService,
     private readonly reservas: ReservasDeAlohaRepository,
-    private readonly correos: CorreosPorResolver,
+    private readonly correos: PorResolver,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AvisosService.name);
@@ -127,6 +142,9 @@ export class AvisosService {
       dia: c?.dia ?? true,
       pendientes: c?.pendientes ?? true,
       chats: c?.chats ?? true,
+      restaurante: c?.restaurante ?? true,
+      contingencias: c?.contingencias ?? true,
+      hora_restaurante: c?.hora_restaurante ?? 18,
       /** Puede recibir el texto entero ahora, sin plantilla. */
       abierta: !!c && this.abierta(c),
       ultimo,
@@ -158,17 +176,25 @@ export class AvisosService {
 
   // ---- Los textos ----
 
-  /** Los tres, como saldrían ahora. No manda nada. */
+  /** Todos, como saldrían ahora. No manda nada. */
   async muestra(user: User) {
     const e = user.company_id;
-    const [dia, pendientes, chats] = await Promise.all([
+    const [dia, restaurante, porResolver, chats] = await Promise.all([
       this.delDia(e),
-      this.dePendientes(e),
+      this.delRestaurante(e),
+      this.porResolver(e),
       this.repo.chats(e),
     ]);
+    const c = await this.repo.de(e);
     return {
       dia: avisoDelDia(dia),
-      pendientes,
+      restaurante,
+      contingencias: avisoDeContingencias({ hoy: dia.hoy, ...porResolver }),
+      pendientes: await this.dePendientes(
+        e,
+        porResolver,
+        c?.contingencias ?? true,
+      ),
       chat: avisoDeChat(
         chats[0] ?? {
           nombre: 'Gladis',
@@ -206,20 +232,69 @@ export class AvisosService {
       this.repo.eventos(empresa, hoy),
       this.repo.notasDelDia(empresa, hoy),
     ]);
-    return { empresa: nombre, hoy, estadias, eventos, notas };
+    const detalles =
+      estadias && (await this.detalles(empresa, enLaCasa(estadias, hoy)));
+    return {
+      empresa: nombre,
+      hoy,
+      estadias,
+      eventos,
+      notas,
+      tinajas: tinajasDeHoy(estadias, detalles, eventos, hoy),
+    };
   }
 
-  private async dePendientes(empresa: number): Promise<string> {
+  /** La tarifa, la nota y los cargos. Nulo si Aloha no los entregó. */
+  private async detalles(
+    empresa: number,
+    estadias: Estadia[],
+  ): Promise<DetalleDeReserva[] | null> {
+    const ids = estadias.flatMap((e) => e.reserva_id ?? []);
+    if (!ids.length) return [];
+    try {
+      return await this.conector.conAloha(empresa, (llamar) =>
+        detallesDeReservas(llamar, ids),
+      );
+    } catch (error) {
+      this.logger.warn(`avisos sin las tarifas de Aloha: ${mensajeDe(error)}`);
+      return null;
+    }
+  }
+
+  /** Lo de mañana: se manda en la tarde para que alcancen a preparar. */
+  private async delRestaurante(empresa: number): Promise<string> {
     const hoy = hoyEnChile();
-    const [estadias, vivas, comprobantes, chats, correos] = await Promise.all([
+    const dia = diaSiguiente(hoy);
+    const [estadias, eventos] = await Promise.all([
+      this.estadias(empresa, hoy),
+      this.repo.eventos(empresa, dia),
+    ]);
+    const detalles =
+      estadias && (await this.detalles(empresa, enLaCasa(estadias, dia)));
+    return avisoDelRestaurante({ dia, estadias, detalles, eventos });
+  }
+
+  private async porResolver(empresa: number) {
+    return this.correos.leer(
+      empresa,
+      await this.repo.chats(empresa),
+      this.conector.usaAloha(empresa),
+    );
+  }
+
+  private async dePendientes(
+    empresa: number,
+    r: Awaited<ReturnType<AvisosService['porResolver']>>,
+    /** Las contingencias van en su aviso: aquí no se repiten. */
+    aparte: boolean,
+  ): Promise<string> {
+    const hoy = hoyEnChile();
+    const [estadias, vivas, comprobantes] = await Promise.all([
       this.estadias(empresa, hoy),
       this.repo.vivas(empresa, hoy),
       this.repo.comprobantes(empresa),
-      this.repo.chats(empresa),
-      this.conector.usaAloha(empresa)
-        ? this.correos.leer(empresa)
-        : Promise.resolve([]),
     ]);
+    const queda = (x: { contingencia: unknown }) => !aparte || !x.contingencia;
     const notas = await this.repo.compromisos(
       empresa,
       vivas.map((q) => q.id),
@@ -230,11 +305,10 @@ export class AvisosService {
       vivas,
       notas,
       comprobantes,
-      chats: chats.map((c) => ({
-        nombre: c.nombre,
-        que: enUnaLinea(c.que, 100),
-      })),
-      correos,
+      chats: r.chats
+        .filter(queda)
+        .map((c) => ({ ...c, que: enUnaLinea(c.que, 100) })),
+      correos: r.correos && r.correos.filter(queda),
     });
   }
 
@@ -301,23 +375,46 @@ export class AvisosService {
     }
   }
 
-  private async diarios(
+  /** Los encendidos de esos. `pedido`: lo escribieron desde el teléfono, y
+   *  sin contingencias se contesta igual que no hay. */
+  private async armar(
     c: ConfigDeAvisos,
-    cual: 'todo' | 'pendientes' = 'todo',
+    cuales: Cual[],
+    pedido = false,
   ): Promise<Sale[]> {
     const e = c.company_id;
+    const van = cuales.filter((x) => c[x]);
+    if (!van.length) return [];
     const d = await this.delDia(e);
     const plantilla = {
       nombre: PLANTILLAS.dia,
       datos: [fechaLarga(d.hoy), resumenDelDia(d)],
     };
+    // Cerrada solo sale la plantilla: no se gasta en leer los correos.
+    if (!this.abierta(c)) return [{ texto: '', plantilla }];
+    const r =
+      van.includes('contingencias') || van.includes('pendientes')
+        ? await this.porResolver(e)
+        : null;
     const sale: Sale[] = [];
-    if (cual === 'todo' && c.dia)
-      sale.push({ texto: avisoDelDia(d), plantilla });
-    if (c.pendientes) {
-      // Cerrada solo sale la plantilla: no se gasta en leer los correos.
-      const texto = this.abierta(c) ? await this.dePendientes(e) : '';
-      sale.push({ texto, plantilla });
+    for (const cual of van) {
+      if (cual === 'dia') sale.push({ texto: avisoDelDia(d), plantilla });
+      if (cual === 'restaurante')
+        sale.push({ texto: await this.delRestaurante(e), plantilla });
+      if (!r) continue;
+      const hay = [...r.chats, ...(r.correos ?? [])].some(
+        (x) => x.contingencia,
+      );
+      if (cual === 'contingencias' && (hay || pedido))
+        sale.push({
+          texto: avisoDeContingencias({ hoy: d.hoy, ...r }),
+          plantilla,
+        });
+      if (cual === 'pendientes')
+        sale.push({
+          texto: await this.dePendientes(e, r, c.contingencias),
+          plantilla,
+        });
     }
     return sale;
   }
@@ -328,7 +425,7 @@ export class AvisosService {
     if (!c?.activo)
       throw new BadRequestException('Enciende los avisos primero.');
     const motivo = await this.unaVez(c, `a-mano:${Date.now()}`, () =>
-      this.diarios(c),
+      this.armar(c, [...DE_LA_MANANA, 'restaurante']),
     );
     if (motivo) throw new BadRequestException(motivo);
     return this.ver(user);
@@ -361,14 +458,18 @@ export class AvisosService {
   }
 
   private async revisarUna(c: ConfigDeAvisos, ahora: Date): Promise<void> {
-    const diario = c.dia || c.pendientes;
-    if (diario && horaEnChile(ahora) === c.hora)
+    const manana = c.dia || c.pendientes || c.contingencias;
+    if (manana && horaEnChile(ahora) === c.hora)
       await this.unaVez(c, `dia:${hoyEnChile(ahora)}`, async () => [
-        ...(await this.diarios(c)),
+        ...(await this.armar(c, DE_LA_MANANA)),
         // Sin ventana no sale: la plantilla corta antes.
         { texto: PIDE_UN_OK, plantilla: SIN_PLANTILLA },
       ]);
-    if (diario && this.porCerrarse(c, ahora))
+    if (c.restaurante && horaEnChile(ahora) === c.hora_restaurante)
+      await this.unaVez(c, `restaurante:${hoyEnChile(ahora)}`, () =>
+        this.armar(c, ['restaurante']),
+      );
+    if ((manana || c.restaurante) && this.porCerrarse(c, ahora))
       await this.unaVez(c, `cierra:${c.escribio_en}`, () =>
         Promise.resolve([{ texto: POR_CERRARSE, plantilla: SIN_PLANTILLA }]),
       );
@@ -406,7 +507,12 @@ export class AvisosService {
         void this.unaVez(
           { ...c, escribio_en: m.enviadoEn },
           `toque:${m.id}`,
-          () => this.diarios({ ...c, escribio_en: m.enviadoEn }, cual),
+          () =>
+            this.armar(
+              { ...c, escribio_en: m.enviadoEn },
+              cual === 'todo' ? DE_LA_MANANA : [cual],
+              true,
+            ),
         ).catch((error: unknown) =>
           this.logger.warn(`aviso pedido: ${mensajeDe(error)}`),
         );

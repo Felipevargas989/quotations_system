@@ -5,11 +5,13 @@ import { compromisoVivo } from 'src/quotations/seguimiento/elegibles';
 // lleva montos; el de pendientes es interno.
 
 export interface Estadia {
+  reserva_id?: string;
   estado: string | null;
   numero: string | null;
   huesped: string | null;
   llegada: string | null;
   salida: string | null;
+  noches?: number | null;
   adultos: number | null;
   saldo: number | null;
   moneda: string | null;
@@ -22,6 +24,16 @@ export interface EventoDelDia {
   people_count: number | null;
   children_count: number | null;
   observations: string | null;
+  /** Lo cotizado: de aquí salen las comidas y las tinajas del evento. */
+  items?: {
+    fixed_services?: { nombre?: string; day?: number | null }[];
+    variable_services?: {
+      category?: string;
+      day?: number | null;
+      people?: number | null;
+      audience?: string;
+    }[];
+  } | null;
   clients: { name: string } | null;
 }
 
@@ -33,6 +45,8 @@ export interface ParaElDia {
   /** Los de hoy y los que vienen, del más próximo al más lejano. */
   eventos: EventoDelDia[];
   notas: string[];
+  /** `null`: no se pudieron leer. */
+  tinajas: string[] | null;
 }
 
 const dia = (iso: string) => iso.slice(0, 10);
@@ -53,12 +67,12 @@ export const cuantos = (n: number, uno: string, varios: string) =>
 const enPesos = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
 
 const VIGENTES = new Set(['confirmed', 'checked_in', 'checked_out']);
-const vigentes = (estadias: Estadia[]) =>
+export const vigentes = (estadias: Estadia[]) =>
   estadias.filter((e) => VIGENTES.has(e.estado ?? ''));
 
-const seccion = (titulo: string, lineas: string[]) =>
+export const seccion = (titulo: string, lineas: string[]) =>
   lineas.length ? [`*${titulo}*`, ...lineas].join('\n') : '';
-const unir = (partes: string[]) =>
+export const unir = (partes: string[]) =>
   partes.filter(Boolean).join('\n\n').slice(0, 4000);
 
 /** Una línea por huésped: quien toma tres cabañas sale una vez. */
@@ -152,6 +166,16 @@ export function avisoDelDia(d: ParaElDia): string {
         )
       : '*Eventos de hoy*\nNo hay eventos.',
     seccion(
+      'Tinajas de hoy',
+      !d.tinajas
+        ? ['No se pudieron leer: revísalas en Aloha.']
+        : // Las que se arriendan solas en «Espacios» no las entrega Aloha.
+          [
+            ...(d.tinajas.length ? d.tinajas : ['No hay en las reservas.']),
+            'Revisa también Espacios en Aloha.',
+          ],
+    ),
+    seccion(
       'Observaciones de hoy',
       d.notas
         .map(sinPlata)
@@ -215,9 +239,27 @@ export const atrasados = (vivas: Viva[], notas: NotaConFecha[], hoy: string) =>
     })
     .sort((a, b) => (a.event_date ?? '9').localeCompare(b.event_date ?? '9'));
 
+export const CONTINGENCIAS = [
+  'Visita',
+  'Devolución',
+  'Cliente molesto',
+  'Cambio o anulación',
+  'Problema con un pago',
+  'Huésped con un problema',
+  'Otra urgencia',
+] as const;
+type Contingencia = (typeof CONTINGENCIAS)[number];
+
 export interface CorreoPorResolver {
   de: string;
   que: string;
+  /** Es de resolver hoy, y de qué clase. */
+  contingencia: Contingencia | null;
+}
+export interface ChatPorResolver {
+  nombre: string;
+  que: string;
+  contingencia: Contingencia | null;
 }
 
 export interface ParaPendientes {
@@ -226,9 +268,9 @@ export interface ParaPendientes {
   vivas: Viva[];
   notas: NotaConFecha[];
   comprobantes: number;
-  chats: { nombre: string; que: string }[];
+  chats: Pick<ChatPorResolver, 'nombre' | 'que'>[];
   /** `null`: no se pudieron leer. */
-  correos: CorreoPorResolver[] | null;
+  correos: Pick<CorreoPorResolver, 'de' | 'que'>[] | null;
 }
 
 const NOMBRADAS = 5;
@@ -297,6 +339,31 @@ export function avisoDePendientes(d: ParaPendientes): string {
   ]);
 }
 
+/** 5 · Lo que alguien tiene que resolver hoy. Sin montos. */
+export function avisoDeContingencias(d: {
+  hoy: string;
+  chats: ChatPorResolver[];
+  correos: CorreoPorResolver[] | null;
+}): string {
+  const todas = [
+    ...d.chats.map((c) => ({ ...c, quien: `${c.nombre}, por chat` })),
+    ...(d.correos ?? []).map((c) => ({ ...c, quien: `${c.de}, por correo` })),
+  ];
+  const partes = CONTINGENCIAS.map((clase) =>
+    seccion(
+      clase,
+      todas
+        .filter((c) => c.contingencia === clase)
+        .map((c) => `• ${c.quien}: ${c.que}`),
+    ),
+  ).filter(Boolean);
+  return unir([
+    `*Contingencias · ${fechaLarga(d.hoy)}*`,
+    ...(partes.length ? partes : ['No hay ninguna.']),
+    d.correos ? '' : '*Correos*\nNo se pudieron leer.',
+  ]);
+}
+
 const CANALES: Record<string, string> = {
   messenger: 'Messenger',
   instagram: 'Instagram',
@@ -324,8 +391,10 @@ export const enUnaLinea = (texto: string, tope = 200): string => {
 /** Qué pidió el teléfono del equipo, con el botón o escribiéndolo. */
 export const queAvisoPide = (
   texto: string | null,
-): 'todo' | 'pendientes' | null => {
+): 'todo' | 'pendientes' | 'contingencias' | 'restaurante' | null => {
   const t = (texto ?? '').trim().toLowerCase();
   if (/^(ver )?pendientes\b/.test(t)) return 'pendientes';
+  if (/^(ver )?contingencias?\b/.test(t)) return 'contingencias';
+  if (/^(ver )?restaurante?\b/.test(t)) return 'restaurante';
   return /^(ver )?avisos?\b/.test(t) ? 'todo' : null;
 };
