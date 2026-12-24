@@ -17,7 +17,7 @@ import { catalogoDePrueba } from './catalogo-de-prueba';
 
 describe('fechas: el día de la semana y la temporada los saca Eventia', () => {
   it('temporadas de Valle del Sol, con sus bordes (doc 16, regla 8)', () => {
-    expect(temporadaDe('2026-03-01')).toBe('baja');
+    expect(temporadaDe('2026-03-02')).toBe('baja');
     expect(temporadaDe('2026-08-31')).toBe('baja');
     expect(temporadaDe('2026-09-01')).toBe('media');
     expect(temporadaDe('2026-12-15')).toBe('media');

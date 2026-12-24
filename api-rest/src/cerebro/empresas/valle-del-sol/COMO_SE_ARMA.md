@@ -90,6 +90,7 @@ equipo la revisa antes de enviarla.
   día 1.
 - Alojamiento: una caja «Servicios de Ingreso» por cada día que tenga noche,
   con el alojamiento de la temporada de ESA noche (baja del 01-03 al 31-08,
+  salvo viernes, sábado y domingo de marzo, que son media;
   media del 01-09 al 15-12, alta del 16-12 al 28-02). El día de la salida no
   lleva alojamiento.
 - Estadías: pensión completa = desayuno, almuerzo y cena; media pensión =

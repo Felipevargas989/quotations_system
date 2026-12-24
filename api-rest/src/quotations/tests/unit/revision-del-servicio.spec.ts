@@ -1,6 +1,6 @@
+import { temporadaDe } from '../../generar/fechas';
 import {
   revisarServicios,
-  temporadaDe,
   type SeccionesDelCatalogo,
 } from '../../revision-del-servicio';
 
@@ -310,6 +310,11 @@ describe('revisarServicios — la revisión antes del envío', () => {
     expect(temporadaDe('2026-12-23')).toBe('alta');
     expect(temporadaDe('2027-02-28')).toBe('alta');
     expect(temporadaDe('2026-08-01')).toBe('baja');
+    // Marzo, como Aloha: de viernes a domingo es media (C-898).
+    expect(temporadaDe('2027-03-04')).toBe('baja');
+    expect(temporadaDe('2027-03-05')).toBe('media');
+    expect(temporadaDe('2027-03-07')).toBe('media');
+    expect(temporadaDe('2027-04-23')).toBe('baja');
     const ingreso = {
       day: 1,
       category: 'Servicios de Ingreso',
