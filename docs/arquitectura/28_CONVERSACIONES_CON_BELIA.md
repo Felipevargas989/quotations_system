@@ -1533,7 +1533,8 @@ políticas»*. Sin migración.
   (Guía de la casa: media noche) y cómo es cada cabaña (la página).
 - Si cambian en Mi empresa hay que cambiarlas también en `COMO_SE_ATIENDE.md`.
 
-**Tercera vuelta, de la prueba de Felipe a las 20:57.** En el laboratorio.
+**Tercera vuelta, de la prueba de Felipe a las 20:57.** A producción con su
+OK («Súbelo», 23-12-2026).
 
 - Nombró la cabaña de 6 sin su valor: `consultar_cabanas` tiene ahora `todas`,
   que trae cada cabaña libre con sus valores. Para reservar una más grande que la
@@ -1542,4 +1543,10 @@ políticas»*. Sin migración.
   `no_se_vende` dice ahora qué día no se puede llegar o salir, y ella ofrece un
   día antes o después.
 - El cierre (25-12-2026 y 1-1-2027, las 9 tarifas sin almuerzo) lo puso soporte de
-  Aloha el 17-11-2026, según el registro de actividad de Aloha.
+  Aloha el 17-11-2026, según el registro de actividad de Aloha. Se quitó el
+  23-12-2026 con el OK de Felipe («Quita el cierre»).
+
+**Habla en nombre de la empresa.** Felipe, 23-12-2026: *«No puede decir asumo, sino
+que asumimos. Habla en nombre de la empresa»*. Siempre «nosotros», en la regla y en
+cada ejemplo; una prueba cuida que ningún ejemplo vuelva al singular. En el
+laboratorio.
