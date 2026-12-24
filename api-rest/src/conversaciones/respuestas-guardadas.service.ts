@@ -15,6 +15,7 @@ import {
   type RespuestaGuardada,
 } from './conversaciones.repository';
 import type { Documento } from './salida.service';
+import { montosDe } from './sugerencias/lo-que-sugiere';
 
 export type RespuestaParaBelia = RespuestaGuardada & { ya_salio: boolean };
 
@@ -134,6 +135,22 @@ export class RespuestasGuardadas {
         contenido: await this.repo.bajarPdf(r.pdf.ruta),
       }
     );
+  }
+
+  /** Los valores de respuestas aprobadas que ya se le dieron en el chat: la
+   *  cotización tiene que calzar con ellos. */
+  async valoresDichos(companyId: number, chatId: number): Promise<number[]> {
+    const [todas, mensajes] = await Promise.all([
+      this.todas(companyId),
+      this.repo.mensajes(chatId, companyId),
+    ]);
+    const aprobados = new Set(
+      todas.filter((r) => r.belia).flatMap((r) => montosDe(r.texto)),
+    );
+    const dichos = mensajes
+      .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
+      .flatMap((m) => montosDe(m.texto ?? ''));
+    return [...new Set(dichos)].filter((n) => aprobados.has(n));
   }
 
   /** Las que BelIA puede usar en este chat. Una con PDF no sirve donde no se

@@ -37,6 +37,7 @@ import {
 } from '../conversaciones.repository';
 import { esTelefono } from '../meta/whatsapp';
 import type { Quien } from '../reservas/reservas.repository';
+import { RespuestasGuardadas } from '../respuestas-guardadas.service';
 import { cotizaPorAqui, SalidaDelChat } from '../salida.service';
 import { avisoDeCotizacion, pesos } from './avisos';
 import {
@@ -80,6 +81,7 @@ export class CotizacionesDelChatService {
     private readonly choques: ChoquesDeFechaService,
     private readonly envio: EnvioCotizacionService,
     private readonly bitacora: QuotationFollowupsService,
+    private readonly respuestas: RespuestasGuardadas,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(CotizacionesDelChatService.name);
@@ -230,6 +232,7 @@ export class CotizacionesDelChatService {
     try {
       const plan = await this.derechos.deEmpresa(empresa);
       const cliente = await this.clienteDe(empresa, chat, c, porRevisar);
+      const dichos = await this.respuestas.valoresDichos(empresa, chat.id);
       const nueva = (await this.cotizaciones.create(
         {
           client_id: cliente,
@@ -240,7 +243,14 @@ export class CotizacionesDelChatService {
           people_count: c.adultos + c.ninos,
           children_count: c.ninos,
           observations: '',
-          comentario_interno: comentarioDelChat(c),
+          comentario_interno: [
+            comentarioDelChat(c),
+            ...(dichos.length
+              ? [
+                  `Ya se le informó por persona: ${dichos.map(pesos).join(' o ')}. Tiene que calzar con ese valor.`,
+                ]
+              : []),
+          ].join('\n'),
           quotation_status: QuotationStatus.SOLICITADA,
           request_type: RequestType.REQUERIMIENTO,
           origen: 'WhatsApp',
@@ -256,7 +266,12 @@ export class CotizacionesDelChatService {
         cotizacion_id: creada,
       });
       porRevisar.push(
-        ...(await this.armar(this.usuario(quien, plan.derechos), c, creada)),
+        ...(await this.armar(
+          this.usuario(quien, plan.derechos),
+          c,
+          creada,
+          dichos,
+        )),
       );
     } catch (error) {
       this.logger.warn(`cotización del chat ${chat.id}: ${mensajeDe(error)}`);
@@ -374,6 +389,7 @@ export class CotizacionesDelChatService {
     user: User,
     c: CotizacionDelChat,
     id: string,
+    dichos: number[],
   ): Promise<string[]> {
     const empresa = user.company_id;
     const hecha = await this.armador.generar(id, user, 'Desde el chat');
@@ -385,7 +401,15 @@ export class CotizacionesDelChatService {
     if (!q) throw new ConflictException('La cotización ya no existe.');
     const tope = Number(fila?.high_value_threshold) || 0;
     const { graves } = await this.revision.revisar(q, empresa);
+    const porPersona = Math.round(
+      hecha.total_amount / Math.max(1, c.adultos + c.ninos),
+    );
     return [
+      ...(dichos.length && !dichos.includes(porPersona)
+        ? [
+            `Se le dijo ${dichos.map(pesos).join(' o ')} por persona y da ${pesos(porPersona)}.`,
+          ]
+        : []),
       ...(tope && hecha.total_amount > tope
         ? [`Pasa de ${pesos(tope)}, el monto de cotización grande.`]
         : []),
