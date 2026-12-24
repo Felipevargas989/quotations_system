@@ -227,8 +227,8 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
       {a.activo && (
         <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
           {a.abierta
-            ? "Ese teléfono escribió hace menos de 24 horas: los avisos le llegan completos."
-            : "Para recibirlos completos, ese teléfono toca «Ver aviso» o le escribe «aviso» a BelIA. Vale por 24 horas."}
+            ? "Los avisos le llegan completos. Al final BelIA pide un «ok»: con contestarlo cada día no se cortan."
+            : "Falta un paso: desde ese teléfono, escríbele «aviso» a BelIA. WhatsApp no deja que ella escriba primero."}
         </p>
       )}
       {a.ultimo?.error && (

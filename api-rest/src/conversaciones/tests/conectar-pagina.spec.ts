@@ -38,6 +38,7 @@ describe('la llave que solo trae mensajes', () => {
     expect(await new MetaClient().pagina('llave-x')).toEqual({
       id: 'PAG',
       nombre: 'Página de Facebook',
+      llave: 'llave-x',
       instagram: null,
     });
     expect(f.mock.calls.map(([url]) => url as string).join()).not.toContain(
@@ -45,9 +46,9 @@ describe('la llave que solo trae mensajes', () => {
     );
   });
 
-  it('no acepta la de una persona, la vencida ni la que no tiene mensajes', async () => {
+  it('no acepta la de la app, la vencida ni la que no tiene mensajes', async () => {
     for (const o of [
-      { type: 'USER' },
+      { type: 'APP' },
       { is_valid: false },
       { scopes: ['public_profile'] },
     ]) {
@@ -73,6 +74,53 @@ describe('la llave que solo trae mensajes', () => {
   });
 });
 
+describe('la llave del usuario del sistema y su Instagram', () => {
+  const pagina = {
+    id: 'PAG',
+    name: 'Complejo',
+    access_token: 'de-la-pagina',
+    instagram_business_account: { id: 'IG', username: 'complejo' },
+  };
+
+  it('trae la llave de su página; con dos páginas no elige', async () => {
+    const usuario = deLaLlave({ type: 'SYSTEM_USER', profile_id: undefined });
+    responde(falla(100), usuario, [200, { data: [pagina] }]);
+    expect(await new MetaClient().pagina('k')).toEqual({
+      id: 'PAG',
+      nombre: 'Complejo',
+      llave: 'de-la-pagina',
+      instagram: { id: 'IG', nombre: '@complejo' },
+    });
+    responde(falla(100), usuario, [200, { data: [pagina, pagina] }]);
+    await expect(new MetaClient().pagina('k')).rejects.toThrow('sola página');
+  });
+
+  it('activa los avisos en la misma dirección de la página, una vez', async () => {
+    const meta = new MetaClient();
+    const dePagina = { object: 'page', callback_url: 'https://e/meta' };
+    let f = responde([200, { data: [dePagina] }], [200, { success: true }]);
+    expect(await meta.activarAvisosDeInstagram('A', 's', 'p')).toBe(true);
+    expect(JSON.parse(f.mock.calls[1][1]?.body as string)).toMatchObject({
+      object: 'instagram',
+      callback_url: 'https://e/meta',
+      fields: ['messages'],
+    });
+    jest.restoreAllMocks();
+    f = responde([
+      200,
+      {
+        data: [
+          { object: 'instagram', active: true, fields: [{ name: 'messages' }] },
+        ],
+      },
+    ]);
+    expect(await meta.activarAvisosDeInstagram('A', 's', 'p')).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+    responde(falla(200));
+    expect(await meta.activarAvisosDeInstagram('A', 's', 'p')).toBe(false);
+  });
+});
+
 describe('en la bandeja', () => {
   const armar = (canal: object | null) => {
     const repo = {
@@ -90,7 +138,12 @@ describe('en la bandeja', () => {
       repo as never,
       {
         pagina: () =>
-          Promise.resolve({ id: 'PAG', nombre: 'Página', instagram: null }),
+          Promise.resolve({
+            id: 'PAG',
+            nombre: 'Página',
+            llave: 'k',
+            instagram: null,
+          }),
         suscribir: () => Promise.resolve(false),
       } as never,
       {
