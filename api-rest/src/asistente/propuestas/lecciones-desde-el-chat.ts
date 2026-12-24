@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { ensenaABelia } from 'src/auth/permisos';
 import {
   TAREA_EN_PALABRAS,
   type EstadoDeLeccion,
@@ -10,7 +11,7 @@ import {
   type TareaDeLeccion,
 } from 'src/cerebro/lecciones';
 import { LeccionesService } from 'src/cerebro/lecciones.service';
-import { UserRole, type User } from 'src/users/entities/user.entity';
+import type { User } from 'src/users/entities/user.entity';
 import { normal } from '../herramientas/buscar-en-catalogo';
 import { ErrorDeHerramienta, fechaEnChile } from '../herramientas/comun';
 import type { ResultadoDeAplicar, TarjetaDePropuesta } from './comun';
@@ -21,10 +22,10 @@ import { PropuestasRepository, type Propuesta } from './propuestas.repository';
 // propone la lección para el cerebro común. Tú la apruebas»).
 //
 // Dos tarjetas, como todo lo que cambia algo:
-// - «Sí, anotar» una lección: de administración queda aprobada al tiro; de
-//   otro cargo, esperando a administración;
-// - «Sí, aprobar», «Sí, descartar» o «Sí, olvidar» una (solo
-//   administración). Nada se borra.
+// - «Sí, anotar» una lección: de quien le enseña queda aprobada al
+//   tiro; de otra persona, esperando al súper administrador;
+// - «Sí, aprobar», «Sí, descartar» o «Sí, olvidar» una (solo el
+//   súper administrador, doc 28 §43). Nada se borra.
 // Aprobada, la leen desde la pregunta siguiente BelIA, «✨ Crear con IA» y
 // «✉ Generar seguimiento» (`cerebroPara` y `lecciones.ts` del cerebro).
 
@@ -45,7 +46,7 @@ const CAMINO: Record<Decision, { desde: EstadoDeLeccion; a: EstadoDeLeccion }> =
   };
 
 const ESTADO_EN_PALABRAS: Record<EstadoDeLeccion, string> = {
-  pendiente: 'esperando a administración',
+  pendiente: 'esperando al súper administrador',
   aprobada: 'aprobada',
   descartada: 'descartada',
   olvidada: 'olvidada',
@@ -56,8 +57,6 @@ const TITULO: Record<Decision, string> = {
   descartar: 'Descartar una lección',
   olvidar: 'Olvidar una lección',
 };
-
-const esAdmin = (u: User) => u.role === UserRole.ADMINISTRADOR;
 
 /** Una lección como la lee la IA en «¿Qué aprendiste?». */
 export const leccionParaLeer = (l: Leccion) => ({
@@ -82,9 +81,9 @@ export class LeccionesDesdeElChat {
     return lista.map(leccionParaLeer);
   }
 
-  /** Las que esperan, para los avisos de administración. */
+  /** Las que esperan, para los avisos del súper administrador. */
   async porAprobar(usuario: User) {
-    if (!esAdmin(usuario)) return [];
+    if (!ensenaABelia(usuario)) return [];
     const lista = await this.lecciones.vivas(usuario.company_id);
     return lista.filter((l) => l.estado === 'pendiente').map(leccionParaLeer);
   }
@@ -125,9 +124,9 @@ export class LeccionesDesdeElChat {
         motivo: l.motivo,
       },
       avisos: [
-        esAdmin(usuario)
+        ensenaABelia(usuario)
           ? 'Al anotarla queda aprobada: desde la próxima pregunta la leen BelIA, «✨ Crear con IA» y «✉ Generar seguimiento».'
-          : 'Al anotarla queda esperando a administración: recién aprobada la leen las IA de Eventia.',
+          : 'Al anotarla queda esperando al súper administrador: recién aprobada la leen las IA de Eventia.',
       ],
       se_puede_deshacer: false,
       vence_at: fila.vence_at,
@@ -138,7 +137,7 @@ export class LeccionesDesdeElChat {
   async anotar(usuario: User, p: Propuesta): Promise<ResultadoDeAplicar> {
     const l = (p.despues as { leccion: LeccionPedida }).leccion;
     const nombre = usuario.full_name?.trim() || p.usuario_nombre || null;
-    const admin = esAdmin(usuario);
+    const admin = ensenaABelia(usuario);
     await this.lecciones.crear({
       company_id: usuario.company_id,
       tarea: l.tarea,
@@ -159,7 +158,7 @@ export class LeccionesDesdeElChat {
       estado: 'aplicada',
       aviso: admin
         ? 'Anotada y aprobada: la leen desde la próxima pregunta.'
-        : 'Anotada: espera a que administración la apruebe.',
+        : 'Anotada: espera a que el súper administrador la apruebe.',
     };
   }
 
@@ -167,9 +166,9 @@ export class LeccionesDesdeElChat {
     usuario: User,
     d: { id: string; decision: Decision },
   ): Promise<TarjetaDePropuesta> {
-    if (!esAdmin(usuario)) {
+    if (!ensenaABelia(usuario)) {
       throw new ErrorDeHerramienta(
-        'Las lecciones las aprueba, descarta u olvida administración.',
+        'Las lecciones las aprueba, descarta u olvida el súper administrador.',
       );
     }
     const empresa = usuario.company_id;
@@ -221,8 +220,10 @@ export class LeccionesDesdeElChat {
 
   /** El «Sí, aprobar», «Sí, descartar» o «Sí, olvidar». */
   async decidir(usuario: User, p: Propuesta): Promise<ResultadoDeAplicar> {
-    if (!esAdmin(usuario)) {
-      throw new ForbiddenException('Las lecciones las decide administración.');
+    if (!ensenaABelia(usuario)) {
+      throw new ForbiddenException(
+        'Las lecciones las decide el súper administrador.',
+      );
     }
     const { id, decision } = p.despues as { id: string; decision: Decision };
     const movida = await this.lecciones.mover(

@@ -359,6 +359,7 @@ export class PagoDeLaReservaService {
     await this.chats.cambiar(chat, empresa, {
       estado: 'persona',
       vuelve_a: null,
+      espera_equipo_en: new Date().toISOString(),
       pospuesta_hasta: null,
       sin_leer: 1,
     });

@@ -47,6 +47,8 @@ export interface Conversacion {
   /** Quién está a cargo; null = nadie. */
   asignada_a: string | null;
   asignada_nombre: string | null;
+  /** Tiene que atenderlo una persona (solo viene en la bandeja). */
+  espera_equipo?: boolean;
   created_at: string;
 }
 
@@ -214,12 +216,14 @@ export interface CotizacionDelChat {
 
 export type Vista =
   | "abiertas"
+  | "para_el_equipo"
   | "sin_responder"
   | "pospuestas"
   | "cerradas"
   | "todas";
 export type Orden = "nuevas" | "antiguas";
-export type ACargoDe = "todos" | "mias" | "sin_asignar";
+/** `todos`, `mias`, `sin_asignar` o el id de una persona. */
+export type ACargoDe = string;
 
 const BASE = API_ROUTES.CONVERSACIONES;
 
@@ -227,7 +231,9 @@ export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
   const filtro =
     vista === "sin_responder"
       ? "vista=abiertas&sin_responder=si"
-      : `vista=${vista}`;
+      : vista === "para_el_equipo"
+        ? "vista=abiertas&espera=equipo"
+        : `vista=${vista}`;
   return (await apiRequest(
     `${BASE}?${filtro}&orden=${orden}&de=${de}`,
     "GET",
@@ -235,9 +241,62 @@ export const getBandeja = async (vista: Vista, orden: Orden, de: ACargoDe) => {
     conversaciones: Conversacion[];
     /** Cuántas abiertas esperan respuesta, en todos los canales. */
     sin_responder: number;
+    /** Cuántas tiene que atender una persona (doc 28 §43). */
+    para_el_equipo: number;
     canales: Canal[];
   };
 };
+
+/** Quienes pueden tener un chat a cargo. */
+export const getEquipoDeLaBandeja = async () =>
+  (await apiRequest(`${BASE}/equipo`, "GET")) as {
+    id: string;
+    nombre: string;
+  }[];
+
+/** Lo que se le enseñó a BelIA para los clientes, y lo que no supo. */
+export interface LoEnsenado {
+  reglas: {
+    id: string;
+    texto: string;
+    /** La pregunta de la que nació. */
+    pregunta: string | null;
+    quien: string | null;
+    cuando: string;
+  }[];
+  preguntas: {
+    id: number;
+    no_supo: string;
+    created_at: string;
+    contacto: string | null;
+  }[];
+}
+
+const ENSENAR = `${BASE}/ensenar`;
+export const getLoEnsenado = async () =>
+  (await apiRequest(ENSENAR, "GET")) as LoEnsenado;
+
+/** Nueva, o el cambio de una (`id`). */
+export const ensenar = async (r: {
+  texto: string;
+  id?: string;
+  pregunta?: number;
+}) =>
+  (r.id
+    ? await apiRequest(`${ENSENAR}/${r.id}`, "PATCH", { texto: r.texto })
+    : await apiRequest(ENSENAR, "POST", {
+        texto: r.texto,
+        ...(r.pregunta ? { pregunta: r.pregunta } : {}),
+      })) as LoEnsenado;
+
+export const olvidarRegla = async (id: string) =>
+  (await apiRequest(`${ENSENAR}/${id}`, "DELETE")) as LoEnsenado;
+
+export const descartarPregunta = async (id: number) =>
+  (await apiRequest(
+    `${ENSENAR}/preguntas/${String(id)}`,
+    "DELETE",
+  )) as LoEnsenado;
 
 export const getChat = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}`, "GET")) as {
@@ -314,6 +373,18 @@ export const getSugerencia = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}/sugerencia`, "POST", {})) as
     | { estado: "lista"; sugerencia: SugerenciaDeBelia }
     | { estado: "nada" | "espera" | "sin_cupo" | "no_pudo" };
+
+/** BelIA escribe de nuevo su respuesta con el dato que le faltaba. */
+export const responderConDato = async (
+  chat: number,
+  sugerencia: number,
+  dato: { texto: string; guardar: boolean },
+) =>
+  (await apiRequest(
+    `${ENSENAR}/chats/${String(chat)}/${String(sugerencia)}`,
+    "POST",
+    dato,
+  )) as Awaited<ReturnType<typeof getSugerencia>>;
 
 /** Bloquea la cabaña en Aloha, crea el link y se lo manda al cliente. */
 export const reservarCabana = async (id: number, cual: number) =>

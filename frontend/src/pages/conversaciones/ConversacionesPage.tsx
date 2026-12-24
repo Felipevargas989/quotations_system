@@ -8,10 +8,12 @@ import {
 import {
   AlarmClock,
   ArrowDownUp,
+  GraduationCap,
   MessagesSquare,
   Search,
   Settings2,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 import Modal from "../../components/Modal";
 import SelectorDeFiltro from "../../components/selects/SelectorDeFiltro";
@@ -19,6 +21,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import {
   abrirEnsayo,
   getBandeja,
+  getEquipoDeLaBandeja,
   type ACargoDe,
   type Canal,
   type Conversacion,
@@ -31,6 +34,7 @@ import { humanizeApiError } from "../../utils/apiErrors";
 import { matchesSearch } from "../../utils/searchMatch";
 import Canales from "./Canales";
 import Chat from "./Chat";
+import EnsenarABelia from "./EnsenarABelia";
 import DeDonde from "./DeDonde";
 import Ficha from "./Ficha";
 import { adelantarChat } from "./alInstante";
@@ -52,6 +56,11 @@ import {
 
 const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
   { id: "abiertas", nombre: "Abiertas", vacia: "No hay chats abiertos." },
+  {
+    id: "para_el_equipo",
+    nombre: "Para el equipo",
+    vacia: "Nadie espera a una persona.",
+  },
   {
     id: "sin_responder",
     nombre: "Sin responder",
@@ -96,9 +105,9 @@ function Fila({
       onPointerEnter={onAcercarse}
       onFocus={onAcercarse}
       aria-current={abierta || undefined}
-      className={`w-full text-left px-3 py-2.5 border-b border-gray-100 ${
-        abierta ? "bg-blue-50" : "hover:bg-gray-50"
-      }`}
+      className={`w-full text-left px-3 py-2.5 border-b border-b-gray-100 border-l-4 ${
+        c.espera_equipo ? "border-l-amber-400" : "border-l-transparent"
+      } ${abierta ? "bg-blue-50" : "hover:bg-gray-50"}`}
     >
       <span className="flex items-center gap-2">
         <span
@@ -140,14 +149,21 @@ function Fila({
       <span className="flex items-center gap-2 mt-1">
         {canal && <DeDonde canal={canal} />}
         <span className="flex-1" />
-        {c.asignada_nombre && (
+        {c.espera_equipo ? (
+          <span className="flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800">
+            <UserRound aria-hidden="true" className="h-3 w-3 shrink-0" />
+            <span className="max-w-24 truncate">
+              Para {c.asignada_nombre?.trim().split(/\s+/)[0] ?? "el equipo"}
+            </span>
+          </span>
+        ) : c.asignada_nombre ? (
           <span
             title={`A cargo: ${c.asignada_nombre}`}
             className="text-[11px] px-1.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap"
           >
             {iniciales(c.asignada_nombre)}
           </span>
-        )}
+        ) : null}
       </span>
       {espera && c.pospuesta_hasta && (
         <span
@@ -164,7 +180,7 @@ function Fila({
 }
 
 export default function ConversacionesPage() {
-  const { user, userRole } = useAuth();
+  const { user, userRole, permisos } = useAuth();
   const qc = useQueryClient();
   const [vista, setVista] = useState<Vista>("abiertas");
   const [orden, setOrden] = useState<Orden>("nuevas");
@@ -173,6 +189,7 @@ export default function ConversacionesPage() {
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState<Conversacion | null>(null);
   const [verCanales, setVerCanales] = useState(false);
+  const [verEnsenar, setVerEnsenar] = useState(false);
   const [verFicha, setVerFicha] = useState(false);
 
   const { data, isLoading, isError, isPlaceholderData } = useQuery({
@@ -182,6 +199,17 @@ export default function ConversacionesPage() {
     // Al cambiar de filtro queda la lista de antes, no una en blanco.
     placeholderData: keepPreviousData,
   });
+  const { data: equipo } = useQuery({
+    queryKey: ["equipo-de-la-bandeja"],
+    queryFn: getEquipoDeLaBandeja,
+    staleTime: 10 * 60_000,
+  });
+  const deQuien = [
+    ...DE_QUIEN,
+    ...(equipo ?? [])
+      .filter((p) => p.id !== user?.id)
+      .map((p) => ({ id: p.id, nombre: p.nombre })),
+  ];
   const canales = useMemo(() => data?.canales ?? [], [data]);
   const conversaciones = useMemo(() => data?.conversaciones ?? [], [data]);
   const canalDe = (c: Conversacion) => canales.find((k) => k.id === c.canal_id);
@@ -220,6 +248,15 @@ export default function ConversacionesPage() {
               <Sparkles className="w-4 h-4" /> Ensayar con BelIA
             </button>
           )}
+        {permisos.includes("belia_ensenar") && (
+          <button
+            type="button"
+            onClick={() => setVerEnsenar(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-violet-200 text-violet-800 hover:bg-violet-50"
+          >
+            <GraduationCap className="w-4 h-4" /> Enseñar a BelIA
+          </button>
+        )}
         {userRole === "administrador" && (
           <button
             type="button"
@@ -272,15 +309,19 @@ export default function ConversacionesPage() {
                   valor: v.id,
                   nombre: v.nombre,
                   cantidad:
-                    v.id === "sin_responder" ? data?.sin_responder : undefined,
+                    v.id === "sin_responder"
+                      ? data?.sin_responder
+                      : v.id === "para_el_equipo"
+                        ? data?.para_el_equipo
+                        : undefined,
                 }))}
                 valor={vista}
                 sinFiltrar="abiertas"
                 aviso={
-                  data?.sin_responder
+                  data?.para_el_equipo
                     ? {
-                        cantidad: data.sin_responder,
-                        texto: `${String(data.sin_responder)} sin responder`,
+                        cantidad: data.para_el_equipo,
+                        texto: `${String(data.para_el_equipo)} para el equipo`,
                       }
                     : undefined
                 }
@@ -291,7 +332,7 @@ export default function ConversacionesPage() {
               />
               <SelectorDeFiltro
                 titulo="A cargo"
-                opciones={DE_QUIEN.map((d) => ({
+                opciones={deQuien.map((d) => ({
                   valor: d.id,
                   nombre: d.nombre,
                 }))}
@@ -351,7 +392,9 @@ export default function ConversacionesPage() {
                           ? VISTAS.find((v) => v.id === vista)?.vacia
                           : de === "mias"
                             ? "No tienes chats a cargo aquí."
-                            : "Aquí todos tienen a alguien a cargo."
+                            : de === "sin_asignar"
+                              ? "Aquí todos tienen a alguien a cargo."
+                              : "No tiene chats a cargo aquí."
                         : "No hay canales conectados que puedas ver."}
               </p>
             )}
@@ -398,6 +441,7 @@ export default function ConversacionesPage() {
           />
         </Modal>
       )}
+      {verEnsenar && <EnsenarABelia onCerrar={() => setVerEnsenar(false)} />}
       {verCanales && (
         <Canales canales={canales} onCerrar={() => setVerCanales(false)} />
       )}

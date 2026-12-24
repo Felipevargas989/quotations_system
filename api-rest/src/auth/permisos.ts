@@ -28,6 +28,8 @@ export type Permiso =
   | 'consultas'
   // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
   | 'conversaciones'
+  // Enseñarle a BelIA (doc 28 §43, 24-12-2026).
+  | 'belia_ensenar'
   | 'clientes'
   | 'belia'
   | 'calendario'
@@ -130,6 +132,17 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     nombre: 'Conversaciones',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
+  },
+  // Felipe, 24-12-2026: «el entrenar a Belia debe ser un rol exclusivo mío».
+  // Las reglas, las respuestas guardadas que ella manda sola y aprobar lo
+  // que propone aprender.
+  {
+    clave: 'belia_ensenar',
+    area: 'comercial',
+    nombre: 'Enseñar a BelIA',
+    fabrica: [A],
+    derecho: 'conversaciones',
+    reservado: true,
   },
   {
     clave: 'clientes',
@@ -430,6 +443,14 @@ export function sinLoReservado(
   if (!duenoId || duenoId === usuarioId) return [...permisos];
   return permisos.filter((clave) => !definicionDe(clave)?.reservado);
 }
+
+/** Si esta persona le enseña a BelIA. Sin la lista de la sesión, lo de
+ *  fábrica. */
+export const ensenaABelia = (u: {
+  role: string;
+  permisos?: readonly Permiso[];
+}): boolean =>
+  (u.permisos ?? permisosDelCargo(u.role)).includes('belia_ensenar');
 
 // LOS TIPOS DE CLIENTE QUE TRABAJA CADA CARGO (doc 22 §9; Felipe,
 // 05-11-2026: "podría ser un botón que prende y se apaga, porque no puede

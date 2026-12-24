@@ -17,13 +17,16 @@ export type ModoDeBelia = 'apagada' | 'sugiere' | 'sola';
 /** Qué parte de la bandeja se mira. */
 export type Vista = 'abiertas' | 'pospuestas' | 'cerradas' | 'todas';
 export type Orden = 'nuevas' | 'antiguas';
-export type ACargoDe = 'todos' | 'mias' | 'sin_asignar';
+/** `todos`, `mias`, `sin_asignar` o el id de una persona. */
+export type ACargoDe = string;
 
 /** Lo que se pide de la bandeja. `persona`: quién la mira. */
 export interface Filtro {
   vista: Vista;
   orden: Orden;
   sinResponder: boolean;
+  /** Solo lo que espera a una persona (`filtroParaElEquipo`). */
+  paraElEquipo?: string;
   de: ACargoDe;
   persona: string;
 }
@@ -80,6 +83,8 @@ export interface Conversacion {
   asignada_nombre: string | null;
   /** BelIA lo pasó y puede retomarlo: el estado que tenía (migración 267). */
   vuelve_a: 'nueva' | 'belia' | null;
+  /** Desde cuándo espera a alguien del equipo (migración 269). */
+  espera_equipo_en: string | null;
   /** El cliente de Eventia, confirmado por una persona (migración 260). */
   client_id: string | null;
   /** Quién está escribiendo una respuesta. Vale unos segundos. */
@@ -134,7 +139,7 @@ export interface Mensaje {
 }
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, client_id, escribe_id, escribe_nombre, escribe_en, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, espera_equipo_en, client_id, escribe_id, escribe_nombre, escribe_en, created_at';
 const DEL_MENSAJE =
   'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
 const TOPE_DE_CHATS = 200;
@@ -242,8 +247,10 @@ export class ConversacionesRepository {
         .neq('estado', 'cerrada')
         .gt('pospuesta_hasta', new Date().toISOString());
     if (o.sinResponder) q = q.eq('ultimo_sentido', 'entra');
-    if (o.de === 'mias') q = q.eq('asignada_a', o.persona);
+    if (o.paraElEquipo) q = q.or(o.paraElEquipo);
     if (o.de === 'sin_asignar') q = q.is('asignada_a', null);
+    else if (o.de !== 'todos')
+      q = q.eq('asignada_a', o.de === 'mias' ? o.persona : o.de);
     // Los recordatorios cumplidos van arriba, y lo pospuesto, por su hora.
     if (o.vista === 'abiertas' || o.vista === 'pospuestas')
       q = q.order('pospuesta_hasta', { ascending: true, nullsFirst: false });
@@ -257,10 +264,11 @@ export class ConversacionesRepository {
     return (data ?? []) as unknown as Conversacion[];
   }
 
-  /** Cuántas esperan respuesta: abiertas y con el cliente al final. */
-  async cuantasSinResponder(
+  /** Cuántas abiertas hay así; si no se dice, con el cliente al final. */
+  async cuantas(
     companyId: number,
     canales: number[],
+    asi = 'ultimo_sentido.eq.entra',
   ): Promise<number> {
     if (!canales.length) return 0;
     const { count, error } = await this.supabase.client
@@ -269,7 +277,7 @@ export class ConversacionesRepository {
       .eq('company_id', companyId)
       .in('canal_id', canales)
       .neq('estado', 'cerrada')
-      .eq('ultimo_sentido', 'entra')
+      .or(asi)
       .or(enLaBandeja());
     if (error) throw error;
     return count ?? 0;
