@@ -2194,3 +2194,15 @@ valores son tanto, y aclarar que cambian según las temporadas»*. Sin migració
 - **«Por la cabaña completa» sale:** ahora dice «el valor es por cabaña», y nada más
   (Felipe: *«por cabaña completa suena raro y no se utiliza»*).
 - La respuesta guardada «cabaña precio» deja de usarla BelIA: no traía ningún valor.
+
+## 66. Fotos, stickers y gif a la vista (25-12-2026)
+
+Felipe: *«hay mucha gente que manda stickers, fotos, emoticones y gif, ¿se pueden
+visualizar?»*. Antes eran un enlace que había que pinchar. Sin migración.
+
+- **Se ven en el mismo globo:** foto, sticker, gif y video. La foto se agranda al
+  pincharla. El alto es fijo, para que el chat no salte. Si no carga, vuelve a ser enlace.
+- **El sticker también se copia** al depósito privado: el enlace de Meta vence.
+- **Messenger manda el sticker dos veces** (como foto y como sticker): queda uno. El
+  pulgar azul entra como «👍», no como archivo.
+- **Un sticker es un gesto:** BelIA sigue la conversación, no dice que no lo puede ver.

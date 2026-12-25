@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Megaphone, Paperclip } from "lucide-react";
 import FileViewLink from "../../components/FileViewLink";
 import Modal from "../../components/Modal";
@@ -11,22 +11,87 @@ import {
 import { humanizeApiError } from "../../utils/apiErrors";
 import { comoSeVe, nombreDelAdjunto } from "./conversaciones";
 
-/** Una foto, un audio o un documento del chat. El enlace se pide al abrirlo
- *  y dura unos minutos. */
-export default function Archivo({
-  chat,
-  mensaje,
-  cual,
-  adjunto: a,
-  claro = false,
-}: {
+const SE_VE = new Set(["image", "sticker", "video"]);
+/** El enlace dura 5 minutos. */
+const VIGENCIA = 4 * 60_000;
+
+type Props = {
   readonly chat: number;
   readonly mensaje: number;
   readonly cual: number;
   readonly adjunto: Adjunto;
   /** Sobre un globo oscuro. */
   readonly claro?: boolean;
-}) {
+};
+
+/** Una foto, un sticker, un gif o un video se ven en el mismo chat (doc 28
+ *  §66). El alto es fijo: así el chat no salta mientras cargan. */
+export default function Archivo(p: Props) {
+  const { chat, mensaje, cual, adjunto: a } = p;
+  const [fallo, setFallo] = useState(false);
+  const [grande, setGrande] = useState(false);
+  const seVe = SE_VE.has(a.tipo) && a.se_abre && !fallo;
+  const { data, isError } = useQuery({
+    queryKey: ["archivo-del-chat", chat, mensaje, cual],
+    queryFn: () => getArchivo(chat, mensaje, cual),
+    enabled: seVe,
+    staleTime: VIGENCIA,
+    gcTime: VIGENCIA,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+  if (!seVe || isError) return <ComoEnlace {...p} />;
+  const nombre = a.titulo ?? nombreDelAdjunto(a.tipo);
+  const deSticker = a.tipo === "sticker";
+  const alto = deSticker ? "h-24 w-24" : "h-52 w-52 max-w-full";
+  const caja = `${alto} mt-1 rounded-lg ${deSticker ? "object-contain" : "object-cover bg-gray-100"}`;
+  if (!data) return <div className={`${alto} mt-1 rounded-lg bg-gray-100`} />;
+  if (a.tipo === "video")
+    return (
+      <video
+        src={data.url}
+        controls
+        preload="metadata"
+        aria-label={nombre}
+        onError={() => setFallo(true)}
+        className={`${alto} mt-1 rounded-lg bg-black`}
+      />
+    );
+  const imagen = (
+    <img
+      src={data.url}
+      alt={nombre}
+      onError={() => setFallo(true)}
+      className={caja}
+    />
+  );
+  if (deSticker) return imagen;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setGrande(true)}
+        title="Ver más grande"
+        className="block"
+      >
+        {imagen}
+      </button>
+      {grande && (
+        <FileViewLink
+          url={data.url}
+          title={nombre}
+          boton=""
+          claseDelBoton="hidden"
+          abrirAlMontar
+          alCerrar={() => setGrande(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Lo demás se abre al pincharlo. El enlace se pide ahí y dura unos minutos. */
+function ComoEnlace({ chat, mensaje, cual, adjunto: a, claro = false }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const abrir = useMutation({
     mutationFn: () => getArchivo(chat, mensaje, cual),
