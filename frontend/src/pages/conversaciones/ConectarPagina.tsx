@@ -15,7 +15,7 @@ export default function ConectarPagina({
     mutationFn: () => conectarCanal(llave),
     onSuccess: () => {
       setLlave("");
-      toast.success("Página conectada");
+      toast.success("Canal conectado");
     },
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo conectar")),
     onSettled: alTerminar,
@@ -34,9 +34,9 @@ export default function ConectarPagina({
         Conectar Messenger e Instagram
       </label>
       <p className="text-xs text-gray-500 mt-0.5 mb-2">
-        Pega la llave del usuario del sistema de Meta, o la de la página. Si
-        tiene un Instagram unido, se conecta también. Se guarda cifrada y no se
-        vuelve a mostrar.
+        Cada uno tiene su llave. Para Facebook, la de Messenger; para Instagram,
+        la del usuario del sistema de Meta. Se guarda cifrada y no se vuelve a
+        mostrar.
       </p>
       <div className="flex gap-2">
         <input

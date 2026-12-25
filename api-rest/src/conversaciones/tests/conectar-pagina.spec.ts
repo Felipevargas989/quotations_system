@@ -90,6 +90,7 @@ describe('la llave del usuario del sistema y su Instagram', () => {
       nombre: 'Complejo',
       llave: 'de-la-pagina',
       instagram: { id: 'IG', nombre: '@complejo' },
+      soloInstagram: true,
     });
     responde(falla(100), usuario, [200, { data: [pagina, pagina] }]);
     await expect(new MetaClient().pagina('k')).rejects.toThrow('sola página');
@@ -122,7 +123,7 @@ describe('la llave del usuario del sistema y su Instagram', () => {
 });
 
 describe('en la bandeja', () => {
-  const armar = (canal: object | null) => {
+  const armar = (canal: object | null, pagina: object = {}) => {
     const repo = {
       canalDe: jest.fn().mockResolvedValue(canal),
       canales: jest.fn().mockResolvedValue([]),
@@ -143,8 +144,10 @@ describe('en la bandeja', () => {
             nombre: 'Página',
             llave: 'k',
             instagram: null,
+            ...pagina,
           }),
         suscribir: () => Promise.resolve(false),
+        activarAvisosDeInstagram: () => Promise.resolve(true),
       } as never,
       {
         canalesQueVe: () => Promise.resolve([]),
@@ -175,6 +178,23 @@ describe('en la bandeja', () => {
         ultimo_error: FALTAN_LOS_AVISOS,
       }),
     );
+  });
+
+  it('la llave del usuario del sistema no cambia la de Facebook', async () => {
+    const { repo, servicio } = armar(null, {
+      soloInstagram: true,
+      instagram: { id: 'IG', nombre: '@complejo' },
+    });
+    await servicio.conectar(USUARIO, 'llave');
+    expect(repo.guardarCanal.mock.calls).toEqual([
+      [expect.objectContaining({ tipo: 'instagram', id_externo: 'IG' })],
+    ]);
+
+    const sin = armar(null, { soloInstagram: true });
+    await expect(sin.servicio.conectar(USUARIO, 'llave')).rejects.toThrow(
+      'llave de Messenger',
+    );
+    expect(sin.repo.guardarCanal).not.toHaveBeenCalled();
   });
 
   it.each([
