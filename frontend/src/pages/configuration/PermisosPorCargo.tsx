@@ -192,9 +192,9 @@ export default function PermisosPorCargo({
   const filaDe = (p: FilaDePermisos) => (
     <tr key={p.clave} className="border-t border-gray-100">
       <td className="px-4 py-3 text-gray-900">
-        {p.nombre}
+        <span className="mr-2">{p.nombre}</span>
         {p.candado === "dueno" && (
-          <span className="ml-2 inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
             Solo súper administradores
           </span>
         )}
