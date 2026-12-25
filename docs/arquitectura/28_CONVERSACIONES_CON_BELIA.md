@@ -2180,3 +2180,17 @@ escribió desde la app de Instagram y el cliente aún no contesta. Sin migració
 - **Cuando contesta**, al abrir el chat se vuelve a pedir y toma su nombre, si lo tiene.
 - **Quien se llama «.»**, o sin letras ni números, también queda con su usuario.
 - Los que ya estaban «Sin nombre» lo toman al abrirlos.
+
+## 65. El valor sin fechas: el de los próximos días (25-12-2026)
+
+Una clienta dijo que eran seis, preguntó el valor y BelIA contestó que dependía de los días
+y era «por la cabaña completa». Felipe: *«no se entiende»*, y después: *«nuestra tasa de
+reserva es con 2 a 6 días de anticipación, entonces debería decir: para esta semana los
+valores son tanto, y aclarar que cambian según las temporadas»*. Sin migración.
+
+- **Sin fecha, igual da un valor:** consulta en Aloha dos noches llegando en 2 días más y
+  lo dice con sus días. Si no queda, las fechas cercanas o la semana siguiente. Una vez
+  por chat. Sin valor de Aloha no inventa ninguno.
+- **«Por la cabaña completa» sale:** ahora dice «el valor es por cabaña», y nada más
+  (Felipe: *«por cabaña completa suena raro y no se utiliza»*).
+- La respuesta guardada «cabaña precio» deja de usarla BelIA: no traía ningún valor.
