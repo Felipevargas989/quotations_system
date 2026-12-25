@@ -13,6 +13,10 @@ import type { ReservaDelChat } from "../../services/conversaciones.service";
 import Reserva from "./Reserva";
 import { linkMandado, quedoAtras } from "./reservas";
 
+const quien = vi.hoisted(() => ({
+  permisos: ["conversaciones_reservar"],
+}));
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => quien }));
 const reservarCabana = vi.fn();
 const mandarLinkDePago = vi.fn();
 const liberarReserva = vi.fn();
@@ -62,9 +66,21 @@ const pintar = (r: Partial<ReservaDelChat> = {}, mandado = false) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  quien.permisos = ["conversaciones_reservar"];
   reservarCabana.mockResolvedValue({ ...RESERVA, estado: "reservada" });
 });
 afterEach(cleanup);
+
+it("sin el permiso, no reserva ni manda el link", () => {
+  quien.permisos = ["conversaciones"];
+  pintar();
+  expect(screen.getByText("Reservar y mandar link")).toBeDisabled();
+  expect(screen.getByText(/Tu cargo no reserva/)).toBeInTheDocument();
+  cleanup();
+  pintar({ estado: "reservada" });
+  expect(screen.getByText("Mandar link de pago")).toBeDisabled();
+  expect(screen.getByText("Liberar cabaña")).toBeDisabled();
+});
 
 it("no reserva hasta que se confirma", async () => {
   pintar();

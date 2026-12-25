@@ -771,3 +771,22 @@ para algunas personas. La regla y el porqué están en el doc 28 §14.
 Felipe: *«el entrenar a Belia debe ser un rol exclusivo mío»*. Permiso
 `belia_ensenar`, reservado al súper administrador (§10), con el derecho
 `conversaciones`. Qué cierra, en el doc 28 §43.
+
+## 14. Los interruptores para abrir Conversaciones al equipo (24-12-2026)
+
+Felipe: *«debemos definir qué cosas voy a ver solamente yo, dónde van a estar esos
+interruptores (…) y qué cosas va a ver todo el equipo»*. Camila tiene su mismo cargo:
+abrirle los canales le daba también la configuración. Sin migración.
+
+| Permiso | De fábrica | Qué cierra |
+|---|---|---|
+| `conversaciones_canales`, «Configurar canales y avisos» | reservado al súper administrador (§10) | Conectar, configurar y desconectar un canal; los avisos al equipo (doc 28 §56); quién ve cada canal |
+| `conversaciones_reservar`, «Reservar y cobrar desde el chat» | recepción, vendedor y administrador | Crear en Aloha la reserva que preparó BelIA, mandar su link de pago y liberar la cabaña. Va con `@Exige`: no vale sin «Conversaciones» |
+
+- **Quién ve cada canal** se sigue cambiando en esta pestaña, pero con súper
+  administrador solo él lo mueve (antes, cualquier administrador uno abierto, y
+  quienes lo veían uno privado). A los demás les sale con candado.
+- **Todo el equipo que ve un canal** lee sus chats, también los de empresas, responde,
+  toma, asigna, anota, cierra, pide la sugerencia y usa las respuestas guardadas. Las
+  cotizaciones siguen los tipos de cliente de su cargo (§9).
+- Lo que BelIA reserva sola no depende de esto: lo manda el canal.

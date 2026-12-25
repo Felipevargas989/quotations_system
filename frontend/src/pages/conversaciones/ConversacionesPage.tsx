@@ -184,7 +184,7 @@ function Fila({
 }
 
 export default function ConversacionesPage() {
-  const { user, userRole, permisos } = useAuth();
+  const { user, permisos } = useAuth();
   const qc = useQueryClient();
   const [vista, setVista] = useState<Vista>("abiertas");
   const [orden, setOrden] = useState<Orden>("nuevas");
@@ -261,7 +261,7 @@ export default function ConversacionesPage() {
             <GraduationCap className="w-4 h-4" /> Enseñar a BelIA
           </button>
         )}
-        {userRole === "administrador" && (
+        {permisos.includes("conversaciones_canales") && (
           <button
             type="button"
             onClick={() => setVerCanales(true)}

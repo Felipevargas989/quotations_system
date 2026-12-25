@@ -29,6 +29,8 @@ export type Permiso =
   // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
   | 'conversaciones'
   // Enseñarle a BelIA (doc 28 §43, 24-12-2026).
+  | 'conversaciones_reservar'
+  | 'conversaciones_canales'
   | 'belia_ensenar'
   | 'clientes'
   | 'belia'
@@ -132,6 +134,25 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     nombre: 'Conversaciones',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
+  },
+  // Mandar al cliente el link de pago y bloquear o soltar su cabaña en
+  // Aloha (doc 22 §14). Exige además «Conversaciones».
+  {
+    clave: 'conversaciones_reservar',
+    area: 'comercial',
+    nombre: 'Reservar y cobrar desde el chat',
+    fabrica: [R, V, A],
+    derecho: 'conversaciones',
+  },
+  // Cómo atiende BelIA en cada canal, conectarlos, quién los ve y los
+  // avisos al equipo (doc 22 §14).
+  {
+    clave: 'conversaciones_canales',
+    area: 'comercial',
+    nombre: 'Configurar canales y avisos',
+    fabrica: [A],
+    derecho: 'conversaciones',
+    reservado: true,
   },
   // Felipe, 24-12-2026: «el entrenar a Belia debe ser un rol exclusivo mío».
   // Las reglas, las respuestas guardadas que ella manda sola y aprobar lo

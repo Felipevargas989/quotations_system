@@ -11,6 +11,7 @@ import {
   simularPago,
   type ReservaDelChat,
 } from "../../services/conversaciones.service";
+import { useAuth } from "../../contexts/AuthContext";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { cuandoVence, diaDeEstadia } from "./reservas";
 
@@ -25,6 +26,8 @@ const CABECERA = {
   liberada: "Reserva cancelada: la cabaña quedó libre",
 };
 
+const SIN_PERMISO = "Tu cargo no reserva ni cobra desde el chat";
+
 /** La cabaña que BelIA dejó lista (doc 28 §22). La reserva una persona. */
 export default function Reserva({
   chat,
@@ -38,6 +41,7 @@ export default function Reserva({
   readonly mandado: boolean;
   readonly onCambio: () => unknown;
 }) {
+  const puede = useAuth().permisos.includes("conversaciones_reservar");
   const [confirma, setConfirma] = useState(false);
   const [suelta, setSuelta] = useState(false);
   const reservar = useMutation({
@@ -186,7 +190,7 @@ export default function Reserva({
           {!mandado && (
             <button
               type="button"
-              disabled={ocupada || !r.se_puede}
+              disabled={ocupada || !r.se_puede || !puede}
               onClick={() => setConfirma(true)}
               className="px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 whitespace-nowrap disabled:opacity-50"
             >
@@ -195,7 +199,7 @@ export default function Reserva({
           )}
           <button
             type="button"
-            disabled={ocupada || !r.se_puede}
+            disabled={ocupada || !r.se_puede || !puede}
             onClick={() => setSuelta(true)}
             className={
               vencida
@@ -205,6 +209,7 @@ export default function Reserva({
           >
             Liberar cabaña
           </button>
+          {!puede && <span>{SIN_PERMISO}</span>}
           {r.vence_en && (
             <span className={vencida ? "font-medium text-amber-800" : ""}>
               {vencida
@@ -232,7 +237,7 @@ export default function Reserva({
             <>
               <button
                 type="button"
-                disabled={ocupada || !r.se_puede}
+                disabled={ocupada || !r.se_puede || !puede}
                 onClick={() => setConfirma(true)}
                 className="px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 whitespace-nowrap disabled:opacity-50"
               >
@@ -246,9 +251,9 @@ export default function Reserva({
               >
                 Descartar
               </button>
-              {!r.se_puede && (
+              {(!puede || !r.se_puede) && (
                 <span className="text-xs text-gray-600">
-                  Todavía está apagado aquí
+                  {puede ? "Todavía está apagado aquí" : SIN_PERMISO}
                 </span>
               )}
             </>

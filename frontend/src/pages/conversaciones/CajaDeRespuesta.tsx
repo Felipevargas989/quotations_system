@@ -98,7 +98,15 @@ export default function CajaDeRespuesta({
   const calzan =
     buscada === null || sinLista
       ? []
-      : respuestas.filter((r) => matchesSearch(buscada, r.atajo)).slice(0, 6);
+      : respuestas
+          .filter((r) => matchesSearch(buscada, r.atajo, r.texto))
+          // Primero las que calzan por el nombre.
+          .sort(
+            (a, b) =>
+              Number(matchesSearch(buscada, b.atajo)) -
+              Number(matchesSearch(buscada, a.atajo)),
+          )
+          .slice(0, 6);
 
   /** Lo que no salió vuelve a la caja, antes de lo que se alcanzó a escribir. */
   const reponer = (m: Saliente) => {
@@ -250,7 +258,9 @@ export default function CajaDeRespuesta({
                 onMouseEnter={() => setElegida(i)}
                 className={`px-3 py-2 text-sm cursor-pointer ${i === elegida ? "bg-blue-50" : ""}`}
               >
-                <p className="font-medium text-gray-900">/{r.atajo}</p>
+                <p className="font-medium text-gray-900 first-letter:uppercase">
+                  {r.atajo}
+                </p>
                 <p className="text-xs text-gray-500 truncate">{r.texto}</p>
               </li>
             ))}

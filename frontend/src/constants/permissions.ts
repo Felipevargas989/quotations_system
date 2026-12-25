@@ -140,6 +140,10 @@ export type Permiso =
   | "cotizaciones"
   | "consultas"
   | "conversaciones"
+  // Mandar el link y reservar en Aloha, por cargo; y configurar los canales y
+  // los avisos, reservado al súper administrador (doc 22 §14).
+  | "conversaciones_reservar"
+  | "conversaciones_canales"
   // Enseñarle a BelIA, reservado al súper administrador (doc 28 §43).
   | "belia_ensenar"
   | "clientes"
@@ -242,8 +246,19 @@ const DE_TODOS: Permiso[] = [
 // Las boletas y facturas del tarifario, sin el vendedor, y «Facturar
 // eventos», de operaciones y el administrador (doc 19 §9.23, 07-11).
 export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
-  recepcion: [...DE_TODOS, "conversaciones", "boletas", "caja_gastos"],
-  vendedor: [...DE_TODOS, "conversaciones", "clientes"],
+  recepcion: [
+    ...DE_TODOS,
+    "conversaciones",
+    "conversaciones_reservar",
+    "boletas",
+    "caja_gastos",
+  ],
+  vendedor: [
+    ...DE_TODOS,
+    "conversaciones",
+    "conversaciones_reservar",
+    "clientes",
+  ],
   operaciones: [
     ...DE_TODOS,
     "clientes",
@@ -262,6 +277,8 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
   administrador: [
     ...DE_TODOS,
     "conversaciones",
+    "conversaciones_reservar",
+    "conversaciones_canales",
     "belia_ensenar",
     "clientes",
     "postventa",

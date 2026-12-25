@@ -189,11 +189,13 @@ export default function FilasDeCanales({
               <td key={c} className="px-4 py-3 text-center">
                 <Interruptor
                   prendido={atienden.includes(c) && canal.celdas[c].prendido}
-                  candado={!atienden.includes(c)}
+                  candado={!canal.editable || !atienden.includes(c)}
                   motivo={
-                    atienden.includes(c)
-                      ? undefined
-                      : "Este cargo no tiene «Conversaciones»"
+                    !atienden.includes(c)
+                      ? "Este cargo no tiene «Conversaciones»"
+                      : canal.editable
+                        ? undefined
+                        : "Lo decide el súper administrador"
                   }
                   etiqueta={`${canal.nombre} de ${NOMBRE_DEL_CARGO[c]}`}
                   ocupado={guardando === `canal:${canal.id}:${c}`}

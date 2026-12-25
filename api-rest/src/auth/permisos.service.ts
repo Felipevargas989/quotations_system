@@ -480,15 +480,16 @@ export class PermisosService {
     return [...todos].map(([id, nombre]) => ({ id, nombre }));
   }
 
-  /** Un canal privado lo cambian quienes lo ven y el súper administrador.
-   *  Si no, otro administrador se lo abriría solo. */
+  /** Quién ve un canal lo decide el súper administrador, como lo demás de
+   *  «Configurar canales y avisos». Sin él en la empresa, uno privado lo
+   *  cambian quienes lo ven: otro administrador no se lo abre solo. */
   private puedeAbrirlo(
     canal: CanalConPersonas,
     quien: string,
     dueno: string | null,
   ): boolean {
-    if (!canal.solo_para) return true;
-    return canal.solo_para.includes(quien) || quien === dueno;
+    if (dueno) return quien === dueno;
+    return !canal.solo_para || canal.solo_para.includes(quien);
   }
 
   private async exigirCanal(
@@ -505,7 +506,7 @@ export class PermisosService {
       !this.puedeAbrirlo(canal, quien.id, await this.duenoDe(quien.company_id))
     ) {
       throw new ForbiddenException(
-        'Es un canal privado: lo cambian quienes lo ven o el súper administrador.',
+        'Quién ve este canal lo decide el súper administrador.',
       );
     }
     return canal;

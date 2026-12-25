@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { CurrentUser } from 'src/auth';
 import { Derecho } from 'src/auth/derecho.decorator';
-import { DentroDe } from 'src/auth/permiso.decorator';
+import { Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { AvisosDto } from './avisos.dto';
@@ -11,7 +11,7 @@ import { AvisosService } from './avisos.service';
  *  administrador, como los canales. */
 @Derecho('conversaciones')
 @Roles(...ADMIN_ONLY)
-@DentroDe('conversaciones')
+@Permiso('conversaciones_canales')
 @Controller('conversaciones/avisos')
 export class AvisosController {
   constructor(private readonly avisos: AvisosService) {}

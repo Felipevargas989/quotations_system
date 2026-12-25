@@ -165,3 +165,24 @@ it("quien no administra no cambia lo que usa BelIA", () => {
   expect(screen.queryByText("Editar")).toBeNull();
   expect(screen.queryByRole("switch")).toBeNull();
 });
+
+it("se busca por el nombre o por una parte del texto", () => {
+  const camas = {
+    ...ADULTOS,
+    id: 5,
+    atajo: "cabaña camas",
+    texto: "Todas tienen una cama de 2 plazas",
+  };
+  con(<Respuestas respuestas={[ADULTOS, camas]} onCerrar={vi.fn()} />);
+  const buscar = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Buscar respuesta"), {
+      target: { value },
+    });
+  buscar("plazas");
+  expect(screen.getByText("cabaña camas")).toBeInTheDocument();
+  expect(screen.queryByText(ADULTOS.atajo)).toBeNull();
+  buscar("adultos");
+  expect(screen.getByText(ADULTOS.atajo)).toBeInTheDocument();
+  buscar("tinaja de vino");
+  expect(screen.getByText(/Ninguna calza/)).toBeInTheDocument();
+});
