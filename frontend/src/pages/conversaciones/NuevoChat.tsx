@@ -167,15 +167,27 @@ export default function NuevoChat({
         </p>
       ) : (
         <div className="space-y-4">
-          <Elegir
-            titulo="Desde qué número"
-            opciones={canales.map((c) => ({
-              valor: c.id,
-              nombre: c.tipo === "prueba" ? `${c.nombre} (no sale)` : c.nombre,
-            }))}
-            valor={canal.id}
-            onElegir={setCanal}
-          />
+          {canales.length > 1 ? (
+            <Elegir
+              titulo="Desde qué número"
+              opciones={canales.map((c) => ({ valor: c.id, nombre: c.nombre }))}
+              valor={canal.id}
+              onElegir={setCanal}
+            />
+          ) : (
+            <p className="text-sm text-gray-700">
+              {canal.tipo === "prueba" ? (
+                "Es un ensayo: no le llega a nadie."
+              ) : (
+                <>
+                  Sale desde el{" "}
+                  <span className="font-medium text-gray-900">
+                    {canal.nombre}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs text-gray-700">
               Teléfono

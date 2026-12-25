@@ -51,9 +51,13 @@ describe('escribir primero', () => {
     plantilla: 'retomar_consulta',
     tema: 'cabañas\npara enero.',
   };
-  const armar = (chat: object = {}, ven: object[] = [PRUEBA, WHATSAPP]) => {
+  const armar = (
+    chat: object = {},
+    ven: object[] = [PRUEBA, WHATSAPP],
+    todos: object[] = [PRUEBA, WHATSAPP],
+  ) => {
     const repo = {
-      canales: jest.fn().mockResolvedValue([PRUEBA, WHATSAPP]),
+      canales: jest.fn().mockResolvedValue(todos),
       abrirChat: jest.fn().mockResolvedValue(7),
       una: jest.fn().mockResolvedValue({
         id: 7,
@@ -131,21 +135,23 @@ describe('escribir primero', () => {
     expect(repo.tomarSiEstaLibre).not.toHaveBeenCalled();
   });
 
-  it('solo ofrece los que pueden escribir primero, y el ensayo al final', async () => {
+  it('solo ofrece los que pueden escribir primero, sin el de ensayo', async () => {
     const { s } = armar({}, [
       PRUEBA,
       { ...WHATSAPP, id: 5, escribe_primero: false },
       WHATSAPP,
     ]);
     const { canales } = await s.opciones(USUARIO);
-    expect(canales.map((c) => c.id)).toEqual([2, 1]);
+    expect(canales.map((c) => c.id)).toEqual([2]);
     await expect(s.escribir(USUARIO, { ...PIDE, canal: 5 })).rejects.toThrow(
       'ese número',
     );
   });
 
-  it('en un ensayo no sale nada', async () => {
-    const { s, manda } = armar();
+  it('sin un número prendido queda el ensayo, y ahí no sale nada', async () => {
+    const apagado = [PRUEBA, { ...WHATSAPP, escribe_primero: false }];
+    const { s, manda } = armar({}, apagado, apagado);
+    expect((await s.opciones(USUARIO)).canales.map((c) => c.id)).toEqual([1]);
     const r = await s.escribir(USUARIO, { ...PIDE, canal: 1 });
     expect(r.enviado).toBe(true);
     expect(manda).not.toHaveBeenCalled();

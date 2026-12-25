@@ -8,6 +8,7 @@ import {
 import {
   AlarmClock,
   ArrowDownUp,
+  ChevronDown,
   GraduationCap,
   MessageSquarePlus,
   MessagesSquare,
@@ -16,6 +17,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
+import MenuDeAcciones from "../../components/MenuDeAcciones";
 import Modal from "../../components/Modal";
 import SelectorDeFiltro from "../../components/selects/SelectorDeFiltro";
 import { useAuth } from "../../contexts/AuthContext";
@@ -257,23 +259,31 @@ export default function ConversacionesPage() {
           </button>
         )}
         {permisos.includes("belia_ensenar") && (
-          <button
-            type="button"
-            disabled={ensayar.isPending}
-            onClick={() => ensayar.mutate()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
-          >
-            <Sparkles className="w-4 h-4" /> Ensayar con BelIA
-          </button>
-        )}
-        {permisos.includes("belia_ensenar") && (
-          <button
-            type="button"
-            onClick={() => setVerEnsenar(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-violet-200 text-violet-800 hover:bg-violet-50"
-          >
-            <GraduationCap className="w-4 h-4" /> Enseñar a BelIA
-          </button>
+          <MenuDeAcciones
+            etiqueta="BelIA"
+            tono="morado"
+            desactivado={ensayar.isPending}
+            boton={
+              <>
+                <Sparkles className="w-4 h-4" /> BelIA
+                <ChevronDown className="w-3.5 h-3.5" />
+              </>
+            }
+            acciones={[
+              {
+                texto: "Ensayar",
+                detalle: "Le escribes como cliente",
+                icono: <Sparkles className="w-4 h-4 text-violet-700" />,
+                alElegir: () => ensayar.mutate(),
+              },
+              {
+                texto: "Enseñar",
+                detalle: "Lo que debe saber",
+                icono: <GraduationCap className="w-4 h-4 text-violet-700" />,
+                alElegir: () => setVerEnsenar(true),
+              },
+            ]}
+          />
         )}
         {permisos.includes("conversaciones_canales") && (
           <button
