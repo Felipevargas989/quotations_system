@@ -65,6 +65,9 @@ const NOMBRE_DEL_ADJUNTO: Record<string, string> = {
   file: 'Archivo',
   story_mention: 'Mención en una historia',
   anuncio: 'Anuncio',
+  ig_post: 'Publicación',
+  ig_reel: 'Reel',
+  share: 'Publicación',
 };
 
 export const nombreDelAdjunto = (tipo: string): string =>
