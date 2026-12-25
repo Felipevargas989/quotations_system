@@ -885,8 +885,8 @@ Conversaciones». Una fila por canal conectado:
 - **Privado:** solo las personas elegidas, sin importar su cargo. Hace falta
   porque dos personas pueden tener el mismo cargo (Felipe y Camila son
   administradores). Reemplaza a los cargos mientras está puesto.
-- **Quién cambia un canal privado:** las personas que lo ven y el súper
-  administrador. Otro administrador no se lo puede abrir solo. «Volver a lo
+- **Quién cambia quién lo ve:** el súper administrador (desde el 24-12-2026, doc 22
+  §14). Una empresa sin él: cualquier administrador, y uno privado, quienes lo ven. «Volver a lo
   de fábrica» repone los cargos y no abre los privados.
 - **Un canal que no ves no existe:** ni sus chats, ni su contador, ni su
   nombre en los filtros. Tampoco se abre con la dirección del chat.
@@ -2058,3 +2058,13 @@ subir uno de prueba, sin mandarlo a nadie.
 - **Instagram acepta 1.000 bytes por mensaje.** Uno más largo sale en varios, cortado
   entre párrafos o frases (`meta/en-partes.ts`). En Eventia queda como uno solo.
 - «Cotizar eventos» del canal se prende a mano, como en los demás.
+
+## 58. Qué ve el equipo y qué solo Felipe (24-12-2026)
+
+Dos interruptores nuevos en Permisos por cargo, «Configurar canales y avisos» (solo el
+súper administrador) y «Reservar y cobrar desde el chat» (por cargo). El reparto
+completo está en el doc 22 §14. El botón «Canales» sale solo con el primero.
+
+**Respuestas guardadas:** la ventana tiene buscador, por nombre o por una parte del
+texto, y los nombres se muestran sin «/» (en el chat se sigue escribiendo «/» para
+elegir una).

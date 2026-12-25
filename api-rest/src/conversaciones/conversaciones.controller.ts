@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from 'src/auth';
 import { Derecho } from 'src/auth/derecho.decorator';
-import { DentroDe, Permiso } from 'src/auth/permiso.decorator';
+import { Exige, Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import {
@@ -111,14 +111,14 @@ export class ConversacionesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @DentroDe('conversaciones')
+  @Permiso('conversaciones_canales')
   @Post('canales')
   conectar(@Body() dto: ConectarDto, @CurrentUser() user: User) {
     return this.conversaciones.conectar(user, dto.llave);
   }
 
   @Roles(...ADMIN_ONLY)
-  @DentroDe('conversaciones')
+  @Permiso('conversaciones_canales')
   @Post('canales/whatsapp')
   conectarWhatsapp(
     @Body() dto: ConectarWhatsappDto,
@@ -128,7 +128,7 @@ export class ConversacionesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @DentroDe('conversaciones')
+  @Permiso('conversaciones_canales')
   @Patch('canales/:id')
   configurar(
     @Param('id', ParseIntPipe) id: number,
@@ -139,7 +139,7 @@ export class ConversacionesController {
   }
 
   @Roles(...ADMIN_ONLY)
-  @DentroDe('conversaciones')
+  @Permiso('conversaciones_canales')
   @Delete('canales/:id')
   desconectar(
     @Param('id', ParseIntPipe) id: number,
@@ -283,6 +283,7 @@ export class ConversacionesController {
   // Aprueba la reserva que dejó lista BelIA: la crea en Aloha (§22).
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
+  @Exige('conversaciones_reservar')
   @Post(':id/reserva/:cual')
   reservar(
     @Param('id', ParseIntPipe) id: number,
@@ -295,6 +296,7 @@ export class ConversacionesController {
   // Le manda al cliente el link de esa reserva, si no le llegó (§23).
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
+  @Exige('conversaciones_reservar')
   @Post(':id/reserva/:cual/link')
   mandarLink(
     @Param('id', ParseIntPipe) id: number,
@@ -307,6 +309,7 @@ export class ConversacionesController {
   // Cancela en Aloha la que no se pagó (§23).
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
+  @Exige('conversaciones_reservar')
   @Post(':id/reserva/:cual/liberar')
   liberarReserva(
     @Param('id', ParseIntPipe) id: number,

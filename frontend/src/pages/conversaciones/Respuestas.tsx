@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import Interruptor from "../../components/Interruptor";
 import Modal from "../../components/Modal";
@@ -13,6 +14,7 @@ import {
 } from "../../services/conversaciones.service";
 import { uploadPdfDeRespuesta } from "../../services/storage.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import { matchesSearch } from "../../utils/searchMatch";
 import PdfAdjunto from "./PdfAdjunto";
 
 const VACIA = {
@@ -38,6 +40,10 @@ export default function Respuestas({
   const ensena = useAuth().permisos.includes("belia_ensenar");
   const archivo = useRef<HTMLInputElement>(null);
   const [escrita, setEscrita] = useState(VACIA);
+  const [busqueda, setBusqueda] = useState("");
+  const visibles = respuestas.filter((r) =>
+    matchesSearch(busqueda, r.atajo, r.texto),
+  );
   const [borrando, setBorrando] = useState<number | null>(null);
   const ponerAlDia = (lista: RespuestaGuardada[]) =>
     qc.setQueryData(["respuestas-guardadas"], lista);
@@ -83,17 +89,33 @@ export default function Respuestas({
       onCerrar={onCerrar}
     >
       <div className="p-5 space-y-5">
-        <ul className="divide-y divide-gray-100 border border-gray-200 rounded-xl">
-          {respuestas.length === 0 && (
+        <div className="relative">
+          <Search
+            size={14}
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+          />
+          <input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre o texto…"
+            aria-label="Buscar respuesta"
+            className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+          />
+        </div>
+        {/* La lista se desplaza sola: el formulario queda siempre a la vista. */}
+        <ul className="divide-y divide-gray-100 border border-gray-200 rounded-xl max-h-80 overflow-y-auto">
+          {visibles.length === 0 && (
             <li className="px-3 py-3 text-sm text-gray-500">
-              Todavía no hay ninguna.
+              {respuestas.length
+                ? "Ninguna calza con esa búsqueda."
+                : "Todavía no hay ninguna."}
             </li>
           )}
-          {respuestas.map((r) => (
+          {visibles.map((r) => (
             <li key={r.id} className="px-3 py-2.5 text-sm">
               <div className="flex items-center gap-3">
-                <span className="font-medium text-gray-900 truncate">
-                  /{r.atajo}
+                <span className="font-medium text-gray-900 truncate first-letter:uppercase">
+                  {r.atajo}
                 </span>
                 {r.pdf && (
                   <span className="shrink-0 px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-xs text-red-700">
