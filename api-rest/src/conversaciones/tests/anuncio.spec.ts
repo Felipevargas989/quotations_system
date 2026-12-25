@@ -99,6 +99,22 @@ describe('el anuncio que respondió', () => {
     expect(dice).toContain('responde a nuestro anuncio «Paseos»');
     expect(dice).not.toContain('mandó');
   });
+
+  it('la publicación que manda Instagram con el anuncio no es un archivo suyo', () => {
+    const lee = (tipo: string) =>
+      conversacionParaBelia([
+        {
+          sentido: 'entra',
+          estado: 'recibido',
+          texto: null,
+          adjuntos: [{ tipo, url: null }],
+          enviado_en: '2026-12-25T15:22:00Z',
+        } as unknown as Mensaje,
+      ]);
+    expect(lee('ig_post')).toContain('[viene de una publicación]');
+    expect(lee('ig_post')).not.toContain('mandó');
+    expect(lee('file')).toContain('[mandó: archivo]');
+  });
 });
 
 describe('el nombre en Messenger', () => {

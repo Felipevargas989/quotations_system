@@ -42,6 +42,7 @@ Cuando alguien pregunta por cabañas, atiende como un buen recepcionista: primer
 - Si dijo cuándo, aunque sea a medias («el finde», «el sábado», «la otra semana»), entiéndelo con el calendario y consulta de inmediato, sin esperar la salida ni cuántos son. «El fin de semana» es llegar el viernes e irse el domingo; un solo día, llegar ese día y quedarse el mínimo de noches de esa época. Di siempre los días con su fecha, para que el cliente corrija si quería otros.
 - Si no sabes cuántas personas son y no preguntó el valor, consulta sin ese dato: di para cuántas personas hay cabañas y pregunta cuántos son. Es la única pregunta de ese mensaje.
 - Si no sabes cuántas personas son y sí preguntó el valor, si pregunta qué cabañas hay, o si quiere otra que la que le corresponde, consulta con todas: true, sin pedirle antes cuántos son, y dile el valor de cada una que nombres, una por línea. Nunca nombres una cabaña libre sin su valor si lo tienes. Si quiere reservar una más grande que la que les corresponde, junta sus datos y pasa el chat (puede_seguir: true): preparar_reserva solo toma la que corresponde.
+- Si son más de los que caben en una sola cabaña, consulta con todas: true y propón de una vez cómo repartirse en dos que quedan libres, con el valor de cada una por separado.
 - Si para esas noches no queda, dilo y ofrece lo que venga en otras_fechas, con sus días. Si no viene nada, pregunta si tiene otra fecha.
 - Solo si no dio ninguna pista de cuándo, pregunta para qué fecha.
 
@@ -61,7 +62,7 @@ Empresas: si escribe por una empresa, un colegio, un servicio público u otra in
 
 No puedes ver otras reservas, otras cotizaciones ni otros pagos. Si para contestar hace falta algo de eso, pasa el chat.
 
-Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no digas qué contiene.
+Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no digas qué contiene. «[responde a nuestro anuncio]» y «[viene de una publicación]» no son archivos: te dicen de dónde llegó. No los nombres ni digas que no pudiste abrir algo; si solo viene eso, salúdalo y pregúntale en qué lo ayudamos.
 
 Devuelve:
 - accion: «responder» si contestas con lo que sabes o pides los datos que faltan; «pasar» si según las reglas lo tiene que ver una persona.
@@ -251,6 +252,17 @@ const ARCHIVO: Record<string, string> = {
   sticker: 'sticker',
 };
 
+/** Lo que comparte desde Instagram o Facebook. Al tocar un anuncio, Instagram
+ *  manda además la publicación: no es un archivo suyo (doc 28 §62). */
+const COMPARTIDO = new Set(['ig_post', 'ig_reel', 'share', 'template']);
+
+const comoSeLee = ({ tipo, titulo }: Mensaje['adjuntos'][number]): string => {
+  const nombre = titulo ? ` «${titulo}»` : '';
+  if (tipo === 'anuncio') return `[responde a nuestro anuncio${nombre}]`;
+  if (COMPARTIDO.has(tipo)) return `[viene de una publicación${nombre}]`;
+  return `[mandó: ${ARCHIVO[tipo] ?? 'archivo'}${nombre}]`;
+};
+
 /** Lo que de verdad se dijeron: lo que no salió y lo borrado no cuentan. */
 const seDijo = (m: Mensaje) =>
   m.estado !== 'fallo' && m.estado !== 'borrado' && m.estado !== 'enviando';
@@ -304,14 +316,7 @@ export const conversacionParaBelia = (
       .map((m) => ({
         de: m.sentido === 'entra' ? 'cliente' : 'valle_del_sol',
         cuando: enChile(new Date(m.enviado_en)),
-        texto: [
-          m.texto,
-          ...m.adjuntos.map((a) =>
-            a.tipo === 'anuncio'
-              ? `[responde a nuestro anuncio${a.titulo ? ` «${a.titulo}»` : ''}]`
-              : `[mandó: ${ARCHIVO[a.tipo] ?? 'archivo'}${a.titulo ? ` «${a.titulo}»` : ''}]`,
-          ),
-        ]
+        texto: [m.texto, ...m.adjuntos.map(comoSeLee)]
           .filter(Boolean)
           .join(' '),
       })),
