@@ -1840,7 +1840,7 @@ Felipe: *«¿por qué por Messenger no puedo cotizar eventos?»*. El límite era
 no de Meta: estaba cerrado porque la nota y el origen decían «WhatsApp». Ahora
 `cotizaPorAqui` es «por dónde sale un PDF»: WhatsApp y Messenger. La cotización queda
 con origen «Meta» y su nota dice Messenger. BelIA pide un teléfono o un correo, que en
-Messenger no se conoce. Instagram sigue sin PDF, y por eso sin cotizar.
+Messenger no se conoce. Instagram quedó afuera ese día; desde el §57 también cotiza.
 
 ## 48. El pago se confirma y se le dice al cliente al tiro (24-12-2026)
 
@@ -2043,3 +2043,18 @@ mismo WhatsApp. Migración 273 (`restaurante`, `contingencias`, `hora_restaurant
   decide la clase; con duda es un pendiente. Lo que va aquí no se repite en pendientes.
   Si la IA falla, los chats quedan todos en pendientes y se dice que los correos no se
   leyeron.
+
+## 57. Cotizar por Instagram, con el PDF (24-12-2026)
+
+Felipe: *«que podamos resolver como todas las canales para cotizar»*. Proponía mandar
+la cotización como foto o por correo. No hace falta: Meta acepta PDF en los mensajes de
+Instagram desde el 19-12-2025 (hasta 25 MB), y la página de Valle del Sol lo aceptó al
+subir uno de prueba, sin mandarlo a nadie.
+
+- **Todos los canales cotizan y mandan PDF**: la cotización, las respuestas guardadas y
+  las que manda BelIA. `mandaDocumentos` y `cotizaPorAqui` ya no existen.
+- El archivo se sube a `message_attachments?platform=instagram`; después sale igual que
+  en Messenger: primero el texto y luego el PDF.
+- **Instagram acepta 1.000 bytes por mensaje.** Uno más largo sale en varios, cortado
+  entre párrafos o frases (`meta/en-partes.ts`). En Eventia queda como uno solo.
+- «Cotizar eventos» del canal se prende a mano, como en los demás.

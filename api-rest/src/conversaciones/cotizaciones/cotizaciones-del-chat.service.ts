@@ -38,7 +38,7 @@ import {
 import { esTelefono } from '../meta/whatsapp';
 import type { Quien } from '../reservas/reservas.repository';
 import { RespuestasGuardadas } from '../respuestas-guardadas.service';
-import { cotizaPorAqui, SalidaDelChat } from '../salida.service';
+import { SalidaDelChat } from '../salida.service';
 import { avisoDeCotizacion, pesos } from './avisos';
 import {
   CotizacionesDelChatRepository,
@@ -111,11 +111,7 @@ export class CotizacionesDelChatService {
   // ---- Lo que usa BelIA al conversar ----
 
   /** Qué puede cotizar aquí, o null si esta empresa no cotiza con IA. */
-  async seCotiza(
-    companyId: number,
-    canal: Pick<Canal, 'tipo'>,
-  ): Promise<LoQueSePuede | null> {
-    if (!cotizaPorAqui(canal)) return null;
+  async seCotiza(companyId: number): Promise<LoQueSePuede | null> {
     const { derechos } = await this.derechos.deEmpresa(companyId);
     if (!tieneDerecho(derechos, 'cotizar_con_ia')) return null;
     const [tiposDeEvento, tipos, { data: empresa }] = await Promise.all([
@@ -493,10 +489,8 @@ export class CotizacionesDelChatService {
     id: number,
   ): Promise<string | null> {
     const empresa = quien.company_id;
-    if (!canal.activo || !cotizaPorAqui(canal))
-      throw new BadRequestException(
-        'Por este canal no se puede mandar el PDF.',
-      );
+    if (!canal.activo)
+      throw new BadRequestException('Este canal está desconectado.');
     const c = await this.repo.delChat(empresa, chat.id);
     if (c?.id !== id || c.estado !== 'lista' || !c.cotizacion_id)
       throw new ConflictException('Esa cotización ya no está por enviar.');

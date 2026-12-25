@@ -159,7 +159,6 @@ export class RespuestasGuardadas {
    *  dudas, pero el archivo no se repite. */
   async paraBelia(
     companyId: number,
-    mandaPdf: boolean,
     mensajes: Pick<Mensaje, 'sentido' | 'estado' | 'adjuntos'>[],
   ): Promise<RespuestaParaBelia[]> {
     const mandados = new Set(
@@ -168,7 +167,7 @@ export class RespuestasGuardadas {
         .flatMap((m) => m.adjuntos.map((a) => a.titulo)),
     );
     return (await this.todas(companyId))
-      .filter((r) => r.belia && (!r.pdf || mandaPdf))
+      .filter((r) => r.belia)
       .map((r) => ({
         ...r,
         ya_salio: Boolean(r.pdf && mandados.has(r.pdf.nombre)),

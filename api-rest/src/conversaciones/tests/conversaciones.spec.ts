@@ -328,6 +328,7 @@ describe('responder', () => {
       'PAG',
       'CLI',
       'Hola',
+      'messenger',
     );
     expect(repo.marcarEnviado).toHaveBeenCalledWith(70, 7, 'mid-nuevo');
     expect(repo.cambiar).toHaveBeenCalledWith(
@@ -362,16 +363,13 @@ describe('responder', () => {
     expect(meta.enviar).not.toHaveBeenCalled();
   });
 
-  it('no contesta lo de otra empresa, ni vacío, ni largo en Instagram', async () => {
+  it('no contesta lo de otra empresa, ni vacío', async () => {
     const ajena = armar({ chat: null });
     await expect(ajena.servicio.responder(7, USUARIO, 'x')).rejects.toThrow(
       'no existe',
     );
-    const { servicio, repo } = armar({ canal: { tipo: 'instagram' } });
+    const { servicio, repo } = armar();
     await expect(servicio.responder(7, USUARIO, '  ')).rejects.toThrow();
-    await expect(
-      servicio.responder(7, USUARIO, 'ñ'.repeat(501)),
-    ).rejects.toThrow('Instagram');
     expect(repo.anotarSalida).not.toHaveBeenCalled();
   });
 });

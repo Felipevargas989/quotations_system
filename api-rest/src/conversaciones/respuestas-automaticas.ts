@@ -48,7 +48,10 @@ export function automaticas(
     const texto = m.texto.trim();
     if (m.delCliente || !texto || CLIC_EN_EL_ANUNCIO.test(texto)) return false;
     // Por el texto se reconoce una nuestra que recién va saliendo.
-    if (guardados.some((g) => g.id_externo === m.id || g.texto === m.texto))
+    // Una larga de Instagram salió en partes: cada una es un pedazo.
+    if (
+      guardados.some((g) => g.id_externo === m.id || g.texto?.includes(texto))
+    )
       return false;
     return delCliente.some(
       (c) => hora(m) - c >= -ANTES_MS && hora(m) - c <= DESPUES_MS,
