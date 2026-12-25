@@ -617,6 +617,30 @@ export class ConversacionesRepository {
     return data ?? [];
   }
 
+  /** El chat de un contacto, con lo que se dijo desde esa hora. */
+  async recientesDe(
+    canal: Canal,
+    contacto: string,
+    desde: string,
+  ): Promise<{ id: number; mensajes: Mensaje[] } | null> {
+    const { data: chat, error } = await this.supabase.client
+      .from('conversaciones')
+      .select('id')
+      .eq('company_id', canal.company_id)
+      .eq('canal_id', canal.id)
+      .eq('contacto_id_externo', contacto)
+      .maybeSingle();
+    if (error) throw error;
+    if (!chat) return null;
+    const id = (chat as { id: number }).id;
+    const todos = await this.mensajes(id, canal.company_id);
+    const corte = Date.parse(desde);
+    return {
+      id,
+      mensajes: todos.filter((m) => Date.parse(m.enviado_en) >= corte),
+    };
+  }
+
   /** Una que contestó Meta sola (doc 28 §40). El chat no pasa a ser de una
    *  persona y sigue sin leer; si es lo último, queda respondido. */
   async anotarAutomatica(
@@ -624,7 +648,8 @@ export class ConversacionesRepository {
     conversacionId: number,
     m: {
       id_externo: string;
-      texto: string;
+      texto: string | null;
+      adjuntos?: Adjunto[];
       autor_nombre: string;
       enviado_en: string;
       resumen: string;
