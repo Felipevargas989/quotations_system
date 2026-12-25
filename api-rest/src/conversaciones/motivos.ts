@@ -8,6 +8,7 @@ export const MOTIVOS_DE_CIERRE = [
   'no_respondio',
   'ayuda',
   'spam',
+  'otro',
 ] as const;
 
 export type MotivoDeCierre = (typeof MOTIVOS_DE_CIERRE)[number];

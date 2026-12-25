@@ -99,6 +99,7 @@ export const MOTIVO_DE_CIERRE: Record<MotivoDeCierre, string> = {
   no_respondio: "Dejó de responder",
   ayuda: "Ayuda a un cliente",
   spam: "Spam o equivocado",
+  otro: "Otro (proveedor, currículum…)",
 };
 
 export const nombreDe = (c: Pick<Conversacion, "contacto_nombre">) =>
