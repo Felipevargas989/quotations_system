@@ -16,6 +16,7 @@ export const cambiosDelCanal = (
     | 'reserva_sola'
     | 'cotiza_sola'
     | 'cierra_sola'
+    | 'escribe_primero'
   >
 > => {
   const nombre = dto.nombre?.trim();
@@ -35,5 +36,8 @@ export const cambiosDelCanal = (
     ...(dto.reserva_sola !== undefined && { reserva_sola: dto.reserva_sola }),
     ...(dto.cotiza_sola !== undefined && { cotiza_sola: dto.cotiza_sola }),
     ...(dto.cierra_sola !== undefined && { cierra_sola: dto.cierra_sola }),
+    ...(dto.escribe_primero !== undefined && {
+      escribe_primero: dto.escribe_primero,
+    }),
   };
 };

@@ -66,7 +66,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
-| `GET /conversaciones/nuevo` | permiso `conversaciones` | Desde qué números puede escribir primero y las plantillas (§63) |
+| `GET /conversaciones/nuevo` | permiso `conversaciones` | Desde qué números puede escribir primero (los canales con `escribe_primero`, migración 274) y las plantillas (§63) |
 | `POST /conversaciones/nuevo` | permiso `conversaciones` | Manda una plantilla de WhatsApp, que se paga, y abre el chat. Con la ventana de 24 horas abierta no manda nada |
 | `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
 | `PUT /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Guardarlo |
