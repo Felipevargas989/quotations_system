@@ -1,3 +1,8 @@
+import { createClient } from '@supabase/supabase-js';
+import {
+  ConversacionesRepository,
+  type Canal,
+} from '../conversaciones.repository';
 import { recibosDelAviso } from '../meta/recibos';
 import { Recibos } from '../recibos';
 
@@ -94,5 +99,74 @@ describe('anotarlos', () => {
     await recibos.anotar([r, r]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(anotarRecibo).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('en la base', () => {
+  const CANAL = { id: 4, company_id: 1 } as Canal;
+  /** El cliente de verdad, sin red: guarda lo que pide. */
+  const armar = (filas: unknown[]) => {
+    const pedidos: string[] = [];
+    const client = createClient('https://x.supabase.co', 'k', {
+      global: {
+        fetch: (url: unknown, init?: RequestInit) => {
+          const u = new URL(String(url));
+          pedidos.push(
+            `${init?.method} ${u.pathname.split('/').pop()} ${decodeURIComponent(u.search)} ${(init?.body as string | undefined) ?? ''}`,
+          );
+          return Promise.resolve(
+            init?.method === 'GET'
+              ? Response.json(filas)
+              : new Response(null, { status: 204 }),
+          );
+        },
+      },
+    });
+    return { repo: new ConversacionesRepository({ client } as never), pedidos };
+  };
+  const cuando = '2026-12-25T20:05:00.000Z';
+  const SALE = 'company_id=eq.1&conversacion_id=eq.7&sentido=eq.sale';
+
+  it('WhatsApp: solo ese mensaje, y leído es también entregado', async () => {
+    const { repo, pedidos } = armar([{ conversacion_id: 7, enviado_en: 'E' }]);
+    const r = { canal: 'whatsapp', cuenta: 'N', leido: true, cuando } as const;
+    expect(await repo.anotarRecibo(CANAL, { ...r, id: 'w1' })).toBe(true);
+    expect(pedidos.slice(1)).toEqual(
+      ['entregado_en', 'leido_en'].map(
+        (c) =>
+          `PATCH mensajes_de_conversacion ?${SALE}&estado=eq.enviado&${c}=is.null&id_externo=eq.w1 {"${c}":"${cuando}"}`,
+      ),
+    );
+  });
+
+  it('Messenger: todo lo de esa persona hasta la hora', async () => {
+    const { repo, pedidos } = armar([{ id: 7 }]);
+    await repo.anotarRecibo(CANAL, {
+      canal: 'messenger',
+      cuenta: 'PAG',
+      contacto: 'CLI',
+      hasta: { fecha: cuando },
+      leido: false,
+      cuando,
+    });
+    expect(pedidos).toEqual([
+      'GET conversaciones ?select=id&canal_id=eq.4&contacto_id_externo=eq.CLI&limit=1 ',
+      `PATCH mensajes_de_conversacion ?${SALE}&estado=eq.enviado&entregado_en=is.null&enviado_en=lte.${cuando} {"entregado_en":"${cuando}"}`,
+    ]);
+  });
+
+  it('si el mensaje no está, lo dice y no cambia nada', async () => {
+    const { repo, pedidos } = armar([]);
+    const r = {
+      canal: 'instagram',
+      cuenta: 'IG',
+      leido: true,
+      cuando,
+    } as const;
+    const hasta = { id: 'm9' };
+    expect(await repo.anotarRecibo(CANAL, { ...r, contacto: 'C', hasta })).toBe(
+      false,
+    );
+    expect(pedidos).toHaveLength(1);
   });
 });
