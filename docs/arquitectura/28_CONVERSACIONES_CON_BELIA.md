@@ -2145,7 +2145,7 @@ migración.
 ## 63. «Nuevo chat»: escribir primero por WhatsApp (25-12-2026)
 
 Felipe: *«si quiero enviar un WhatsApp nuevo desde Eventia a un número que no me haya
-escrito aún, o no en las últimas 24 horas, ¿no se puede?»*. Sin migración.
+escrito aún, o no en las últimas 24 horas, ¿no se puede?»*. Migración 274 (el interruptor).
 
 - **Dos plantillas**, creadas en Meta ese día en los dos números, en español:
   `retomar_consulta` (publicidad) y `cotizacion_o_reserva` (servicio). Su texto está
@@ -2158,6 +2158,10 @@ escrito aún, o no en las últimas 24 horas, ¿no se puede?»*. Sin migración.
 - **Lo puede usar quien atiende Conversaciones**, desde los canales que ve. En un canal de
   ensayo no sale nada.
 - **WhatsApp cobra cada una** a la tarjeta de la cuenta de Meta; sin tarjeta, falla y el
-  chat lo dice.
+  chat lo dice. Contestar es gratis hasta 1.000 mensajes al mes por número (desde el
+  01-10-2026); sin tarjeta, los que siguen no se entregan.
+- **«Escribir primero», un interruptor por canal** (migración 274): solo los prendidos salen
+  en «Nuevo chat». Felipe puso la tarjeta solo en el 8585; el 5424 recibe y contesta igual.
+  «Usar plantilla» en un chat del 5424 abre la ventana con el 8585.
 - La API de Meta no dice, con el número, en qué estado va la plantilla: si falta
   aprobarla, se sabe al mandarla.

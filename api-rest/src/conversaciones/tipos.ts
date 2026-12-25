@@ -68,6 +68,8 @@ export interface Canal {
   cotiza_sola: boolean;
   /** Recuerda una vez y cierra los que quedaron quietos (migración 272). */
   cierra_sola: boolean;
+  /** Sale en «Nuevo chat»: tiene tarjeta en Meta para plantillas (§63). */
+  escribe_primero: boolean;
 }
 
 export interface Conversacion {
