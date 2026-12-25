@@ -34,6 +34,7 @@ import Posponer from "./Posponer";
 import QuienAtiende from "./QuienAtiende";
 import Cotizacion from "./Cotizacion";
 import Reserva from "./Reserva";
+import Tickets from "./Tickets";
 import { mostrarLeido } from "./alInstante";
 import { linkMandado, pasoDeLaReserva, quedoAtras } from "./reservas";
 import {
@@ -141,10 +142,11 @@ function Globo({
           </p>
         )}
         <p
-          className={`mt-0.5 text-[11px] tabular-nums ${dato} ${entra ? "" : "text-right"}`}
+          className={`flex items-center gap-1 mt-0.5 text-[11px] tabular-nums ${dato} ${entra ? "" : "justify-end"}`}
         >
           {m.estado === "enviando" && "Enviando… "}
           {horaDe(m.enviado_en)}
+          <Tickets m={m} oscuro={oscuro} />
         </p>
       </div>
     </div>

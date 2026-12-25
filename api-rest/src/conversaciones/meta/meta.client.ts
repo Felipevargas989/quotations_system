@@ -505,7 +505,7 @@ export class MetaClient {
         object: 'instagram',
         callback_url: direccion,
         verify_token: palabra,
-        fields: ['messages'],
+        fields: ['messages', 'messaging_seen'],
       });
       return true;
     } catch (error) {
@@ -521,7 +521,14 @@ export class MetaClient {
       await this.pedir(
         llave,
         `/${encodeURIComponent(paginaId)}/subscribed_apps`,
-        { subscribed_fields: ['messages', 'message_echoes'] },
+        {
+          subscribed_fields: [
+            'messages',
+            'message_echoes',
+            'message_deliveries',
+            'message_reads',
+          ],
+        },
       );
       return true;
     } catch (error) {

@@ -7,6 +7,7 @@ import {
   type MensajeQueLlega,
   type TipoDeCanal,
 } from './meta/entrada';
+import type { Recibo } from './meta/recibos';
 import type {
   Canal,
   Cierre,
@@ -27,7 +28,7 @@ const DE_LA_CONVERSACION =
 const BANDEJA = 'bandeja_de_conversaciones';
 const CON_ETIQUETAS = `${DE_LA_CONVERSACION}, etiquetas`;
 const DEL_MENSAJE =
-  'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en';
+  'id, sentido, autor, autor_nombre, texto, adjuntos, estado, error, enviado_en, entregado_en, leido_en';
 const TOPE_DE_CHATS = 200;
 const TOPE_DE_MENSAJES = 200;
 /** En la ficha del chat van las últimas; el resto, en Clientes. */
@@ -693,6 +694,55 @@ export class ConversacionesRepository {
         .eq('ultimo_mensaje', resumenDe(m.texto, []));
       if (e2) throw e2;
     }
+  }
+
+  /** Entregado o leído (doc 28 §68). Dice si el mensaje estaba. */
+  async anotarRecibo(canal: Canal, r: Recibo): Promise<boolean> {
+    const de = () =>
+      this.supabase.client
+        .from('mensajes_de_conversacion')
+        .select('id, conversacion_id, enviado_en')
+        .eq('company_id', canal.company_id)
+        .eq('sentido', 'sale');
+    const uno = r.id ?? ('id' in r.hasta ? r.hasta.id : null);
+    let hasta = r.contacto && 'fecha' in r.hasta ? r.hasta.fecha : null;
+    let chat: number | undefined;
+    if (uno) {
+      const { data, error } = await de().eq('id_externo', uno).limit(1);
+      if (error) throw error;
+      const [m] = data ?? [];
+      if (!m) return false;
+      chat = m.conversacion_id as number;
+      hasta = m.enviado_en as string;
+    } else {
+      const { data, error } = await this.supabase.client
+        .from('conversaciones')
+        .select('id')
+        .eq('canal_id', canal.id)
+        .eq('contacto_id_externo', r.contacto)
+        .limit(1);
+      if (error) throw error;
+      chat = (data ?? [])[0]?.id as number | undefined;
+      if (!chat) return false;
+    }
+    // Leído es también entregado. Lo ya anotado no se mueve.
+    for (const campo of r.leido
+      ? ['entregado_en', 'leido_en']
+      : ['entregado_en']) {
+      const cambio = this.supabase.client
+        .from('mensajes_de_conversacion')
+        .update({ [campo]: r.cuando })
+        .eq('company_id', canal.company_id)
+        .eq('conversacion_id', chat)
+        .eq('sentido', 'sale')
+        .eq('estado', 'enviado')
+        .is(campo, null);
+      const { error } = await (r.id
+        ? cambio.eq('id_externo', r.id)
+        : cambio.lte('enviado_en', hasta));
+      if (error) throw error;
+    }
+    return true;
   }
 
   /** Salió. Si el eco de Meta llegó antes que su respuesta, ya hay una fila
