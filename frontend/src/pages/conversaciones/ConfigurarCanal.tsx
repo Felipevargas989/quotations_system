@@ -245,8 +245,8 @@ export default function ConfigurarCanal({
 
       <div className="flex items-center gap-3 border-t border-gray-100 pt-4 text-xs text-gray-600">
         <span className="flex-1">
-          {c.privado ? "Privado. " : "Lo ve el equipo. "}Se cambia en Gestión de
-          usuarios, Permisos por cargo.
+          {c.privado ? "Todavía no lo ve el equipo. " : "Lo ve el equipo. "}Se
+          cambia en Gestión de usuarios, Permisos por cargo.
         </span>
         {quitando ? (
           <ConfirmInline

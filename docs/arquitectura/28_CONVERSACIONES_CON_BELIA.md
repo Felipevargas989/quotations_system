@@ -882,7 +882,7 @@ Conversaciones». Una fila por canal conectado:
   canal nuevo nace visible para quienes atienden. Son dos llaves, como los
   tipos de cliente (doc 22 §9): el permiso «Conversaciones» y el canal.
   Un cargo sin «Conversaciones» sale con candado.
-- **Privado:** solo las personas elegidas, sin importar su cargo. Hace falta
+- **Privado** (salió el 25-12-2026, §61)**:** solo las personas elegidas, sin importar su cargo. Hace falta
   porque dos personas pueden tener el mismo cargo (Felipe y Camila son
   administradores). Reemplaza a los cargos mientras está puesto.
 - **Quién cambia quién lo ve:** el súper administrador (desde el 24-12-2026, doc 22
@@ -2106,3 +2106,19 @@ se pueden enviar mensajes a usuarios que no sean administradores… antes de que
 - El rechazo se explica en pantalla: hay que reconectar la página con su llave.
 - **Reconectar:** el acceso a los datos de la llave de Messenger dura 90 días; la actual
   hay que renovarla antes del 24-03-2027.
+
+## 61. Los canales, solo con interruptores (25-12-2026)
+
+Felipe, al abrirlos al equipo: *«que nazcan privado fue solo para partir con esto»*,
+*«todos los canales deberían poder configurarse desde ahí con los switch»*. Sin
+migración. Reemplaza en el §14 y el §28 lo que diga distinto.
+
+- **Sale el modo privado**, con «Hacer privado», «Cambiar» y su puerta
+  (`PUT /permisos/canales/:id/personas`). Cada canal es una fila con un interruptor por
+  cargo.
+- **Uno recién conectado sale apagado para todos**, con «Nuevo, sin abrir»: lo ve quien
+  lo conectó. El primer interruptor lo abre solo a ese cargo. Por dentro sigue siendo
+  `solo_para`, que se vacía al abrirlo; antes se apagan los demás cargos.
+- **El súper administrador ve todos los canales**, aunque apague su propio cargo.
+- **«Ensayos con BelIA» no sale en la tabla:** es de quien lo hace.
+- **Los canales van en la sección Conversaciones**, con sus permisos (doc 22 §15).

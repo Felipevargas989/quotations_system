@@ -14,9 +14,11 @@ export interface CeldaDePermiso {
 
 export interface FilaDePermisos {
   clave: Permiso;
-  /** comercial, operacion, facturacion o administracion. */
+  /** La sección de la pantalla (doc 22 §15). */
   area: string;
   nombre: string;
+  /** Qué deja hacer. Un motor anterior no lo manda. */
+  detalle?: string;
   /** 'fijo': Mi empresa y Usuarios. 'plan': el plan no lo trae. 'dueno':
    *  reservado al súper administrador de la empresa (doc 22 §10). */
   candado: "fijo" | "plan" | "dueno" | null;
@@ -36,15 +38,9 @@ export interface FilaDeCanal {
   tipo: TipoDeCanal;
   nombre: string;
   celdas: Record<UserRole, CeldaDePermiso>;
-  /** Privado: solo estas personas. null = manda el cargo. */
-  soloPara: string[] | null;
+  /** Recién conectado: nadie se lo ha abierto al equipo. */
+  sinAbrir?: boolean;
   editable: boolean;
-}
-
-export interface PersonaDelCanal {
-  id: string;
-  nombre: string;
-  cargo: UserRole;
 }
 
 export interface UltimoCambio {
@@ -62,9 +58,8 @@ export interface PantallaDePermisos {
   /** Los tipos de cliente de la empresa, en su orden. Un motor sin el
    *  §9 no los manda. */
   tipos?: FilaDeTipo[];
-  /** Sin el módulo Conversaciones, vacíos. */
+  /** Sin el módulo Conversaciones, vacío. */
   canales?: FilaDeCanal[];
-  personas?: PersonaDelCanal[];
   /** El nombre del súper administrador de la empresa, o null si no tiene
    *  (doc 22 §10). Un motor anterior no lo manda. */
   superAdministrador?: string | null;
@@ -102,17 +97,6 @@ export const cambiarCanal = async (cambio: {
     API_ROUTES.PERMISOS_CANALES,
     "PUT",
     cambio,
-  )) as PantallaDePermisos;
-
-/** Solo para esas personas; con `null`, vuelve a mandar el cargo. */
-export const canalPrivado = async (
-  canal: number,
-  personas: string[] | null,
-): Promise<PantallaDePermisos> =>
-  (await apiRequest(
-    `${API_ROUTES.PERMISOS_CANALES}/${String(canal)}/personas`,
-    "PUT",
-    { personas },
   )) as PantallaDePermisos;
 
 export const volverAFabrica = async (): Promise<PantallaDePermisos> =>

@@ -24,6 +24,7 @@ import {
   claveDeCanal,
   claveDeTipo,
   definicionDe,
+  enElOrdenDeLaPantalla,
   permisosDelCargo,
   sinLoReservado,
   tipoDeFabrica,
@@ -53,12 +54,17 @@ import {
 // propio bloque, y `tiposDelCargo` le dice a `AlcanceDeRecepcion` (lo que
 // ve cada cargo de las cotizaciones) y al perfil cuáles son.
 
+/** ¿El canal se le puede abrir al equipo? El de ensayos es de una persona. */
+const seAbre = (c: CanalConPersonas & { tipo: string }): boolean =>
+  !(c.tipo === 'prueba' && c.solo_para);
+
 export type CeldaDePermiso = { prendido: boolean; fabrica: boolean };
 
 export type FilaDeLaPantalla = {
   clave: Permiso;
   area: Area;
   nombre: string;
+  detalle: string;
   /** 'fijo': Mi empresa y Usuarios. 'plan': el plan o los módulos de la
    *  empresa no lo traen, y va apagado de verdad. 'dueno': reservado al
    *  súper administrador de la empresa (doc 22 §10). */
@@ -79,13 +85,13 @@ export type FilaDeCanal = {
   tipo: string;
   nombre: string;
   celdas: Record<UserRole, CeldaDePermiso>;
-  /** Privado: solo estas personas. null = manda el cargo. */
-  soloPara: string[] | null;
+  /** Recién conectado: nadie se lo ha abierto al equipo. */
+  sinAbrir: boolean;
   /** ¿Quien mira la pantalla puede cambiarlo? */
   editable: boolean;
 };
 
-/** Alguien que puede ver Conversaciones, para elegirlo en un canal. */
+/** Alguien de la empresa, con su cargo. */
 export type PersonaDelCanal = { id: string; nombre: string; cargo: UserRole };
 
 export type UltimoCambio = {
@@ -105,7 +111,6 @@ export type PantallaDePermisos = {
   tipos: FilaDeTipo[];
   /** Los canales de Conversaciones; vacío sin ese módulo. */
   canales: FilaDeCanal[];
-  personas: PersonaDelCanal[];
   /** Nada apartado de fábrica: «Volver a lo de fábrica» no tiene qué
    *  hacer. */
   deFabrica: boolean;
@@ -258,7 +263,6 @@ export class PermisosService {
       superAdministrador,
       dueno,
       canalesDeLaEmpresa,
-      equipo,
     ] = await Promise.all([
       this.leer(companyId),
       this.leerTipos(companyId),
@@ -266,40 +270,40 @@ export class PermisosService {
       this.nombreDelDueno(companyId),
       this.duenoDe(companyId),
       conCanales ? this.leerCanales(companyId) : Promise.resolve([]),
-      conCanales
-        ? this.leerEquipo(companyId)
-        : Promise.resolve([] as PersonaDelCanal[]),
     ]);
     const deLaEmpresa = new Map(
       CARGOS.map((c) => [c, permisosDelCargo(c, filas)]),
     );
     const deFabrica = new Map(CARGOS.map((c) => [c, permisosDelCargo(c)]));
-    const permisos = CATALOGO_DE_PERMISOS.map((p): FilaDeLaPantalla => {
-      const candado = p.fijo
-        ? 'fijo'
-        : p.derecho && !tieneDerecho(derechos, p.derecho)
-          ? 'plan'
-          : p.reservado && superAdministrador
-            ? 'dueno'
-            : null;
-      const celdas = Object.fromEntries(
-        CARGOS.map((c) => [
-          c,
-          {
-            prendido:
-              candado !== 'plan' && deLaEmpresa.get(c)!.includes(p.clave),
-            fabrica: deFabrica.get(c)!.includes(p.clave),
-          },
-        ]),
-      ) as Record<UserRole, CeldaDePermiso>;
-      return {
-        clave: p.clave,
-        area: p.area,
-        nombre: p.nombre,
-        candado,
-        celdas,
-      };
-    });
+    const permisos = enElOrdenDeLaPantalla(CATALOGO_DE_PERMISOS).map(
+      (p): FilaDeLaPantalla => {
+        const candado = p.fijo
+          ? 'fijo'
+          : p.derecho && !tieneDerecho(derechos, p.derecho)
+            ? 'plan'
+            : p.reservado && superAdministrador
+              ? 'dueno'
+              : null;
+        const celdas = Object.fromEntries(
+          CARGOS.map((c) => [
+            c,
+            {
+              prendido:
+                candado !== 'plan' && deLaEmpresa.get(c)!.includes(p.clave),
+              fabrica: deFabrica.get(c)!.includes(p.clave),
+            },
+          ]),
+        ) as Record<UserRole, CeldaDePermiso>;
+        return {
+          clave: p.clave,
+          area: p.area,
+          nombre: p.nombre,
+          detalle: p.detalle,
+          candado,
+          celdas,
+        };
+      },
+    );
     const tipos = tiposDeLaEmpresa.map(
       (t): FilaDeTipo => ({
         id: t.id,
@@ -315,7 +319,8 @@ export class PermisosService {
         ) as Record<UserRole, CeldaDePermiso>,
       }),
     );
-    const canales = canalesDeLaEmpresa.map(
+    // Los ensayos son de quien los hace: no se abren (doc 28 §61).
+    const canales = canalesDeLaEmpresa.filter(seAbre).map(
       (c): FilaDeCanal => ({
         id: c.id,
         tipo: c.tipo,
@@ -323,10 +328,13 @@ export class PermisosService {
         celdas: Object.fromEntries(
           CARGOS.map((cargo) => [
             cargo,
-            { prendido: canalPrendido(cargo, c.id, filas), fabrica: true },
+            {
+              prendido: !c.solo_para && canalPrendido(cargo, c.id, filas),
+              fabrica: !c.solo_para,
+            },
           ]),
         ) as Record<UserRole, CeldaDePermiso>,
-        soloPara: c.solo_para ?? null,
+        sinAbrir: Boolean(c.solo_para),
         editable: this.puedeAbrirlo(c, quienMira, dueno),
       }),
     );
@@ -335,9 +343,6 @@ export class PermisosService {
       permisos,
       tipos,
       canales,
-      personas: equipo.filter((p) =>
-        deLaEmpresa.get(p.cargo)?.includes('conversaciones'),
-      ),
       deFabrica:
         CARGOS.every(
           (c) => deLaEmpresa.get(c)!.join() === deFabrica.get(c)!.join(),
@@ -443,7 +448,8 @@ export class PermisosService {
 
   /** De esos canales, los que ve esta persona. Si los permisos no se
    *  pueden leer, el error sube: aquí no vale «lo de fábrica», que es
-   *  mostrarlos todos. */
+   *  mostrarlos todos. El súper administrador los ve todos: es quien los
+   *  abre. */
   async canalesQueVe<T extends CanalConPersonas>(
     quien: { id: string; company_id: number; role: string },
     canales: T[],
@@ -452,6 +458,7 @@ export class PermisosService {
     const filas =
       (ya as FilaDePermiso[] | undefined) ??
       (await this.leer(quien.company_id));
+    if (quien.id === (await this.duenoDe(quien.company_id))) return canales;
     return canales.filter((c) => veElCanal(quien, c, filas));
   }
 
@@ -460,14 +467,16 @@ export class PermisosService {
     companyId: number,
     canal: CanalConPersonas,
   ): Promise<PersonaDelCanal[]> {
-    const [equipo, filas] = await Promise.all([
+    const [equipo, filas, dueno] = await Promise.all([
       this.leerEquipo(companyId),
       this.leer(companyId),
+      this.duenoDe(companyId),
     ]);
     return equipo.filter(
       (p) =>
         permisosDelCargo(p.cargo, filas).includes('conversaciones') &&
-        veElCanal({ id: p.id, role: p.cargo }, canal, filas),
+        (p.id === dueno ||
+          veElCanal({ id: p.id, role: p.cargo }, canal, filas)),
     );
   }
 
@@ -481,8 +490,8 @@ export class PermisosService {
   }
 
   /** Quién ve un canal lo decide el súper administrador, como lo demás de
-   *  «Configurar canales y avisos». Sin él en la empresa, uno privado lo
-   *  cambian quienes lo ven: otro administrador no se lo abre solo. */
+   *  «Configurar canales y avisos». Sin él en la empresa, uno sin abrir lo
+   *  abre quien lo conectó: otro administrador no se lo abre solo. */
   private puedeAbrirlo(
     canal: CanalConPersonas,
     quien: string,
@@ -497,7 +506,7 @@ export class PermisosService {
     canalId: number,
   ): Promise<CanalConPersonas> {
     const canal = (await this.leerCanales(quien.company_id)).find(
-      (c) => c.id === canalId,
+      (c) => c.id === canalId && seAbre(c),
     );
     if (!canal) {
       throw new BadRequestException('Ese canal no es de tu empresa.');
@@ -521,49 +530,55 @@ export class PermisosService {
     assertDerecho(quien.derechos, 'conversaciones');
     const canal = await this.exigirCanal(quien, canalId);
     const filas = await this.leer(quien.company_id);
-    if (canalPrendido(cargo, canal.id, filas) !== prendido) {
-      const { error } = await this.supabase.client.rpc(
-        'permisos_por_cargo_cambiar',
-        {
-          p_company_id: quien.company_id,
-          p_cargo: cargo,
-          p_permiso: claveDeCanal(canal.id),
-          p_prendido: prendido,
-          p_de_fabrica: true,
-          p_usuario_id: quien.id,
-          p_usuario_nombre: nombreDe(quien),
-        },
-      );
-      if (error) throw error;
-      olvidarPermisos(quien.company_id);
+    if (canal.solo_para) {
+      if (prendido) await this.abrirCanal(quien, cargo, canal.id);
+    } else if (canalPrendido(cargo, canal.id, filas) !== prendido) {
+      await this.guardarCanal(quien, cargo, canal.id, prendido);
     }
+    olvidarPermisos(quien.company_id);
     return this.pantalla(quien.company_id, quien.derechos, quien.id);
   }
 
-  /** Lo deja solo para esas personas; con `null`, vuelve a mandar el
-   *  cargo. */
-  async canalPrivado(
+  /** El primer interruptor de un canal recién conectado: se abre solo a ese
+   *  cargo. Los demás se apagan ANTES de abrirlo, para que ninguno lo vea
+   *  si algo falla a medias. */
+  private async abrirCanal(
     quien: QuienCambia,
+    cargo: UserRole,
     canalId: number,
-    personas: string[] | null,
-  ): Promise<PantallaDePermisos> {
-    assertDerecho(quien.derechos, 'conversaciones');
-    const canal = await this.exigirCanal(quien, canalId);
-    if (personas) {
-      const equipo = await this.leerEquipo(quien.company_id);
-      if (!personas.every((id) => equipo.some((p) => p.id === id))) {
-        throw new BadRequestException('Esa persona no es de tu empresa.');
-      }
-    }
+  ): Promise<void> {
+    for (const otro of CARGOS)
+      if (otro !== cargo) await this.guardarCanal(quien, otro, canalId, false);
     const { error } = await this.supabase.client.rpc('canal_privado_cambiar', {
       p_company_id: quien.company_id,
-      p_canal_id: canal.id,
-      p_personas: personas,
+      p_canal_id: canalId,
+      p_personas: null,
       p_usuario_id: quien.id,
       p_usuario_nombre: nombreDe(quien),
     });
     if (error) throw error;
-    return this.pantalla(quien.company_id, quien.derechos, quien.id);
+    await this.guardarCanal(quien, cargo, canalId, true);
+  }
+
+  private async guardarCanal(
+    quien: QuienCambia,
+    cargo: UserRole,
+    canalId: number,
+    prendido: boolean,
+  ): Promise<void> {
+    const { error } = await this.supabase.client.rpc(
+      'permisos_por_cargo_cambiar',
+      {
+        p_company_id: quien.company_id,
+        p_cargo: cargo,
+        p_permiso: claveDeCanal(canalId),
+        p_prendido: prendido,
+        p_de_fabrica: true,
+        p_usuario_id: quien.id,
+        p_usuario_nombre: nombreDe(quien),
+      },
+    );
+    if (error) throw error;
   }
 
   private async leerCanales(

@@ -8,7 +8,6 @@ import {
   PantallaDePermisos,
   cambiarCanal,
   cambiarPermiso,
-  canalPrivado,
   cambiarTipo,
   getPermisos,
   volverAFabrica,
@@ -22,7 +21,6 @@ import { textoDelUltimoCambio } from "./ultimoCambio";
 vi.mock("../../services/permisos.service", () => ({
   getPermisos: vi.fn(),
   cambiarCanal: vi.fn(),
-  canalPrivado: vi.fn(),
   cambiarPermiso: vi.fn(),
   cambiarTipo: vi.fn(),
   volverAFabrica: vi.fn(),
@@ -45,14 +43,15 @@ const pantalla = (
   permisos: [
     {
       clave: "cotizaciones",
-      area: "comercial",
+      area: "ventas",
       nombre: "Cotizaciones",
+      detalle: "Entrar a Cotizaciones y enviarlas.",
       candado: null,
       celdas: celdas(true, true, true, true),
     },
     {
       clave: "postventa",
-      area: "operacion",
+      area: "eventos",
       nombre: "Post-Venta",
       candado: "plan",
       celdas: celdas(false, false, false, false),
@@ -70,7 +69,7 @@ const pantalla = (
   ...cambios,
 });
 
-const pintar = () =>
+const pintar = async () => {
   render(
     <QueryClientProvider
       client={
@@ -80,6 +79,10 @@ const pintar = () =>
       <PermisosPorCargo />
     </QueryClientProvider>,
   );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Abrir todas" }),
+  );
+};
 
 beforeEach(() => vi.mocked(getPermisos).mockResolvedValue(pantalla()));
 afterEach(() => {
@@ -89,9 +92,9 @@ afterEach(() => {
 
 describe("PermisosPorCargo", () => {
   it("filas por área, columnas por cargo, cada celda un interruptor", async () => {
-    pintar();
-    expect(await screen.findByText("Comercial")).toBeInTheDocument();
-    expect(screen.getByText("Operación")).toBeInTheDocument();
+    await pintar();
+    expect(await screen.findByText("Ventas")).toBeInTheDocument();
+    expect(screen.getByText("Eventos")).toBeInTheDocument();
     expect(screen.getByText("Administración")).toBeInTheDocument();
     expect(screen.getAllByRole("switch")).toHaveLength(12);
     expect(
@@ -99,8 +102,30 @@ describe("PermisosPorCargo", () => {
     ).toHaveAttribute("aria-checked", "true");
   });
 
+  it("cerrada dice cuántos tiene prendidos cada cargo, y se abre al tocarla", async () => {
+    await pintar();
+    await userEvent.click(screen.getByRole("button", { name: "Cerrar todas" }));
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    const ventas = screen.getByRole("button", { name: "Ventas" });
+    expect(ventas).toHaveAttribute("aria-expanded", "false");
+    expect(within(ventas.closest("tr")!).getAllByText("1 de 1")).toHaveLength(
+      4,
+    );
+    await userEvent.click(ventas);
+    expect(screen.getAllByRole("switch")).toHaveLength(4);
+  });
+
+  it("al pasar el cursor por el nombre dice qué deja hacer", async () => {
+    await pintar();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await userEvent.hover(screen.getByText("Cotizaciones"));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "Entrar a Cotizaciones y enviarlas.",
+    );
+  });
+
   it("lo que el plan no trae y lo fijo del administrador vienen con candado", async () => {
-    pintar();
+    await pintar();
     const plan = await screen.findByRole("switch", {
       name: "Post-Venta de Operaciones",
     });
@@ -120,7 +145,7 @@ describe("PermisosPorCargo", () => {
     const despues = pantalla({ deFabrica: false });
     despues.permisos[0].celdas.recepcion = { prendido: false, fabrica: true };
     vi.mocked(cambiarPermiso).mockResolvedValue(despues);
-    pintar();
+    await pintar();
     const celda = await screen.findByRole("switch", {
       name: "Cotizaciones de Recepción",
     });
@@ -136,7 +161,7 @@ describe("PermisosPorCargo", () => {
   });
 
   it("«Volver a lo de fábrica»: apagado si ya está de fábrica; si no, pregunta y vuelve", async () => {
-    pintar();
+    await pintar();
     expect(
       await screen.findByRole("button", { name: "Volver a lo de fábrica" }),
     ).toBeDisabled();
@@ -144,7 +169,7 @@ describe("PermisosPorCargo", () => {
 
     vi.mocked(getPermisos).mockResolvedValue(pantalla({ deFabrica: false }));
     vi.mocked(volverAFabrica).mockResolvedValue(pantalla());
-    pintar();
+    await pintar();
     await userEvent.click(
       await screen.findByRole("button", { name: "Volver a lo de fábrica" }),
     );
@@ -166,7 +191,7 @@ describe("PermisosPorCargo", () => {
         },
       }),
     );
-    pintar();
+    await pintar();
     const pie = await screen.findByText(/^Último cambio: Felipe apagó/);
     expect(within(pie).getByText(/Cotizaciones a Recepción/)).toBeTruthy();
   });
@@ -219,7 +244,7 @@ describe("PermisosPorCargo", () => {
       ],
     });
     vi.mocked(cambiarTipo).mockResolvedValue(despues);
-    pintar();
+    await pintar();
     expect(await screen.findByText("Tipos de cliente")).toBeInTheDocument();
     expect(screen.getAllByRole("switch")).toHaveLength(20);
     // La franja dice el cargo de cada columna, y las columnas son fijas
@@ -275,7 +300,7 @@ describe("PermisosPorCargo", () => {
         },
       }),
     );
-    pintar();
+    await pintar();
     expect(
       await screen.findByText(
         /^Último cambio: Felipe prendió el tipo «Club Adulto Mayor» a Recepción/,
@@ -285,15 +310,22 @@ describe("PermisosPorCargo", () => {
 });
 
 describe("los canales de Conversaciones (doc 28 §14)", () => {
-  const conCanal = (soloPara: string[] | null, editable = true) =>
+  const conCanal = (sinAbrir = false, editable = true) =>
     pantalla({
       permisos: [
         {
           clave: "conversaciones",
-          area: "comercial",
+          area: "conversaciones",
           nombre: "Conversaciones",
           candado: null,
           celdas: celdas(true, true, false, true),
+        },
+        {
+          clave: "conversaciones_canales",
+          area: "conversaciones",
+          nombre: "Configurar canales y avisos",
+          candado: "dueno",
+          celdas: celdas(false, false, false, true),
         },
       ],
       canales: [
@@ -301,27 +333,19 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
           id: 3,
           tipo: "instagram",
           nombre: "@cuenta",
-          celdas: celdas(true, true, true, true),
-          soloPara,
+          celdas: sinAbrir
+            ? celdas(false, false, false, false)
+            : celdas(true, true, true, true),
+          sinAbrir,
           editable,
         },
       ],
-      personas: [
-        { id: "a", nombre: "Persona Uno", cargo: "administrador" },
-        { id: "b", nombre: "Persona Dos", cargo: "administrador" },
-      ],
     });
 
-  it("sin canales, el bloque no aparece", async () => {
-    pintar();
-    await screen.findByText("Comercial");
-    expect(screen.queryByText("Canales de Conversaciones")).toBeNull();
-  });
-
   it("un interruptor por cargo", async () => {
-    vi.mocked(getPermisos).mockResolvedValue(conCanal(null));
-    vi.mocked(cambiarCanal).mockResolvedValue(conCanal(null));
-    pintar();
+    vi.mocked(getPermisos).mockResolvedValue(conCanal());
+    vi.mocked(cambiarCanal).mockResolvedValue(conCanal());
+    await pintar();
     await userEvent.click(
       await screen.findByRole("switch", { name: "@cuenta de Recepción" }),
     );
@@ -337,32 +361,50 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
     expect(sinConversaciones).toHaveAttribute("aria-checked", "false");
   });
 
-  it("privado: se eligen personas y reemplaza a los cargos", async () => {
-    vi.mocked(getPermisos).mockResolvedValue(conCanal(null));
-    vi.mocked(canalPrivado).mockResolvedValue(conCanal(["a"]));
-    pintar();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Elegir quién ve @cuenta" }),
-    );
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
-    await userEvent.click(
-      screen.getByRole("switch", { name: "@cuenta para Persona Uno" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(canalPrivado).toHaveBeenCalledWith(3, ["a"]);
-    expect(await screen.findByText(/Privado: Persona Uno/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("switch", { name: "@cuenta de Recepción" }),
-    ).toBeNull();
+  it("uno recién conectado sale apagado y se abre con su interruptor", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(true));
+    vi.mocked(cambiarCanal).mockResolvedValue(conCanal());
+    await pintar();
+    expect(await screen.findByText("Nuevo, sin abrir")).toBeInTheDocument();
+    const recepcion = screen.getByRole("switch", {
+      name: "@cuenta de Recepción",
+    });
+    expect(recepcion).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(recepcion);
+    expect(cambiarCanal).toHaveBeenCalledWith({
+      cargo: "recepcion",
+      canal: 3,
+      prendido: true,
+    });
   });
 
-  it("quien no puede abrirlo no ve el botón", async () => {
-    vi.mocked(getPermisos).mockResolvedValue(conCanal(["b"], false));
-    pintar();
-    await screen.findByText(/Privado: Persona Dos/);
+  it("quien no puede abrirlo lo ve con candado", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(true, false));
+    await pintar();
     expect(
-      screen.queryByRole("button", { name: "Elegir quién ve @cuenta" }),
-    ).toBeNull();
+      await screen.findByRole("switch", { name: "@cuenta de Recepción" }),
+    ).toBeDisabled();
+  });
+
+  it("van en su sección, debajo de los permisos, y se cuentan", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal());
+    await pintar();
+    expect(
+      screen
+        .getByText("Configurar canales y avisos")
+        .compareDocumentPosition(screen.getByText("@cuenta")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const seccion = screen.getAllByRole("button", {
+      name: "Conversaciones",
+    })[0];
+    await userEvent.click(seccion);
+    expect(
+      within(seccion.closest("tr")!)
+        .getAllByRole("cell")
+        .slice(1)
+        .map((c) => c.textContent),
+    ).toEqual(["2 de 3", "2 de 3", "0 de 3", "3 de 3"]);
   });
 
   it("el último cambio lo dice sin nombrar un cargo", () => {
