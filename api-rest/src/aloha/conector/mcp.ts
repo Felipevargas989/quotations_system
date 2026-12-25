@@ -6,6 +6,7 @@
 const MCP = 'https://mcp.hospitality.aloha.co/mcp';
 export type Lectura =
   | 'get_bookings'
+  | 'get_booking_folios'
   | 'check_availability'
   | 'quote_stay'
   | 'list_guests'

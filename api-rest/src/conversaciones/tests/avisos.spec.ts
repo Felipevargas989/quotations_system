@@ -1,6 +1,6 @@
 import { OutlookDeLaCasa } from 'src/quotations/seguimiento/outlook';
 import { AvisosService, PLANTILLAS } from '../avisos/avisos.service';
-import { esCompartido } from '../avisos/correos-por-resolver.service';
+import { esCompartido } from '../avisos/por-resolver.service';
 import {
   avisoDeChat,
   avisoDelDia,
@@ -60,6 +60,7 @@ describe('el aviso del día', () => {
       }),
     ],
     eventos: [evento()],
+    tinajas: ['• Cabaña 5, Ana: 20:00 a 22:00'],
     notas: ['Cortar el pasto antes de las 10', 'Cobrar el saldo a Pedro'],
   });
 
@@ -91,6 +92,7 @@ describe('el aviso del día', () => {
         empresa: 'V',
         hoy: '2027-01-07',
         estadias: [],
+        tinajas: [],
         notas: [],
         eventos: [
           evento({ event_date: '2027-01-06', event_end_date: '2027-01-09' }),
@@ -104,10 +106,11 @@ describe('el aviso del día', () => {
       empresa: 'V',
       hoy: HOY,
       estadias: null,
+      tinajas: null,
       eventos: [],
       notas: [],
     });
-    expect(sin).toContain('No se pudieron leer');
+    expect(sin.match(/No se pudieron leer/g)).toHaveLength(2);
     expect(sin).not.toContain('No llegan');
   });
 });
@@ -175,6 +178,8 @@ it('el chat, la línea de la plantilla y lo que pide el teléfono', () => {
   expect(enUnaLinea('x'.repeat(300))).toHaveLength(200);
   expect(queAvisoPide('Ver aviso')).toBe('todo');
   expect(queAvisoPide('Ver pendientes')).toBe('pendientes');
+  expect(queAvisoPide('Restaurante')).toBe('restaurante');
+  expect(queAvisoPide('contingencias')).toBe('contingencias');
   expect(queAvisoPide('gracias')).toBeNull();
   expect(queAvisoPide(null)).toBeNull();
 });
@@ -227,6 +232,9 @@ describe('el envío', () => {
     dia: true,
     pendientes: true,
     chats: true,
+    restaurante: true,
+    contingencias: true,
+    hora_restaurante: 18,
     escribio_en: null as string | null,
   };
   const CANAL = { id: 7, company_id: 1, tipo: 'whatsapp', id_externo: 'N' };
@@ -256,7 +264,9 @@ describe('el envío', () => {
       enviarWhatsapp: jest.fn().mockResolvedValue('m1'),
       enviarPlantilla: jest.fn().mockResolvedValue('m2'),
     };
-    const correos = { leer: jest.fn().mockResolvedValue([]) };
+    const correos = {
+      leer: jest.fn().mockResolvedValue({ chats: [], correos: [] }),
+    };
     const servicio = new AvisosService(
       repo as never,
       {} as never,
@@ -264,7 +274,7 @@ describe('el envío', () => {
       meta as never,
       { llaveDe: () => 'llave' } as never,
       { conectado: true, llegadas: () => Promise.resolve([]) } as never,
-      { usaAloha: () => true } as never,
+      { usaAloha: () => true, conAloha: () => Promise.resolve([]) } as never,
       {} as never,
       correos as never,
       { setContext: jest.fn(), warn: jest.fn() } as never,
@@ -293,6 +303,37 @@ describe('el envío', () => {
     expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(3);
     expect(textos(meta)[2]).toContain('«ok»');
     expect(meta.enviarPlantilla).not.toHaveBeenCalled();
+  });
+
+  it('una contingencia va en su aviso y no se repite en pendientes', async () => {
+    const { servicio, meta, correos } = armar({ escribio_en: reciente() });
+    correos.leer.mockResolvedValue({
+      chats: [
+        {
+          nombre: 'Eva',
+          que: 'quiere venir el jueves',
+          contingencia: 'Visita',
+        },
+        { nombre: 'Gladis', que: 'cotizar', contingencia: null },
+      ],
+      correos: null,
+    });
+    await servicio.revisar(A_LAS_8);
+    const [, contingencias, pendientes] = textos(meta);
+    expect(contingencias).toContain('*Visita*\n• Eva, por chat: quiere venir');
+    expect(contingencias).not.toContain('Gladis');
+    expect(contingencias).toContain('No se pudieron leer');
+    expect(pendientes).toContain('Gladis');
+    expect(pendientes).not.toContain('Eva');
+  });
+
+  it('a las 18:00 sale solo el del restaurante, una vez', async () => {
+    const { servicio, meta } = armar({ escribio_en: reciente() });
+    const a_las_18 = new Date('2026-12-24T21:05:00Z');
+    await servicio.revisar(a_las_18);
+    await servicio.revisar(a_las_18);
+    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(1);
+    expect(textos(meta)[0]).toContain('Restaurante · mañana');
   });
 
   it('quien contestó a las 8:02 recibe el de mañana a las 8:00', async () => {
@@ -343,6 +384,7 @@ describe('el envío', () => {
       escribio_en: reciente(),
       dia: false,
       pendientes: false,
+      contingencias: false,
     });
     repo.chats.mockResolvedValue([
       { id: 5, nombre: 'Gladis', canal: 'messenger', desde: 'x', que: 'y' },
@@ -376,12 +418,12 @@ describe('el envío', () => {
     }) as never;
   const despues = () => new Promise((r) => setTimeout(r, 20));
 
-  it('«Ver aviso» trae los dos, aunque Meta lo mande repetido', async () => {
+  it('«Ver aviso» trae los tres, aunque Meta lo mande repetido', async () => {
     const { servicio, meta } = armar();
     expect(await servicio.esElEquipo(CANAL as never, llega())).toBe(true);
     expect(await servicio.esElEquipo(CANAL as never, llega())).toBe(true);
     await despues();
-    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(2);
+    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(3);
   });
 
   it('otro número sigue siendo un cliente, y apagado también', async () => {

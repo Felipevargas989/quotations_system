@@ -23,16 +23,33 @@ import { Funcion } from "./ConfigurarCanal";
 import { cuandoCorto } from "./conversaciones";
 
 const LLAVE = ["avisos-al-equipo"];
-const HORAS = [6, 7, 8, 9, 10, 11, 12].map((h) => ({
-  value: String(h),
-  label: `${h}:00`,
-}));
+const horas = (desde: number, hasta: number) =>
+  Array.from({ length: hasta - desde + 1 }, (_, i) => ({
+    value: String(desde + i),
+    label: `${desde + i}:00`,
+  }));
+const HORAS = horas(6, 12);
+const HORAS_DEL_RESTAURANTE = horas(15, 21);
 const CUALES = [
-  ["dia", "Aviso del día", "Cabañas, eventos y observaciones. Sin montos."],
+  [
+    "dia",
+    "Aviso del día",
+    "Para todo el grupo: cabañas, eventos, tinajas y observaciones. Sin montos.",
+  ],
+  [
+    "restaurante",
+    "Restaurante",
+    "En la tarde: cuántos desayunos y almuerzos hay mañana. Sin montos.",
+  ],
+  [
+    "contingencias",
+    "Contingencias",
+    "Para recepción: visitas, devoluciones y clientes molestos, de los chats y los correos. Sin montos.",
+  ],
   [
     "pendientes",
     "Pendientes del equipo",
-    "Cobros, cotizaciones, seguimientos y correos. Con montos.",
+    "Para recepción: cobros, cotizaciones, seguimientos y correos. Con montos.",
   ],
   [
     "chats",
@@ -98,6 +115,9 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
         dia: a.dia,
         pendientes: a.pendientes,
         chats: a.chats,
+        restaurante: a.restaurante,
+        contingencias: a.contingencias,
+        hora_restaurante: a.hora_restaurante,
         ...cambios,
       }),
     onSuccess: (nuevo) => {
@@ -152,7 +172,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
         />
       </Funcion>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
         <div>
           <label
             htmlFor="telefono-de-avisos"
@@ -173,9 +193,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
           {problema && <p className="text-xs text-red-700">{problema}</p>}
         </div>
         <div>
-          <p className="mb-1 text-sm font-medium text-gray-900">
-            Cada día a las
-          </p>
+          <p className="mb-1 text-sm font-medium text-gray-900">En la mañana</p>
           <SelectWithSearch
             sinLimpiar
             tamano="sm"
@@ -183,6 +201,19 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
             value={String(a.hora)}
             onChange={(h) => {
               if (a.telefono) guardar.mutate({ hora: Number(h) });
+              else toast.error("Escribe primero el teléfono");
+            }}
+          />
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-medium text-gray-900">Restaurante</p>
+          <SelectWithSearch
+            sinLimpiar
+            tamano="sm"
+            options={HORAS_DEL_RESTAURANTE}
+            value={String(a.hora_restaurante)}
+            onChange={(h) => {
+              if (a.telefono) guardar.mutate({ hora_restaurante: Number(h) });
               else toast.error("Escribe primero el teléfono");
             }}
           />
@@ -261,6 +292,8 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
       {muestra.data && (
         <div className="space-y-4">
           <Muestra titulo="Aviso del día" texto={muestra.data.dia} />
+          <Muestra titulo="Restaurante" texto={muestra.data.restaurante} />
+          <Muestra titulo="Contingencias" texto={muestra.data.contingencias} />
           <Muestra titulo="Pendientes" texto={muestra.data.pendientes} />
           <Muestra
             titulo={

@@ -2003,8 +2003,43 @@ BelIA parta sugiriendo las respuestas, no enviando»*. Sin migración.
   `pages_manage_metadata`, `pages_read_engagement`, `pages_show_list`; y en el teléfono,
   permitir el acceso a los mensajes. **Meta dice que sin acceso avanzado solo se
   contesta a personas con un rol en la app: hay que probarlo con un cliente real.**
-- **El 4058 8585** vive solo en la aplicación del teléfono. Usarlo en los dos lados lo
-  habilita un proveedor autorizado por Meta (§10.3). Antes de tocarlo Eventia mira
-  `platform_type` y, si no está habilitado, se niega sin cambiar nada.
+- **El 4058 8585** quedó conectado directo a Meta el 24-12-2026, y sigue en la aplicación
+  del teléfono (`platform_type: CLOUD_API`, `is_on_biz_app: true`): no hizo falta un
+  proveedor. Antes de tocar un número Eventia mira `platform_type` y, si no está
+  habilitado, se niega sin cambiar nada.
 - **Recepción** ya tiene el permiso «Conversaciones». Un canal nuevo nace privado y en
   «Sugiere»: se le abre en Canales.
+
+## 56. Un aviso para cada grupo (24-12-2026)
+
+Felipe reenvía cada mensaje a un grupo distinto, así que cada uno va aparte, todos al
+mismo WhatsApp. Migración 273 (`restaurante`, `contingencias`, `hora_restaurante`).
+
+| Aviso | Para | Hora | Lleva montos |
+|---|---|---|---|
+| Hoy: cabañas, eventos, tinajas, próximo evento | todo el grupo | mañana | no |
+| Contingencias | recepción | mañana, solo si hay | no |
+| Pendientes | recepción | mañana | sí |
+| Restaurante: las comidas de mañana | restaurante | 18:00 | no |
+| Chat para una persona (§46) | recepción | al momento | no |
+
+- **Desde el teléfono** se piden cuando sea: «aviso» trae los de la mañana;
+  «contingencias», «pendientes» o «restaurante», uno solo.
+- **Tinajas.** Salen de la nota y de los cargos de cada reserva de Aloha (la tarifa, los
+  niños, la nota y los cargos se leen por el conector: `get_bookings` y
+  `get_booking_folios`), y de los eventos que traen una en su cotización. Sin hora
+  anotada, el aviso pide confirmarla. **«Espacios» de Aloha no se puede leer** (ni por su
+  API ni por el conector, medido el 24-12-2026): una tinaja arrendada solo ahí no
+  aparece, y el aviso manda a revisarla.
+- **Restaurante.** Desayuna quien durmió en una cabaña; almuerza quien tiene la tarifa
+  con almuerzo, desde el día siguiente a la llegada hasta el de salida. Las cabañas que
+  cerró un evento (tarifa «Eventia · grupos») no se cuentan: su comida va en la
+  cotización. De cada evento salen las comidas de ese día, con tope en sus personas.
+  Al final va lo que la nota de una cabaña dice de su comida («el desayuno se lleva a la
+  cabaña», una alergia).
+- **Contingencias.** Los chats que esperan a una persona y los correos sin contestar:
+  visita, devolución, cliente molesto, cambio o anulación, problema con un pago, huésped
+  con un problema u otra urgencia. La misma lectura con Haiku que ya elegía los correos
+  decide la clase; con duda es un pendiente. Lo que va aquí no se repite en pendientes.
+  Si la IA falla, los chats quedan todos en pendientes y se dice que los correos no se
+  leyeron.
