@@ -27,6 +27,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
+| Enviado, entregado y leído (§68) | `frontend/src/pages/conversaciones/Tickets.tsx`; `api-rest/src/conversaciones/meta/recibos.ts` (leer el aviso) y `recibos.ts` (anotarlo). Migración 275 |
 | Leer un aviso y revisar su firma | `api-rest/src/conversaciones/meta/entrada.ts` |
 | El anuncio que respondió el cliente, y el nombre en Messenger (§39) y en Instagram (§64) | `api-rest/src/conversaciones/meta/anuncio.ts`, `nombre-del-contacto.ts`, `meta.client.ts` (`nombreDe`) |
 | Lo que Meta contesta sola: el saludo y los botones de un anuncio (§40) | `api-rest/src/conversaciones/respuestas-automaticas.ts` |

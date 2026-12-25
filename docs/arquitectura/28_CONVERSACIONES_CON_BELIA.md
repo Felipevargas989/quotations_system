@@ -2212,3 +2212,18 @@ visualizar?»*. Antes eran un enlace que había que pinchar. Sin migración.
 Felipe: *«en los ensayos ya escribo como cliente, entonces la viñeta aparte no entiendo el
 sentido»*. Un ensayo ya no tiene las pestañas «Responder» y «Nota interna»: se escribe como
 el cliente y contesta BelIA. Los chats de clientes no cambian. Sin migración.
+
+## 68. Enviado, entregado y leído (25-12-2026)
+
+Felipe: *«siempre aparece la fotito de la persona cuando ya leyó mi mensaje, ¿eso podrá
+aparecer?»*. La foto no, porque Meta la da solo en Instagram: van los tickets de WhatsApp
+junto a la hora (`Tickets.tsx`). Migración 275: `entregado_en` y `leido_en`.
+
+- **✓ enviado, ✓✓ entregado, ✓✓ celeste leído.** Al pasar el cursor dice la hora.
+- **WhatsApp** avisa por mensaje, en los `statuses` que ya llegaban. Quien tiene apagada la
+  confirmación de lectura queda en entregado.
+- **Messenger** avisa «todo hasta esta hora» (`message_deliveries` y `message_reads`) e
+  **Instagram**, el último mensaje visto (`messaging_seen`), sin la entrega. Los tres se
+  marcan en la app de Meta; conectar de nuevo la página también los pide.
+- **Lo mandado antes** queda en ✓: Meta avisa una sola vez.
+- **Corre aparte** (`recibos.ts`): si falla, no hace que Meta repita un mensaje.

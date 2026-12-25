@@ -44,6 +44,7 @@ import {
   explicarErrorDeMeta,
   MetaClient,
 } from './meta/meta.client';
+import { recibosDelAviso } from './meta/recibos';
 import {
   fallosDeWhatsapp,
   telefonoDelChat,
@@ -52,6 +53,7 @@ import {
 import type { MotivoDeCierre } from './motivos';
 import { NombreDelContacto } from './nombre-del-contacto';
 import { conLaMarca, quePide } from './para-el-equipo';
+import { Recibos } from './recibos';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
@@ -97,6 +99,7 @@ export class ConversacionesService {
     this.logger.setContext(ConversacionesService.name);
     this.nombres = new NombreDelContacto(repo, meta, salida);
     this.automaticas = new RespuestasAutomaticas(repo, meta, salida);
+    this.recibos = new Recibos(repo, logger);
     this.sola.conectar(
       async (canal, chat, texto, pdf) =>
         (await this.salida.salir(canal, chat, texto, null, pdf)) === null,
@@ -106,6 +109,7 @@ export class ConversacionesService {
   private readonly anuncios = new AnunciosSueltos();
   private readonly nombres: NombreDelContacto;
   private readonly automaticas: RespuestasAutomaticas;
+  private readonly recibos: Recibos;
 
   private variable(nombre: string): string {
     return (this.config.get<string>(nombre) ?? '').trim();
@@ -145,6 +149,7 @@ export class ConversacionesService {
     for (const mensaje of this.anuncios.poner(cuerpo, mensajesDelAviso(cuerpo)))
       await this.guardarLoQueLlega(mensaje);
     for (const fallo of fallosDeWhatsapp(cuerpo)) await this.noLlego(fallo);
+    void this.recibos.anotar(recibosDelAviso(cuerpo));
     return 'recibido';
   }
 

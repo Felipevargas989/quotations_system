@@ -104,7 +104,7 @@ describe('la llave del usuario del sistema y su Instagram', () => {
     expect(JSON.parse(f.mock.calls[1][1]?.body as string)).toMatchObject({
       object: 'instagram',
       callback_url: 'https://e/meta',
-      fields: ['messages'],
+      fields: ['messages', 'messaging_seen'],
     });
     jest.restoreAllMocks();
     f = responde([
