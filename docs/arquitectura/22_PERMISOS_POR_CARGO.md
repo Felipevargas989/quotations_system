@@ -805,3 +805,5 @@ catálogo · Administración · Tipos de cliente.
   cada cargo («3 de 6»). «Abrir todas» arriba a la izquierda.
 - «Enseñar a BelIA» va en Conversaciones; el permiso `belia`, la ventanita de chat de
   toda Eventia, en Administración.
+- **Qué deja hacer cada uno** sale al pasar el cursor por su nombre: es el `detalle` del
+  catálogo, obligatorio. Al cambiar lo que abre un permiso se cambia su frase.

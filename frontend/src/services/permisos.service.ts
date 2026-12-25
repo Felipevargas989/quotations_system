@@ -14,9 +14,11 @@ export interface CeldaDePermiso {
 
 export interface FilaDePermisos {
   clave: Permiso;
-  /** comercial, operacion, facturacion o administracion. */
+  /** La sección de la pantalla (doc 22 §15). */
   area: string;
   nombre: string;
+  /** Qué deja hacer. Un motor anterior no lo manda. */
+  detalle?: string;
   /** 'fijo': Mi empresa y Usuarios. 'plan': el plan no lo trae. 'dueno':
    *  reservado al súper administrador de la empresa (doc 22 §10). */
   candado: "fijo" | "plan" | "dueno" | null;

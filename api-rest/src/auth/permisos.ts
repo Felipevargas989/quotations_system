@@ -89,6 +89,8 @@ export type DefinicionDePermiso = {
   area: Area;
   /** Como lo lee Felipe en la pantalla. */
   nombre: string;
+  /** Qué deja hacer: sale al pasar el cursor por el nombre. Sin jerga. */
+  detalle: string;
   /** Los cargos que lo traen prendido de fábrica: los de hoy. */
   fabrica: readonly UserRole[];
   /** El derecho del plan o del módulo que lo trae; sin él, va con candado. */
@@ -133,6 +135,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'requerimientos',
     area: 'ventas',
     nombre: 'Requerimientos',
+    detalle:
+      'Entrar a Requerimientos: anotar lo que pide un cliente, editarlo y armarlo con «Crear con IA».',
     fabrica: CARGOS,
     derecho: null,
   },
@@ -140,6 +144,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'cotizaciones',
     area: 'ventas',
     nombre: 'Cotizaciones',
+    detalle:
+      'Entrar a Cotizaciones: el tablero, la ficha y el cotizador; enviarlas por correo, hacerles seguimiento y usar menús y paquetes guardados.',
     fabrica: CARGOS,
     derecho: null,
   },
@@ -147,6 +153,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'consultas',
     area: 'ventas',
     nombre: 'Consultas',
+    detalle:
+      'Ver las consultas que llegan por la web, convertirlas en requerimiento o descartarlas.',
     fabrica: CARGOS,
     derecho: 'consultas',
   },
@@ -154,6 +162,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'conversaciones',
     area: 'conversaciones',
     nombre: 'Conversaciones',
+    detalle:
+      'Entrar a Conversaciones: leer los chats de los canales que tenga prendidos, contestar, tomar, asignar, anotar y cerrar.',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
   },
@@ -163,6 +173,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'conversaciones_reservar',
     area: 'conversaciones',
     nombre: 'Reservar y cobrar desde el chat',
+    detalle:
+      'Desde un chat: reservar la cabaña en Aloha, mandar el link de pago y liberarla. Necesita «Conversaciones».',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
   },
@@ -172,6 +184,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'conversaciones_canales',
     area: 'conversaciones',
     nombre: 'Configurar canales y avisos',
+    detalle:
+      'Conectar y desconectar WhatsApp, Messenger e Instagram, elegir cómo atiende BelIA en cada uno y los avisos al equipo.',
     fabrica: [A],
     derecho: 'conversaciones',
     reservado: true,
@@ -183,6 +197,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'belia_ensenar',
     area: 'conversaciones',
     nombre: 'Enseñar a BelIA',
+    detalle:
+      'Escribir las reglas de BelIA y sus respuestas guardadas, aprobar lo que propone aprender y ensayar con ella.',
     fabrica: [A],
     derecho: 'conversaciones',
     reservado: true,
@@ -191,6 +207,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'clientes',
     area: 'ventas',
     nombre: 'Clientes',
+    detalle:
+      'Entrar a Clientes: la ficha con su historial, editar y borrar clientes, sus contactos, tipos, documentos y convenio.',
     fabrica: [V, O, A],
     derecho: null,
   },
@@ -198,6 +216,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'belia',
     area: 'administracion',
     nombre: 'BelIA',
+    detalle:
+      'Usar la ventanita de chat de BelIA dentro de Eventia. No tiene que ver con los chats de los clientes.',
     fabrica: CARGOS,
     derecho: 'asistente',
   },
@@ -207,6 +227,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'calendario',
     area: 'eventos',
     nombre: 'Calendario',
+    detalle: 'Ver el Calendario con los eventos.',
     fabrica: CARGOS,
     derecho: 'calendario',
   },
@@ -214,6 +235,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'postventa',
     area: 'eventos',
     nombre: 'Post-Venta',
+    detalle:
+      'Entrar a Post-Venta: plan de pagos, registrar pagos y reembolsos, comprobantes, documentos, ficha de cocina y marcar el evento realizado.',
     fabrica: [O, A],
     derecho: 'post_venta',
   },
@@ -224,6 +247,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'pagos_ordenar',
     area: 'eventos',
     nombre: 'Ordenar pagos (varita)',
+    detalle:
+      'Usar la varita que reordena las cuotas de un evento que ya tiene pagos. Necesita «Post-Venta».',
     fabrica: [O, A],
     derecho: 'post_venta',
   },
@@ -231,6 +256,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'proveedores',
     area: 'compras',
     nombre: 'Proveedores e inventario',
+    detalle:
+      'Entrar a Proveedores y a Inventario: proveedores, insumos, mobiliario, recursos, compras y costos.',
     fabrica: [O, A],
     derecho: 'logistica',
   },
@@ -245,6 +272,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'boletas',
     area: 'facturacion',
     nombre: 'Boletas y facturas del tarifario',
+    detalle:
+      'Hacer boletas y facturas con los precios del tarifario, y ver las cabañas por boletear y registrar sus pagos. Lo de recepción pasa por aprobación.',
     fabrica: [R, O, A],
     derecho: 'facturacion',
   },
@@ -252,6 +281,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_eventos',
     area: 'facturacion',
     nombre: 'Facturar eventos',
+    detalle:
+      'Ver «Por facturar», cargar las órdenes de compra y emitir las facturas de los eventos.',
     fabrica: [O, A],
     derecho: 'facturacion',
   },
@@ -264,6 +295,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_ya_facturado',
     area: 'facturacion',
     nombre: 'Marcar «Ya está facturado»',
+    detalle:
+      'Sacar un evento de «Por facturar» sin emitir nada, porque se facturó fuera de Eventia.',
     fabrica: [A],
     derecho: 'facturacion',
     reservado: true,
@@ -272,6 +305,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_documentos',
     area: 'facturacion',
     nombre: 'Documentos y reporte',
+    detalle:
+      'Ver los documentos emitidos y su reporte, bajar el PDF y el XML, las notas de venta y las facturas recibidas de proveedores.',
     fabrica: [O, A],
     derecho: 'facturacion',
   },
@@ -279,6 +314,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_notas',
     area: 'facturacion',
     nombre: 'Anular o rebajar',
+    detalle:
+      'Emitir notas de crédito y de débito para anular o corregir un documento.',
     fabrica: [A],
     derecho: 'facturacion',
   },
@@ -286,6 +323,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_ajustes',
     area: 'facturacion',
     nombre: 'Tarifario y conexión',
+    detalle:
+      'Cambiar los precios del tarifario y revisar la conexión con facturacion.cl.',
     fabrica: [A],
     derecho: 'facturacion',
   },
@@ -296,6 +335,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'caja_recepcion',
     area: 'caja',
     nombre: 'Caja de recepción',
+    detalle:
+      'Abrir la caja del turno y cerrarla contando la plata, sin ver lo esperado.',
     fabrica: [R, A],
     derecho: 'facturacion',
   },
@@ -303,6 +344,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'caja_revision',
     area: 'caja',
     nombre: 'Revisar cierres de caja',
+    detalle:
+      'Ver cada cierre con lo contado, lo esperado y la diferencia, corregirlo y marcarlo revisado.',
     fabrica: [A],
     derecho: 'facturacion',
   },
@@ -314,6 +357,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'caja_movimientos',
     area: 'caja',
     nombre: 'Anotar movimientos de caja',
+    detalle: 'Ver la caja abierta y anotar ingresos y retiros de plata.',
     fabrica: [O, A],
     derecho: 'facturacion',
   },
@@ -326,6 +370,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'caja_gastos',
     area: 'caja',
     nombre: 'Anotar gastos de caja',
+    detalle:
+      'Ver la caja abierta y anotar lo que se paga con esa plata, como un taxi.',
     fabrica: [R, O, A],
     derecho: 'facturacion',
   },
@@ -336,6 +382,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_vendido',
     area: 'facturacion',
     nombre: 'Pulseras',
+    detalle:
+      'Entregar pulseras a recepción, ver cuántas quedan y ver lo vendido por producto.',
     fabrica: [O, A],
     derecho: 'facturacion',
   },
@@ -347,6 +395,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'facturacion_solicitudes',
     area: 'facturacion',
     nombre: 'Aprobar y emitir solicitudes',
+    detalle:
+      'Revisar las boletas y facturas que pide recepción, y emitirlas o rechazarlas.',
     fabrica: [O, A],
     derecho: 'facturacion',
   },
@@ -354,6 +404,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'dashboard',
     area: 'administracion',
     nombre: 'Dashboard',
+    detalle:
+      'Ver el Dashboard con las ventas, los ingresos y los resultados de la empresa.',
     fabrica: [A],
     derecho: null,
   },
@@ -366,6 +418,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'dashboard_operativo',
     area: 'administracion',
     nombre: 'Dashboard operativo',
+    detalle:
+      'Ver lo que falta para los próximos eventos: gente por conseguir, proveedores por coordinar y otros pendientes.',
     fabrica: [A],
     derecho: null,
   },
@@ -380,6 +434,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'catalogo',
     area: 'compras',
     nombre: 'Catálogo: recetas y costos',
+    detalle:
+      'Entrar al Catálogo y trabajar las recetas y los costos. No cambia nombres ni precios.',
     fabrica: [A],
     derecho: null,
   },
@@ -387,6 +443,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'catalogo_productos',
     area: 'compras',
     nombre: 'Catálogo: productos y precios',
+    detalle:
+      'Crear, renombrar, poner precio, ordenar y borrar productos y servicios del Catálogo.',
     fabrica: [A],
     derecho: null,
     reservado: true,
@@ -395,6 +453,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'personal',
     area: 'administracion',
     nombre: 'Personal',
+    detalle:
+      'Entrar a Personal: fichas, turnos y planificación, propinas, liquidaciones y nómina de pagos.',
     fabrica: [A],
     derecho: 'personal',
   },
@@ -402,6 +462,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'marketing',
     area: 'ventas',
     nombre: 'Marketing',
+    detalle:
+      'Entrar a Marketing: crear campañas de correo, armar las listas y enviarlas.',
     fabrica: [A],
     derecho: 'marketing',
   },
@@ -409,6 +471,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'oportunidades',
     area: 'ventas',
     nombre: 'Oportunidades',
+    detalle:
+      'Entrar a Oportunidades: ver licitaciones y compras ágiles, analizar las bases y armar la postulación.',
     fabrica: [A],
     derecho: 'oportunidades',
   },
@@ -416,6 +480,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'encuestas',
     area: 'eventos',
     nombre: 'Encuestas de satisfacción',
+    detalle:
+      'Ver las respuestas de las encuestas de satisfacción y cambiar sus preguntas.',
     fabrica: [A],
     derecho: 'encuestas',
   },
@@ -426,6 +492,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'mi_empresa',
     area: 'administracion',
     nombre: 'Mi empresa',
+    detalle:
+      'Cambiar la marca, los correos, el formulario web, la guía de la casa y el plan.',
     fabrica: [A],
     derecho: null,
     fijo: true,
@@ -434,6 +502,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     clave: 'usuarios',
     area: 'administracion',
     nombre: 'Gestión de usuarios y permisos',
+    detalle:
+      'Crear usuarios, cambiarles el cargo y mover los interruptores de esta tabla.',
     fabrica: [A],
     derecho: null,
     fijo: true,
