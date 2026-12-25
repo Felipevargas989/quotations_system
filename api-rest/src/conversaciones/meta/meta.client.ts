@@ -23,7 +23,14 @@ export class ErrorDeMeta extends Error {
 }
 
 /** Lo que dijo Meta, para quien atiende (códigos de su documentación). */
-export function explicarErrorDeMeta(codigo?: number, sub?: number): string {
+export function explicarErrorDeMeta(
+  codigo?: number,
+  sub?: number,
+  mensaje?: string,
+): string {
+  // Viene sin subcódigo: solo el texto nombra el permiso (doc 28 §60).
+  if (codigo === 10 && mensaje?.includes('pages_messaging'))
+    return 'La llave de Facebook de este canal no sirve para escribirles a los clientes. Hay que volver a conectar la página con la llave de Messenger, en Canales.';
   if (
     codigo === 131047 ||
     (codigo === 10 && [2534022, 2018278, 2018065].includes(sub ?? 0))
@@ -57,6 +64,9 @@ export type PaginaConectable = {
   /** La de la página: puede salir de una llave de usuario del sistema. */
   llave: string;
   instagram: { id: string; nombre: string } | null;
+  /** Salió del usuario del sistema: Meta no la deja contestar por Messenger
+   *  a los clientes mientras la app no tenga su revisión (doc 28 §60). */
+  soloInstagram?: boolean;
 };
 
 type PaginaDeMeta = {
@@ -131,7 +141,11 @@ export class MetaClient {
           (e?.code === 190 ? '' : `: ${(e?.message ?? '').slice(0, 200)}`),
       );
       throw new ErrorDeMeta(
-        explicarErrorDeMeta(json.error?.code, json.error?.error_subcode),
+        explicarErrorDeMeta(
+          json.error?.code,
+          json.error?.error_subcode,
+          json.error?.message,
+        ),
         json.error?.code ?? null,
       );
     }
@@ -423,7 +437,10 @@ export class MetaClient {
       };
     }>(llave, '/debug_token', { method: 'GET', input_token: llave });
     if (data?.is_valid && ['SYSTEM_USER', 'USER'].includes(data.type ?? ''))
-      return this.paginaDelUsuario(llave);
+      return {
+        ...(await this.paginaDelUsuario(llave)),
+        ...(data.type === 'SYSTEM_USER' && { soloInstagram: true }),
+      };
     if (
       data?.type !== 'PAGE' ||
       !data.is_valid ||
@@ -439,8 +456,7 @@ export class MetaClient {
     };
   }
 
-  /** Una llave de usuario del sistema no vence y sirve para todo: de ella
-   *  sale la llave de su página (doc 28 §55). */
+  /** De la llave de un usuario sale la de su página (doc 28 §55). */
   private async paginaDelUsuario(llave: string): Promise<PaginaConectable> {
     const { data = [] } = await this.pedir<{
       data?: (PaginaDeMeta & { access_token?: string })[];
