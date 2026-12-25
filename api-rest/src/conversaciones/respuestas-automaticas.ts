@@ -5,7 +5,8 @@ import type {
   ConversacionesRepository,
   Mensaje,
 } from './conversaciones.repository';
-import { resumenDe } from './meta/entrada';
+import { MAXIMO_DE_INSTAGRAM } from './meta/en-partes';
+import { resumenDe, type MensajeQueLlega } from './meta/entrada';
 import type { MetaClient } from './meta/meta.client';
 import type { SalidaDelChat } from './salida.service';
 
@@ -59,6 +60,64 @@ export function automaticas(
   });
 }
 
+// INSTAGRAM SÍ LAS AVISA (§69, 25-12-2026), igual que lo que escribe alguien
+// en la app. También avisa lo que mandó Eventia, a veces con otro id.
+
+/** Hasta dónde se mira atrás para saber de quién es. */
+const ATRAS_MS = 10 * 60_000;
+/** Cuánto puede tardar el aviso de algo nuestro: un PDF se sube primero. */
+const ECO_MS = 2 * 60_000;
+/** El mensaje del cliente puede venir guardándose. Meta espera 5 segundos. */
+const OTRA_MIRADA_MS = 1_500;
+
+type QueSale = Pick<MensajeQueLlega, 'texto' | 'adjuntos' | 'enviadoEn'>;
+type Reciente = Pick<
+  Mensaje,
+  'sentido' | 'autor' | 'autor_nombre' | 'texto' | 'adjuntos' | 'enviado_en'
+>;
+
+/** De quién es algo que salió por Instagram. */
+export function deQuienEs(
+  m: QueSale,
+  recientes: Reciente[],
+): 'eventia' | 'meta' | 'equipo' {
+  const hora = Date.parse(m.enviadoEn);
+  const deEventia = (r: Reciente) => {
+    if (r.sentido !== 'sale' || r.autor === 'afuera') return false;
+    if (Math.abs(hora - Date.parse(r.enviado_en)) > ECO_MS) return false;
+    if (!m.texto)
+      return (
+        m.adjuntos.some((a) => a.tipo === 'file') &&
+        !!r.adjuntos?.some((a) => a.tipo === 'file')
+      );
+    const nuestro = r.texto ?? '';
+    return (
+      nuestro.trim() === m.texto.trim() ||
+      // Una larga sale en partes, y cada una avisa por su cuenta.
+      (Buffer.byteLength(nuestro) > MAXIMO_DE_INSTAGRAM &&
+        nuestro.includes(m.texto.trim()))
+    );
+  };
+  if (recientes.some(deEventia)) return 'eventia';
+
+  // Las de un anuncio son un texto o una tarjeta; una foto la manda alguien.
+  const puedeSer = m.texto
+    ? !m.adjuntos.length
+    : m.adjuntos.length > 0 && m.adjuntos.every((a) => a.tipo === 'template');
+  const hayAlguien = recientes.some(
+    (r) =>
+      r.sentido === 'sale' &&
+      (r.autor === 'persona' || (r.autor === 'afuera' && !esAutomatica(r))),
+  );
+  const alTiro = recientes.some((r) => {
+    const pasaron = hora - Date.parse(r.enviado_en);
+    return (
+      r.sentido === 'entra' && pasaron >= -ANTES_MS && pasaron <= DESPUES_MS
+    );
+  });
+  return puedeSer && !hayAlguien && alTiro ? 'meta' : 'equipo';
+}
+
 export class RespuestasAutomaticas {
   private readonly logger = new Logger(RespuestasAutomaticas.name);
   /** Hasta qué mensaje del cliente se buscó, por chat. */
@@ -69,6 +128,33 @@ export class RespuestasAutomaticas {
     private readonly meta: MetaClient,
     private readonly salida: SalidaDelChat,
   ) {}
+
+  /** Lo que salió por Instagram y no lo escribió nadie. Verdadero si ya quedó
+   *  resuelto: el chat no pasa a ser del equipo. */
+  async esDeNadie(canal: Canal, m: MensajeQueLlega): Promise<boolean> {
+    if (canal.tipo !== 'instagram' || m.sentido !== 'sale') return false;
+    const mirar = async () => {
+      const desde = new Date(Date.parse(m.enviadoEn) - ATRAS_MS).toISOString();
+      const chat = await this.repo.recientesDe(canal, m.contacto, desde);
+      return { id: chat?.id, es: deQuienEs(m, chat?.mensajes ?? []) };
+    };
+    let { id, es } = await mirar();
+    if (es === 'equipo') {
+      await new Promise((listo) => setTimeout(listo, OTRA_MIRADA_MS));
+      ({ id, es } = await mirar());
+    }
+    if (es === 'equipo' || !id) return false;
+    if (es === 'meta')
+      await this.repo.anotarAutomatica(canal.company_id, id, {
+        id_externo: m.id,
+        texto: m.texto,
+        adjuntos: m.adjuntos,
+        autor_nombre: AUTOMATICA,
+        enviado_en: m.enviadoEn,
+        resumen: resumenDe(m.texto, m.adjuntos),
+      });
+    return true;
+  }
 
   alLlegar(canal: Canal, id: number, contacto: string): void {
     if (!DE_LA_PAGINA.has(canal.tipo)) return;

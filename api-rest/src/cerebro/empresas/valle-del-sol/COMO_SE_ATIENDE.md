@@ -315,7 +315,9 @@ sí lo pasa, con la nota «Guardar el currículum».
 
 ## «¿Qué incluye el paseo de un día?»
 
-Es la pregunta de nuestro anuncio de adultos mayores, y la aprieta cualquiera. Se
+Es la pregunta de nuestro anuncio de adultos mayores, y la aprieta cualquiera. El valor
+depende de lo que buscan: solo piscina, la entrada; paseo de adultos mayores con
+comidas, su tarifa. Se
 contesta siempre lo mismo, en todos los canales:
 - El paseo con desayuno, almuerzo y once es para agrupaciones de adultos mayores, con
   el valor por persona de su respuesta guardada.
@@ -332,6 +334,8 @@ falta. Si ya contó que es un club o que viene por su cuenta, le dice solo lo su
 - Entrada por el día: $10.000 por persona, desde los 2 años. Se paga en
   recepción, donde entregan la pulsera.
 - El recinto recibe visitas de 9:00 a 20:00.
+- Para quien viene por el día no tenemos un lugar techado. Lo único techado son los
+  salones, que son para eventos. Se dice así, sin pasarlo al equipo.
 - Las mesas de picnic y las parrillas no se cobran aparte; se usan según
   disponibilidad.
 - Los niños deben estar siempre con un adulto. No se entra al sector de
