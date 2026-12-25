@@ -2227,3 +2227,21 @@ junto a la hora (`Tickets.tsx`). Migración 275: `entregado_en` y `leido_en`.
   marcan en la app de Meta; conectar de nuevo la página también los pide.
 - **Lo mandado antes** queda en ✓: Meta avisa una sola vez.
 - **Corre aparte** (`recibos.ts`): si falla, no hace que Meta repita un mensaje.
+
+## 69. Lo que sale solo por Instagram no es del equipo (25-12-2026)
+
+En el monitoreo del 25-12, BelIA se quedaba callada en Instagram. A diferencia de Messenger
+(§40), Instagram sí avisa lo que contesta Meta, y Eventia lo tomaba como de una persona: el
+chat pasaba a «persona» sin nadie a cargo. Sin migración.
+
+- **La respuesta de Meta** se reconoce como en el §40: sale entre 5 segundos antes y 9
+  después del cliente. Medido ese día: de 0,6 a 5,8. Tiene que ser un texto o una tarjeta, y
+  que nadie del equipo haya escrito en los últimos 10 minutos. Queda firmada «Respuesta
+  automática de Meta» y el chat sigue como estaba.
+- **El eco de Eventia** también llega: el PDF que mandó BelIA volvió con otro id y le quitó
+  el chat. Si calza con algo nuestro de los últimos 2 minutos, no se guarda.
+- **Si no se reconoce**, se mira otra vez a los 1,5 segundos, porque el mensaje del cliente
+  puede venir guardándose. Después de eso, es del equipo.
+- Los chats que ya quedaron en «persona» no cambian solos.
+- **El lugar techado** (Felipe: *«no tenemos lugar techado aún, solo salones»*): BelIA lo
+  dice, en vez de pasarlo al equipo.

@@ -3,6 +3,7 @@ import type { Canal, Conversacion } from '../conversaciones.repository';
 import {
   AUTOMATICA,
   automaticas,
+  deQuienEs,
   RespuestasAutomaticas,
   type DeLaPagina,
 } from '../respuestas-automaticas';
@@ -89,5 +90,83 @@ describe('lo que Meta contesta sola', () => {
     expect(esDeMeta('https://www.facebook.com/ads/image/?d=A')).toBe(true);
     expect(esDeMeta('https://www.facebook.com/l.php?u=x')).toBe(false);
     expect(esDeMeta('http://www.facebook.com/ads/image/?d=A')).toBe(false);
+  });
+});
+
+describe('lo que sale por Instagram (§69)', () => {
+  const a = (seg: number) => new Date(T + seg * 1000).toISOString();
+  const fila = (seg: number, o: object) =>
+    ({
+      sentido: 'sale',
+      autor: 'belia',
+      autor_nombre: 'BelIA',
+      texto: null,
+      adjuntos: [],
+      enviado_en: a(seg),
+      ...o,
+    }) as never;
+  const cliente = (seg: number) =>
+    fila(seg, { sentido: 'entra', autor: 'cliente', texto: '¿Cuánto cuesta?' });
+  const sale = (seg: number, texto: string | null, tipo?: string) => ({
+    texto,
+    adjuntos: tipo ? [{ tipo, url: null }] : [],
+    enviadoEn: a(seg),
+  });
+
+  it('la que contesta Meta al tiro, con texto o tarjeta', () => {
+    expect(deQuienEs(sale(1, 'Con gusto'), [cliente(0)])).toBe('meta');
+    expect(deQuienEs(sale(2, null, 'template'), [cliente(0)])).toBe('meta');
+  });
+
+  it('del equipo: más tarde, sin cliente, con foto o si ya atiende alguien', () => {
+    expect(deQuienEs(sale(47, 'Hola'), [cliente(0)])).toBe('equipo');
+    expect(deQuienEs(sale(1, 'Seguimiento'), [])).toBe('equipo');
+    expect(deQuienEs(sale(3, null, 'image'), [cliente(0)])).toBe('equipo');
+    const alguien = fila(-60, { autor: 'persona', autor_nombre: 'Ana' });
+    expect(deQuienEs(sale(3, 'Ya'), [alguien, cliente(0)])).toBe('equipo');
+  });
+
+  it('el eco del PDF y de las partes de un texto largo es de Eventia', () => {
+    const pdf = fila(15, { texto: 'Va', adjuntos: [{ tipo: 'file' }] });
+    expect(deQuienEs(sale(20, null, 'file'), [cliente(0), pdf])).toBe(
+      'eventia',
+    );
+    const larga = fila(15, { texto: `${'a'.repeat(1100)} chao` });
+    expect(deQuienEs(sale(17, 'chao'), [larga])).toBe('eventia');
+    // Una persona que repite una palabra de un mensaje corto sigue siendo ella.
+    const corta = fila(15, { texto: 'Hola, buenas' });
+    expect(deQuienEs(sale(30, 'Hola'), [corta])).toBe('equipo');
+  });
+
+  it('espera al mensaje del cliente que viene guardándose, y la firma', async () => {
+    jest.useFakeTimers();
+    try {
+      const repo = {
+        recientesDe: jest
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValue({ id: 7, mensajes: [cliente(0)] }),
+        anotarAutomatica: jest.fn(),
+      };
+      const r = new RespuestasAutomaticas(
+        repo as never,
+        {} as never,
+        {} as never,
+      );
+      const eco = { ...sale(1, 'Con gusto'), id: 'e', sentido: 'sale' };
+      const canal = (tipo: string) => ({ tipo, company_id: 1 }) as Canal;
+      expect(await r.esDeNadie(canal('whatsapp'), eco as never)).toBe(false);
+      expect(repo.recientesDe).not.toHaveBeenCalled();
+      const espera = r.esDeNadie(canal('instagram'), eco as never);
+      await jest.advanceTimersByTimeAsync(2000);
+      expect(await espera).toBe(true);
+      expect(repo.anotarAutomatica).toHaveBeenCalledWith(
+        1,
+        7,
+        expect.objectContaining({ id_externo: 'e', autor_nombre: AUTOMATICA }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -185,6 +185,7 @@ export class ConversacionesService {
     // Si el original es de antes de conectar, se guarda como llega.
     if (m.editado && (await this.repo.corregir(canal, m))) return;
 
+    if (await this.automaticas.esDeNadie(canal, m)) return;
     const r = await this.repo.recibir(canal, m);
     // Alguien del equipo contestó desde el teléfono.
     if (r.nuevo && m.sentido === 'sale')
