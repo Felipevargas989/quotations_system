@@ -181,6 +181,7 @@ describe('PermisosService', () => {
       expect(deCamila).toContain('facturacion_eventos');
       // Y nada más cambia.
       const reservados = [
+        'conversaciones_canales',
         'belia_ensenar',
         'catalogo_productos',
         'facturacion_ya_facturado',
@@ -545,6 +546,25 @@ describe('PermisosService', () => {
       });
       await delDueno.service.canalPrivado(conModulo, 3, ['auth-felipe']);
       expect(delDueno.rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('con súper administrador, solo esa persona decide quién ve cada canal', async () => {
+      for (const soloPara of [null, ['auth-camila']]) {
+        olvidarDueno(EMPRESA);
+        const { service, rpc } = armar([], { soloPara, dueno: 'auth-felipe' });
+        const editable = async (id: string) =>
+          (await service.pantalla(EMPRESA, conModulo.derechos, id)).canales[0]
+            .editable;
+        expect(await editable('auth-camila')).toBe(false);
+        expect(await editable('auth-felipe')).toBe(true);
+        await expect(
+          service.canalPrivado(camila, 3, null),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(
+          service.cambiarCanal(camila, UserRole.RECEPCION, 3, false),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(rpc).not.toHaveBeenCalled();
+      }
     });
 
     it('no se elige a alguien de otra empresa, ni un canal ajeno', async () => {

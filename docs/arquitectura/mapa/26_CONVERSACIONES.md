@@ -52,9 +52,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/responder` | permiso `conversaciones` | Manda un texto por el canal. Si Meta dice que no, queda guardado como «No salió» con su motivo |
 | `POST /conversaciones/:id/sugerencia` | permiso `conversaciones` | La respuesta que sugiere BelIA al último mensaje del cliente; si no existe, la escribe (gasta IA). `lista`, `espera`, `nada`, `sin_cupo` o `no_pudo` |
 | `PATCH /conversaciones/:id/sugerencia/:cual/descartar` | permiso `conversaciones` | La persona no la quiso |
-| `POST /conversaciones/:id/reserva/:cual` | permiso `conversaciones` | Aprueba la reserva que dejó lista BelIA y la crea en Aloha (doc 28 §22) |
-| `POST /conversaciones/:id/reserva/:cual/link` | permiso `conversaciones` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
-| `POST /conversaciones/:id/reserva/:cual/liberar` | permiso `conversaciones` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
+| `POST /conversaciones/:id/reserva/:cual` | permisos `conversaciones` y `conversaciones_reservar` | Aprueba la reserva que dejó lista BelIA y la crea en Aloha (doc 28 §22) |
+| `POST /conversaciones/:id/reserva/:cual/link` | permisos `conversaciones` y `conversaciones_reservar` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
+| `POST /conversaciones/:id/reserva/:cual/liberar` | permisos `conversaciones` y `conversaciones_reservar` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
 | `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
 | `POST /conversaciones/:id/cotizacion/:cual` | permiso `conversaciones`, y `cotizaciones` de ese tipo de cliente | Crea el cliente y la cotización armada con lo que juntó BelIA (gasta IA, hasta un minuto) |
 | `POST /conversaciones/:id/cotizacion/:cual/enviar` | igual | Manda su PDF por el chat y la deja «Enviada» |
@@ -65,10 +65,10 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
-| `GET /conversaciones/avisos` | administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
-| `PUT /conversaciones/avisos` | administrador | Guardarlo |
-| `GET /conversaciones/avisos/muestra` | administrador | Los tres textos como saldrían ahora, sin mandarlos |
-| `POST /conversaciones/avisos/ahora` | administrador | Mandarlos ahora |
+| `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
+| `PUT /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Guardarlo |
+| `GET /conversaciones/avisos/muestra` | permiso `conversaciones_canales`, reservado al súper administrador | Los tres textos como saldrían ahora, sin mandarlos |
+| `POST /conversaciones/avisos/ahora` | permiso `conversaciones_canales`, reservado al súper administrador | Mandarlos ahora |
 | `GET /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Las reglas para los clientes y lo que no supo (§43) |
 | `POST /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Una regla nueva, desde cero o desde una pregunta |
 | `PATCH /conversaciones/ensenar/:id` | permiso `belia_ensenar`, reservado al súper administrador | Cambiarla: la anterior queda olvidada |
@@ -79,10 +79,10 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/respuestas` | permiso `conversaciones` | Guardar una nueva |
 | `PATCH /conversaciones/respuestas/:id` | permiso `conversaciones` | Cambiar una; las que usa BelIA, solo el administrador |
 | `DELETE /conversaciones/respuestas/:id` | permiso `conversaciones` | Eliminar una |
-| `POST /conversaciones/canales` | administrador | Conecta la página de la llave (o del usuario del sistema) y su Instagram (`meta/activar-avisos.ts`) |
-| `POST /conversaciones/canales/whatsapp` | administrador | Conecta un número de WhatsApp de la API oficial, sin sacarlo de donde está (doc 28 §27) |
-| `PATCH /conversaciones/canales/:id` | administrador | Nombre y cómo atiende BelIA en ese canal (doc 28 §31) |
-| `DELETE /conversaciones/canales/:id` | administrador | Desconecta y borra la llave; los chats quedan |
+| `POST /conversaciones/canales` | permiso `conversaciones_canales`, reservado al súper administrador | Conecta la página de la llave (o del usuario del sistema) y su Instagram (`meta/activar-avisos.ts`) |
+| `POST /conversaciones/canales/whatsapp` | permiso `conversaciones_canales`, reservado al súper administrador | Conecta un número de WhatsApp de la API oficial, sin sacarlo de donde está (doc 28 §27) |
+| `PATCH /conversaciones/canales/:id` | permiso `conversaciones_canales`, reservado al súper administrador | Nombre y cómo atiende BelIA en ese canal (doc 28 §31) |
+| `DELETE /conversaciones/canales/:id` | permiso `conversaciones_canales`, reservado al súper administrador | Desconecta y borra la llave; los chats quedan |
 | `GET /conversaciones/meta` | pública | Meta comprueba la dirección con `META_VERIFY_TOKEN` |
 | `POST /conversaciones/meta` | pública, con firma | Los avisos de Meta |
 
