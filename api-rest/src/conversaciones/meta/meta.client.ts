@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DeLaPagina } from '../respuestas-automaticas';
+import { enPartes, MAXIMO_DE_INSTAGRAM } from './en-partes';
 import type { TipoDeCanal } from './entrada';
 import { id, lista, obj } from './leer';
 import { esTelefono } from './whatsapp';
@@ -114,8 +115,33 @@ export class MetaClient {
     return json as T;
   }
 
-  /** Manda un texto y devuelve el id del mensaje. */
+  /** Manda un texto y devuelve el id del mensaje. Por Instagram, uno largo
+   *  sale en varios: vale el id del primero. */
   async enviar(
+    llave: string,
+    paginaId: string,
+    contacto: string,
+    texto: string,
+    tipo: TipoDeCanal = 'messenger',
+  ): Promise<string> {
+    if (tipo !== 'instagram')
+      return this.unTexto(llave, paginaId, contacto, texto);
+    const [primera, ...resto] = enPartes(texto, MAXIMO_DE_INSTAGRAM);
+    const mid = await this.unTexto(llave, paginaId, contacto, primera);
+    try {
+      for (const parte of resto)
+        await this.unTexto(llave, paginaId, contacto, parte);
+    } catch (error) {
+      if (!(error instanceof ErrorDeMeta)) throw error;
+      throw new ErrorDeMeta(
+        `Salió solo el comienzo del mensaje: ${error.message}`,
+        error.codigo,
+      );
+    }
+    return mid;
+  }
+
+  private async unTexto(
     llave: string,
     paginaId: string,
     contacto: string,
@@ -134,7 +160,7 @@ export class MetaClient {
     return r.message_id;
   }
 
-  /** Por Messenger el texto y el archivo son dos mensajes. El archivo se sube
+  /** Por Messenger e Instagram el texto y el archivo son dos mensajes. El archivo se sube
    *  antes de decir nada: si Meta no lo recibe, no sale el texto solo. */
   async enviarConArchivo(
     llave: string,
@@ -142,6 +168,7 @@ export class MetaClient {
     contacto: string,
     pdf: { nombre: string; contenido: Buffer },
     texto: string,
+    tipo: TipoDeCanal = 'messenger',
   ): Promise<string> {
     const pagina = encodeURIComponent(paginaId);
     const cuerpo = new FormData();
@@ -158,9 +185,14 @@ export class MetaClient {
     );
     const { attachment_id: archivo } = await this.pedir<{
       attachment_id?: string;
-    }>(llave, `/${pagina}/message_attachments`, cuerpo, TOPE_DE_SUBIDA_MS);
+    }>(
+      llave,
+      `/${pagina}/message_attachments${tipo === 'instagram' ? '?platform=instagram' : ''}`,
+      cuerpo,
+      TOPE_DE_SUBIDA_MS,
+    );
     if (!archivo) throw new ErrorDeMeta('Meta no recibió el archivo.');
-    const mid = await this.enviar(llave, paginaId, contacto, texto);
+    const mid = await this.enviar(llave, paginaId, contacto, texto, tipo);
     try {
       await this.pedir(llave, `/${pagina}/messages`, {
         recipient: { id: contacto },

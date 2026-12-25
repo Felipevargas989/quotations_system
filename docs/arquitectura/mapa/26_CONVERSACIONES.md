@@ -100,6 +100,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - Sin firma válida no se guarda nada.
 - **WhatsApp** (doc 28 §27, `meta/whatsapp.ts`, migración 264): el contacto es su teléfono, o un id si lo oculta. **Nunca se llama a `/register`**: el número ya está registrado y lo usa Aloha. Los archivos se piden con la llave y su id dura 7 días. Un mensaje aceptado puede fallar después: vuelve a «sin responder».
 - El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
+- Todos los canales mandan PDF y cotizan, también Instagram (doc 28 §57). Un texto de más de 1.000 bytes sale por Instagram en varias partes (`meta/en-partes.ts`).
 - Lo que el equipo escribe en Business Suite o en Instagram entra como «Desde Meta» y deja el chat leído.
 - Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.
 - «Sin responder» es que el último mensaje sea del cliente y el chat esté abierto y sin posponer. Leerlo no lo saca de ahí.

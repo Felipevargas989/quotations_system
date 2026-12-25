@@ -1,8 +1,8 @@
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
+import { enPartes } from '../meta/en-partes';
 import { MetaClient } from '../meta/meta.client';
 import { RespuestasGuardadas } from '../respuestas-guardadas.service';
-import { cotizaPorAqui, mandaDocumentos } from '../salida.service';
 import { USUARIO } from './piezas';
 
 /**
@@ -133,19 +133,18 @@ describe('las que puede usar BelIA', () => {
 
   it('solo las prendidas, y con PDF solo donde se mandan', async () => {
     const { servicio } = armar([ADULTOS, { ...ADULTOS, id: 5, belia: false }]);
-    expect(await servicio.paraBelia(1, true, [])).toEqual([
+    expect(await servicio.paraBelia(1, [])).toEqual([
       { ...ADULTOS, ya_salio: false },
     ]);
-    expect(await servicio.paraBelia(1, false, [])).toEqual([]);
   });
 
   it('sabe si el PDF ya salió, y no cuenta el que falló', async () => {
     const { servicio } = armar();
-    expect(await servicio.paraBelia(1, true, salio(PDF.nombre))).toMatchObject([
+    expect(await servicio.paraBelia(1, salio(PDF.nombre))).toMatchObject([
       { id: 4, ya_salio: true },
     ]);
     expect(
-      await servicio.paraBelia(1, true, salio(PDF.nombre, 'fallo')),
+      await servicio.paraBelia(1, salio(PDF.nombre, 'fallo')),
     ).toMatchObject([{ ya_salio: false }]);
   });
 });
@@ -158,7 +157,7 @@ describe('el PDF por Messenger', () => {
   const armarMeta = (falla?: string) => {
     const pedir = jest.fn((_l: string, ruta: string, cuerpo?: unknown) => {
       const c = cuerpo as { message?: { attachment?: object } };
-      const que = ruta.endsWith('message_attachments')
+      const que = ruta.includes('message_attachments')
         ? 'subir'
         : c.message?.attachment
           ? 'archivo'
@@ -171,7 +170,7 @@ describe('el PDF por Messenger', () => {
     const orden: string[] = [];
     const meta = new MetaClient();
     (meta as unknown as { pedir: unknown }).pedir = pedir;
-    return { meta, orden };
+    return { meta, orden, pedir };
   };
   const doc = { nombre: 'a.pdf', contenido: Buffer.from('%PDF') };
 
@@ -189,10 +188,40 @@ describe('el PDF por Messenger', () => {
     expect(orden).toEqual(['subir']);
   });
 
-  it('manda archivos, pero cotizaciones todavía no', () => {
-    expect(mandaDocumentos({ tipo: 'messenger' })).toBe(true);
-    expect(cotizaPorAqui({ tipo: 'messenger' })).toBe(true);
-    expect(cotizaPorAqui({ tipo: 'instagram' })).toBe(false);
-    expect(mandaDocumentos({ tipo: 'instagram' })).toBe(false);
+  it('por Instagram se sube para Instagram', async () => {
+    const { meta, orden, pedir } = armarMeta();
+    await meta.enviarConArchivo('l', 'P', 'C', doc, 'Hola', 'instagram');
+    expect(orden).toEqual(['subir', 'texto', 'archivo']);
+    expect(pedir.mock.calls[0][1]).toBe(
+      '/P/message_attachments?platform=instagram',
+    );
+  });
+
+  it('un texto largo sale en partes por Instagram, y entero por Messenger', async () => {
+    const { meta, orden } = armarMeta();
+    const largo = 'La cabaña está lista. '.repeat(80).trim();
+    await meta.enviar('l', 'P', 'C', largo);
+    expect(orden).toEqual(['texto']);
+    await meta.enviar('l', 'P', 'C', largo, 'instagram');
+    expect(orden).toEqual(['texto', 'texto', 'texto']);
+  });
+});
+
+describe('partir un texto largo', () => {
+  it('corta entre párrafos o frases, sin perder nada ni pasarse', () => {
+    const texto = `${'ñandú '.repeat(100).trim()}.\n\n${'Sí, claro. '.repeat(90).trim()}`;
+    const partes = enPartes(texto, 1000);
+    expect(partes[0].endsWith('ñandú.')).toBe(true);
+    expect(partes[1].endsWith('claro.')).toBe(true);
+    for (const p of partes)
+      expect(Buffer.byteLength(p)).toBeLessThanOrEqual(1000);
+    expect(partes.join(' ').replace(/\s+/g, ' ')).toBe(
+      texto.replace(/\s+/g, ' '),
+    );
+  });
+
+  it('lo corto queda igual y un link enorme no lo cuelga', () => {
+    expect(enPartes('Hola 💛', 1000)).toEqual(['Hola 💛']);
+    expect(enPartes('💛'.repeat(400), 1000).join('')).toBe('💛'.repeat(400));
   });
 });

@@ -57,13 +57,10 @@ import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { RespuestasAutomaticas } from './respuestas-automaticas';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
-import { cotizaPorAqui, SalidaDelChat } from './salida.service';
+import { SalidaDelChat } from './salida.service';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
-
-/** Instagram acepta hasta 1.000 bytes (una tilde pesa dos). */
-export const MAXIMO_DE_INSTAGRAM = 1000;
 
 /** Pasado esto sin escribir, ya no está respondiendo. */
 export const ESCRIBIENDO_MS = 12_000;
@@ -616,13 +613,6 @@ export class ConversacionesService {
     const { conversacion, canal } = await this.exigir(id, user);
     if (!canal.activo)
       throw new BadRequestException('Este canal está desconectado.');
-    if (
-      canal.tipo === 'instagram' &&
-      Buffer.byteLength(texto) > MAXIMO_DE_INSTAGRAM
-    )
-      throw new BadRequestException(
-        'El mensaje es muy largo para Instagram. Sepáralo en dos.',
-      );
 
     // La respuesta guardada de la que partió: su PDF va con el mensaje.
     const pdf = respuesta
@@ -661,8 +651,7 @@ export class ConversacionesService {
       puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
       cotiza_sola: c.cotiza_sola,
       cierra_sola: c.cierra_sola,
-      puede_cotizar:
-        cotizaPorAqui(c) && tieneDerecho(user.derechos, 'cotizar_con_ia'),
+      puede_cotizar: tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),
     }));
   }

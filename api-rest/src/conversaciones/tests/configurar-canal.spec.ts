@@ -68,16 +68,16 @@ describe('cómo atiende cada canal (doc 28 §31)', () => {
     expect(x.repo.cambiarCanal).not.toHaveBeenCalled();
   });
 
-  it('cotizar sola: donde sale el PDF y con un plan que cotiza con IA', async () => {
+  it('cotizar sola: por cualquier canal, con un plan que cotiza con IA', async () => {
     const con = { ...USUARIO, derechos: ['cotizar_con_ia'] } as User;
     const pedir = (tipo: Canal['tipo'], user: User) => {
       const x = armar({ canal: { tipo } });
       return x.servicio.configurar(5, user, { cotiza_sola: true });
     };
-    await expect(pedir('instagram', con)).rejects.toThrow('cotizaciones');
+    await expect(pedir('instagram', con)).resolves.toBeDefined();
     await expect(
       pedir('whatsapp', { ...USUARIO, derechos: [] } as User),
-    ).rejects.toThrow('cotizaciones');
+    ).rejects.toThrow('plan');
     await expect(pedir('whatsapp', con)).resolves.toBeDefined();
   });
 
