@@ -324,6 +324,38 @@ export const descartarPregunta = async (id: number) =>
     "DELETE",
   )) as LoEnsenado;
 
+// ---- Escribir primero por WhatsApp (doc 28 §63) ----
+
+export interface Plantilla {
+  id: string;
+  titulo: string;
+  /** Con {{1}}, el nombre, y {{2}}, el tema. */
+  texto: string;
+  /** Vacío: el tema se escribe. */
+  temas: string[];
+}
+
+export const getOpcionesDeNuevoChat = async () =>
+  (await apiRequest(`${BASE}/nuevo`, "GET")) as {
+    canales: { id: number; nombre: string; tipo: TipoDeCanal }[];
+    plantillas: Plantilla[];
+  };
+
+export const escribirPrimero = async (datos: {
+  canal: number;
+  telefono: string;
+  nombre: string;
+  plantilla: string;
+  tema: string;
+}) =>
+  (await apiRequest(`${BASE}/nuevo`, "POST", datos)) as {
+    conversacion: Conversacion | null;
+    enviado: boolean;
+    /** Ya se le puede escribir libre: no se gastó una plantilla. */
+    abierto: boolean;
+    motivo: string | null;
+  };
+
 export const getChat = async (id: number) =>
   (await apiRequest(`${BASE}/${String(id)}`, "GET")) as {
     conversacion: Conversacion;
