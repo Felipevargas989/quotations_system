@@ -358,6 +358,9 @@ describe('responder', () => {
   it('un rechazo sin explicación dice su detalle, para poder buscarlo', () => {
     expect(explicarErrorDeMeta(10, 2018334)).toContain('detalle 2018334');
     expect(explicarErrorDeMeta(10, 2018300)).toContain('bandeja de Facebook');
+    expect(
+      explicarErrorDeMeta(10, undefined, 'se revise "pages_messaging"'),
+    ).toContain('llave de Messenger');
   });
 
   it('el canal de ensayo no llama a Meta', async () => {

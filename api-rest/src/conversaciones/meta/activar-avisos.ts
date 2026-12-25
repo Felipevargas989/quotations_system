@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import type { TipoDeCanal } from './entrada';
 import {
   FALTAN_LOS_AVISOS,
@@ -18,13 +19,23 @@ export const SOLO_EN_EL_TELEFONO =
 export const esperaElPrimerMensaje = (error: string | null): boolean =>
   error === FALTAN_LOS_AVISOS || error === FALTAN_LOS_DE_INSTAGRAM;
 
-/** La página y, si tiene, su Instagram. */
+export const SOLO_SIRVE_PARA_INSTAGRAM =
+  'Esa llave conecta Instagram, y esta página no tiene uno unido. Para Facebook va la llave de Messenger que genera la app de Meta.';
+
+/** La página y, si tiene, su Instagram. La llave del usuario del sistema
+ *  no toca Facebook: el 24-12-2026 reemplazó la buena (doc 28 §60). */
 export const cuentasDe = (
   p: PaginaConectable,
-): { tipo: TipoDeCanal; id: string; nombre: string }[] => [
-  { tipo: 'messenger', id: p.id, nombre: p.nombre },
-  ...(p.instagram ? [{ tipo: 'instagram' as const, ...p.instagram }] : []),
-];
+): { tipo: TipoDeCanal; id: string; nombre: string }[] => {
+  if (p.soloInstagram && !p.instagram)
+    throw new BadRequestException(SOLO_SIRVE_PARA_INSTAGRAM);
+  return [
+    ...(p.soloInstagram
+      ? []
+      : [{ tipo: 'messenger' as const, id: p.id, nombre: p.nombre }]),
+    ...(p.instagram ? [{ tipo: 'instagram' as const, ...p.instagram }] : []),
+  ];
+};
 
 /** Pide a Meta que avise cada mensaje. Devuelve qué le falta a cada canal. */
 export async function activarLosAvisos(

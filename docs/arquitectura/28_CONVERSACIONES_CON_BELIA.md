@@ -1998,6 +1998,7 @@ BelIA parta sugiriendo las respuestas, no enviando»*. Sin migración.
   plantillas del §46, que quedan como opción).
 - **Instagram** entra con la misma página. Sirve la llave de la página o la de un usuario
   del sistema con una sola página: de esa se saca la de la página, y es la que se guarda.
+  (Desde el §60, la del usuario del sistema conecta solo Instagram.)
   Los avisos de Instagram se activan en la app con la dirección que ya usa la página.
   Permisos que pide Meta: `instagram_basic`, `instagram_manage_messages`,
   `pages_manage_metadata`, `pages_read_engagement`, `pages_show_list`; y en el teléfono,
@@ -2086,3 +2087,20 @@ migración. Reemplaza en el §46 y el §56 lo que diga distinto.
   que la causa no se supo. Ahora el detalle queda en el mensaje y, con el rastro de
   Meta, en el registro del motor. Meta decía que el chat se podía responder y aceptaba
   la señal de «escribiendo»: lo que rechazaba era el texto.
+
+## 60. Facebook e Instagram, cada uno con su llave (25-12-2026)
+
+Desde la noche del 24-12 Meta rechazaba las respuestas por Messenger con código 10: *«no
+se pueden enviar mensajes a usuarios que no sean administradores… antes de que se revise
+"pages_messaging"»*. Es la causa que el §59 dejó pendiente.
+
+- **Qué pasó:** al conectar Instagram con la llave del usuario del sistema (§55), esa
+  llave reemplazó también la de Facebook.
+- **Medido el 25-12** con la señal de «escribiendo» a los mismos dos clientes: con la
+  llave que genera Messenger en la app, Meta acepta; con la del usuario del sistema,
+  rechaza. La app sigue sin la revisión de Meta.
+- **Ahora** la llave del usuario del sistema conecta solo Instagram. Facebook acepta la
+  de Messenger. Sin un Instagram unido, lo dice y no guarda nada.
+- El rechazo se explica en pantalla: hay que reconectar la página con su llave.
+- **Reconectar:** el acceso a los datos de la llave de Messenger dura 90 días; la actual
+  hay que renovarla antes del 24-03-2027.
