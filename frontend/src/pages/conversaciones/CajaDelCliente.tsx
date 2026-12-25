@@ -43,7 +43,7 @@ export default function CajaDelCliente({
 
   return (
     <form
-      className="p-3 bg-violet-50"
+      className="p-3 bg-violet-50 border-t border-violet-200"
       onSubmit={(e) => {
         e.preventDefault();
         if (puede) enviar.mutate();
