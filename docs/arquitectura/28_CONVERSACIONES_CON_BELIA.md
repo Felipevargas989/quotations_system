@@ -2141,3 +2141,23 @@ migración.
 - **Los chats que esperan al equipo vibran** en la lista: un segundo de cada veinte,
   hasta que alguien contesta. Con «reducir movimiento» no se mueven.
 - **Plantillas de WhatsApp:** medido ese día, no hay ninguna en los dos números.
+
+## 63. «Nuevo chat»: escribir primero por WhatsApp (25-12-2026)
+
+Felipe: *«si quiero enviar un WhatsApp nuevo desde Eventia a un número que no me haya
+escrito aún, o no en las últimas 24 horas, ¿no se puede?»*. Sin migración.
+
+- **Dos plantillas**, creadas en Meta ese día en los dos números, en español:
+  `retomar_consulta` (publicidad) y `cotizacion_o_reserva` (servicio). Su texto está
+  también en `nuevo-chat/plantillas.ts`: si se cambia en Meta, se cambia ahí.
+- **La ventana** pide desde qué número, el teléfono, el nombre, para qué y sobre qué, y
+  muestra el mensaje como llega. Sin «+», el teléfono se entiende chileno.
+- **«Usar plantilla»** sale en un chat de WhatsApp que pasó las 24 horas y la abre llena.
+- **Si escribió hace menos de 24 horas**, no se gasta: abre su chat para responderle libre.
+- **El chat queda de quien lo mandó.** Si no contesta en 48 horas, se cierra solo (§51).
+- **Lo puede usar quien atiende Conversaciones**, desde los canales que ve. En un canal de
+  ensayo no sale nada.
+- **WhatsApp cobra cada una** a la tarjeta de la cuenta de Meta; sin tarjeta, falla y el
+  chat lo dice.
+- La API de Meta no dice, con el número, en qué estado va la plantilla: si falta
+  aprobarla, se sabe al mandarla.

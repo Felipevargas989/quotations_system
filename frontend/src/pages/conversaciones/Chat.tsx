@@ -28,6 +28,7 @@ import Archivo from "./Archivo";
 import CajaDeNota from "./CajaDeNota";
 import CajaDelCliente from "./CajaDelCliente";
 import CajaDeRespuesta from "./CajaDeRespuesta";
+import type { AQuien } from "./NuevoChat";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
 import QuienAtiende from "./QuienAtiende";
@@ -49,6 +50,7 @@ import {
   notasALaVista,
   porDia,
   quienEscribio,
+  telefonoDe,
 } from "./conversaciones";
 
 /** Un color por quien escribe: cliente blanco, BelIA morado, equipo azul y lo
@@ -204,12 +206,15 @@ export default function Chat({
   canal,
   onVolver,
   onVerFicha,
+  onPlantilla,
 }: {
   readonly conversacion: Conversacion;
   readonly canal: Canal | undefined;
   readonly onVolver: () => void;
   /** En pantallas donde la ficha no cabe al lado. */
   readonly onVerFicha: () => void;
+  /** Escribirle con una plantilla: pasaron las 24 horas (doc 28 §63). */
+  readonly onPlantilla: (para: AQuien) => void;
 }) {
   const qc = useQueryClient();
   const { id } = deLaLista;
@@ -300,6 +305,15 @@ export default function Chat({
   });
 
   const horas = horasParaResponder(conversacion.ultimo_del_cliente_en);
+  const telefono = telefonoDe(conversacion, canal?.tipo);
+  const conPlantilla =
+    canal?.activo && horas === 0 && telefono
+      ? {
+          canal: canal.id,
+          telefono,
+          nombre: conversacion.contacto_nombre ?? "",
+        }
+      : null;
   const plazo = !canal?.activo
     ? { texto: "Canal desconectado", color: "bg-red-100 text-red-800" }
     : horas === 0
@@ -480,6 +494,15 @@ export default function Chat({
           ))}
         </div>
         <span className="flex-1" />
+        {escribe === "responder" && conPlantilla && (
+          <button
+            type="button"
+            onClick={() => onPlantilla(conPlantilla)}
+            className="px-2 py-0.5 text-xs font-medium rounded-lg whitespace-nowrap bg-emerald-600 text-white hover:bg-emerald-700"
+          >
+            Usar plantilla
+          </button>
+        )}
         {escribe === "responder" && (
           <span
             title={

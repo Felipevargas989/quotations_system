@@ -202,6 +202,42 @@ export class ConversacionesRepository {
     return data as unknown as Conversacion | null;
   }
 
+  /** El chat con ese teléfono en ese canal; si no hay, lo abre. */
+  async abrirChat(
+    canal: Pick<Canal, 'id' | 'company_id'>,
+    contacto: string,
+    nombre: string,
+  ): Promise<number> {
+    const tabla = () => this.supabase.client.from('conversaciones');
+    const buscar = async () => {
+      const { data, error } = await tabla()
+        .select('id')
+        .eq('company_id', canal.company_id)
+        .eq('canal_id', canal.id)
+        .eq('contacto_id_externo', contacto)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as { id: number } | null)?.id;
+    };
+    const ya = await buscar();
+    if (ya) return ya;
+    const { data, error } = await tabla()
+      .insert({
+        company_id: canal.company_id,
+        canal_id: canal.id,
+        contacto_id_externo: contacto,
+        contacto_nombre: nombre,
+        estado: 'persona',
+      })
+      .select('id')
+      .single();
+    if (!error) return (data as { id: number }).id;
+    // 23505: escribió, o lo abrió otra persona, en ese mismo instante.
+    const otro = error.code === '23505' ? await buscar() : undefined;
+    if (!otro) throw error;
+    return otro;
+  }
+
   async cambiar(
     id: number,
     companyId: number,

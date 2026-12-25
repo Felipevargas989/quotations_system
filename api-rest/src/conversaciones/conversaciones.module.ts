@@ -27,6 +27,8 @@ import { EnsenarController } from './ensenar/ensenar.controller';
 import { EnsenarService } from './ensenar/ensenar.service';
 import { MetaClient } from './meta/meta.client';
 import { MetaController } from './meta/meta.controller';
+import { NuevoChatController } from './nuevo-chat/nuevo-chat.controller';
+import { NuevoChatService } from './nuevo-chat/nuevo-chat.service';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
@@ -50,13 +52,14 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     QuotationsModule,
     StorageModule,
   ],
-  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar` y `/avisos` no
+  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos` y `/nuevo` no
   // deben caer en `:id`.
   controllers: [
     MetaController,
     EnsayoController,
     EnsenarController,
     AvisosController,
+    NuevoChatController,
     ConversacionesController,
   ],
   providers: [
@@ -70,6 +73,8 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     RespuestasGuardadas,
     // Lo que sale por cada canal, con o sin un PDF.
     SalidaDelChat,
+    // Escribir primero, con una plantilla (doc 28 §63).
+    NuevoChatService,
     // La respuesta que sugiere BelIA (doc 28 §18).
     SugerenciasService,
     SugerenciasRepository,
