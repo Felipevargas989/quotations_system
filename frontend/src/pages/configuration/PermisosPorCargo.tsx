@@ -6,6 +6,7 @@ import Interruptor from "../../components/Interruptor";
 import { toast } from "../../components/toast/Toast";
 import { Permiso, UserRole } from "../../constants/permissions";
 import {
+  FilaDePermisos,
   PantallaDePermisos,
   cambiarCanal,
   cambiarPermiso,
@@ -165,6 +166,35 @@ export default function PermisosPorCargo({
     return data.permisos.find((p) => p.clave === clave)?.nombre ?? clave;
   };
 
+  // «Configurar canales y avisos» va con los canales (Felipe, 25-12-2026).
+  const vaConLosCanales = (p: FilaDePermisos) =>
+    canales.length > 0 && p.clave === "conversaciones_canales";
+
+  const filaDe = (p: FilaDePermisos) => (
+    <tr key={p.clave} className="border-t border-gray-100">
+      <td className="px-4 py-3 text-gray-900">
+        {p.nombre}
+        {p.candado === "dueno" && (
+          <span className="ml-2 inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+            Solo súper administradores
+          </span>
+        )}
+      </td>
+      {data.cargos.map((c) => (
+        <td key={c} className="px-4 py-3 text-center">
+          <Interruptor
+            prendido={p.celdas[c].prendido}
+            etiqueta={`${p.nombre} de ${NOMBRE_DEL_CARGO[c]}`}
+            candado={p.candado !== null}
+            motivo={p.candado ? MOTIVO_DEL_CANDADO[p.candado] : undefined}
+            ocupado={guardando === `${p.clave}:${c}`}
+            onCambiar={(prendido) => cambiar(p.clave, c, prendido)}
+          />
+        </td>
+      ))}
+    </tr>
+  );
+
   const aLoDeFabrica = confirmando ? (
     <ConfirmInline
       question="¿Volver todos los cargos a lo de fábrica?"
@@ -235,37 +265,8 @@ export default function PermisosPorCargo({
                   </td>
                 </tr>
                 {data.permisos
-                  .filter((p) => p.area === area)
-                  .map((p) => (
-                    <tr key={p.clave} className="border-t border-gray-100">
-                      <td className="px-4 py-3 text-gray-900">
-                        {p.nombre}
-                        {p.candado === "dueno" && (
-                          <span className="ml-2 inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
-                            Solo súper administradores
-                          </span>
-                        )}
-                      </td>
-                      {data.cargos.map((c) => (
-                        <td key={c} className="px-4 py-3 text-center">
-                          <Interruptor
-                            prendido={p.celdas[c].prendido}
-                            etiqueta={`${p.nombre} de ${NOMBRE_DEL_CARGO[c]}`}
-                            candado={p.candado !== null}
-                            motivo={
-                              p.candado
-                                ? MOTIVO_DEL_CANDADO[p.candado]
-                                : undefined
-                            }
-                            ocupado={guardando === `${p.clave}:${c}`}
-                            onCambiar={(prendido) =>
-                              cambiar(p.clave, c, prendido)
-                            }
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                  .filter((p) => p.area === area && !vaConLosCanales(p))
+                  .map(filaDe)}
               </Fragment>
             ))}
             {/* La franja repite el cargo de cada columna: al bajar hasta
@@ -304,19 +305,21 @@ export default function PermisosPorCargo({
                 ))}
               </tr>
             ))}
-            <FilasDeCanales
-              canales={canales}
-              personas={data.personas ?? []}
-              cargos={data.cargos}
-              atienden={data.cargos.filter(
-                (c) =>
-                  data.permisos.find((p) => p.clave === "conversaciones")
-                    ?.celdas[c].prendido,
-              )}
-              guardando={guardando}
-              onCambiar={cambiarElCanal}
-              onPrivado={alGuardar}
-            />
+            {canales.length > 0 && (
+              <FilasDeCanales
+                canales={canales}
+                cargos={data.cargos}
+                atienden={data.cargos.filter(
+                  (c) =>
+                    data.permisos.find((p) => p.clave === "conversaciones")
+                      ?.celdas[c].prendido,
+                )}
+                guardando={guardando}
+                onCambiar={cambiarElCanal}
+              >
+                {data.permisos.filter(vaConLosCanales).map(filaDe)}
+              </FilasDeCanales>
+            )}
           </tbody>
         </table>
       </div>

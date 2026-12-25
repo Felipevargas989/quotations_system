@@ -1,15 +1,4 @@
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  ArrayUnique,
-  IsArray,
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsUUID,
-  Min,
-  ValidateIf,
-} from 'class-validator';
+import { IsBoolean, IsIn, IsInt, Min } from 'class-validator';
 import { UserRole } from 'src/users/entities/user.entity';
 import { CARGOS } from '../permisos';
 
@@ -24,15 +13,4 @@ export class CambiarCanalDto {
 
   @IsBoolean()
   prendido: boolean;
-}
-
-// Privado para esas personas; con `null`, vuelve a mandar el cargo.
-export class CanalPrivadoDto {
-  @ValidateIf((o: CanalPrivadoDto) => o.personas !== null)
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(100)
-  @ArrayUnique()
-  @IsUUID('all', { each: true })
-  personas: string[] | null;
 }

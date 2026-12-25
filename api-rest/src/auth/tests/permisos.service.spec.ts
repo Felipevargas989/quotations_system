@@ -48,6 +48,7 @@ const armar = (
     dueno?: string | null;
     /** El canal 3 de Conversaciones: para quiénes es privado. */
     soloPara?: string[] | null;
+    tipo?: string;
   } = {},
 ) => {
   const rpc = jest.fn().mockResolvedValue({ error: null });
@@ -102,7 +103,7 @@ const armar = (
                         data: [
                           {
                             id: 3,
-                            tipo: 'messenger',
+                            tipo: opciones.tipo ?? 'messenger',
                             nombre: 'Página',
                             solo_para: opciones.soloPara ?? null,
                           },
@@ -492,10 +493,10 @@ describe('PermisosService', () => {
     it('sin el módulo, la pantalla no los lee', async () => {
       const { service } = armar();
       const p = await service.pantalla(EMPRESA, TODOS_LOS_DERECHOS, quien.id);
-      expect([p.canales, p.personas]).toEqual([[], []]);
+      expect(p.canales).toEqual([]);
     });
 
-    it('de fábrica prendidos, y solo se eligen personas que ven Conversaciones', async () => {
+    it('de fábrica, prendidos', async () => {
       const { service } = armar();
       const p = await service.pantalla(EMPRESA, conModulo.derechos, quien.id);
       expect(p.canales[0].celdas.recepcion).toEqual({
@@ -503,7 +504,6 @@ describe('PermisosService', () => {
         fabrica: true,
       });
       expect(p.deFabrica).toBe(true);
-      expect(p.personas.map((x) => x.nombre)).toEqual(['Felipe', 'Camila']);
     });
 
     it('apagar un cargo se guarda como un permiso más y rige al instante', async () => {
@@ -523,29 +523,76 @@ describe('PermisosService', () => {
       expect(await service.canalesQueVe(recepcion, [canal])).toEqual([]);
     });
 
-    it('privado: lo cambian quienes lo ven o el súper administrador', async () => {
-      const cerrado = armar([], { soloPara: ['auth-felipe'] });
-      await expect(
-        cerrado.service.canalPrivado(camila, 3, null),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-      await expect(
-        cerrado.service.cambiarCanal(camila, UserRole.VENDEDOR, 3, false),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(cerrado.rpc).not.toHaveBeenCalled();
-
-      await cerrado.service.canalPrivado(conModulo, 3, null);
-      expect(cerrado.rpc).toHaveBeenCalledWith(
-        'canal_privado_cambiar',
-        expect.objectContaining({ p_canal_id: 3, p_personas: null }),
+    it('recién conectado sale apagado, y el primer interruptor abre solo ese cargo', async () => {
+      const { service, rpc } = armar([], { soloPara: ['auth-felipe'] });
+      const p = await service.pantalla(EMPRESA, conModulo.derechos, quien.id);
+      expect(p.canales[0]).toMatchObject({ sinAbrir: true });
+      expect(Object.values(p.canales[0].celdas).some((c) => c.prendido)).toBe(
+        false,
       );
+      expect(p.deFabrica).toBe(true);
 
-      olvidarDueno(EMPRESA);
-      const delDueno = armar([], {
-        soloPara: ['auth-camila'],
-        dueno: 'auth-felipe',
+      await expect(
+        service.cambiarCanal(camila, UserRole.RECEPCION, 3, true),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await service.cambiarCanal(conModulo, UserRole.RECEPCION, 3, false);
+      expect(rpc).not.toHaveBeenCalled();
+
+      await service.cambiarCanal(conModulo, UserRole.RECEPCION, 3, true);
+      const pasos = (
+        rpc.mock.calls as [string, { p_cargo?: string; p_prendido?: boolean }][]
+      ).map(([f, a]) =>
+        f === 'canal_privado_cambiar' ? 'abre' : `${a.p_cargo}:${a.p_prendido}`,
+      );
+      // Los demás se apagan antes de abrirlo.
+      expect(pasos.slice(0, 3).sort()).toEqual([
+        'administrador:false',
+        'operaciones:false',
+        'vendedor:false',
+      ]);
+      expect(pasos.slice(3)).toEqual(['abre', 'recepcion:true']);
+    });
+
+    it('si apagar a los demás falla, no se abre', async () => {
+      const { service, rpc } = armar([], { soloPara: ['auth-felipe'] });
+      rpc.mockResolvedValue({ error: new Error('caída') });
+      await expect(
+        service.cambiarCanal(conModulo, UserRole.RECEPCION, 3, true),
+      ).rejects.toThrow('caída');
+      expect(rpc).not.toHaveBeenCalledWith(
+        'canal_privado_cambiar',
+        expect.anything(),
+      );
+    });
+
+    it('los ensayos con BelIA no salen ni se abren', async () => {
+      const { service, rpc } = armar([], {
+        soloPara: ['auth-felipe'],
+        tipo: 'prueba',
       });
-      await delDueno.service.canalPrivado(conModulo, 3, ['auth-felipe']);
-      expect(delDueno.rpc).toHaveBeenCalledTimes(1);
+      const p = await service.pantalla(EMPRESA, conModulo.derechos, quien.id);
+      expect(p.canales).toEqual([]);
+      await expect(
+        service.cambiarCanal(conModulo, UserRole.RECEPCION, 3, true),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('el súper administrador los ve todos, aunque apague su cargo', async () => {
+      olvidarDueno(EMPRESA);
+      const { service } = armar(
+        [{ cargo: 'administrador', permiso: 'canal:3', prendido: false }],
+        { dueno: 'auth-felipe' },
+      );
+      const ve = async (id: string) =>
+        (await service.canalesQueVe(como(id, UserRole.ADMINISTRADOR), [canal]))
+          .length;
+      expect(await ve('auth-felipe')).toBe(1);
+      expect(await ve('auth-camila')).toBe(0);
+      expect(
+        (await service.quienesVenElCanal(EMPRESA, canal)).map((p) => p.nombre),
+      ).toEqual(['Felipe']);
+      olvidarDueno(EMPRESA);
     });
 
     it('con súper administrador, solo esa persona decide quién ve cada canal', async () => {
@@ -558,22 +605,16 @@ describe('PermisosService', () => {
         expect(await editable('auth-camila')).toBe(false);
         expect(await editable('auth-felipe')).toBe(true);
         await expect(
-          service.canalPrivado(camila, 3, null),
-        ).rejects.toBeInstanceOf(ForbiddenException);
-        await expect(
           service.cambiarCanal(camila, UserRole.RECEPCION, 3, false),
         ).rejects.toBeInstanceOf(ForbiddenException);
         expect(rpc).not.toHaveBeenCalled();
       }
     });
 
-    it('no se elige a alguien de otra empresa, ni un canal ajeno', async () => {
+    it('un canal ajeno no se cambia', async () => {
       const { service, rpc } = armar();
       await expect(
-        service.canalPrivado(conModulo, 3, ['auth-ajeno']),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      await expect(
-        service.canalPrivado(conModulo, 99, null),
+        service.cambiarCanal(conModulo, UserRole.RECEPCION, 99, true),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(rpc).not.toHaveBeenCalled();
     });

@@ -96,7 +96,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 6. Reglas
 
-- **Quién ve cada canal** (doc 28 §14): por cargo o privado para algunas personas, en Permisos por cargo. Toda puerta de un chat pasa por `exigir`, y la bandeja filtra por `canalesDe`: **una puerta nueva también**. Un canal que la persona no ve responde «no existe».
+- **Quién ve cada canal** (doc 28 §14 y §61): por cargo, en Permisos por cargo; el súper administrador, todos. Toda puerta de un chat pasa por `exigir`, y la bandeja filtra por `canalesDe`: **una puerta nueva también**. Un canal que la persona no ve responde «no existe».
 - Sin firma válida no se guarda nada.
 - **WhatsApp** (doc 28 §27, `meta/whatsapp.ts`, migración 264): el contacto es su teléfono, o un id si lo oculta. **Nunca se llama a `/register`**: el número ya está registrado y lo usa Aloha. Los archivos se piden con la llave y su id dura 7 días. Un mensaje aceptado puede fallar después: vuelve a «sin responder».
 - El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
