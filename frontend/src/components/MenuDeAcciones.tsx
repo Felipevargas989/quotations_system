@@ -15,6 +15,9 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 // 24-12-2026 (doc 28 §50): el botón con nombre puede llevar color (`tono`), y
 // una acción puede ser la que ya está puesta (`actual`). Y puede abrir hacia
 // arriba (`abre`) y traer solo su pie: los emoticones de la respuesta.
+//
+// 25-12-2026: si el botón queda en la mitad izquierda de la pantalla, el menú
+// parte desde su izquierda; en el celular se salía por el borde.
 
 /** El color del botón con nombre. */
 const TONO = {
@@ -61,6 +64,7 @@ export default function MenuDeAcciones({
   readonly desactivado?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
+  const [desdeLaIzquierda, setDesdeLaIzquierda] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!abierto) return;
@@ -83,7 +87,11 @@ export default function MenuDeAcciones({
       <button
         type="button"
         disabled={desactivado}
-        onClick={() => setAbierto((v) => !v)}
+        onClick={(e) => {
+          const { right } = e.currentTarget.getBoundingClientRect();
+          setDesdeLaIzquierda(right < window.innerWidth / 2);
+          setAbierto((v) => !v);
+        }}
         aria-haspopup={acciones.length > 0 ? "menu" : "dialog"}
         aria-expanded={abierto}
         aria-label={etiqueta}
@@ -99,7 +107,7 @@ export default function MenuDeAcciones({
         <div
           role={acciones.length > 0 ? "menu" : "dialog"}
           aria-label={etiqueta}
-          className={`absolute z-20 w-max max-w-[80vw] bg-white border border-gray-200 rounded-lg shadow-lg py-1 ${abre === "arriba" ? "left-0 bottom-full mb-1" : "right-0 top-full mt-1"}`}
+          className={`absolute z-20 w-max max-w-[80vw] bg-white border border-gray-200 rounded-lg shadow-lg py-1 ${abre === "arriba" ? "left-0 bottom-full mb-1" : `top-full mt-1 ${desdeLaIzquierda ? "left-0" : "right-0"}`}`}
         >
           {acciones.map((a) => (
             <button
