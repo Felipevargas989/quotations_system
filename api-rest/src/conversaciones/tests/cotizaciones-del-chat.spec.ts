@@ -451,11 +451,10 @@ describe('mandarla', () => {
     expect(x.envio.marcarEnviada).not.toHaveBeenCalled();
   });
 
-  it('por Instagram no: no recibe PDF', async () => {
+  it('por Instagram también sale', async () => {
     const x = armar({ guardada: LISTA });
-    await expect(
-      x.servicio.enviar(YO, canal('instagram'), CHAT, 4),
-    ).rejects.toThrow('PDF');
+    expect(await x.servicio.enviar(YO, canal('instagram'), CHAT, 4)).toBeNull();
+    expect(x.ahora().estado).toBe('enviada');
   });
 });
 

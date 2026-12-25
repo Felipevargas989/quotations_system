@@ -34,7 +34,6 @@ import {
   RespuestasGuardadas,
   type RespuestaParaBelia,
 } from '../respuestas-guardadas.service';
-import { mandaDocumentos } from '../salida.service';
 import {
   comoSalio,
   CONSULTAR_CABANAS,
@@ -221,8 +220,8 @@ export class SugerenciasService {
       const [suya, suCotizacion, puede, tipo] = await Promise.all([
         this.pagos.paraBelia(companyId, chatId),
         this.cotizaciones.paraBelia(companyId, chatId),
-        this.cotizaciones.seCotiza(companyId, canal),
-        this.guardadas.paraBelia(companyId, mandaDocumentos(canal), mensajes),
+        this.cotizaciones.seCotiza(companyId),
+        this.guardadas.paraBelia(companyId, mensajes),
       ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
