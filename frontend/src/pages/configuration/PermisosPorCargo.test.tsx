@@ -45,6 +45,7 @@ const pantalla = (
       clave: "cotizaciones",
       area: "ventas",
       nombre: "Cotizaciones",
+      detalle: "Entrar a Cotizaciones y enviarlas.",
       candado: null,
       celdas: celdas(true, true, true, true),
     },
@@ -112,6 +113,15 @@ describe("PermisosPorCargo", () => {
     );
     await userEvent.click(ventas);
     expect(screen.getAllByRole("switch")).toHaveLength(4);
+  });
+
+  it("al pasar el cursor por el nombre dice qué deja hacer", async () => {
+    await pintar();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await userEvent.hover(screen.getByText("Cotizaciones"));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      "Entrar a Cotizaciones y enviarlas.",
+    );
   });
 
   it("lo que el plan no trae y lo fijo del administrador vienen con candado", async () => {

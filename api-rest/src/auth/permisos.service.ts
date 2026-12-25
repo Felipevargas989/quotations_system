@@ -64,6 +64,7 @@ export type FilaDeLaPantalla = {
   clave: Permiso;
   area: Area;
   nombre: string;
+  detalle: string;
   /** 'fijo': Mi empresa y Usuarios. 'plan': el plan o los módulos de la
    *  empresa no lo traen, y va apagado de verdad. 'dueno': reservado al
    *  súper administrador de la empresa (doc 22 §10). */
@@ -297,6 +298,7 @@ export class PermisosService {
           clave: p.clave,
           area: p.area,
           nombre: p.nombre,
+          detalle: p.detalle,
           candado,
           celdas,
         };

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import ConfirmInline from "../../components/ConfirmInline";
 import Interruptor from "../../components/Interruptor";
+import Tooltip from "../../components/Tooltip";
 import { toast } from "../../components/toast/Toast";
 import { Permiso, UserRole } from "../../constants/permissions";
 import {
@@ -192,7 +193,17 @@ export default function PermisosPorCargo({
   const filaDe = (p: FilaDePermisos) => (
     <tr key={p.clave} className="border-t border-gray-100">
       <td className="px-4 py-3 text-gray-900">
-        <span className="mr-2">{p.nombre}</span>
+        <span className="mr-2">
+          {p.detalle ? (
+            <Tooltip flotante lado="derecha" contenido={p.detalle} titulo="">
+              <span className="cursor-help underline decoration-dotted decoration-gray-400 underline-offset-4">
+                {p.nombre}
+              </span>
+            </Tooltip>
+          ) : (
+            p.nombre
+          )}
+        </span>
         {p.candado === "dueno" && (
           <span className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
             Solo súper administradores

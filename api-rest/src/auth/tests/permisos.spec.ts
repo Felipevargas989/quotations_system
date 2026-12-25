@@ -212,6 +212,11 @@ describe('el orden de la pantalla (doc 22 §15)', () => {
     );
   });
 
+  it('cada uno dice qué deja hacer, en una frase', () => {
+    for (const p of orden)
+      expect(p.detalle).toMatch(/^[A-ZÁÉÍÓÚÑ].{20,170}\.$/);
+  });
+
   it('en cada sección, primero lo del súper administrador', () => {
     const de = (area: string) =>
       orden.filter((p) => p.area === area).map((p) => p.clave);
