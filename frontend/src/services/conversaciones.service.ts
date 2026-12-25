@@ -94,7 +94,8 @@ export type MotivoDeCierre =
   | "precio"
   | "no_respondio"
   | "ayuda"
-  | "spam";
+  | "spam"
+  | "otro";
 
 export interface Cierre {
   motivo: MotivoDeCierre;

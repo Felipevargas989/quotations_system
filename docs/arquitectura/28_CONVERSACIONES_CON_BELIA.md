@@ -954,6 +954,8 @@ Felipe: *«Sí, sigue»*, sobre lo que quedó en el §15. Migración 260.
   disponible · Le pareció caro · Dejó de responder · Ayuda a un cliente ·
   Spam o equivocado. Cada cierre se guarda aparte, para contar. La lista
   la aprobó Felipe el 22-12-2026: *«Sí, me sirven»*.
+  El 25-12-2026 pidió sumar «Otro (proveedor, currículum…)»: *«debe haber
+  un otros también»*.
 - **Fotos y archivos.** Se copian al depósito privado apenas llegan, porque
   el enlace de Meta vence. Se abren dentro de Eventia y solo si se ve el
   canal. Tope 25 MB.
