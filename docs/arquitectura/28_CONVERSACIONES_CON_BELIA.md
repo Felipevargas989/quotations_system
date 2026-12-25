@@ -2245,3 +2245,10 @@ chat pasaba a «persona» sin nadie a cargo. Sin migración.
 - Los chats que ya quedaron en «persona» no cambian solos.
 - **El lugar techado** (Felipe: *«no tenemos lugar techado aún, solo salones»*): BelIA lo
   dice, en vez de pasarlo al equipo.
+
+## 70. Los avisos del agente de Meta (25-12-2026)
+
+«Tu agente de IA responderá.» y «Tu agente de IA te ha transferido este chat.» los escribe
+Meta para el dueño de la página, dentro de la conversación. Eventia los guardaba como una
+respuesta automática (§40): se veían en el chat y, peor, lo dejaban como respondido, así que
+BelIA no contestaba. Ya no se guardan. Los que se guardaron antes quedan. Sin migración.
