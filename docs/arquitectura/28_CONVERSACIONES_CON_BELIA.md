@@ -1273,7 +1273,7 @@ acá»*. Sin migración.
 - **Qué chats:** solo los que están en estado `belia`. Todo lo que entra nace
   en `persona`, así que hoy son únicamente los de ensayo.
 - **Cómo se ensaya:** en el laboratorio, «Ensayar con BelIA» abre un chat en
-  el canal de prueba y el administrador escribe en «Escribir como cliente».
+  el canal de prueba y el administrador escribe como el cliente (§67).
 - **Qué hace:** manda lo que antes solo sugería. Cuando el cliente ya vio el
   valor y dio sus datos, reserva, crea el link y le manda el monto, el plazo y
   la dirección. Esos textos son fijos (`reservas/avisos.ts`): no los escribe la
@@ -2206,3 +2206,9 @@ visualizar?»*. Antes eran un enlace que había que pinchar. Sin migración.
 - **Messenger manda el sticker dos veces** (como foto y como sticker): queda uno. El
   pulgar azul entra como «👍», no como archivo.
 - **Un sticker es un gesto:** BelIA sigue la conversación, no dice que no lo puede ver.
+
+## 67. En un ensayo, una sola caja (25-12-2026)
+
+Felipe: *«en los ensayos ya escribo como cliente, entonces la viñeta aparte no entiendo el
+sentido»*. Un ensayo ya no tiene las pestañas «Responder» y «Nota interna»: se escribe como
+el cliente y contesta BelIA. Los chats de clientes no cambian. Sin migración.

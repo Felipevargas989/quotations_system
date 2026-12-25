@@ -184,7 +184,7 @@ function NotaInterna({
   );
 }
 
-type Caja = "responder" | "nota" | "cliente";
+type Caja = "responder" | "nota";
 const CAJAS: { id: Caja; nombre: string; color: string }[] = [
   {
     id: "responder",
@@ -195,12 +195,6 @@ const CAJAS: { id: Caja; nombre: string; color: string }[] = [
     id: "nota",
     nombre: "Nota interna",
     color: "bg-amber-100 text-amber-900",
-  },
-  // Solo en un canal de prueba.
-  {
-    id: "cliente",
-    nombre: "Escribir como cliente",
-    color: "bg-violet-100 text-violet-800",
   },
 ];
 
@@ -227,10 +221,9 @@ export default function Chat({
   const alFinal = useRef(true);
   const altoVisto = useRef(0);
   const { permisos } = useAuth();
+  // En un ensayo siempre se escribe como el cliente: una sola caja (doc 28 §67).
   const ensayo = canal?.tipo === "prueba" && permisos.includes("belia_ensenar");
-  const [escribe, setEscribe] = useState<Caja>(
-    ensayo && deLaLista.estado === "belia" ? "cliente" : "responder",
-  );
+  const [escribe, setEscribe] = useState<Caja>("responder");
   const { data, isLoading, isError } = useQuery({
     queryKey: ["conversacion", id],
     queryFn: () => getChat(id),
@@ -478,49 +471,51 @@ export default function Chat({
         )}
       </p>
 
-      <div className="flex flex-wrap items-center gap-2 px-3 pt-2 border-t border-gray-200 text-sm">
-        <div role="tablist" aria-label="Qué escribir" className="flex gap-1">
-          {CAJAS.filter((c) => c.id !== "cliente" || ensayo).map((c) => (
+      {!ensayo && (
+        <div className="flex flex-wrap items-center gap-2 px-3 pt-2 border-t border-gray-200 text-sm">
+          <div role="tablist" aria-label="Qué escribir" className="flex gap-1">
+            {CAJAS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={escribe === c.id}
+                onClick={() => setEscribe(c.id)}
+                className={`px-2.5 py-1 rounded-lg whitespace-nowrap ${
+                  escribe === c.id
+                    ? `${c.color} font-medium`
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                {c.nombre}
+              </button>
+            ))}
+          </div>
+          <span className="flex-1" />
+          {escribe === "responder" && conPlantilla && (
             <button
-              key={c.id}
               type="button"
-              role="tab"
-              aria-selected={escribe === c.id}
-              onClick={() => setEscribe(c.id)}
-              className={`px-2.5 py-1 rounded-lg whitespace-nowrap ${
-                escribe === c.id
-                  ? `${c.color} font-medium`
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
+              onClick={() => onPlantilla(conPlantilla)}
+              className="px-2 py-0.5 text-xs font-medium rounded-lg whitespace-nowrap bg-emerald-600 text-white hover:bg-emerald-700"
             >
-              {c.nombre}
+              Usar plantilla
             </button>
-          ))}
+          )}
+          {escribe === "responder" && (
+            <span
+              title={
+                canal?.activo && horas === 0
+                  ? "Meta puede no dejar que salga la respuesta"
+                  : undefined
+              }
+              className={`px-2 py-0.5 text-xs font-medium rounded-lg whitespace-nowrap ${plazo.color}`}
+            >
+              {plazo.texto}
+            </span>
+          )}
         </div>
-        <span className="flex-1" />
-        {escribe === "responder" && conPlantilla && (
-          <button
-            type="button"
-            onClick={() => onPlantilla(conPlantilla)}
-            className="px-2 py-0.5 text-xs font-medium rounded-lg whitespace-nowrap bg-emerald-600 text-white hover:bg-emerald-700"
-          >
-            Usar plantilla
-          </button>
-        )}
-        {escribe === "responder" && (
-          <span
-            title={
-              canal?.activo && horas === 0
-                ? "Meta puede no dejar que salga la respuesta"
-                : undefined
-            }
-            className={`px-2 py-0.5 text-xs font-medium rounded-lg whitespace-nowrap ${plazo.color}`}
-          >
-            {plazo.texto}
-          </span>
-        )}
-      </div>
-      {escribe === "cliente" ? (
+      )}
+      {ensayo ? (
         <CajaDelCliente
           chat={id}
           atiendeBelia={data?.atiende_belia ?? false}
