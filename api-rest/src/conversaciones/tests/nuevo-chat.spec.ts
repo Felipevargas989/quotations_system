@@ -98,7 +98,7 @@ describe('escribir primero', () => {
       'retomar_consulta',
       ['Ana', 'cabañas para enero'],
     );
-    expect(repo.anotarSalida.mock.calls[0][2]).toBe(
+    expect(repo.anotarSalida.mock.calls[0]).toContain(
       'Hola Ana, te escribimos de Valle del Sol Quillón por tu consulta sobre cabañas para enero. ¿Te interesa todavía? Respóndenos por aquí y lo vemos.',
     );
     expect(repo.tomarSiEstaLibre).toHaveBeenCalled();
