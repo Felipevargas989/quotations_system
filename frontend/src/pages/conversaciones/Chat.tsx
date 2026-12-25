@@ -118,16 +118,20 @@ function Globo({
             {m.texto && (
               <p className="whitespace-pre-wrap break-words">{m.texto}</p>
             )}
-            {m.adjuntos.map((a, i) => (
-              <Archivo
-                key={i}
-                chat={chat}
-                mensaje={m.id}
-                cual={i}
-                adjunto={a}
-                claro={oscuro}
-              />
-            ))}
+            {m.adjuntos.map((a, i) =>
+              // Messenger mandaba el sticker también como foto (doc 28 §66).
+              a.tipo === "image" &&
+              m.adjuntos.some((x) => x.tipo === "sticker") ? null : (
+                <Archivo
+                  key={i}
+                  chat={chat}
+                  mensaje={m.id}
+                  cual={i}
+                  adjunto={a}
+                  claro={oscuro}
+                />
+              ),
+            )}
           </>
         )}
         {m.estado === "fallo" && (
