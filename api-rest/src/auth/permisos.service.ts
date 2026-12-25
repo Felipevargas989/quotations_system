@@ -24,6 +24,7 @@ import {
   claveDeCanal,
   claveDeTipo,
   definicionDe,
+  enElOrdenDeLaPantalla,
   permisosDelCargo,
   sinLoReservado,
   tipoDeFabrica,
@@ -273,32 +274,34 @@ export class PermisosService {
       CARGOS.map((c) => [c, permisosDelCargo(c, filas)]),
     );
     const deFabrica = new Map(CARGOS.map((c) => [c, permisosDelCargo(c)]));
-    const permisos = CATALOGO_DE_PERMISOS.map((p): FilaDeLaPantalla => {
-      const candado = p.fijo
-        ? 'fijo'
-        : p.derecho && !tieneDerecho(derechos, p.derecho)
-          ? 'plan'
-          : p.reservado && superAdministrador
-            ? 'dueno'
-            : null;
-      const celdas = Object.fromEntries(
-        CARGOS.map((c) => [
-          c,
-          {
-            prendido:
-              candado !== 'plan' && deLaEmpresa.get(c)!.includes(p.clave),
-            fabrica: deFabrica.get(c)!.includes(p.clave),
-          },
-        ]),
-      ) as Record<UserRole, CeldaDePermiso>;
-      return {
-        clave: p.clave,
-        area: p.area,
-        nombre: p.nombre,
-        candado,
-        celdas,
-      };
-    });
+    const permisos = enElOrdenDeLaPantalla(CATALOGO_DE_PERMISOS).map(
+      (p): FilaDeLaPantalla => {
+        const candado = p.fijo
+          ? 'fijo'
+          : p.derecho && !tieneDerecho(derechos, p.derecho)
+            ? 'plan'
+            : p.reservado && superAdministrador
+              ? 'dueno'
+              : null;
+        const celdas = Object.fromEntries(
+          CARGOS.map((c) => [
+            c,
+            {
+              prendido:
+                candado !== 'plan' && deLaEmpresa.get(c)!.includes(p.clave),
+              fabrica: deFabrica.get(c)!.includes(p.clave),
+            },
+          ]),
+        ) as Record<UserRole, CeldaDePermiso>;
+        return {
+          clave: p.clave,
+          area: p.area,
+          nombre: p.nombre,
+          candado,
+          celdas,
+        };
+      },
+    );
     const tipos = tiposDeLaEmpresa.map(
       (t): FilaDeTipo => ({
         id: t.id,

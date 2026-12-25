@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import ConfirmInline from "../../components/ConfirmInline";
 import Interruptor from "../../components/Interruptor";
@@ -16,6 +16,7 @@ import {
 } from "../../services/permisos.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import FilasDeCanales from "./FilasDeCanales";
+import SeccionDePermisos from "./SeccionDePermisos";
 import { NOMBRE_DEL_CARGO, textoDelUltimoCambio } from "./ultimoCambio";
 
 // PERMISOS POR CARGO (doc 22, 05-11-2026): la maqueta que aprobó Felipe
@@ -31,14 +32,21 @@ import { NOMBRE_DEL_CARGO, textoDelUltimoCambio } from "./ultimoCambio";
 // prende y se apaga"): qué tipos trabaja cada cargo, en todas las
 // secciones. Sin candados: los cuatro cargos se editan.
 //
-// Al final, «Canales de Conversaciones» (doc 28 §14): quién ve cada uno.
+// En «Conversaciones» va también quién ve cada canal (doc 28 §14).
+//
+// Las secciones se pliegan y parten cerradas (doc 22 §15): el orden lo
+// manda el motor.
 
 const NOMBRE_DEL_AREA: Record<string, string> = {
-  comercial: "Comercial",
-  operacion: "Operación",
-  facturacion: "Finanzas",
+  ventas: "Ventas",
+  conversaciones: "Conversaciones",
+  eventos: "Eventos",
+  facturacion: "Facturación",
+  caja: "Caja",
+  compras: "Compras y catálogo",
   administracion: "Administración",
 };
+const TIPOS = "tipos_de_cliente";
 
 const MOTIVO_DEL_CANDADO = {
   fijo: "Fijo: es del administrador y de nadie más",
@@ -70,6 +78,7 @@ export default function PermisosPorCargo({
   const [guardando, setGuardando] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [volviendo, setVolviendo] = useState(false);
+  const [abiertas, setAbiertas] = useState<string[]>([]);
 
   const alGuardar = (pantalla: PantallaDePermisos) => {
     queryClient.setQueryData(["permisos-por-cargo"], pantalla);
@@ -166,9 +175,19 @@ export default function PermisosPorCargo({
     return data.permisos.find((p) => p.clave === clave)?.nombre ?? clave;
   };
 
-  // «Configurar canales y avisos» va con los canales (Felipe, 25-12-2026).
-  const vaConLosCanales = (p: FilaDePermisos) =>
-    canales.length > 0 && p.clave === "conversaciones_canales";
+  const secciones = tipos.length > 0 ? [...areas, TIPOS] : areas;
+  const todasAbiertas = secciones.every((x) => abiertas.includes(x));
+  const alternar = (seccion: string) =>
+    setAbiertas((antes) =>
+      antes.includes(seccion)
+        ? antes.filter((x) => x !== seccion)
+        : [...antes, seccion],
+    );
+  const atienden = data.cargos.filter(
+    (c) =>
+      data.permisos.find((p) => p.clave === "conversaciones")?.celdas[c]
+        .prendido,
+  );
 
   const filaDe = (p: FilaDePermisos) => (
     <tr key={p.clave} className="border-t border-gray-100">
@@ -241,7 +260,13 @@ export default function PermisosPorCargo({
           <thead>
             <tr className="border-b border-gray-200">
               <th className="sticky top-0 z-10 bg-white px-4 py-3 text-left font-medium text-gray-500 shadow-[inset_0_-1px_0_theme(colors.gray.200)]">
-                Permiso
+                <button
+                  type="button"
+                  onClick={() => setAbiertas(todasAbiertas ? [] : secciones)}
+                  className="font-medium text-blue-700 hover:underline"
+                >
+                  {todasAbiertas ? "Cerrar todas" : "Abrir todas"}
+                </button>
               </th>
               {data.cargos.map((c) => (
                 <th
@@ -254,71 +279,65 @@ export default function PermisosPorCargo({
             </tr>
           </thead>
           <tbody>
-            {areas.map((area) => (
-              <Fragment key={area}>
-                <tr className="bg-gray-50">
-                  <td
-                    colSpan={data.cargos.length + 1}
-                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500"
-                  >
-                    {NOMBRE_DEL_AREA[area] ?? area}
-                  </td>
-                </tr>
-                {data.permisos
-                  .filter((p) => p.area === area && !vaConLosCanales(p))
-                  .map(filaDe)}
-              </Fragment>
-            ))}
-            {/* La franja repite el cargo de cada columna: al bajar hasta
-                acá, el encabezado ya no se ve ("no veo cual es cual"). */}
+            {areas.map((area) => {
+              const suyos = data.permisos.filter((p) => p.area === area);
+              const susCanales = area === "conversaciones" ? canales : [];
+              return (
+                <SeccionDePermisos
+                  key={area}
+                  nombre={NOMBRE_DEL_AREA[area] ?? area}
+                  cargos={data.cargos}
+                  total={suyos.length + susCanales.length}
+                  prendidos={(c) =>
+                    suyos.filter((p) => p.celdas[c].prendido).length +
+                    (atienden.includes(c)
+                      ? susCanales.filter((x) => x.celdas[c].prendido).length
+                      : 0)
+                  }
+                  abierta={abiertas.includes(area)}
+                  onAbrir={() => alternar(area)}
+                >
+                  {suyos.map(filaDe)}
+                  <FilasDeCanales
+                    canales={susCanales}
+                    cargos={data.cargos}
+                    atienden={atienden}
+                    guardando={guardando}
+                    onCambiar={cambiarElCanal}
+                  />
+                </SeccionDePermisos>
+              );
+            })}
             {tipos.length > 0 && (
-              <tr className="bg-gray-50">
-                <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Tipos de cliente
-                  <span className="block mt-0.5 font-normal normal-case tracking-normal">
-                    En Cotizaciones, Post-Venta y las demás secciones; no en los
-                    chats
-                  </span>
-                </td>
-                {data.cargos.map((c) => (
-                  <td
-                    key={c}
-                    className="px-4 py-2 text-center text-xs font-semibold text-gray-500"
-                  >
-                    {NOMBRE_DEL_CARGO[c]}
-                  </td>
-                ))}
-              </tr>
-            )}
-            {tipos.map((t) => (
-              <tr key={`tipo-${t.id}`} className="border-t border-gray-100">
-                <td className="px-4 py-3 text-gray-900">{t.nombre}</td>
-                {data.cargos.map((c) => (
-                  <td key={c} className="px-4 py-3 text-center">
-                    <Interruptor
-                      prendido={t.celdas[c].prendido}
-                      etiqueta={`${t.nombre} de ${NOMBRE_DEL_CARGO[c]}`}
-                      ocupado={guardando === `tipo:${t.id}:${c}`}
-                      onCambiar={(prendido) => cambiarElTipo(t.id, c, prendido)}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {canales.length > 0 && (
-              <FilasDeCanales
-                canales={canales}
+              <SeccionDePermisos
+                nombre="Tipos de cliente"
+                nota="En Cotizaciones, Post-Venta y las demás secciones; no en los chats"
                 cargos={data.cargos}
-                atienden={data.cargos.filter(
-                  (c) =>
-                    data.permisos.find((p) => p.clave === "conversaciones")
-                      ?.celdas[c].prendido,
-                )}
-                guardando={guardando}
-                onCambiar={cambiarElCanal}
+                total={tipos.length}
+                prendidos={(c) =>
+                  tipos.filter((t) => t.celdas[c].prendido).length
+                }
+                abierta={abiertas.includes(TIPOS)}
+                onAbrir={() => alternar(TIPOS)}
               >
-                {data.permisos.filter(vaConLosCanales).map(filaDe)}
-              </FilasDeCanales>
+                {tipos.map((t) => (
+                  <tr key={`tipo-${t.id}`} className="border-t border-gray-100">
+                    <td className="px-4 py-3 text-gray-900">{t.nombre}</td>
+                    {data.cargos.map((c) => (
+                      <td key={c} className="px-4 py-3 text-center">
+                        <Interruptor
+                          prendido={t.celdas[c].prendido}
+                          etiqueta={`${t.nombre} de ${NOMBRE_DEL_CARGO[c]}`}
+                          ocupado={guardando === `tipo:${t.id}:${c}`}
+                          onCambiar={(prendido) =>
+                            cambiarElTipo(t.id, c, prendido)
+                          }
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </SeccionDePermisos>
             )}
           </tbody>
         </table>
