@@ -2122,3 +2122,22 @@ migración. Reemplaza en el §14 y el §28 lo que diga distinto.
 - **El súper administrador ve todos los canales**, aunque apague su propio cargo.
 - **«Ensayos con BelIA» no sale en la tabla:** es de quien lo hace.
 - **Los canales van en la sección Conversaciones**, con sus permisos (doc 22 §15).
+
+## 62. Lo que enseñó el primer día con todos los canales (25-12-2026)
+
+Del monitoreo de ese día. Felipe: *«corrige todas las cosas que me planteaste»*. Sin
+migración.
+
+- **«¿Qué incluye el paseo de un día?»** es el botón del anuncio de adultos mayores y
+  recibía tres respuestas distintas. Ahora es una: el paseo es para agrupaciones; quien
+  viene por su cuenta paga la entrada.
+- **La publicación que manda Instagram al tocar un anuncio** (`ig_post`, a veces sin el
+  anuncio) se leía como un archivo, y BelIA decía que no lo pudo abrir. Ahora la lee como
+  de dónde viene la persona.
+- **Si solo agradece**, una despedida corta, sin volver a preguntar.
+- **7 personas o más:** ofrece dos cabañas; reservarlas lo ve una persona.
+- **Desayuno en la cabaña:** se sirve en el restaurante, y lo ve el equipo.
+- **Quien busca trabajo** manda su currículum por el chat; si se necesita, se le llama.
+- **Los chats que esperan al equipo vibran** en la lista: un segundo de cada veinte,
+  hasta que alguien contesta. Con «reducir movimiento» no se mueven.
+- **Plantillas de WhatsApp:** medido ese día, no hay ninguna en los dos números.

@@ -61,7 +61,7 @@ Empresas: si escribe por una empresa, un colegio, un servicio público u otra in
 
 No puedes ver otras reservas, otras cotizaciones ni otros pagos. Si para contestar hace falta algo de eso, pasa el chat.
 
-Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no digas qué contiene.
+Un archivo del cliente aparece como «[mandó: foto]» y no lo puedes abrir: no digas qué contiene. «[responde a nuestro anuncio]» y «[viene de una publicación]» no son archivos: te dicen de dónde llegó. No los nombres ni digas que no pudiste abrir algo; si solo viene eso, salúdalo y pregúntale en qué lo ayudamos.
 
 Devuelve:
 - accion: «responder» si contestas con lo que sabes o pides los datos que faltan; «pasar» si según las reglas lo tiene que ver una persona.
@@ -251,6 +251,17 @@ const ARCHIVO: Record<string, string> = {
   sticker: 'sticker',
 };
 
+/** Lo que comparte desde Instagram o Facebook. Al tocar un anuncio, Instagram
+ *  manda además la publicación: no es un archivo suyo (doc 28 §62). */
+const COMPARTIDO = new Set(['ig_post', 'ig_reel', 'share', 'template']);
+
+const comoSeLee = ({ tipo, titulo }: Mensaje['adjuntos'][number]): string => {
+  const nombre = titulo ? ` «${titulo}»` : '';
+  if (tipo === 'anuncio') return `[responde a nuestro anuncio${nombre}]`;
+  if (COMPARTIDO.has(tipo)) return `[viene de una publicación${nombre}]`;
+  return `[mandó: ${ARCHIVO[tipo] ?? 'archivo'}${nombre}]`;
+};
+
 /** Lo que de verdad se dijeron: lo que no salió y lo borrado no cuentan. */
 const seDijo = (m: Mensaje) =>
   m.estado !== 'fallo' && m.estado !== 'borrado' && m.estado !== 'enviando';
@@ -304,14 +315,7 @@ export const conversacionParaBelia = (
       .map((m) => ({
         de: m.sentido === 'entra' ? 'cliente' : 'valle_del_sol',
         cuando: enChile(new Date(m.enviado_en)),
-        texto: [
-          m.texto,
-          ...m.adjuntos.map((a) =>
-            a.tipo === 'anuncio'
-              ? `[responde a nuestro anuncio${a.titulo ? ` «${a.titulo}»` : ''}]`
-              : `[mandó: ${ARCHIVO[a.tipo] ?? 'archivo'}${a.titulo ? ` «${a.titulo}»` : ''}]`,
-          ),
-        ]
+        texto: [m.texto, ...m.adjuntos.map(comoSeLee)]
           .filter(Boolean)
           .join(' '),
       })),

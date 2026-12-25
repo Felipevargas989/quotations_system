@@ -15,6 +15,13 @@ export default {
           "60%": { transform: "translateX(-2px)" },
           "80%": { transform: "translateX(2px)" },
         },
+        // El mismo temblor, un segundo de cada veinte: los chats que
+        // esperan al equipo, mientras nadie los conteste (25-12-2026).
+        "vibrar-cada-tanto": {
+          "0%, 1%, 2%, 3%, 4%, 5%, 100%": { transform: "translateX(0)" },
+          "0.5%, 2.5%, 4.5%": { transform: "translateX(-2px)" },
+          "1.5%, 3.5%": { transform: "translateX(2px)" },
+        },
         // BelIA (doc 20 §8b). Con la misma regla de «vibrar»: todo termina,
         // salvo la respiración y las «z» de cuando duerme.
         "belia-saltito": {
@@ -58,6 +65,7 @@ export default {
         // Tres veces y para: una animación infinita en una pestaña que
         // uno mira todo el día terminaría siendo ruido que se ignora.
         vibrar: "vibrar 0.45s ease-in-out 3",
+        "vibrar-cada-tanto": "vibrar-cada-tanto 20s linear infinite",
         "belia-saltito": "belia-saltito 0.7s ease-out 3",
         "belia-sacudida": "belia-sacudida 0.35s ease-in-out 3",
         "belia-respirar": "belia-respirar 4s ease-in-out infinite",
