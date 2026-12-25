@@ -46,10 +46,14 @@ export class NombreDelContacto {
     }
   }
 
-  /** El que quedó sin nombre cuando llegó. */
+  /** El que quedó sin nombre cuando llegó, o solo con su usuario de Instagram:
+   *  si ya nos escribió, Meta puede dar el nombre. */
   async alAbrir(canal: Canal, c: Conversacion): Promise<void> {
     const sePide = canal.tipo === 'messenger' || canal.tipo === 'instagram';
-    if (!sePide || !canal.activo || this.pedidos.has(c.id)) return;
+    const falta =
+      !/[\p{L}\p{N}]/u.test(c.contacto_nombre ?? '') ||
+      (c.contacto_nombre?.startsWith('@') && !!c.ultimo_del_cliente_en);
+    if (!sePide || !falta || !canal.activo || this.pedidos.has(c.id)) return;
     this.pedidos.add(c.id);
     await this.poner(canal, c.id, c.contacto_id_externo);
   }

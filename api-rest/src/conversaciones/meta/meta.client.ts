@@ -535,28 +535,36 @@ export class MetaClient {
     tipo: TipoDeCanal,
     contacto: string,
   ): Promise<string | null> {
-    const quien = encodeURIComponent(contacto);
     let nombre: string | undefined;
-    if (tipo === 'messenger') {
-      // El perfil pide un permiso con revisión de Meta. La conversación trae el
-      // nombre con la llave de la página (doc 28 §39).
+    if (tipo === 'instagram') {
+      const perfil = await this.pedir<{ name?: string }>(
+        llave,
+        `/${encodeURIComponent(contacto)}?fields=name`,
+      ).catch((error: unknown) => {
+        // Se niega mientras no nos escriba: queda su usuario (doc 28 §64).
+        if (error instanceof ErrorDeMeta) return null;
+        throw error;
+      });
+      // Hay quien se llama «.»: ahí dice más su usuario.
+      if (/[\p{L}\p{N}]/u.test(perfil?.name ?? '')) nombre = perfil?.name;
+    }
+    if (!nombre) {
+      // El perfil de Messenger pide un permiso con revisión de Meta. La
+      // conversación trae el nombre con la llave de la página (doc 28 §39).
       const r = await this.pedir<{
         data?: {
-          participants?: { data?: { id?: string; name?: string }[] };
+          participants?: {
+            data?: { id?: string; name?: string; username?: string }[];
+          };
         }[];
       }>(
         llave,
-        `/me/conversations?platform=messenger&user_id=${quien}&fields=participants`,
+        `/me/conversations?platform=${tipo}&user_id=${encodeURIComponent(contacto)}&fields=participants`,
       );
-      nombre = r.data
+      const p = r.data
         ?.flatMap((c) => c.participants?.data ?? [])
-        .find((p) => p.id === contacto)?.name;
-    } else {
-      const r = await this.pedir<{ name?: string; username?: string }>(
-        llave,
-        `/${quien}?fields=name,username`,
-      );
-      nombre = r.name || (r.username ? `@${r.username}` : '');
+        .find((x) => x.id === contacto);
+      nombre = p?.name || (p?.username ? `@${p.username}` : undefined);
     }
     return nombre?.trim().slice(0, 120) || null;
   }

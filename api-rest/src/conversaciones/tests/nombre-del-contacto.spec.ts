@@ -9,10 +9,10 @@ const armar = () => {
     meta as never,
     { llaveDe: () => 'k' } as never,
   );
-  const abrir = (tipo: string, activo = true) =>
+  const abrir = (tipo: string, activo = true, chat: object = {}) =>
     nombres.alAbrir(
       { tipo, activo, company_id: 1 } as Canal,
-      { id: 7, contacto_id_externo: 'CLI' } as Conversacion,
+      { id: 7, contacto_id_externo: 'CLI', ...chat } as Conversacion,
     );
   return { repo, meta, abrir };
 };
@@ -34,6 +34,20 @@ describe('un chat que quedó sin nombre', () => {
     await x.abrir('prueba');
     await x.abrir('messenger', false);
     expect(x.meta.nombreDe).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ana Soto', '2026-12-25', 0],
+    ['@ana.soto', null, 0],
+    ['@ana.soto', '2026-12-25', 1],
+    ['.', null, 1],
+  ])('con «%s» y su último mensaje %s', async (nombre, ultimo, veces) => {
+    const x = armar();
+    await x.abrir('instagram', true, {
+      contacto_nombre: nombre,
+      ultimo_del_cliente_en: ultimo,
+    });
+    expect(x.meta.nombreDe).toHaveBeenCalledTimes(veces);
   });
 
   it('si Meta falla, no corta a nadie', async () => {
