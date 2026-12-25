@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Interruptor from "../../components/Interruptor";
 import type { UserRole } from "../../constants/permissions";
 import type { FilaDeCanal } from "../../services/permisos.service";
@@ -6,7 +5,7 @@ import { CANAL } from "../conversaciones/conversaciones";
 import { NOMBRE_DEL_CARGO } from "./ultimoCambio";
 
 // QUIÉN VE CADA CANAL (doc 28 §14 y §61): un interruptor por cargo, igual
-// para todos los canales. Arriba, el permiso de configurarlos.
+// para todos los canales. Van al final de la sección Conversaciones.
 
 export default function FilasDeCanales({
   canales,
@@ -14,7 +13,6 @@ export default function FilasDeCanales({
   atienden,
   guardando,
   onCambiar,
-  children,
 }: {
   readonly canales: FilaDeCanal[];
   readonly cargos: UserRole[];
@@ -26,25 +24,9 @@ export default function FilasDeCanales({
     cargo: UserRole,
     prendido: boolean,
   ) => void;
-  /** Las filas de los permisos que son de los canales. */
-  readonly children?: ReactNode;
 }) {
   return (
     <>
-      <tr className="bg-gray-50">
-        <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Canales de Conversaciones
-        </td>
-        {cargos.map((c) => (
-          <td
-            key={c}
-            className="px-4 py-2 text-center text-xs font-semibold text-gray-500"
-          >
-            {NOMBRE_DEL_CARGO[c]}
-          </td>
-        ))}
-      </tr>
-      {children}
       {canales.map((canal) => (
         <tr key={canal.id} className="border-t border-gray-100">
           <td className="px-4 py-3 text-gray-900">

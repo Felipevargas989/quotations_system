@@ -1,9 +1,10 @@
 import { UserRole } from 'src/users/entities/user.entity';
 import {
-  CATALOGO_DE_PERMISOS,
   cambiaronSusTipos,
   cargosDeFabrica,
+  CATALOGO_DE_PERMISOS,
   claveDeTipo,
+  enElOrdenDeLaPantalla,
   pasa,
   permisosDelCargo,
   tipoDeFabrica,
@@ -199,5 +200,28 @@ describe('Permisos por cargo: los tipos de cliente', () => {
       false,
     );
     expect(tiposQueTrabaja(UserRole.ADMINISTRADOR, [])).toBeNull();
+  });
+});
+
+describe('el orden de la pantalla (doc 22 §15)', () => {
+  const orden = enElOrdenDeLaPantalla(CATALOGO_DE_PERMISOS);
+
+  it('están todos, una vez cada uno', () => {
+    expect(orden.map((p) => p.clave).sort()).toEqual(
+      CATALOGO_DE_PERMISOS.map((p) => p.clave).sort(),
+    );
+  });
+
+  it('en cada sección, primero lo del súper administrador', () => {
+    const de = (area: string) =>
+      orden.filter((p) => p.area === area).map((p) => p.clave);
+    expect(de('conversaciones')).toEqual([
+      'conversaciones_canales',
+      'belia_ensenar',
+      'conversaciones',
+      'conversaciones_reservar',
+    ]);
+    expect(de('compras')[0]).toBe('catalogo_productos');
+    expect(de('facturacion')[0]).toBe('facturacion_ya_facturado');
   });
 });

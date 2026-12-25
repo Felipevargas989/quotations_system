@@ -72,8 +72,17 @@ export type Permiso =
   | 'mi_empresa'
   | 'usuarios';
 
-/** Los grupos de filas de la pantalla, en su orden. */
-export type Area = 'comercial' | 'operacion' | 'facturacion' | 'administracion';
+/** Las secciones de la pantalla, en su orden (doc 22 §15). */
+export const AREAS = [
+  'ventas',
+  'conversaciones',
+  'eventos',
+  'facturacion',
+  'caja',
+  'compras',
+  'administracion',
+] as const;
+export type Area = (typeof AREAS)[number];
 
 export type DefinicionDePermiso = {
   clave: Permiso;
@@ -100,6 +109,19 @@ const {
   ADMINISTRADOR: A,
 } = UserRole;
 
+/** El orden de la pantalla: por sección y, en cada una, primero lo
+ *  reservado al súper administrador (Felipe, 25-12-2026). */
+export const enElOrdenDeLaPantalla = (
+  catalogo: readonly DefinicionDePermiso[],
+): DefinicionDePermiso[] =>
+  AREAS.flatMap((area) => {
+    const suyos = catalogo.filter((p) => p.area === area);
+    return [
+      ...suyos.filter((p) => p.reservado),
+      ...suyos.filter((p) => !p.reservado),
+    ];
+  });
+
 /** Los cargos en el orden de las columnas (y de los grupos de `@Roles`). */
 export const CARGOS: readonly UserRole[] = [R, V, O, A];
 
@@ -109,28 +131,28 @@ export const CARGOS: readonly UserRole[] = [R, V, O, A];
 export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   {
     clave: 'requerimientos',
-    area: 'comercial',
+    area: 'ventas',
     nombre: 'Requerimientos',
     fabrica: CARGOS,
     derecho: null,
   },
   {
     clave: 'cotizaciones',
-    area: 'comercial',
+    area: 'ventas',
     nombre: 'Cotizaciones',
     fabrica: CARGOS,
     derecho: null,
   },
   {
     clave: 'consultas',
-    area: 'comercial',
+    area: 'ventas',
     nombre: 'Consultas',
     fabrica: CARGOS,
     derecho: 'consultas',
   },
   {
     clave: 'conversaciones',
-    area: 'comercial',
+    area: 'conversaciones',
     nombre: 'Conversaciones',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
@@ -139,7 +161,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // Aloha (doc 22 §14). Exige además «Conversaciones».
   {
     clave: 'conversaciones_reservar',
-    area: 'comercial',
+    area: 'conversaciones',
     nombre: 'Reservar y cobrar desde el chat',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
@@ -148,7 +170,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // avisos al equipo (doc 22 §14).
   {
     clave: 'conversaciones_canales',
-    area: 'comercial',
+    area: 'conversaciones',
     nombre: 'Configurar canales y avisos',
     fabrica: [A],
     derecho: 'conversaciones',
@@ -159,7 +181,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // que propone aprender.
   {
     clave: 'belia_ensenar',
-    area: 'comercial',
+    area: 'conversaciones',
     nombre: 'Enseñar a BelIA',
     fabrica: [A],
     derecho: 'conversaciones',
@@ -167,14 +189,14 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   },
   {
     clave: 'clientes',
-    area: 'comercial',
+    area: 'ventas',
     nombre: 'Clientes',
     fabrica: [V, O, A],
     derecho: null,
   },
   {
     clave: 'belia',
-    area: 'comercial',
+    area: 'administracion',
     nombre: 'BelIA',
     fabrica: CARGOS,
     derecho: 'asistente',
@@ -183,14 +205,14 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // cotizador; Felipe lo dejó prendido (05-11-2026) y ahora le aparece.
   {
     clave: 'calendario',
-    area: 'operacion',
+    area: 'eventos',
     nombre: 'Calendario',
     fabrica: CARGOS,
     derecho: 'calendario',
   },
   {
     clave: 'postventa',
-    area: 'operacion',
+    area: 'eventos',
     nombre: 'Post-Venta',
     fabrica: [O, A],
     derecho: 'post_venta',
@@ -200,14 +222,14 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // Post-Venta; se apaga aparte.
   {
     clave: 'pagos_ordenar',
-    area: 'operacion',
+    area: 'eventos',
     nombre: 'Ordenar pagos (varita)',
     fabrica: [O, A],
     derecho: 'post_venta',
   },
   {
     clave: 'proveedores',
-    area: 'operacion',
+    area: 'compras',
     nombre: 'Proveedores e inventario',
     fabrica: [O, A],
     derecho: 'logistica',
@@ -272,14 +294,14 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // todos y lo vendido, solo para el administrador»).
   {
     clave: 'caja_recepcion',
-    area: 'facturacion',
+    area: 'caja',
     nombre: 'Caja de recepción',
     fabrica: [R, A],
     derecho: 'facturacion',
   },
   {
     clave: 'caja_revision',
-    area: 'facturacion',
+    area: 'caja',
     nombre: 'Revisar cierres de caja',
     fabrica: [A],
     derecho: 'facturacion',
@@ -290,7 +312,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // abierta (sin lo esperado: eso es de «Revisar cierres de caja»).
   {
     clave: 'caja_movimientos',
-    area: 'facturacion',
+    area: 'caja',
     nombre: 'Anotar movimientos de caja',
     fabrica: [O, A],
     derecho: 'facturacion',
@@ -302,7 +324,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // abierta, sin lo esperado.
   {
     clave: 'caja_gastos',
-    area: 'facturacion',
+    area: 'caja',
     nombre: 'Anotar gastos de caja',
     fabrica: [R, O, A],
     derecho: 'facturacion',
@@ -356,14 +378,14 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   // administrador de la empresa cuando lo hay).
   {
     clave: 'catalogo',
-    area: 'administracion',
+    area: 'compras',
     nombre: 'Catálogo: recetas y costos',
     fabrica: [A],
     derecho: null,
   },
   {
     clave: 'catalogo_productos',
-    area: 'administracion',
+    area: 'compras',
     nombre: 'Catálogo: productos y precios',
     fabrica: [A],
     derecho: null,
@@ -378,21 +400,21 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   },
   {
     clave: 'marketing',
-    area: 'administracion',
+    area: 'ventas',
     nombre: 'Marketing',
     fabrica: [A],
     derecho: 'marketing',
   },
   {
     clave: 'oportunidades',
-    area: 'administracion',
+    area: 'ventas',
     nombre: 'Oportunidades',
     fabrica: [A],
     derecho: 'oportunidades',
   },
   {
     clave: 'encuestas',
-    area: 'administracion',
+    area: 'eventos',
     nombre: 'Encuestas de satisfacción',
     fabrica: [A],
     derecho: 'encuestas',

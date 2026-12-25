@@ -763,7 +763,7 @@ pantalla no muestra el botón.
 
 El tercer bloque de la pestaña: quién ve cada canal, por cargo. La regla y el
 porqué están en el doc 28 §14 y §61 (desde el 25-12-2026, sin modo privado y
-con «Configurar canales y avisos» en este bloque).
+dentro de la sección Conversaciones, §15).
 
 ## 13. «Enseñar a BelIA» (24-12-2026)
 
@@ -789,3 +789,19 @@ abrirle los canales le daba también la configuración. Sin migración.
   toma, asigna, anota, cierra, pide la sugerencia y usa las respuestas guardadas. Las
   cotizaciones siguen los tipos de cliente de su cargo (§9).
 - Lo que BelIA reserva sola no depende de esto: lo manda el canal.
+
+## 15. Las secciones de la pantalla (25-12-2026)
+
+Felipe: *«la tabla de permisos debería estar agrupada por secciones»* y *«deja siempre
+lo de los súper administradores primero»*. Sin migración: cambia el orden, ningún
+permiso se prende ni se apaga. Reemplaza las cuatro áreas del §1 y el §3.
+
+Ventas · Conversaciones (con cada canal) · Eventos · Facturación · Caja · Compras y
+catálogo · Administración · Tipos de cliente.
+
+- La sección de cada permiso es su `area` y el orden lo da `enElOrdenDeLaPantalla`
+  (`auth/permisos.ts`): en cada una, primero lo reservado al súper administrador.
+- Las secciones parten cerradas (`SeccionDePermisos`) y dicen cuántos tiene prendidos
+  cada cargo («3 de 6»). «Abrir todas» arriba a la izquierda.
+- «Enseñar a BelIA» va en Conversaciones; el permiso `belia`, la ventanita de chat de
+  toda Eventia, en Administración.

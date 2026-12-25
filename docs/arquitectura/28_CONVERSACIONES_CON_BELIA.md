@@ -2121,4 +2121,4 @@ migración. Reemplaza en el §14 y el §28 lo que diga distinto.
   `solo_para`, que se vacía al abrirlo; antes se apagan los demás cargos.
 - **El súper administrador ve todos los canales**, aunque apague su propio cargo.
 - **«Ensayos con BelIA» no sale en la tabla:** es de quien lo hace.
-- **«Configurar canales y avisos»** se muestra arriba de los canales, no en Comercial.
+- **Los canales van en la sección Conversaciones**, con sus permisos (doc 22 §15).
