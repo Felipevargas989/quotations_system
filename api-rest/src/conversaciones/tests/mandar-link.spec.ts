@@ -115,6 +115,7 @@ it('si vence hoy, el aviso dice solo la hora', () => {
 });
 
 it('el aviso dice cuánto, cómo y hasta cuándo', () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-12-24T15:00:00Z'));
   expect(avisoDeReserva({ ...HECHA, link_pago: LINK })).toBe(
     [
       'Listo, Ana: te guardamos la cabaña para 4 personas, del 12 al 15 de enero. Son $390.000 en total, con IVA.',
@@ -123,4 +124,5 @@ it('el aviso dice cuánto, cómo y hasta cuándo', () => {
       'Cuando pagues, la confirmación puede demorar hasta 30 minutos. Te avisamos por aquí apenas esté lista.',
     ].join('\n\n'),
   );
+  jest.useRealTimers();
 });

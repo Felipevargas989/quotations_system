@@ -262,8 +262,14 @@ export interface ChatPorResolver {
   contingencia: Contingencia | null;
 }
 
-export interface ParaPendientes {
+export /** «jueves 24 de diciembre», y en el de la tarde su hora. */
+const cuando = (hoy: string, hora?: number): string =>
+  fechaLarga(hoy) + (hora ? `, ${hora}:00` : '');
+
+interface ParaPendientes {
   hoy: string;
+  /** Solo el de la tarde: para no confundirlo con el de la mañana. */
+  hora?: number;
   estadias: Estadia[] | null;
   vivas: Viva[];
   notas: NotaConFecha[];
@@ -334,7 +340,7 @@ export function avisoDePendientes(d: ParaPendientes): string {
         : '',
   ].filter((p, i) => p && !(i === 0 && !d.chats.length));
   return unir([
-    `*Pendientes del equipo · ${fechaLarga(d.hoy)}*`,
+    `*Pendientes del equipo · ${cuando(d.hoy, d.hora)}*`,
     ...(partes.length ? partes : ['No hay nada pendiente.']),
   ]);
 }
@@ -342,6 +348,7 @@ export function avisoDePendientes(d: ParaPendientes): string {
 /** 5 · Lo que alguien tiene que resolver hoy. Sin montos. */
 export function avisoDeContingencias(d: {
   hoy: string;
+  hora?: number;
   chats: ChatPorResolver[];
   correos: CorreoPorResolver[] | null;
 }): string {
@@ -358,7 +365,7 @@ export function avisoDeContingencias(d: {
     ),
   ).filter(Boolean);
   return unir([
-    `*Contingencias · ${fechaLarga(d.hoy)}*`,
+    `*Contingencias · ${cuando(d.hoy, d.hora)}*`,
     ...(partes.length ? partes : ['No hay ninguna.']),
     d.correos ? '' : '*Correos*\nNo se pudieron leer.',
   ]);

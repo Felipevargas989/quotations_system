@@ -379,6 +379,19 @@ describe('la reserva sola', () => {
     }
   });
 
+  it('si su respuesta vuelve a fallar, es la misma espera: no avisa otra vez', async () => {
+    const x = armar();
+    x.enviar.mockResolvedValue(false);
+    const desde = '2026-12-24T22:58:08Z';
+    Object.assign(x.chat, { espera_equipo_en: desde });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat).toMatchObject({
+      estado: 'persona',
+      espera_equipo_en: desde,
+    });
+  });
+
   it('al pagar lo confirma, y al vencer suelta la cabaña y avisa', async () => {
     const x = armar();
     const pagada = { ...HECHA, estado: 'confirmada', pagado: 78000 };

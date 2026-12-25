@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { DeLaPagina } from '../respuestas-automaticas';
 import { enPartes, MAXIMO_DE_INSTAGRAM } from './en-partes';
 import type { TipoDeCanal } from './entrada';
@@ -37,9 +37,18 @@ export function explicarErrorDeMeta(codigo?: number, sub?: number): string {
     return 'WhatsApp no deja escribir primero sin una plantilla. Escríbele «aviso» a BelIA desde ese teléfono y sale completo.';
   if (codigo === 551 || codigo === 200)
     return 'Esta persona no está recibiendo mensajes, o falta un permiso en Meta.';
+  if (codigo === 10 && sub === 2018300)
+    return 'Otra aplicación conectada a Facebook tiene tomado este chat (puede ser el agente de Meta). Contéstale desde la bandeja de Facebook.';
+  if (codigo === 10 && sub === 1893063)
+    return 'Facebook le restringió por un tiempo los mensajes a la página. Revísalo en la calidad de la página.';
+  if (codigo === 10 && sub === 2018108)
+    return 'Esta persona no puede recibir mensajes por ahora.';
   if ([4, 613, 130429, 131056].includes(codigo ?? 0))
     return 'Meta pidió esperar: son demasiados mensajes seguidos. Prueba en unos minutos.';
-  return `Meta no aceptó el mensaje${codigo ? ` (código ${codigo})` : ''}.`;
+  const cual = codigo
+    ? ` (código ${codigo}${sub ? `, detalle ${sub}` : ''})`
+    : '';
+  return `Meta no aceptó el mensaje${cual}.`;
 }
 
 export type PaginaConectable = {
@@ -80,6 +89,8 @@ const sinPermiso = (e: unknown): boolean =>
  *  la dirección: las direcciones quedan en los registros. */
 @Injectable()
 export class MetaClient {
+  private readonly logger = new Logger(MetaClient.name);
+
   private async pedir<T>(
     llave: string,
     ruta: string,
@@ -105,13 +116,25 @@ export class MetaClient {
       );
     }
     const json = (await respuesta.json().catch(() => ({}))) as {
-      error?: { code?: number; error_subcode?: number };
+      error?: {
+        code?: number;
+        error_subcode?: number;
+        message?: string;
+        fbtrace_id?: string;
+      };
     };
-    if (!respuesta.ok || json.error)
+    if (!respuesta.ok || json.error) {
+      const e = json.error;
+      // El 190 es de la llave, y Meta puede repetirla en su texto.
+      this.logger.warn(
+        `Meta ${respuesta.status}: código ${e?.code}, detalle ${e?.error_subcode}, rastro ${e?.fbtrace_id}` +
+          (e?.code === 190 ? '' : `: ${(e?.message ?? '').slice(0, 200)}`),
+      );
       throw new ErrorDeMeta(
         explicarErrorDeMeta(json.error?.code, json.error?.error_subcode),
         json.error?.code ?? null,
       );
+    }
     return json as T;
   }
 

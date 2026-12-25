@@ -355,6 +355,11 @@ describe('responder', () => {
     expect(repo.cambiar).not.toHaveBeenCalled();
   });
 
+  it('un rechazo sin explicación dice su detalle, para poder buscarlo', () => {
+    expect(explicarErrorDeMeta(10, 2018334)).toContain('detalle 2018334');
+    expect(explicarErrorDeMeta(10, 2018300)).toContain('bandeja de Facebook');
+  });
+
   it('el canal de ensayo no llama a Meta', async () => {
     const { servicio, meta } = armar({
       canal: { tipo: 'prueba', llave_cifrada: null },

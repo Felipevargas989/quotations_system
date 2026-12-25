@@ -79,6 +79,8 @@ interface Sale {
 /** Los que se arman para una hora del día. «chats» sale al momento. */
 type Cual = 'dia' | 'contingencias' | 'pendientes' | 'restaurante';
 const DE_LA_MANANA: Cual[] = ['dia', 'contingencias', 'pendientes'];
+/** Los mismos pendientes, puestos al día, junto al del restaurante (§59). */
+const DE_LA_TARDE: Cual[] = ['restaurante', 'contingencias', 'pendientes'];
 
 const SIN_PLANTILLA = { nombre: '', datos: [] };
 
@@ -287,6 +289,7 @@ export class AvisosService {
     r: Awaited<ReturnType<AvisosService['porResolver']>>,
     /** Las contingencias van en su aviso: aquí no se repiten. */
     aparte: boolean,
+    hora?: number,
   ): Promise<string> {
     const hoy = hoyEnChile();
     const [estadias, vivas, comprobantes] = await Promise.all([
@@ -301,6 +304,7 @@ export class AvisosService {
     );
     return avisoDePendientes({
       hoy,
+      hora,
       estadias,
       vivas,
       notas,
@@ -381,6 +385,8 @@ export class AvisosService {
     c: ConfigDeAvisos,
     cuales: Cual[],
     pedido = false,
+    /** La del aviso de la tarde, para su título. */
+    hora?: number,
   ): Promise<Sale[]> {
     const e = c.company_id;
     const van = cuales.filter((x) => c[x]);
@@ -407,12 +413,12 @@ export class AvisosService {
       );
       if (cual === 'contingencias' && (hay || pedido))
         sale.push({
-          texto: avisoDeContingencias({ hoy: d.hoy, ...r }),
+          texto: avisoDeContingencias({ hoy: d.hoy, hora, ...r }),
           plantilla,
         });
       if (cual === 'pendientes')
         sale.push({
-          texto: await this.dePendientes(e, r, c.contingencias),
+          texto: await this.dePendientes(e, r, c.contingencias, hora),
           plantilla,
         });
     }
@@ -465,9 +471,10 @@ export class AvisosService {
         // Sin ventana no sale: la plantilla corta antes.
         { texto: PIDE_UN_OK, plantilla: SIN_PLANTILLA },
       ]);
-    if (c.restaurante && horaEnChile(ahora) === c.hora_restaurante)
-      await this.unaVez(c, `restaurante:${hoyEnChile(ahora)}`, () =>
-        this.armar(c, ['restaurante']),
+    const tarde = c.restaurante || c.pendientes || c.contingencias;
+    if (tarde && horaEnChile(ahora) === c.hora_restaurante)
+      await this.unaVez(c, `tarde:${hoyEnChile(ahora)}`, () =>
+        this.armar(c, DE_LA_TARDE, false, c.hora_restaurante),
       );
     if ((manana || c.restaurante) && this.porCerrarse(c, ahora))
       await this.unaVez(c, `cierra:${c.escribio_en}`, () =>
