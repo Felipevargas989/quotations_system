@@ -167,6 +167,10 @@ export class ConfigurarCanalDto {
   @IsOptional()
   @IsBoolean()
   cierra_sola?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  escribe_primero?: boolean;
 }
 
 export class ConectarWhatsappDto {

@@ -59,6 +59,7 @@ const CANAL: Canal = {
   reserva_sola: false,
   cotiza_sola: false,
   cierra_sola: false,
+  escribe_primero: false,
 };
 const CHAT = {
   id: 7,

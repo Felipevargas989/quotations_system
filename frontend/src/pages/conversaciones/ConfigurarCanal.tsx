@@ -243,6 +243,24 @@ export default function ConfigurarCanal({
         </div>
       )}
 
+      {c.tipo === "whatsapp" && (
+        <Funcion
+          titulo="Escribir primero"
+          detalle={
+            c.escribe_primero
+              ? "Sale en «Nuevo chat». Necesita una tarjeta en su cuenta de Meta: WhatsApp cobra cada mensaje."
+              : "No sale en «Nuevo chat». Recibe y contesta igual."
+          }
+        >
+          <Interruptor
+            etiqueta="Escribir primero"
+            prendido={c.escribe_primero}
+            ocupado={ocupado}
+            onCambiar={(escribe_primero) => guardar.mutate({ escribe_primero })}
+          />
+        </Funcion>
+      )}
+
       <div className="flex items-center gap-3 border-t border-gray-100 pt-4 text-xs text-gray-600">
         <span className="flex-1">
           {c.privado ? "Todavía no lo ve el equipo. " : "Lo ve el equipo. "}Se

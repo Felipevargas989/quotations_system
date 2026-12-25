@@ -24,6 +24,8 @@ export interface Canal {
   puede_cotizar: boolean;
   /** Recuerda una vez y cierra los que quedaron quietos (§51). */
   cierra_sola: boolean;
+  /** Sale en «Nuevo chat» (§63). */
+  escribe_primero: boolean;
   privado: boolean;
 }
 
@@ -36,6 +38,7 @@ export type CambiosDelCanal = Partial<
     | "reserva_sola"
     | "cotiza_sola"
     | "cierra_sola"
+    | "escribe_primero"
   >
 >;
 

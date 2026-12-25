@@ -33,6 +33,7 @@ const CANAL: Canal = {
   puede_reservar: false,
   cotiza_sola: false,
   cierra_sola: false,
+  escribe_primero: false,
   puede_cotizar: false,
   privado: true,
 };
@@ -79,6 +80,21 @@ describe("la configuración de un canal", () => {
     await waitFor(() =>
       expect(configurarCanal).toHaveBeenCalledWith(1, { cierra_sola: true }),
     );
+  });
+
+  it("escribir primero se prende solo en un WhatsApp", async () => {
+    abrir();
+    fireEvent.click(screen.getByRole("switch", { name: "Escribir primero" }));
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, {
+        escribe_primero: true,
+      }),
+    );
+    cleanup();
+    abrir({ tipo: "messenger" });
+    expect(
+      screen.queryByRole("switch", { name: "Escribir primero" }),
+    ).toBeNull();
   });
 
   it("con Aloha habilitado, se prende", async () => {

@@ -42,6 +42,7 @@ describe('escribir primero', () => {
     tipo: 'whatsapp',
     id_externo: '99',
     llave_cifrada: 'x',
+    escribe_primero: true,
   };
   const PIDE = {
     canal: 2,
@@ -128,6 +129,19 @@ describe('escribir primero', () => {
       expect.objectContaining({ ultimo_sentido: 'sale' }),
     );
     expect(repo.tomarSiEstaLibre).not.toHaveBeenCalled();
+  });
+
+  it('solo ofrece los que pueden escribir primero, y el ensayo al final', async () => {
+    const { s } = armar({}, [
+      PRUEBA,
+      { ...WHATSAPP, id: 5, escribe_primero: false },
+      WHATSAPP,
+    ]);
+    const { canales } = await s.opciones(USUARIO);
+    expect(canales.map((c) => c.id)).toEqual([2, 1]);
+    await expect(s.escribir(USUARIO, { ...PIDE, canal: 5 })).rejects.toThrow(
+      'ese número',
+    );
   });
 
   it('en un ensayo no sale nada', async () => {

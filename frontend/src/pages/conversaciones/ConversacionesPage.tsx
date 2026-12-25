@@ -246,7 +246,7 @@ export default function ConversacionesPage() {
         <h1 className="text-2xl font-bold text-gray-900">Conversaciones</h1>
         <span className="flex-1" />
         {canales.some(
-          (c) => c.activo && ["whatsapp", "prueba"].includes(c.tipo),
+          (c) => c.activo && (c.escribe_primero || c.tipo === "prueba"),
         ) && (
           <button
             type="button"

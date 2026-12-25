@@ -43,12 +43,18 @@ export class NuevoChatService {
       user,
       await this.repo.canales(user.company_id),
     );
-    return ve.filter(
-      (c) =>
-        c.activo &&
-        // En el de ensayo no sale nada: sirve para practicar.
-        (c.tipo === 'prueba' || (c.tipo === 'whatsapp' && !!c.llave_cifrada)),
-    );
+    return [
+      ...ve.filter(
+        (c) =>
+          c.activo &&
+          c.tipo === 'whatsapp' &&
+          c.escribe_primero &&
+          !!c.llave_cifrada,
+      ),
+      // En el de ensayo no sale nada: sirve para practicar. Va al final,
+      // porque la ventana parte con el primero.
+      ...ve.filter((c) => c.activo && c.tipo === 'prueba'),
+    ];
   }
 
   async opciones(user: User) {
