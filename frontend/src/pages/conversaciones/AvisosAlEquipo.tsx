@@ -29,7 +29,7 @@ const horas = (desde: number, hasta: number) =>
     label: `${desde + i}:00`,
   }));
 const HORAS = horas(6, 12);
-const HORAS_DEL_RESTAURANTE = horas(15, 21);
+const HORAS_DE_LA_TARDE = horas(15, 21);
 const CUALES = [
   [
     "dia",
@@ -44,17 +44,17 @@ const CUALES = [
   [
     "contingencias",
     "Contingencias",
-    "Para recepción: visitas, devoluciones y clientes molestos, de los chats y los correos. Sin montos.",
+    "En la mañana y en la tarde, para recepción: visitas, devoluciones y clientes molestos, de los chats y los correos. Sin montos.",
   ],
   [
     "pendientes",
     "Pendientes del equipo",
-    "Para recepción: cobros, cotizaciones, seguimientos y correos. Con montos.",
+    "En la mañana y en la tarde, al día: chats por atender, cobros, cotizaciones, seguimientos y correos. Con montos.",
   ],
   [
     "chats",
-    "Chat para una persona",
-    "Apenas BelIA pasa un chat: quién es y qué necesita.",
+    "Cada chat, al momento",
+    "Un mensaje suelto apenas BelIA pasa un chat. Apagado, igual van todos en Pendientes.",
   ],
 ] as const;
 
@@ -206,11 +206,11 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
           />
         </div>
         <div>
-          <p className="mb-1 text-sm font-medium text-gray-900">Restaurante</p>
+          <p className="mb-1 text-sm font-medium text-gray-900">En la tarde</p>
           <SelectWithSearch
             sinLimpiar
             tamano="sm"
-            options={HORAS_DEL_RESTAURANTE}
+            options={HORAS_DE_LA_TARDE}
             value={String(a.hora_restaurante)}
             onChange={(h) => {
               if (a.telefono) guardar.mutate({ hora_restaurante: Number(h) });

@@ -327,13 +327,27 @@ describe('el envío', () => {
     expect(pendientes).not.toContain('Eva');
   });
 
-  it('a las 18:00 sale solo el del restaurante, una vez', async () => {
+  it('a las 18:00 salen el del restaurante y los pendientes al día, una vez', async () => {
     const { servicio, meta } = armar({ escribio_en: reciente() });
     const a_las_18 = new Date('2026-12-24T21:05:00Z');
     await servicio.revisar(a_las_18);
     await servicio.revisar(a_las_18);
-    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(1);
+    // Sin contingencias, ese no sale.
+    expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(2);
     expect(textos(meta)[0]).toContain('Restaurante · mañana');
+    expect(textos(meta)[1]).toMatch(/Pendientes del equipo · .*, 18:00\*/);
+  });
+
+  it('con «Cada chat, al momento» apagado, un chat no manda nada suelto', async () => {
+    const { servicio, repo, meta } = armar({
+      escribio_en: reciente(),
+      chats: false,
+    });
+    repo.chats.mockResolvedValue([
+      { id: 5, nombre: 'Gladis', canal: 'messenger', desde: 'x', que: 'y' },
+    ]);
+    await servicio.revisar(new Date('2026-12-24T20:00:00Z'));
+    expect(meta.enviarWhatsapp).not.toHaveBeenCalled();
   });
 
   it('quien contestó a las 8:02 recibe el de mañana a las 8:00', async () => {

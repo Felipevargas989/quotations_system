@@ -363,7 +363,8 @@ export class AtiendeSolaService {
         retoma && (chat.estado === 'nueva' || chat.estado === 'belia')
           ? chat.estado
           : null,
-      espera_equipo_en: new Date().toISOString(),
+      // Si ya esperaba, es la misma espera: no se avisa dos veces.
+      espera_equipo_en: chat.espera_equipo_en ?? new Date().toISOString(),
       pospuesta_hasta: null,
       sin_leer: 1,
     });

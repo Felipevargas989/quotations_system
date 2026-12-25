@@ -2068,3 +2068,21 @@ completo está en el doc 22 §14. El botón «Canales» sale solo con el primero
 **Respuestas guardadas:** la ventana tiene buscador, por nombre o por una parte del
 texto, y los nombres se muestran sin «/» (en el chat se sigue escribiendo «/» para
 elegir una).
+
+## 59. Los avisos, dos veces al día (25-12-2026)
+
+Felipe: *«que las notificaciones salgan 1 o 2 veces al día para yo reenviársela al
+equipo»*, *«en la mañana temas pendientes y en la tarde lo mismo actualizado»*. Sin
+migración. Reemplaza en el §46 y el §56 lo que diga distinto.
+
+- **En la tarde** (`hora_restaurante`, 18:00) salen el del restaurante y, puestos al
+  día, contingencias (solo si hay) y pendientes, con la hora en su título.
+- **«Cada chat, al momento»** es el interruptor que antes decía «Chat para una
+  persona». Apagado, esos chats van igual en Pendientes o Contingencias.
+- **El repetido:** el 24-12 un chat avisó dos veces en un minuto. BelIA lo retomó, su
+  respuesta volvió a fallar y `pasar` ponía una espera nueva. Ahora conserva
+  `espera_equipo_en` si el chat ya esperaba.
+- **El rechazo de Meta:** ese chat falló con código 10 y no se guardaba el detalle, así
+  que la causa no se supo. Ahora el detalle queda en el mensaje y, con el rastro de
+  Meta, en el registro del motor. Meta decía que el chat se podía responder y aceptaba
+  la señal de «escribiendo»: lo que rechazaba era el texto.
