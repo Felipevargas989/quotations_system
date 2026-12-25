@@ -9,6 +9,7 @@ import {
   AlarmClock,
   ArrowDownUp,
   GraduationCap,
+  MessageSquarePlus,
   MessagesSquare,
   Search,
   Settings2,
@@ -39,6 +40,7 @@ import EnsenarABelia from "./EnsenarABelia";
 import DeDonde from "./DeDonde";
 import Etiquetas from "./Etiquetas";
 import Ficha from "./Ficha";
+import NuevoChat, { type AQuien } from "./NuevoChat";
 import { adelantarChat } from "./alInstante";
 import { leerBorrador } from "./borradores";
 import {
@@ -196,6 +198,7 @@ export default function ConversacionesPage() {
   const [verCanales, setVerCanales] = useState(false);
   const [verEnsenar, setVerEnsenar] = useState(false);
   const [verFicha, setVerFicha] = useState(false);
+  const [nuevo, setNuevo] = useState<{ para?: AQuien } | null>(null);
 
   const { data, isLoading, isError, isPlaceholderData } = useQuery({
     queryKey: ["conversaciones", vista, orden, de, etiqueta],
@@ -242,6 +245,17 @@ export default function ConversacionesPage() {
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="text-2xl font-bold text-gray-900">Conversaciones</h1>
         <span className="flex-1" />
+        {canales.some(
+          (c) => c.activo && ["whatsapp", "prueba"].includes(c.tipo),
+        ) && (
+          <button
+            type="button"
+            onClick={() => setNuevo({})}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+          >
+            <MessageSquarePlus className="w-4 h-4" /> Nuevo chat
+          </button>
+        )}
         {permisos.includes("belia_ensenar") && (
           <button
             type="button"
@@ -436,6 +450,7 @@ export default function ConversacionesPage() {
                 setAbierta((a) => (a?.id === actual.id ? null : a))
               }
               onVerFicha={() => setVerFicha(true)}
+              onPlantilla={(para) => setNuevo({ para })}
             />
             <div className="hidden xl:block border-l border-gray-200 overflow-y-auto">
               <Ficha c={actual} canales={canales} onAbrir={setAbierta} />
@@ -464,6 +479,13 @@ export default function ConversacionesPage() {
             }}
           />
         </Modal>
+      )}
+      {nuevo && (
+        <NuevoChat
+          para={nuevo.para}
+          onCerrar={() => setNuevo(null)}
+          onAbrir={setAbierta}
+        />
       )}
       {verEnsenar && <EnsenarABelia onCerrar={() => setVerEnsenar(false)} />}
       {verCanales && (

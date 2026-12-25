@@ -18,6 +18,12 @@ export interface Documento {
   contenido: Buffer;
 }
 
+/** Una aprobada por Meta: el texto es cómo la lee el cliente (§63). */
+export interface ConPlantilla {
+  nombre: string;
+  datos: string[];
+}
+
 /** LO QUE SALE por un canal: lo escribe una persona, o BelIA sin `user`. */
 @Injectable()
 export class SalidaDelChat {
@@ -49,6 +55,7 @@ export class SalidaDelChat {
     texto: string,
     user: Pick<User, 'id' | 'full_name'> | null,
     documento?: Documento,
+    plantilla?: ConPlantilla,
   ): Promise<string | null> {
     const { id } = conversacion;
     const empresa = canal.company_id;
@@ -78,7 +85,9 @@ export class SalidaDelChat {
 
     let idExterno: string;
     try {
-      idExterno = await this.mandar(canal, conversacion, texto, documento);
+      idExterno = plantilla
+        ? await this.mandarPlantilla(canal, conversacion, plantilla)
+        : await this.mandar(canal, conversacion, texto, documento);
     } catch (error) {
       if (!(error instanceof ErrorDeMeta)) throw error;
       await this.repo.marcarFallo(mensajeId, error.message);
@@ -104,6 +113,30 @@ export class SalidaDelChat {
         : {}),
     });
     return null;
+  }
+
+  private async mandarPlantilla(
+    canal: Canal,
+    conversacion: Conversacion,
+    { nombre, datos }: ConPlantilla,
+  ): Promise<string> {
+    if (canal.tipo === 'prueba') return `prueba-${randomUUID()}`;
+    try {
+      return await this.meta.enviarPlantilla(
+        this.llaveDe(canal),
+        canal.id_externo,
+        conversacion.contacto_id_externo,
+        nombre,
+        datos,
+      );
+    } catch (error) {
+      if (error instanceof ErrorDeMeta && error.codigo === 132001)
+        throw new ErrorDeMeta(
+          'Meta todavía no aprueba esa plantilla para este número.',
+          error.codigo,
+        );
+      throw error;
+    }
   }
 
   private async mandar(

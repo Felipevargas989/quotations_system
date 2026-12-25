@@ -42,6 +42,12 @@ export function explicarErrorDeMeta(
     return 'WhatsApp no pudo entregarlo: puede que ese número ya no use WhatsApp.';
   if (codigo === 132001)
     return 'WhatsApp no deja escribir primero sin una plantilla. Escríbele «aviso» a BelIA desde ese teléfono y sale completo.';
+  if (codigo === 131042)
+    return 'WhatsApp no lo mandó: falta una tarjeta de pago en la cuenta de WhatsApp de Meta.';
+  if (codigo === 131049)
+    return 'WhatsApp decidió no entregarle este mensaje por ahora: ya recibió varios de otras empresas. Prueba en un día o dos.';
+  if (codigo === 132015 || codigo === 132016)
+    return 'Meta pausó esa plantilla. Hay que revisarla en WhatsApp Manager.';
   if (codigo === 551 || codigo === 200)
     return 'Esta persona no está recibiendo mensajes, o falta un permiso en Meta.';
   if (codigo === 10 && sub === 2018300)
