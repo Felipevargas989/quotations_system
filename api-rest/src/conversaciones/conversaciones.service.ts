@@ -280,8 +280,7 @@ export class ConversacionesService {
     if (mensajes.some((m) => m.adjuntos.length))
       void this.copiarArchivos(canal, id);
     if (reserva) void this.pagos.mirar(user.company_id, id);
-    if (!conversacion.contacto_nombre)
-      void this.nombres.alAbrir(canal, conversacion);
+    void this.nombres.alAbrir(canal, conversacion);
     void this.automaticas.alAbrir(canal, conversacion);
     const deBelia = atiendeBelia(canal, conversacion);
     // Si el motor se reinició a medio turno, lo retoma.

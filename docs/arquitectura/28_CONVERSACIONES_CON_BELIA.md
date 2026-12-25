@@ -2165,3 +2165,14 @@ escrito aún, o no en las últimas 24 horas, ¿no se puede?»*. Migración 274 (
   «Usar plantilla» en un chat del 5424 abre la ventana con el 8585.
 - La API de Meta no dice, con el número, en qué estado va la plantilla: si falta
   aprobarla, se sabe al mandarla.
+
+## 64. El nombre en Instagram (25-12-2026)
+
+Felipe: *«los mensajes de Instagram están sin nombre»*. Eran los chats donde el equipo
+escribió desde la app de Instagram y el cliente aún no contesta. Sin migración.
+
+- **Meta niega el perfil hasta que la persona nos escribe** (error 230, medido). La
+  conversación sí trae su usuario: el chat queda como «@usuario».
+- **Cuando contesta**, al abrir el chat se vuelve a pedir y toma su nombre, si lo tiene.
+- **Quien se llama «.»**, o sin letras ni números, también queda con su usuario.
+- Los que ya estaban «Sin nombre» lo toman al abrirlos.
