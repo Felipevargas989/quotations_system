@@ -140,3 +140,40 @@ describe('el nombre en Messenger', () => {
     expect(pide.mock.calls[0][0]).toContain('/me/conversations?');
   });
 });
+
+describe('el nombre en Instagram', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const con = (perfil: () => Response) =>
+    jest.spyOn(global, 'fetch').mockImplementation((url) =>
+      Promise.resolve(
+        (url as string).includes('/me/conversations?')
+          ? Response.json({
+              data: [
+                {
+                  participants: {
+                    data: [
+                      { id: 'IG', username: 'valledelsol' },
+                      { id: 'CLI', username: 'ana.soto' },
+                    ],
+                  },
+                },
+              ],
+            })
+          : perfil(),
+      ),
+    );
+  it.each([
+    ['su nombre', () => Response.json({ name: 'Ana Soto' }), 'Ana Soto'],
+    ['«.» no dice nada', () => Response.json({ name: '.' }), '@ana.soto'],
+    [
+      'Meta lo niega si no nos ha escrito',
+      () => Response.json({ error: { code: 230 } }, { status: 403 }),
+      '@ana.soto',
+    ],
+  ])('%s', async (_, perfil, queda) => {
+    con(perfil);
+    expect(await new MetaClient().nombreDe('k', 'instagram', 'CLI')).toBe(
+      queda,
+    );
+  });
+});

@@ -256,7 +256,7 @@ export class EstadiasDeAlohaService {
       ...(cabanas[0].unidad_id === caben[0].id
         ? []
         : [
-            'De la cabaña que les corresponde no quedan: esta es más grande y se cobra completa.',
+            'De la cabaña que les corresponde no quedan: esta es más grande y vale lo mismo aunque sean menos.',
           ]),
       ...(cabanas[0].opciones.some((o) => o.total || o.minimo_de_noches)
         ? []
