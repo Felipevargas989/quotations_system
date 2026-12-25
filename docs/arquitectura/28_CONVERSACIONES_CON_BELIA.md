@@ -2138,7 +2138,7 @@ migración.
 - **7 personas o más:** ofrece dos cabañas; reservarlas lo ve una persona.
 - **Desayuno en la cabaña:** se sirve en el restaurante, y lo ve el equipo.
 - **Quien busca trabajo** manda su currículum por el chat; si se necesita, se le llama.
-- **Los chats que esperan al equipo vibran** en la lista: un segundo de cada veinte,
+- **Los chats que esperan al equipo vibran** en la lista: un segundo de cada cinco (partió en veinte: no se notaba),
   hasta que alguien contesta. Con «reducir movimiento» no se mueven.
 - **Plantillas de WhatsApp:** medido ese día, no hay ninguna en los dos números.
 
