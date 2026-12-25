@@ -229,7 +229,8 @@ export class EstadiasDeAlohaService {
     const caben = queCaben(await buscar(e), e.todas ? null : e.personas);
     if (!caben.length)
       return {
-        problema: 'No caben en una sola cabaña: lo ve una persona del equipo.',
+        problema:
+          'No caben en una sola cabaña: consulta de nuevo con todas: true y ofrece repartirse en dos.',
       };
     const cabanas = await this.loQueHay(e, caben, opciones);
     const estadia = { ...e, dias: enPalabras(e), cabanas };
