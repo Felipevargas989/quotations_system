@@ -29,6 +29,17 @@ describe('lo que Meta contesta sola', () => {
     expect(automaticas(CHAT, []).map((x) => x.id)).toEqual(['saludo', 'auto']);
   });
 
+  it('los avisos del agente de Meta no son una respuesta (§70)', () => {
+    const avisos = [
+      m('c', 0, '¿En qué consiste?', true),
+      m('a', 1, 'Tu agente de IA responderá.'),
+      m('b', 3, 'Tu agente de IA te ha transferido este chat.'),
+    ];
+    expect(automaticas(avisos, [])).toEqual([]);
+    const eco = { texto: avisos[2].texto, adjuntos: [], enviadoEn: 'x' };
+    expect(deQuienEs(eco, [])).toBe('nadie');
+  });
+
   it('lo que ya está no se repite, ni lo nuestro que va saliendo', () => {
     const ya = [
       { id_externo: 'saludo', texto: 'Hola, bienvenidos' },
