@@ -8,7 +8,6 @@ import {
   PantallaDePermisos,
   cambiarCanal,
   cambiarPermiso,
-  canalPrivado,
   cambiarTipo,
   getPermisos,
   volverAFabrica,
@@ -22,7 +21,6 @@ import { textoDelUltimoCambio } from "./ultimoCambio";
 vi.mock("../../services/permisos.service", () => ({
   getPermisos: vi.fn(),
   cambiarCanal: vi.fn(),
-  canalPrivado: vi.fn(),
   cambiarPermiso: vi.fn(),
   cambiarTipo: vi.fn(),
   volverAFabrica: vi.fn(),
@@ -285,7 +283,7 @@ describe("PermisosPorCargo", () => {
 });
 
 describe("los canales de Conversaciones (doc 28 §14)", () => {
-  const conCanal = (soloPara: string[] | null, editable = true) =>
+  const conCanal = (sinAbrir = false, editable = true) =>
     pantalla({
       permisos: [
         {
@@ -295,20 +293,25 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
           candado: null,
           celdas: celdas(true, true, false, true),
         },
+        {
+          clave: "conversaciones_canales",
+          area: "comercial",
+          nombre: "Configurar canales y avisos",
+          candado: "dueno",
+          celdas: celdas(false, false, false, true),
+        },
       ],
       canales: [
         {
           id: 3,
           tipo: "instagram",
           nombre: "@cuenta",
-          celdas: celdas(true, true, true, true),
-          soloPara,
+          celdas: sinAbrir
+            ? celdas(false, false, false, false)
+            : celdas(true, true, true, true),
+          sinAbrir,
           editable,
         },
-      ],
-      personas: [
-        { id: "a", nombre: "Persona Uno", cargo: "administrador" },
-        { id: "b", nombre: "Persona Dos", cargo: "administrador" },
       ],
     });
 
@@ -319,8 +322,8 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
   });
 
   it("un interruptor por cargo", async () => {
-    vi.mocked(getPermisos).mockResolvedValue(conCanal(null));
-    vi.mocked(cambiarCanal).mockResolvedValue(conCanal(null));
+    vi.mocked(getPermisos).mockResolvedValue(conCanal());
+    vi.mocked(cambiarCanal).mockResolvedValue(conCanal());
     pintar();
     await userEvent.click(
       await screen.findByRole("switch", { name: "@cuenta de Recepción" }),
@@ -337,32 +340,40 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
     expect(sinConversaciones).toHaveAttribute("aria-checked", "false");
   });
 
-  it("privado: se eligen personas y reemplaza a los cargos", async () => {
-    vi.mocked(getPermisos).mockResolvedValue(conCanal(null));
-    vi.mocked(canalPrivado).mockResolvedValue(conCanal(["a"]));
+  it("uno recién conectado sale apagado y se abre con su interruptor", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(true));
+    vi.mocked(cambiarCanal).mockResolvedValue(conCanal());
     pintar();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Elegir quién ve @cuenta" }),
-    );
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
-    await userEvent.click(
-      screen.getByRole("switch", { name: "@cuenta para Persona Uno" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(canalPrivado).toHaveBeenCalledWith(3, ["a"]);
-    expect(await screen.findByText(/Privado: Persona Uno/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("switch", { name: "@cuenta de Recepción" }),
-    ).toBeNull();
+    expect(await screen.findByText("Nuevo, sin abrir")).toBeInTheDocument();
+    const recepcion = screen.getByRole("switch", {
+      name: "@cuenta de Recepción",
+    });
+    expect(recepcion).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(recepcion);
+    expect(cambiarCanal).toHaveBeenCalledWith({
+      cargo: "recepcion",
+      canal: 3,
+      prendido: true,
+    });
   });
 
-  it("quien no puede abrirlo no ve el botón", async () => {
-    vi.mocked(getPermisos).mockResolvedValue(conCanal(["b"], false));
+  it("quien no puede abrirlo lo ve con candado", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal(true, false));
     pintar();
-    await screen.findByText(/Privado: Persona Dos/);
     expect(
-      screen.queryByRole("button", { name: "Elegir quién ve @cuenta" }),
-    ).toBeNull();
+      await screen.findByRole("switch", { name: "@cuenta de Recepción" }),
+    ).toBeDisabled();
+  });
+
+  it("«Configurar canales y avisos» va una vez, con los canales", async () => {
+    vi.mocked(getPermisos).mockResolvedValue(conCanal());
+    pintar();
+    const permiso = await screen.findByText("Configurar canales y avisos");
+    expect(
+      screen
+        .getByText("Canales de Conversaciones")
+        .compareDocumentPosition(permiso) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("el último cambio lo dice sin nombrar un cargo", () => {

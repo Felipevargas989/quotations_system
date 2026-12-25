@@ -571,7 +571,7 @@ export const tiposQueTrabaja = (
 
 export const claveDeCanal = (id: number): string => `canal:${id}`;
 
-/** Un canal conectado, con las personas para las que es privado. */
+/** Un canal conectado. `solo_para`: quien lo conectó, mientras no lo abran. */
 export type CanalConPersonas = { id: number; solo_para?: string[] | null };
 
 /** ¿El cargo ve este canal? De fábrica, todos lo ven. */
@@ -583,8 +583,8 @@ export const canalPrendido = (
   filas.find((f) => f.cargo === cargo && f.permiso === claveDeCanal(canalId))
     ?.prendido ?? true;
 
-/** ¿Lo ve esta persona? Privado: solo quienes están en la lista. Si no, lo
- *  que diga su cargo. */
+/** ¿Lo ve esta persona? Sin abrir: solo quien lo conectó. Si no, lo que diga
+ *  su cargo. */
 export const veElCanal = (
   quien: { id: string; role: string },
   canal: CanalConPersonas,

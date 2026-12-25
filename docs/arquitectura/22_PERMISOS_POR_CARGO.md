@@ -761,8 +761,9 @@ pantalla no muestra el botón.
 
 ## 12. Los canales de Conversaciones (22-12-2026; EN EL LABORATORIO)
 
-El tercer bloque de la pestaña: quién ve cada canal, por cargo o privado
-para algunas personas. La regla y el porqué están en el doc 28 §14.
+El tercer bloque de la pestaña: quién ve cada canal, por cargo. La regla y el
+porqué están en el doc 28 §14 y §61 (desde el 25-12-2026, sin modo privado y
+con «Configurar canales y avisos» en este bloque).
 
 ## 13. «Enseñar a BelIA» (24-12-2026)
 

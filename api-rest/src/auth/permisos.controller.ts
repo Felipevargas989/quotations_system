@@ -1,15 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseIntPipe,
-  Post,
-  Put,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import type { User } from 'src/users/entities/user.entity';
-import { CambiarCanalDto, CanalPrivadoDto } from './dto/cambiar-canal.dto';
+import { CambiarCanalDto } from './dto/cambiar-canal.dto';
 import { CambiarPermisoDto } from './dto/cambiar-permiso.dto';
 import { CambiarTipoDto } from './dto/cambiar-tipo.dto';
 import { Permiso } from './permiso.decorator';
@@ -61,18 +53,6 @@ export class PermisosController {
       `PUT /permisos/canales ${dto.cargo} ${dto.canal} → ${dto.prendido} with user ${user.id}`,
     );
     return this.permisos.cambiarCanal(user, dto.cargo, dto.canal, dto.prendido);
-  }
-
-  @Put('canales/:id/personas')
-  canalPrivado(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: CanalPrivadoDto,
-    @CurrentUser() user: User,
-  ) {
-    this.logger.info(
-      `PUT /permisos/canales/${id}/personas ${dto.personas?.length ?? 'por cargo'} with user ${user.id}`,
-    );
-    return this.permisos.canalPrivado(user, id, dto.personas);
   }
 
   @Post('fabrica')
