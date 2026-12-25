@@ -3,6 +3,7 @@ import { mockPinoLogger } from '../../testing/mocks';
 import { ArchivosDelChat, esDeMeta } from '../archivos.service';
 import { ClienteDelChat, datosEscritos } from '../cliente-del-chat.service';
 import type { Conversacion } from '../conversaciones.repository';
+import { mensajesDelAviso } from '../meta/entrada';
 
 const USUARIO = { id: 'u1', company_id: 1, role: 'recepcion' } as User;
 const CHAT = { id: 7, client_id: 'c', contacto_nombre: 'Ana Pérez' };
@@ -214,4 +215,33 @@ describe('los archivos del chat', () => {
     await servicio.copiar(1, 7, mensaje(URL_META));
     expect(storage.remove).toHaveBeenCalledWith('c1/x.jpg', 1);
   });
+});
+
+it('un sticker de Messenger llega dos veces y queda uno; el pulgar es 👍', () => {
+  const llega = (sticker_id: number) =>
+    mensajesDelAviso({
+      object: 'page',
+      entry: [
+        {
+          id: 'PAG',
+          messaging: [
+            {
+              sender: { id: 'CLI' },
+              recipient: { id: 'PAG' },
+              message: {
+                mid: 'a',
+                attachments: ['image', 'sticker'].map((type) => ({
+                  type,
+                  payload: { url: 'https://cdn/s.png', sticker_id },
+                })),
+              },
+            },
+          ],
+        },
+      ],
+    })[0];
+  expect(llega(1234).adjuntos).toEqual([
+    { tipo: 'sticker', url: 'https://cdn/s.png' },
+  ]);
+  expect(llega(369239263222822)).toMatchObject({ texto: '👍', adjuntos: [] });
 });

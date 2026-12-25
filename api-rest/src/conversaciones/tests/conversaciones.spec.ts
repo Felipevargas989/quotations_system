@@ -237,22 +237,6 @@ describe('leer un aviso', () => {
     expect(resumenDe(m.texto, m.adjuntos)).toBe('Foto, Archivo');
   });
 
-  it('un sticker de Messenger llega dos veces y queda una; el pulgar es 👍', () => {
-    const doble = (sticker_id: number) =>
-      mensajesDelAviso(
-        aviso({
-          attachments: ['image', 'sticker'].map((type) => ({
-            type,
-            payload: { url: 'https://cdn/s.png', sticker_id },
-          })),
-        }),
-      )[0];
-    expect(doble(1234).adjuntos).toEqual([
-      { tipo: 'sticker', url: 'https://cdn/s.png' },
-    ]);
-    expect(doble(369239263222822)).toMatchObject({ texto: '👍', adjuntos: [] });
-  });
-
   it('lecturas, reacciones y basura no son mensajes', () => {
     expect(
       mensajesDelAviso({
