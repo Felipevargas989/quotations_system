@@ -86,6 +86,31 @@ export const resumenDe = (texto: string | null, adjuntos: Adjunto[]): string =>
     .replace(/\s+/g, ' ')
     .slice(0, 140) || 'Mensaje sin texto';
 
+/** El pulgar azul de Messenger, en sus tres tamaños. */
+const PULGAR = new Set([
+  '369239263222822',
+  '369239343222814',
+  '369239383222810',
+]);
+
+/** Messenger manda un sticker dos veces: como foto y como sticker. Y el pulgar
+ *  es un «👍», no un archivo (doc 28 §66). */
+const sinRepetirElSticker = (adjuntos: unknown[]) => {
+  const deSticker = (a: unknown) => obj(obj(a).payload).sticker_id;
+  const stickers = adjuntos.filter((a) => deSticker(a) != null);
+  if (!stickers.length) return { adjuntos, pulgar: false };
+  const pulgar = stickers.some((a) => PULGAR.has(String(deSticker(a))));
+  const otros = adjuntos.filter(
+    (a) => deSticker(a) == null && obj(a).type !== 'sticker',
+  );
+  return {
+    adjuntos: pulgar
+      ? otros
+      : [{ type: 'sticker', payload: obj(stickers[0]).payload }, ...otros],
+    pulgar,
+  };
+};
+
 /** Los mensajes de un aviso. Lo que no es un mensaje (lecturas,
  *  reacciones, entregas) se deja pasar en silencio. */
 export function mensajesDelAviso(cuerpo: unknown): MensajeQueLlega[] {
@@ -117,7 +142,8 @@ export function mensajesDelAviso(cuerpo: unknown): MensajeQueLlega[] {
       const contacto = sale ? para : de;
       if (contacto === cuenta) return [];
 
-      const adjuntos = lista(mensaje.attachments).map((a): Adjunto => {
+      const queda = sinRepetirElSticker(lista(mensaje.attachments));
+      const adjuntos = queda.adjuntos.map((a): Adjunto => {
         const url = obj(obj(a).payload).url;
         return {
           tipo: id(obj(a).type) ?? 'otro',
@@ -139,7 +165,12 @@ export function mensajesDelAviso(cuerpo: unknown): MensajeQueLlega[] {
           contacto,
           id: mid,
           sentido: sale ? 'sale' : 'entra',
-          texto: typeof mensaje.text === 'string' ? mensaje.text : null,
+          texto:
+            typeof mensaje.text === 'string'
+              ? mensaje.text
+              : queda.pulgar
+                ? '👍'
+                : null,
           adjuntos,
           enviadoEn: new Date(
             Number.isFinite(hora) && hora > 0 ? hora : Date.now(),
