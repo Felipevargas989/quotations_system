@@ -148,4 +148,7 @@ export interface Mensaje {
   estado: 'recibido' | 'enviando' | 'enviado' | 'fallo' | 'borrado';
   error: string | null;
   enviado_en: string;
+  /** Meta avisó que llegó, o que lo leyó (doc 28 §68). */
+  entregado_en?: string | null;
+  leido_en?: string | null;
 }

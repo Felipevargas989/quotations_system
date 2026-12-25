@@ -80,7 +80,7 @@ function loQueDice(tipo: string, m: Record<string, unknown>) {
     : { texto: null, adjuntos: [{ tipo: 'otro', url: null }] };
 }
 
-const valores = (aviso: Record<string, unknown>) =>
+export const valores = (aviso: Record<string, unknown>) =>
   lista(aviso.entry)
     .flatMap((e) => lista(obj(e).changes))
     .map(obj)
