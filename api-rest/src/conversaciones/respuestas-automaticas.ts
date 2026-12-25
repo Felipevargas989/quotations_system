@@ -30,6 +30,12 @@ const DESPUES_MS = 9_000;
 const ESPERA_MS = 8_000;
 /** Meta anota así el clic en el anuncio: no es algo que se le dijo. */
 const CLIC_EN_EL_ANUNCIO = /respondió (a )?un anuncio\.?$/;
+/** Avisos de Meta al dueño de la página: «Tu agente de IA responderá.», «Tu
+ *  agente de IA te ha transferido este chat.». Tampoco responden nada (§70). */
+const DEL_AGENTE =
+  /^Tu agente de IA (responderá|te ha transferido este chat)\.?$/;
+const noDiceNada = (texto: string) =>
+  CLIC_EN_EL_ANUNCIO.test(texto) || DEL_AGENTE.test(texto);
 
 export type DeLaPagina = {
   id: string;
@@ -47,7 +53,7 @@ export function automaticas(
   const delCliente = mensajes.filter((m) => m.delCliente).map(hora);
   return mensajes.filter((m) => {
     const texto = m.texto.trim();
-    if (m.delCliente || !texto || CLIC_EN_EL_ANUNCIO.test(texto)) return false;
+    if (m.delCliente || !texto || noDiceNada(texto)) return false;
     // Por el texto se reconoce una nuestra que recién va saliendo.
     // Una larga de Instagram salió en partes: cada una es un pedazo.
     if (
@@ -80,7 +86,8 @@ type Reciente = Pick<
 export function deQuienEs(
   m: QueSale,
   recientes: Reciente[],
-): 'eventia' | 'meta' | 'equipo' {
+): 'eventia' | 'meta' | 'equipo' | 'nadie' {
+  if (m.texto && noDiceNada(m.texto.trim())) return 'nadie';
   const hora = Date.parse(m.enviadoEn);
   const deEventia = (r: Reciente) => {
     if (r.sentido !== 'sale' || r.autor === 'afuera') return false;
