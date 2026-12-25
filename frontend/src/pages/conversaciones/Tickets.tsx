@@ -2,7 +2,7 @@ import { Check, CheckCheck } from "lucide-react";
 import type { Mensaje } from "../../services/conversaciones.service";
 import { horaDe } from "./conversaciones";
 
-/** ✓ enviado, ✓✓ entregado, ✓✓ celeste leído, como en WhatsApp (doc 28 §68).
+/** ✓ enviado, ✓✓ entregado, ✓✓ «Leído» en celeste, como en WhatsApp (doc 28 §68).
  *  Solo en lo que sale. Instagram no avisa la entrega: pasa de uno a leído. */
 export default function Tickets({
   m,
@@ -19,10 +19,16 @@ export default function Tickets({
       ? `Entregado a las ${horaDe(m.entregado_en)}`
       : "Enviado";
   const Icono = m.leido_en || m.entregado_en ? CheckCheck : Check;
-  const color = m.leido_en ? (oscuro ? "text-sky-300" : "text-sky-600") : "";
+  const color = m.leido_en ? (oscuro ? "text-sky-200" : "text-sky-700") : "";
   return (
-    <span role="img" aria-label={dice} title={dice} className="inline-flex">
-      <Icono className={`w-3.5 h-3.5 ${color}`} strokeWidth={2.5} />
+    <span
+      role="img"
+      aria-label={dice}
+      title={dice}
+      className={`inline-flex items-center gap-0.5 font-medium ${color}`}
+    >
+      <Icono className="w-3.5 h-3.5" strokeWidth={2.5} />
+      {m.leido_en && "Leído"}
     </span>
   );
 }

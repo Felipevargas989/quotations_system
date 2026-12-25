@@ -2219,7 +2219,7 @@ Felipe: *«siempre aparece la fotito de la persona cuando ya leyó mi mensaje, �
 aparecer?»*. La foto no, porque Meta la da solo en Instagram: van los tickets de WhatsApp
 junto a la hora (`Tickets.tsx`). Migración 275: `entregado_en` y `leido_en`.
 
-- **✓ enviado, ✓✓ entregado, ✓✓ celeste leído.** Al pasar el cursor dice la hora.
+- **✓ enviado, ✓✓ entregado, ✓✓ «Leído».** Al pasar el cursor dice la hora.
 - **WhatsApp** avisa por mensaje, en los `statuses` que ya llegaban. Quien tiene apagada la
   confirmación de lectura queda en entregado.
 - **Messenger** avisa «todo hasta esta hora» (`message_deliveries` y `message_reads`) e
