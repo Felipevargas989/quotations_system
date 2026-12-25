@@ -39,22 +39,18 @@ export class NuevoChatService {
 
   /** Los números desde donde esta persona puede escribir. */
   private async canales(user: User): Promise<Canal[]> {
-    const ve = await this.permisos.canalesQueVe(
-      user,
-      await this.repo.canales(user.company_id),
+    const todos = await this.repo.canales(user.company_id);
+    const deVerdad = (c: Canal) =>
+      c.activo &&
+      c.tipo === 'whatsapp' &&
+      c.escribe_primero &&
+      !!c.llave_cifrada;
+    const ve = await this.permisos.canalesQueVe(user, todos);
+    // El de ensayo, solo si la empresa no tiene un número de verdad: juntos
+    // confundían (Felipe, 25-12-2026).
+    return ve.filter(
+      todos.some(deVerdad) ? deVerdad : (c) => c.activo && c.tipo === 'prueba',
     );
-    return [
-      ...ve.filter(
-        (c) =>
-          c.activo &&
-          c.tipo === 'whatsapp' &&
-          c.escribe_primero &&
-          !!c.llave_cifrada,
-      ),
-      // En el de ensayo no sale nada: sirve para practicar. Va al final,
-      // porque la ventana parte con el primero.
-      ...ve.filter((c) => c.activo && c.tipo === 'prueba'),
-    ];
   }
 
   async opciones(user: User) {

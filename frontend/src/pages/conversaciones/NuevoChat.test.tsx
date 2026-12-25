@@ -12,14 +12,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import NuevoChat, { type AQuien } from "./NuevoChat";
 
 const escribirPrimero = vi.fn();
+const DOS = [
+  { id: 1, nombre: "5424", tipo: "whatsapp" },
+  { id: 4, nombre: "8585", tipo: "whatsapp" },
+];
+let canales = DOS;
 vi.mock("../../services/conversaciones.service", () => ({
   escribirPrimero: (d: unknown) => escribirPrimero(d) as unknown,
   getOpcionesDeNuevoChat: () =>
     Promise.resolve({
-      canales: [
-        { id: 1, nombre: "5424", tipo: "whatsapp" },
-        { id: 4, nombre: "8585", tipo: "whatsapp" },
-      ],
+      canales,
       plantillas: [
         {
           id: "retomar_consulta",
@@ -47,7 +49,10 @@ const pintar = (para?: AQuien) =>
   );
 const boton = () => screen.getByRole("button", { name: "Enviar" });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  canales = DOS;
+});
 afterEach(cleanup);
 
 it("muestra el mensaje como llega y lo manda con el número limpio", async () => {
@@ -82,6 +87,15 @@ it("muestra el mensaje como llega y lo manda con el número limpio", async () =>
     plantilla: "retomar_consulta",
     tema: "cabañas",
   });
+});
+
+it("con un solo número no hay nada que elegir: dice desde cuál sale", async () => {
+  canales = [DOS[1]];
+  pintar();
+  expect(await screen.findByText("Sale desde el")).toHaveTextContent(
+    "Sale desde el 8585",
+  );
+  expect(screen.queryByRole("radio", { name: "8585" })).toBeNull();
 });
 
 it("desde un chat viene lleno, y si falla no se cierra", async () => {

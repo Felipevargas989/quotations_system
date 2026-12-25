@@ -2155,8 +2155,12 @@ escrito aún, o no en las últimas 24 horas, ¿no se puede?»*. Migración 274 (
 - **«Usar plantilla»** sale en un chat de WhatsApp que pasó las 24 horas y la abre llena.
 - **Si escribió hace menos de 24 horas**, no se gasta: abre su chat para responderle libre.
 - **El chat queda de quien lo mandó.** Si no contesta en 48 horas, se cierra solo (§51).
-- **Lo puede usar quien atiende Conversaciones**, desde los canales que ve. En un canal de
-  ensayo no sale nada.
+- **Lo puede usar quien atiende Conversaciones**, desde los canales que ve. El canal de
+  ensayo aparece solo si la empresa no tiene un número prendido, y ahí no sale nada.
+- **Con un solo número** la ventana dice «Sale desde el…»; con dos o más, se elige.
+- **Los botones de arriba** (25-12-2026, sin migración): «Nuevo chat», «BelIA ▾» (con
+  «Ensayar» y «Enseñar» adentro, quien puede enseñarle) y «Canales». Felipe: *«¿tiene
+  sentido el Ensayos con BelIA acá si también está afuera?»*.
 - **WhatsApp cobra cada una** a la tarjeta de la cuenta de Meta; sin tarjeta, falla y el
   chat lo dice. Contestar es gratis hasta 1.000 mensajes al mes por número (desde el
   01-10-2026); sin tarjeta, los que siguen no se entregan.
