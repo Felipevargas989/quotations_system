@@ -2468,14 +2468,25 @@ cotización. Felipe: *«Sería bueno que Vela leyera cuando los clientes tienen 
 - **Las cabañas no se cierran:** siguen saliendo de Aloha.
 - El aviso de la mañana (§46) parte con «Recinto cerrado al público».
 - También cuenta para la fecha de un grupo (§52).
-- **El tope con una exclusiva no se pregunta** (Felipe: *«si alguien pincha que es con
-  exclusividad, desaparece el sí se puede seguir»*). «Sí, puede seguir» no sale, y el que se
-  apretó antes deja de valer: queda cambiar la fecha o cerrar la cotización. Sin exclusividad,
-  todo sigue como en el mapa 02 §5.6.
-- **No se prende si ya hay otro evento aceptado esos días** (`exigirSinOtroEvento`): lo nombra.
-- **Por decidir:** qué pasa al aceptar otro evento un día exclusivo (hoy se puede), y si
-  prenderla debería preguntar en vez de frenar: de octubre a diciembre las tres exclusivas (493,
-  384 y 477) convivieron con otra aceptada, casi siempre una estadía.
+- **Un día exclusivo es de un solo evento** (Felipe: *«Bloquea los eventos y solo pregunta
+  cuando es que son estadías»*). La estadía sale del tipo de evento (`esEstadia`). Sin
+  exclusividad, todo sigue como en el mapa 02 §5.6. La regla vive en `choquesDe` (`bloquea` y
+  `freno`) y la cumple el motor en `ChoquesDeFechaService.revisarLaExclusividad`:
+
+  | Un día exclusivo y… | Otro evento | Una estadía |
+  |---|---|---|
+  | El tope de calendario | Sin «Sí, puede seguir», ni vale el de antes | Pregunta «¿pueden hacerse juntos?» |
+  | Aceptar | No deja y dice de quién es el día | Pide apretar antes «Sí, puede seguir» |
+  | Prender la exclusividad | No deja y nombra al otro | Pregunta ahí mismo (`HAY_ESTADIAS`) |
+  | Mover de fecha una aceptada | No deja | Deja, sin preguntar |
+
+- Aceptar pasa por dos puertas y las dos revisan: `PATCH /quotations/:id` y guardar el plan de
+  pagos (`POST /payments/plan`). La pantalla avisa antes de abrir el plan (`frenoAlAceptar`).
+- **La ganada de una licitación se acepta sola y no pasa por aquí:** ya está adjudicada.
+- Un grupo que se aloja y pide a Bela un día exclusivo de otro queda para que lo mire una
+  persona; por el día, no hay lugar.
+- Por qué se pregunta en las estadías: de octubre a diciembre las tres exclusivas (493, 384 y
+  477) convivieron con otra aceptada, casi siempre un grupo alojado.
 
 ## 83. Se pasa a Recepción, no «al equipo» (26-12-2026)
 

@@ -23,6 +23,8 @@ const con411 = {
     hasta: "2026-12-20",
     exclusiva: false,
   },
+  bloquea: false,
+  freno: null,
 };
 const con412 = {
   ...con411,
@@ -37,6 +39,8 @@ const conExclusiva = {
     cliente: "Santo Tomás",
     exclusiva: true,
   },
+  bloquea: true,
+  freno: "Esa fecha es exclusiva de Santo Tomás",
 };
 
 describe("AvisoDeChoque", () => {
@@ -144,6 +148,23 @@ describe("AvisoDeChoque", () => {
       expect(titulo).not.toContain("uede seguir");
     },
   );
+
+  it("una estadía en un día exclusivo sí se pregunta", () => {
+    render(
+      <AvisoDeChoque
+        choques={[{ ...conExclusiva, bloquea: false }]}
+        puedeDecidir
+        guardando={false}
+        onSeguir={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Ese día es exclusivo de Santo Tomás (N° 481), 20-12 · ¿pueden hacerse juntos?",
+    );
+    expect(
+      screen.getByRole("button", { name: "Sí, puede seguir" }),
+    ).toBeInTheDocument();
+  });
 
   it("la viñeta y el botón miden lo mismo: los dos con borde, así quedan parejos (06-11-2026)", () => {
     render(

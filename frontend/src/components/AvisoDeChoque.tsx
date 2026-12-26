@@ -20,9 +20,9 @@ import type { ChoqueDeFecha } from "../services/quotations.service";
 // que los cierra todos: lo que se decide es que esta cotización sigue con
 // su fecha.
 //
-// Si la aceptada es EXCLUSIVA (26-12-2026, doc 28 §82) no hay pregunta: el
-// botón desaparece y dice de quién es el día. Queda cambiar la fecha o
-// cerrar la cotización.
+// UN DÍA EXCLUSIVO ES DE UN SOLO EVENTO (26-12-2026, doc 28 §82): con otro
+// evento (`bloquea`) no hay pregunta, el botón desaparece y queda cambiar la
+// fecha o cerrar la cotización. Con una estadía sí se pregunta.
 //
 // Los clics no siguen de largo: la tarjeta entera abre la ficha.
 
@@ -58,7 +58,7 @@ export default function AvisoDeChoque({
 }) {
   if (choques.length === 0) return null;
   const textoSeguir = compacto ? "Puede seguir" : "Sí, puede seguir";
-  const exclusivo = choques.some((c) => c.aceptada.exclusiva);
+  const exclusivo = choques.some((c) => c.bloquea);
   const seguir = puedeDecidir && !exclusivo && (
     <button
       type="button"
@@ -123,12 +123,16 @@ export default function AvisoDeChoque({
         {choques.map((c) => (
           <li key={c.aceptada.id}>
             {c.aceptada.exclusiva ? (
-              <b>{exclusivoDe(c)}</b>
+              <b>
+                {exclusivoDe(c)}
+                {!c.bloquea && " · ¿pueden hacerse juntos?"}
+              </b>
             ) : (
               <>
                 Choca con <b>N° {c.aceptada.numero}</b>
                 {c.aceptada.cliente ? ` · ${c.aceptada.cliente}` : ""} ·
                 aceptada, {fechasDe(c)}
+                {c.bloquea && <b> · y esta lleva exclusividad</b>}
               </>
             )}
           </li>

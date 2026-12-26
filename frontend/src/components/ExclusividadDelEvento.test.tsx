@@ -45,6 +45,27 @@ describe("ExclusividadDelEvento", () => {
     );
   });
 
+  it("con una estadía aceptada esos días pregunta, y solo con el sí la prende", async () => {
+    updateQuotation.mockRejectedValueOnce({
+      response: {
+        data: {
+          codigo: "HAY_ESTADIAS",
+          message: "Esos días está alojado Joker (N° 711), del 22-11 al 27-11.",
+        },
+      },
+    });
+    const { boton, onGuardada } = pintar();
+    fireEvent.click(boton);
+    await screen.findByText(/está alojado Joker/);
+    expect(onGuardada).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sí" }));
+    await waitFor(() => expect(onGuardada).toHaveBeenCalled());
+    expect(updateQuotation).toHaveBeenLastCalledWith(
+      { exclusividad: true, exclusividad_con_estadias: true },
+      "q481",
+    );
+  });
+
   it("si viene entre los servicios, está prendida y no se mueve", () => {
     const { boton } = pintar({
       items: { fixed_services: [{ nombre: "Exclusividad Full" }] },

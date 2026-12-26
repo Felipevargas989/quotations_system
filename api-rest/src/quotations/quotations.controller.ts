@@ -481,9 +481,15 @@ export class QuotationsController {
     this.logger.info(
       `PATCH /quotations/${id} with updateQuotationDto ${JSON.stringify(updateQuotationDto)}`,
     );
-    // Con otro evento aceptado esos días, no hay exclusividad (doc 28 §82).
-    if (updateQuotationDto.exclusividad)
-      await this.choques.exigirSinOtroEvento(user.company_id, id);
+    // Un día exclusivo es de un solo evento (doc 28 §82).
+    const conEstadias = updateQuotationDto.exclusividad_con_estadias;
+    delete updateQuotationDto.exclusividad_con_estadias;
+    await this.choques.revisarLaExclusividad(
+      user.company_id,
+      id,
+      updateQuotationDto,
+      conEstadias,
+    );
     // Espejo del candado de create (28-07): recepción trabaja
     // requerimientos, no cotizaciones. Acá el tipo NO viene en el
     // cuerpo —hay que ir a buscarlo—, así que la comprobación vive en

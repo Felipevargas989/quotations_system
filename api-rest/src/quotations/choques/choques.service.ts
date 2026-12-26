@@ -13,6 +13,7 @@ import {
   choquesDe,
   type CotizacionDelChoque,
   diasCerrados,
+  esEstadia,
   esExclusiva,
   ESTADOS_VIVOS_DEL_CHOQUE,
   fechasDelTope,
@@ -36,11 +37,8 @@ const aCotizacion = (f: FilaDelChoque): CotizacionDelChoque => ({
   event_date: f.event_date,
   event_end_date: f.event_end_date,
   cliente: f.clients?.name ?? null,
-});
-
-const aAceptada = (f: FilaDelChoque): CotizacionDelChoque => ({
-  ...aCotizacion(f),
   exclusiva: esExclusiva(f),
+  estadia: esEstadia(f.event_type),
 });
 
 @Injectable()
@@ -72,16 +70,21 @@ export class ChoquesDeFechaService {
    *  revisaron con «Sí, puede seguir». Sin `id`, una que todavía no existe. */
   async aceptadasEn(
     companyId: number,
-    q: { id?: string; event_date: string; event_end_date: string | null },
+    q: {
+      id?: string;
+      event_date: string;
+      event_end_date: string | null;
+      estadia?: boolean;
+    },
   ): Promise<AceptadaQueChoca[]> {
     const hoy = fechaEnChile();
     const [aceptadas, decisiones] = await Promise.all([
-      this.repositorio.cotizaciones(companyId, ['aceptada'], hoy, true),
+      this.repositorio.cotizaciones(companyId, ['aceptada'], hoy),
       q.id ? this.repositorio.decisiones(companyId) : [],
     ]);
     return choquesDe({
       vivas: [{ ...q, id: q.id ?? '', quotation_number: 0, cliente: null }],
-      aceptadas: aceptadas.map(aAceptada),
+      aceptadas: aceptadas.map(aCotizacion),
       decisiones,
       hoy,
     }).map((c) => c.aceptada);
@@ -96,41 +99,107 @@ export class ChoquesDeFechaService {
         companyId,
         ['aceptada', 'realizada'],
         hoy,
-        true,
       ),
       hoy,
     );
   }
 
-  /** Antes de prender la exclusividad: no puede haber otro evento aceptado
-   *  esos días (doc 28 §82). Si lo hay, lo nombra. */
-  async exigirSinOtroEvento(companyId: number, id: string): Promise<void> {
+  /** UN DÍA EXCLUSIVO ES DE UN SOLO EVENTO (Felipe, 26-12-2026; doc 28
+   *  §82): "Bloquea los eventos y solo pregunta cuando son estadías". Se
+   *  mira antes de aceptar, de prender la exclusividad y de mover de fecha
+   *  una aceptada. Lo llaman las puertas de las personas; la ganada de una
+   *  licitación, que se acepta sola, no pasa por aquí. */
+  async revisarLaExclusividad(
+    companyId: number,
+    id: string,
+    cambio: {
+      quotation_status?: string;
+      event_date?: string | Date | null;
+      event_end_date?: string | Date | null;
+      exclusividad?: boolean;
+    },
+    /** Ya contestó que la estadía y el evento exclusivo van juntos. */
+    conEstadias = false,
+  ): Promise<void> {
     const q = await this.repositorio.una(companyId, id);
-    if (!q?.event_date) return;
-    const otros = (
-      await this.aceptadasEn(companyId, {
-        event_date: q.event_date,
-        event_end_date: q.event_end_date,
-      })
-    ).filter((a) => a.id !== id);
-    if (!otros.length) return;
-    throw new ConflictException(
-      `No se puede dejar exclusivo: ya está aceptado ${otros
-        .map((a) => `${nombreDeLaAceptada(a)}, ${fechasDelTope(a)}`)
-        .join('; ')}. Resuelve esa fecha primero.`,
-    );
+    if (!q) return;
+    const yaAceptada = q.quotation_status === 'aceptada';
+    const dia = (
+      nueva: string | Date | null | undefined,
+      vieja: string | null,
+    ) =>
+      nueva === undefined
+        ? vieja
+        : nueva instanceof Date
+          ? nueva.toISOString()
+          : nueva;
+    const nueva: FilaDelChoque = {
+      ...q,
+      exclusividad: cambio.exclusividad ?? q.exclusividad,
+      event_date: dia(cambio.event_date, q.event_date),
+      event_end_date: dia(cambio.event_end_date, q.event_end_date),
+    };
+    const [antes, ahora] = [rangoDe(q), rangoDe(nueva)];
+    const acepta =
+      cambio.quotation_status === 'aceptada' &&
+      !yaAceptada &&
+      q.quotation_status !== 'realizada';
+    const prende = cambio.exclusividad === true && !esExclusiva(q);
+    const mueve =
+      yaAceptada &&
+      !!antes &&
+      !!ahora &&
+      textoDelRango(antes) !== textoDelRango(ahora);
+    if (!acepta && !prende && !mueve) return;
+
+    const hoy = fechaEnChile();
+    const [aceptadas, decisiones] = await Promise.all([
+      this.repositorio.cotizaciones(companyId, ['aceptada'], hoy),
+      acepta ? this.repositorio.decisiones(companyId) : [],
+    ]);
+    const topes = choquesDe({
+      vivas: [aCotizacion(nueva)],
+      aceptadas: aceptadas.map(aCotizacion),
+      decisiones,
+      hoy,
+    }).filter((c) => c.freno);
+    const otro = topes.find((c) => c.bloquea);
+    if (prende) {
+      const con = (lista: ChoqueDeFecha[]) =>
+        lista
+          .map(
+            ({ aceptada: a }) =>
+              `${nombreDeLaAceptada(a)}, ${fechasDelTope(a)}`,
+          )
+          .join('; ');
+      if (otro) {
+        throw new ConflictException(
+          `No se puede dejar exclusivo: ya está aceptado ${con(topes.filter((c) => c.bloquea))}. Resuelve esa fecha primero.`,
+        );
+      }
+      // La que todavía no se acepta ya lleva su tope, que pregunta lo mismo.
+      if (yaAceptada && topes.length && !conEstadias) {
+        throw new ConflictException({
+          statusCode: 409,
+          codigo: 'HAY_ESTADIAS',
+          message: `Esos días está alojado ${con(topes)}.`,
+        });
+      }
+    }
+    if (otro) throw new ConflictException(otro.freno);
+    if (acepta && topes.length) throw new ConflictException(topes[0].freno);
   }
 
   private async calcular(companyId: number): Promise<ChoqueDeFecha[]> {
     const hoy = fechaEnChile();
     const [vivas, aceptadas, decisiones] = await Promise.all([
       this.repositorio.cotizaciones(companyId, ESTADOS_VIVOS_DEL_CHOQUE, hoy),
-      this.repositorio.cotizaciones(companyId, ['aceptada'], hoy, true),
+      this.repositorio.cotizaciones(companyId, ['aceptada'], hoy),
       this.repositorio.decisiones(companyId),
     ]);
     return choquesDe({
       vivas: vivas.map(aCotizacion),
-      aceptadas: aceptadas.map(aAceptada),
+      aceptadas: aceptadas.map(aCotizacion),
       decisiones,
       hoy,
     });
@@ -162,7 +231,7 @@ export class ChoquesDeFechaService {
     }
     const [choque] = choquesDe({
       vivas: [aCotizacion(viva)],
-      aceptadas: [aAceptada(aceptada)],
+      aceptadas: [aCotizacion(aceptada)],
       decisiones: [],
       hoy,
     });
@@ -174,11 +243,7 @@ export class ChoquesDeFechaService {
       );
     }
 
-    if (choque.aceptada.exclusiva) {
-      throw new ConflictException(
-        `Ese día es exclusivo de ${nombreDeLaAceptada(choque.aceptada)}: cambia la fecha o cierra esta cotización.`,
-      );
-    }
+    if (choque.bloquea) throw new ConflictException(choque.freno);
 
     const nota = notaDelChoque(choque.aceptada);
     const linea = (await this.bitacora.create(user, {

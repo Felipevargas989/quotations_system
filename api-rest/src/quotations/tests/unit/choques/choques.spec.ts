@@ -58,6 +58,8 @@ describe('qué choca (mapa 02 §5.6)', () => {
           hasta: '2026-11-22',
           exclusiva: false,
         },
+        bloquea: false,
+        freno: null,
       },
     ]);
   });
@@ -302,29 +304,127 @@ describe('ChoquesDeFechaService.seguir', () => {
       { ...fila('a', 481, 'aceptada', '2099-11-12'), exclusividad: true },
     );
     await expect(servicio.seguir(usuario, 'v', 'a')).rejects.toThrow(
-      'exclusivo de Cliente 481 (N° 481)',
+      'exclusiva de Cliente 481 (N° 481)',
     );
     expect(bitacora.create).not.toHaveBeenCalled();
     expect(repositorio.guardar).not.toHaveBeenCalled();
   });
 
-  it('exclusividad: no se prende con otro aceptado esos días, y consigo misma no choca', async () => {
-    const mia = fila('m', 481, 'aceptada', '2099-11-12');
-    const con = (otras: FilaDelChoque[]) =>
+  it('si es una estadía, un día exclusivo sí se puede seguir', async () => {
+    const { servicio, repositorio } = armar(
+      {
+        ...fila('v', 711, 'enviada', '2099-11-10', '2099-11-14'),
+        event_type: 'Estadía y Alimentación',
+      },
+      { ...fila('a', 481, 'aceptada', '2099-11-12'), exclusividad: true },
+    );
+    await servicio.seguir(usuario, 'v', 'a');
+    expect(repositorio.guardar).toHaveBeenCalled();
+  });
+
+  describe('un día exclusivo es de un solo evento (doc 28 §82)', () => {
+    const ESTADIA = { event_type: 'Estadía y Alimentación' };
+    const EXCLUSIVA = { exclusividad: true };
+    const servicio = (
+      q: FilaDelChoque,
+      otras: FilaDelChoque[],
+      decisiones: unknown[] = [],
+    ) =>
       new ChoquesDeFechaService(
         {
-          una: () => Promise.resolve(mia),
-          cotizaciones: () => Promise.resolve([mia, ...otras]),
+          una: () => Promise.resolve(q),
+          cotizaciones: () => Promise.resolve(otras),
+          decisiones: () => Promise.resolve(decisiones),
         } as unknown as ChoquesRepository,
         {} as unknown as QuotationFollowupsService,
         mockPinoLogger() as unknown as PinoLogger,
-      ).exigirSinOtroEvento(1, 'm');
-    await expect(
-      con([fila('a', 500, 'aceptada', '2099-11-09', '2099-11-22')]),
-    ).rejects.toThrow('Cliente 500 (N° 500), del 09-11 al 22-11');
-    await expect(
-      con([fila('b', 501, 'aceptada', '2099-11-13')]),
-    ).resolves.toBeUndefined();
+      );
+    const viva = (extra = {}) => ({
+      ...fila('v', 634, 'enviada', '2099-11-12'),
+      ...extra,
+    });
+    const aceptada = (extra = {}, dia = '2099-11-12') => ({
+      ...fila('a', 481, 'aceptada', dia),
+      ...extra,
+    });
+    const ACEPTAR = { quotation_status: 'aceptada' };
+    const PRENDER = { exclusividad: true };
+
+    it('otro evento no se acepta, aunque antes dijeran «puede seguir»', async () => {
+      const si = {
+        quotation_id: 'v',
+        aceptada_id: 'a',
+        decision: 'puede_seguir',
+        fechas_viva: '2099-11-12..2099-11-12',
+        fechas_aceptada: '2099-11-12..2099-11-12',
+      };
+      await expect(
+        servicio(viva(), [aceptada(EXCLUSIVA)], [si]).revisarLaExclusividad(
+          1,
+          'v',
+          ACEPTAR,
+        ),
+      ).rejects.toThrow('exclusiva de Cliente 481 (N° 481), el 12-11');
+      // La estadía sí, con ese mismo «puede seguir»; sin él, se pregunta.
+      await expect(
+        servicio(
+          viva(ESTADIA),
+          [aceptada(EXCLUSIVA)],
+          [si],
+        ).revisarLaExclusividad(1, 'v', ACEPTAR),
+      ).resolves.toBeUndefined();
+      await expect(
+        servicio(viva(ESTADIA), [aceptada(EXCLUSIVA)]).revisarLaExclusividad(
+          1,
+          'v',
+          ACEPTAR,
+        ),
+      ).rejects.toThrow('«Sí, puede seguir»');
+    });
+
+    it('la que lleva la exclusividad tampoco se acepta sobre otro evento', async () => {
+      await expect(
+        servicio(viva(EXCLUSIVA), [aceptada()]).revisarLaExclusividad(
+          1,
+          'v',
+          ACEPTAR,
+        ),
+      ).rejects.toThrow('quita la exclusividad');
+    });
+
+    it('sin exclusividad, se acepta como siempre', async () => {
+      await expect(
+        servicio(viva(), [aceptada()]).revisarLaExclusividad(1, 'v', ACEPTAR),
+      ).resolves.toBeUndefined();
+    });
+
+    it('prenderla: con otro evento no se puede; con una estadía pregunta una vez', async () => {
+      const mia = fila('m', 500, 'aceptada', '2099-11-12');
+      await expect(
+        servicio(mia, [mia, aceptada()]).revisarLaExclusividad(1, 'm', PRENDER),
+      ).rejects.toThrow('No se puede dejar exclusivo');
+      const conEstadia = servicio(mia, [mia, aceptada(ESTADIA)]);
+      await expect(
+        conEstadia.revisarLaExclusividad(1, 'm', PRENDER),
+      ).rejects.toMatchObject({ response: { codigo: 'HAY_ESTADIAS' } });
+      await expect(
+        conEstadia.revisarLaExclusividad(1, 'm', PRENDER, true),
+      ).resolves.toBeUndefined();
+      await expect(
+        servicio(mia, [mia]).revisarLaExclusividad(1, 'm', PRENDER),
+      ).resolves.toBeUndefined();
+    });
+
+    it('un evento aceptado no se mueve a un día exclusivo; guardar sin mover la fecha no molesta', async () => {
+      const mio = fila('m', 500, 'aceptada', '2099-11-20');
+      const s = servicio(mio, [mio, aceptada(EXCLUSIVA)]);
+      await expect(
+        s.revisarLaExclusividad(1, 'm', { event_date: '2099-11-12' }),
+      ).rejects.toThrow('exclusiva de Cliente 481');
+      await expect(
+        s.revisarLaExclusividad(1, 'm', { event_date: '2099-11-20' }),
+      ).resolves.toBeUndefined();
+    });
   });
 
   it('si ya no chocan o cambió un estado, 409 sin tocar la bitácora', async () => {
