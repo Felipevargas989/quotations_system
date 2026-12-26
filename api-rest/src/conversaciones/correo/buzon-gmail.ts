@@ -55,6 +55,12 @@ export const persona = (
   };
 };
 
+const direcciones = (lista?: string): string[] =>
+  (lista ?? '')
+    .split(',')
+    .map((x) => persona(x).correo)
+    .filter(Boolean);
+
 export const aCorreo = (m: DeGmail, direccion: string): CorreoLeido => {
   const cabeceras = Object.fromEntries(
     (m.payload?.headers ?? []).map((h) => [h.name.toLowerCase(), h.value]),
@@ -68,10 +74,8 @@ export const aCorreo = (m: DeGmail, direccion: string): CorreoLeido => {
     de: de.correo,
     nombre: de.nombre,
     responderA: persona(cabeceras['reply-to']).correo || null,
-    para: (cabeceras.to ?? '')
-      .split(',')
-      .map((x) => persona(x).correo)
-      .filter(Boolean),
+    para: direcciones(cabeceras.to),
+    copia: direcciones(cabeceras.cc),
     asunto: cabeceras.subject ?? '',
     texto: plano ? soloLoNuevo(leer(plano)) : textoDelHtml(leer(html)),
     cabeceras,

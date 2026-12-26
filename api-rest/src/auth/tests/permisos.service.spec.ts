@@ -595,6 +595,17 @@ describe('PermisosService', () => {
       olvidarDueno(EMPRESA);
     });
 
+    it('un buzón personal lo ve solo su dueño, ni el súper administrador', async () => {
+      const suyo = { id: 3, solo_para: ['auth-camila'], personal: true };
+      const { service } = armar([], { dueno: 'auth-felipe' });
+      const ve = async (id: string) =>
+        (await service.canalesQueVe(como(id, UserRole.ADMINISTRADOR), [suyo]))
+          .length;
+      expect(await ve('auth-camila')).toBe(1);
+      expect(await ve('auth-felipe')).toBe(0);
+      olvidarDueno(EMPRESA);
+    });
+
     it('con súper administrador, solo esa persona decide quién ve cada canal', async () => {
       for (const soloPara of [null, ['auth-camila']]) {
         olvidarDueno(EMPRESA);

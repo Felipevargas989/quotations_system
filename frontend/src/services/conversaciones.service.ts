@@ -620,6 +620,9 @@ export interface BuzonParaConectar {
   direccion: string;
   conectado: boolean;
   tiene_llave: boolean;
+  personal: boolean;
+  /** En uno personal, la única persona que lo ve. */
+  solo_lo_ve: string | null;
 }
 
 /** Un correo que no entró a Conversaciones. Sigue en su buzón. */
@@ -637,6 +640,11 @@ export const getBuzones = async () =>
 
 export const conectarBuzon = async (buzon: string) =>
   (await apiRequest(`${BASE}/correo/conectar`, "POST", { buzon })) as Canal[];
+
+export const desconectarBuzon = async (buzon: string) =>
+  (await apiRequest(`${BASE}/correo/desconectar`, "POST", {
+    buzon,
+  })) as Canal[];
 
 export const getCorreosAfuera = async (canal: number) =>
   (await apiRequest(

@@ -20,10 +20,13 @@ const REBOTE = /^(mailer-daemon|postmaster|microsoftexchange\w*)@/;
 
 /** Sus huéspedes se contestan en el chat de cada portal: el correo rebota. */
 const PORTALES =
-  /[@.](aloha\.co|alojate\.pro|booking\.com|airbnb\.com|agoda\.(com|global)|trip\.com|expedia\w*\.com|despegar\.com|hotelbeds\.com|hbxgroup\.com|pricetravel\.com|emergingtravel\.com|searchandstay\.com|siteminder\.com|littlehotelier\.com)$/;
+  /[@.](aloha\.co|alojate\.pro|booking\.com|airbnb\.com|agoda\.(com|global)|trip\.com|expedia\w*\.com|despegar\.com|hotelbeds\.com|hbxgroup\.com|pricetravel\.com|emergingtravel\.com|searchandstay\.com|roombeast\.com|siteminder\.com|littlehotelier\.com)$/;
 
 const EMPRESAS_QUE_AVISAN =
-  /[@.](transbank\.cl|santander\.cl|bancoestado\.cl|bci\.cl|bancochile\.cl|scotiabank\.cl|itau\.cl|bancofalabella\.(cl|com)|bancoripley\.cl|mercadopago\.com|tenpo\.cl|sii\.cl|facturacion\.cl|previred\.com|google\.com|microsoft\.com|facebookmail\.com|facebook\.com|metamail\.com|meta\.com|instagram\.com|linkedin\.com|tiktok\S*\.com|sap\.com|ondemand\.com|appsheet\.com|eventi-app\.com|intercom-mail\.com|ine\.(gob\.)?cl)$/;
+  /[@.](transbank\.cl|santander\.cl|bancoestado\.cl|bci\.cl|bancochile\.cl|scotiabank\.cl|itau\.cl|bancofalabella\.(cl|com)|bancoripley\.cl|mercadopago\.com|tenpo\.cl|sii\.cl|facturacion\.cl|previred\.com|google\.com|microsoft\.com|facebookmail\.com|facebook\.com|metamail\.com|meta\.com|instagram\.com|linkedin\.com|tiktok\S*\.com|sap\.com|ondemand\.com|appsheet\.com|eventi-app\.com|intercom-mail\.com|webdoxclm\.com|micarro\.ccu\.cl|ine\.(gob\.)?cl)$/;
+
+/** Nos llevan los sueldos: no es de un cliente ni lo lee la IA. */
+const CONTABILIDAD = /@financialaccountant\.cl$/;
 
 /** Una dirección que nadie lee. */
 const MAQUINA =
@@ -79,6 +82,10 @@ export const clasificar = (c: CorreoLeido): Veredicto => {
     return { clase: 'aviso', motivo: 'Es de un portal de reservas' };
   if (EMPRESAS_QUE_AVISAN.test(de))
     return { clase: 'aviso', motivo: 'Aviso automático' };
+  if (CONTABILIDAD.test(de))
+    return { clase: 'aviso', motivo: 'Es de la contabilidad' };
+  if (/^\s*factura electr[oó]nica n[°º]/i.test(c.asunto))
+    return { clase: 'aviso', motivo: 'La factura de un proveedor' };
   if (/^auto-/i.test(h['auto-submitted'] ?? '') || h['x-autoreply'])
     return { clase: 'aviso', motivo: 'Respuesta automática' };
   if (

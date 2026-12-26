@@ -12,6 +12,7 @@ import {
   BUZONES,
   CorreoDelChat,
   EMPRESA_DE_LOS_BUZONES,
+  PERSONALES,
 } from './correo-del-chat.service';
 import { CorreoRepository } from './correo.repository';
 
@@ -31,8 +32,19 @@ export class CorreoService {
   async buzones(user: User) {
     if (user.company_id !== EMPRESA_DE_LOS_BUZONES) return [];
     const canales = await this.chats.canales(user.company_id);
+    const duenos = new Map(
+      await Promise.all(
+        PERSONALES.map(
+          async (d) =>
+            [d, await this.repo.quienEntraCon(user.company_id, d)] as const,
+        ),
+      ),
+    );
     return BUZONES.map((direccion) => ({
       direccion,
+      personal: PERSONALES.includes(direccion),
+      /** En uno personal, la única persona que lo ve. */
+      solo_lo_ve: duenos.get(direccion)?.nombre ?? null,
       conectado: canales.some(
         (c) => c.tipo === 'correo' && c.id_externo === direccion && c.activo,
       ),
@@ -40,7 +52,8 @@ export class CorreoService {
     }));
   }
 
-  /** Parte privado y con Bela sugiriendo, como todo canal nuevo. */
+  /** Parte privado y con Bela sugiriendo, como todo canal nuevo. Uno personal
+   *  queda para su dueño, aunque lo conecte otro. */
   async conectar(user: User, direccion: string) {
     if (user.company_id !== EMPRESA_DE_LOS_BUZONES)
       throw new ForbiddenException('Ese buzón es de otra empresa.');
@@ -51,6 +64,14 @@ export class CorreoService {
     const ya = await this.chats.canalDe('correo', direccion);
     if (ya && ya.company_id !== user.company_id)
       throw new ConflictException('Ese buzón ya está en otra empresa.');
+    const personal = PERSONALES.includes(direccion);
+    const dueno = personal
+      ? await this.repo.quienEntraCon(user.company_id, direccion)
+      : user;
+    if (!dueno)
+      throw new BadRequestException(
+        `Nadie entra a Eventia con ${direccion}: no habría quién lo vea.`,
+      );
     await this.chats.guardarCanal({
       company_id: user.company_id,
       tipo: 'correo',
@@ -59,8 +80,19 @@ export class CorreoService {
       pagina_id: null,
       llave_cifrada: null,
       conectado_por_nombre: user.full_name,
-      ...(ya ? {} : { solo_para: [user.id] }),
+      ...(personal || !ya ? { solo_para: [dueno.id] } : {}),
+      personal,
     });
+    return this.conversaciones.canales(user);
+  }
+
+  /** Uno personal no aparece en los canales de quien lo conectó: se corta
+   *  desde la lista de buzones. */
+  async desconectar(user: User, direccion: string) {
+    const canal = await this.chats.canalDe('correo', direccion);
+    if (!canal || canal.company_id !== user.company_id)
+      throw new NotFoundException('Ese buzón no está conectado.');
+    await this.chats.cambiarCanal(canal.id, user.company_id, { activo: false });
     return this.conversaciones.canales(user);
   }
 

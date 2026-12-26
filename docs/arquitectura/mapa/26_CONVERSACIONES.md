@@ -71,7 +71,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/nuevo` | permiso `conversaciones` | Desde qué números puede escribir primero (los canales con `escribe_primero`, migración 274) y las plantillas (§63) |
 | `POST /conversaciones/nuevo` | permiso `conversaciones` | Manda una plantilla de WhatsApp, que se paga, y abre el chat. Con la ventana de 24 horas abierta no manda nada |
 | `GET /conversaciones/correo/buzones` | administrador, `conversaciones_canales` | Los buzones que se pueden conectar, y si su llave está en el servidor (§78) |
-| `POST /conversaciones/correo/conectar` | administrador, `conversaciones_canales` | Conecta un buzón de la lista; parte privado y con Bela sugiriendo |
+| `POST /conversaciones/correo/conectar` | administrador, `conversaciones_canales` | Conecta un buzón de la lista; parte privado y con Bela sugiriendo. Uno personal queda para su dueño |
+| `POST /conversaciones/correo/desconectar` | administrador, `conversaciones_canales` | Desconecta un buzón: es la única vía para uno personal, que quien lo conectó no ve |
 | `GET /conversaciones/correo/canales/:id/afuera` | administrador, `conversaciones_canales` | Los correos de 7 días que el filtro dejó en el buzón, con el motivo (`correos_revisados`, migración 278) |
 | `GET /conversaciones/correo/chats/:id/mensajes/:mensaje` | permiso `conversaciones` | «Ver correo completo»: se pide al buzón cada vez, no se guarda |
 | `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |

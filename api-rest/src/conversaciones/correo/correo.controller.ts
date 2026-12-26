@@ -41,6 +41,13 @@ export class CorreoController {
     return this.correo.conectar(user, dto.buzon);
   }
 
+  @Roles(...ADMIN_ONLY)
+  @Permiso('conversaciones_canales')
+  @Post('desconectar')
+  desconectar(@Body() dto: ConectarCorreoDto, @CurrentUser() user: User) {
+    return this.correo.desconectar(user, dto.buzon);
+  }
+
   /** Lo que el filtro dejó en el buzón, y por qué. */
   @Roles(...ADMIN_ONLY)
   @Permiso('conversaciones_canales')
