@@ -10,8 +10,10 @@ import {
   DESPEDIDA_MS,
   queToca,
   recordatorio,
+  RECUERDA_LA_CABANA,
   SILENCIO_MAXIMO_MS,
 } from './que-toca';
+import { SigueLibreService } from './sigue-libre.service';
 
 export type Hizo = 'recordado' | 'cerrado';
 const PASO_MS = 30 * 60_000;
@@ -30,6 +32,7 @@ export class CierraSolaService {
     private readonly chats: ConversacionesRepository,
     private readonly sola: AtiendeSolaService,
     private readonly logger: PinoLogger,
+    private readonly sigueLibre: SigueLibreService,
   ) {
     this.logger.setContext(CierraSolaService.name);
   }
@@ -96,11 +99,15 @@ export class CierraSolaService {
       });
       return 'cerrado';
     }
-    const texto = recordatorio(
+    const deSiempre = recordatorio(
       await this.chats.mensajes(c.id, empresa),
       c.etiquetas,
     );
-    if (!texto) return null;
+    if (!deSiempre) return null;
+    const texto =
+      (deSiempre === RECUERDA_LA_CABANA &&
+        (await this.sigueLibre.texto(empresa, c.id))) ||
+      deSiempre;
     // Se marca antes de mandar: aunque falle, nunca salen dos.
     const marcado = await this.repo.siSigueIgual(empresa, c, {
       recordado_en: new Date().toISOString(),
