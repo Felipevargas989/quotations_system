@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -39,7 +33,6 @@ vi.mock("../../services/conversaciones.service", () => ({
 const AVISOS: Avisos = {
   canales: [{ id: 7, nombre: "WhatsApp 2" }],
   canal_id: 7,
-  telefono: "",
   hora: 8,
   activo: false,
   dia: true,
@@ -48,7 +41,13 @@ const AVISOS: Avisos = {
   restaurante: true,
   contingencias: true,
   hora_restaurante: 18,
-  abierta: false,
+  telefonos: [],
+};
+const FELIPE = {
+  id: 1,
+  nombre: "Felipe",
+  telefono: "56911111111",
+  abierta: true,
   ultimo: null,
 };
 const abrir = (o: Partial<Avisos> = {}) => {
@@ -61,35 +60,21 @@ const abrir = (o: Partial<Avisos> = {}) => {
 };
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(guardarAvisos).mockResolvedValue({
-    ...AVISOS,
-    telefono: "56911111111",
-  });
+  vi.mocked(guardarAvisos).mockResolvedValue(AVISOS);
 });
 afterEach(cleanup);
 
-it("sin teléfono no se enciende; al escribirlo se guarda con el país", async () => {
+it("sin nadie en la lista no se enciende", async () => {
   abrir();
   const encender = await screen.findByRole("switch", {
     name: "Avisos al equipo",
   });
   expect((encender as HTMLButtonElement).disabled).toBe(true);
-  const campo = screen.getByLabelText("WhatsApp que los recibe");
-  fireEvent.change(campo, { target: { value: "9 1111 1111" } });
-  fireEvent.blur(campo);
-  await waitFor(() =>
-    expect(guardarAvisos).toHaveBeenCalledWith(
-      expect.objectContaining({
-        telefono: "56911111111",
-        canal_id: 7,
-        activo: false,
-      }),
-    ),
-  );
+  expect(screen.getByRole("button", { name: /Agregar a una/ })).toBeTruthy();
 });
 
 it("la muestra se ve como llega, con sus negritas", async () => {
-  abrir({ telefono: "56911111111" });
+  abrir({ telefonos: [FELIPE] });
   fireEvent.click(await screen.findByRole("button", { name: "Ver muestra" }));
   expect((await screen.findByText("Valle del Sol")).tagName).toBe("B");
   expect(screen.getByText("Chat (ejemplo)")).toBeTruthy();
@@ -97,21 +82,27 @@ it("la muestra se ve como llega, con sus negritas", async () => {
   expect(screen.getByText("No hay ninguna.")).toBeTruthy();
 });
 
-it("dice por qué no salió el último", async () => {
+it("dice a quién no le salió el último, y por qué", async () => {
   abrir({
-    telefono: "56911111111",
     activo: true,
-    ultimo: { error: "Falta la plantilla", created_at: "2026-12-24T11:00:00Z" },
+    telefonos: [
+      {
+        ...FELIPE,
+        ultimo: {
+          error: "Falta la plantilla",
+          created_at: "2026-12-24T11:00:00Z",
+        },
+      },
+    ],
   });
   expect(await screen.findByText(/Falta la plantilla/)).toBeTruthy();
-  expect(screen.getByText(/escríbele «aviso» a Bela/)).toBeTruthy();
 });
 
 it("se agrega otra persona, y se ve si le falta escribir «aviso»", async () => {
   vi.mocked(agregarTelefonoDeAvisos).mockResolvedValue({
     ...AVISOS,
-    telefono: "56911111111",
-    otros: [
+    telefonos: [
+      FELIPE,
       {
         id: 4,
         nombre: "Camila",
@@ -121,7 +112,7 @@ it("se agrega otra persona, y se ve si le falta escribir «aviso»", async () =>
       },
     ],
   });
-  abrir({ telefono: "56911111111" });
+  abrir({ telefonos: [FELIPE] });
   fireEvent.click(
     await screen.findByRole("button", { name: /Agregar a otra/ }),
   );
@@ -133,6 +124,7 @@ it("se agrega otra persona, y se ve si le falta escribir «aviso»", async () =>
   });
   fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
   expect(await screen.findByText("Falta su «aviso»")).toBeTruthy();
+  expect(screen.getByText("Al día")).toBeTruthy();
   expect(vi.mocked(agregarTelefonoDeAvisos).mock.calls[0][0]).toEqual({
     nombre: "Camila",
     telefono: "56922222222",

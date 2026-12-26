@@ -2330,7 +2330,7 @@ Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
 
 ## 78. El correo, otro canal (26-12-2026)
 
-Rama `feature/correo-en-conversaciones`, migración 278. **Solo en el laboratorio.** Felipe:
+Rama `feature/correo-en-conversaciones`, migración 278. En producción desde el 26-12-2026. Felipe:
 *«es una misma pregunta que te pueden hacer por Messenger o por WhatsApp y que la respuesta es
 la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 
@@ -2390,7 +2390,7 @@ buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links
 **El módulo se llama Comunicaciones** (Felipe, 26-12-2026) en el menú, los permisos y los avisos. En el
 código, las tablas y la dirección de la página sigue `conversaciones`.
 
-**Falta:** enchufar la rutina de correo a `GET /robot/correo` al pasar a producción.
+**Falta:** enchufar la rutina de correo a `GET /robot/correo` cuando un buzón se abra al equipo.
 
 ## 79. El late check-out se paga por link (26-12-2026)
 
@@ -2435,10 +2435,13 @@ producción desde el 26-12-2026.
 Felipe pidió que los avisos del equipo le lleguen también a Camila, y que cada quien conteste
 su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12-2026.
 
-- En Canales → «Avisos al equipo», **«Agregar a otra persona»**: nombre y WhatsApp, hasta cinco
-  además del principal. Todos reciben lo mismo y a la misma hora.
+- En Canales → «Avisos al equipo», **«Quiénes los reciben»**: nombre y WhatsApp, hasta seis.
+  Todos reciben lo mismo y a la misma hora.
+- **Nadie es el principal** (migración 281). Felipe, al verlo: *«Deberían ser ambas personas
+  iguales»*. El teléfono de `avisos_al_equipo` pasó a la lista; esa columna y su `escribio_en`
+  quedaron sin uso.
 - **Las 24 horas son de cada teléfono** (`telefonos_de_avisos.escribio_en`): el «ok» de una
   persona no abre la ventana de otra. La primera vez hay que escribirle «aviso» a Bela.
 - Los textos se arman una vez para todos. Un envío que falla no frena a los demás, y se ve al
-  lado de su nombre. En `avisos_enviados`, la clave de los demás termina en `#id`.
+  lado de su nombre. En `avisos_enviados`, la clave termina en `#id`.
 - Lo que escriba cualquiera de esos teléfonos a ese canal no entra a la bandeja (§46).

@@ -226,7 +226,6 @@ describe('el envío', () => {
   const CONFIG = {
     company_id: 1,
     canal_id: 7,
-    telefono: '56911111111',
     hora: 8,
     activo: true,
     dia: true,
@@ -235,18 +234,30 @@ describe('el envío', () => {
     restaurante: true,
     contingencias: true,
     hora_restaurante: 18,
+  };
+  const FELIPE = {
+    id: 1,
+    nombre: 'Felipe',
+    telefono: '56911111111',
     escribio_en: null as string | null,
   };
   const CANAL = { id: 7, company_id: 1, tipo: 'whatsapp', id_externo: 'N' };
   const A_LAS_8 = new Date('2026-12-24T11:05:00Z');
 
-  const armar = (config: Partial<typeof CONFIG> = {}, otros: object[] = []) => {
+  const armar = (
+    {
+      escribio_en = null,
+      ...config
+    }: Partial<typeof CONFIG & typeof FELIPE> = {},
+    otros: object[] = [],
+  ) => {
     const c = { ...CONFIG, ...config };
+    const telefonos = [{ ...FELIPE, escribio_en }, ...otros];
     const claves = new Set<string>();
     const repo = {
       encendidas: () => Promise.resolve([c]),
       de: () => Promise.resolve(c),
-      otros: () => Promise.resolve(otros),
+      telefonos: () => Promise.resolve(telefonos),
       canal: () => Promise.resolve(CANAL),
       apartar: jest.fn((_e: number, k: string) =>
         Promise.resolve(!claves.has(k) && !!claves.add(k)),
@@ -415,7 +426,7 @@ describe('el envío', () => {
     await servicio.revisar(A_LAS_8);
     await servicio.revisar(A_LAS_8);
     expect(meta.enviarPlantilla).toHaveBeenCalledTimes(1);
-    expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}`, {
+    expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}#1`, {
       error: 'sin plantilla',
     });
   });
@@ -424,7 +435,7 @@ describe('el envío', () => {
     ({
       canal: 'whatsapp',
       cuenta: 'N',
-      contacto: CONFIG.telefono,
+      contacto: FELIPE.telefono,
       id: 'w1',
       sentido: 'entra',
       texto: 'Ver aviso',
@@ -441,7 +452,7 @@ describe('el envío', () => {
     expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(3);
   });
 
-  // Otros teléfonos (§81).
+  // Más de una persona (§81).
   const CAMILA = {
     id: 4,
     nombre: 'Camila',
@@ -458,7 +469,7 @@ describe('el envío', () => {
     );
     await servicio.revisar(A_LAS_8);
     await servicio.revisar(A_LAS_8);
-    const a = CONFIG.telefono;
+    const a = FELIPE.telefono;
     const b = CAMILA.telefono;
     expect(paraQuien(meta.enviarWhatsapp)).toEqual([a, a, a, b, b, b]);
     expect(textos(meta).slice(0, 3)).toEqual(textos(meta).slice(3));
@@ -473,7 +484,7 @@ describe('el envío', () => {
     meta.enviarWhatsapp.mockRejectedValue(new ErrorDeMeta('no salió'));
     await servicio.revisar(A_LAS_8);
     expect(paraQuien(meta.enviarPlantilla)).toEqual([CAMILA.telefono]);
-    expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}`, {
+    expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}#1`, {
       error: 'no salió',
     });
     expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}#4`, {
@@ -486,7 +497,7 @@ describe('el envío', () => {
     const suyo = llega({ contacto: CAMILA.telefono, texto: 'aviso' });
     expect(await servicio.esElEquipo(CANAL as never, suyo)).toBe(true);
     await despues();
-    expect(repo.escribio).toHaveBeenCalledWith(1, expect.any(String), 4);
+    expect(repo.escribio).toHaveBeenCalledWith(1, 4, expect.any(String));
     expect(new Set(paraQuien(meta.enviarWhatsapp))).toEqual(
       new Set([CAMILA.telefono]),
     );

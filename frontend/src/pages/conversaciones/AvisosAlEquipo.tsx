@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import Interruptor from "../../components/Interruptor";
@@ -13,15 +12,8 @@ import {
   type ConfigDeAvisos,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import {
-  formatPhone,
-  normalizePhone,
-  PHONE_PLACEHOLDER,
-  phoneProblem,
-} from "../../utils/phone";
 import { Funcion } from "./ConfigurarCanal";
-import OtrosTelefonos from "./OtrosTelefonos";
-import { cuandoCorto } from "./conversaciones";
+import QuienesLosReciben from "./QuienesLosReciben";
 
 const LLAVE = ["avisos-al-equipo"];
 const horas = (desde: number, hasta: number) =>
@@ -104,13 +96,11 @@ function Muestra({
 
 function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
   const qc = useQueryClient();
-  const [telefono, setTelefono] = useState(formatPhone(a.telefono));
   const alDia = (nuevo: Avisos) => qc.setQueryData(LLAVE, nuevo);
   const guardar = useMutation({
     mutationFn: (cambios: Partial<ConfigDeAvisos>) =>
       guardarAvisos({
         canal_id: a.canal_id ?? 0,
-        telefono: a.telefono,
         hora: a.hora,
         activo: a.activo,
         dia: a.dia,
@@ -123,13 +113,9 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
       }),
     onSuccess: (nuevo) => {
       alDia(nuevo);
-      setTelefono(formatPhone(nuevo.telefono));
       toast.success("Guardado");
     },
-    onError: (e) => {
-      setTelefono(formatPhone(a.telefono));
-      toast.error(humanizeApiError(e, "No se pudo guardar"));
-    },
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo guardar")),
   });
   const muestra = useMutation({
     mutationFn: getMuestraDeAvisos,
@@ -147,52 +133,30 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
       void qc.invalidateQueries({ queryKey: LLAVE });
     },
   });
-  const problema = phoneProblem(telefono);
-  const guardarTelefono = () => {
-    const limpio = normalizePhone(telefono).replace(/\D/g, "");
-    if (limpio && !problema && limpio !== a.telefono)
-      guardar.mutate({ telefono: limpio });
-  };
-  const falta = a.telefono ? undefined : "Escribe primero el teléfono";
+  const nadie = !a.telefonos.length;
+  const falta = nadie ? "Agrega primero a quién le llegan" : undefined;
   const ocupado = guardar.isPending;
 
   return (
     <div className="space-y-5">
       <Funcion
         titulo="Avisos al equipo"
-        detalle="Bela le escribe a un WhatsApp del equipo y desde ahí se reenvía."
+        detalle="Bela le manda los mismos avisos a cada persona de la lista."
         motivo={falta}
       >
         <Interruptor
           etiqueta="Avisos al equipo"
           prendido={a.activo}
           ocupado={ocupado}
-          candado={!a.telefono}
+          candado={nadie}
           motivo={falta}
           onCambiar={(activo) => guardar.mutate({ activo })}
         />
       </Funcion>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-        <div>
-          <label
-            htmlFor="telefono-de-avisos"
-            className="block text-sm font-medium text-gray-900"
-          >
-            WhatsApp que los recibe
-          </label>
-          <input
-            id="telefono-de-avisos"
-            type="tel"
-            value={telefono}
-            placeholder={PHONE_PLACEHOLDER}
-            onChange={(e) => setTelefono(e.target.value)}
-            onBlur={guardarTelefono}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="mt-1 w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
-          />
-          {problema && <p className="text-xs text-red-700">{problema}</p>}
-        </div>
+      <QuienesLosReciben telefonos={a.telefonos} onCambio={alDia} />
+
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-[8rem_8rem]">
         <div>
           <p className="mb-1 text-sm font-medium text-gray-900">En la mañana</p>
           <SelectWithSearch
@@ -200,10 +164,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
             tamano="sm"
             options={HORAS}
             value={String(a.hora)}
-            onChange={(h) => {
-              if (a.telefono) guardar.mutate({ hora: Number(h) });
-              else toast.error("Escribe primero el teléfono");
-            }}
+            onChange={(h) => guardar.mutate({ hora: Number(h) })}
           />
         </div>
         <div>
@@ -213,14 +174,10 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
             tamano="sm"
             options={HORAS_DE_LA_TARDE}
             value={String(a.hora_restaurante)}
-            onChange={(h) => {
-              if (a.telefono) guardar.mutate({ hora_restaurante: Number(h) });
-              else toast.error("Escribe primero el teléfono");
-            }}
+            onChange={(h) => guardar.mutate({ hora_restaurante: Number(h) })}
           />
         </div>
       </div>
-      {a.telefono && <OtrosTelefonos otros={a.otros ?? []} onCambio={alDia} />}
       {a.canales.length > 1 && (
         <div>
           <p className="mb-1 text-sm font-medium text-gray-900">
@@ -234,10 +191,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
               label: c.nombre,
             }))}
             value={String(a.canal_id ?? "")}
-            onChange={(id) => {
-              if (a.telefono) guardar.mutate({ canal_id: Number(id) });
-              else toast.error("Escribe primero el teléfono");
-            }}
+            onChange={(id) => guardar.mutate({ canal_id: Number(id) })}
           />
         </div>
       )}
@@ -249,7 +203,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
               etiqueta={titulo}
               prendido={a[cual]}
               ocupado={ocupado}
-              candado={!a.telefono}
+              candado={nadie}
               motivo={falta}
               onCambiar={(v) => guardar.mutate({ [cual]: v })}
             />
@@ -257,17 +211,10 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
         ))}
       </div>
 
-      {a.activo && (
+      {a.activo && !nadie && (
         <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
-          {a.abierta
-            ? "Los avisos le llegan completos. Al final Bela pide un «ok»: con contestarlo cada día no se cortan."
-            : "Falta un paso: desde ese teléfono, escríbele «aviso» a Bela. WhatsApp no deja que ella escriba primero."}
-        </p>
-      )}
-      {a.ultimo?.error && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
-          El último no salió ({cuandoCorto(a.ultimo.created_at)}):{" "}
-          {a.ultimo.error}
+          Cada persona le escribe «aviso» a Bela la primera vez, y después le
+          contesta «ok» una vez al día. Sin eso, WhatsApp no la deja escribir.
         </p>
       )}
 
