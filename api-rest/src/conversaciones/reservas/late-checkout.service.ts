@@ -121,7 +121,7 @@ export class LateCheckoutService {
     if (!valor)
       return {
         problema:
-          'El valor no se pudo ver: dile que se lo confirma el equipo, y pasa el chat.',
+          'El valor no se pudo ver: dile que se lo confirma recepción, y pasa el chat.',
       };
     if (!loQuiere) return { valor, hasta: HASTA };
     if (!yaVioElTotal(valor, mensajes))

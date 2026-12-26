@@ -74,6 +74,8 @@ export interface Canal {
   escribe_primero: boolean;
   /** A cargo de quién quedan las empresas (migración 277, §75). */
   empresas_a: string | null;
+  /** A quién le queda lo que Bela no puede resolver (migración 283, §83). */
+  pasa_a: string | null;
 }
 
 export interface Conversacion {

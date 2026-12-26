@@ -664,6 +664,7 @@ export class ConversacionesService {
       cierra_sola: c.cierra_sola,
       escribe_primero: c.escribe_primero,
       empresas_a: c.empresas_a,
+      pasa_a: c.pasa_a,
       puede_cotizar: tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),
     }));
@@ -680,9 +681,7 @@ export class ConversacionesService {
       cambiosDelCanal(canal, dto, {
         reservar: this.reservas.puedeReservar,
         cotizar: tieneDerecho(user.derechos, 'cotizar_con_ia'),
-        aCargo: dto.empresas_a
-          ? await this.permisos.quienesVenElCanal(empresa, canal)
-          : [],
+        aCargo: await this.permisos.quienesVenElCanal(empresa, canal),
       }),
     );
     this.logger.info(

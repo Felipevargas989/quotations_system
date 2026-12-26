@@ -69,6 +69,7 @@ describe('escribir primero', () => {
       }),
       anotarSalida: jest.fn().mockResolvedValue(50),
       marcarEnviado: jest.fn(),
+      mensajes: jest.fn().mockResolvedValue([]),
       marcarFallo: jest.fn(),
       cambiar: jest.fn(),
       tomarSiEstaLibre: jest.fn(),

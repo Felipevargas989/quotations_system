@@ -58,7 +58,7 @@ export const reservaParaBelia = (
 
   if (r.estado === 'preparada')
     return lista(
-      'Lista para que el equipo la apruebe. Todavía no está reservada.',
+      'Lista para que recepción la apruebe. Todavía no está reservada.',
       {},
       [],
       [],
@@ -66,7 +66,7 @@ export const reservaParaBelia = (
     );
   if (!segura || r.estado === 'creando' || r.estado === 'por_revisar')
     return lista(
-      'El equipo la está revisando. No digas en qué está: pasa el chat.',
+      'Recepción la está revisando. No digas en qué está: pasa el chat.',
     );
   if (r.estado === 'confirmada') {
     const late = lateParaBelia(r.late);
@@ -84,7 +84,7 @@ export const reservaParaBelia = (
           late.enlaces,
         )
       : lista(
-          'Confirmada por el equipo, sin un pago registrado.',
+          'Confirmada por recepción, sin un pago registrado.',
           late.datos,
           late.montos,
           late.enlaces,
@@ -107,7 +107,7 @@ export const reservaParaBelia = (
     {
       para_confirmar: noche,
       ...(r.vence_en ? { plazo_para_pagar: cuando(r.vence_en) } : {}),
-      como_pagar: r.link_pago ?? 'El equipo le va a mandar el link de pago.',
+      como_pagar: r.link_pago ?? 'Recepción le va a mandar el link de pago.',
       ...(r.link_pago && {
         si_ya_pago:
           'Si dice que pagó o manda una foto después del link: dale las gracias, dile que su pago se está confirmando, que puede demorar hasta 30 minutos y que le avisamos por aquí apenas esté listo. No digas que ya está recibido. Pasa el chat.',

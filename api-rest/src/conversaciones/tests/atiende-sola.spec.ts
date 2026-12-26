@@ -128,7 +128,10 @@ const armar = (
     contestado = true;
     return Promise.resolve(o.sale ?? true);
   });
-  const encargado = { asignar: jest.fn().mockResolvedValue(undefined) };
+  const encargado = {
+    asignar: jest.fn().mockResolvedValue(undefined),
+    asignarEmpresa: jest.fn().mockResolvedValue(undefined),
+  };
   const servicio = new SinEspera(
     chats as never,
     sugerencias as never,
@@ -175,10 +178,14 @@ describe('qué chats contesta sola', () => {
     const x = armar({ sugerencia: { accion: 'pasar', es_empresa: true } });
     await x.servicio.turno(1, 7);
     expect(x.chat.estado).toBe('persona');
-    expect(x.encargado.asignar).toHaveBeenCalledWith(1, expect.anything(), 7);
+    expect(x.encargado.asignarEmpresa).toHaveBeenCalledWith(
+      1,
+      expect.anything(),
+      7,
+    );
     const familia = armar({ sugerencia: { accion: 'pasar' } });
     await familia.servicio.turno(1, 7);
-    expect(familia.encargado.asignar).not.toHaveBeenCalled();
+    expect(familia.encargado.asignarEmpresa).not.toHaveBeenCalled();
   });
 
   it('por correo, lo de una persona o una empresa queda sin mandar', async () => {
@@ -320,11 +327,39 @@ describe('retoma sola lo que pasó (§33)', () => {
     ['nadie contestó', chat(), [dijo('belia')], true],
     ['contestó una persona', chat(), [dijo('belia'), dijo('persona')], false],
     ['contestó el teléfono', chat(), [dijo('belia'), dijo('afuera')], false],
-    ['está a cargo de alguien', chat({ asignada_a: 'u1' }), [], false],
+    ['Bela se lo dejó a Recepción', chat({ asignada_a: 'r' }), [], true],
+    ['alguien lo tomó', chat({ asignada_a: 'u1', vuelve_a: null }), [], false],
     ['se cerró', chat({ estado: 'cerrada' }), [], false],
     ['lo que mandó no salió', chat(), [dijo('persona', 'fallo')], true],
   ])('%s: %s', (_q, c, mensajes, si) => {
     expect(puedeRetomar(c, mensajes)).toBe(si);
+  });
+});
+
+describe('al llegar un mensaje (§83)', () => {
+  it('si la base lo dio por contestado, vuelve a esperar respuesta', async () => {
+    const x = armar({ estado: 'persona' });
+    Object.assign(x.chat, { ultimo_sentido: 'sale', sin_leer: 0 });
+    await x.servicio.alLlegar(1, 7);
+    expect(x.chats.cambiar).toHaveBeenCalledWith(
+      7,
+      1,
+      expect.objectContaining({ ultimo_sentido: 'entra', sin_leer: 1 }),
+    );
+  });
+
+  it('lo que no contesta Bela queda a cargo de Recepción', async () => {
+    const x = armar({ estado: 'persona' });
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).not.toHaveBeenCalled();
+    expect(x.encargado.asignar).toHaveBeenCalledWith(1, expect.anything(), 7);
+  });
+
+  it('aunque lo tenga Recepción, Bela sigue con lo demás', async () => {
+    const x = armar({ estado: 'persona' });
+    Object.assign(x.chat, { vuelve_a: 'belia', asignada_a: 'r' });
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
   });
 });
 

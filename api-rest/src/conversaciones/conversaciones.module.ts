@@ -46,8 +46,8 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
+import { AQuienPasa } from './sola/a-quien-pasa';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
-import { EncargadoDeEmpresas } from './sola/encargado-de-empresas';
 import { EnsayoController } from './sola/ensayo.controller';
 import { EnsayoService } from './sola/ensayo.service';
 import { SugerenciasRepository } from './sugerencias/sugerencias.repository';
@@ -114,7 +114,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     HayLugarService,
     // Contesta, reserva y cotiza sola (doc 28 §26 y §31).
     AtiendeSolaService,
-    EncargadoDeEmpresas,
+    AQuienPasa,
     EnsayoService,
     // Recuerda una vez y cierra lo que quedó quieto (doc 28 §51).
     CierraSolaService,
