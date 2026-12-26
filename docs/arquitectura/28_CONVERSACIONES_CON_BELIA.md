@@ -2365,3 +2365,16 @@ producción desde el 26-12-2026.
 - En el chat sale sola **solo si el equipo tiene algo que decidir** (`porDecidir`): aprobarla,
   mandar el link, el plazo cumplido, revisarla en Aloha o el late check-out por confirmar.
 - En «Cabañas» (§36) no se repite la que ya está arriba.
+
+## 81. Los avisos, a más de un teléfono (26-12-2026)
+
+Felipe pidió que los avisos del equipo le lleguen también a Camila, y que cada quien conteste
+su «ok». Rama `avisos-a-varios`, migración 280. En el laboratorio.
+
+- En Canales → «Avisos al equipo», **«Agregar a otra persona»**: nombre y WhatsApp, hasta cinco
+  además del principal. Todos reciben lo mismo y a la misma hora.
+- **Las 24 horas son de cada teléfono** (`telefonos_de_avisos.escribio_en`): el «ok» de una
+  persona no abre la ventana de otra. La primera vez hay que escribirle «aviso» a Bela.
+- Los textos se arman una vez para todos. Un envío que falla no frena a los demás, y se ve al
+  lado de su nombre. En `avisos_enviados`, la clave de los demás termina en `#id`.
+- Lo que escriba cualquiera de esos teléfonos a ese canal no entra a la bandeja (§46).
