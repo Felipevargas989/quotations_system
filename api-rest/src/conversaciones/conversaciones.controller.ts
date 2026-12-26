@@ -53,7 +53,6 @@ export class ConversacionesController {
     return this.conversaciones.bandeja(user, {
       vista: q.vista ?? 'abiertas',
       orden: q.orden ?? 'nuevas',
-      sinResponder: q.sin_responder === 'si',
       espera: q.espera,
       de: q.de ?? 'todos',
       etiqueta: q.etiqueta,
@@ -63,9 +62,9 @@ export class ConversacionesController {
   // El número del menú.
   @Roles(...ATIENDEN)
   @Permiso('conversaciones')
-  @Get('sin-responder')
-  sinResponder(@CurrentUser() user: User) {
-    return this.conversaciones.sinResponder(user);
+  @Get('por-atender')
+  porAtender(@CurrentUser() user: User) {
+    return this.conversaciones.porAtender(user);
   }
 
   @Roles(...ATIENDEN)

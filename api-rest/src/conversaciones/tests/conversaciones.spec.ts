@@ -469,7 +469,6 @@ describe('quién ve cada canal (doc 28 §14)', () => {
     const r = await servicio.bandeja(USUARIO, {
       vista: 'abiertas',
       orden: 'nuevas',
-      sinResponder: false,
       de: 'todos',
     });
     expect(r.canales).toHaveLength(1);
@@ -484,12 +483,11 @@ describe('quién ve cada canal (doc 28 §14)', () => {
     const r = await servicio.bandeja(OTRA, {
       vista: 'todas',
       orden: 'nuevas',
-      sinResponder: false,
       de: 'todos',
     });
     expect(r.canales).toEqual([]);
     expect(repo.lista).toHaveBeenCalledWith(1, [], expect.anything());
-    expect(repo.cuantas).toHaveBeenCalledWith(1, []);
+    expect(repo.cuantas).toHaveBeenCalledWith(1, [], expect.any(String));
     for (const intento of [
       () => servicio.chat(7, OTRA),
       () => servicio.leida(7, OTRA),

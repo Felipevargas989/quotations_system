@@ -2586,3 +2586,19 @@ Felipe: *«¿Pusiste ya el botoncito para adjuntar en el chat? PDFs y fotos»*. 
 - **Un texto de más de 1.024 letras con archivo, por WhatsApp,** sale antes y entero. Hasta ahora
   se cortaba al pie del PDF sin avisar.
 - Bela no manda fotos: solo el PDF de sus respuestas guardadas.
+
+## 88. «Por atender» y «Sin responder», una sola lista (26-12-2026)
+
+Felipe: *«¿qué diferencia tiene por atender y sin responder? ¿no debería ser solo una categoría que
+involucre ambas?»*. Rama `un-solo-por-atender`, sin migración.
+
+«Sin responder» sale. **«Por atender»** junta los tres casos:
+
+1. Bela o alguien del equipo lo derivó y nadie ha contestado, aunque lo último sea de Bela.
+2. El cliente escribió y ahí le toca a una persona.
+3. El cliente escribió, le toca a Bela y lleva **más de 5 minutos** callada. Antes de eso está
+   contestando, y no se avisa.
+
+La marca ámbar de la lista, el filtro y el número del menú (`GET /conversaciones/por-atender`) usan
+la misma regla. Los avisos por WhatsApp al equipo no cambian. Reemplaza lo de «Sin responder» del
+§12 y del §43.

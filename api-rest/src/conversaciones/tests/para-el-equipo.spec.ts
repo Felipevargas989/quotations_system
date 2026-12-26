@@ -13,11 +13,14 @@ const SOLA = { id: 1, activo: true, belia: 'sola', cuando: 'siempre' } as const;
 const SUGIERE = { ...SOLA, id: 2, belia: 'sugiere' } as const;
 const NOCHE = { ...SOLA, id: 3, cuando: 'noche' } as const;
 const AL_MEDIODIA = new Date('2026-12-24T15:00:00Z');
+const CALLADA =
+  'and(ultimo_sentido.eq.entra,ultimo_mensaje_en.lt.2026-12-24T14:55:00.000Z)';
 const chat = (c: object = {}) =>
   ({
     estado: 'nueva',
     ultimo_sentido: 'entra',
     espera_equipo_en: null,
+    ultimo_mensaje_en: '2026-12-24T14:58:00Z',
     ...c,
   }) as Parameters<typeof esperaAlEquipo>[1];
 const DESDE = '2026-12-24T12:00:00Z';
@@ -49,6 +52,18 @@ describe('esperaAlEquipo', () => {
       false,
     ],
     ['nuevo, donde Bela contesta sola', SOLA, {}, false],
+    [
+      'nuevo, y Bela lleva más de 5 minutos callada (§88)',
+      SOLA,
+      { ultimo_mensaje_en: '2026-12-24T14:54:00Z' },
+      true,
+    ],
+    [
+      'Bela ya contestó hace rato',
+      SOLA,
+      { ultimo_sentido: 'sale', ultimo_mensaje_en: DESDE },
+      false,
+    ],
     ['nuevo, donde Bela solo sugiere', SUGIERE, {}, true],
     ['nuevo de día, donde Bela solo atiende de noche', NOCHE, {}, true],
     ['cerrado', SOLA, { estado: 'cerrada', espera_equipo_en: DESDE }, false],
@@ -59,10 +74,14 @@ describe('esperaAlEquipo', () => {
   it('el filtro de la base pide lo mismo', () => {
     expect(filtroParaElEquipo([SOLA, SUGIERE, NOCHE], AL_MEDIODIA)).toBe(
       'espera_equipo_en.not.is.null,' +
+        CALLADA +
+        ',' +
         'and(ultimo_sentido.eq.entra,estado.eq.nueva,canal_id.in.(2,3)),' +
         'and(ultimo_sentido.eq.entra,estado.eq.persona,canal_id.in.(1,2,3))',
     );
-    expect(filtroParaElEquipo([])).toBe('espera_equipo_en.not.is.null');
+    expect(filtroParaElEquipo([], AL_MEDIODIA)).toBe(
+      `espera_equipo_en.not.is.null,${CALLADA}`,
+    );
   });
 });
 
@@ -76,10 +95,12 @@ it('los de Bela son los que contesta sola ahora', () => {
 });
 
 it('pedir «Bela» trae los suyos, no los de una persona', () => {
+  jest.useFakeTimers({ now: AL_MEDIODIA });
   const { de, asi, deBelia } = quePide([SOLA], undefined, 'belia');
   expect({ de, asi }).toEqual({ de: 'todos', asi: [deBelia] });
   expect(quePide([SOLA], 'equipo', 'mias')).toMatchObject({
     de: 'mias',
     asi: [filtroParaElEquipo([SOLA])],
   });
+  jest.useRealTimers();
 });

@@ -244,7 +244,7 @@ export default function Chat({
     // En un ensayo se espera mirando la pantalla.
     refetchInterval: ensayo ? 2000 : 5000,
   });
-  // Recién contestado puede ya no estar en la lista («Sin responder»): vale
+  // Recién contestado puede ya no estar en la lista («Por atender»): vale
   // lo que dice el chat.
   const conversacion = data?.conversacion ?? deLaLista;
   const sinLeer = conversacion.sin_leer;

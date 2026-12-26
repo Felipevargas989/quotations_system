@@ -64,7 +64,7 @@ export function mostrarLeido(qc: QueryClient, id: number) {
     {
       // El número del menú comparte la llave, pero no trae chats.
       predicate: (q) =>
-        q.queryKey[0] === "conversaciones" && q.queryKey[1] !== "sin-responder",
+        q.queryKey[0] === "conversaciones" && q.queryKey[1] !== "por-atender",
     },
     (b) =>
       b && {

@@ -26,7 +26,6 @@ export type Etiqueta = (typeof ETIQUETAS)[number];
 export interface Filtro {
   vista: Vista;
   orden: Orden;
-  sinResponder: boolean;
   /** Lo que además tiene que cumplir (`para-el-equipo.ts`). */
   asi: string[];
   de: ACargoDe;
