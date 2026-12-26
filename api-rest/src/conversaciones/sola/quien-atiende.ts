@@ -42,10 +42,11 @@ export const atiendeBelia = (
 };
 
 /** BelIA pasó el chat porque le faltaba un dato y el cliente volvió a
- *  escribir (§33). Si alguien del equipo lo tomó o ya contestó, aunque sea
- *  desde el teléfono, sigue siendo suyo. */
+ *  escribir (§33). Que esté a cargo de Recepción no la detiene: se lo dejó
+ *  ella (§83). Si alguien lo tomó, `vuelve_a` se borra; si ya contestó, aunque
+ *  sea desde el teléfono, sigue siendo suyo. */
 export const puedeRetomar = (
-  chat: Pick<Conversacion, 'estado' | 'asignada_a' | 'vuelve_a'>,
+  chat: Pick<Conversacion, 'estado' | 'vuelve_a'>,
   mensajes: Pick<Mensaje, 'sentido' | 'autor' | 'autor_nombre' | 'estado'>[],
 ): boolean => {
   const ultima = mensajes
@@ -56,7 +57,6 @@ export const puedeRetomar = (
   return (
     chat.estado === 'persona' &&
     !!chat.vuelve_a &&
-    !chat.asignada_a &&
     (!ultima || ultima.autor === 'belia')
   );
 };

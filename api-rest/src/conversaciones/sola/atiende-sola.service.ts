@@ -31,7 +31,7 @@ import {
   SILENCIO_MS,
   SugerenciasService,
 } from '../sugerencias/sugerencias.service';
-import { EncargadoDeEmpresas } from './encargado-de-empresas';
+import { AQuienPasa } from './a-quien-pasa';
 import { atiendeBelia, horaEnChile, puedeRetomar } from './quien-atiende';
 
 /** Desde esta hora ya no se reserva para llegar el mismo día. */
@@ -70,7 +70,7 @@ export class AtiendeSolaService {
     private readonly pagos: PagoDeLaReservaService,
     private readonly cotizaciones: CotizacionesDelChatService,
     private readonly guardadas: RespuestasGuardadas,
-    private readonly encargado: EncargadoDeEmpresas,
+    private readonly aQuien: AQuienPasa,
     private readonly logger: PinoLogger,
     private readonly lates: LateCheckoutService,
   ) {
@@ -123,17 +123,38 @@ export class AtiendeSolaService {
    *  retoma como estaba antes (§33). Nunca lanza. */
   async alLlegar(empresa: number, chatId: number): Promise<void> {
     try {
-      const chat = await this.chats.una(chatId, empresa);
-      if (
-        chat?.vuelve_a &&
-        puedeRetomar(chat, await this.chats.mensajes(chatId, empresa))
-      )
-        // `vuelve_a` queda: lo pendiente del equipo sigue sin verse.
-        await this.chats.cambiar(chatId, empresa, { estado: chat.vuelve_a });
+      const esta = await this.donde(empresa, chatId);
+      if (esta) await this.recibir(empresa, esta.canal, esta.chat);
     } catch (error) {
       this.logger.warn(`sin retomar el chat ${chatId}: ${mensajeDe(error)}`);
     }
     return this.turno(empresa, chatId);
+  }
+
+  private async recibir(empresa: number, canal: Canal, chat: Conversacion) {
+    const mensajes = await this.chats.mensajes(chat.id, empresa);
+    const retoma = !!chat.vuelve_a && puedeRetomar(chat, mensajes);
+    // Escribió mientras le contestaban: la base lo dio por contestado (§83).
+    const espera = loQueEspera(mensajes);
+    const callado = chat.ultimo_sentido === 'sale' && !!espera;
+    if (retoma || callado)
+      await this.chats.cambiar(chat.id, empresa, {
+        // `vuelve_a` queda: lo pendiente de Recepción sigue sin verse.
+        ...(retoma && { estado: chat.vuelve_a! }),
+        ...(callado && {
+          ultimo_sentido: 'entra' as const,
+          ultimo_mensaje: espera.texto ?? chat.ultimo_mensaje,
+          sin_leer: chat.sin_leer || 1,
+        }),
+      });
+    // Lo que no contesta Bela tampoco queda para nadie en particular.
+    if (
+      !retoma &&
+      !chat.asignada_a &&
+      chat.estado !== 'cerrada' &&
+      !atiendeBelia(canal, chat)
+    )
+      await this.aQuien.asignar(empresa, canal, chat.id);
   }
 
   /** Contesta lo que esté esperando. Un turno a la vez por chat. Nunca lanza. */
@@ -196,7 +217,7 @@ export class AtiendeSolaService {
       if (ultimo?.id !== r.sugerencia.mensaje_id) continue;
       await this.contestar(empresa, sigue.canal, sigue.chat, r.sugerencia);
       if (r.sugerencia.es_empresa)
-        await this.encargado.asignar(empresa, sigue.canal, chatId);
+        await this.aQuien.asignarEmpresa(empresa, sigue.canal, chatId);
     }
   }
 
@@ -318,7 +339,7 @@ export class AtiendeSolaService {
             : `Creé el requerimiento N° ${n}, pero falta armarlo.`,
         );
         if (lista.por_revisar.some((p) => p.endsWith(ES_GRANDE)))
-          await this.encargado.asignar(empresa, canal, chat.id);
+          await this.aQuien.asignarEmpresa(empresa, canal, chat.id);
       } else if (
         c?.estado === 'lista' &&
         // La que creó una persona, la manda una persona.
@@ -402,6 +423,8 @@ export class AtiendeSolaService {
       pospuesta_hasta: null,
       sin_leer: 1,
     });
+    const esta = await this.donde(empresa, chat.id);
+    if (esta) await this.aQuien.asignar(empresa, esta.canal, chat.id);
   }
 
   /** Pagó, o se le cumplió el plazo: se lo cuenta al cliente. Verdadero si se
@@ -416,7 +439,11 @@ export class AtiendeSolaService {
       if (que === 'pagada')
         return await this.confirmarPago(empresa, chatId, avisoDePago(r));
       const esta = await this.leer(empresa, chatId);
-      if (!esta?.canal.reserva_sola) return false;
+      if (!esta?.canal.reserva_sola) {
+        const donde = await this.donde(empresa, chatId);
+        if (donde) await this.aQuien.asignar(empresa, donde.canal, chatId);
+        return false;
+      }
       await this.pagos.liberar(this.quien(empresa), chatId, r.id);
       const texto = avisoDePlazoCumplido(r);
       if (!(await this.enviar(esta.canal, esta.chat, texto)))
@@ -455,12 +482,14 @@ export class AtiendeSolaService {
     await this.chats.cambiar(chatId, empresa, {
       // Si ya le contestó una persona, este aviso no se lo devuelve a BelIA.
       vuelve_a: puedeRetomar(chat, antes) ? chat.vuelve_a : null,
-      // Lo que escribió el cliente sigue esperando al equipo.
+      // Lo que escribió el cliente sigue esperando a una persona.
       ...(chat.ultimo_sentido === 'entra' && {
         espera_equipo_en: chat.espera_equipo_en ?? new Date().toISOString(),
         sin_leer: 1,
       }),
     });
+    if (chat.ultimo_sentido === 'entra')
+      await this.aQuien.asignar(empresa, canal, chatId);
     return true;
   }
 }

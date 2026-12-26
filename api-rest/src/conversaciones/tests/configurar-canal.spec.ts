@@ -33,6 +33,7 @@ const armar = (o: { canal?: Partial<Canal> } = {}) => {
     {
       canalesQueVe: (u: User, canales: Canal[]) =>
         Promise.resolve(canales.filter((c) => veElCanal(u, c))),
+      quienesVenElCanal: () => Promise.resolve([]),
     } as never,
     nada,
     nada,

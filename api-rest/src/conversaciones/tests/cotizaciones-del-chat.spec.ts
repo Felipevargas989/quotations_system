@@ -501,7 +501,7 @@ describe('Bela sola', () => {
         return Promise.resolve(null);
       }),
     };
-    const encargado = { asignar: jest.fn() };
+    const encargado = { asignar: jest.fn(), asignarEmpresa: jest.fn() };
     const sola = new AtiendeSolaService(
       chats as never,
       {} as never,
@@ -542,9 +542,10 @@ describe('Bela sola', () => {
       cotiza_sola: true,
       por_revisar: ['Pasa de $3.000.000, el monto de cotización grande.'],
     });
-    expect(grande.encargado.asignar).toHaveBeenCalledTimes(1);
+    expect(grande.encargado.asignarEmpresa).toHaveBeenCalledTimes(1);
     const otra = await turno({ cotiza_sola: true, por_revisar: ['Otra cosa'] });
-    expect(otra.encargado.asignar).not.toHaveBeenCalled();
+    expect(otra.encargado.asignarEmpresa).not.toHaveBeenCalled();
+    expect(otra.encargado.asignar).toHaveBeenCalledTimes(1);
   });
 
   it('la que creó una persona no la manda ella', async () => {

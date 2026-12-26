@@ -33,6 +33,8 @@ export interface Canal {
   escribe_primero: boolean;
   /** A cargo de quién quedan las empresas (§75). */
   empresas_a: string | null;
+  /** A quién le queda lo que Bela no puede resolver (§83). */
+  pasa_a: string | null;
   privado: boolean;
 }
 
@@ -47,6 +49,7 @@ export type CambiosDelCanal = Partial<
     | "cierra_sola"
     | "escribe_primero"
     | "empresas_a"
+    | "pasa_a"
   >
 >;
 

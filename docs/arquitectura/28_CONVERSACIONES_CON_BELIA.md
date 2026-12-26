@@ -2303,7 +2303,7 @@ Rama `bela-empresas-a-camila`, migración 277. En producción desde el 26-12-202
 - **Las empresas y las cotizaciones grandes quedan a cargo de Camila** (Felipe: *«hay que
   dejárselo por default a las empresas a Camila»*; reemplaza el «Camila y Felipe» del §72).
   Se elige en Canales, por canal (`canales_de_conversacion.empresas_a`): vacío, queda sin
-  asignar. Lo hace `sola/encargado-de-empresas.ts` cuando Bela responde sola y pasa el chat;
+  asignar. Lo hace `sola/a-quien-pasa.ts` cuando Bela responde sola y pasa el chat;
   si alguien ya lo tenía, sigue siendo suyo. Un canal nuevo parte sin asignar.
 - **A los clubes de adultos mayores, siempre de usted.**
 - **Si a una pareja solo le queda la cabaña de 4**, se dice que es la de 4 y su valor, nunca
@@ -2447,3 +2447,31 @@ su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12
 - Los textos se arman una vez para todos. Un envío que falla no frena a los demás, y se ve al
   lado de su nombre. En `avisos_enviados`, la clave termina en `#id`.
 - Lo que escriba cualquiera de esos teléfonos a ese canal no entra a la bandeja (§46).
+
+## 83. Se pasa a Recepción, no «al equipo» (26-12-2026)
+
+Del diagnóstico de 96 chats salieron tres fallas. Felipe: *«eliminemos el concepto al equipo,
+sino que se lo pasa a recepción. Recepción, si no puede, lo escala a Camila. Si Camila no puede,
+me lo escala a mí»*. Rama `bela-a-recepcion`, migración 283, en producción desde el 26-12-2026.
+
+**A quién se le pasa.** Todo chat que Bela no resuelve queda a cargo, al tiro, de la persona que
+diga el canal en «Lo que Bela no puede resolver» (`pasa_a`): Recepción. Las empresas y las
+cotizaciones grandes siguen yendo a Camila (`empresas_a`), también si ya las tenía Recepción.
+Al cliente se le dice «recepción te confirma por aquí»; a una empresa, «un ejecutivo».
+
+- Piezas: `sola/a-quien-pasa.ts`; se llama desde `pasar`, `alLlegar` y el plazo cumplido.
+- El escalamiento a Camila o a Felipe es a mano, con «Quién atiende» (§50).
+- **Que esté a cargo de Recepción no frena a Bela:** sigue con lo demás si el cliente escribe y
+  nadie ha contestado. La frena que alguien lo tome, se lo asignen o conteste (borra `vuelve_a`).
+- **Si promete, pasa.** Si anota algo que no supo y su texto promete una respuesta
+  (`prometeRespuesta`), el motor pasa el chat aunque ella haya dicho «responder».
+- El correo parte sin asignar: ahí Bela solo sugiere. Se elige en Canales.
+- En la pantalla: «Por atender», «Para Recepción» o «Sin asignar», «Nota interna».
+
+**Que no se quede callada.** Meta da la hora del cliente en segundos cerrados y la nuestra lleva
+milésimas: lo escrito mientras Bela contestaba quedaba «antes» de su respuesta y nadie lo veía.
+`en-orden.ts` lo deja después si llegó después (su id es mayor); lo contestado desde el teléfono
+conserva su hora. `salida.service.ts` ya no da por contestado un chat al que le entró algo.
+
+**La cuenta clara.** «Para los 2 serían $20.000» no salía por no nombrar los $10.000. Ahora vale
+si ese precio, aprobado, ya se le dijo en el chat.
