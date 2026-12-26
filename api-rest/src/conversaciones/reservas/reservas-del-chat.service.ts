@@ -14,6 +14,7 @@ import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import type { User } from 'src/users/entities/user.entity';
 import { type Mensaje } from '../conversaciones.repository';
 import { fichaDe, huespedDe, yaVioElTotal } from './datos-del-cliente';
+import { alDia } from './late-checkout';
 import { esSimulada, plazoDePago, unaNoche } from './links';
 import {
   ReservasDelChatRepository,
@@ -159,6 +160,7 @@ export class ReservasDelChatService {
       link_monto: r.link_monto === null ? null : Number(r.link_monto),
       pagado: r.pagado === null ? null : Number(r.pagado),
       estado: colgada ? ('por_revisar' as const) : r.estado,
+      late: r.late ? alDia(r.late) : null,
       simulada: esSimulada(r),
       se_puede: esSimulada(r) || this.conector.puedeReservar,
     };

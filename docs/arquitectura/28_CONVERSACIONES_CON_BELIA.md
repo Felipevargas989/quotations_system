@@ -2327,3 +2327,29 @@ Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
 - **El desayuno** no se lleva a la cabaña: se sirve en el restaurante.
 - **No armamos salidas abiertas:** se viene por el día, o con un grupo.
 - **Las promociones** se lanzan en las historias de nuestras redes.
+
+## 79. El late check-out se paga por link (26-12-2026)
+
+Felipe: *«Vamos a intentar que eso se pague también por un link»* y *«Hasta las 18:00»*.
+Rama `bela-late-checkout`, migración 279. En producción desde el 26-12-2026.
+
+1. El cliente pide quedarse más tarde en la cabaña. Bela le da el valor: **la mitad de su
+   última noche, siempre a la tarifa con desayuno**, hasta las 18:00. Le cuenta que en el
+   recinto puede seguir hasta las 20:00 sin costo.
+2. Si lo quiere, y ya vio el valor, queda el pedido y el chat pasa a Recepción.
+3. **Recepción decide siempre**, en la tarjeta de la reserva. «Se puede» suma el cargo a la
+   reserva en Aloha (`prepare_add_charge`), crea el link y se lo manda. «No se puede» le
+   avisa. Pide el permiso «Reservar y cobrar desde el chat».
+4. Cuando Aloha marca **ese** link como pagado, se le confirma al cliente. En la misma
+   reserva también se paga la estadía: por eso no se mira lo pagado, y lo del late check-out
+   no cuenta como abono.
+
+- Solo para reservas hechas por el chat y confirmadas. En las demás (Booking, teléfono), Bela
+  dice la regla y pasa el chat.
+- **Un solo cargo:** el pedido se toma en un paso y `cargo_en` dice que ya está; al reintentar
+  va solo el link. Si Aloha no contesta al confirmar, queda «Revísalo en Aloha». Si la vista
+  previa no dice que el IVA va incluido, no cobra.
+- **Anular** apaga el link. El conector no quita cargos: una nota le pide a Recepción quitarlo
+  en Aloha. No tiene plazo de pago.
+- Piezas: `reservas/late-checkout*.ts`, `late_checkouts_de_conversacion`, `LateCheckout.tsx`.
+- **Por comprobar con una reserva real:** que el pago aparezca en «Cabañas» para la boleta.

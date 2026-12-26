@@ -50,6 +50,7 @@ const armar = (
     aloha?: jest.Mock;
     pide?: number;
     prepara?: object;
+    late?: object;
     suya?: object | null;
     guardada?: object | null;
     cotizaciones?: object;
@@ -105,6 +106,23 @@ const armar = (
     paraBelia: jest.fn().mockResolvedValue(o.suya ?? null),
     guardada: jest.fn().mockResolvedValue(o.guardada ?? null),
   };
+  const lates = {
+    ver: jest.fn().mockResolvedValue(o.late),
+    guardar: jest.fn(),
+  };
+  if (o.late)
+    create.mockResolvedValueOnce({
+      stop_reason: 'tool_use',
+      usage,
+      content: [
+        {
+          type: 'tool_use',
+          id: 'l',
+          name: 'late_checkout',
+          input: { lo_quiere: true },
+        },
+      ],
+    });
   if (o.prepara)
     create.mockResolvedValueOnce({
       stop_reason: 'tool_use',
@@ -128,9 +146,36 @@ const armar = (
     (o.cotizaciones ?? SIN_COTIZACION) as never,
     (o.guardadas ?? SIN_GUARDADAS) as never,
     mockPinoLogger() as never,
+    lates as never,
   );
-  return { servicio, repo, chats, uso, create, estadias, reservas };
+  return { servicio, repo, chats, uso, create, estadias, reservas, lates };
 };
+
+describe('el late check-out (§79)', () => {
+  const PEDIDO = { reserva_id: 3, monto: 39000 };
+
+  it('lo quiere: deja el pedido y pasa el chat, aunque ella diga responder', async () => {
+    const { servicio, lates } = armar({
+      late: { valor: 39000, hasta: '18:00', pedido: PEDIDO },
+    });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(lates.guardar).toHaveBeenCalledWith(1, 7, PEDIDO);
+    expect(r).toMatchObject({
+      sugerencia: { accion: 'pasar', puede_seguir: true },
+    });
+    expect(JSON.stringify(r)).toContain('$39.000');
+  });
+
+  it('si solo pregunta el valor, no deja nada', async () => {
+    const { servicio, lates } = armar({
+      late: { valor: 39000, hasta: '18:00' },
+      escrito: { ...ESCRITO, texto: 'Son $39.000, hasta las 18:00.' },
+    });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(lates.guardar).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ sugerencia: { avisos: [] } });
+  });
+});
 
 describe('una empresa', () => {
   it.each([

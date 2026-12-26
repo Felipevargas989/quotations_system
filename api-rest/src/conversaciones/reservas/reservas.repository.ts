@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import {
+  COLUMNAS_DEL_LATE,
+  type LateCheckout,
+} from './late-checkout.repository';
 
 export type EstadoDeReserva =
   | 'preparada'
@@ -46,6 +50,8 @@ export interface ReservaDelChat extends DatosDeReserva {
   link_monto: number | null;
   link_pedido_en: string | null;
   pagado: number | null;
+  /** El último que pidió (§79). Solo lo trae `delChat`. */
+  late?: LateCheckout | null;
 }
 
 /** Una que ya está en Aloha y hay que seguir mirando. */
@@ -101,7 +107,9 @@ export class ReservasDelChatRepository {
   ): Promise<ReservaDelChat | null> {
     const { data, error } = await this.supabase.client
       .from(TABLA)
-      .select(COLUMNAS)
+      .select(
+        `${COLUMNAS}, lates:late_checkouts_de_conversacion(${COLUMNAS_DEL_LATE})`,
+      )
       .eq('company_id', companyId)
       .eq('conversacion_id', conversacionId)
       .in('estado', [
@@ -116,7 +124,12 @@ export class ReservasDelChatRepository {
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    return data as unknown as ReservaDelChat | null;
+    if (!data) return null;
+    const { lates, ...r } = data as unknown as ReservaDelChat & {
+      lates?: LateCheckout[];
+    };
+    const late = (lates ?? []).sort((a, b) => b.id - a.id)[0] ?? null;
+    return { ...r, late };
   }
 
   /** Cambia el estado solo si sigue en el que se espera: null si otra
