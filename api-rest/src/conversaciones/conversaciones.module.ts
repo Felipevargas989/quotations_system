@@ -16,6 +16,7 @@ import { PorResolver } from './avisos/por-resolver.service';
 import { CabanasDelCliente } from './cabanas-del-cliente.service';
 import { CierraSolaRepository } from './cierre/cierra-sola.repository';
 import { CierraSolaService } from './cierre/cierra-sola.service';
+import { SigueLibreService } from './cierre/sigue-libre.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
 import { ConversacionesController } from './conversaciones.controller';
 import { ConversacionesRepository } from './conversaciones.repository';
@@ -118,6 +119,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     EnsayoService,
     // Recuerda una vez y cierra lo que quedó quieto (doc 28 §51).
     CierraSolaService,
+    SigueLibreService,
     CierraSolaRepository,
     // Lo que Felipe le enseña para los clientes (doc 28 §43).
     EnsenarService,

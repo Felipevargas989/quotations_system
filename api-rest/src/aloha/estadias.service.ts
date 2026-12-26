@@ -15,6 +15,9 @@ export interface OpcionDeEstadia {
   tarifa: string;
   /** Por toda la estadía y la cabaña completa, con IVA. */
   total?: number;
+  /** Solo si todas las noches valen lo mismo: un promedio sería un precio que
+   *  no existe (doc 28 §85). */
+  por_noche?: number;
   /** Con menos noches que estas no se ofrece. */
   minimo_de_noches?: number;
   /** Aloha la tiene cerrada para llegar o salir esos días. */
@@ -401,9 +404,43 @@ export class EstadiasDeAlohaService {
           !(total > 0)
         )
           return null;
-        return { tarifa_id: t.id, tarifa: t.nombre, total };
+        const por_noche = await this.porNoche(llamar, tipo, t.id, e, total);
+        return {
+          tarifa_id: t.id,
+          tarifa: t.nombre,
+          total,
+          ...(por_noche ? { por_noche } : {}),
+        };
       }),
     );
     return vistas.filter((o): o is OpcionDeEstadia => o !== null);
+  }
+
+  /** El valor de la primera noche, si las demás valen igual. Es un extra: si
+   *  falla, queda el total. Aloha la cotiza aunque el mínimo sean 2. */
+  private async porNoche(
+    llamar: Llamar,
+    tipo: TipoLibre,
+    tarifa: string,
+    e: Estadia,
+    total: number,
+  ): Promise<number | null> {
+    if (e.noches === 1) return total;
+    try {
+      const c = (await llamar('quote_stay', {
+        property_id: this.propiedad,
+        unit_id: tipo.id,
+        rate_plan_id: tarifa,
+        start_date: e.llegada,
+        end_date: mover(e.llegada, 1),
+        adults: Math.min(e.personas ?? 1, tipo.cupo || 1),
+      })) as Cotizacion;
+      const una = Number(c.total?.amount);
+      return c.total?.currency === 'CLP' && una * e.noches === total
+        ? una
+        : null;
+    } catch {
+      return null;
+    }
   }
 }

@@ -143,6 +143,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
 - **¿Hay lugar?** (doc 28 §52, `cotizaciones/hay-lugar.service.ts`): cruza la fecha del grupo con los eventos aceptados (`ChoquesDeFechaService.aceptadasEn`) y el cupo de Aloha (`EstadiasDeAlohaService.cupoDelGrupo`). Se mira al conversar, al dejar los datos y al mandar; sin lugar, `enviar` se niega. Con «Cotizar eventos» apagado, BelIA no crea la cotización.
 - **El cierre solo** (doc 28 §51, `cierre/que-toca.ts`, migración 272): `CierraSolaService` mira cada 5 minutos los canales con `cierra_sola`. Toda razón nueva para no cerrar un chat se agrega en `queToca`. La bandeja y `una` leen la vista `bandeja_de_conversaciones`, que trae las etiquetas: **una columna nueva de `conversaciones` obliga a recrear la vista**. Los tipos viven en `tipos.ts`.
+- **El valor por noche y «sigue libre»** (doc 28 §85, migración 284): `por_noche` viene de Aloha solo si todas las noches valen igual; nadie lo divide. El recordatorio nombra la cabaña solo si `SigueLibreService` la ve libre en ese momento; con cualquier duda, el texto de siempre.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
 
 ## 7. Lo que falta

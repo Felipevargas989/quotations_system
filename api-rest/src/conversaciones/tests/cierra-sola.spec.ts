@@ -1,6 +1,12 @@
 import { mockPinoLogger } from '../../testing/mocks';
 import { CierraSolaService } from '../cierre/cierra-sola.service';
-import { cuandoRecordar, queToca, recordatorio } from '../cierre/que-toca';
+import {
+  cuandoRecordar,
+  queToca,
+  recordatorio,
+  recuerdaQueSigueLibre,
+} from '../cierre/que-toca';
+import { SigueLibreService } from '../cierre/sigue-libre.service';
 
 /**
  * EL CIERRE SOLO (doc 28 §51). Lo que no puede fallar: cerrar el chat de
@@ -143,8 +149,57 @@ describe('lo que se le escribe', () => {
   });
 });
 
+describe('«sigue libre» (§85)', () => {
+  const ESTADIA = { llegada: '2099-01-15', salida: '2099-01-18', personas: 4 };
+  const LIBRE = {
+    cabanas: [
+      { cabana: 'Cabaña para 4 personas', opciones: [{ total: 390000 }] },
+    ],
+  };
+  const texto = (estadia: object | null, ver: () => unknown) =>
+    new SigueLibreService(
+      { estadiaDe: () => Promise.resolve(estadia) } as never,
+      { ver: () => Promise.resolve().then(ver) } as never,
+      mockPinoLogger() as never,
+    ).texto(1, 7);
+
+  it('con la suya libre, la nombra con sus fechas', async () => {
+    expect(await texto(ESTADIA, () => LIBRE)).toBe(
+      'Hola, la cabaña para 4 personas del 15 al 18 de enero sigue libre. ¿Se la dejamos lista?',
+    );
+    expect(
+      recuerdaQueSigueLibre('Cabaña', '2027-01-30', '2027-02-02'),
+    ).toContain('del 30 de enero al 2 de febrero');
+  });
+
+  it.each<[string, object | null, () => unknown]>([
+    ['no quedó en unas fechas', null, () => LIBRE],
+    ['la llegada ya pasó', { ...ESTADIA, llegada: '2020-01-01' }, () => LIBRE],
+    ['ya no queda', ESTADIA, () => ({ cabanas: [], aviso: 'No queda' })],
+    [
+      'solo queda una más grande',
+      ESTADIA,
+      () => ({ ...LIBRE, aviso: 'es más grande' }),
+    ],
+    [
+      'no se puede vender',
+      ESTADIA,
+      () => ({ cabanas: [{ cabana: 'x', opciones: [{ no_se_vende: 'x' }] }] }),
+    ],
+    [
+      'Aloha no responde',
+      ESTADIA,
+      () => {
+        throw new Error('caído');
+      },
+    ],
+  ])('no lo dice si %s', async (_que, estadia, ver) => {
+    expect(await texto(estadia, ver)).toBeNull();
+  });
+});
+
 describe('el reloj', () => {
-  const armar = (chat: object, igual = true) => {
+  const armar = (chat: object, igual = true, libre: string | null = null) => {
     const repo = {
       canales: jest.fn().mockResolvedValue([CANAL]),
       quietas: jest.fn().mockResolvedValue([{ ...CHAT, ...chat }]),
@@ -161,7 +216,7 @@ describe('el reloj', () => {
           sentido: 'sale',
           autor: 'belia',
           estado: 'enviado',
-          texto: '¿Cuándo?',
+          texto: libre ? '¿Les sirve la cabaña?' : '¿Cuándo?',
         },
       ]),
     };
@@ -171,6 +226,7 @@ describe('el reloj', () => {
       chats as never,
       sola as never,
       mockPinoLogger() as never,
+      { texto: () => Promise.resolve(libre) } as never,
     );
     return { repo, chats, sola, servicio };
   };
@@ -211,6 +267,13 @@ describe('el reloj', () => {
     expect(repo.siSigueIgual.mock.invocationCallOrder[0]).toBeLessThan(
       sola.escribir.mock.invocationCallOrder[0],
     );
+  });
+
+  it('si la cabaña sigue libre, manda ese recordatorio', async () => {
+    jest.setSystemTime(CLIENTE + 21.2 * HORA);
+    const { servicio, sola } = armar({}, true, 'sigue libre');
+    await servicio.revisar();
+    expect(sola.escribir).toHaveBeenCalledWith(1, 7, 'sigue libre');
   });
 
   it('en un ensayo adelanta el tiempo: primero recuerda y después cierra', async () => {

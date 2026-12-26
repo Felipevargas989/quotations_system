@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import type { RespuestaGuardada } from '../conversaciones.repository';
+import type { EstadiaEnConversacion } from './lo-que-sugiere';
 
 export type EstadoDeSugerencia =
   | 'propuesta'
@@ -23,6 +24,8 @@ export interface Sugerencia {
   se_despide: boolean;
   /** Escribe por una empresa o institución (§75). */
   es_empresa: boolean;
+  /** Las noches de cabaña que el cliente está viendo (§85). */
+  estadia?: EstadiaEnConversacion | null;
   no_supo: string | null;
   /** Con fecha: ya se enseñó o es solo de este caso (§84). */
   no_supo_visto_en?: string | null;
@@ -156,6 +159,26 @@ export class SugerenciasRepository {
       .maybeSingle();
     if (error) throw error;
     return data as unknown as Sugerencia | null;
+  }
+
+  /** Las noches de cabaña en que quedó la conversación, si quedó en alguna. */
+  async estadiaDe(
+    companyId: number,
+    conversacionId: number,
+  ): Promise<EstadiaEnConversacion | null> {
+    const { data, error } = await this.supabase.client
+      .from(TABLA)
+      .select('estadia')
+      .eq('company_id', companyId)
+      .eq('conversacion_id', conversacionId)
+      .order('mensaje_id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return (
+      (data as { estadia: EstadiaEnConversacion | null } | null)?.estadia ??
+      null
+    );
   }
 
   /** Solo una que sigue propuesta: lo ya resuelto no se reescribe. */
