@@ -33,10 +33,6 @@ export class BandejaDto {
   orden?: Orden;
 
   @IsOptional()
-  @IsIn(['si'])
-  sin_responder?: 'si';
-
-  @IsOptional()
   @IsIn(['equipo'])
   espera?: 'equipo';
 

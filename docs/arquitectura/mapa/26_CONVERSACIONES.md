@@ -41,14 +41,14 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 | Ruta | Quién | Qué hace |
 |---|---|---|
-| `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?sin_responder=si`; `?de=` todos, mias o sin_asignar |
+| `GET /conversaciones` | permiso `conversaciones` | La bandeja, cuántas esperan respuesta y los canales, sin su llave. `?vista=` abiertas, pospuestas, cerradas o todas; `?orden=` nuevas o antiguas; `?espera=equipo` («Por atender»); `?de=` todos, mias o sin_asignar |
 | `GET /conversaciones/:id` | permiso `conversaciones` | El chat con sus últimos 200 mensajes, sus notas internas, el último cierre y quién más está respondiendo |
 | `GET /conversaciones/:id/cliente` | permiso `conversaciones` | El cliente reconocido, sus últimas 40 cotizaciones con la gente y el saldo, y sus otros chats; sin reconocer, los parecidos |
 | `GET /conversaciones/:id/cabanas` | permiso `conversaciones` | Sus reservas en Aloha por correo y teléfono exactos (doc 28 §36); null si la empresa no usa Aloha, 502 si no está conectada |
 | `PATCH /conversaciones/:id/cliente` | permiso `conversaciones` | Confirma qué cliente es; con `null` se quita |
 | `GET /conversaciones/:id/archivos/:mensaje/:cual` | permiso `conversaciones` | El enlace de un archivo, por unos minutos |
 | `POST /conversaciones/:id/escribiendo` | permiso `conversaciones` | Avisa a los demás que se está respondiendo; vale 12 segundos |
-| `GET /conversaciones/sin-responder` | permiso `conversaciones` | Cuántos esperan respuesta, de los canales que ve: el número del menú |
+| `GET /conversaciones/por-atender` | permiso `conversaciones` | Cuántos hay «Por atender» en los canales que ve: el número del menú |
 | `GET /conversaciones/:id/equipo` | permiso `conversaciones` | A quiénes se les puede dejar: los que ven su canal |
 | `PATCH /conversaciones/:id/asignar` | permiso `conversaciones` | Dejarlo a cargo de una persona; con `null`, de nadie |
 | `POST /conversaciones/:id/notas` | permiso `conversaciones` | Una nota interna. No sale al cliente |
@@ -115,15 +115,15 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 - **Quién ve cada canal** (doc 28 §14 y §61): por cargo, en Permisos por cargo; el súper administrador, todos. Toda puerta de un chat pasa por `exigir`, y la bandeja filtra por `canalesDe`: **una puerta nueva también**. Un canal que la persona no ve responde «no existe».
 - Sin firma válida no se guarda nada.
-- **WhatsApp** (doc 28 §27, `meta/whatsapp.ts`, migración 264): el contacto es su teléfono, o un id si lo oculta. **Nunca se llama a `/register`**: el número ya está registrado y lo usa Aloha. Los archivos se piden con la llave y su id dura 7 días. Un mensaje aceptado puede fallar después: vuelve a «sin responder».
+- **WhatsApp** (doc 28 §27, `meta/whatsapp.ts`, migración 264): el contacto es su teléfono, o un id si lo oculta. **Nunca se llama a `/register`**: el número ya está registrado y lo usa Aloha. Los archivos se piden con la llave y su id dura 7 días. Un mensaje aceptado puede fallar después: vuelve a «Por atender».
 - El mismo mensaje puede llegar varias veces y en desorden: se guarda una vez y lo viejo no pisa lo último.
 - Todos los canales mandan PDF y cotizan, también Instagram (doc 28 §57). Un texto de más de 1.000 bytes sale por Instagram en varias partes (`meta/en-partes.ts`).
 - Lo que el equipo escribe en Business Suite o en Instagram entra como «Desde Meta» y deja el chat leído.
 - Un cliente que vuelve a escribir reabre un chat cerrado. Si borra un mensaje, aquí también se borra.
-- «Sin responder» es que el último mensaje sea del cliente y el chat esté abierto y sin posponer. Leerlo no lo saca de ahí.
+- **«Por atender»** es una sola lista desde el 26-12-2026 (doc 28 §88, `para-el-equipo.ts`): lo derivado a una persona que nadie ha contestado, lo que escribió el cliente donde no contesta Bela y lo de Bela si lleva más de 5 minutos callada. Abierto y sin posponer; leerlo no lo saca de ahí. El número del menú es el mismo.
 - Un chat pospuesto vuelve a su hora como «Recordatorio», arriba, o antes si el cliente escribe. Responder o cerrar quita el recordatorio.
 - **A cargo** (doc 28 §15; el filtro «BelIA», §43, son los que ella contesta sola ahora): quien responde primero un chat libre queda a cargo, solo si el mensaje salió. Responder el de otro no se lo quita. Estar a cargo no limita: el chat lo sigue viendo y respondiendo todo el que ve el canal.
-- **Las notas internas van en su propia tabla**, no entre los mensajes: ninguna salida las lee. No cambian el último mensaje ni el «Sin responder».
+- **Las notas internas van en su propia tabla**, no entre los mensajes: ninguna salida las lee. No cambian el último mensaje ni el «Por atender».
 - **El cliente lo confirma una persona** (doc 28 §16): Eventia solo sugiere, nunca enlaza sola.
 - **La plata del cliente** se ve con el permiso `cotizaciones` y si el cargo trabaja ese tipo de cliente (`AlcanceDeRecepcion`). Los otros chats, solo de los canales que ve.
 - **Los archivos** se copian al depósito privado apenas llegan, solo desde servidores de Meta y hasta 25 MB. La ruta no sale del motor: se abren por su puerta, que revisa el canal. Si el cliente borra el mensaje, se borra la copia.

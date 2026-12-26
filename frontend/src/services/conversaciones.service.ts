@@ -279,7 +279,6 @@ export interface CotizacionDelChat {
 export type Vista =
   | "abiertas"
   | "para_el_equipo"
-  | "sin_responder"
   | "pospuestas"
   | "cerradas"
   | "todas";
@@ -296,18 +295,14 @@ export const getBandeja = async (
   etiqueta: Etiqueta | null = null,
 ) => {
   const filtro =
-    vista === "sin_responder"
-      ? "vista=abiertas&sin_responder=si"
-      : vista === "para_el_equipo"
-        ? "vista=abiertas&espera=equipo"
-        : `vista=${vista}`;
+    vista === "para_el_equipo"
+      ? "vista=abiertas&espera=equipo"
+      : `vista=${vista}`;
   return (await apiRequest(
     `${BASE}?${filtro}&orden=${orden}&de=${de}${etiqueta ? `&etiqueta=${etiqueta}` : ""}`,
     "GET",
   )) as {
     conversaciones: Conversacion[];
-    /** Cuántas abiertas esperan respuesta, en todos los canales. */
-    sin_responder: number;
     /** Cuántas tiene que atender una persona (doc 28 §43). */
     para_el_equipo: number;
     /** Cuántas está atendiendo BelIA. */
@@ -419,9 +414,9 @@ export const getChat = async (id: number) =>
   };
 
 /** El número del menú: cuántos chats esperan respuesta. */
-export const getSinResponder = async () =>
-  (await apiRequest(`${BASE}/sin-responder`, "GET")) as {
-    sin_responder: number;
+export const getPorAtender = async () =>
+  (await apiRequest(`${BASE}/por-atender`, "GET")) as {
+    por_atender: number;
   };
 
 export const getEquipo = async (id: number) =>
