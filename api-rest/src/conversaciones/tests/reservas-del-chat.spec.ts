@@ -152,6 +152,15 @@ describe('preparar', () => {
     expect(r).toMatchObject({ datos: { telefono: '+56922223333' } });
   });
 
+  it('si Bela no copió el teléfono, vale el único que escribió', async () => {
+    const r = await armar().servicio.preparar(
+      1,
+      { ...PEDIDO, telefono: undefined },
+      CHAT,
+    );
+    expect(r).toMatchObject({ datos: { telefono: '+56911112222' } });
+  });
+
   it('sin cabaña libre lo dice', async () => {
     const { servicio } = armar({ visto: { cabanas: [], aviso: 'No queda' } });
     expect(await servicio.preparar(1, PEDIDO, CHAT)).toEqual({

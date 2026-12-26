@@ -91,8 +91,13 @@ export const huespedDe = (
   if (!escrito.correos.has(correo))
     return { problema: 'Falta el correo, o no es el que escribió: pídeselo.' };
 
+  // Si no lo copió y el cliente escribió uno solo, es ese (como en los eventos).
+  const [unico, otro] = escrito.telefonos;
   const dado = conPais(dato('telefono'));
-  const telefono = dado && escrito.tieneTelefono(dado) ? dado : delChat;
+  const telefono =
+    dado && escrito.tieneTelefono(dado)
+      ? dado
+      : (delChat ?? (!dato('telefono') && !otro ? unico : null));
   if (!telefono)
     return {
       problema: 'Falta el teléfono, o no es el que escribió: pídeselo.',
