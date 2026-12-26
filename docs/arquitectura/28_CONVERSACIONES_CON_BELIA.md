@@ -2331,7 +2331,7 @@ Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
 ## 79. El late check-out se paga por link (26-12-2026)
 
 Felipe: *«Vamos a intentar que eso se pague también por un link»* y *«Hasta las 18:00»*.
-Rama `bela-late-checkout`, migración 279. En el laboratorio, sin publicar.
+Rama `bela-late-checkout`, migración 279. En producción desde el 26-12-2026.
 
 1. El cliente pide quedarse más tarde en la cabaña. Bela le da el valor: **la mitad de su
    última noche, siempre a la tarifa con desayuno**, hasta las 18:00. Le cuenta que en el
