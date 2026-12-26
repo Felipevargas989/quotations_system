@@ -23,7 +23,7 @@ import type {
 export * from './tipos';
 
 const DE_LA_CONVERSACION =
-  'id, canal_id, contacto_id_externo, contacto_nombre, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, espera_equipo_en, client_id, escribe_id, escribe_nombre, escribe_en, recordado_en, despedida_en, created_at';
+  'id, canal_id, contacto_id_externo, contacto_nombre, asunto, contacto_correo, estado, sin_leer, ultimo_mensaje, ultimo_mensaje_en, ultimo_sentido, ultimo_del_cliente_en, pospuesta_hasta, asignada_a, asignada_nombre, vuelve_a, espera_equipo_en, client_id, escribe_id, escribe_nombre, escribe_en, recordado_en, despedida_en, created_at';
 /** La vista que además trae las etiquetas (migración 272). */
 const BANDEJA = 'bandeja_de_conversaciones';
 const CON_ETIQUETAS = `${DE_LA_CONVERSACION}, etiquetas`;

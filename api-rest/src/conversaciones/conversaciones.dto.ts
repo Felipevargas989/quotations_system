@@ -67,7 +67,8 @@ export class NotaDto {
 export class ResponderDto {
   @IsString()
   @MinLength(1)
-  @MaxLength(2000)
+  // Un correo es más largo; el tope de cada canal lo pone la pantalla.
+  @MaxLength(6000)
   texto: string;
 
   /** La sugerencia de BelIA de la que partió, si la usó. */

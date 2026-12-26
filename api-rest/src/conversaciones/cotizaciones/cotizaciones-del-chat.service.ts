@@ -39,6 +39,7 @@ import { esTelefono } from '../meta/whatsapp';
 import type { Quien } from '../reservas/reservas.repository';
 import { RespuestasGuardadas } from '../respuestas-guardadas.service';
 import { SalidaDelChat } from '../salida.service';
+import { esSimulado } from '../simulado';
 import { avisoDeCotizacion, pesos } from './avisos';
 import {
   CotizacionesDelChatRepository,
@@ -61,6 +62,18 @@ import { cotizacionParaBelia, type CotizacionParaBelia } from './para-belia';
 const ORIGEN: Partial<Record<string, string>> = {
   messenger: 'Meta',
   instagram: 'Instagram',
+  correo: 'Correo',
+};
+
+const POR_DONDE: Partial<Record<string, string>> = {
+  ...ORIGEN,
+  messenger: 'Messenger',
+  correo: 'correo',
+};
+const TIPO_DE_NOTA: Partial<Record<string, 'whatsapp' | 'correo'>> = {
+  whatsapp: 'whatsapp',
+  prueba: 'whatsapp',
+  correo: 'correo',
 };
 
 /** Con menos días que estos, la cocina no alcanza sin que lo vea alguien. */
@@ -568,18 +581,11 @@ export class CotizacionesDelChatService {
   /** Ya salió: esto nunca lanza. */
   private async dejarEnviada(quien: Quien, canal: Canal, q: Quotation) {
     // Un ensayo no la mueve: «Enviada» parte los correos de seguimiento.
-    if (canal.tipo === 'prueba') return;
+    if (esSimulado(canal)) return;
     const nota = {
       quotation_id: q.id,
-      ...(ORIGEN[canal.tipo]
-        ? {
-            note: `Cotización enviada por ${canal.tipo === 'instagram' ? 'Instagram' : 'Messenger'}, con el PDF.`,
-            tipo: 'otro',
-          }
-        : {
-            note: 'Cotización enviada por WhatsApp, con el PDF.',
-            tipo: 'whatsapp',
-          }),
+      note: `Cotización enviada por ${POR_DONDE[canal.tipo] ?? 'WhatsApp'}, con el PDF.`,
+      tipo: TIPO_DE_NOTA[canal.tipo] ?? 'otro',
     };
     const user = this.usuario(quien, []);
     await (

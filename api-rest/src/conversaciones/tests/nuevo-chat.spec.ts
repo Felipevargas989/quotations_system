@@ -82,6 +82,7 @@ describe('escribir primero', () => {
       repo as never,
       meta,
       {} as never,
+      {} as never,
     );
     jest.spyOn(salida, 'llaveDe').mockReturnValue('llave');
     const s = new NuevoChatService(

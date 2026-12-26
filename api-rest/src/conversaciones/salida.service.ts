@@ -9,6 +9,7 @@ import {
   type Canal,
   type Conversacion,
 } from './conversaciones.repository';
+import { CorreoDelChat } from './correo/correo-del-chat.service';
 import { resumenDe } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 
@@ -32,6 +33,7 @@ export class SalidaDelChat {
     private readonly repo: ConversacionesRepository,
     private readonly meta: MetaClient,
     private readonly archivos: ArchivosDelChat,
+    readonly correo: CorreoDelChat,
   ) {}
 
   llaveDe(canal: Canal): string {
@@ -147,6 +149,8 @@ export class SalidaDelChat {
   ): Promise<string> {
     // El canal de ensayo no sale a ninguna parte.
     if (canal.tipo === 'prueba') return `prueba-${randomUUID()}`;
+    if (canal.tipo === 'correo')
+      return this.correo.responder(canal, conversacion, texto, documento);
     const contacto = conversacion.contacto_id_externo;
     if (canal.tipo === 'whatsapp')
       return documento

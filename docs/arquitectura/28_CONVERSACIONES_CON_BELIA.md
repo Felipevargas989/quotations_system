@@ -2327,3 +2327,43 @@ Las dio Felipe. Misma rama del §76, en el laboratorio.
 - **El desayuno** no se lleva a la cabaña: se sirve en el restaurante.
 - **No armamos salidas abiertas:** se viene por el día, o con un grupo.
 - **Las promociones** se lanzan en las historias de nuestras redes.
+
+## 78. El correo, otro canal (26-12-2026)
+
+Rama `feature/correo-en-conversaciones`, migración 278. **Solo en el laboratorio.** Felipe:
+*«es una misma pregunta que te pueden hacer por Messenger o por WhatsApp y que la respuesta es
+la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
+
+**Qué es**
+- Un buzón es un canal `correo`. Se parte con reservas@ y el Gmail del complejo; después,
+  contacto@. felipe@ y pagos@ quedan fuera. La lista está en `correo-del-chat.service.ts`, y
+  solo Valle del Sol puede conectarlos: las llaves son suyas.
+- **Cada hilo es un chat**, con el asunto a la vista. El globo muestra solo lo nuevo, sin lo
+  citado; «Ver correo completo» abre el original encerrado (sin programas ni imágenes de afuera).
+- No hay carpetas en Eventia: el correo sigue en su buzón.
+
+**Qué entra** (`correo/filtro.ts`, sin IA)
+- Entra quien pregunta por venir, quien responde un correo nuestro y los formularios que traen
+  clientes (a nombre de la persona).
+- Se quedan en el buzón los portales, los avisos automáticos, la publicidad y lo dudoso. Se ven
+  en Canales, «Correos que no entraron», con su motivo. Nada se borra ni se contesta.
+- Una duda entra igual si ya le habíamos contestado en ese hilo.
+
+**Quién contesta**
+- Bela, con lo mismo que sabe en los otros canales; `correo/para-belia.ts` solo cambia la forma.
+- **A una empresa no le contesta**: pasa el chat, con su respuesta sugerida. Igual con lo que
+  toca una persona (comprobantes, reclamos, cambios): por correo no hay «ya te contestan».
+- No rigen las 24 horas de Meta, y no hay recordatorio ni cierre automático.
+
+**Cómo sale**
+- En el mismo hilo, desde el mismo buzón y con la firma del complejo. Queda en Enviados.
+- **Candado:** se contesta sobre el último correo del hilo. Si llegó o salió otro que el chat no
+  muestra, no se manda.
+- Lo que el equipo contesta desde Outlook o Gmail aparece en el chat y Bela no contesta encima.
+- Un rebote deja una nota y el chat pasa a una persona.
+
+**En el laboratorio** (`simulado.ts`) los buzones se leen de verdad y no se escriben: el propio
+buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links son simulados.
+
+**Falta:** archivar el hilo en su carpeta al cerrar el chat, los dudosos en el resumen del día, y
+que la rutina de borradores se salte lo que atiende Bela.

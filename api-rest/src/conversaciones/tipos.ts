@@ -79,6 +79,10 @@ export interface Conversacion {
   canal_id: number;
   contacto_id_externo: string;
   contacto_nombre: string | null;
+  /** En el correo, cada hilo es un chat: su asunto y a quién se le contesta
+   *  (migración 278). */
+  asunto?: string | null;
+  contacto_correo?: string | null;
   estado: EstadoDeConversacion;
   sin_leer: number;
   ultimo_mensaje: string | null;

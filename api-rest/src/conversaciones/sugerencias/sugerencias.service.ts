@@ -23,6 +23,7 @@ import {
   type Conversacion,
   type Mensaje,
 } from '../conversaciones.repository';
+import { conElSobre, POR_CORREO } from '../correo/para-belia';
 import type { DatosDelEvento } from '../cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
 import { cambioDeLaCotizacion } from '../cotizaciones/para-belia';
@@ -131,7 +132,8 @@ export class SugerenciasService {
 
     const hace = Date.now() - new Date(espera.enviado_en).getTime();
     // Pasadas 24 horas Meta no deja contestar: no se gasta en pensarla.
-    if (hace > VENTANA_MS && canal.tipo !== 'prueba') return { estado: 'nada' };
+    const conVentana = canal.tipo !== 'prueba' && canal.tipo !== 'correo';
+    if (hace > VENTANA_MS && conVentana) return { estado: 'nada' };
     if (hace < SILENCIO_MS) return { estado: 'espera' };
 
     const enCurso = this.pensando.get(espera.id);
@@ -229,8 +231,10 @@ export class SugerenciasService {
         companyId,
         modelo,
         sabe,
-        mensajes,
+        // Quién escribe y el asunto son parte de lo que dijo el cliente.
+        canal.tipo === 'correo' ? conElSobre(mensajes, chat) : mensajes,
         {
+          porCorreo: canal.tipo === 'correo',
           reserva: suya,
           cotizacion: suCotizacion,
           puede,
@@ -316,6 +320,7 @@ export class SugerenciasService {
     sabe: string,
     mensajes: Mensaje[],
     suyo: {
+      porCorreo: boolean;
       reserva: Awaited<ReturnType<PagoDeLaReservaService['paraBelia']>>;
       cotizacion: Awaited<ReturnType<CotizacionesDelChatService['paraBelia']>>;
       puede: Awaited<ReturnType<CotizacionesDelChatService['seCotiza']>>;
@@ -372,6 +377,9 @@ export class SugerenciasService {
             text: `${INSTRUCCIONES}\n\n---\n\n${sabe}`,
             cache_control: { type: 'ephemeral', ttl: '1h' },
           },
+          ...(suyo.porCorreo
+            ? [{ type: 'text' as const, text: POR_CORREO }]
+            : []),
           // Aparte y también en la caché: pueden ser muchas, y son las mismas
           // para todos los chats del canal (§49).
           ...(tipo.length
