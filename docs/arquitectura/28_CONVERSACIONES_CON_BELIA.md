@@ -2275,3 +2275,10 @@ En la rama `bela-ajustes`, sin publicar. Sin migración.
   cotización sobre el monto grande de Mi empresa. Ahora la nota interna dice quién lo ve;
   el chat sigue llegando a «Para el equipo», sin asignarse a alguien.
 - **Los valores de las cabañas** son los de Aloha, con desayuno y con desayuno y almuerzo.
+
+## 73. El WhatsApp 5424 se queda en Aloha (25-12-2026)
+
+Felipe: Aloha manda avisos por ese número, así que se deja ahí, y al equipo se le pide que
+conteste solo por Eventia. Reemplaza la «segunda etapa» del §28: no se desconecta Aloha ni
+Kapso. En Aloha siguen Booking, Airbnb y Expedia. Lo contestado en Aloha por ese WhatsApp no
+se ve en Eventia.
