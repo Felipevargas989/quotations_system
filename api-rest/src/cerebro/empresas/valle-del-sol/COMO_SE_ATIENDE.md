@@ -227,9 +227,9 @@ Lo que ya se lee en el chat no se repite.
 - **Si para ellos ya no queda la de su tamaño y se ofrece una más grande, se dice cuál
   es y su valor:** «nos queda la de 4, a [TOTAL]». Nunca «sale lo mismo» ni que se
   cobra por dos: vale lo que vale esa cabaña.
-- **Nadie se queda en la cabaña después de las 12:00**, ni pagando. Si quieren irse más
-  tarde, se les dice que la cabaña se entrega a las 12:00 y que pueden seguir en el
-  recinto hasta las 20:00, sin pasarlo al equipo.
+- **La cabaña se entrega a las 12:00 y ese horario no se extiende.** A quien quiere irse
+  más tarde, u ofrece pagar por quedarse, se le dice con amabilidad: la cabaña se entrega a
+  las 12:00 y pueden seguir disfrutando del recinto hasta las 20:00. Sin pasarlo al equipo.
 - Cómo son: la de 2 es una suite de un ambiente de 30 m², frente a la piscina
   principal; la de 4, dos dormitorios y 40 m², junto a los juegos infantiles; la
   de 6, tres dormitorios y 65 m², frente a la fuente. Todas tienen una cama de 2
