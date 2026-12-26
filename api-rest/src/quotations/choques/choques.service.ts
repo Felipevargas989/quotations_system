@@ -15,6 +15,8 @@ import {
   diasCerrados,
   esExclusiva,
   ESTADOS_VIVOS_DEL_CHOQUE,
+  fechasDelTope,
+  nombreDeLaAceptada,
   notaDelChoque,
   rangoDe,
   textoDelRango,
@@ -100,6 +102,25 @@ export class ChoquesDeFechaService {
     );
   }
 
+  /** Antes de prender la exclusividad: no puede haber otro evento aceptado
+   *  esos días (doc 28 §82). Si lo hay, lo nombra. */
+  async exigirSinOtroEvento(companyId: number, id: string): Promise<void> {
+    const q = await this.repositorio.una(companyId, id);
+    if (!q?.event_date) return;
+    const otros = (
+      await this.aceptadasEn(companyId, {
+        event_date: q.event_date,
+        event_end_date: q.event_end_date,
+      })
+    ).filter((a) => a.id !== id);
+    if (!otros.length) return;
+    throw new ConflictException(
+      `No se puede dejar exclusivo: ya está aceptado ${otros
+        .map((a) => `${nombreDeLaAceptada(a)}, ${fechasDelTope(a)}`)
+        .join('; ')}. Resuelve esa fecha primero.`,
+    );
+  }
+
   private async calcular(companyId: number): Promise<ChoqueDeFecha[]> {
     const hoy = fechaEnChile();
     const [vivas, aceptadas, decisiones] = await Promise.all([
@@ -150,6 +171,12 @@ export class ChoquesDeFechaService {
     if (!choque || !rangoViva || !rangoAceptada) {
       throw new ConflictException(
         'Ya no chocan: alguna de las dos cambió de fecha.',
+      );
+    }
+
+    if (choque.aceptada.exclusiva) {
+      throw new ConflictException(
+        `Ese día es exclusivo de ${nombreDeLaAceptada(choque.aceptada)}: cambia la fecha o cierra esta cotización.`,
       );
     }
 

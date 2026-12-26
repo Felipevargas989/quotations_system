@@ -473,7 +473,7 @@ export class QuotationsController {
   @Roles(...RECEPTION_AND_UP)
   @Permiso('requerimientos', 'cotizaciones', 'postventa')
   @Patch(':id')
-  update(
+  async update(
     @Param('id') id: string,
     @Body() updateQuotationDto: UpdateQuotationDto,
     @CurrentUser() user: User,
@@ -481,6 +481,9 @@ export class QuotationsController {
     this.logger.info(
       `PATCH /quotations/${id} with updateQuotationDto ${JSON.stringify(updateQuotationDto)}`,
     );
+    // Con otro evento aceptado esos días, no hay exclusividad (doc 28 §82).
+    if (updateQuotationDto.exclusividad)
+      await this.choques.exigirSinOtroEvento(user.company_id, id);
     // Espejo del candado de create (28-07): recepción trabaja
     // requerimientos, no cotizaciones. Acá el tipo NO viene en el
     // cuerpo —hay que ir a buscarlo—, así que la comprobación vive en

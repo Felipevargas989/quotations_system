@@ -2467,4 +2467,12 @@ cotización. Felipe: *«Sería bueno que Vela leyera cuando los clientes tienen 
   tinaja ni restaurante a quien no se aloja, no dice de quién es el evento y propone otro día.
 - **Las cabañas no se cierran:** siguen saliendo de Aloha.
 - El aviso de la mañana (§46) parte con «Recinto cerrado al público».
-- También cuenta para los topes de calendario (mapa 02 §5.6) y para la fecha de un grupo (§52).
+- También cuenta para la fecha de un grupo (§52).
+- **El tope con una exclusiva no se pregunta** (Felipe: *«si alguien pincha que es con
+  exclusividad, desaparece el sí se puede seguir»*). «Sí, puede seguir» no sale, y el que se
+  apretó antes deja de valer: queda cambiar la fecha o cerrar la cotización. Sin exclusividad,
+  todo sigue como en el mapa 02 §5.6.
+- **No se prende si ya hay otro evento aceptado esos días** (`exigirSinOtroEvento`): lo nombra.
+- **Por decidir:** qué pasa al aceptar otro evento un día exclusivo (hoy se puede), y si
+  prenderla debería preguntar en vez de frenar: de octubre a diciembre las tres exclusivas (493,
+  384 y 477) convivieron con otra aceptada, casi siempre una estadía.
