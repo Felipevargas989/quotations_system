@@ -16,8 +16,9 @@ import type {
 import CajaDeRespuesta from "./CajaDeRespuesta";
 import Respuestas from "./Respuestas";
 
-const { responder, guardar, getSugerencia, quien, ADULTOS } = vi.hoisted(
-  () => ({
+const { subirAlChat, responder, guardar, getSugerencia, quien, ADULTOS } =
+  vi.hoisted(() => ({
+    subirAlChat: vi.fn(),
     responder: vi.fn(),
     guardar: vi.fn(),
     getSugerencia: vi.fn(),
@@ -34,11 +35,11 @@ const { responder, guardar, getSugerencia, quien, ADULTOS } = vi.hoisted(
       belia: true,
       cuando: "Un club pregunta",
     } as RespuestaGuardada,
-  }),
-);
+  }));
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => quien }));
 vi.mock("../../services/storage.service", () => ({
   uploadPdfDeRespuesta: vi.fn(),
+  uploadArchivoDelChat: (...a: unknown[]) => subirAlChat(...a) as unknown,
   resolveStorageUrl: vi.fn(),
 }));
 vi.mock("../../services/conversaciones.service", () => ({
@@ -91,6 +92,33 @@ it("la respuesta elegida con «/» sale con su PDF", async () => {
     expect(responder).toHaveBeenCalledWith(7, ADULTOS.texto, undefined, 4),
   );
   expect(screen.queryByText("Full day.pdf")).toBeNull();
+});
+
+it("una foto se adjunta con el clip y puede salir sin texto (§87)", async () => {
+  subirAlChat.mockResolvedValue({
+    success: true,
+    url: "c1/conversaciones/7/x.jpg",
+  });
+  caja();
+  const foto = new File(["x"], "salon.jpg", { type: "image/jpeg" });
+  fireEvent.change(screen.getByLabelText("Foto o PDF"), {
+    target: { files: [foto] },
+  });
+  expect(await screen.findByText("salon.jpg")).toBeInTheDocument();
+  expect(subirAlChat).toHaveBeenCalledWith(foto, 7);
+  // Escribir y borrar no se lleva lo que subió la persona.
+  const donde = screen.getByLabelText("Respuesta");
+  fireEvent.change(donde, { target: { value: "a" } });
+  fireEvent.change(donde, { target: { value: "" } });
+  expect(screen.getByText("salon.jpg")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+  await waitFor(() =>
+    expect(responder).toHaveBeenCalledWith(7, "", undefined, {
+      nombre: "salon.jpg",
+      ruta: "c1/conversaciones/7/x.jpg",
+    }),
+  );
+  expect(screen.queryByText("salon.jpg")).toBeNull();
 });
 
 it("un emoticón entra donde está el cursor", () => {

@@ -165,6 +165,10 @@ export const uploadConsultaBrochure = (file: File, eventType: string) =>
 export const uploadPdfDeRespuesta = (file: File) =>
   subir(file, { kind: "respuesta-guardada" });
 
+/** Una foto o un PDF para mandar en un chat (doc 28 §87). */
+export const uploadArchivoDelChat = (file: File, chat: number) =>
+  subir(file, { kind: "archivo-del-chat", conversacion_id: String(chat) });
+
 export const validateImageFile = (
   file: File,
 ): { valid: boolean; error?: string } => {

@@ -314,3 +314,7 @@ export const loQueSigueALaBarra = (texto: string): string | null =>
 /** Cambia el «/algo» del final por la respuesta y deja lo de antes. */
 export const insertarRespuesta = (texto: string, respuesta: string) =>
   texto.replace(BARRA, (_todo, antes: string) => antes + respuesta);
+
+/** Lo que se adjunta es una foto o un PDF: lo dice su nombre. */
+export const esFoto = (nombre: string): boolean =>
+  /\.(jpe?g|png|webp)$/i.test(nombre);

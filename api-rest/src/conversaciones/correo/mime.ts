@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { AdjuntoDeOutlook } from 'src/quotations/seguimiento/outlook';
+import { mimeDelDocumento, type Documento } from '../documento';
 
 /** Un encabezado con tildes viaja codificado (RFC 2047), en trozos cortos. */
 export const encabezado = (texto: string): string => {
@@ -57,7 +58,7 @@ export const armarMime = (c: {
   referencias?: string;
   html: string;
   imagenes: AdjuntoDeOutlook[];
-  pdf?: { nombre: string; contenido: Buffer };
+  pdf?: Documento;
 }): Buffer => {
   const cuerpo = conjunto('related', [
     [
@@ -87,7 +88,7 @@ export const armarMime = (c: {
             adjunto(
               {
                 name: c.pdf.nombre,
-                contentType: 'application/pdf',
+                contentType: mimeDelDocumento(c.pdf),
                 contentBytes: c.pdf.contenido.toString('base64'),
               },
               'attachment',

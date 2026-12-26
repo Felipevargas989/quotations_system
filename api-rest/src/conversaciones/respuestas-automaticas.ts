@@ -94,8 +94,10 @@ export function deQuienEs(
     if (Math.abs(hora - Date.parse(r.enviado_en)) > ECO_MS) return false;
     if (!m.texto)
       return (
-        m.adjuntos.some((a) => a.tipo === 'file') &&
-        !!r.adjuntos?.some((a) => a.tipo === 'file')
+        // Un PDF o una foto nuestra (§87).
+        ['file', 'image'].some((t) =>
+          [m, r].every((x) => x.adjuntos?.some((a) => a.tipo === t)),
+        )
       );
     const nuestro = r.texto ?? '';
     return (

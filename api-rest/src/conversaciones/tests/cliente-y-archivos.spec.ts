@@ -117,6 +117,40 @@ describe('el cliente del chat', () => {
   });
 });
 
+describe('lo que sube el equipo para mandar (§87)', () => {
+  const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  const armar = (contenido: Buffer) =>
+    new ArchivosDelChat(
+      { bajarPdf: jest.fn().mockResolvedValue(contenido) } as never,
+      {} as never,
+      {} as never,
+      mockPinoLogger() as never,
+    );
+  const ruta = 'c1/conversaciones/7/x_foto.jpg';
+
+  it('dice qué es por dentro, con un nombre que ningún canal rechaza', async () => {
+    expect(
+      await armar(JPG).subido(1, 7, { ruta, nombre: 'Salón (1).png' }),
+    ).toMatchObject({ mime: 'image/jpeg', nombre: 'Salón 1.jpg', ruta });
+  });
+
+  it.each([
+    ['de otro chat', 'c1/conversaciones/70/x.jpg'],
+    ['de otra empresa', 'c2/conversaciones/7/x.jpg'],
+    ['con vueltas', 'c1/conversaciones/7/../8/x.jpg'],
+  ])('no manda uno %s', async (_q, r) => {
+    await expect(
+      armar(JPG).subido(1, 7, { ruta: r, nombre: 'x.jpg' }),
+    ).rejects.toThrow('no es de este chat');
+  });
+
+  it('no manda otra cosa con nombre de foto', async () => {
+    await expect(
+      armar(Buffer.from('<html>')).subido(1, 7, { ruta, nombre: 'x.jpg' }),
+    ).rejects.toThrow('JPG, PNG o PDF');
+  });
+});
+
 describe('los archivos del chat', () => {
   const URL_META = 'https://scontent.fbcdn.net/foto.jpg';
   const armar = () => {

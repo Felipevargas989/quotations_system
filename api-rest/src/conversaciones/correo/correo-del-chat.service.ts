@@ -6,6 +6,7 @@ import {
 import { randomUUID } from 'crypto';
 import { StorageService } from 'src/storage/storage.service';
 import { ConversacionesRepository } from '../conversaciones.repository';
+import type { Documento } from '../documento';
 import type { Adjunto } from '../meta/entrada';
 import { ErrorDeMeta } from '../meta/meta.client';
 import { correoDeVerdad } from '../simulado';
@@ -103,7 +104,7 @@ export class CorreoDelChat {
     canal: Canal,
     chat: Conversacion,
     texto: string,
-    pdf?: { nombre: string; contenido: Buffer },
+    pdf?: Documento,
   ): Promise<string> {
     if (!correoDeVerdad()) return `ensayo-${randomUUID()}`;
     const buzon = this.buzon(canal);

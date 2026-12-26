@@ -15,7 +15,7 @@ import {
   type Mensaje,
   type RespuestaGuardada,
 } from './conversaciones.repository';
-import type { Documento } from './salida.service';
+import { nombreDeArchivo, type Documento } from './documento';
 import { montosDe } from './sugerencias/lo-que-sugiere';
 
 export type RespuestaParaBelia = RespuestaGuardada & { ya_salio: boolean };
@@ -23,17 +23,6 @@ export type RespuestaParaBelia = RespuestaGuardada & { ya_salio: boolean };
 /** Donde `POST /storage/upload` deja el PDF de una respuesta. */
 export const carpetaDePdf = (companyId: number) =>
   `c${companyId}/respuestas-guardadas/`;
-
-/** El nombre con que lo recibe el cliente: sin nada que un canal rechace. */
-const nombreDelPdf = (nombre: string): string =>
-  `${
-    nombre
-      .replace(/\.pdf$/i, '')
-      .replace(/[^\p{L}\p{N} ._-]+/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 80) || 'Documento'
-  }.pdf`;
 
 /**
  * LAS RESPUESTAS GUARDADAS (doc 28 §13 y §41): los textos que se repiten, con
@@ -97,7 +86,7 @@ export class RespuestasGuardadas {
       texto,
       belia,
       cuando,
-      pdf: pdf && { ruta: pdf.ruta, nombre: nombreDelPdf(pdf.nombre) },
+      pdf: pdf && { ruta: pdf.ruta, nombre: nombreDeArchivo(pdf.nombre) },
       quien: user.full_name,
     });
     if (guardada === null)

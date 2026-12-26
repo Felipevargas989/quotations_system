@@ -258,6 +258,7 @@ export class ConversacionesController {
       dto.texto,
       dto.sugerencia,
       dto.respuesta,
+      dto.archivo,
     );
   }
 
