@@ -217,7 +217,7 @@ export default function ConfigurarCanal({
             titulo="Cotizar eventos"
             detalle={
               c.cotiza_sola
-                ? "Cuando responde sola, crea la cotización y manda el PDF por el chat."
+                ? `Cuando responde sola, crea la cotización y manda el PDF por ${c.tipo === "correo" ? "correo" : "el chat"}.`
                 : "Junta los datos y una persona la crea y la manda."
             }
             motivo={faltaParaCotizar}
@@ -231,28 +231,32 @@ export default function ConfigurarCanal({
               onCambiar={(cotiza_sola) => guardar.mutate({ cotiza_sola })}
             />
           </Funcion>
-          <Funcion
-            titulo="Cerrar chats sin respuesta"
-            detalle={
-              c.cierra_sola
-                ? "A las 20 horas Bela les escribe una vez y a las 48 se cierran. Si se despiden, a las 2 horas."
-                : "Los chats quedan abiertos hasta que alguien los cierre."
-            }
-          >
-            <Interruptor
-              etiqueta="Cerrar chats sin respuesta"
-              prendido={c.cierra_sola}
-              ocupado={ocupado}
-              onCambiar={(cierra_sola) => guardar.mutate({ cierra_sola })}
-            />
-          </Funcion>
+          {c.tipo !== "correo" && (
+            <Funcion
+              titulo="Cerrar chats sin respuesta"
+              detalle={
+                c.cierra_sola
+                  ? "A las 20 horas Bela les escribe una vez y a las 48 se cierran. Si se despiden, a las 2 horas."
+                  : "Los chats quedan abiertos hasta que alguien los cierre."
+              }
+            >
+              <Interruptor
+                etiqueta="Cerrar chats sin respuesta"
+                prendido={c.cierra_sola}
+                ocupado={ocupado}
+                onCambiar={(cierra_sola) => guardar.mutate({ cierra_sola })}
+              />
+            </Funcion>
+          )}
           <div className="space-y-1">
             <p className="text-sm font-medium text-gray-900">
               Empresas y cotizaciones grandes
             </p>
             <p className="text-xs text-gray-600">
-              Siempre las ve una persona. Cuando Bela responde sola, le deja el
-              chat a cargo a:
+              Siempre las ve una persona.{" "}
+              {c.tipo === "correo" &&
+                "Por correo Bela no les contesta: deja la respuesta escrita. "}
+              Cuando Bela responde sola, le deja el chat a cargo a:
             </p>
             <SelectWithSearch
               sinLimpiar

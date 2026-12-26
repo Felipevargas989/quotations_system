@@ -32,24 +32,29 @@ type Saliente = { texto: string; sugerencia?: number; adjunto?: Adjunto };
 const AVISAR_CADA_MS = 5000;
 
 const LARGO_MAXIMO = 2000;
+const LARGO_DE_UN_CORREO = 6000;
 
 /** Donde se escribe: guarda lo que queda a medias y trae las respuestas
  *  guardadas con «/». */
 export default function CajaDeRespuesta({
   chat,
   activo,
+  correo = false,
   esperaRespuesta,
   reserva = "",
   onEnviado,
 }: {
   readonly chat: number;
   readonly activo: boolean;
+  /** Se contesta por correo: cabe más texto. */
+  readonly correo?: boolean;
   /** El mensaje del cliente que sigue sin respuesta, si lo hay. */
   readonly esperaRespuesta: number | null;
   /** En qué va la reserva del chat (`pasoDeLaReserva`). */
   readonly reserva?: string;
   readonly onEnviado: () => unknown;
 }) {
+  const largo = correo ? LARGO_DE_UN_CORREO : LARGO_MAXIMO;
   const { user, userName } = useAuth();
   const qc = useQueryClient();
   const quien = user?.id ?? "";
@@ -164,7 +169,7 @@ export default function CajaDeRespuesta({
     const desde = c?.selectionStart ?? texto.length;
     const nuevo =
       texto.slice(0, desde) + emoji + texto.slice(c?.selectionEnd ?? desde);
-    if (nuevo.length > LARGO_MAXIMO) return;
+    if (nuevo.length > largo) return;
     escribir(nuevo);
     requestAnimationFrame(() => {
       c?.focus();
@@ -293,7 +298,7 @@ export default function CajaDeRespuesta({
             onChange={(e) => escribir(e.target.value)}
             onKeyDown={alTeclear}
             rows={2}
-            maxLength={LARGO_MAXIMO}
+            maxLength={largo}
             disabled={!activo}
             placeholder="Escribe tu respuesta, o / para las guardadas"
             aria-label="Respuesta"

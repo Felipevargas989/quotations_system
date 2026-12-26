@@ -17,6 +17,8 @@ export class CierraSolaRepository {
       .from('canales_de_conversacion')
       .select('*')
       .eq('cierra_sola', true)
+      // Por correo no se le insiste a nadie a las pocas horas (§78).
+      .neq('tipo', 'correo')
       .eq('activo', true);
     if (error) throw error;
     return (data ?? []) as Canal[];

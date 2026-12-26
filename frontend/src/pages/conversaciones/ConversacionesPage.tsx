@@ -127,6 +127,13 @@ function Fila({
           {cuandoCorto(c.ultimo_mensaje_en)}
         </span>
       </span>
+      {c.asunto && (
+        <span
+          className={`block truncate text-xs text-gray-900 mt-0.5 ${c.sin_leer ? "font-semibold" : ""}`}
+        >
+          {c.asunto}
+        </span>
+      )}
       <span className="flex items-center gap-2 mt-1">
         <span
           className={`truncate text-xs ${c.sin_leer ? "text-gray-900" : "text-gray-500"}`}

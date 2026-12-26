@@ -33,6 +33,12 @@ export const CANAL: Record<
     punto: "bg-green-500",
     avatar: "bg-green-100 text-green-800",
   },
+  correo: {
+    nombre: "Correo",
+    chip: "bg-teal-50 text-teal-700 border-teal-200",
+    punto: "bg-teal-500",
+    avatar: "bg-teal-100 text-teal-800",
+  },
   prueba: {
     nombre: "Prueba",
     chip: "bg-amber-50 text-amber-700 border-amber-200",

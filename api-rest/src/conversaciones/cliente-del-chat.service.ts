@@ -118,7 +118,7 @@ export class ClienteDelChat {
     return this.clientes.coincidencias(
       {
         name: c.contacto_nombre ?? '',
-        email: correo,
+        email: c.contacto_correo ?? correo,
         phone: telefono ?? celular,
       },
       user.company_id,

@@ -4,10 +4,12 @@ import { BellRing, Plus } from "lucide-react";
 import Modal from "../../components/Modal";
 import type { Canal } from "../../services/conversaciones.service";
 import AvisosAlEquipo from "./AvisosAlEquipo";
+import ConectarCorreo from "./ConectarCorreo";
 import ConectarPagina from "./ConectarPagina";
 import ConectarWhatsapp from "./ConectarWhatsapp";
 import ConfigurarCanal from "./ConfigurarCanal";
 import { CANAL } from "./conversaciones";
+import CorreosAfuera from "./CorreosAfuera";
 
 const COMO: Record<Canal["belia"], string> = {
   apagada: "Bela apagada",
@@ -103,7 +105,10 @@ export default function Canales({
           {elegido === "avisos" ? (
             <AvisosAlEquipo />
           ) : canal?.activo ? (
-            <ConfigurarCanal key={canal.id} canal={canal} />
+            <div key={canal.id} className="space-y-5">
+              <ConfigurarCanal canal={canal} />
+              {canal.tipo === "correo" && <CorreosAfuera canal={canal.id} />}
+            </div>
           ) : (
             <div className="space-y-6">
               <p className="text-xs text-gray-600">
@@ -111,7 +116,10 @@ export default function Canales({
                   ? "Está desconectado. Para usarlo de nuevo, conéctalo aquí: conserva sus chats y su configuración."
                   : "Un canal nuevo lo ves solo tú, con Bela sugiriendo."}
               </p>
-              {canal?.tipo !== "whatsapp" && (
+              {(!canal || canal.tipo === "correo") && (
+                <ConectarCorreo alTerminar={refrescar} />
+              )}
+              {canal?.tipo !== "whatsapp" && canal?.tipo !== "correo" && (
                 <ConectarPagina alTerminar={refrescar} />
               )}
               {(!canal || canal.tipo === "whatsapp") && (

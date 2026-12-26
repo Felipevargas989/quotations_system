@@ -292,7 +292,11 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
     // BelIA (§20, 28-11-2026): los dos, con el «Sí, enviar» de la persona.
     // Y el correo a pedido (§22, 01-12-2026; Felipe: «que BelIA sea capaz
     // de enviar ese correo, una vez que yo le confirme»).
+    // Y el correo como canal de Conversaciones (doc 28 §78, 26-12-2026;
+    // Felipe: «no necesita pasar por la revisión nuestra»): solo contesta en
+    // el hilo del cliente, solo los buzones de su lista y solo en producción.
     expect(quienes.sort()).toEqual([
+      'conversaciones/correo/buzon-outlook.ts',
       'quotations/envio-belia/envio-con-belia.service.ts',
       'quotations/envio-belia/respuesta-con-belia.service.ts',
       'quotations/envio-belia/seguimiento-con-belia.service.ts',

@@ -19,6 +19,7 @@ vi.mock("../../services/conversaciones.service", () => ({
   desconectarCanal: vi.fn(),
   conectarCanal: vi.fn(),
   conectarWhatsapp: vi.fn(),
+  getBuzones: vi.fn(() => Promise.resolve([])),
   getEquipoDeLaBandeja: vi.fn(() =>
     Promise.resolve([{ id: "c", nombre: "Camila" }]),
   ),

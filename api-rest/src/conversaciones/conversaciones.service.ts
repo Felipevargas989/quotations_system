@@ -60,6 +60,7 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { RespuestasAutomaticas } from './respuestas-automaticas';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
+import { esSimulado } from './simulado';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
@@ -301,7 +302,7 @@ export class ConversacionesService {
       cierre,
       reserva: reserva && {
         ...reserva,
-        se_puede: reserva.se_puede || canal.tipo === 'prueba',
+        se_puede: reserva.se_puede || esSimulado(canal),
       },
       cotizacion,
       escribe: this.quienEscribe(conversacion, user),
@@ -332,11 +333,10 @@ export class ConversacionesService {
 
   /** El enlace de un archivo: la copia del depósito, por unos minutos. */
   async archivo(id: number, user: User, mensajeId: number, cual: number) {
-    await this.exigir(id, user);
-    const mensaje = (await this.repo.mensajes(id, user.company_id)).find(
-      (m) => m.id === mensajeId,
-    );
-    const adjunto = mensaje?.adjuntos[cual];
+    const chat = await this.exigir(id, user);
+    const mensajes = await this.repo.mensajes(id, user.company_id);
+    const m = mensajes.find((x) => x.id === mensajeId);
+    const adjunto = await this.salida.correo.conCopia(chat, m, cual);
     const url =
       adjunto && (await this.archivos.enlace(user.company_id, adjunto));
     if (!url) throw new NotFoundException('Ese archivo ya no está.');
@@ -524,7 +524,7 @@ export class ConversacionesService {
   async reservar(id: number, user: User, cual: number) {
     const { canal } = await this.exigir(id, user);
     // Desde un chat de ensayo nunca se bloquea una cabaña de verdad.
-    await this.reservas.reservar(user, id, cual, canal.tipo === 'prueba');
+    await this.reservas.reservar(user, id, cual, esSimulado(canal));
     const hecha = await this.reservas.delChat(user.company_id, id);
     if (hecha?.estado !== 'reservada') return hecha;
     try {
@@ -542,7 +542,7 @@ export class ConversacionesService {
     const empresa = user.company_id;
     let r = await this.pagos.guardada(empresa, id);
     if (r?.id === cual && r.estado === 'reservada' && !r.link_pago) {
-      await this.pagos.crearLink(user, id, cual, canal.tipo === 'prueba');
+      await this.pagos.crearLink(user, id, cual, esSimulado(canal));
       r = await this.pagos.guardada(empresa, id);
     }
     const link = r?.link_pago;
@@ -653,7 +653,7 @@ export class ConversacionesService {
       cuando: c.cuando,
       reserva_sola: c.reserva_sola,
       /** Si aquí se puede prender que reserve sola. */
-      puede_reservar: c.tipo === 'prueba' || this.reservas.puedeReservar,
+      puede_reservar: esSimulado(c) || this.reservas.puedeReservar,
       cotiza_sola: c.cotiza_sola,
       cierra_sola: c.cierra_sola,
       escribe_primero: c.escribe_primero,

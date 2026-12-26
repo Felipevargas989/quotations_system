@@ -23,7 +23,12 @@ export function verificarFirmaMeta(
   return dada.length === esperada.length && timingSafeEqual(dada, esperada);
 }
 
-export type TipoDeCanal = 'messenger' | 'instagram' | 'whatsapp' | 'prueba';
+export type TipoDeCanal =
+  | 'messenger'
+  | 'instagram'
+  | 'whatsapp'
+  | 'correo'
+  | 'prueba';
 
 export type Adjunto = {
   tipo: string;
@@ -33,6 +38,8 @@ export type Adjunto = {
   id?: string;
   /** De un anuncio: cómo se llama (doc 28 §39). */
   titulo?: string | null;
+  /** Está en el correo: se baja recién al abrirlo (doc 28 §78). */
+  delCorreo?: true;
   /** La copia en el depósito privado (doc 28 §16). No sale del motor. */
   ruta?: string;
 };
@@ -74,10 +81,16 @@ export const nombreDelAdjunto = (tipo: string): string =>
   NOMBRE_DEL_ADJUNTO[tipo] ?? 'Adjunto';
 
 /** Lo que la pantalla necesita: el enlace se pide aparte. */
-export const paraLaPantalla = ({ tipo, titulo, url, ruta }: Adjunto) => ({
+export const paraLaPantalla = ({
   tipo,
   titulo,
-  se_abre: Boolean(ruta ?? url),
+  url,
+  ruta,
+  delCorreo,
+}: Adjunto) => ({
+  tipo,
+  titulo,
+  se_abre: Boolean(ruta ?? url ?? delCorreo),
 });
 
 /** La línea que se ve en la bandeja. */

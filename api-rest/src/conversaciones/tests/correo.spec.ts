@@ -1,0 +1,468 @@
+import { BuzonDeGmail, aCorreo, type DeGmail } from '../correo/buzon-gmail';
+import { BuzonDeOutlook } from '../correo/buzon-outlook';
+import { CorreoDelChat, mimeDe } from '../correo/correo-del-chat.service';
+import type { Buzon, CorreoLeido } from '../correo/correo-leido';
+import { clasificar } from '../correo/filtro';
+import { LectorDeCorreo } from '../correo/lector-de-correo.service';
+import { soloLoNuevo, textoDelHtml } from '../correo/limpiar';
+import { armarMime, encabezado } from '../correo/mime';
+import { conElSobre } from '../correo/para-belia';
+import { comoCorreo } from '../correo/redactar';
+import { esSimulado } from '../simulado';
+import type { Canal, Conversacion, Mensaje } from '../tipos';
+
+const RESERVAS = 'reservas@valledelsolquillon.cl';
+const HACE = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+const correo = (c: Partial<CorreoLeido> = {}): CorreoLeido => ({
+  id: 'c1',
+  hilo: 'h1',
+  de: 'ana@gmail.com',
+  nombre: 'Ana Pérez',
+  responderA: null,
+  para: [RESERVAS],
+  asunto: 'Cabaña para enero',
+  texto: 'Hola, quisiera una cabaña para 4 personas.',
+  cabeceras: {},
+  archivos: [],
+  fecha: HACE(5),
+  sentido: 'entra',
+  ...c,
+});
+
+const CANAL = {
+  id: 9,
+  company_id: 1,
+  tipo: 'correo',
+  id_externo: RESERVAS,
+  activo: true,
+} as Canal;
+const CHAT = {
+  id: 7,
+  contacto_id_externo: 'h1',
+  contacto_correo: 'ana@gmail.com',
+} as Conversacion;
+
+const enProduccion = async (f: () => Promise<void>) => {
+  const antes = { ...process.env };
+  process.env.RAILWAY_SERVICE_NAME = 'api-rest';
+  delete process.env.EMAILS_SILENCED;
+  process.env.MS_CLIENT_SECRET = 'x';
+  try {
+    await f();
+  } finally {
+    process.env = antes;
+  }
+};
+
+describe('qué correo entra a Conversaciones (doc 28 §78)', () => {
+  const clase = (c: Partial<CorreoLeido>) => clasificar(correo(c)).clase;
+
+  it('entra quien pregunta por venir', () => {
+    expect(clase({})).toBe('cliente');
+    expect(
+      clase({ asunto: 'Consulta', texto: 'Vi su publicidad. ¿Hay piscina?' }),
+    ).toBe('cliente');
+    expect(
+      clase({ texto: 'Reservé por la plataforma y quiero otra noche' }),
+    ).toBe('cliente');
+  });
+
+  it('entra quien responde un correo nuestro, aunque diga poco', () => {
+    expect(
+      clase({
+        asunto: 'Re: Pago recibido ✓ — Valle del Sol Quillón',
+        texto: 'Ok',
+      }),
+    ).toBe('cliente');
+  });
+
+  it('un formulario entra a nombre de la persona', () => {
+    const f = { de: 'contacto@devacaschile.com' };
+    expect(clase({ ...f, responderA: 'ana@gmail.com' })).toBe('cliente');
+    expect(clase(f)).toBe('duda');
+  });
+
+  it.each([
+    ['el portal de reservas', { de: 'noreply@booking.com' }, 'aviso'],
+    ['el banco', { de: 'avisos@santander.cl' }, 'aviso'],
+    ['una dirección que nadie lee', { de: 'no-reply@x.cl' }, 'aviso'],
+    [
+      'un «estoy de vacaciones»',
+      { cabeceras: { 'auto-submitted': 'auto-replied' } },
+      'aviso',
+    ],
+    ['uno de los nuestros', { de: 'camila@valledelsolquillon.cl' }, 'aviso'],
+    [
+      'un envío masivo',
+      { cabeceras: { 'list-unsubscribe': '<x>' } },
+      'publicidad',
+    ],
+    ['un currículum', { texto: 'Adjunto mi currículum' }, 'duda'],
+    ['quien nos vende', { texto: 'Más reservas para su hotel' }, 'duda'],
+    ['un rebote', { de: 'postmaster@x.cl' }, 'rebote'],
+  ])('no entra %s', (_, c, esperada) => {
+    expect(clase(c)).toBe(esperada);
+  });
+});
+
+describe('lo que se muestra de un correo', () => {
+  it('corta lo citado', () => {
+    expect(
+      soloLoNuevo(
+        'Sí, confirmo.\n\nEl lun, 21 dic 2026 a las 10:00, Reservas <r@x.cl> escribió:\n> Hola',
+      ),
+    ).toBe('Sí, confirmo.');
+  });
+
+  it('lee el html con sus tildes', () => {
+    expect(textoDelHtml('<p>Caba&ntilde;a</p><p>para 4</p>')).toMatch(
+      /^Cabaña\n+para 4$/,
+    );
+  });
+
+  it('Bela lee quién escribe y el asunto', () => {
+    const [m] = conElSobre([{ sentido: 'entra', texto: 'Hola' } as Mensaje], {
+      asunto: 'Cabaña',
+      contacto_correo: 'ana@gmail.com',
+      contacto_nombre: 'Ana Pérez',
+    });
+    expect(m.texto).toBe(
+      'De: Ana Pérez <ana@gmail.com>\nAsunto: Cabaña\n\nHola',
+    );
+  });
+});
+
+describe('cómo sale un correo', () => {
+  it('párrafos, enlaces y tildes, sin dejar pasar html', () => {
+    expect(comoCorreo('Hola, Ana:\n\nMira https://x.cl/a?b=1.\n<b>ñ</b>')).toBe(
+      '<p>Hola, Ana:</p><p>Mira <a href="https://x.cl/a?b=1">https://x.cl/a?b=1</a>.<br>&lt;b&gt;&#241;&lt;/b&gt;</p>',
+    );
+  });
+
+  it('Gmail: va en el hilo, con la firma y el PDF', () => {
+    const mime = armarMime({
+      de: 'Valle del Sol Quillón <complejovalledelsol@gmail.com>',
+      para: 'ana@gmail.com',
+      asunto: 'Re: Cabaña',
+      enRespuestaA: '<m2@x>',
+      referencias: '<m1@x>',
+      html: '<p>Hola</p>',
+      imagenes: [
+        {
+          name: 'logo.png',
+          contentType: 'image/png',
+          contentBytes: 'AAAA',
+          contentId: 'logo',
+        },
+      ],
+      pdf: { nombre: 'Cotización.pdf', contenido: Buffer.from('pdf') },
+    }).toString();
+    expect(mime).toContain('In-Reply-To: <m2@x>');
+    expect(mime).toContain('References: <m1@x> <m2@x>');
+    expect(mime).toContain('Content-ID: <logo>');
+    expect(mime).toContain('application/pdf');
+    expect(mime).toContain(Buffer.from('<p>Hola</p>').toString('base64'));
+  });
+
+  it('un salto de línea en el asunto no agrega encabezados', () => {
+    expect(encabezado('Hola\r\nBcc: otro@x.cl')).toBe('Hola Bcc: otro@x.cl');
+  });
+
+  it('una página web adjunta no se abre como página', () => {
+    expect(mimeDe('comprobante.pdf')).toBe('application/pdf');
+    expect(mimeDe('factura.html')).toBe('application/octet-stream');
+  });
+});
+
+describe('los buzones', () => {
+  const g = (id: string, from: string): DeGmail => ({
+    id,
+    threadId: 'h1',
+    internalDate: '1766700000000',
+    payload: {
+      mimeType: 'multipart/mixed',
+      headers: [
+        { name: 'From', value: from },
+        { name: 'Subject', value: 'Cabaña' },
+      ],
+      parts: [
+        {
+          partId: '0',
+          mimeType: 'text/plain',
+          body: { data: Buffer.from('Hola').toString('base64url') },
+        },
+        {
+          partId: '1',
+          mimeType: 'application/pdf',
+          filename: 'pago.pdf',
+          body: { attachmentId: 'cambia' },
+        },
+        {
+          partId: '2',
+          mimeType: 'image/png',
+          filename: 'logo.png',
+          headers: [{ name: 'Content-ID', value: '<l>' }],
+          body: { attachmentId: 'x' },
+        },
+      ],
+    },
+  });
+
+  it('lee uno de Gmail, sin el logo de la firma', () => {
+    const c = aCorreo(g('a', '"Ana Pérez" <Ana@Gmail.com>'), 'casa@gmail.com');
+    expect(c).toMatchObject({
+      de: 'ana@gmail.com',
+      nombre: 'Ana Pérez',
+      texto: 'Hola',
+      sentido: 'entra',
+      archivos: [{ id: '1', nombre: 'pago.pdf' }],
+    });
+    expect(aCorreo(g('b', 'casa@gmail.com'), 'casa@gmail.com').sentido).toBe(
+      'sale',
+    );
+  });
+
+  it('en el laboratorio ninguno de los dos escribe', async () => {
+    const pedir = jest.fn();
+    const r = { sobre: correo(), para: 'ana@gmail.com', html: '<p>x</p>' };
+    await expect(
+      new BuzonDeOutlook(RESERVAS, false, pedir).responder(r),
+    ).rejects.toThrow('solo se lee');
+    await expect(
+      new BuzonDeGmail(
+        'casa@gmail.com',
+        { id: 'a', secreto: 'b', refresco: 'c' },
+        false,
+        pedir,
+      ).responder(r),
+    ).rejects.toThrow('solo se lee');
+    expect(pedir).not.toHaveBeenCalled();
+  });
+});
+
+describe('contestar desde el chat', () => {
+  const armar = (
+    hilo: CorreoLeido[],
+    guardados: string[],
+    vistos: string[],
+  ) => {
+    const responder = jest.fn().mockResolvedValue('nuevo');
+    const s = new CorreoDelChat(
+      {
+        guardados: () => Promise.resolve(new Set(guardados)),
+        yaRevisados: () => Promise.resolve(new Set(vistos)),
+      } as never,
+      {} as never,
+      {} as never,
+    );
+    jest.spyOn(s, 'buzon').mockReturnValue({
+      hilo: () => Promise.resolve(hilo),
+      responder,
+    } as unknown as Buzon);
+    return { s, responder };
+  };
+
+  it('en el laboratorio no toca el buzón', async () => {
+    const { s, responder } = armar([correo()], ['c1'], []);
+    expect(esSimulado(CANAL)).toBe(true);
+    expect(await s.responder(CANAL, CHAT, 'Hola')).toMatch(/^ensayo-/);
+    expect(responder).not.toHaveBeenCalled();
+  });
+
+  it('en producción responde sobre el último del hilo', () =>
+    enProduccion(async () => {
+      const ultimo = correo({ id: 'c2' });
+      const { s, responder } = armar([correo(), ultimo], ['c1', 'c2'], []);
+      expect(await s.responder(CANAL, CHAT, 'Hola')).toBe('nuevo');
+      expect(responder).toHaveBeenCalledWith(
+        expect.objectContaining({ sobre: ultimo, para: 'ana@gmail.com' }),
+      );
+    }));
+
+  it('si llegó otro que el chat no muestra, no manda', () =>
+    enProduccion(async () => {
+      const { s, responder } = armar(
+        [correo(), correo({ id: 'c2' })],
+        ['c1'],
+        [],
+      );
+      await expect(s.responder(CANAL, CHAT, 'Hola')).rejects.toThrow(
+        'más nuevo',
+      );
+      expect(responder).not.toHaveBeenCalled();
+    }));
+
+  it('no lo frenan un rebote ya visto ni un correo entre nosotros', () =>
+    enProduccion(async () => {
+      const interno = correo({
+        id: 'c3',
+        sentido: 'sale',
+        para: ['camila@valledelsolquillon.cl'],
+      });
+      const { s, responder } = armar(
+        [correo(), correo({ id: 'c2' }), interno],
+        ['c1'],
+        ['c2'],
+      );
+      await s.responder(CANAL, CHAT, 'Hola');
+      expect(responder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sobre: expect.objectContaining({ id: 'c1' }),
+        }),
+      );
+    }));
+
+  it('solo los buzones de la lista, y solo de Valle del Sol', () => {
+    const s = new CorreoDelChat({} as never, {} as never, {} as never);
+    for (const c of [
+      { company_id: 2, id_externo: RESERVAS },
+      { company_id: 1, id_externo: 'felipe@valledelsolquillon.cl' },
+    ])
+      expect(() => s.buzon(c)).toThrow('no se atiende');
+  });
+});
+
+describe('el lector', () => {
+  const armar = (
+    nuevos: CorreoLeido[],
+    o: { chat?: number; hilo?: CorreoLeido[]; vistos?: string[] } = {},
+  ) => {
+    const repo = {
+      yaRevisados: jest.fn().mockResolvedValue(new Set(o.vistos)),
+      chatDelHilo: jest.fn().mockResolvedValue(o.chat ?? null),
+      revisado: jest.fn(),
+      leidoHasta: jest.fn(),
+      ponerSobre: jest.fn(),
+      anotarError: jest.fn(),
+    };
+    const chats = {
+      recibir: jest.fn().mockResolvedValue({ conversacion_id: 7, nuevo: true }),
+      anotar: jest.fn(),
+      cambiar: jest.fn(),
+    };
+    const sola = { alLlegar: jest.fn() };
+    const lector = new LectorDeCorreo(
+      repo as never,
+      chats as never,
+      {
+        buzon: () => ({
+          direccion: RESERVAS,
+          nuevos: () => Promise.resolve(nuevos),
+          hilo: () => Promise.resolve(o.hilo ?? nuevos),
+        }),
+      } as never,
+      sola as never,
+      { setContext: jest.fn(), warn: jest.fn() } as never,
+    );
+    const leer = () => lector.leer({ ...CANAL, leido_hasta: null });
+    return { repo, chats, sola, leer };
+  };
+
+  it('un cliente nuevo entra con su asunto, y lo atiende Bela', async () => {
+    const { repo, chats, sola, leer } = armar([
+      correo({ asunto: 'RE: Cabaña para enero' }),
+    ]);
+    await leer();
+    expect(chats.recibir).toHaveBeenCalledTimes(1);
+    expect(repo.ponerSobre).toHaveBeenCalledWith(expect.anything(), 7, {
+      asunto: 'Cabaña para enero',
+      contacto_correo: 'ana@gmail.com',
+      contacto_nombre: 'Ana Pérez',
+    });
+    expect(sola.alLlegar).toHaveBeenCalledWith(1, 7);
+    expect(repo.leidoHasta).toHaveBeenCalled();
+  });
+
+  it('un hilo que venía de antes entra entero, sin lo de entre nosotros', async () => {
+    const c = correo({ id: 'c4', fecha: HACE(5) });
+    const { chats, leer } = armar([c], {
+      hilo: [
+        correo({ id: 'c1', fecha: HACE(90) }),
+        correo({
+          id: 'c2',
+          fecha: HACE(80),
+          sentido: 'sale',
+          para: ['camila@valledelsolquillon.cl'],
+        }),
+        correo({
+          id: 'c3',
+          fecha: HACE(70),
+          sentido: 'sale',
+          para: ['ana@gmail.com'],
+        }),
+        c,
+      ],
+    });
+    await leer();
+    expect(
+      chats.recibir.mock.calls.map(([, m]) => (m as { id: string }).id),
+    ).toEqual(['c1', 'c3', 'c4']);
+  });
+
+  it('lo que no es de un cliente se anota y no entra', async () => {
+    const { repo, chats, leer } = armar([correo({ de: 'no-reply@x.cl' })]);
+    await leer();
+    expect(chats.recibir).not.toHaveBeenCalled();
+    expect(repo.revisado).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ clase: 'aviso' }),
+    );
+  });
+
+  it('una duda entra si ya le habíamos contestado', async () => {
+    const c = correo({ asunto: '', texto: 'Ok, gracias' });
+    const solo = armar([c]);
+    await solo.leer();
+    expect(solo.chats.recibir).not.toHaveBeenCalled();
+    const { chats, leer } = armar([c], {
+      hilo: [
+        correo({
+          id: 'n',
+          sentido: 'sale',
+          para: ['ana@gmail.com'],
+          fecha: HACE(60),
+        }),
+        c,
+      ],
+    });
+    await leer();
+    expect(chats.recibir).toHaveBeenCalledTimes(2);
+  });
+
+  it('lo que contestó el equipo desde su correo aparece en el chat', async () => {
+    const sale = correo({ sentido: 'sale', para: ['ana@gmail.com'] });
+    const { chats, sola, leer } = armar([sale], { chat: 7 });
+    await leer();
+    expect(chats.recibir).toHaveBeenCalledTimes(1);
+    expect(sola.alLlegar).not.toHaveBeenCalled();
+    const sinChat = armar([sale]);
+    await sinChat.leer();
+    expect(sinChat.chats.recibir).not.toHaveBeenCalled();
+  });
+
+  it('un rebote avisa en el chat y lo toma una persona', async () => {
+    const { chats, leer } = armar([correo({ de: 'postmaster@x.cl' })], {
+      chat: 7,
+    });
+    await leer();
+    expect(chats.recibir).not.toHaveBeenCalled();
+    expect(chats.anotar).toHaveBeenCalled();
+    expect(chats.cambiar).toHaveBeenCalledWith(
+      7,
+      1,
+      expect.objectContaining({ estado: 'persona' }),
+    );
+  });
+
+  it('lo ya visto no se repite, y uno viejo no lo contesta Bela sola', async () => {
+    const visto = armar([correo()], { vistos: ['c1'] });
+    await visto.leer();
+    expect(visto.chats.recibir).not.toHaveBeenCalled();
+    const viejo = armar([correo({ fecha: HACE(60 * 30) })]);
+    await viejo.leer();
+    expect(viejo.chats.recibir).toHaveBeenCalled();
+    expect(viejo.sola.alLlegar).not.toHaveBeenCalled();
+  });
+});

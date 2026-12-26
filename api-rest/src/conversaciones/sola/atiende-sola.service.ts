@@ -22,6 +22,7 @@ import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { Quien, ReservaDelChat } from '../reservas/reservas.repository';
 import { RespuestasGuardadas } from '../respuestas-guardadas.service';
 import type { Documento } from '../salida.service';
+import { esSimulado } from '../simulado';
 import { loQueEspera } from '../sugerencias/lo-que-sugiere';
 import type { Sugerencia } from '../sugerencias/sugerencias.repository';
 import {
@@ -209,6 +210,11 @@ export class AtiendeSolaService {
         true,
       );
 
+    // Por correo, lo que toca una persona no lleva un «ya te contestan», y a
+    // una empresa le escribe Camila: su texto queda sugerido (§78).
+    if (canal.tipo === 'correo' && (s.accion === 'pasar' || s.es_empresa))
+      return this.pasar(empresa, chat, s.nota ?? undefined, s.puede_seguir);
+
     let texto = s.texto;
     let porQue: string | null = null;
     // Lo que ya se ve en la tarjeta de la reserva no se repite en una nota.
@@ -336,7 +342,7 @@ export class AtiendeSolaService {
       return {
         problema: `Quiere llegar hoy y ya pasaron las ${String(HORA_TOPE_MISMO_DIA)}:00: no la reservé.`,
       };
-    const simulada = canal.tipo === 'prueba';
+    const simulada = esSimulado(canal);
     const yo = this.quien(empresa);
     try {
       await this.reservas.reservar(yo, chat.id, lista.id, simulada);
