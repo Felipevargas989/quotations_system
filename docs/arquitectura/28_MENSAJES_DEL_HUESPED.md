@@ -1,8 +1,8 @@
 # 28 · Los mensajes del huésped en las plataformas
 
 Estado: **los seis textos, APROBADOS por Felipe el 21-12-2026** (*«Apruebo los
-textos»*). Quedan preguntas abiertas (§7) y nada está
-configurado en Aloha ni en las plataformas. Es la rama 3 del árbol de
+textos»*). **En Airbnb están puestos desde el 25-12-2026 (§9)**; en Booking,
+Expedia y Agoda todavía no. Quedan preguntas abiertas (§7). Es la rama 3 del árbol de
 `28_CONVERSACIONES_CON_BELIA.md` (§12). Son mensajes del chat de Booking,
 Airbnb, Expedia y Agoda; no son correos.
 
@@ -158,7 +158,7 @@ asegura con el abono (pregunta 3).
 >
 > Descanso: de 22:00 a 10:00 horas, sin música ni ruidos molestos. Durante el día, música a volumen bajo.
 > Piscina: de 10:00 a 19:00 horas. Los niños deben estar siempre con un adulto. La profundidad máxima es de 2,4 metros. No se permiten envases de vidrio.
-> Mascotas: son bienvenidas, con correa y recogiendo sus desechos. No pueden entrar al sector de piscinas.
+> Mascotas: son bienvenidas, máximo una por persona. Cada dueño se hace responsable de la suya y cumple la ley de tenencia responsable: siempre con correa, con bozal si es un perro grande y recogiendo sus desechos. Hay más perros en el recinto. No pueden entrar al sector de piscinas.
 > Fumar: solo al aire libre.
 > Personas: la cabaña es para la cantidad indicada en la reserva. Las visitas se registran en recepción y pagan entrada.
 > Vehículos: máximo 10 km/h dentro del recinto.
@@ -330,7 +330,7 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
    «el monto de la reserva», el equipo pide una noche y las tres reservas para
    enero entraron con la tarifa no reembolsable, que según la política se paga
    completa.
-4. **¿El bozal se exige?** Los mensajes lo piden según el tamaño; las reglas
+4. **Respondida (25-12-2026): sí, si es un perro grande.** Los mensajes lo piden según el tamaño; las reglas
    nuevas no lo nombran. El texto propuesto no lo incluye.
 5. **¿Desde cuándo abre la piscina?** Una ficha dice 15 de diciembre y las
    historias la venden desde el 2. El texto no pone fecha.
@@ -353,3 +353,68 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
 3. Confirmar ahí las reglas de Booking y Expedia que no se encontraron.
 4. Apagar los mensajes antiguos al encender los nuevos, uno por plataforma.
 5. Revisar la primera reserva real de cada plataforma.
+
+## 9. Lo puesto en Airbnb (25-12-2026)
+
+Felipe: *«ok deja solo la confirmación al reservar»*. El mensaje 1 no va
+aparte: su frase del WhatsApp 2 y la de los pagos quedaron dentro de la
+confirmación. Leído en la lista de Airbnb después de guardar:
+
+| Plantilla en Airbnb | Cabañas | Cuándo sale | Reservas de último minuto |
+|---|---|---|---|
+| Mensaje de bienvenida Valle del Sol (la confirmación) | 14 | Al reservar | No aplica |
+| Reglas de la casa Valle del Sol | 14 | 7 días antes, 10:00 | Sí |
+| Cómo llegar Valle del Sol | 12 | 3 días antes, 10:00 | Sí |
+| Cómo llegar Maqui y Calafate (con «no tiene cocina») | 2 | 3 días antes, 10:00 | Sí |
+| Salida Valle del Sol | 14 | 1 día antes de la salida, 18:00 | No, a propósito |
+| Reseña Valle del Sol | 14 | 1 día después de la salida, 11:00 | No |
+| Consulta Valle del Sol | 14 | No se programa: se elige a mano en el chat | No aplica |
+
+- **Apagado, sin borrar:** «Registro de ingreso Valle del Sol», el que pedía
+  RUT y dirección.
+- **«Mensaje de despedida»** quedó solo para los 2 departamentos de La Serena.
+  La cuenta es compartida: sus otras plantillas no se tocaron ni se tocan.
+- El editor de Airbnb se come el texto que sigue a «¡»: los cierres van sin
+  signos («Buen viaje.», «Gracias por visitarnos.»).
+- Los textos antiguos están en la carpeta de respaldos de Eventia,
+  `respaldo_mensajes_airbnb_2026-12-25.md`.
+- **Falta** ver la primera reserva real: que salgan en orden y que Airbnb no
+  tape el número de WhatsApp.
+
+Aloha respondió (25-12) que no: su conexión no permite saber de qué plataforma
+viene cada reserva ni contestar esos mensajes desde Eventia.
+
+## 10. Lo puesto en Booking (25-12-2026)
+
+Solo en Valle del Sol Quillón; los departamentos de La Serena no se tocaron. Leído en
+las plantillas de Booking después de guardar:
+
+| Plantilla en Booking | Cuándo sale |
+|---|---|
+| Confirmación de reserva | Al reservar |
+| Cómo llegar, con las reglas de la casa adentro | 3 días antes de la llegada |
+| Salida | 1 día antes de la salida |
+| Reglas de la casa | No se programa: se elige a mano |
+| Reseña | No se programa: se elige a mano |
+
+- **Un solo mensaje automático por momento** (reserva, llegada y salida): con los tres
+  puestos, «Programar nueva plantilla» queda gris. Por eso las reglas van en «Cómo llegar».
+- **No nombra la cabaña:** Booking no tiene esa variable. Tampoco se probó separar Maqui
+  y Calafate, así que «no tiene cocina» no va en estos mensajes.
+- Los textos antiguos están en `respaldo_mensajes_booking_2026-12-25.md`.
+- **Falta** ver la primera reserva real.
+
+## 11. La regla de mascotas (25-12-2026)
+
+Máximo una por persona, tenencia responsable, correa siempre, bozal si es un perro grande
+y recoger los desechos. Está escrita en ocho lugares; si cambia, se cambian todos:
+
+| Dónde | Cuáles |
+|---|---|
+| Aloha, «Página del hotel» (lo que acepta quien reserva en la web) | Reglas de la casa; Términos y condiciones, punto 8 |
+| Aloha, correos automáticos | «Antes de la llegada» y «Bienvenida» |
+| Booking | «Cómo llegar» y «Reglas de la casa» |
+| Airbnb | «Reglas de la casa Valle del Sol» |
+| Eventia | Respuesta guardada «mascotas» (y las reglas de Bela, doc 28 §74) |
+
+Los textos anteriores están en `respaldo_regla_mascotas_2026-12-25.md`.

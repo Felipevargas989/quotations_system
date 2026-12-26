@@ -2264,3 +2264,32 @@ Felipe: *«solo Bela, no más»*. En toda Eventia, no solo en Conversaciones.
 - **Tampoco** los nombres del código, la base ni estos documentos (`belia`, `crearComoBelia`):
   «BelIA» en ellos es Bela.
 - Migración 276: el canal de ensayos pasa a llamarse «Ensayos con Bela».
+
+## 72. El 1 de enero y quién ve las empresas (25-12-2026)
+
+En la rama `bela-ajustes`, sin publicar. Sin migración.
+
+- **El 1 de enero** (Felipe: *«sí abrimos»*): Bela ya lo puede decir.
+- **Las empresas, públicas y privadas, y las cotizaciones grandes** las ven Camila y
+  Felipe. El motor ya pasaba las empresas a una persona (§31) y no manda sola una
+  cotización sobre el monto grande de Mi empresa. Ahora la nota interna dice quién lo ve;
+  el chat sigue llegando a «Para el equipo», sin asignarse a alguien.
+- **Los valores de las cabañas** son los de Aloha, con desayuno y con desayuno y almuerzo.
+
+## 73. El WhatsApp 5424 se queda en Aloha (25-12-2026)
+
+Felipe: Aloha manda avisos por ese número, así que se deja ahí, y al equipo se le pide que
+conteste solo por Eventia. Reemplaza la «segunda etapa» del §28: no se desconecta Aloha ni
+Kapso. En Aloha siguen Booking, Airbnb y Expedia. Lo contestado en Aloha por ese WhatsApp no
+se ve en Eventia.
+
+## 74. Contestar todo, y las mascotas (25-12-2026)
+
+Primer ajuste de conversación aprobado por Felipe. Sin migración.
+
+- **Lo que viene dentro de otra frase también se contesta** («2 personas y 2 perritos»).
+- **Mascotas** (Felipe: *«máximo puede ser quizá una mascota por persona (…) cumplir con la
+  ley de tenencia responsable»*): correa siempre, bozal si es un perro grande, recoger los
+  desechos y cada dueño responde por la suya. *«Eso debe estar en cada mensaje que enviemos
+  a la gente que traiga mascota»*, en las políticas de la web y en las reglas de la casa.
+- La respuesta guardada «mascotas» dice lo mismo: si una cambia, cambia la otra.
