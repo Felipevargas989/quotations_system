@@ -664,7 +664,13 @@ export const tiposQueTrabaja = (
 export const claveDeCanal = (id: number): string => `canal:${id}`;
 
 /** Un canal conectado. `solo_para`: quien lo conectó, mientras no lo abran. */
-export type CanalConPersonas = { id: number; solo_para?: string[] | null };
+export type CanalConPersonas = {
+  id: number;
+  solo_para?: string[] | null;
+  /** El buzón de una persona (doc 28 §78): lo ve ella y nadie más, tampoco
+   *  el súper administrador, y no se abre. */
+  personal?: boolean;
+};
 
 /** ¿El cargo ve este canal? De fábrica, todos lo ven. */
 export const canalPrendido = (

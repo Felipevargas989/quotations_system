@@ -21,11 +21,17 @@ import { comoCorreo } from './redactar';
  *  puede conectar. */
 export const EMPRESA_DE_LOS_BUZONES = 1;
 /** Los que se atienden en Conversaciones (Felipe, 26-12-2026). felipe@ y
- *  pagos@ quedan fuera a propósito; contacto@ viene después. */
+ *  pagos@ quedan fuera a propósito. El orden manda: un correo que llegó a
+ *  varios entra solo por el primero. */
 export const BUZONES = [
   'reservas@valledelsolquillon.cl',
+  'contacto@valledelsolquillon.cl',
+  'recepcion@valledelsolquillon.cl',
   'complejovalledelsol@gmail.com',
+  'camila@valledelsolquillon.cl',
 ];
+/** De una persona: lo ve quien entra a Eventia con ese correo y nadie más. */
+export const PERSONALES = ['camila@valledelsolquillon.cl'];
 const DE_GMAIL = /@gmail\.com$/;
 
 const TOPE_DEL_ARCHIVO = 25 * 1024 * 1024;

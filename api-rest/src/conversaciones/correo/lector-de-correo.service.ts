@@ -6,7 +6,7 @@ import { ConversacionesRepository } from '../conversaciones.repository';
 import type { Adjunto } from '../meta/entrada';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import type { Canal } from '../tipos';
-import { CorreoDelChat } from './correo-del-chat.service';
+import { BUZONES, CorreoDelChat } from './correo-del-chat.service';
 import { esDelCliente, type Buzon, type CorreoLeido } from './correo-leido';
 import { CorreoRepository } from './correo.repository';
 import { clasificar, quienEscribe } from './filtro';
@@ -62,7 +62,9 @@ export class LectorDeCorreo implements OnModuleInit {
     if (this.ocupado) return;
     this.ocupado = true;
     try {
-      for (const canal of await this.repo.canales()) await this.leer(canal);
+      const canales = await this.repo.canales();
+      const conectados = canales.map((c) => c.id_externo);
+      for (const canal of canales) await this.leer(canal, conectados);
     } catch (error) {
       this.logger.warn(`lector de correo: ${mensajeDe(error)}`);
     } finally {
@@ -71,7 +73,10 @@ export class LectorDeCorreo implements OnModuleInit {
   }
 
   /** Un buzón que falla no frena a los demás, y se ve en Canales. */
-  async leer(canal: Canal & { leido_hasta: string | null }): Promise<void> {
+  async leer(
+    canal: Canal & { leido_hasta: string | null },
+    conectados: string[] = [],
+  ): Promise<void> {
     const parte = new Date();
     const desde = canal.leido_hasta
       ? Date.parse(canal.leido_hasta) - REPITE_MS
@@ -84,7 +89,7 @@ export class LectorDeCorreo implements OnModuleInit {
         nuevos.filter((c) => c.sentido === 'entra').map((c) => c.id),
       );
       for (const c of nuevos)
-        if (!vistos.has(c.id)) await this.uno(canal, buzon, c);
+        if (!vistos.has(c.id)) await this.uno(canal, buzon, c, conectados);
       await this.repo.leidoHasta(canal, parte);
     } catch (error) {
       this.logger.warn(`correo de ${canal.id_externo}: ${mensajeDe(error)}`);
@@ -95,7 +100,21 @@ export class LectorDeCorreo implements OnModuleInit {
     }
   }
 
-  private async uno(canal: Canal, buzon: Buzon, c: CorreoLeido): Promise<void> {
+  /** El mismo correo en dos buzones sería el mismo cliente en dos chats, con
+   *  dos respuestas: entra por el primero de la lista. */
+  private entraPorOtro(canal: Canal, c: CorreoLeido, conectados: string[]) {
+    return BUZONES.slice(0, BUZONES.indexOf(canal.id_externo)).find(
+      (b) =>
+        conectados.includes(b) && [...c.para, ...(c.copia ?? [])].includes(b),
+    );
+  }
+
+  private async uno(
+    canal: Canal,
+    buzon: Buzon,
+    c: CorreoLeido,
+    conectados: string[],
+  ): Promise<void> {
     const chat = await this.repo.chatDelHilo(canal, c.hilo);
     if (c.sentido === 'sale') {
       // Lo que contestó el equipo desde su correo aparece en el chat.
@@ -115,6 +134,9 @@ export class LectorDeCorreo implements OnModuleInit {
       if (nuestro)
         v = { clase: 'cliente', motivo: 'Sigue un hilo que ya respondimos' };
     }
+    const otro = chat ? undefined : this.entraPorOtro(canal, c, conectados);
+    if (v.clase === 'cliente' && otro)
+      v = { clase: 'aviso', motivo: `Entró por ${otro}` };
     if (v.clase === 'cliente') await this.entra(canal, buzon, c, chat);
     await this.repo.revisado(canal, c, v);
   }

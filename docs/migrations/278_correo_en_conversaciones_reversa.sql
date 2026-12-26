@@ -7,7 +7,9 @@ alter table public.canales_de_conversacion
   check (tipo in ('messenger', 'instagram', 'whatsapp', 'prueba'));
 drop table if exists public.correos_revisados;
 drop view if exists public.bandeja_de_conversaciones;
-alter table public.canales_de_conversacion drop column if exists leido_hasta;
+alter table public.canales_de_conversacion
+  drop column if exists leido_hasta,
+  drop column if exists personal;
 alter table public.conversaciones
   drop column if exists asunto,
   drop column if exists contacto_correo;

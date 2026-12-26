@@ -1,4 +1,4 @@
-import { FIRMA_DEL_COMPLEJO } from 'src/quotations/envio-belia/firma-del-complejo';
+import { firmaDe } from 'src/quotations/envio-belia/buzones';
 import {
   APLICACION_POR_DEFECTO,
   INQUILINO_POR_DEFECTO,
@@ -21,6 +21,7 @@ export type DeGraph = {
   from?: Persona;
   replyTo?: Persona[];
   toRecipients?: Persona[];
+  ccRecipients?: Persona[];
   receivedDateTime?: string;
   sentDateTime?: string;
   isDraft?: boolean;
@@ -37,7 +38,7 @@ export type DeGraph = {
 };
 
 const CAMPOS =
-  'id,conversationId,subject,from,replyTo,toRecipients,receivedDateTime,sentDateTime,isDraft,internetMessageHeaders,uniqueBody';
+  'id,conversationId,subject,from,replyTo,toRecipients,ccRecipients,receivedDateTime,sentDateTime,isDraft,internetMessageHeaders,uniqueBody';
 const ARCHIVOS = '&$expand=attachments($select=id,name,contentType,isInline)';
 /** De a cuántos se piden, y cuántas páginas como mucho en una pasada. */
 const POR_PAGINA = 50;
@@ -89,6 +90,7 @@ export class BuzonDeOutlook extends OutlookDeLaCasa implements Buzon {
       nombre: m.from?.emailAddress?.name?.trim() || null,
       responderA: correo(m.replyTo?.[0]) || null,
       para: (m.toRecipients ?? []).map(correo).filter(Boolean),
+      copia: (m.ccRecipients ?? []).map(correo).filter(Boolean),
       asunto: m.subject ?? '',
       texto:
         u?.contentType?.toLowerCase() === 'html'
@@ -187,7 +189,7 @@ export class BuzonDeOutlook extends OutlookDeLaCasa implements Buzon {
       para,
       cc: [],
       asunto: sobre.asunto,
-      firma: FIRMA_DEL_COMPLEJO,
+      firma: firmaDe(this.direccion),
     });
     if (pdf)
       await this.adjuntar(this.direccion, borrador.id, {

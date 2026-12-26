@@ -2,6 +2,7 @@ import { BuzonDeGmail, aCorreo, type DeGmail } from '../correo/buzon-gmail';
 import { BuzonDeOutlook } from '../correo/buzon-outlook';
 import { CorreoDelChat, mimeDe } from '../correo/correo-del-chat.service';
 import type { Buzon, CorreoLeido } from '../correo/correo-leido';
+import { CorreoService } from '../correo/correo.service';
 import { clasificar } from '../correo/filtro';
 import { LectorDeCorreo } from '../correo/lector-de-correo.service';
 import { soloLoNuevo, textoDelHtml } from '../correo/limpiar';
@@ -75,6 +76,17 @@ describe('qué correo entra a Conversaciones (doc 28 §78)', () => {
         texto: 'Ok',
       }),
     ).toBe('cliente');
+  });
+
+  it('no entran la contabilidad ni la factura de un proveedor', () => {
+    expect(
+      clasificar(correo({ de: 'sueldos@financialaccountant.cl' })).motivo,
+    ).toBe('Es de la contabilidad');
+    expect(
+      clasificar(
+        correo({ de: 'pan@gmail.com', asunto: 'Factura electrónica N° 7433' }),
+      ).motivo,
+    ).toBe('La factura de un proveedor');
   });
 
   it('un formulario entra a nombre de la persona', () => {
@@ -338,6 +350,63 @@ describe('contestar desde el chat', () => {
   });
 });
 
+describe('conectar un buzón', () => {
+  const CAMILA = 'camila@valledelsolquillon.cl';
+  const felipe = { id: 'felipe', company_id: 1, full_name: 'Felipe' } as never;
+  const armar = (dueno: { id: string; nombre: string } | null, ya?: object) => {
+    const chats = {
+      canalDe: jest.fn().mockResolvedValue(ya ?? null),
+      canales: jest.fn().mockResolvedValue([]),
+      guardarCanal: jest.fn(),
+      cambiarCanal: jest.fn(),
+    };
+    const s = new CorreoService(
+      { quienEntraCon: jest.fn().mockResolvedValue(dueno) } as never,
+      chats as never,
+      { conLlave: () => true } as never,
+      { canales: jest.fn().mockResolvedValue([]) } as never,
+    );
+    return { s, chats };
+  };
+
+  it('uno de la casa parte solo para quien lo conecta', async () => {
+    const { s, chats } = armar(null);
+    await s.conectar(felipe, RESERVAS);
+    expect(chats.guardarCanal).toHaveBeenCalledWith(
+      expect.objectContaining({ solo_para: ['felipe'], personal: false }),
+    );
+  });
+
+  it('el de Camila queda para ella, aunque lo conecte otro', async () => {
+    const { s, chats } = armar({ id: 'camila', nombre: 'Camila' });
+    await s.conectar(felipe, CAMILA);
+    expect(chats.guardarCanal).toHaveBeenCalledWith(
+      expect.objectContaining({ solo_para: ['camila'], personal: true }),
+    );
+    expect(
+      (await s.buzones(felipe)).find((b) => b.direccion === CAMILA),
+    ).toMatchObject({ personal: true, solo_lo_ve: 'Camila' });
+  });
+
+  it('sin quien entre con ese correo, no se conecta', async () => {
+    const { s, chats } = armar(null);
+    await expect(s.conectar(felipe, CAMILA)).rejects.toThrow('Nadie entra');
+    expect(chats.guardarCanal).not.toHaveBeenCalled();
+  });
+
+  it('solo se desconecta uno de la propia empresa', async () => {
+    const propio = armar(null, { id: 5, company_id: 1 });
+    await propio.s.desconectar(felipe, CAMILA);
+    expect(propio.chats.cambiarCanal).toHaveBeenCalledWith(5, 1, {
+      activo: false,
+    });
+    const ajeno = armar(null, { id: 5, company_id: 2 });
+    await expect(ajeno.s.desconectar(felipe, CAMILA)).rejects.toThrow(
+      'no está conectado',
+    );
+  });
+});
+
 describe('el lector', () => {
   const armar = (
     nuevos: CorreoLeido[],
@@ -370,7 +439,8 @@ describe('el lector', () => {
       sola as never,
       { setContext: jest.fn(), warn: jest.fn() } as never,
     );
-    const leer = () => lector.leer({ ...CANAL, leido_hasta: null });
+    const leer = (canal: Partial<Canal> = {}, conectados?: string[]) =>
+      lector.leer({ ...CANAL, ...canal, leido_hasta: null }, conectados);
     return { repo, chats, sola, leer, lector };
   };
 
@@ -394,6 +464,29 @@ describe('el lector', () => {
     expect(con('development')).toBe(0);
     process.env = antes;
     reloj.mockRestore();
+  });
+
+  it('el que llegó a dos buzones entra solo por el primero', async () => {
+    const CAMILA = 'camila@valledelsolquillon.cl';
+    const c = correo({ para: [CAMILA], copia: [RESERVAS] });
+    const suyo = armar([c]);
+    await suyo.leer({ id_externo: CAMILA }, [RESERVAS, CAMILA]);
+    expect(suyo.chats.recibir).not.toHaveBeenCalled();
+    expect(suyo.repo.revisado).toHaveBeenCalledWith(expect.anything(), c, {
+      clase: 'aviso',
+      motivo: `Entró por ${RESERVAS}`,
+    });
+    // El primero lo recibe; y si el otro no está conectado, o el chat ya
+    // venía por aquí, no se pierde.
+    for (const [o, canal, conectados] of [
+      [{}, {}, [RESERVAS, CAMILA]],
+      [{}, { id_externo: CAMILA }, [CAMILA]],
+      [{ chat: 7 }, { id_externo: CAMILA }, [RESERVAS, CAMILA]],
+    ] as const) {
+      const a = armar([c], o);
+      await a.leer(canal, [...conectados]);
+      expect(a.chats.recibir).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('un cliente nuevo entra con su asunto, y lo atiende Bela', async () => {

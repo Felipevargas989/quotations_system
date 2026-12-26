@@ -30,6 +30,22 @@ export class CorreoRepository {
     return (data ?? []) as (Canal & { leido_hasta: string | null })[];
   }
 
+  /** Quien entra a Eventia con ese correo. */
+  async quienEntraCon(
+    companyId: number,
+    correo: string,
+  ): Promise<{ id: string; nombre: string } | null> {
+    const { data, error } = await this.supabase.client
+      .from('user_profiles')
+      .select('user_id, full_name')
+      .eq('company_id', companyId)
+      .ilike('email', correo)
+      .maybeSingle();
+    if (error) throw error;
+    const p = data as { user_id: string; full_name: string | null } | null;
+    return p && { id: p.user_id, nombre: p.full_name?.trim() || correo };
+  }
+
   async leidoHasta(canal: Canal, hasta: Date): Promise<void> {
     const { error } = await this.supabase.client
       .from('canales_de_conversacion')

@@ -59,6 +59,8 @@ export interface Canal {
   ultimo_error: string | null;
   /** Privado: los user_id que lo ven (migración 258). */
   solo_para: string[] | null;
+  /** El buzón de una persona: lo ve solo ella (migración 278). */
+  personal?: boolean;
   /** Cómo atiende BelIA (migración 265). */
   belia: ModoDeBelia;
   cuando: 'siempre' | 'noche';

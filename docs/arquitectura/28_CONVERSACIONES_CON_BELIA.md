@@ -2335,9 +2335,13 @@ Rama `feature/correo-en-conversaciones`, migración 278. **Solo en el laboratori
 la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 
 **Qué es**
-- Un buzón es un canal `correo`. Se parte con reservas@ y el Gmail del complejo; después,
-  contacto@. felipe@ y pagos@ quedan fuera. La lista está en `correo-del-chat.service.ts`, y
+- Un buzón es un canal `correo`: reservas@, contacto@, recepcion@, el Gmail del complejo y
+  camila@. felipe@ y pagos@ quedan fuera. La lista está en `correo-del-chat.service.ts`, y
   solo Valle del Sol puede conectarlos: las llaves son suyas.
+- **camila@ es personal** (`personal`): lo ve solo quien entra a Eventia con ese correo, tampoco
+  el súper administrador, y no se abre por cargo. Sale con la firma de Camila. Lo conecta y lo
+  desconecta el súper administrador, desde la lista de buzones.
+- Un correo que llegó a varios buzones conectados entra solo por el primero de la lista.
 - **Cada hilo es un chat**, con el asunto a la vista. El globo muestra solo lo nuevo, sin lo
   citado; «Ver correo completo» abre el original encerrado (sin programas ni imágenes de afuera).
 - No hay carpetas en Eventia: el correo sigue en su buzón.
@@ -2345,6 +2349,7 @@ la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 **Qué entra** (`correo/filtro.ts`, sin IA)
 - Entra quien pregunta por venir, quien responde un correo nuestro y los formularios que traen
   clientes (a nombre de la persona).
+- La contabilidad (sueldos) y la factura de un proveedor no entran: no son de un cliente.
 - Se quedan en el buzón los portales, los avisos automáticos, la publicidad y lo dudoso. Se ven
   en Canales, «Correos que no entraron», con su motivo. Nada se borra ni se contesta.
 - Una duda entra igual si ya le habíamos contestado en ese hilo.
@@ -2357,7 +2362,7 @@ la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 - No rigen las 24 horas de Meta, y no hay recordatorio ni cierre por silencio.
 
 **Cómo sale**
-- En el mismo hilo, desde el mismo buzón y con la firma del complejo. Queda en Enviados.
+- En el mismo hilo, desde el mismo buzón y con la firma de ese buzón. Queda en Enviados.
 - **Candado:** se contesta sobre el último correo del hilo. Si llegó o salió otro que el chat no
   muestra, no se manda.
 - Lo que el equipo contesta desde Outlook o Gmail aparece en el chat y Bela no contesta encima.

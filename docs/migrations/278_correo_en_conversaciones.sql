@@ -13,6 +13,9 @@
 -- 5. La vista de la bandeja se rehace: una columna nueva de `conversaciones`
 --    no aparece sola en ella.
 --
+-- 6. `personal`: el buzón de una persona. Lo ve ella y nadie más, tampoco el
+--    súper administrador, y no se abre por cargo.
+--
 -- Idempotente. Va antes del motor. Ningún chat cambia.
 -- ============================================================
 
@@ -22,7 +25,8 @@ alter table public.canales_de_conversacion
   add constraint canales_de_conversacion_tipo_check
   check (tipo in ('messenger', 'instagram', 'whatsapp', 'correo', 'prueba'));
 alter table public.canales_de_conversacion
-  add column if not exists leido_hasta timestamptz;
+  add column if not exists leido_hasta timestamptz,
+  add column if not exists personal boolean not null default false;
 
 alter table public.conversaciones
   add column if not exists asunto text,

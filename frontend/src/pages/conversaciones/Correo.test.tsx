@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   conectarBuzon,
+  desconectarBuzon,
   getCorreoCompleto,
 } from "../../services/conversaciones.service";
 import ConectarCorreo from "./ConectarCorreo";
@@ -12,10 +13,18 @@ import CorreosAfuera from "./CorreosAfuera";
 
 vi.mock("../../services/conversaciones.service", () => ({
   conectarBuzon: vi.fn(() => Promise.resolve([])),
+  desconectarBuzon: vi.fn(() => Promise.resolve([])),
   getBuzones: vi.fn(() =>
     Promise.resolve([
       { direccion: "reservas@x.cl", conectado: false, tiene_llave: true },
       { direccion: "casa@gmail.com", conectado: false, tiene_llave: false },
+      {
+        direccion: "camila@x.cl",
+        conectado: true,
+        tiene_llave: true,
+        personal: true,
+        solo_lo_ve: "Camila",
+      },
     ]),
   ),
   getCorreoCompleto: vi.fn(() =>
@@ -60,6 +69,18 @@ describe("el correo en Conversaciones (doc 28 §78)", () => {
     expect(screen.getByLabelText("Conectar casa@gmail.com")).toHaveProperty(
       "disabled",
       true,
+    );
+  });
+
+  it("uno personal dice quién lo ve, y se desconecta desde aquí", async () => {
+    ver(<ConectarCorreo alTerminar={() => undefined} />);
+    expect(await screen.findByText("Solo lo ve Camila")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Desconectar camila@x.cl"));
+    fireEvent.click(screen.getByText("Sí, desconectar"));
+    await vi.waitFor(() =>
+      expect(vi.mocked(desconectarBuzon).mock.calls[0]?.[0]).toBe(
+        "camila@x.cl",
+      ),
     );
   });
 

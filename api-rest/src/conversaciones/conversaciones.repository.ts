@@ -79,6 +79,7 @@ export class ConversacionesRepository {
       conectado_por_nombre: string | null;
       /** Solo en uno nuevo: al reconectar se respeta lo elegido. */
       solo_para?: string[];
+      personal?: boolean;
       ultimo_error?: string;
     },
   ): Promise<void> {

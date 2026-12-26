@@ -7,6 +7,8 @@ export interface CorreoLeido {
   /** A quién se le contesta, si pidió otra dirección (los formularios). */
   responderA: string | null;
   para: string[];
+  /** Los que van en copia. */
+  copia?: string[];
   asunto: string;
   /** Lo nuevo de este correo: sin lo citado ni la firma. */
   texto: string;
