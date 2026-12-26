@@ -470,10 +470,8 @@ export class SugerenciasService {
                     ? {
                         valor: visto.valor,
                         hasta: visto.hasta,
-                        ...(visto.pedido && {
-                          pedido: true,
-                          ojo: 'Todavía no está confirmado: recepción ve si se puede.',
-                        }),
+                        ...(visto.pedido && { pedido: true }),
+                        ojo: 'No está confirmado: díselo, recepción ve si se puede ese día.',
                       }
                     : visto,
                 ),
