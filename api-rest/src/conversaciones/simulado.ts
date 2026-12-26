@@ -10,3 +10,11 @@ export const correoDeVerdad = (env: NodeJS.ProcessEnv = process.env): boolean =>
  *  cabaña bloqueada, ni un link de pago. */
 export const esSimulado = (canal: Pick<Canal, 'tipo'>): boolean =>
   canal.tipo === 'prueba' || (canal.tipo === 'correo' && !correoDeVerdad());
+
+/** Cómo se reserva desde este canal: si es simulada y si es por correo. */
+export const segunCanal = (
+  canal: Parameters<typeof esSimulado>[0],
+): [simulada: boolean, porCorreo: boolean] => [
+  esSimulado(canal),
+  canal.tipo === 'correo',
+];

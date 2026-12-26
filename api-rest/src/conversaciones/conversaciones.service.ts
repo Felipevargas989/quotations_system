@@ -60,7 +60,7 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { RespuestasAutomaticas } from './respuestas-automaticas';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
-import { esSimulado } from './simulado';
+import { esSimulado, segunCanal } from './simulado';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { atiendeBelia, puedeDejarselo } from './sola/quien-atiende';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
@@ -524,13 +524,7 @@ export class ConversacionesService {
   async reservar(id: number, user: User, cual: number) {
     const { canal } = await this.exigir(id, user);
     // Desde un chat de ensayo nunca se bloquea una cabaña de verdad.
-    await this.reservas.reservar(
-      user,
-      id,
-      cual,
-      esSimulado(canal),
-      canal.tipo === 'correo',
-    );
+    await this.reservas.reservar(user, id, cual, ...segunCanal(canal));
     const hecha = await this.reservas.delChat(user.company_id, id);
     if (hecha?.estado !== 'reservada') return hecha;
     try {
