@@ -524,7 +524,13 @@ export class ConversacionesService {
   async reservar(id: number, user: User, cual: number) {
     const { canal } = await this.exigir(id, user);
     // Desde un chat de ensayo nunca se bloquea una cabaña de verdad.
-    await this.reservas.reservar(user, id, cual, esSimulado(canal));
+    await this.reservas.reservar(
+      user,
+      id,
+      cual,
+      esSimulado(canal),
+      canal.tipo === 'correo',
+    );
     const hecha = await this.reservas.delChat(user.company_id, id);
     if (hecha?.estado !== 'reservada') return hecha;
     try {

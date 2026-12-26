@@ -55,11 +55,18 @@ export const linkCreado = (r: unknown): string | null => {
 };
 
 /** Hasta cuándo se guarda sin pago (doc 28 §35). Con BelIA el cliente está en
- *  el chat: 1 hora. Si la aprueba una persona puede no estar mirando: 3. */
+ *  el chat: 1 hora. Si la aprueba una persona puede no estar mirando: 3. Por
+ *  correo contesta cuando lo lee: 24, salvo que llegue en menos de dos días. */
 export const plazoDePago = (
   quien: { id: string | null },
   ahora = Date.now(),
-): string => new Date(ahora + (quien.id === null ? 1 : 3) * HORA).toISOString();
+  correo?: { llegada: string },
+): string => {
+  const conTiempo =
+    correo && Date.parse(correo.llegada) - ahora > 2 * 24 * HORA;
+  const horas = conTiempo ? 24 : quien.id === null && !correo ? 1 : 3;
+  return new Date(ahora + horas * HORA).toISOString();
+};
 
 /** Se reserva pagando una noche (COMO_SE_ATIENDE.md). */
 export const unaNoche = (r: {

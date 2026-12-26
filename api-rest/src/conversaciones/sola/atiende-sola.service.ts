@@ -361,7 +361,13 @@ export class AtiendeSolaService {
     const simulada = esSimulado(canal);
     const yo = this.quien(empresa);
     try {
-      await this.reservas.reservar(yo, chat.id, lista.id, simulada);
+      await this.reservas.reservar(
+        yo,
+        chat.id,
+        lista.id,
+        simulada,
+        canal.tipo === 'correo',
+      );
       await this.pagos.crearLink(yo, chat.id, lista.id, simulada);
     } catch (error) {
       return { problema: `No terminé la reserva sola: ${mensajeDe(error)}` };
