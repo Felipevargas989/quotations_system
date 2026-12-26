@@ -44,7 +44,7 @@ export default function QuienAtiende({
   const esMio = !belia && c.asignada_a === user?.id;
   const libre = !belia && !c.asignada_a;
   const nombre = belia
-    ? "BelIA"
+    ? "Bela"
     : esMio
       ? "Tú"
       : libre
@@ -56,7 +56,7 @@ export default function QuienAtiende({
   const acciones: AccionDelMenu[] = [];
   if (!cerrada && (belia || sePuedeDejar))
     acciones.push({
-      texto: belia ? "BelIA" : "Que siga BelIA",
+      texto: belia ? "Bela" : "Que siga Bela",
       icono: <Sparkles className={`${ICONO} text-violet-700`} />,
       actual: belia,
       alElegir: () => cambiar.mutate(() => quienAtiende(c.id, "belia")),
@@ -101,7 +101,7 @@ export default function QuienAtiende({
           <Icono className={ICONO} />
           {/* En el celular lo dicen el color y el ícono. */}
           <span className="hidden sm:inline max-w-36 truncate">
-            {belia ? "Responde BelIA" : nombre}
+            {belia ? "Responde Bela" : nombre}
           </span>
           <ChevronDown className="w-3.5 h-3.5 shrink-0" />
         </>

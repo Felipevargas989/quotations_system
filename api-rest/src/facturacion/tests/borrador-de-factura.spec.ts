@@ -63,7 +63,7 @@ const contexto = (cambios: Partial<ContextoDeLaFactura> = {}) =>
     ...cambios,
   }) as ContextoDeLaFactura;
 
-describe('El borrador que arma BelIA', () => {
+describe('El borrador que arma Bela', () => {
   it('con OC: el receptor de la ficha, el detalle y el total de la OC, la 801 y la 802 por preguntar', () => {
     const b = armarBorrador(contexto());
     expect(b.origenes).toEqual({

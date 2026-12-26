@@ -183,7 +183,7 @@ const ESPERADO: Array<{
   },
   {
     // BelIA (doc 20, migración 180): módulo propio de Valle del Sol.
-    nombre: 'BelIA',
+    nombre: 'Bela',
     cls: AsistenteController,
     derecho: 'asistente',
     abiertas: 0,

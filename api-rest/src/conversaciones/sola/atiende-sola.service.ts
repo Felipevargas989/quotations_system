@@ -104,7 +104,7 @@ export class AtiendeSolaService {
   }
 
   private quien(empresa: number): Quien {
-    return { id: null, company_id: empresa, full_name: 'BelIA' };
+    return { id: null, company_id: empresa, full_name: 'Bela' };
   }
 
   protected esperar(ms: number): Promise<void> {
@@ -142,7 +142,7 @@ export class AtiendeSolaService {
       } while (this.otraVez.has(chatId));
     } catch (error) {
       this.logger.warn(
-        `BelIA no pudo atender el chat ${chatId}: ${mensajeDe(error)}`,
+        `Bela no pudo atender el chat ${chatId}: ${mensajeDe(error)}`,
       );
     } finally {
       this.enTurno.delete(chatId);
@@ -355,7 +355,7 @@ export class AtiendeSolaService {
     if (nota)
       await this.chats.anotar(chat.id, empresa, nota, {
         id: null,
-        nombre: 'BelIA',
+        nombre: 'Bela',
       });
     await this.chats.cambiar(chat.id, empresa, {
       estado: 'persona',
@@ -393,7 +393,7 @@ export class AtiendeSolaService {
       return true;
     } catch (error) {
       this.logger.warn(
-        `BelIA no avisó en el chat ${chatId}: ${mensajeDe(error)}`,
+        `Bela no avisó en el chat ${chatId}: ${mensajeDe(error)}`,
       );
       return false;
     }

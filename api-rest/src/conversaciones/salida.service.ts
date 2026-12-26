@@ -77,7 +77,7 @@ export class SalidaDelChat {
       texto,
       user
         ? { id: user.id, nombre: user.full_name }
-        : { id: null, nombre: 'BelIA' },
+        : { id: null, nombre: 'Bela' },
       user ? 'persona' : 'belia',
     );
     if (adjuntos.length)

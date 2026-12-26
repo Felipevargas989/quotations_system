@@ -27,7 +27,7 @@ import { useDictado } from "./useDictado";
 // debajo de su respuesta, con «Sí, aplicar» (PropuestaDeBelia).
 
 const SALUDO =
-  "¡Guau! Soy BelIA, tu asistente de Eventia. ¿Qué organizamos hoy?";
+  "¡Guau! Soy Bela, tu asistente de Eventia. ¿Qué organizamos hoy?";
 
 const BURBUJA = {
   atencion: "¡Guau! Tienes algo importante que revisar.",
@@ -194,8 +194,8 @@ export default function BeliaVentanilla() {
         <button
           type="button"
           onClick={b.abrir}
-          aria-label="Abrir BelIA"
-          title="BelIA"
+          aria-label="Abrir Bela"
+          title="Bela"
           className="rounded-full shadow-lg shadow-blue-900/20 transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
         >
           <BeliaAvatar animo={b.animo} tamano={60} />
@@ -210,14 +210,14 @@ export default function BeliaVentanilla() {
 
   return (
     <section
-      aria-label="BelIA, la asistente de Eventia"
+      aria-label="Bela, la asistente de Eventia"
       onKeyDown={(e) => e.key === "Escape" && b.cerrar()}
       className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-white sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[min(640px,calc(100vh-3rem))] sm:w-[380px] sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-2xl"
     >
       <header className="flex items-center gap-3 bg-[#0d2a5e] px-4 py-3 text-white">
         <BeliaAvatar animo={b.animo} tamano={40} />
         <div className="min-w-0 flex-1">
-          <p className="text-base font-bold leading-tight">BelIA</p>
+          <p className="text-base font-bold leading-tight">Bela</p>
           <p className="text-xs text-blue-100">Asistente de Eventia</p>
         </div>
         <button
@@ -355,7 +355,7 @@ export default function BeliaVentanilla() {
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500 [animation-delay:-0.1s]" />
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-500" />
             </span>
-            BelIA está pensando…
+            Bela está pensando…
           </p>
         )}
         <div ref={finRef} />
@@ -388,7 +388,7 @@ export default function BeliaVentanilla() {
         )}
         <div className="flex items-end gap-2">
           <label htmlFor="belia-mensaje" className="sr-only">
-            Mensaje para BelIA
+            Mensaje para Bela
           </label>
           <textarea
             id="belia-mensaje"

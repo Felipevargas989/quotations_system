@@ -260,7 +260,7 @@ describe('Outlook: solo borradores y solo los buzones de la lista', () => {
   // cada uno») envía, bota y arma el correo listo SOLO el envío con BelIA,
   // después del «Sí, enviar» de la persona. Nadie más los llama, y nada
   // mueve correos.
-  it('enviar y botar existen solo para el envío con BelIA', () => {
+  it('enviar y botar existen solo para el envío con Bela', () => {
     const metodos = Object.getOwnPropertyNames(OutlookDeLaCasa.prototype);
     const peligrosos = ['borradorParaEnviar', 'enviar', 'botarBorrador'];
     expect(

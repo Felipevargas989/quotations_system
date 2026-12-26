@@ -54,7 +54,7 @@ const CUALES = [
   [
     "chats",
     "Cada chat, al momento",
-    "Un mensaje suelto apenas BelIA pasa un chat. Apagado, igual van todos en Pendientes.",
+    "Un mensaje suelto apenas Bela pasa un chat. Apagado, igual van todos en Pendientes.",
   ],
 ] as const;
 
@@ -159,7 +159,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
     <div className="space-y-5">
       <Funcion
         titulo="Avisos al equipo"
-        detalle="BelIA le escribe a un WhatsApp del equipo y desde ahí se reenvía."
+        detalle="Bela le escribe a un WhatsApp del equipo y desde ahí se reenvía."
         motivo={falta}
       >
         <Interruptor
@@ -258,8 +258,8 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
       {a.activo && (
         <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
           {a.abierta
-            ? "Los avisos le llegan completos. Al final BelIA pide un «ok»: con contestarlo cada día no se cortan."
-            : "Falta un paso: desde ese teléfono, escríbele «aviso» a BelIA. WhatsApp no deja que ella escriba primero."}
+            ? "Los avisos le llegan completos. Al final Bela pide un «ok»: con contestarlo cada día no se cortan."
+            : "Falta un paso: desde ese teléfono, escríbele «aviso» a Bela. WhatsApp no deja que ella escriba primero."}
         </p>
       )}
       {a.ultimo?.error && (
@@ -320,7 +320,7 @@ export default function AvisosAlEquipo() {
   if (!data.canales.length)
     return (
       <p className="text-sm text-gray-700">
-        Conecta primero el WhatsApp desde el que escribe BelIA.
+        Conecta primero el WhatsApp desde el que escribe Bela.
       </p>
     );
   return <Configurar avisos={data} />;

@@ -183,7 +183,7 @@ describe("Corregir: el documento con casillas", () => {
     );
   });
 
-  it("otra fuente le pide a BelIA el documento de nuevo, y se queda con la fecha elegida", async () => {
+  it("otra fuente le pide a Bela el documento de nuevo, y se queda con la fecha elegida", async () => {
     f.revisarDte.mockResolvedValue(vista(true));
     f.armarBorradorDeDte.mockResolvedValue(
       borrador({

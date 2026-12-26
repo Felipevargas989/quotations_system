@@ -8,6 +8,7 @@ import type {
   TipoDeCanal,
 } from "../../services/conversaciones.service";
 import { ZONA_CHILE } from "../../utils/dates";
+import { esNombreDeBela } from "../../utils/personajes";
 
 /** Cómo se ve cada canal: el mismo color en la lista, el chat y la ficha. */
 export const CANAL: Record<
@@ -167,7 +168,7 @@ export const esDeMeta = (m: Pick<Mensaje, "autor" | "autor_nombre">) =>
 
 export const quienEscribio = (m: Mensaje, contacto: string) => {
   if (m.autor === "cliente") return contacto;
-  if (m.autor === "belia") return "BelIA";
+  if (m.autor === "belia") return "Bela";
   if (m.autor === "afuera") return m.autor_nombre ?? "Fuera de Eventia";
   return m.autor_nombre ?? "Equipo";
 };
@@ -201,12 +202,14 @@ export const conNotas = (mensajes: Mensaje[], notas: Nota[]): EnElChat[] =>
 /** BelIA deja una nota cada vez que pasa el chat: vale la última. Las de una
  *  persona se ven siempre. */
 export const notasALaVista = (notas: Nota[]) => {
-  const deBelia = notas.filter((n) => n.autor_nombre === "BelIA");
+  const deBelia = notas.filter((n) => esNombreDeBela(n.autor_nombre));
   const vigente = deBelia[deBelia.length - 1];
   return {
     vigente,
     anteriores: Math.max(deBelia.length - 1, 0),
-    notas: notas.filter((n) => n.autor_nombre !== "BelIA" || n === vigente),
+    notas: notas.filter(
+      (n) => !esNombreDeBela(n.autor_nombre) || n === vigente,
+    ),
   };
 };
 

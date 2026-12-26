@@ -90,7 +90,7 @@ async function abrirConComprobante(pagado2 = 0) {
 }
 
 describe("Registrar un pago que pasa el saldo (caso 353)", () => {
-  it("BelIA lee de más: pregunta y, por defecto, manda el reembolso pendiente", async () => {
+  it("Bela lee de más: pregunta y, por defecto, manda el reembolso pendiente", async () => {
     const onChanged = await abrirConComprobante();
     expect(cuantoSobra).toHaveBeenCalledWith("q353", 925700);
     expect(

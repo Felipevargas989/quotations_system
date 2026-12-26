@@ -44,7 +44,7 @@ export default function EnsenarABelia({
     onSuccess: (nuevo) => {
       ponerAlDia(nuevo);
       setEscrita(VACIA);
-      toast.success("BelIA lo aprendió");
+      toast.success("Bela lo aprendió");
     },
     onError: falla,
   });
@@ -73,7 +73,7 @@ export default function EnsenarABelia({
 
   return (
     <Modal
-      titulo="Enseñar a BelIA"
+      titulo="Enseñar a Bela"
       subtitulo="Lo que escribas lo usa desde la próxima respuesta a un cliente"
       ancho="max-w-2xl"
       onCerrar={onCerrar}

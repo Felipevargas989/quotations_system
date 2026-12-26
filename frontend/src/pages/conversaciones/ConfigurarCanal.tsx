@@ -151,9 +151,9 @@ export default function ConfigurarCanal({
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium text-gray-900">BelIA en este canal</p>
+        <p className="text-sm font-medium text-gray-900">Bela en este canal</p>
         <Opciones
-          nombre="BelIA en este canal"
+          nombre="Bela en este canal"
           opciones={MODOS}
           valor={c.belia}
           ocupado={ocupado}
@@ -226,7 +226,7 @@ export default function ConfigurarCanal({
             titulo="Cerrar chats sin respuesta"
             detalle={
               c.cierra_sola
-                ? "A las 20 horas BelIA les escribe una vez y a las 48 se cierran. Si se despiden, a las 2 horas."
+                ? "A las 20 horas Bela les escribe una vez y a las 48 se cierran. Si se despiden, a las 2 horas."
                 : "Los chats quedan abiertos hasta que alguien los cierre."
             }
           >

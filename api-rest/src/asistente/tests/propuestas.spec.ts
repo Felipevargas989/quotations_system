@@ -31,7 +31,7 @@ import {
 // la cotización que alguien cambió entre medio. Y que los precios salgan
 // siempre del catálogo.
 
-describe('Los cambios de BelIA sobre los servicios', () => {
+describe('Los cambios de Bela sobre los servicios', () => {
   it('cambia un postre por otro: el nuevo con el precio del catálogo, lo demás intacto', () => {
     const r = editarFoto(
       foto(),
@@ -414,7 +414,7 @@ describe('Las reglas de los cambios', () => {
 });
 
 describe('Sí, aplicar', () => {
-  it('aplica por la puerta del cotizador y lo anota a nombre de BelIA', async () => {
+  it('aplica por la puerta del cotizador y lo anota a nombre de Bela', async () => {
     const q = cotizacion();
     const { servicio, cotizaciones, bitacora, repositorio } = armarServicio(q);
     const r = await servicio.aplicar(camila(), 'p1');
@@ -438,7 +438,7 @@ describe('Sí, aplicar', () => {
     ];
     // La firma «BelIA» va en el autor: el texto no repite el nombre.
     expect(nota.note).toMatch(/^A pedido de Camila: /);
-    expect(nota.note).not.toContain('BelIA');
+    expect(nota.note).not.toContain('Bela');
     expect(bitacora.crearComoAsistente).not.toHaveBeenCalled();
   });
 

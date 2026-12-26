@@ -197,7 +197,7 @@ export const preguntarABeliaEnVivo = async (
     const { status, message } = falla as { status?: number; message?: string };
     throw { response: { status, data: { message } } };
   }
-  if (!final) throw new Error("La respuesta de BelIA se cortó en el camino.");
+  if (!final) throw new Error("La respuesta de Bela se cortó en el camino.");
   return final;
 };
 

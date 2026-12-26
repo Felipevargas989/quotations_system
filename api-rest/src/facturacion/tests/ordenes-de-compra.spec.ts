@@ -108,7 +108,7 @@ describe('Las órdenes de compra de un evento', () => {
     });
   });
 
-  it('lo que BelIA leyó del comprador viaja con la OC, limpio (paso 2c)', async () => {
+  it('lo que Bela leyó del comprador viaja con la OC, limpio (paso 2c)', async () => {
     const { repo, service } = armar();
     await service.crear(
       'ev-481',
@@ -274,7 +274,7 @@ describe('Las OC salen de Documentos (doc 19 §9.20)', () => {
     };
   };
 
-  it('el PDF que todavía no es una OC lo lee BelIA y queda guardado, tal como lo leyó', async () => {
+  it('el PDF que todavía no es una OC lo lee Bela y queda guardado, tal como lo leyó', async () => {
     const { service, repo, lector } = armar();
     const r = await service.deDocumentos('ev-481', 1, 'felipe');
     expect(lector.leer).toHaveBeenCalledWith('ev-481', 1, 261);
@@ -355,7 +355,7 @@ describe('Las OC salen de Documentos (doc 19 §9.20)', () => {
     ]);
   });
 
-  it('lo que BelIA no pudo leer se dice, sin guardar nada', async () => {
+  it('lo que Bela no pudo leer se dice, sin guardar nada', async () => {
     const sinFecha = armar({ leida: { ...LEIDA, fecha: null } });
     expect(
       (await sinFecha.service.deDocumentos('ev-481', 1, 'felipe')).sinLeer,
@@ -369,11 +369,11 @@ describe('Las OC salen de Documentos (doc 19 §9.20)', () => {
     expect(sinFecha.repo.crear).not.toHaveBeenCalled();
 
     const caida = armar({
-      falla: new BadRequestException('BelIA no pudo leer la orden de compra'),
+      falla: new BadRequestException('Bela no pudo leer la orden de compra'),
     });
     expect(
       (await caida.service.deDocumentos('ev-481', 1, 'felipe')).sinLeer,
-    ).toMatchObject([{ motivo: 'BelIA no pudo leer la orden de compra' }]);
+    ).toMatchObject([{ motivo: 'Bela no pudo leer la orden de compra' }]);
   });
 
   it('la primera lectura no le vuelve a mandar a la IA lo que no pudo leer hace poco; «Emitir DTE» sí (§9.26)', async () => {

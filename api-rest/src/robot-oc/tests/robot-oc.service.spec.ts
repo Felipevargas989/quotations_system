@@ -97,7 +97,7 @@ describe('La puerta del robot de OC', () => {
     expect(ocs.leerAlSubir).not.toHaveBeenCalled();
   });
 
-  it('la sube a Documentos → Órdenes de compra y BelIA la lee', async () => {
+  it('la sube a Documentos → Órdenes de compra y Bela la lee', async () => {
     const { s, repo, ocs, storage } = armar(ENCENDIDO);
     const r = await s.recibir(1, OC, PDF);
     expect(r).toMatchObject({ resultado: 'subida', documento_id: 901 });

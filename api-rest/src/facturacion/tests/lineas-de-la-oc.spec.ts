@@ -151,7 +151,7 @@ describe('El cuadre de la que cierra la OC (§9.37)', () => {
 });
 
 describe('El borrador y la revisión con las líneas de la OC (§9.37)', () => {
-  it('BelIA arma la factura línea por línea, como la OC', () => {
+  it('Bela arma la factura línea por línea, como la OC', () => {
     const { pedida, origenes } = armarBorrador(contexto());
     expect(
       pedida.lineas.map((l) => [l.descripcion, l.cantidad, l.precio]),
@@ -184,7 +184,7 @@ describe('El borrador y la revisión con las líneas de la OC (§9.37)', () => {
   });
 });
 
-describe('BelIA lee las líneas de la OC (§9.37)', () => {
+describe('Bela lee las líneas de la OC (§9.37)', () => {
   const LEIDA = {
     es_orden_de_compra: true,
     numero: '33000132942',

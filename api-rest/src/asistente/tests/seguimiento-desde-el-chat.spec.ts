@@ -106,7 +106,7 @@ describe('El seguimiento desde el chat', () => {
     });
   });
 
-  it('si no entra, BelIA recibe el porqué y no hay tarjeta', async () => {
+  it('si no entra, Bela recibe el porqué y no hay tarjeta', async () => {
     const { chat, guardadas } = armar(
       cotizacion({ quotation_status: QuotationStatus.SOLICITADA }),
     );

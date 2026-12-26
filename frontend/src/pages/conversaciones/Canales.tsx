@@ -10,9 +10,9 @@ import ConfigurarCanal from "./ConfigurarCanal";
 import { CANAL } from "./conversaciones";
 
 const COMO: Record<Canal["belia"], string> = {
-  apagada: "BelIA apagada",
-  sugiere: "BelIA sugiere",
-  sola: "BelIA responde sola",
+  apagada: "Bela apagada",
+  sugiere: "Bela sugiere",
+  sola: "Bela responde sola",
 };
 
 /** Los canales y cómo se atiende cada uno (doc 28 §31). Solo el
@@ -109,7 +109,7 @@ export default function Canales({
               <p className="text-xs text-gray-600">
                 {canal
                   ? "Está desconectado. Para usarlo de nuevo, conéctalo aquí: conserva sus chats y su configuración."
-                  : "Un canal nuevo lo ves solo tú, con BelIA sugiriendo."}
+                  : "Un canal nuevo lo ves solo tú, con Bela sugiriendo."}
               </p>
               {canal?.tipo !== "whatsapp" && (
                 <ConectarPagina alTerminar={refrescar} />

@@ -111,9 +111,9 @@ describe('la hora del recordatorio', () => {
 });
 
 describe('lo que se le escribe', () => {
-  const nuestro = (texto: string, autor_nombre = 'BelIA') => ({
+  const nuestro = (texto: string, autor_nombre = 'Bela') => ({
     sentido: 'sale' as const,
-    autor: autor_nombre === 'BelIA' ? ('belia' as const) : ('afuera' as const),
+    autor: autor_nombre === 'Bela' ? ('belia' as const) : ('afuera' as const),
     autor_nombre,
     estado: 'enviado' as const,
     texto,
@@ -188,7 +188,7 @@ describe('el reloj', () => {
     );
     expect(chats.anotarCierre).toHaveBeenCalledWith(7, 1, 'no_respondio', {
       id: null,
-      nombre: 'BelIA',
+      nombre: 'Bela',
     });
   });
 

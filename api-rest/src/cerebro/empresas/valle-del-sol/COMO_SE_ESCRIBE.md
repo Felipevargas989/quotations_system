@@ -2,7 +2,7 @@
 
 Es la guía de trabajo de los que escriben seguimientos: el botón «✉ Generar
 seguimiento» de Eventia, la skill `correos-cotizaciones-vds` del chat
-(Felipe, 17-10-2026: *"sigue los principios de la skill de correo"*) y BelIA
+(Felipe, 17-10-2026: *"sigue los principios de la skill de correo"*) y Bela
 cuando ayuda con un correo (el cerebro común, 04-11-2026). Antes van lo
 común (`LA_CASA.md`) y lo de Valle del Sol (`EL_COMPLEJO.md`). Cada
 corrección de Felipe se escribe acá, en «Lecciones», y desde el siguiente

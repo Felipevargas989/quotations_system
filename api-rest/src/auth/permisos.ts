@@ -185,7 +185,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     area: 'conversaciones',
     nombre: 'Configurar canales y avisos',
     detalle:
-      'Conectar y desconectar WhatsApp, Messenger e Instagram, elegir cómo atiende BelIA en cada uno y los avisos al equipo.',
+      'Conectar y desconectar WhatsApp, Messenger e Instagram, elegir cómo atiende Bela en cada uno y los avisos al equipo.',
     fabrica: [A],
     derecho: 'conversaciones',
     reservado: true,
@@ -196,9 +196,9 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   {
     clave: 'belia_ensenar',
     area: 'conversaciones',
-    nombre: 'Enseñar a BelIA',
+    nombre: 'Enseñar a Bela',
     detalle:
-      'Escribir las reglas de BelIA y sus respuestas guardadas, aprobar lo que propone aprender y ensayar con ella.',
+      'Escribir las reglas de Bela y sus respuestas guardadas, aprobar lo que propone aprender y ensayar con ella.',
     fabrica: [A],
     derecho: 'conversaciones',
     reservado: true,
@@ -215,9 +215,9 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   {
     clave: 'belia',
     area: 'administracion',
-    nombre: 'BelIA',
+    nombre: 'Bela',
     detalle:
-      'Usar la ventanita de chat de BelIA dentro de Eventia. No tiene que ver con los chats de los clientes.',
+      'Usar la ventanita de chat de Bela dentro de Eventia. No tiene que ver con los chats de los clientes.',
     fabrica: CARGOS,
     derecho: 'asistente',
   },

@@ -261,7 +261,7 @@ export class CotizacionNuevaService {
       // PDF): el pedido va al comentario interno.
       observations: '',
       comentario_interno: datos.pedido?.trim()
-        ? `Lo que pidió el cliente (BelIA, ${aPedidoDe({ usuario_nombre: usuario.full_name?.trim() || null })}): ${datos.pedido.trim()}`
+        ? `Lo que pidió el cliente (Bela, ${aPedidoDe({ usuario_nombre: usuario.full_name?.trim() || null })}): ${datos.pedido.trim()}`
         : null,
       quotation_status: QuotationStatus.SOLICITADA,
       request_type: conServicios

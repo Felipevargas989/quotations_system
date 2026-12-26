@@ -85,7 +85,7 @@ const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
 const DE_QUIEN: { id: ACargoDe; nombre: string }[] = [
   { id: "todos", nombre: "Todo el equipo" },
   { id: "mias", nombre: "Mías" },
-  { id: "belia", nombre: "BelIA" },
+  { id: "belia", nombre: "Bela" },
 ];
 
 function Fila({
@@ -260,12 +260,12 @@ export default function ConversacionesPage() {
         )}
         {permisos.includes("belia_ensenar") && (
           <MenuDeAcciones
-            etiqueta="BelIA"
+            etiqueta="Bela"
             tono="morado"
             desactivado={ensayar.isPending}
             boton={
               <>
-                <Sparkles className="w-4 h-4" /> BelIA
+                <Sparkles className="w-4 h-4" /> Bela
                 <ChevronDown className="w-3.5 h-3.5" />
               </>
             }
@@ -441,7 +441,7 @@ export default function ConversacionesPage() {
                             : de === "mias"
                               ? "No tienes chats a cargo aquí."
                               : de === "belia"
-                                ? "BelIA no está atendiendo chats aquí."
+                                ? "Bela no está atendiendo chats aquí."
                                 : "No tiene chats a cargo aquí."
                           : "No hay canales conectados que puedas ver."}
               </p>

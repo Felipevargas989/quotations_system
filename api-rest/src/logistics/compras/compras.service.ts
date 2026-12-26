@@ -141,7 +141,7 @@ export class ComprasService {
     } catch (error) {
       this.logger.warn(`leer una compra: ${mensajeDe(error)}`);
       throw new BadRequestException(
-        errorDeIA(error, 'BelIA no pudo leer la compra'),
+        errorDeIA(error, 'Bela no pudo leer la compra'),
       );
     }
     const proveedorTexto =

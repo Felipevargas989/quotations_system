@@ -154,7 +154,7 @@ export class EnvioDesdeElChat {
   ): Promise<TarjetaDePropuesta | EnvioSaltado> {
     if (!this.respuestas) {
       throw new ErrorDeHerramienta(
-        'El envío con BelIA no está disponible en este motor.',
+        'El envío con Bela no está disponible en este motor.',
       );
     }
     const q = await this.guardadas.cotizacionParaCambiar(
@@ -511,7 +511,7 @@ export class EnvioDesdeElChat {
   ) {
     if (!this.respuestas) {
       throw new ErrorDeHerramienta(
-        'El envío con BelIA no está disponible en este motor.',
+        'El envío con Bela no está disponible en este motor.',
       );
     }
     if (!e.folios?.length) return this.respuestas.enviar(e, usuario, []);

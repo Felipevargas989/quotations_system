@@ -97,7 +97,7 @@ export class ConversacionService {
     await this.repositorio
       .borrarSinUso(empresa, limiteSinUso())
       .catch((e: unknown) =>
-        this.logger.warn(`BelIA, conversaciones sin uso: ${mensajeDe(e)}`),
+        this.logger.warn(`Bela, conversaciones sin uso: ${mensajeDe(e)}`),
       );
     return { reiniciada: false };
   }

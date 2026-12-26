@@ -311,7 +311,7 @@ export class PropuestasService {
       ['leccion', 'leccion_estado', 'cliente'].includes(p.tipo)
     ) {
       throw new ForbiddenException(
-        'Con el cargo de recepción, BelIA no anota lecciones ni cambia clientes.',
+        'Con el cargo de recepción, Bela no anota lecciones ni cambia clientes.',
       );
     }
     if (p.tipo === 'cotizacion_nueva') {
@@ -501,7 +501,7 @@ export class PropuestasService {
       }
       if (huellaDe(q) !== p.huella_despues) {
         throw new ConflictException(
-          `La N° ${q.quotation_number} cambió después del cambio de BelIA: deshacerlo pisaría lo nuevo. Pídeme el cambio contrario.`,
+          `La N° ${q.quotation_number} cambió después del cambio de Bela: deshacerlo pisaría lo nuevo. Pídeme el cambio contrario.`,
         );
       }
       const despues = p.despues as DespuesGuardado;

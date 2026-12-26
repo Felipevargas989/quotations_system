@@ -33,7 +33,7 @@ export default function CajaDelCliente({
     onSuccess: ({ hizo }) =>
       toast.success(
         hizo === "recordado"
-          ? "Pasaron unas 20 horas: BelIA le escribió"
+          ? "Pasaron unas 20 horas: Bela le escribió"
           : "Pasó el plazo: el chat se cerró solo",
       ),
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo simular")),
@@ -51,10 +51,10 @@ export default function CajaDelCliente({
     >
       <p role="status" className="text-xs text-violet-800 mb-1.5">
         {!atiendeBelia
-          ? "Este chat lo atiende una persona: BelIA ya no contesta sola aquí."
+          ? "Este chat lo atiende una persona: Bela ya no contesta sola aquí."
           : esperando
-            ? "BelIA está preparando su respuesta. Espera 10 segundos por si sigues escribiendo."
-            : "Escribe como si fueras el cliente. BelIA contesta sola."}
+            ? "Bela está preparando su respuesta. Espera 10 segundos por si sigues escribiendo."
+            : "Escribe como si fueras el cliente. Bela contesta sola."}
         {!esperando && (
           <>
             {" "}

@@ -89,7 +89,7 @@ describe('guardar una respuesta', () => {
     expect(repo.guardarRespuesta).not.toHaveBeenCalled();
   });
 
-  it('lo que usa BelIA lo cambia solo el administrador', async () => {
+  it('lo que usa Bela lo cambia solo el administrador', async () => {
     const { servicio, repo } = armar();
     await expect(
       servicio.guardar(VENDEDOR, { ...UNA, belia: true, cuando: 'x' }),
@@ -101,7 +101,7 @@ describe('guardar una respuesta', () => {
     expect(repo.borrarRespuesta).not.toHaveBeenCalled();
   });
 
-  it('para BelIA hay que decir cuándo', async () => {
+  it('para Bela hay que decir cuándo', async () => {
     const { servicio } = armar();
     await expect(
       servicio.guardar(USUARIO, { ...UNA, belia: true, cuando: '  ' }),
@@ -125,7 +125,7 @@ describe('guardar una respuesta', () => {
   });
 });
 
-describe('las que puede usar BelIA', () => {
+describe('las que puede usar Bela', () => {
   const salio = (titulo: string, estado = 'enviado') =>
     [
       { sentido: 'sale', estado, adjuntos: [{ tipo: 'file', titulo }] },

@@ -76,7 +76,7 @@ const elegir = (container: HTMLElement) => {
   fireEvent.change(input, { target: { files: [archivo] } });
 };
 
-describe("FormularioDeRegistro con BelIA", () => {
+describe("FormularioDeRegistro con Bela", () => {
   it("llena monto, fecha y medio marcados, y no guarda nada", async () => {
     leer.mockResolvedValue({
       propuesta: { monto: 1376000, fecha: "2026-12-01", medio: "Cheque" },
@@ -90,7 +90,7 @@ describe("FormularioDeRegistro con BelIA", () => {
       ),
     );
     expect(leer).toHaveBeenCalledWith(expect.any(File), "q1");
-    expect(screen.getAllByText("BelIA lo leyó")).toHaveLength(3);
+    expect(screen.getAllByText("Bela lo leyó")).toHaveLength(3);
     expect(
       screen.getByText(/nada se guarda hasta que confirmes/),
     ).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("FormularioDeRegistro con BelIA", () => {
         "500000|2026-12-01|Transferencia",
       ),
     );
-    expect(screen.getAllByText("BelIA lo leyó")).toHaveLength(1);
+    expect(screen.getAllByText("Bela lo leyó")).toHaveLength(1);
   });
 
   it("si supera el saldo avisa en ámbar sin recortar", async () => {
@@ -169,7 +169,7 @@ describe("El comprobante primero", () => {
     const { container } = render(<Pantalla />);
     elegir(container);
     await waitFor(() =>
-      expect(screen.getByText(/BelIA está leyendo/)).toBeInTheDocument(),
+      expect(screen.getByText(/Bela está leyendo/)).toBeInTheDocument(),
     );
     expect(monto(container)).toBeDisabled();
     expect(container.querySelector('input[type="date"]')).toBeDisabled();
@@ -230,7 +230,7 @@ describe("El comprobante primero", () => {
       await vi.advanceTimersByTimeAsync(15000);
       await waitFor(() => expect(monto(container)).not.toBeDisabled());
       expect(toast.warn).toHaveBeenCalledWith(
-        "BelIA tardó demasiado; llena los datos a mano.",
+        "Bela tardó demasiado; llena los datos a mano.",
       );
       fireEvent.change(monto(container), { target: { value: "70000" } });
       responder({
@@ -298,7 +298,7 @@ describe("Voucher de tarjeta con propina", () => {
     expect(screen.queryByTestId("linea-del-voucher")).toBeNull();
   });
 
-  it("si no cuadra, el aviso de BelIA y el monto queda para corregir a mano", async () => {
+  it("si no cuadra, el aviso de Bela y el monto queda para corregir a mano", async () => {
     leer.mockResolvedValue({
       propuesta: {
         monto: null,

@@ -76,7 +76,7 @@ describe('Respaldos del evento: el vendedor sube los comerciales', () => {
 
 // Doc 19 §9.26 (Felipe, 07-11): «con las órdenes de compra, cada vez que
 // una se suba se debería leer y dejar todo listo para facturar».
-describe('La OC que se sube la lee BelIA por detrás', () => {
+describe('La OC que se sube la lee Bela por detrás', () => {
   const EVENTO = '00000000-0000-0000-0000-000000000000';
   const dto = (category: string) => ({
     quotation_id: EVENTO,

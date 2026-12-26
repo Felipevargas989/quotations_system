@@ -191,7 +191,7 @@ export class QuotationFollowupsService {
   // pero firmada «BelIA», que en el Seguimiento sale con su carita y no con
   // el robot (Felipe, 04-11-2026). Quién lo pidió va en el texto.
   async crearComoBelia(companyId: Company['id'], p: NotaDeLaIA) {
-    return this.crearSinSesion(companyId, 'BelIA', p);
+    return this.crearSinSesion(companyId, 'Bela', p);
   }
 
   // Lo que deja un botón con IA que alguien apretó («✨ Crear con IA», el
@@ -212,7 +212,7 @@ export class QuotationFollowupsService {
             .catch(() => null)
         : null) ?? nombreDelCorreo(user.email);
     const quien = nombre ? `A pedido de ${nombre}` : sinPersona;
-    return this.crearSinSesion(user.company_id, 'BelIA', {
+    return this.crearSinSesion(user.company_id, 'Bela', {
       ...p,
       note: `${quien}: ${conMinuscula(p.note.trim())}`,
     });
@@ -238,7 +238,7 @@ export class QuotationFollowupsService {
     const note = notaDeCambioDeEstado(de, a, motivo);
     try {
       if (!quien?.id) {
-        await this.crearSinSesion(companyId, 'BelIA', {
+        await this.crearSinSesion(companyId, 'Bela', {
           quotation_id: quotationId,
           note,
           tipo: TIPO_CAMBIO_DE_ESTADO,
@@ -271,7 +271,7 @@ export class QuotationFollowupsService {
 
   private async crearSinSesion(
     companyId: Company['id'],
-    autor: 'Asistente' | 'BelIA',
+    autor: 'Asistente' | 'Bela',
     p: NotaDeLaIA,
   ) {
     this.logger.info(

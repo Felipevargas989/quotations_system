@@ -348,7 +348,7 @@ describe('la reserva sola', () => {
   it('en un ensayo es simulada, y manda el monto y el link', async () => {
     const x = armar({ guardadas: [LISTA, HECHA] });
     await x.servicio.turno(1, 7);
-    const yo = expect.objectContaining({ id: null, full_name: 'BelIA' });
+    const yo = expect.objectContaining({ id: null, full_name: 'Bela' });
     expect(x.reservas.reservar).toHaveBeenCalledWith(yo, 7, 3, true);
     expect(x.pagos.crearLink).toHaveBeenCalledWith(yo, 7, 3, true);
     expect(dicho(x.enviar)).toContain('$78.000');
@@ -417,7 +417,7 @@ describe('la reserva sola', () => {
       });
     });
 
-    it('si ya contestó una persona, no se lo devuelve a BelIA', async () => {
+    it('si ya contestó una persona, no se lo devuelve a Bela', async () => {
       const x = armar({ estado: 'persona' });
       Object.assign(x.chat, { vuelve_a: 'nueva', ultimo_sentido: 'sale' });
       x.chats.mensajes.mockResolvedValue([

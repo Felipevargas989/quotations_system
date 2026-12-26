@@ -57,7 +57,7 @@ describe('seccionDeLecciones', () => {
     expect(escribir).not.toContain(PASEOS.texto);
   });
 
-  it('BelIA las lee todas, con para qué vale cada una', () => {
+  it('Bela las lee todas, con para qué vale cada una', () => {
     const conversar =
       seccionDeLecciones([PASEOS, SALUDO, TODAS, CHAT], 'conversar') ?? '';
     expect(conversar).toContain(`${PASEOS.texto} (para armar cotizaciones)`);
@@ -77,7 +77,7 @@ describe('cerebroPara con lo aprendido', () => {
     guardarAprobadas(VALLE_DEL_SOL, [PASEOS]);
     const despues = cerebroPara(VALLE_DEL_SOL, 'armar');
     expect(despues.startsWith(antes)).toBe(true);
-    expect(despues.slice(antes.length)).toContain('# Lo que aprendió BelIA');
+    expect(despues.slice(antes.length)).toContain('# Lo que aprendió Bela');
     expect(despues).toContain(PASEOS.texto);
   });
 

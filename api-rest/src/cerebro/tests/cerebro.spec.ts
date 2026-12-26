@@ -27,7 +27,7 @@ describe('cerebroPara', () => {
     expect(t).not.toContain(ARMA);
   });
 
-  it('BelIA lo lee todo', () => {
+  it('Bela lo lee todo', () => {
     const t = cerebroPara(VALLE_DEL_SOL, 'conversar');
     for (const parte of [CASA, COMPLEJO, ARMA, ESCRIBE]) {
       expect(t).toContain(parte);

@@ -224,7 +224,7 @@ export default function PorFacturar({
       })
       .catch((err) =>
         toast.error(
-          humanizeApiError(err, "BelIA no pudo leer las órdenes de compra."),
+          humanizeApiError(err, "Bela no pudo leer las órdenes de compra."),
         ),
       )
       .finally(() => setLeyendo(0));

@@ -273,8 +273,8 @@ export default function OrdenarPagos({
                 </ul>
               )}
               <p className="text-xs text-gray-400">
-                Cada pago sale de su comprobante leído por BelIA; el efectivo,
-                de lo cargado. El plan de hoy queda guardado como respaldo.
+                Cada pago sale de su comprobante leído por Bela; el efectivo, de
+                lo cargado. El plan de hoy queda guardado como respaldo.
               </p>
             </div>
           )}

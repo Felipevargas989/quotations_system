@@ -253,7 +253,7 @@ describe('se cumple el plazo', () => {
   });
 });
 
-describe('lo que sabe BelIA', () => {
+describe('lo que sabe Bela', () => {
   const VIGENTE = { vence_en: '2099-01-01T00:00:00Z', tarifa: 'Con desayuno' };
   const leer = async (o: Parameters<typeof armar>[0]) =>
     JSON.stringify(await armar(o).servicio.paraBelia(1, 7));
@@ -310,7 +310,7 @@ describe('lo que sabe BelIA', () => {
     );
   });
 
-  it('la pantalla y BelIA a la vez miran Aloha una sola vez', async () => {
+  it('la pantalla y Bela a la vez miran Aloha una sola vez', async () => {
     const { servicio, aloha } = armar({ fila: VIGENTE });
     await Promise.all([servicio.mirar(1, 7), servicio.paraBelia(1, 7)]);
     expect(aloha.reserva).toHaveBeenCalledTimes(1);

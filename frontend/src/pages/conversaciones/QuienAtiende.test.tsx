@@ -56,7 +56,7 @@ const elegir = (nombre: string) =>
   fireEvent.click(screen.getByRole("menuitem", { name: nombre }));
 
 describe("quién atiende el chat", () => {
-  it("se le toma a BelIA", async () => {
+  it("se le toma a Bela", async () => {
     await abrir({ estado: "belia" }, true);
     elegir("Lo tomo yo");
     await waitFor(() =>
@@ -64,15 +64,15 @@ describe("quién atiende el chat", () => {
     );
   });
 
-  it("se le devuelve a BelIA", async () => {
+  it("se le devuelve a Bela", async () => {
     await abrir({ asignada_a: "yo" }, false);
-    elegir("Que siga BelIA");
+    elegir("Que siga Bela");
     await waitFor(() => expect(quienAtiende).toHaveBeenCalledWith(7, "belia"));
   });
 
-  it("no se le deja a BelIA donde no puede", async () => {
+  it("no se le deja a Bela donde no puede", async () => {
     await abrir({}, false, false);
-    expect(screen.queryByRole("menuitem", { name: /BelIA/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Bela/ })).toBeNull();
   });
 
   it("se le toma a otra persona", async () => {

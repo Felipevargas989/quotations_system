@@ -290,11 +290,11 @@ describe("Lo aprobado queda guardado (§9.48, §9.60)", () => {
         {
           ...GUARDADA,
           estado: "armada" as const,
-          aprobada_por_nombre: "BelIA",
+          aprobada_por_nombre: "Bela",
         },
       ],
     });
-    await screen.findByText(/BelIA · /);
+    await screen.findByText(/Bela · /);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Corregir" })).toBeEnabled(),
     );
@@ -336,11 +336,11 @@ describe("Lo aprobado queda guardado (§9.48, §9.60)", () => {
         {
           ...GUARDADA,
           estado: "armada" as const,
-          aprobada_por_nombre: "BelIA",
+          aprobada_por_nombre: "Bela",
         },
       ],
     });
-    await screen.findByText(/BelIA · /);
+    await screen.findByText(/Bela · /);
     expect(screen.getByText("Armada")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Dejar armada/ })).toBeNull();
     expect(
@@ -374,11 +374,11 @@ describe("Lo aprobado queda guardado (§9.48, §9.60)", () => {
         {
           ...GUARDADA,
           estado: "armada" as const,
-          aprobada_por_nombre: "BelIA",
+          aprobada_por_nombre: "Bela",
         },
       ],
     });
-    expect(await screen.findByText(/BelIA · /)).toBeInTheDocument();
+    expect(await screen.findByText(/Bela · /)).toBeInTheDocument();
     // La ventana parte con ella abierta: es la primera por aprobar.
     expect(botonDe("ev-501")).toHaveAttribute("aria-expanded", "true");
     await waitFor(() =>

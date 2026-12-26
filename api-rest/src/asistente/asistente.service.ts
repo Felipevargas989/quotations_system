@@ -320,7 +320,7 @@ export class AsistenteService {
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
           codigo: 'TOPE_DE_BELIA',
-          message: `BelIA llegó a su cupo de US$ ${tope} de este mes. Vuelve el día 1, o pídele a Eventia más cupo.`,
+          message: `Bela llegó a su cupo de US$ ${tope} de este mes. Vuelve el día 1, o pídele a Eventia más cupo.`,
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -493,16 +493,16 @@ export class AsistenteService {
           fallo: falla ? mensajeDe(falla).slice(0, 300) : null,
         })
         .catch((e) =>
-          this.logger.warn(`no pude anotar el uso de BelIA: ${mensajeDe(e)}`),
+          this.logger.warn(`no pude anotar el uso de Bela: ${mensajeDe(e)}`),
         );
     }
     this.logger.info(
-      `BelIA ${falla ? 'falló' : 'respondió'} en ${segundos} s · vueltas ${vueltas + 1} · herramientas ${usadas.join(',') || '-'} · entrada ${uso.entrada} · caché 1h ${uso.cache1h} 5m ${uso.cache5m} leída ${uso.cacheLeida} · salida ${uso.salida} · US$ ${costo.toFixed(4)}`,
+      `Bela ${falla ? 'falló' : 'respondió'} en ${segundos} s · vueltas ${vueltas + 1} · herramientas ${usadas.join(',') || '-'} · entrada ${uso.entrada} · caché 1h ${uso.cache1h} 5m ${uso.cache5m} leída ${uso.cacheLeida} · salida ${uso.salida} · US$ ${costo.toFixed(4)}`,
     );
     if (falla) {
-      this.logger.error(`BelIA: ${mensajeDe(falla)}`);
+      this.logger.error(`Bela: ${mensajeDe(falla)}`);
       throw new ServiceUnavailableException(
-        errorDeIA(falla, 'BelIA no pudo responder'),
+        errorDeIA(falla, 'Bela no pudo responder'),
       );
     }
 
@@ -582,14 +582,14 @@ export class AsistenteService {
         limite: 1,
       }),
       this.choques.listar(usuario).catch((e: unknown): ChoqueDeFecha[] => {
-        this.logger.warn(`BelIA, topes de calendario: ${mensajeDe(e)}`);
+        this.logger.warn(`Bela, topes de calendario: ${mensajeDe(e)}`);
         return [];
       }),
       veComprobantes
         ? this.repositorio
             .comprobantesPorRevisar(empresa)
             .catch((e: unknown): ComprobantePorRevisar[] => {
-              this.logger.warn(`BelIA, comprobantes: ${mensajeDe(e)}`);
+              this.logger.warn(`Bela, comprobantes: ${mensajeDe(e)}`);
               return [];
             })
         : Promise.resolve<ComprobantePorRevisar[]>([]),
@@ -657,7 +657,7 @@ export class AsistenteService {
         rol,
         this.alcance,
       ).catch((e: unknown) => {
-        this.logger.warn(`BelIA, cliente abierto: ${mensajeDe(e)}`);
+        this.logger.warn(`Bela, cliente abierto: ${mensajeDe(e)}`);
         return null;
       });
       if (c) return { texto: c.texto, cotizacion: null, cliente: c.bloque };
@@ -695,7 +695,7 @@ export class AsistenteService {
       await Promise.all(
         numeros.map((numero) =>
           ver.ejecutar({ numero }, ctx).catch((e: unknown) => {
-            this.logger.warn(`BelIA, ficha al día ${numero}: ${mensajeDe(e)}`);
+            this.logger.warn(`Bela, ficha al día ${numero}: ${mensajeDe(e)}`);
             return null;
           }),
         ),
@@ -752,7 +752,7 @@ export class AsistenteService {
       if (e instanceof ErrorDeHerramienta) {
         return { ...base, is_error: true, content: e.message };
       }
-      this.logger.error(`BelIA, herramienta ${h.nombre}: ${mensajeDe(e)}`);
+      this.logger.error(`Bela, herramienta ${h.nombre}: ${mensajeDe(e)}`);
       return {
         ...base,
         is_error: true,

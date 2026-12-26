@@ -61,7 +61,7 @@ describe('limpiarGuia', () => {
 });
 
 describe('seccionDeLaGuia', () => {
-  it('la leen BelIA y los correos; «Crear con IA» y Oportunidades no', () => {
+  it('la leen Bela y los correos; «Crear con IA» y Oportunidades no', () => {
     expect(seccionDeLaGuia([TINAJA], 'conversar')).toContain('## Tinaja');
     expect(seccionDeLaGuia([TINAJA], 'escribir')).toContain('$25.000');
     expect(seccionDeLaGuia([TINAJA], 'armar')).toBeNull();

@@ -1,6 +1,6 @@
 # Lo que sabe toda la IA de Eventia
 
-Esto es lo primero que leen todas las IA de Eventia: BelIA, la ventanilla de
+Esto es lo primero que leen todas las IA de Eventia: Bela, la ventanilla de
 chat; «✨ Crear con IA», que arma cotizaciones; y «✉ Generar seguimiento»,
 que escribe los correos de seguimiento. Después viene lo propio de cada
 empresa y de cada tarea. Una corrección se escribe una sola vez, en el

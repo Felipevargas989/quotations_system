@@ -104,7 +104,7 @@ export class LeccionesDesdeElChat {
       usuario_id: usuario.id,
       usuario_nombre: usuario.full_name?.trim() || null,
       tipo: 'leccion',
-      resumen: 'Una lección para lo que sabe BelIA',
+      resumen: 'Una lección para lo que sabe Bela',
       antes: {},
       despues: { leccion: l },
       huella_antes: 'leccion',
@@ -125,7 +125,7 @@ export class LeccionesDesdeElChat {
       },
       avisos: [
         ensenaABelia(usuario)
-          ? 'Al anotarla queda aprobada: desde la próxima pregunta la leen BelIA, «✨ Crear con IA» y «✉ Generar seguimiento».'
+          ? 'Al anotarla queda aprobada: desde la próxima pregunta la leen Bela, «✨ Crear con IA» y «✉ Generar seguimiento».'
           : 'Al anotarla queda esperando al súper administrador: recién aprobada la leen las IA de Eventia.',
       ],
       se_puede_deshacer: false,
@@ -208,7 +208,7 @@ export class LeccionesDesdeElChat {
       },
       avisos: [
         d.decision === 'aprobar'
-          ? 'Aprobada, la leen desde la próxima pregunta BelIA, «✨ Crear con IA» y «✉ Generar seguimiento».'
+          ? 'Aprobada, la leen desde la próxima pregunta Bela, «✨ Crear con IA» y «✉ Generar seguimiento».'
           : d.decision === 'olvidar'
             ? 'Olvidada, las IA dejan de leerla. Queda anotada: no se borra.'
             : 'Descartada, las IA nunca la leen. Queda anotada: no se borra.',

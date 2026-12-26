@@ -24,7 +24,7 @@ const nombres = (role: UserRole, sin: string[] = [], con: string[] = []) =>
     ],
   } as unknown as User).map((h) => h.nombre);
 
-describe('BelIA y los permisos por cargo', () => {
+describe('Bela y los permisos por cargo', () => {
   it('apagarle Post-Venta a operaciones le saca los pagos y la cobranza', () => {
     expect(nombres(UserRole.OPERACIONES)).toContain('pagos_del_evento');
     const sin = nombres(UserRole.OPERACIONES, ['postventa']);

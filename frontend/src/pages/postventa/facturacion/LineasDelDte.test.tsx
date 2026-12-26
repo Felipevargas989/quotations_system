@@ -36,7 +36,7 @@ describe("La descripción larga", () => {
     ]);
   });
 
-  it("con el texto que trajo BelIA, viene abierta, y «Quitar» la saca del DTE", () => {
+  it("con el texto que trajo Bela, viene abierta, y «Quitar» la saca del DTE", () => {
     const larga =
       "Carro de Palomita, Algodón y Fuente de Frutilla con Chocolate.";
     const onChange = abrir([{ ...LINEA, descripcion_larga: larga }]);

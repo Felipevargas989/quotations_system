@@ -136,7 +136,7 @@ export const choqueConLoServido = (
   const cerrados = diasCerrados(q, hoy);
   if (cerrados <= 0) return null;
   if (cerrados >= diasDelEvento(q)) {
-    return `La N° ${q.quotation_number} ya está en su último día o terminó: BelIA no cambia lo que se está sirviendo.`;
+    return `La N° ${q.quotation_number} ya está en su último día o terminó: Bela no cambia lo que se está sirviendo.`;
   }
   const tocados = diasTocados.filter((d) => d === 0 || d <= cerrados);
   if (tocados.length === 0) return null;

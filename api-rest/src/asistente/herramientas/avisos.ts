@@ -34,7 +34,7 @@ const MAX = 20;
 export const avisosDeHoy: Herramienta = {
   nombre: 'avisos_de_hoy',
   descripcion:
-    'Lo importante de hoy, lo que hace que BelIA avise: los compromisos de seguimiento que ' +
+    'Lo importante de hoy, lo que hace que Bela avise: los compromisos de seguimiento que ' +
     'vencen hoy, los requerimientos que llegaron hoy, las cotizaciones con tope de calendario ' +
     '(se topan con un evento aceptado) y, para operaciones y administración, los comprobantes ' +
     'del portal que nadie ha revisado y los clientes que parecen mal clasificados (con lo ' +

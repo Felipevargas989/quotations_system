@@ -176,7 +176,7 @@ export class AsistenteController {
     this.logger.info(`POST /asistente/propuestas/${id}/sale-igual`);
     if (!this.envioDelChat) {
       throw new ServiceUnavailableException(
-        'El envío con BelIA no está en este motor.',
+        'El envío con Bela no está en este motor.',
       );
     }
     return this.envioDelChat.saleIgual(user, id, body.motivo);
@@ -201,5 +201,5 @@ const mensajeHttp = (e: unknown): string => {
     const m = typeof r === 'string' ? r : (r as { message?: unknown }).message;
     if (typeof m === 'string' && m) return m;
   }
-  return 'BelIA no pudo responder. Intenta de nuevo en un rato.';
+  return 'Bela no pudo responder. Intenta de nuevo en un rato.';
 };
