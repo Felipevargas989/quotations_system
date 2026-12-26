@@ -2434,10 +2434,13 @@ laboratorio.
 Felipe pidió que los avisos del equipo le lleguen también a Camila, y que cada quien conteste
 su «ok». Rama `avisos-a-varios`, migración 280. En el laboratorio.
 
-- En Canales → «Avisos al equipo», **«Agregar a otra persona»**: nombre y WhatsApp, hasta cinco
-  además del principal. Todos reciben lo mismo y a la misma hora.
+- En Canales → «Avisos al equipo», **«Quiénes los reciben»**: nombre y WhatsApp, hasta seis.
+  Todos reciben lo mismo y a la misma hora.
+- **Nadie es el principal** (migración 281). Felipe, al verlo: *«Deberían ser ambas personas
+  iguales»*. El teléfono de `avisos_al_equipo` pasó a la lista; esa columna y su `escribio_en`
+  quedaron sin uso.
 - **Las 24 horas son de cada teléfono** (`telefonos_de_avisos.escribio_en`): el «ok» de una
   persona no abre la ventana de otra. La primera vez hay que escribirle «aviso» a Bela.
 - Los textos se arman una vez para todos. Un envío que falla no frena a los demás, y se ve al
-  lado de su nombre. En `avisos_enviados`, la clave de los demás termina en `#id`.
+  lado de su nombre. En `avisos_enviados`, la clave termina en `#id`.
 - Lo que escriba cualquiera de esos teléfonos a ese canal no entra a la bandeja (§46).

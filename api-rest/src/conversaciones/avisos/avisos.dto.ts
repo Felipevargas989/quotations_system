@@ -9,7 +9,7 @@ import {
   Min,
 } from 'class-validator';
 
-/** Otro teléfono que también los recibe (doc 28 §81). */
+/** Quien los recibe (doc 28 §81). */
 export class TelefonoDeAvisosDto {
   @IsString()
   @Matches(/\S/, { message: 'Escribe el nombre.' })
@@ -23,9 +23,6 @@ export class TelefonoDeAvisosDto {
 export class AvisosDto {
   @IsInt()
   canal_id: number;
-
-  @Matches(/^[+\d\s()-]{8,25}$/, { message: 'Revisa el teléfono.' })
-  telefono: string;
 
   @IsInt()
   @Min(6)

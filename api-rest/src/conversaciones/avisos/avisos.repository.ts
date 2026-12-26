@@ -6,7 +6,6 @@ import type { EventoDelDia, NotaConFecha, Viva } from './textos';
 export interface ConfigDeAvisos {
   company_id: number;
   canal_id: number;
-  telefono: string;
   hora: number;
   activo: boolean;
   dia: boolean;
@@ -15,23 +14,20 @@ export interface ConfigDeAvisos {
   restaurante: boolean;
   contingencias: boolean;
   hora_restaurante: number;
-  escribio_en: string | null;
 }
 
-/** Otro teléfono que también los recibe, con sus propias 24 horas (§81). */
-export interface OtroTelefono {
+/** Quien los recibe, con sus propias 24 horas (§81). */
+export interface TelefonoDeAvisos {
   id: number;
   nombre: string;
   telefono: string;
   escribio_en: string | null;
 }
 
-/** A quién le sale: el de la configuración, u otro. */
-export type Destino = ConfigDeAvisos & { otro?: OtroTelefono };
+export type Destino = ConfigDeAvisos & TelefonoDeAvisos;
 
-/** Lo que distingue en `avisos_enviados` lo mandado a otro teléfono. */
-export const marcaDe = (otro?: Pick<OtroTelefono, 'id'>) =>
-  otro ? `#${String(otro.id)}` : '';
+/** Con lo que termina en `avisos_enviados` lo mandado a cada teléfono. */
+export const marcaDe = (t: Pick<TelefonoDeAvisos, 'id'>) => `#${String(t.id)}`;
 
 export interface ChatQueEspera {
   id: number;
@@ -73,9 +69,7 @@ export class AvisosRepository {
 
   async guardar(
     companyId: number,
-    c: Partial<Omit<ConfigDeAvisos, 'company_id' | 'escribio_en'>> & {
-      escribio_en?: null;
-    },
+    c: Omit<Partial<ConfigDeAvisos>, 'company_id'>,
   ): Promise<void> {
     const { error } = await this.db.from('avisos_al_equipo').upsert(
       {
@@ -88,32 +82,29 @@ export class AvisosRepository {
     if (error) throw error;
   }
 
-  async escribio(
-    companyId: number,
-    cuando: string,
-    otro?: number,
-  ): Promise<void> {
-    const q = this.db
-      .from(otro ? 'telefonos_de_avisos' : 'avisos_al_equipo')
+  async escribio(companyId: number, id: number, cuando: string): Promise<void> {
+    const { error } = await this.db
+      .from('telefonos_de_avisos')
       .update({ escribio_en: cuando })
-      .eq('company_id', companyId);
-    const { error } = await (otro ? q.eq('id', otro) : q);
+      .eq('company_id', companyId)
+      .eq('id', id);
     if (error) throw error;
   }
 
-  async otros(companyId: number): Promise<OtroTelefono[]> {
+  async telefonos(companyId: number): Promise<TelefonoDeAvisos[]> {
     const { data, error } = await this.db
       .from('telefonos_de_avisos')
       .select('id, nombre, telefono, escribio_en')
       .eq('company_id', companyId)
+      .order('created_at')
       .order('id');
     if (error) throw error;
-    return (data ?? []) as OtroTelefono[];
+    return (data ?? []) as TelefonoDeAvisos[];
   }
 
-  async agregarOtro(
+  async agregar(
     companyId: number,
-    o: Pick<OtroTelefono, 'nombre' | 'telefono'>,
+    o: Pick<TelefonoDeAvisos, 'nombre' | 'telefono'>,
   ): Promise<void> {
     const { error } = await this.db
       .from('telefonos_de_avisos')
@@ -121,7 +112,7 @@ export class AvisosRepository {
     if (error) throw error;
   }
 
-  async quitarOtro(companyId: number, id: number): Promise<void> {
+  async quitar(companyId: number, id: number): Promise<void> {
     const { error } = await this.db
       .from('telefonos_de_avisos')
       .delete()
@@ -131,7 +122,7 @@ export class AvisosRepository {
   }
 
   /** Se eligió otro WhatsApp para mandarlos: nadie le ha escrito a ese. */
-  async cerrarOtros(companyId: number): Promise<void> {
+  async cerrarVentanas(companyId: number): Promise<void> {
     const { error } = await this.db
       .from('telefonos_de_avisos')
       .update({ escribio_en: null })
@@ -181,18 +172,14 @@ export class AvisosRepository {
 
   async ultimo(
     companyId: number,
-    otro?: OtroTelefono,
+    t: Pick<TelefonoDeAvisos, 'id'>,
   ): Promise<{ error: string | null; created_at: string } | null> {
-    const q = this.db
+    const { data, error } = await this.db
       .from('avisos_enviados')
       .select('error, created_at')
       .eq('company_id', companyId)
-      .not('clave', 'like', 'toque:%');
-    const { data, error } = await (
-      otro
-        ? q.like('clave', `%${marcaDe(otro)}`)
-        : q.not('clave', 'like', '%#%')
-    )
+      .not('clave', 'like', 'toque:%')
+      .like('clave', `%${marcaDe(t)}`)
       .order('id', { ascending: false })
       .limit(1)
       .maybeSingle();
