@@ -42,10 +42,18 @@ import {
   type RespuestaParaBelia,
 } from '../respuestas-guardadas.service';
 import {
+  conSusArchivos,
+  leerArchivos,
+  loPrivadoQueSale,
+  notasParaBelia,
+  type ArchivoLeido,
+} from './lo-que-adjuntaron';
+import {
   comoSalio,
   CONSULTAR_CABANAS,
   conSuNombre,
   conversacionParaBelia,
+  enChile,
   enlacesDe,
   ESQUEMA,
   INSTRUCCIONES,
@@ -235,13 +243,16 @@ export class SugerenciasService {
     ].join('\n\n---\n\n');
     const modelo = this.modelo;
     try {
-      const [suya, suCotizacion, puede, tipo, cerrados] = await Promise.all([
-        this.pagos.paraBelia(companyId, chatId),
-        this.cotizaciones.paraBelia(companyId, chatId),
-        this.cotizaciones.seCotiza(companyId),
-        this.guardadas.paraBelia(companyId, mensajes),
-        this.choques.diasCerrados(companyId),
-      ]);
+      const [suya, suCotizacion, puede, tipo, cerrados, notas, archivos] =
+        await Promise.all([
+          this.pagos.paraBelia(companyId, chatId),
+          this.cotizaciones.paraBelia(companyId, chatId),
+          this.cotizaciones.seCotiza(companyId),
+          this.guardadas.paraBelia(companyId, mensajes),
+          this.choques.diasCerrados(companyId),
+          this.chats.notas(chatId, companyId),
+          leerArchivos(mensajes, (ruta) => this.chats.bajarPdf(ruta)),
+        ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
       const { r, precios, reserva, evento, late } = await this.conversar(
@@ -259,6 +270,8 @@ export class SugerenciasService {
           telefono: this.cotizaciones.telefonoDe(canal, chat),
           tipo,
           cerrados,
+          notas: notasParaBelia(notas, enChile),
+          archivos,
         },
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
@@ -307,6 +320,25 @@ export class SugerenciasService {
       if (late) await this.lates.guardar(companyId, chatId, late);
       if (evento && !empresa)
         await this.cotizaciones.guardar(companyId, chatId, mensajeId, evento);
+      const avisos = [
+        ...loPrivadoQueSale(
+          texto,
+          notas.map((n) => n.texto),
+          sabe,
+        ),
+        ...loQueHayQueRevisar(
+          texto,
+          sabe,
+          precios,
+          [
+            ...(suya?.enlaces ?? []),
+            ...tipo.flatMap((t) => enlacesDe(t.texto)),
+          ],
+          mensajes
+            .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
+            .flatMap((m) => montosDe(m.texto ?? '')),
+        ),
+      ];
       const s = {
         mensaje_id: mensajeId,
         accion,
@@ -329,18 +361,7 @@ export class SugerenciasService {
         respuesta_id:
           tipo.find((t) => t.id === escrito.respuesta && !t.ya_salio)?.id ??
           null,
-        avisos: loQueHayQueRevisar(
-          texto,
-          sabe,
-          precios,
-          [
-            ...(suya?.enlaces ?? []),
-            ...tipo.flatMap((t) => enlacesDe(t.texto)),
-          ],
-          mensajes
-            .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
-            .flatMap((m) => montosDe(m.texto ?? '')),
-        ),
+        avisos,
         modelo,
         created_at: leida,
       } as const;
@@ -374,6 +395,9 @@ export class SugerenciasService {
       tipo: RespuestaParaBelia[];
       /** Días en que el recinto es solo de un evento (§82). */
       cerrados: string[];
+      /** Lo que anotó el equipo y lo que se mandaron (§89). */
+      notas: ReturnType<typeof notasParaBelia>;
+      archivos: ArchivoLeido[];
     },
   ): Promise<{
     r: Anthropic.Message;
@@ -391,65 +415,88 @@ export class SugerenciasService {
     let reserva: DatosDeReserva | undefined;
     let evento: DatosDelEvento | undefined;
     let late: PedidoDeLate | undefined;
+    const loQueLee = (archivos: ArchivoLeido[]) =>
+      conSusArchivos(
+        conversacionParaBelia(
+          mensajes,
+          {
+            ...(suyo.cerrados.length && {
+              cerrado_al_publico: suyo.cerrados.map(conSuNombre),
+            }),
+            ...(suya && { reserva_de_este_chat: suya.datos }),
+            ...(cotizacion && { cotizacion_de_este_chat: cotizacion.datos }),
+            ...(suyo.notas.length && { notas_internas: suyo.notas }),
+            ...(telefono && { telefono_del_chat: 'lo tenemos' }),
+            ...(tipo.some((t) => t.ya_salio) && {
+              pdf_ya_enviado: tipo.filter((t) => t.ya_salio).map((t) => t.id),
+            }),
+          },
+          undefined,
+          archivos.map((a) => a.ruta),
+        ),
+        archivos,
+      );
     const messages: Anthropic.MessageParam[] = [
-      {
-        role: 'user',
-        content: conversacionParaBelia(mensajes, {
-          ...(suyo.cerrados.length && {
-            cerrado_al_publico: suyo.cerrados.map(conSuNombre),
-          }),
-          ...(suya && { reserva_de_este_chat: suya.datos }),
-          ...(cotizacion && { cotizacion_de_este_chat: cotizacion.datos }),
-          ...(telefono && { telefono_del_chat: 'lo tenemos' }),
-          ...(tipo.some((t) => t.ya_salio) && {
-            pdf_ya_enviado: tipo.filter((t) => t.ya_salio).map((t) => t.id),
-          }),
-        }),
-      },
+      { role: 'user', content: loQueLee(suyo.archivos) },
     ];
     for (let vuelta = 0; ; vuelta++) {
       const inicio = Date.now();
-      const r = await this.cliente().messages.create({
-        model: modelo,
-        max_tokens: 8000,
-        thinking: { type: 'adaptive' },
-        output_config: {
-          effort: 'medium',
-          format: jsonSchemaOutputFormat(ESQUEMA),
-        },
-        tools: [
-          CONSULTAR_CABANAS,
-          PREPARAR_RESERVA,
-          LATE_CHECKOUT,
-          ...(puede ? [VER_FECHA, prepararCotizacion(puede)] : []),
-        ],
-        // Con las consultas gastadas, contesta con lo que tiene.
-        tool_choice: { type: vuelta < TOPE_DE_CONSULTAS ? 'auto' : 'none' },
-        system: [
-          {
-            type: 'text',
-            text: `${INSTRUCCIONES}\n\n---\n\n${sabe}`,
-            cache_control: { type: 'ephemeral', ttl: '1h' },
+      const pedir = () =>
+        this.cliente().messages.create({
+          model: modelo,
+          max_tokens: 8000,
+          thinking: { type: 'adaptive' },
+          output_config: {
+            effort: 'medium',
+            format: jsonSchemaOutputFormat(ESQUEMA),
           },
-          ...(suyo.porCorreo
-            ? [{ type: 'text' as const, text: POR_CORREO }]
-            : []),
-          // Aparte y también en la caché: pueden ser muchas, y son las mismas
-          // para todos los chats del canal (§49).
-          ...(tipo.length
-            ? [
-                {
-                  type: 'text' as const,
-                  text: respuestasParaBelia(tipo),
-                  cache_control: {
-                    type: 'ephemeral' as const,
-                    ttl: '1h' as const,
+          tools: [
+            CONSULTAR_CABANAS,
+            PREPARAR_RESERVA,
+            LATE_CHECKOUT,
+            ...(puede ? [VER_FECHA, prepararCotizacion(puede)] : []),
+          ],
+          // Con las consultas gastadas, contesta con lo que tiene.
+          tool_choice: { type: vuelta < TOPE_DE_CONSULTAS ? 'auto' : 'none' },
+          system: [
+            {
+              type: 'text',
+              text: `${INSTRUCCIONES}\n\n---\n\n${sabe}`,
+              cache_control: { type: 'ephemeral', ttl: '1h' },
+            },
+            ...(suyo.porCorreo
+              ? [{ type: 'text' as const, text: POR_CORREO }]
+              : []),
+            // Aparte y también en la caché: pueden ser muchas, y son las mismas
+            // para todos los chats del canal (§49).
+            ...(tipo.length
+              ? [
+                  {
+                    type: 'text' as const,
+                    text: respuestasParaBelia(tipo),
+                    cache_control: {
+                      type: 'ephemeral' as const,
+                      ttl: '1h' as const,
+                    },
                   },
-                },
-              ]
-            : []),
-        ],
-        messages,
+                ]
+              : []),
+          ],
+          messages,
+        });
+      // Un archivo que la IA no acepta no deja al cliente sin respuesta.
+      const r = await pedir().catch((error: unknown) => {
+        if (
+          vuelta ||
+          !suyo.archivos.length ||
+          !(error instanceof Anthropic.BadRequestError)
+        )
+          throw error;
+        this.logger.warn(
+          `chat ${chatId}: sin sus archivos, ${mensajeDe(error)}`,
+        );
+        messages[0].content = loQueLee([]);
+        return pedir();
       });
       const uso = usoDeLaRespuesta(r.usage);
       void this.usoDeIa.anotar({
