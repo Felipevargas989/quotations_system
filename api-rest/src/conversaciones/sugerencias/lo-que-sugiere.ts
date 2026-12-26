@@ -75,6 +75,7 @@ Devuelve:
 - nota: solo al pasar, una frase de hasta 20 palabras para recepción: qué tiene que hacer. «Confirmar si hay tinaja hoy a las 21:00.» No repitas lo que se lee en el chat ni cuentes qué respondiste. Si no, vacío.
 - puede_seguir: solo importa al pasar. true si lo único que falta es un dato que tiene que confirmar recepción y puedes seguir contestando lo demás; también si pidió una rebaja: esa la ve recepción y tú sigues con lo demás. false si pidió una persona, reclama, quiere cambiar o cancelar algo, habla de un pago, una transferencia o un comprobante, o escribe por una institución.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
+- se_ensena: true solo si lo de no_supo es del negocio y su respuesta va a servir igual a otros clientes dentro de un mes: un precio, un horario, qué hay, qué se puede, una condición o una promoción. «Si hay quinchos», «Si el restaurante abre los feriados». false si depende del momento, de un día o de este cliente: cuánta gente hay hoy, si queda cupo o tinaja mañana, su reserva, su cotización, su pago o su devolución, o un mensaje que no se entendió. Con no_supo vacío, false.
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
 - es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.
 - se_despide: true solo si el cliente da por terminada la conversación (agradece, se despide o dice que lo verá después) y no queda ninguna pregunta, dato ni gestión pendiente de su lado ni del nuestro. Un «gracias» en medio de una reserva o de una cotización que sigue es false.
@@ -249,6 +250,7 @@ export const ESQUEMA = {
     texto: { type: 'string' },
     nota: { type: 'string' },
     no_supo: { type: 'string' },
+    se_ensena: { type: 'boolean' },
     se_apoya_en: { type: 'string' },
     puede_seguir: { type: 'boolean' },
     es_empresa: { type: 'boolean' },
@@ -261,6 +263,7 @@ export const ESQUEMA = {
     'nota',
     'puede_seguir',
     'no_supo',
+    'se_ensena',
     'se_apoya_en',
     'es_empresa',
     'se_despide',

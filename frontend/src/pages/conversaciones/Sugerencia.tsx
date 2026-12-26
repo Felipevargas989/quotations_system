@@ -143,7 +143,7 @@ export default function Sugerencia({
                 onClick={() => setDato("")}
                 className="ml-2 font-medium text-violet-700 hover:underline disabled:opacity-50"
               >
-                Enseñarle
+                {s.no_supo_visto_en ? "Darle el dato" : "Enseñarle"}
               </button>
             )}
           </p>
@@ -153,7 +153,7 @@ export default function Sugerencia({
             className="mt-2 rounded-lg border border-violet-200 bg-white p-2"
             onSubmit={(e) => {
               e.preventDefault();
-              conDato.mutate({ s: s.id, guardar: true });
+              conDato.mutate({ s: s.id, guardar: !s.no_supo_visto_en });
             }}
           >
             <textarea
@@ -176,13 +176,15 @@ export default function Sugerencia({
               >
                 Solo esta vez
               </button>
-              <button
-                type="submit"
-                disabled={ocupada || falta}
-                className="whitespace-nowrap rounded-lg bg-violet-600 px-3 py-1 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50"
-              >
-                {conDato.isPending ? "Escribiendo…" : "Enseñar"}
-              </button>
+              {!s.no_supo_visto_en && (
+                <button
+                  type="submit"
+                  disabled={ocupada || falta}
+                  className="whitespace-nowrap rounded-lg bg-violet-600 px-3 py-1 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50"
+                >
+                  {conDato.isPending ? "Escribiendo…" : "Enseñar"}
+                </button>
+              )}
             </div>
           </form>
         )}

@@ -271,6 +271,7 @@ export class SugerenciasService {
         es_empresa?: boolean;
         puede_seguir?: boolean;
         se_despide?: boolean;
+        se_ensena?: boolean;
         respuesta?: number;
       };
       const texto = escrito.texto.trim();
@@ -312,6 +313,10 @@ export class SugerenciasService {
         se_despide: accion === 'responder' && escrito.se_despide === true,
         es_empresa: empresa,
         no_supo: noSupo || null,
+        // Lo de este cliente o de este día no se enseña: no va a la lista.
+        ...(noSupo && escrito.se_ensena === false
+          ? { no_supo_visto_en: leida }
+          : {}),
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         // Solo una de las que se le mostraron.
         respuesta_id:
