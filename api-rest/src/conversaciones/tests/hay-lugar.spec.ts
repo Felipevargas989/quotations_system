@@ -82,6 +82,12 @@ it('por el día no mira cabañas; con exclusividad de otro, no hay lugar', async
     () => [{ ...JOKER, exclusiva: true }],
   );
   expect((await servicio.ver(1, dia)).hay).toBe('no');
+  // Si se alojan, un día exclusivo de otro lo decide una persona (§82).
+  const conCabanas = armar(
+    () => 64,
+    () => [{ ...JOKER, exclusiva: true }],
+  );
+  expect((await conCabanas.servicio.ver(1, GRUPO)).hay).toBe('revisar');
 });
 
 it.each([[null], [new Error('caído')]])(

@@ -241,6 +241,11 @@ export default function NegocioPage() {
     }
     try {
       if (nuevo === QuotationStatus.ACEPTADA) {
+        const freno = choquesDeFecha.frenoAlAceptar(fila.id);
+        if (freno) {
+          toast.error(freno);
+          return;
+        }
         // Con un plan que no cubre el total (un anulado que se vuelve a
         // aceptar guarda solo lo pagado) se abre el editor para completarlo
         // (28-10-2026, caso 703); con el plan completo, solo cambia el estado.

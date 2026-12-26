@@ -20,4 +20,11 @@ export class UpdateQuotationDto extends PartialType(CreateQuotationDto) {
   @IsOptional()
   @IsBoolean()
   exclusividad?: boolean;
+
+  /** Al prender la exclusividad con una estadía aceptada esos días: ya
+   *  contestaron que pueden ir juntas (doc 28 §82). No es columna: el
+   *  controller lo saca antes de guardar. */
+  @IsOptional()
+  @IsBoolean()
+  exclusividad_con_estadias?: boolean;
 }

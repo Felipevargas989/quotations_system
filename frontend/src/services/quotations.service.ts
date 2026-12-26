@@ -317,6 +317,10 @@ export type ChoqueDeFecha = {
     hasta: string;
     exclusiva: boolean;
   };
+  /** Por exclusividad no pueden ir juntas: sin «Sí, puede seguir». */
+  bloquea: boolean;
+  /** Por qué no se puede aceptar con este tope; `null` si solo avisa. */
+  freno: string | null;
 };
 
 /** Los topes de calendario de la empresa. */

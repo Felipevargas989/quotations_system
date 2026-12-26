@@ -37,8 +37,10 @@ export type CotizacionDelChoque = {
   event_date: string | null;
   event_end_date: string | null;
   cliente: string | null;
-  /** Solo de la aceptada: trae la exclusividad del catálogo. */
+  /** El recinto es solo de ella (`esExclusiva`). */
   exclusiva?: boolean;
+  /** Es una estadía (`esEstadia`): puede convivir con una exclusiva. */
+  estadia?: boolean;
 };
 
 export type DecisionGuardada = {
@@ -65,6 +67,11 @@ export type ChoqueDeFecha = {
   quotation_id: string;
   quotation_number: number;
   aceptada: AceptadaQueChoca;
+  /** Por exclusividad no pueden ir juntas: no hay «Sí, puede seguir». */
+  bloquea: boolean;
+  /** Por qué no se puede aceptar mientras siga el tope; sin exclusividad de
+   *  por medio, `null`: el tope avisa y no frena. */
+  freno: string | null;
 };
 
 export type Rango = { desde: string; hasta: string };
@@ -97,6 +104,10 @@ export const esExclusiva = (q: {
   items?: unknown;
 }): boolean => q.exclusividad === true || tieneExclusividad(q.items);
 
+/** La estadía sale del tipo de evento («Estadía y Alimentación»). */
+export const esEstadia = (tipo: string | null | undefined): boolean =>
+  /estad[ií]a/i.test(tipo ?? '');
+
 const TOPE_DE_DIAS_CERRADOS = 90;
 
 /** Los días, desde hoy, en que el recinto es solo de un evento: AAAA-MM-DD,
@@ -125,8 +136,12 @@ export function diasCerrados(
 
 /** Los topes de calendario: cada viva con cada aceptada cuyas fechas se
  *  topan (desde hoy en adelante), menos los que ya se revisaron con «Sí,
- *  puede seguir» y esas mismas fechas. Con una exclusiva no hay «puede
- *  seguir» que valga (doc 28 §82). Primero los más próximos. */
+ *  puede seguir» y esas mismas fechas. Primero los más próximos.
+ *
+ *  UN DÍA EXCLUSIVO ES DE UN SOLO EVENTO (doc 28 §82): si cualquiera de las
+ *  dos es exclusiva, la otra solo puede ir si es una estadía, y ahí se
+ *  pregunta con «Sí, puede seguir». Si es otro evento, no hay «puede
+ *  seguir» que valga. */
 export function choquesDe(p: {
   vivas: CotizacionDelChoque[];
   aceptadas: CotizacionDelChoque[];
@@ -147,8 +162,11 @@ export function choquesDe(p: {
       if (!rv || rv.hasta < p.hoy) continue;
       if (!(rv.desde <= ra.hasta && ra.desde <= rv.hasta)) continue;
       const d = decididas.get(`${v.id}|${a.id}`);
+      const bloquea =
+        (Boolean(a.exclusiva) && !v.estadia) ||
+        (Boolean(v.exclusiva) && !a.estadia);
       if (
-        !a.exclusiva &&
+        !bloquea &&
         d &&
         d.decision === 'puede_seguir' &&
         d.fechas_viva === textoDelRango(rv) &&
@@ -156,17 +174,21 @@ export function choquesDe(p: {
       ) {
         continue;
       }
+      const aceptada: AceptadaQueChoca = {
+        id: a.id,
+        numero: a.quotation_number,
+        cliente: a.cliente,
+        desde: ra.desde,
+        hasta: ra.hasta,
+        exclusiva: Boolean(a.exclusiva),
+      };
       choques.push({
         quotation_id: v.id,
         quotation_number: v.quotation_number,
-        aceptada: {
-          id: a.id,
-          numero: a.quotation_number,
-          cliente: a.cliente,
-          desde: ra.desde,
-          hasta: ra.hasta,
-          exclusiva: Boolean(a.exclusiva),
-        },
+        aceptada,
+        bloquea,
+        freno:
+          a.exclusiva || v.exclusiva ? frenoAlAceptar(aceptada, bloquea) : null,
       });
     }
   }
@@ -187,6 +209,17 @@ export const fechasDelTope = (a: { desde: string; hasta: string }): string =>
 /** «Santo Tomás (N° 481)». */
 export const nombreDeLaAceptada = (a: AceptadaQueChoca): string =>
   `${a.cliente?.trim() ?? 'otro evento'} (N° ${a.numero})`;
+
+/** Lo que lee quien intenta aceptarla. */
+function frenoAlAceptar(a: AceptadaQueChoca, bloquea: boolean): string {
+  const quien = `${nombreDeLaAceptada(a)}, ${fechasDelTope(a)}`;
+  if (!bloquea) {
+    return `Con exclusividad de por medio hay que confirmar: choca con ${quien}. Si pueden hacerse juntos, aprieta primero «Sí, puede seguir» en el tope de calendario.`;
+  }
+  return a.exclusiva
+    ? `Esa fecha es exclusiva de ${quien}: cambia la fecha o cierra esta cotización.`
+    : `Esta cotización lleva exclusividad y ya está aceptado ${quien}: cambia la fecha o quita la exclusividad.`;
+}
 
 /** La línea de la bitácora de la cotización viva, sin cifras. */
 export function notaDelChoque(a: AceptadaQueChoca): string {

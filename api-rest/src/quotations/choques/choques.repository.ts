@@ -14,6 +14,7 @@ export type FilaDelChoque = {
   quotation_status: string;
   event_date: string | null;
   event_end_date: string | null;
+  event_type?: string | null;
   items?: unknown;
   /** El interruptor de la ficha (migración 282). */
   exclusividad?: boolean | null;
@@ -21,7 +22,7 @@ export type FilaDelChoque = {
 };
 
 const COLUMNAS =
-  'id, quotation_number, quotation_status, event_date, event_end_date, clients(name)';
+  'id, quotation_number, quotation_status, event_date, event_end_date, event_type, items, exclusividad, clients(name)';
 
 @Injectable()
 export class ChoquesRepository {
@@ -57,13 +58,12 @@ export class ChoquesRepository {
     companyId: number,
     estados: string[],
     desde: string,
-    conItems = false,
   ): Promise<FilaDelChoque[]> {
     const db = this.supabase.client;
     return this.todas<FilaDelChoque>((d, h) =>
       db
         .from('quotations')
-        .select(conItems ? `${COLUMNAS}, items, exclusividad` : COLUMNAS)
+        .select(COLUMNAS)
         .eq('company_id', companyId)
         .eq('request_type', 'cotizacion')
         .in('quotation_status', estados)
@@ -77,7 +77,7 @@ export class ChoquesRepository {
   async una(companyId: number, id: string): Promise<FilaDelChoque | null> {
     const { data, error } = await this.supabase.client
       .from('quotations')
-      .select(`${COLUMNAS}, items, exclusividad`)
+      .select(COLUMNAS)
       .eq('company_id', companyId)
       .eq('id', id)
       .maybeSingle();
