@@ -1,4 +1,5 @@
 import type {
+  LateCheckout,
   Mensaje,
   ReservaDelChat,
 } from "../../services/conversaciones.service";
@@ -27,14 +28,15 @@ export const cuandoVence = (momento: string) =>
 export const pasoDeLaReserva = (r?: ReservaDelChat | null) =>
   !r || r.estado === "preparada" || r.estado === "creando"
     ? ""
-    : `${r.estado}${r.link_pago ? " con link" : ""}`;
+    : [r.estado, r.link_pago && "con link", r.late && `late ${r.late.estado}`]
+        .filter(Boolean)
+        .join(" ");
 
 /** Si al cliente ya le salió el link: no se ofrece mandarlo de nuevo. */
 export const linkMandado = (
-  r: ReservaDelChat,
+  { link_pago: link }: { link_pago: string | null },
   mensajes: Pick<Mensaje, "sentido" | "estado" | "texto">[],
 ) => {
-  const link = r.link_pago;
   return (
     !!link &&
     mensajes.some(
@@ -59,3 +61,45 @@ export const quedoAtras = (
     Date.parse(ultimo.enviado_en) > Date.parse(r.resuelta_en)
   );
 };
+
+export const ESTADO_DEL_LATE: Record<LateCheckout["estado"], string> = {
+  pedido: "Por confirmar",
+  cobrando: "Cobrando…",
+  por_revisar: "Revísalo en Aloha",
+  por_pagar: "Falta el pago",
+  pagado: "Pagado",
+  rechazado: "No se pudo",
+  anulado: "Anulado",
+};
+
+type Salido = Pick<Mensaje, "sentido" | "estado" | "texto" | "enviado_en">[];
+
+/** Si el equipo tiene algo que decidir: solo entonces la reserva ocupa el chat
+ *  sin que la abran (doc 28 §80). */
+export const porDecidir = (
+  r: ReservaDelChat,
+  mensajes: Salido,
+  ahora = Date.now(),
+) => {
+  if (r.estado === "liberada") return !quedoAtras(r, mensajes);
+  if (r.estado === "reservada")
+    return (
+      !linkMandado(r, mensajes) ||
+      (!!r.vence_en && Date.parse(r.vence_en) < ahora)
+    );
+  if (r.estado !== "confirmada") return true;
+  const late = r.late;
+  if (!late) return false;
+  return (
+    late.estado === "pedido" ||
+    late.estado === "cobrando" ||
+    late.estado === "por_revisar" ||
+    (late.estado === "por_pagar" && !linkMandado(late, mensajes))
+  );
+};
+
+/** La que va en la ficha: ya tomada y sin terminar. */
+export const esProxima = (r: ReservaDelChat, ahora = new Date()) =>
+  ["reservada", "por_revisar", "confirmada"].includes(r.estado) &&
+  r.salida >=
+    ahora.toLocaleDateString("sv-SE", { timeZone: "America/Santiago" });

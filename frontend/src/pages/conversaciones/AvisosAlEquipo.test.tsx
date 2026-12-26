@@ -9,6 +9,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  agregarTelefonoDeAvisos,
   getAvisos,
   guardarAvisos,
   type Avisos,
@@ -19,6 +20,8 @@ vi.mock("../../services/conversaciones.service", () => ({
   getAvisos: vi.fn(),
   guardarAvisos: vi.fn(),
   mandarAvisoAhora: vi.fn(),
+  agregarTelefonoDeAvisos: vi.fn(),
+  quitarTelefonoDeAvisos: vi.fn(),
   getMuestraDeAvisos: vi.fn(() =>
     Promise.resolve({
       dia: "*Valle del Sol*\nLlegan hoy",
@@ -102,4 +105,36 @@ it("dice por qué no salió el último", async () => {
   });
   expect(await screen.findByText(/Falta la plantilla/)).toBeTruthy();
   expect(screen.getByText(/escríbele «aviso» a Bela/)).toBeTruthy();
+});
+
+it("se agrega otra persona, y se ve si le falta escribir «aviso»", async () => {
+  vi.mocked(agregarTelefonoDeAvisos).mockResolvedValue({
+    ...AVISOS,
+    telefono: "56911111111",
+    otros: [
+      {
+        id: 4,
+        nombre: "Camila",
+        telefono: "56922222222",
+        abierta: false,
+        ultimo: null,
+      },
+    ],
+  });
+  abrir({ telefono: "56911111111" });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Agregar a otra/ }),
+  );
+  fireEvent.change(screen.getByLabelText("Nombre"), {
+    target: { value: "Camila" },
+  });
+  fireEvent.change(screen.getByLabelText("Su WhatsApp"), {
+    target: { value: "9 2222 2222" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+  expect(await screen.findByText("Falta su «aviso»")).toBeTruthy();
+  expect(vi.mocked(agregarTelefonoDeAvisos).mock.calls[0][0]).toEqual({
+    nombre: "Camila",
+    telefono: "56922222222",
+  });
 });

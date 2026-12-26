@@ -2391,3 +2391,54 @@ buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links
 código, las tablas y la dirección de la página sigue `conversaciones`.
 
 **Falta:** enchufar la rutina de correo a `GET /robot/correo` al pasar a producción.
+
+## 79. El late check-out se paga por link (26-12-2026)
+
+Felipe: *«Vamos a intentar que eso se pague también por un link»* y *«Hasta las 18:00»*.
+Rama `bela-late-checkout`, migración 279. En producción desde el 26-12-2026.
+
+1. El cliente pide quedarse más tarde en la cabaña. Bela le da el valor: **la mitad de su
+   última noche, siempre a la tarifa con desayuno**, hasta las 18:00. Le cuenta que en el
+   recinto puede seguir hasta las 20:00 sin costo.
+2. Si lo quiere, y ya vio el valor, queda el pedido y el chat pasa a Recepción.
+3. **Recepción decide siempre**, en la tarjeta de la reserva. «Se puede» suma el cargo a la
+   reserva en Aloha (`prepare_add_charge`), crea el link y se lo manda. «No se puede» le
+   avisa. Pide el permiso «Reservar y cobrar desde el chat».
+4. Cuando Aloha marca **ese** link como pagado, se le confirma al cliente. En la misma
+   reserva también se paga la estadía: por eso no se mira lo pagado, y lo del late check-out
+   no cuenta como abono.
+
+- Solo para reservas hechas por el chat y confirmadas. En las demás (Booking, teléfono), Bela
+  dice la regla y pasa el chat.
+- **Un solo cargo:** el pedido se toma en un paso y `cargo_en` dice que ya está; al reintentar
+  va solo el link. Si Aloha no contesta al confirmar, queda «Revísalo en Aloha». Si la vista
+  previa no dice que el IVA va incluido, no cobra.
+- **Anular** apaga el link. El conector no quita cargos: una nota le pide a Recepción quitarlo
+  en Aloha. No tiene plazo de pago.
+- Piezas: `reservas/late-checkout*.ts`, `late_checkouts_de_conversacion`, `LateCheckout.tsx`.
+- **Por comprobar con una reserva real:** que el pago aparezca en «Cabañas» para la boleta.
+
+## 80. La reserva, en la ficha (26-12-2026)
+
+Felipe: *«que esté constantemente en el chat es incómodo»*; al lado, «como próxima reserva», y
+*«si pincho al lado que se abra en el chat»*. Rama `reserva-en-la-ficha`, solo pantalla, en
+producción desde el 26-12-2026.
+
+- La ficha muestra **«Próxima reserva»** hasta el día de salida, con su estado y el del late
+  check-out. Al apretarla se abre en el chat; se cierra con la «×» o apretándola de nuevo.
+- En el chat sale sola **solo si el equipo tiene algo que decidir** (`porDecidir`): aprobarla,
+  mandar el link, el plazo cumplido, revisarla en Aloha o el late check-out por confirmar.
+- En «Cabañas» (§36) no se repite la que ya está arriba.
+
+## 81. Los avisos, a más de un teléfono (26-12-2026)
+
+Felipe pidió que los avisos del equipo le lleguen también a Camila, y que cada quien conteste
+su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12-2026.
+
+- En Canales → «Avisos al equipo», **«Agregar a otra persona»**: nombre y WhatsApp, hasta cinco
+  además del principal. Todos reciben lo mismo y a la misma hora.
+- **Las 24 horas son de cada teléfono** (`telefonos_de_avisos.escribio_en`): el «ok» de una
+  persona no abre la ventana de otra. La primera vez hay que escribirle «aviso» a Bela.
+- Los textos se arman una vez para todos. Un envío que falla no frena a los demás, y se ve al
+  lado de su nombre. En `avisos_enviados`, la clave de los demás termina en `#id`.
+- Lo que escriba cualquiera de esos teléfonos a ese canal no entra a la bandeja (§46).

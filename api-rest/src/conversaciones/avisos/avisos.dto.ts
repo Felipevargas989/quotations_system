@@ -2,10 +2,23 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
+  IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+
+/** Otro teléfono que también los recibe (doc 28 §81). */
+export class TelefonoDeAvisosDto {
+  @IsString()
+  @Matches(/\S/, { message: 'Escribe el nombre.' })
+  @MaxLength(60)
+  nombre: string;
+
+  @Matches(/^[+\d\s()-]{8,25}$/, { message: 'Revisa el teléfono.' })
+  telefono: string;
+}
 
 export class AvisosDto {
   @IsInt()

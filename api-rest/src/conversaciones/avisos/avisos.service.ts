@@ -25,11 +25,13 @@ import {
 import type { MensajeQueLlega } from '../meta/entrada';
 import { ErrorDeMeta, MetaClient } from '../meta/meta.client';
 import { SalidaDelChat } from '../salida.service';
-import type { AvisosDto } from './avisos.dto';
+import type { AvisosDto, TelefonoDeAvisosDto } from './avisos.dto';
 import {
   AvisosRepository,
+  marcaDe,
   type ChatQueEspera,
   type ConfigDeAvisos,
+  type Destino,
 } from './avisos.repository';
 import {
   avisoDelRestaurante,
@@ -67,6 +69,9 @@ export const PLANTILLAS = {
   dia: 'aviso_del_dia',
   chat: 'chat_por_atender',
 } as const;
+
+/** Con más, cada aviso son muchos mensajes. */
+const TOPE_DE_OTROS = 5;
 
 /** Para no despertar a nadie. */
 const ULTIMA_HORA = 20;
@@ -130,11 +135,15 @@ export class AvisosService {
   }
 
   async ver(user: User) {
-    const [c, ultimo, canales] = await Promise.all([
+    const [c, ultimo, canales, otros] = await Promise.all([
       this.repo.de(user.company_id),
       this.repo.ultimo(user.company_id),
       this.canales(user),
+      this.repo.otros(user.company_id),
     ]);
+    const fallas = await Promise.all(
+      otros.map((o) => this.repo.ultimo(user.company_id, o)),
+    );
     return {
       canales: canales.map(({ id, nombre }) => ({ id, nombre })),
       canal_id: c?.canal_id ?? canales[0]?.id ?? null,
@@ -150,6 +159,13 @@ export class AvisosService {
       /** Puede recibir el texto entero ahora, sin plantilla. */
       abierta: !!c && this.abierta(c),
       ultimo,
+      otros: otros.map((o, i) => ({
+        id: o.id,
+        nombre: o.nombre,
+        telefono: o.telefono,
+        abierta: this.abierta(o),
+        ultimo: fallas[i],
+      })),
     };
   }
 
@@ -163,7 +179,12 @@ export class AvisosService {
       throw new BadRequestException(
         'Ese es el mismo número desde el que escribe Bela: elige otro.',
       );
-    const antes = await this.repo.de(user.company_id);
+    const [antes, otros] = await Promise.all([
+      this.repo.de(user.company_id),
+      this.repo.otros(user.company_id),
+    ]);
+    if (otros.some((o) => o.telefono === telefono))
+      throw new BadRequestException('Ese teléfono ya los recibe.');
     await this.repo.guardar(user.company_id, {
       ...dto,
       telefono,
@@ -173,6 +194,40 @@ export class AvisosService {
         ? { escribio_en: null }
         : {}),
     });
+    if (antes && antes.canal_id !== dto.canal_id)
+      await this.repo.cerrarOtros(user.company_id);
+    return this.ver(user);
+  }
+
+  /** Otra persona que también los recibe (§81). */
+  async agregar(user: User, dto: TelefonoDeAvisosDto) {
+    const e = user.company_id;
+    const telefono = dto.telefono.replace(/\D/g, '');
+    if (!/^\d{8,15}$/.test(telefono))
+      throw new BadRequestException('Revisa el teléfono.');
+    const [c, otros, canales] = await Promise.all([
+      this.repo.de(e),
+      this.repo.otros(e),
+      this.canales(user),
+    ]);
+    if (!c)
+      throw new BadRequestException('Escribe primero el teléfono principal.');
+    if ([c, ...otros].some((o) => o.telefono === telefono))
+      throw new BadRequestException('Ese teléfono ya los recibe.');
+    if (canales.some((k) => k.nombre.replace(/\D/g, '').includes(telefono)))
+      throw new BadRequestException(
+        'Ese es un número desde el que escribe Bela: elige otro.',
+      );
+    if (otros.length >= TOPE_DE_OTROS)
+      throw new BadRequestException(
+        `Son hasta ${String(TOPE_DE_OTROS)} además del principal.`,
+      );
+    await this.repo.agregarOtro(e, { nombre: dto.nombre.trim(), telefono });
+    return this.ver(user);
+  }
+
+  async quitar(user: User, id: number) {
+    await this.repo.quitarOtro(user.company_id, id);
     return this.ver(user);
   }
 
@@ -318,7 +373,34 @@ export class AvisosService {
 
   // ---- Lo que sale ----
 
-  private abierta(c: ConfigDeAvisos): boolean {
+  /** El principal y los demás: cada uno con sus propias 24 horas. */
+  private async destinos(c: ConfigDeAvisos): Promise<Destino[]> {
+    const otros = await this.repo.otros(c.company_id);
+    return [
+      c,
+      ...otros.map((otro) => ({
+        ...c,
+        telefono: otro.telefono,
+        escribio_en: otro.escribio_en,
+        otro,
+      })),
+    ];
+  }
+
+  /** Los textos se arman una vez para todos: leer los correos cuesta. */
+  private unaSolaVez(
+    armar: (d: Destino) => Promise<Sale[]>,
+  ): (d: Destino) => Promise<Sale[]> {
+    const listos = new Map<boolean, Promise<Sale[]>>();
+    return (d) => {
+      const abierta = this.abierta(d);
+      const ya = listos.get(abierta) ?? armar(d);
+      listos.set(abierta, ya);
+      return ya;
+    };
+  }
+
+  private abierta(c: Pick<ConfigDeAvisos, 'escribio_en'>): boolean {
     return (
       !!c.escribio_en && Date.now() - Date.parse(c.escribio_en) < VENTANA_MS
     );
@@ -354,10 +436,11 @@ export class AvisosService {
   /** Una vez por clave. Si falla queda anotado y se ve en la pantalla: no
    *  se repite solo, porque Meta puede haberlo entregado igual. */
   private async unaVez(
-    c: ConfigDeAvisos,
-    clave: string,
+    c: Destino,
+    que: string,
     armar: () => Promise<Sale[]>,
   ): Promise<string | null> {
+    const clave = que + marcaDe(c.otro);
     if (!(await this.repo.apartar(c.company_id, clave))) return null;
     try {
       let id = '';
@@ -430,10 +513,16 @@ export class AvisosService {
     const c = await this.repo.de(user.company_id);
     if (!c?.activo)
       throw new BadRequestException('Enciende los avisos primero.');
-    const motivo = await this.unaVez(c, `a-mano:${Date.now()}`, () =>
-      this.armar(c, [...DE_LA_MANANA, 'restaurante']),
+    const textos = this.unaSolaVez((d) =>
+      this.armar(d, [...DE_LA_MANANA, 'restaurante']),
     );
-    if (motivo) throw new BadRequestException(motivo);
+    const clave = `a-mano:${Date.now()}`;
+    const fallas: string[] = [];
+    for (const d of await this.destinos(c)) {
+      const motivo = await this.unaVez(d, clave, () => textos(d));
+      if (motivo) fallas.push(d.otro ? `${d.otro.nombre}: ${motivo}` : motivo);
+    }
+    if (fallas.length) throw new BadRequestException(fallas.join(' '));
     return this.ver(user);
   }
 
@@ -464,29 +553,35 @@ export class AvisosService {
   }
 
   private async revisarUna(c: ConfigDeAvisos, ahora: Date): Promise<void> {
+    const destinos = await this.destinos(c);
     const manana = c.dia || c.pendientes || c.contingencias;
-    if (manana && horaEnChile(ahora) === c.hora)
-      await this.unaVez(c, `dia:${hoyEnChile(ahora)}`, async () => [
-        ...(await this.armar(c, DE_LA_MANANA)),
-        // Sin ventana no sale: la plantilla corta antes.
-        { texto: PIDE_UN_OK, plantilla: SIN_PLANTILLA },
-      ]);
+    const deLaManana = this.unaSolaVez((d) => this.armar(d, DE_LA_MANANA));
     const tarde = c.restaurante || c.pendientes || c.contingencias;
-    if (tarde && horaEnChile(ahora) === c.hora_restaurante)
-      await this.unaVez(c, `tarde:${hoyEnChile(ahora)}`, () =>
-        this.armar(c, DE_LA_TARDE, false, c.hora_restaurante),
-      );
-    if ((manana || c.restaurante) && this.porCerrarse(c, ahora))
-      await this.unaVez(c, `cierra:${c.escribio_en}`, () =>
-        Promise.resolve([{ texto: POR_CERRARSE, plantilla: SIN_PLANTILLA }]),
-      );
+    const deLaTarde = this.unaSolaVez((d) =>
+      this.armar(d, DE_LA_TARDE, false, c.hora_restaurante),
+    );
+    for (const d of destinos) {
+      if (manana && horaEnChile(ahora) === c.hora)
+        await this.unaVez(d, `dia:${hoyEnChile(ahora)}`, async () => [
+          ...(await deLaManana(d)),
+          // Sin ventana no sale: la plantilla corta antes.
+          { texto: PIDE_UN_OK, plantilla: SIN_PLANTILLA },
+        ]);
+      if (tarde && horaEnChile(ahora) === c.hora_restaurante)
+        await this.unaVez(d, `tarde:${hoyEnChile(ahora)}`, () => deLaTarde(d));
+      if ((manana || c.restaurante) && this.porCerrarse(d, ahora))
+        await this.unaVez(d, `cierra:${d.escribio_en}`, () =>
+          Promise.resolve([{ texto: POR_CERRARSE, plantilla: SIN_PLANTILLA }]),
+        );
+    }
     if (!c.chats) return;
     // Solo los recién pasados: al encenderlo no manda los de ayer.
     const desde = new Date(ahora.getTime() - UNA_HORA).toISOString();
     for (const chat of await this.repo.chats(c.company_id, desde))
-      await this.unaVez(c, `chat:${chat.id}:${chat.desde}`, () =>
-        Promise.resolve([this.delChat(chat)]),
-      );
+      for (const d of destinos)
+        await this.unaVez(d, `chat:${chat.id}:${chat.desde}`, () =>
+          Promise.resolve([this.delChat(chat)]),
+        );
   }
 
   private delChat(chat: ChatQueEspera): Sale {
@@ -503,11 +598,14 @@ export class AvisosService {
    *  bandeja ni lo contesta BelIA. Verdadero si era él. */
   async esElEquipo(canal: Canal, m: MensajeQueLlega): Promise<boolean> {
     if (canal.tipo !== 'whatsapp') return false;
-    const c = await this.repo.de(canal.company_id);
-    if (!c?.activo || c.canal_id !== canal.id || c.telefono !== m.contacto)
-      return false;
+    const config = await this.repo.de(canal.company_id);
+    if (!config?.activo || config.canal_id !== canal.id) return false;
+    const c = (await this.destinos(config)).find(
+      (d) => d.telefono === m.contacto,
+    );
+    if (!c) return false;
     if (m.sentido === 'entra') {
-      await this.repo.escribio(c.company_id, m.enviadoEn);
+      await this.repo.escribio(c.company_id, m.enviadoEn, c.otro?.id);
       const cual = queAvisoPide(m.texto);
       // Aparte: Meta espera la respuesta en 5 segundos.
       if (cual)

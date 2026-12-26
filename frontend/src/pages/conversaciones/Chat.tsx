@@ -37,7 +37,7 @@ import Cotizacion from "./Cotizacion";
 import Reserva from "./Reserva";
 import Tickets from "./Tickets";
 import { mostrarLeido } from "./alInstante";
-import { linkMandado, pasoDeLaReserva, quedoAtras } from "./reservas";
+import { linkMandado, pasoDeLaReserva, porDecidir } from "./reservas";
 import {
   CANAL,
   dondeQuedo,
@@ -214,6 +214,8 @@ export default function Chat({
   onVolver,
   onVerFicha,
   onPlantilla,
+  reservaAbierta,
+  onCerrarReserva,
 }: {
   readonly conversacion: Conversacion;
   readonly canal: Canal | undefined;
@@ -222,6 +224,9 @@ export default function Chat({
   readonly onVerFicha: () => void;
   /** Escribirle con una plantilla: pasaron las 24 horas (doc 28 §63). */
   readonly onPlantilla: (para: AQuien) => void;
+  /** La abrieron desde la ficha (doc 28 §80). */
+  readonly reservaAbierta: boolean;
+  readonly onCerrarReserva: () => void;
 }) {
   const qc = useQueryClient();
   const { id } = deLaLista;
@@ -251,12 +256,21 @@ export default function Chat({
   const notas = data?.notas ?? [];
   const aLaVista = notasALaVista(notas);
   const reserva = data?.reserva ?? null;
+  const decidir = !!reserva && porDecidir(reserva, mensajes);
   const cotizacion = data?.cotizacion ?? null;
   const ultimaNota = notas[notas.length - 1]?.id;
 
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "nearest" });
-  }, [ultimo, ultimaNota, reserva?.id, reserva?.estado, cotizacion?.estado]);
+  }, [
+    ultimo,
+    ultimaNota,
+    reserva?.id,
+    reserva?.estado,
+    decidir,
+    reservaAbierta,
+    cotizacion?.estado,
+  ]);
 
   // Al aparecer la sugerencia el chat se achica: lo último (la reserva por
   // aprobar) tiene que seguir a la vista, salvo que se esté leyendo arriba.
@@ -472,13 +486,16 @@ export default function Chat({
             {dondeQuedo(conversacion.carpeta)}
           </p>
         )}
-        {/* Entre los mensajes: para aprobarla hay que poder leer el chat. */}
-        {reserva && !quedoAtras(reserva, mensajes) && (
+        {/* Entre los mensajes: para aprobarla hay que poder leer el chat. Sin
+            nada que decidir, está al lado, en la ficha (doc 28 §80). */}
+        {reserva && (reservaAbierta || decidir) && (
           <Reserva
             chat={id}
             reserva={reserva}
             mandado={linkMandado(reserva, mensajes)}
+            lateMandado={!!reserva.late && linkMandado(reserva.late, mensajes)}
             onCambio={refrescar}
+            onCerrar={decidir ? undefined : onCerrarReserva}
           />
         )}
         {/* La enviada ya está al lado, en la ficha (doc 28 §53). */}

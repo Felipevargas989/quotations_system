@@ -12,17 +12,18 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
 | Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que tiene que atender una persona; se ve sin abrir la lista. La regla, en `api-rest/src/conversaciones/para-el-equipo.ts` (§43); en la lista, su etiqueta «Para …» vibra cada 5 segundos (§62) |
-| Los avisos al WhatsApp del equipo (§46 y §56) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271); uno por grupo, con las tinajas y las comidas en `avisos/en-la-casa.ts` (§56, migración 273); en la mañana y en la tarde (§59) |
+| Los avisos al WhatsApp del equipo (§46 y §56) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271); uno por grupo, con las tinajas y las comidas en `avisos/en-la-casa.ts` (§56, migración 273); en la mañana y en la tarde (§59); a más de un teléfono con `telefonos_de_avisos` y `OtrosTelefonos.tsx` (§81, migración 280) |
 | El correo como canal (§78) | `frontend/src/pages/conversaciones/{ConectarCorreo,CorreosAfuera,CorreoCompleto}.tsx`; `api-rest/src/conversaciones/correo/` (`filtro.ts` decide qué entra, `lector-de-correo.service.ts` lee, `correo-del-chat.service.ts` contesta, `carpeta.ts` dice a qué carpeta va al cerrar, `para-la-rutina.ts` es la puerta de la rutina de correo) y `simulado.ts` |
 | «Nuevo chat» y los botones de arriba (§63) | `frontend/src/pages/conversaciones/NuevoChat.tsx`; `api-rest/src/conversaciones/nuevo-chat/` |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25) |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
 | Quién atiende (BelIA o una persona), las notas internas y los emoticones | `frontend/src/pages/conversaciones/QuienAtiende.tsx`, `CajaDeNota.tsx`, `Emoticones.tsx` |
-| La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`, `Historia.tsx`, `Cabanas.tsx`; `api-rest/src/conversaciones/cabanas-del-cliente.service.ts`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
+| La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`, `Historia.tsx`, `ProximaReserva.tsx`, `Cabanas.tsx`; `api-rest/src/conversaciones/cabanas-del-cliente.service.ts`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
 | Las fotos y archivos (a la vista, §66) | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
 | La respuesta que sugiere BelIA | `api-rest/src/conversaciones/sugerencias/` (`lo-que-sugiere.ts`: lo que se le pide y la red de precios; `sugerencias.service.ts`: cuándo piensa y qué se hizo con ella); `frontend/src/pages/conversaciones/Sugerencia.tsx`. Lo que sabe, `cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md` |
 | BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
+| El late check-out por link (§79) | `api-rest/src/conversaciones/reservas/late-checkout*.ts`; `frontend/src/pages/conversaciones/LateCheckout.tsx`, dentro de la tarjeta de la reserva. Tabla `late_checkouts_de_conversacion` (migración 279) |
 | La cotización desde el chat (§32) | `api-rest/src/conversaciones/cotizaciones/` (`datos-del-evento.ts`: lo que se revisa; `cotizaciones-del-chat.service.ts`: crearla y mandarla; `avisos.ts`: el texto junto al PDF); `frontend/src/pages/conversaciones/Cotizacion.tsx`. Arma y revisa con las piezas de Cotizaciones |
 | Lo que sale por un canal | `api-rest/src/conversaciones/salida.service.ts` (texto o PDF, de una persona o de BelIA) |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
@@ -59,12 +60,15 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/reserva/:cual/link` | permisos `conversaciones` y `conversaciones_reservar` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
 | `POST /conversaciones/:id/reserva/:cual/liberar` | permisos `conversaciones` y `conversaciones_reservar` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
 | `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
+| `POST /conversaciones/:id/late-checkout/:cual/aceptar` | permisos `conversaciones` y `conversaciones_reservar` | Suma el cargo en Aloha, crea el link y lo manda; repetirlo hace solo lo que faltó (doc 28 §79) |
+| `POST /conversaciones/:id/late-checkout/:cual/rechazar` | permisos `conversaciones` y `conversaciones_reservar` | Le avisa al cliente que ese día no se puede |
+| `POST /conversaciones/:id/late-checkout/:cual/anular` | permisos `conversaciones` y `conversaciones_reservar` | Apaga el link; el cargo se quita a mano en Aloha |
 | `POST /conversaciones/:id/cotizacion/:cual` | permiso `conversaciones`, y `cotizaciones` de ese tipo de cliente | Crea el cliente y la cotización armada con lo que juntó BelIA (gasta IA, hasta un minuto) |
 | `POST /conversaciones/:id/cotizacion/:cual/enviar` | igual | Manda su PDF por el chat y la deja «Enviada» |
 | `PATCH /conversaciones/:id/cotizacion/:cual/descartar` | igual | Descarta los datos, sin crear nada |
 | `POST /conversaciones/ensayo` | súper administrador (`belia_ensenar`) | Abre un chat de ensayo que atiende BelIA sola. Crea el canal `prueba` si falta, solo para quien ensaya (§44) |
 | `POST /conversaciones/ensayo/:id/mensaje` | súper administrador | Escribe como si fuera el cliente. Solo en un canal `prueba` |
-| `POST /conversaciones/ensayo/:id/simular` | súper administrador | `pagar` o `vencer` una reserva simulada |
+| `POST /conversaciones/ensayo/:id/simular` | súper administrador | `pagar` o `vencer` una reserva simulada; `pagar_late`, su late check-out |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
@@ -78,6 +82,8 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/correo/chats/:id/mensajes/:mensaje` | permiso `conversaciones` | «Ver correo completo»: se pide al buzón cada vez, no se guarda |
 | `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
 | `PUT /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Guardarlo |
+| `POST /conversaciones/avisos/telefonos` | permiso `conversaciones_canales`, reservado al súper administrador | Suma a otra persona que los recibe (§81) |
+| `DELETE /conversaciones/avisos/telefonos/:id` | permiso `conversaciones_canales`, reservado al súper administrador | La quita |
 | `GET /conversaciones/avisos/muestra` | permiso `conversaciones_canales`, reservado al súper administrador | Los tres textos como saldrían ahora, sin mandarlos |
 | `POST /conversaciones/avisos/ahora` | permiso `conversaciones_canales`, reservado al súper administrador | Mandarlos ahora |
 | `GET /conversaciones/ensenar` | permiso `belia_ensenar`, reservado al súper administrador | Las reglas para los clientes y lo que no supo (§43) |

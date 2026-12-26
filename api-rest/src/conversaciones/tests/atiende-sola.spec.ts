@@ -138,6 +138,7 @@ const armar = (
     (o.respuestas ?? SIN_GUARDADAS) as never,
     encargado as never,
     mockPinoLogger() as never,
+    {} as never,
   );
   servicio.conectar(enviar);
   const notas = () =>
@@ -499,6 +500,7 @@ it('hacer de cliente solo se puede en un canal de prueba', async () => {
     { turno: jest.fn() } as never,
     { simular: jest.fn() } as never,
     {} as never,
+    {} as never,
   );
   const user = { company_id: 1 } as never;
   await expect(ensayo.escribir(user, 7, 'hola')).rejects.toThrow('no existe');
@@ -521,6 +523,7 @@ it('el canal de ensayo se crea solo, a la vista de quien ensaya', async () => {
   };
   const ensayo = new EnsayoService(
     chats as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,

@@ -38,6 +38,9 @@ import { MetaClient } from './meta/meta.client';
 import { MetaController } from './meta/meta.controller';
 import { NuevoChatController } from './nuevo-chat/nuevo-chat.controller';
 import { NuevoChatService } from './nuevo-chat/nuevo-chat.service';
+import { LateCheckoutController } from './reservas/late-checkout.controller';
+import { LateCheckoutRepository } from './reservas/late-checkout.repository';
+import { LateCheckoutService } from './reservas/late-checkout.service';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
@@ -72,6 +75,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     NuevoChatController,
     CorreoController,
     CorreoParaLaRutinaController,
+    LateCheckoutController,
     ConversacionesController,
   ],
   providers: [
@@ -101,6 +105,9 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     ReservasDelChatRepository,
     // Su link de pago y el plazo para pagarlo (doc 28 §23 y §35).
     PagoDeLaReservaService,
+    // Quedarse más tarde en la cabaña, pagado por link (doc 28 §79).
+    LateCheckoutService,
+    LateCheckoutRepository,
     // La cotización de un evento, desde el chat (doc 28 §32).
     CotizacionesDelChatService,
     CotizacionesDelChatRepository,

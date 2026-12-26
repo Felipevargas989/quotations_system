@@ -15,7 +15,7 @@ class MensajeDeEnsayoDto {
 }
 
 class SimularDto {
-  @IsIn(['pagar', 'vencer', 'silencio'])
+  @IsIn(['pagar', 'pagar_late', 'vencer', 'silencio'])
   que: QueSimula;
 }
 
