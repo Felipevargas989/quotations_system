@@ -837,7 +837,7 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Ojo con el orden del motor:** Bela la lee en cada respuesta: se aplica antes de subir el motor.
 
-**Estado.** Escrita el 26-12-2026. Aplicada en el laboratorio el 26-12-2026; en producción, todavía no.
+**Estado.** Escrita el 26-12-2026. Aplicada en el laboratorio el 26-12-2026; en producción, ese mismo día (PR #609).
 
 ### Migración 254 · `quotations.monto_cerrado` (17-12-2026)
 
