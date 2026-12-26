@@ -427,7 +427,7 @@ export class EnvioConBeliaService {
       );
     await this.envio.marcarEnviada(q, user);
     this.logger.info(
-      `N° ${q.quotation_number}: cotización enviada por BelIA a ${e.para} desde ${e.buzon}`,
+      `N° ${q.quotation_number}: cotización enviada por Bela a ${e.para} desde ${e.buzon}`,
     );
     return {
       enviado_a: e.para,

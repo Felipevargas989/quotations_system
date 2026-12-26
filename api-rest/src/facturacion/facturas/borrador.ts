@@ -388,7 +388,7 @@ export function armarBorrador(
   tipo: TipoDeDte = 33,
 ): Borrador {
   const { evento, razones } = ctx;
-  if (!evento) throw new Error('El borrador de BelIA es de un evento');
+  if (!evento) throw new Error('El borrador de Bela es de un evento');
   const oc = tipo === 33 ? ctx.oc : null;
   const leidoDe: string[] = [];
   if (oc) leidoDe.push(oc.pdf ? `OC ${oc.pdf}` : `OC N° ${oc.numero}`);

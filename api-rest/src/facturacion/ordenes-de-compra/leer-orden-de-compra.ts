@@ -181,7 +181,7 @@ export function propuestaDeLaLectura(
     const propio = empresa.rut ? normalizarRut(empresa.rut) : null;
     if (canonico && propio && canonico === propio) {
       avisos.push(
-        'BelIA leyó el RUT de la propia empresa: revisa quién emite la OC.',
+        'Bela leyó el RUT de la propia empresa: revisa quién emite la OC.',
       );
     } else if (revisarRut(rutLeido) === null) {
       rut = canonico;

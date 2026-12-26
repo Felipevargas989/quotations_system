@@ -124,7 +124,7 @@ export default function FormularioDeRegistro({
   const chip = (campo: CampoLeido) =>
     deBelia(campo) && (
       <span className="ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-blue-100 px-1.5 py-px text-[10px] font-semibold text-blue-700">
-        <Sparkles size={10} /> BelIA lo leyó
+        <Sparkles size={10} /> Bela lo leyó
       </span>
     );
 
@@ -191,7 +191,7 @@ export default function FormularioDeRegistro({
       )}
       {belia.leyendo && (
         <p className="mt-1 inline-flex items-center gap-1 text-xs text-blue-700">
-          <Sparkles size={12} /> BelIA está leyendo el comprobante: espera un
+          <Sparkles size={12} /> Bela está leyendo el comprobante: espera un
           momento, los datos se cargan solos.
         </p>
       )}
@@ -260,7 +260,7 @@ export default function FormularioDeRegistro({
             <p className="text-[11px] text-gray-400 mt-0.5">{ayudaMonto}</p>
             {belia.superaElSaldo && deBelia("monto") && (
               <p className="text-[11px] text-amber-700 mt-0.5">
-                BelIA leyó {clp(campos.monto)} y el saldo es {clp(maximo)}
+                Bela leyó {clp(campos.monto)} y el saldo es {clp(maximo)}
                 {sinTope
                   ? ": abajo eliges qué se hace con lo que sobra."
                   : ": revisa el monto."}

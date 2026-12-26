@@ -61,7 +61,7 @@ export class RespuestasGuardadas {
   private exigirQueEnsene(user: User) {
     if (!ensenaABelia(user))
       throw new BadRequestException(
-        'Lo que usa BelIA lo cambia solo el súper administrador.',
+        'Lo que usa Bela lo cambia solo el súper administrador.',
       );
   }
 
@@ -84,7 +84,7 @@ export class RespuestasGuardadas {
     const pdf = escrita.pdf === undefined ? (antes?.pdf ?? null) : escrita.pdf;
     if (belia || antes?.belia) this.exigirQueEnsene(user);
     if (belia && !cuando)
-      throw new BadRequestException('Escribe cuándo la usa BelIA.');
+      throw new BadRequestException('Escribe cuándo la usa Bela.');
     if (
       pdf &&
       (!pdf.ruta.startsWith(carpetaDePdf(empresa)) || pdf.ruta.includes('..'))

@@ -46,7 +46,7 @@ it.each([
   ['los aromos', 'Club de Adulto Mayor Los Aromos'],
   ['club de adulto mayor Los Aromos', 'Club de Adulto Mayor Los Aromos'],
   ['Comité Alborada', 'Comité Alborada'],
-])('el grupo que dijo BelIA: %s → %s', (de, a) =>
+])('el grupo que dijo Bela: %s → %s', (de, a) =>
   expect(ordenarGrupo(de, CLUB)).toBe(a),
 );
 

@@ -451,7 +451,7 @@ export class SeguimientoConBeliaService {
         this.logger.warn(`no pude anotar el seguimiento: ${mensajeDe(err)}`),
       );
     this.logger.info(
-      `N° ${q.quotation_number}: seguimiento enviado por BelIA a ${e.para} desde ${e.buzon}; próximo contacto ${proximo.tipo} el ${proximo.fecha}`,
+      `N° ${q.quotation_number}: seguimiento enviado por Bela a ${e.para} desde ${e.buzon}; próximo contacto ${proximo.tipo} el ${proximo.fecha}`,
     );
     return {
       enviado_a: e.para,
@@ -496,7 +496,7 @@ export class SeguimientoConBeliaService {
         this.logger.warn(`no pude anotar el borrador: ${mensajeDe(err)}`),
       );
     this.logger.info(
-      `N° ${numero}: seguimiento de BelIA dejado como borrador en ${e.buzon}`,
+      `N° ${numero}: seguimiento de Bela dejado como borrador en ${e.buzon}`,
     );
     return {
       enviado_a: e.para,

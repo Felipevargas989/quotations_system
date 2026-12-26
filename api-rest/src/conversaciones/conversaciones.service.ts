@@ -456,7 +456,7 @@ export class ConversacionesService {
     const { conversacion, canal } = await this.exigir(id, user);
     if (estado === 'belia' && !puedeDejarselo(canal, user.role))
       throw new BadRequestException(
-        'En este canal BelIA no contesta sola. Se cambia en Canales.',
+        'En este canal Bela no contesta sola. Se cambia en Canales.',
       );
     if (estado === 'cerrada') {
       if (!motivo) throw new BadRequestException('Elige por qué se cierra.');

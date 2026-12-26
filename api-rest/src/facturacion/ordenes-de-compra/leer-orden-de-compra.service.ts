@@ -89,7 +89,7 @@ export class LeerOrdenDeCompraService {
     const medio = MEDIOS[(ruta.split('.').pop() ?? '').toLowerCase()];
     if (!medio) {
       throw new BadRequestException(
-        'BelIA lee la orden de compra en PDF o como foto (JPG, PNG o WebP).',
+        'Bela lee la orden de compra en PDF o como foto (JPG, PNG o WebP).',
       );
     }
     const buffer = await this.repo.descargar(ruta);
@@ -139,7 +139,7 @@ export class LeerOrdenDeCompraService {
     } catch (error) {
       this.logger.warn(`leer una OC: ${mensajeDe(error)}`);
       throw new BadRequestException(
-        errorDeIA(error, 'BelIA no pudo leer la orden de compra'),
+        errorDeIA(error, 'Bela no pudo leer la orden de compra'),
       );
     }
     if (!leido) {

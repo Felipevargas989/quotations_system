@@ -88,7 +88,7 @@ describe('El cambio de estado en el Seguimiento', () => {
       });
     });
 
-    it('si lo hizo Eventia sola (sin sesión), firma BelIA', async () => {
+    it('si lo hizo Eventia sola (sin sesión), firma Bela', async () => {
       const create = jest.fn().mockResolvedValue({ id: 2 });
       const findOwnedQuotation = jest.fn().mockResolvedValue({ id: 'q-2' });
       const service = buildService({ create, findOwnedQuotation });
@@ -104,7 +104,7 @@ describe('El cambio de estado en el Seguimiento', () => {
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({
           author_user_id: null,
-          author_name: 'BelIA',
+          author_name: 'Bela',
           note: 'Cambió el estado de Solicitada a Aceptada.',
           tipo: TIPO_CAMBIO_DE_ESTADO,
         }),

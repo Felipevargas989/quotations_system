@@ -108,7 +108,7 @@ describe('quién lo pone', () => {
   });
 });
 
-describe('BelIA cambia personas sin mover el total', () => {
+describe('Bela cambia personas sin mover el total', () => {
   it('el parche conserva el monto cerrado', () => {
     const q = {
       ...la883(160),

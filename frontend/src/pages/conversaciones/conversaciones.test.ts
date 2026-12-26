@@ -169,7 +169,7 @@ describe("a cargo y notas (doc 28 §15)", () => {
     expect(orden).toEqual([1, "nota", 2]);
   });
 
-  it("de BelIA se ve solo la última nota; las de una persona, siempre", () => {
+  it("de Bela se ve solo la última nota; las de una persona, siempre", () => {
     const nota = (id: number, autor_nombre: string) => ({
       id,
       texto: "x",
@@ -179,7 +179,7 @@ describe("a cargo y notas (doc 28 §15)", () => {
     const r = notasALaVista([
       nota(1, "BelIA"),
       nota(2, "Camila"),
-      nota(3, "BelIA"),
+      nota(3, "Bela"),
       nota(4, "Eventia"),
     ]);
     expect(r.notas.map((n) => n.id)).toEqual([2, 3, 4]);

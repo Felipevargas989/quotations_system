@@ -40,7 +40,7 @@ export const proponerEnvioDeCotizaciones: Herramienta = {
   async ejecutar(entrada, ctx) {
     if (!ctx.envios) {
       throw new ErrorDeHerramienta(
-        'El envío con BelIA no está disponible en este motor.',
+        'El envío con Bela no está disponible en este motor.',
       );
     }
     const numeros = Array.isArray(entrada.numeros)
@@ -127,7 +127,7 @@ export const proponerEnvioDeSeguimientos: Herramienta = {
   async ejecutar(entrada, ctx) {
     if (!ctx.envios) {
       throw new ErrorDeHerramienta(
-        'El envío con BelIA no está disponible en este motor.',
+        'El envío con Bela no está disponible en este motor.',
       );
     }
     const numeros = Array.isArray(entrada.numeros)
@@ -217,7 +217,7 @@ export const proponerEnvioDeRespuesta: Herramienta = {
   async ejecutar(entrada, ctx) {
     if (!ctx.envios) {
       throw new ErrorDeHerramienta(
-        'El envío con BelIA no está disponible en este motor.',
+        'El envío con Bela no está disponible en este motor.',
       );
     }
     const instruccion = texto(entrada.instruccion, 1500);

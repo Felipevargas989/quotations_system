@@ -565,7 +565,7 @@ describe('PermisosService', () => {
       );
     });
 
-    it('los ensayos con BelIA no salen ni se abren', async () => {
+    it('los ensayos con Bela no salen ni se abren', async () => {
       const { service, rpc } = armar([], {
         soloPara: ['auth-felipe'],
         tipo: 'prueba',

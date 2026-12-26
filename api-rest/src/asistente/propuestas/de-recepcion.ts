@@ -70,7 +70,7 @@ export class LoQuePuedeRecepcion {
       return null;
     }
     if (!(await this.loTrabaja(usuario, q.clients?.client_type))) {
-      return `${textoDeNoLoTrabaja(q.clients?.client_type)} BelIA no la cambia: la ve quien trabaja ese tipo.`;
+      return `${textoDeNoLoTrabaja(q.clients?.client_type)} Bela no la cambia: la ve quien trabaja ese tipo.`;
     }
     if (!esRecepcion(usuario.role)) return null;
     if (para === 'cotizar' && DE_OPERACIONES.has(q.quotation_status)) {

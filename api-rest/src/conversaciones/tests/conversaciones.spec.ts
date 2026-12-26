@@ -618,7 +618,7 @@ describe('cerrar con motivo, avisar que se responde y los archivos (§16)', () =
   });
 });
 
-it('si responde una persona un chat de BelIA, ella deja de contestar', async () => {
+it('si responde una persona un chat de Bela, ella deja de contestar', async () => {
   const x = armar({ chat: { ...CHAT, estado: 'belia' } });
   await x.servicio.responder(7, USUARIO, 'Hola, sigo yo');
   expect(x.repo.cambiar).toHaveBeenCalledWith(

@@ -31,7 +31,7 @@ describe('esperaAlEquipo', () => {
       true,
     ],
     [
-      'derivado, y BelIA siguió con otra cosa',
+      'derivado, y Bela siguió con otra cosa',
       SOLA,
       { estado: 'belia', ultimo_sentido: 'sale', espera_equipo_en: DESDE },
       true,
@@ -48,9 +48,9 @@ describe('esperaAlEquipo', () => {
       { estado: 'persona', ultimo_sentido: 'sale' },
       false,
     ],
-    ['nuevo, donde BelIA contesta sola', SOLA, {}, false],
-    ['nuevo, donde BelIA solo sugiere', SUGIERE, {}, true],
-    ['nuevo de día, donde BelIA solo atiende de noche', NOCHE, {}, true],
+    ['nuevo, donde Bela contesta sola', SOLA, {}, false],
+    ['nuevo, donde Bela solo sugiere', SUGIERE, {}, true],
+    ['nuevo de día, donde Bela solo atiende de noche', NOCHE, {}, true],
     ['cerrado', SOLA, { estado: 'cerrada', espera_equipo_en: DESDE }, false],
   ])('%s', (_que, canal, c, espera) => {
     expect(esperaAlEquipo(canal, chat(c), AL_MEDIODIA)).toBe(espera);
@@ -66,7 +66,7 @@ describe('esperaAlEquipo', () => {
   });
 });
 
-it('los de BelIA son los que contesta sola ahora', () => {
+it('los de Bela son los que contesta sola ahora', () => {
   expect(filtroDeBelia([SOLA, SUGIERE, NOCHE], AL_MEDIODIA)).toBe(
     'and(estado.eq.nueva,canal_id.in.(1)),' +
       'and(estado.eq.belia,canal_id.in.(1,2,3))',
@@ -75,7 +75,7 @@ it('los de BelIA son los que contesta sola ahora', () => {
   expect(filtroDeBelia([{ ...SOLA, belia: 'apagada' }])).toBe('id.eq.0');
 });
 
-it('pedir «BelIA» trae los suyos, no los de una persona', () => {
+it('pedir «Bela» trae los suyos, no los de una persona', () => {
   const { de, asi, deBelia } = quePide([SOLA], undefined, 'belia');
   expect({ de, asi }).toEqual({ de: 'todos', asi: [deBelia] });
   expect(quePide([SOLA], 'equipo', 'mias')).toMatchObject({

@@ -92,7 +92,7 @@ export default function PropuestaDeBelia({
           {esNota
             ? "Nota en la bitácora"
             : esLeccion
-              ? "Lección para BelIA"
+              ? "Lección para Bela"
               : esDecision
                 ? p.resumen
                 : esSeguimiento

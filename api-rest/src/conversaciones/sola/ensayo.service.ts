@@ -61,7 +61,7 @@ export class EnsayoService {
     await this.chats.guardarCanal({
       company_id: user.company_id,
       tipo: 'prueba',
-      nombre: 'Ensayos con BelIA',
+      nombre: 'Ensayos con Bela',
       id_externo: `ensayo-${String(user.company_id)}`,
       pagina_id: null,
       llave_cifrada: null,

@@ -106,7 +106,7 @@ describe("hayAlgoNuevo", () => {
   });
 });
 
-describe("lo que contesta BelIA", () => {
+describe("lo que contesta Bela", () => {
   it("enlaza solo las rutas de Eventia", () => {
     expect(
       trozosDe(
@@ -157,7 +157,7 @@ describe("una tabla pegada al párrafo", () => {
 });
 
 describe("textoParaBelia", () => {
-  it("le cuenta a BelIA qué hizo la persona con su propuesta", () => {
+  it("le cuenta a Bela qué hizo la persona con su propuesta", () => {
     expect(
       textoParaBelia({
         texto: "Te propongo la leche asada.",
@@ -199,7 +199,7 @@ describe("textoParaBelia", () => {
 });
 
 describe("la conversación que se guarda en Eventia (doc 20 §13)", () => {
-  it("no guarda lo que BelIA está escribiendo en vivo", () => {
+  it("no guarda lo que Bela está escribiendo en vivo", () => {
     expect(
       paraGuardar([
         { rol: "persona", texto: "Hola" },

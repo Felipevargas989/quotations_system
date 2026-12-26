@@ -124,7 +124,7 @@ export default function Respuestas({
                 )}
                 {r.belia && (
                   <span className="shrink-0 px-2 py-0.5 rounded-full border border-violet-200 bg-violet-50 text-xs text-violet-800">
-                    BelIA
+                    Bela
                   </span>
                 )}
                 <span className="flex-1" />
@@ -228,11 +228,11 @@ export default function Respuestas({
           {ensena && (
             <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2.5 space-y-2">
               <div className="flex items-center justify-between gap-3 text-sm font-medium text-violet-900">
-                BelIA puede usarla
+                Bela puede usarla
                 <Interruptor
                   prendido={escrita.belia}
                   onCambiar={(belia) => setEscrita({ ...escrita, belia })}
-                  etiqueta="BelIA puede usarla"
+                  etiqueta="Bela puede usarla"
                 />
               </div>
               {escrita.belia && (

@@ -298,7 +298,7 @@ export class ReservasDelChatService {
           }),
       contact_email: r.correo,
       contact_phone: r.telefono,
-      notes: `Desde el chat de Eventia. La preparó BelIA y la aprobó ${user.full_name}.`,
+      notes: `Desde el chat de Eventia. La preparó Bela y la aprobó ${user.full_name}.`,
     };
   }
 }

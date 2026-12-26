@@ -34,7 +34,7 @@ const LEIDA = {
   otras_referencias: [],
 };
 
-describe('Lo que BelIA propone de una OC', () => {
+describe('Lo que Bela propone de una OC', () => {
   it('el detalle es solo la descripción: sin cantidad, unidad ni fecha de entrega (08-11)', () => {
     const reglas = instruccionesDeLaOC({
       nombre: 'Valle del Sol Quillón SpA',
@@ -80,7 +80,7 @@ describe('Lo que BelIA propone de una OC', () => {
     );
     expect(leido?.propuesta.rut).toBeNull();
     expect(leido?.avisos).toEqual([
-      'BelIA leyó el RUT de la propia empresa: revisa quién emite la OC.',
+      'Bela leyó el RUT de la propia empresa: revisa quién emite la OC.',
     ]);
   });
 
@@ -150,7 +150,7 @@ describe('Lo que BelIA propone de una OC', () => {
   });
 });
 
-describe('Leer con BelIA una OC de Documentos', () => {
+describe('Leer con Bela una OC de Documentos', () => {
   const PDF = Buffer.from('%PDF-1.4 la OC');
 
   class LectorDePrueba extends LeerOrdenDeCompraService {

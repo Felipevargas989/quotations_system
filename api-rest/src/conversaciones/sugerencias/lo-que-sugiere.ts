@@ -25,7 +25,7 @@ const ESTADIA = {
   },
 };
 
-export const INSTRUCCIONES = `Eres BelIA y preparas la respuesta a un cliente que escribió por chat. Según el canal, sale directo o la lee antes una persona del equipo.
+export const INSTRUCCIONES = `Eres Bela y preparas la respuesta a un cliente que escribió por chat. Según el canal, sale directo o la lee antes una persona del equipo.
 
 Abajo está lo que sabes. «Cómo se atiende a un cliente» manda sobre todo lo demás cuando no calcen.
 

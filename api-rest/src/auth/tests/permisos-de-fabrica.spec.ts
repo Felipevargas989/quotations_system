@@ -145,7 +145,7 @@ describe('Permisos por cargo: lo de fábrica es lo de hoy', () => {
     expect(sinPermiso).toEqual(Object.values(FIJAS).flat().sort());
   });
 
-  it('BelIA: cada herramienta, de fábrica, la ven los mismos cargos', () => {
+  it('Bela: cada herramienta, de fábrica, la ven los mismos cargos', () => {
     const distintas = HERRAMIENTAS.filter(
       (h) =>
         cargosDeFabrica({

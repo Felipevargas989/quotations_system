@@ -73,8 +73,8 @@ describe('QuotationFollowupsService', () => {
     });
   });
 
-  describe('crearComoBelia (lo que anota BelIA, doc 20)', () => {
-    it('firma «BelIA», sin autor de sesión, y con el candado de empresa', async () => {
+  describe('crearComoBelia (lo que anota Bela, doc 20)', () => {
+    it('firma «Bela», sin autor de sesión, y con el candado de empresa', async () => {
       const create = jest.fn().mockResolvedValue({ id: 10 });
       const findOwnedQuotation = jest.fn().mockResolvedValue({ id: 'q-1' });
       const service = buildService({ create, findOwnedQuotation });
@@ -91,7 +91,7 @@ describe('QuotationFollowupsService', () => {
         quotation_id: 'q-1',
         company_id: 7,
         author_user_id: null,
-        author_name: 'BelIA',
+        author_name: 'Bela',
         note: 'A pedido de Camila: creó la cotización.',
         tipo: 'otro',
         next_contact_date: null,
@@ -116,7 +116,7 @@ describe('QuotationFollowupsService', () => {
   });
 
   describe('crearComoBeliaAPedidoDe (un botón con IA, 04-11-2026)', () => {
-    it('firma «BelIA» con el nombre del perfil de quien apretó', async () => {
+    it('firma «Bela» con el nombre del perfil de quien apretó', async () => {
       const create = jest.fn().mockResolvedValue({ id: 11 });
       const findOwnedQuotation = jest.fn().mockResolvedValue({ id: 'q-1' });
       const nombreDeLaPersona = jest.fn().mockResolvedValue('Felipe Vargas');
@@ -138,7 +138,7 @@ describe('QuotationFollowupsService', () => {
         expect.objectContaining({
           company_id: 7,
           author_user_id: null,
-          author_name: 'BelIA',
+          author_name: 'Bela',
           note: 'A pedido de Felipe Vargas: cotización generada con IA en 16 s. Total $4.430.000.',
         }),
       );

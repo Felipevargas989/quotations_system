@@ -64,7 +64,7 @@ export default function GuiaDeLaCasa() {
       const g = await guardarGuia(temas);
       qc.setQueryData(CLAVE, g);
       setTemas(g.secciones);
-      toast.success("Guía guardada: BelIA ya la conoce.");
+      toast.success("Guía guardada: Bela ya la conoce.");
     } catch (e) {
       toast.error(humanizeApiError(e, "No pudimos guardar la guía."));
     } finally {
@@ -102,7 +102,7 @@ export default function GuiaDeLaCasa() {
             Guía de la casa
           </h2>
           <p className="text-sm text-gray-600">
-            Lo que BelIA sabe para responderle al equipo: horarios, tarifas,
+            Lo que Bela sabe para responderle al equipo: horarios, tarifas,
             correos y mensajes tipo.
           </p>
         </div>
@@ -157,7 +157,7 @@ export default function GuiaDeLaCasa() {
             maxLength={TOPES_DE_LA_GUIA.texto}
             onChange={(e) => cambiar(i, "texto", e.target.value)}
             rows={Math.min(14, Math.max(3, t.texto.split("\n").length + 1))}
-            placeholder="Lo que BelIA debe saber de este tema, tal como lo dirías tú."
+            placeholder="Lo que Bela debe saber de este tema, tal como lo dirías tú."
             className="w-full text-sm text-gray-800 border border-gray-200 rounded-md focus:border-indigo-400 focus:ring-indigo-200"
           />
           <p className="text-right text-xs text-gray-400">

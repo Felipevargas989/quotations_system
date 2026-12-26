@@ -379,7 +379,7 @@ describe('La fecha del evento', () => {
     expect(repositorio.crearPropuesta).not.toHaveBeenCalled();
   });
 
-  it('avisa los ítems de temporada: BelIA no los cambia sola', async () => {
+  it('avisa los ítems de temporada: Bela no los cambia sola', async () => {
     const f: FotoGuardada = {
       ...foto(),
       fixed_services: [

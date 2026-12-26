@@ -116,8 +116,13 @@ export const imagenDePersonaje = (clave?: string | null): string | null =>
 /** Nombre legible del personaje, para el title y el texto alternativo. */
 export const nombreDePersonaje = (clave?: string | null): string =>
   clave === PERSONAJE_BELIA
-    ? "BelIA"
+    ? "Bela"
     : (PERSONAJES.find((p) => p.clave === clave)?.nombre ?? "");
+
+/** Cómo firma la IA. Hasta el 25-12-2026 firmaba «BelIA»: lo ya escrito
+ *  queda así y sigue siendo suyo. */
+export const esNombreDeBela = (nombre?: string | null): boolean =>
+  nombre === "Bela" || nombre === "BelIA";
 
 /** Un color solo se usa si viene con la forma que guarda la base. */
 export const colorValido = (color?: string | null): string | null =>
@@ -163,7 +168,7 @@ export const aparienciaDeAutor = (
   const nombre = (autorNombre ?? "").trim();
   if (!autorUserId && nombre === "Asistente")
     return { personaje: PERSONAJE_ASISTENTE, color: COLOR_ASISTENTE };
-  if (!autorUserId && nombre === "BelIA")
+  if (!autorUserId && esNombreDeBela(nombre))
     return { personaje: PERSONAJE_BELIA, color: COLOR_ASISTENTE };
   return { personaje: null, color: null };
 };
