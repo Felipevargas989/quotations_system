@@ -462,6 +462,8 @@ export interface SugerenciaDeBelia {
   /** Solo al pasar el chat: queda como nota interna si se manda. */
   nota: string | null;
   no_supo: string | null;
+  /** Con fecha: es solo de este caso, no se guarda como regla (§84). */
+  no_supo_visto_en?: string | null;
   se_apoya_en: string | null;
   /** Precios o enlaces que no están entre los aprobados. */
   avisos: string[];
