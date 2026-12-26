@@ -158,7 +158,7 @@ asegura con el abono (pregunta 3).
 >
 > Descanso: de 22:00 a 10:00 horas, sin música ni ruidos molestos. Durante el día, música a volumen bajo.
 > Piscina: de 10:00 a 19:00 horas. Los niños deben estar siempre con un adulto. La profundidad máxima es de 2,4 metros. No se permiten envases de vidrio.
-> Mascotas: son bienvenidas, con correa y recogiendo sus desechos. No pueden entrar al sector de piscinas.
+> Mascotas: son bienvenidas, máximo una por persona. Cada dueño se hace responsable de la suya y cumple la ley de tenencia responsable: siempre con correa, con bozal si es un perro grande y recogiendo sus desechos. Hay más perros en el recinto. No pueden entrar al sector de piscinas.
 > Fumar: solo al aire libre.
 > Personas: la cabaña es para la cantidad indicada en la reserva. Las visitas se registran en recepción y pagan entrada.
 > Vehículos: máximo 10 km/h dentro del recinto.
@@ -330,7 +330,7 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
    «el monto de la reserva», el equipo pide una noche y las tres reservas para
    enero entraron con la tarifa no reembolsable, que según la política se paga
    completa.
-4. **¿El bozal se exige?** Los mensajes lo piden según el tamaño; las reglas
+4. **Respondida (26-12-2026): sí, si es un perro grande.** Los mensajes lo piden según el tamaño; las reglas
    nuevas no lo nombran. El texto propuesto no lo incluye.
 5. **¿Desde cuándo abre la piscina?** Una ficha dice 15 de diciembre y las
    historias la venden desde el 2. El texto no pone fecha.

@@ -2282,3 +2282,14 @@ Felipe: Aloha manda avisos por ese número, así que se deja ahí, y al equipo s
 conteste solo por Eventia. Reemplaza la «segunda etapa» del §28: no se desconecta Aloha ni
 Kapso. En Aloha siguen Booking, Airbnb y Expedia. Lo contestado en Aloha por ese WhatsApp no
 se ve en Eventia.
+
+## 74. Contestar todo, y las mascotas (26-12-2026)
+
+Primer ajuste de conversación aprobado por Felipe. Sin migración.
+
+- **Lo que viene dentro de otra frase también se contesta** («2 personas y 2 perritos»).
+- **Mascotas** (Felipe: *«máximo puede ser quizá una mascota por persona (…) cumplir con la
+  ley de tenencia responsable»*): correa siempre, bozal si es un perro grande, recoger los
+  desechos y cada dueño responde por la suya. *«Eso debe estar en cada mensaje que enviemos
+  a la gente que traiga mascota»*, en las políticas de la web y en las reglas de la casa.
+- La respuesta guardada «mascotas» dice lo mismo: si una cambia, cambia la otra.
