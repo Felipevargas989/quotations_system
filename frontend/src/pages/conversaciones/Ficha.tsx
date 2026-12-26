@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  getChat,
   getCliente,
   type Canal,
   type Conversacion,
 } from "../../services/conversaciones.service";
 import Cabanas from "./Cabanas";
 import Historia from "./Historia";
+import ProximaReserva from "./ProximaReserva";
 import Etiquetas from "./Etiquetas";
 import QuienEs from "./QuienEs";
 import {
@@ -15,6 +17,7 @@ import {
   nombreDe,
   telefonoDe,
 } from "./conversaciones";
+import { esProxima } from "./reservas";
 
 /** Quién escribe: el cliente reconocido con su historia y, abajo, los datos
  *  del chat. */
@@ -22,10 +25,14 @@ export default function Ficha({
   c,
   canales,
   onAbrir,
+  reservaAbierta,
+  onVerReserva,
 }: {
   readonly c: Conversacion;
   readonly canales: Canal[];
   readonly onAbrir: (c: Conversacion) => void;
+  readonly reservaAbierta: boolean;
+  readonly onVerReserva: () => void;
 }) {
   const qc = useQueryClient();
   const canal = canales.find((k) => k.id === c.canal_id);
@@ -35,6 +42,13 @@ export default function Ficha({
     queryFn: () => getCliente(c.id),
     staleTime: 60_000,
   });
+  // La misma lectura del chat abierto, que la mantiene al día.
+  const { data: chat } = useQuery({
+    queryKey: ["conversacion", c.id],
+    queryFn: () => getChat(c.id),
+  });
+  const proxima =
+    chat?.reserva && esProxima(chat.reserva) ? chat.reserva : undefined;
   const fecha = (iso: string | null) =>
     iso ? `${diaEnPalabras(iso)}, ${horaDe(iso)}` : "—";
   const telefono = telefonoDe(c, canal?.tipo);
@@ -65,8 +79,15 @@ export default function Ficha({
               qc.invalidateQueries({ queryKey: ["cliente-del-chat"] })
             }
           />
+          {proxima && (
+            <ProximaReserva
+              r={proxima}
+              abierta={reservaAbierta}
+              onVer={onVerReserva}
+            />
+          )}
           {f.cliente && <Historia f={f} canales={canales} onAbrir={onAbrir} />}
-          <Cabanas chat={c.id} />
+          <Cabanas chat={c.id} proxima={proxima} />
         </>
       ) : (
         <p className="text-gray-500">

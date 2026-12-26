@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { BedDouble } from "lucide-react";
+import { BedDouble, X } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
 import {
@@ -36,6 +36,7 @@ export default function Reserva({
   mandado,
   lateMandado = false,
   onCambio,
+  onCerrar,
 }: {
   readonly chat: number;
   readonly reserva: ReservaDelChat;
@@ -44,6 +45,8 @@ export default function Reserva({
   /** Y el del late check-out. */
   readonly lateMandado?: boolean;
   readonly onCambio: () => unknown;
+  /** Si la abrieron desde la ficha. */
+  readonly onCerrar?: () => void;
 }) {
   const puede = useAuth().permisos.includes("conversaciones_reservar");
   const [confirma, setConfirma] = useState(false);
@@ -123,6 +126,17 @@ export default function Reserva({
         <span className="text-sm font-semibold whitespace-nowrap text-gray-900">
           {pesos(r.total)}
         </span>
+        {onCerrar && (
+          <button
+            type="button"
+            aria-label="Ocultar la reserva"
+            title="Ocultar"
+            onClick={onCerrar}
+            className="p-1 -my-1 -mr-1 rounded text-gray-500 hover:bg-white hover:text-gray-900"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </p>
       <p className="mt-1 text-gray-900">
         {r.cabana} · {diaDeEstadia(r.llegada)} al {diaDeEstadia(r.salida)} ·{" "}

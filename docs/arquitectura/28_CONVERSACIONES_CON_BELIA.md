@@ -2395,3 +2395,15 @@ Rama `bela-late-checkout`, migración 279. En el laboratorio, sin publicar.
   en Aloha. No tiene plazo de pago.
 - Piezas: `reservas/late-checkout*.ts`, `late_checkouts_de_conversacion`, `LateCheckout.tsx`.
 - **Por comprobar con una reserva real:** que el pago aparezca en «Cabañas» para la boleta.
+
+## 80. La reserva, en la ficha (26-12-2026)
+
+Felipe: *«que esté constantemente en el chat es incómodo»*; al lado, «como próxima reserva», y
+*«si pincho al lado que se abra en el chat»*. Rama `reserva-en-la-ficha`, solo pantalla, en el
+laboratorio.
+
+- La ficha muestra **«Próxima reserva»** hasta el día de salida, con su estado y el del late
+  check-out. Al apretarla se abre en el chat; se cierra con la «×» o apretándola de nuevo.
+- En el chat sale sola **solo si el equipo tiene algo que decidir** (`porDecidir`): aprobarla,
+  mandar el link, el plazo cumplido, revisarla en Aloha o el late check-out por confirmar.
+- En «Cabañas» (§36) no se repite la que ya está arriba.

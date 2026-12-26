@@ -10,19 +10,10 @@ import {
   type ReservaDelChat,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
-import { diaDeEstadia } from "./reservas";
+import { ESTADO_DEL_LATE, diaDeEstadia } from "./reservas";
 
 type Decision = "aceptar" | "rechazar" | "anular";
 
-const ESTADO: Record<Late["estado"], string> = {
-  pedido: "Por confirmar",
-  cobrando: "Cobrando…",
-  por_revisar: "Revísalo en Aloha",
-  por_pagar: "Falta el pago",
-  pagado: "Pagado",
-  rechazado: "No se pudo",
-  anulado: "Anulado",
-};
 const COLOR: Partial<Record<Late["estado"], string>> = {
   pedido: "border-amber-300 bg-amber-50 text-amber-900",
   por_revisar: "border-amber-300 bg-amber-50 text-amber-900",
@@ -102,7 +93,7 @@ export default function LateCheckout({
         <span
           className={`px-1.5 rounded-full border text-xs whitespace-nowrap ${COLOR[late.estado] ?? "border-gray-300 bg-gray-50 text-gray-700"}`}
         >
-          {ESTADO[late.estado]}
+          {ESTADO_DEL_LATE[late.estado]}
         </span>
         <span className="flex-1" />
         <span className="font-semibold whitespace-nowrap">{monto}</span>
