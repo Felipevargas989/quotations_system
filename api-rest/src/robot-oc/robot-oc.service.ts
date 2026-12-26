@@ -1,12 +1,5 @@
-import {
-  BadRequestException,
-  Injectable,
-  Optional,
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHash, timingSafeEqual } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { OrdenesDeCompraService } from 'src/facturacion/ordenes-de-compra/ordenes-de-compra.service';
 import { StorageService } from 'src/storage/storage.service';
@@ -16,6 +9,7 @@ import {
   type CotizacionCandidata,
   type Eleccion,
 } from './elegir-cotizacion';
+import { empresaDelRobot } from './llave-del-robot';
 import { RobotOcRepository } from './robot-oc.repository';
 
 export interface OcDelCorreo {
@@ -77,14 +71,7 @@ export class RobotOcService {
   /** La llave del robot: sin `ROBOT_OC_KEY` y `ROBOT_OC_EMPRESA` la puerta
    *  está apagada; con una llave distinta, cerrada. Devuelve la empresa. */
   revisarLlave(dada: string | undefined): number {
-    const llave = this.config.get<string>('ROBOT_OC_KEY')?.trim();
-    const empresa = Number(this.config.get<string>('ROBOT_OC_EMPRESA'));
-    if (!llave || !Number.isInteger(empresa) || empresa <= 0)
-      throw new ServiceUnavailableException('El robot de OC está apagado');
-    const h = (s: string) => createHash('sha256').update(s).digest();
-    if (!dada || !timingSafeEqual(h(dada.trim()), h(llave)))
-      throw new UnauthorizedException('Llave del robot inválida');
-    return empresa;
+    return empresaDelRobot(this.config, dada);
   }
 
   async recibir(empresa: number, oc: OcDelCorreo, pdf?: Express.Multer.File) {

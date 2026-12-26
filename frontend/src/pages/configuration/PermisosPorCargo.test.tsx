@@ -316,7 +316,7 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
         {
           clave: "conversaciones",
           area: "conversaciones",
-          nombre: "Conversaciones",
+          nombre: "Comunicaciones",
           candado: null,
           celdas: celdas(true, true, false, true),
         },
@@ -396,7 +396,7 @@ describe("los canales de Conversaciones (doc 28 §14)", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     const seccion = screen.getAllByRole("button", {
-      name: "Conversaciones",
+      name: "Comunicaciones",
     })[0];
     await userEvent.click(seccion);
     expect(

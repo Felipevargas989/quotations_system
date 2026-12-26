@@ -252,7 +252,7 @@ export default function ConversacionesPage() {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="text-2xl font-bold text-gray-900">Conversaciones</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Comunicaciones</h1>
         <span className="flex-1" />
         {canales.some(
           (c) => c.activo && (c.escribe_primero || c.tipo === "prueba"),

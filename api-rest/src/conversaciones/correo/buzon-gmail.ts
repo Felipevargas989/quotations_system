@@ -206,12 +206,19 @@ export class BuzonDeGmail implements Buzon {
     return Buffer.from(a.data ?? '', 'base64url');
   }
 
-  async responder({ sobre, para, html, pdf }: Respuesta): Promise<string> {
+  async responder({
+    sobre,
+    para,
+    copia,
+    html,
+    pdf,
+  }: Respuesta): Promise<string> {
     const enviado = await this.llamar<{ id: string }>('/messages/send', {
       threadId: sobre.hilo,
       raw: armarMime({
         de: `Valle del Sol Quillón <${this.direccion}>`,
         para,
+        copia,
         asunto: /^re\s*:/i.test(sobre.asunto)
           ? sobre.asunto
           : `Re: ${sobre.asunto}`,
@@ -223,5 +230,27 @@ export class BuzonDeGmail implements Buzon {
       }).toString('base64url'),
     });
     return enviado.id;
+  }
+
+  async guardar(
+    hilo: string,
+    _persona: string,
+    carpeta: string | null,
+  ): Promise<string | null> {
+    if (!carpeta) return null;
+    const ruta = `/threads/${encodeURIComponent(hilo)}`;
+    const [{ messages = [] }, { labels = [] }] = await Promise.all([
+      this.llamar<{ messages?: DeGmail[] }>(`${ruta}?format=minimal`),
+      this.llamar<{ labels?: { id: string; name: string }[] }>('/labels'),
+    ]);
+    const tiene = (e: string) => messages.some((m) => m.labelIds?.includes(e));
+    const donde = labels.find((l) => l.name === carpeta);
+    if (!donde || tiene('STARRED') || !tiene('INBOX')) return null;
+    if (this.escribe)
+      await this.llamar(`${ruta}/modify`, {
+        addLabelIds: [donde.id],
+        removeLabelIds: ['INBOX'],
+      });
+    return carpeta;
   }
 }

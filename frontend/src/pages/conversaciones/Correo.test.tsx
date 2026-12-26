@@ -8,6 +8,7 @@ import {
   getCorreoCompleto,
 } from "../../services/conversaciones.service";
 import ConectarCorreo from "./ConectarCorreo";
+import { dondeQuedo } from "./conversaciones";
 import CorreoCompleto from "./CorreoCompleto";
 import CorreosAfuera from "./CorreosAfuera";
 
@@ -59,7 +60,15 @@ const ver = (ui: JSX.Element) =>
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe("el correo en Conversaciones (doc 28 §78)", () => {
+describe("el correo en Comunicaciones (doc 28 §78)", () => {
+  it("al cerrar dice dónde quedó el correo", () => {
+    expect(dondeQuedo("Clientes/CCU")).toBe(
+      "Correo guardado en «Clientes › CCU»",
+    );
+    expect(dondeQuedo("")).toContain("queda en la bandeja");
+    expect(dondeQuedo(null)).toContain("en unos minutos");
+  });
+
   it("conecta un buzón, salvo que falte su llave", async () => {
     ver(<ConectarCorreo alTerminar={() => undefined} />);
     fireEvent.click(await screen.findByLabelText("Conectar reservas@x.cl"));

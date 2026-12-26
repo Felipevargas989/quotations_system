@@ -196,7 +196,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   seguimiento_con_ia: 'El seguimiento con IA',
   asistente: 'Bela, la asistente de Eventia',
   facturacion: 'La facturación electrónica',
-  conversaciones: 'El módulo Conversaciones',
+  conversaciones: 'El módulo Comunicaciones',
 };
 
 /** Lo que el motor trata como empresa para calcular derechos. */

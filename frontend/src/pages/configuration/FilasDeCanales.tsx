@@ -51,7 +51,7 @@ export default function FilasDeCanales({
                 candado={!canal.editable || !atienden.includes(c)}
                 motivo={
                   !atienden.includes(c)
-                    ? "Este cargo no tiene «Conversaciones»"
+                    ? "Este cargo no tiene «Comunicaciones»"
                     : canal.editable
                       ? undefined
                       : "Lo decide el súper administrador"

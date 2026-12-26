@@ -85,6 +85,10 @@ export interface Conversacion {
    *  (migración 278). */
   asunto?: string | null;
   contacto_correo?: string | null;
+  /** A quién más se le contesta, y dónde quedó su correo al cerrar el chat:
+   *  `''` es que sigue en la bandeja, `null` que falta guardarlo. */
+  copia?: string[] | null;
+  carpeta?: string | null;
   estado: EstadoDeConversacion;
   sin_leer: number;
   ultimo_mensaje: string | null;

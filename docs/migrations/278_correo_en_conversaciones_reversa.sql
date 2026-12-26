@@ -12,7 +12,9 @@ alter table public.canales_de_conversacion
   drop column if exists personal;
 alter table public.conversaciones
   drop column if exists asunto,
-  drop column if exists contacto_correo;
+  drop column if exists contacto_correo,
+  drop column if exists copia,
+  drop column if exists carpeta;
 
 create view public.bandeja_de_conversaciones
 with (security_invoker = true) as

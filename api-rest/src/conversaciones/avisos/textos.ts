@@ -386,7 +386,7 @@ export const avisoDeChat = (c: {
   [
     `*Chat por atender: ${c.nombre}, por ${CANALES[c.canal] ?? 'el chat'}*`,
     `Qué necesita: ${c.que}`,
-    'Se responde en Eventia, en Conversaciones.',
+    'Se responde en Eventia, en Comunicaciones.',
   ].join('\n');
 
 /** Las variables de una plantilla no aceptan saltos de línea. */

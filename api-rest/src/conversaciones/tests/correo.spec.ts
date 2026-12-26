@@ -1,5 +1,6 @@
 import { BuzonDeGmail, aCorreo, type DeGmail } from '../correo/buzon-gmail';
 import { BuzonDeOutlook } from '../correo/buzon-outlook';
+import { carpetaDe, type Cerrado } from '../correo/carpeta';
 import { CorreoDelChat, mimeDe } from '../correo/correo-del-chat.service';
 import type { Buzon, CorreoLeido } from '../correo/correo-leido';
 import { CorreoService } from '../correo/correo.service';
@@ -8,6 +9,7 @@ import { LectorDeCorreo } from '../correo/lector-de-correo.service';
 import { soloLoNuevo, textoDelHtml } from '../correo/limpiar';
 import { armarMime, encabezado } from '../correo/mime';
 import { conElSobre } from '../correo/para-belia';
+import { CorreoParaLaRutina } from '../correo/para-la-rutina';
 import { comoCorreo } from '../correo/redactar';
 import { esSimulado } from '../simulado';
 import type { Canal, Conversacion, Mensaje } from '../tipos';
@@ -56,7 +58,7 @@ const enProduccion = async (f: () => Promise<void>) => {
   }
 };
 
-describe('qué correo entra a Conversaciones (doc 28 §78)', () => {
+describe('qué correo entra a Comunicaciones (doc 28 §78)', () => {
   const clase = (c: Partial<CorreoLeido>) => clasificar(correo(c)).clase;
 
   it('entra quien pregunta por venir', () => {
@@ -157,6 +159,234 @@ describe('lo que se muestra de un correo', () => {
     expect(m.texto).toBe(
       'De: Ana Pérez <ana@gmail.com>\nAsunto: Cabaña\nEnviado el lunes, 30 de noviembre de 2026\n\nHola',
     );
+  });
+});
+
+describe('las tablas de un correo', () => {
+  it('una fila corta va en una línea', () => {
+    expect(
+      textoDelHtml(
+        '<table><tr><td><p>Hola, Ana:</p><table><tr><th>Cabaña</th><th>Total</th></tr><tr><td>Con desayuno</td><td>$364.000</td></tr></table><p>Saludos</p></td></tr></table>',
+      ).replace(/\n+/g, '\n'),
+    ).toBe('Hola, Ana:\nCabaña · Total\nCon desayuno · $364.000\nSaludos');
+  });
+
+  it('la que ordena la página no pega un texto con otro', () => {
+    const largo = 'Escribimos para coordinar la visita del grupo '.repeat(3);
+    expect(
+      textoDelHtml(`<table><tr><td>${largo}</td><td>Ana</td></tr></table>`),
+    ).toBe(`${largo.trim()}\nAna`);
+  });
+});
+
+describe('a quién más se le contesta', () => {
+  const s = new CorreoDelChat({} as never, {} as never, {} as never);
+  const EVA = 'eva@empresa.cl';
+
+  it('los de afuera en copia, sin los nuestros ni las máquinas', () => {
+    expect(
+      s.aQuienMas(
+        correo({
+          de: EVA,
+          para: [RESERVAS, 'jefe@empresa.cl'],
+          copia: [
+            'Rrhh@Empresa.cl',
+            'camila@valledelsolquillon.cl',
+            'no-reply@empresa.cl',
+            EVA,
+          ],
+        }),
+        EVA,
+      ),
+    ).toEqual(['jefe@empresa.cl', 'rrhh@empresa.cl']);
+  });
+
+  it('quien cotiza en varios complejos no los mete en la respuesta', () => {
+    expect(
+      s.aQuienMas(
+        correo({ para: [RESERVAS, 'ventas@otro.cl'] }),
+        'ana@gmail.com',
+      ),
+    ).toEqual([]);
+  });
+
+  it('un formulario no lleva copia', () => {
+    expect(
+      s.aQuienMas(
+        correo({ de: 'contacto@devacaschile.com', copia: ['x@y.cl'] }),
+        'ana@gmail.com',
+      ),
+    ).toEqual([]);
+  });
+
+  it('en Gmail sale en el encabezado', () => {
+    const mime = (copia: string[]) =>
+      armarMime({
+        de: 'casa@gmail.com',
+        para: EVA,
+        copia,
+        asunto: 'Re: x',
+        html: '',
+        imagenes: [],
+      }).toString();
+    expect(mime(['a@b.cl', 'c@d.cl'])).toContain('\r\nCc: a@b.cl, c@d.cl\r\n');
+    expect(mime([])).not.toContain('Cc:');
+  });
+});
+
+describe('a qué carpeta va el correo de un chat cerrado', () => {
+  const GMAIL = 'complejovalledelsol@gmail.com';
+  const cerrado = (c: Partial<Cerrado> = {}): Cerrado => ({
+    persona: 'ana@gmail.com',
+    asunto: 'Consulta',
+    texto: '¿Tienen cabaña para 4?',
+    motivo: 'consulta',
+    tipoDeCliente: null,
+    reservo: false,
+    ...c,
+  });
+
+  it.each([
+    ['una cabaña', RESERVAS, {}, 'Cabañas atendidas'],
+    ['una cabaña en Gmail', GMAIL, {}, '1. Cabañas/Consultas'],
+    [
+      'la que reservó',
+      GMAIL,
+      { reservo: true },
+      '1. Cabañas/Reservas confirmadas',
+    ],
+    [
+      'una empresa',
+      GMAIL,
+      { persona: 'eva@empresa.cl', texto: 'Paseo para 40' },
+      '2. Eventos/Empresas y paseos',
+    ],
+    [
+      'un matrimonio',
+      'recepcion@valledelsolquillon.cl',
+      { asunto: 'Matrimonio en marzo' },
+      'Matrimonios',
+    ],
+    // En reservas@ las empresas se quedan a la vista.
+    ['una empresa en reservas@', RESERVAS, { persona: 'e@empresa.cl' }, null],
+    ['lo que no se entiende', GMAIL, { texto: 'Hola' }, null],
+  ])('%s', (_, buzon, c, carpeta) => {
+    expect(carpetaDe(buzon, cerrado(c))).toBe(carpeta);
+  });
+
+  const outlook = (o: {
+    bandera?: string;
+    suyos?: string;
+    escribe?: boolean;
+  }) => {
+    const pedidos: { metodo: string; url: string; cuerpo?: string }[] = [];
+    const pedir = jest.fn((url: string, init: RequestInit) => {
+      const u = decodeURIComponent(url);
+      pedidos.push({
+        metodo: init.method ?? 'GET',
+        url: u,
+        cuerpo: init.body as string | undefined,
+      });
+      const r = u.includes('login.microsoftonline')
+        ? { access_token: 't', expires_in: 3600 }
+        : u.includes('mailFolders/inbox?')
+          ? { id: 'bandeja' }
+          : u.includes('mailFolders/clientes/childFolders')
+            ? { value: [{ id: 'ccu', displayName: 'CCU' }] }
+            : u.includes('childFolders')
+              ? {
+                  value: [
+                    { id: 'cab', displayName: 'Cabañas' },
+                    {
+                      id: 'clientes',
+                      displayName: 'Clientes',
+                      childFolderCount: 1,
+                    },
+                  ],
+                }
+              : u.includes('conversationId')
+                ? {
+                    value: [
+                      {
+                        id: 'm1',
+                        parentFolderId: 'bandeja',
+                        flag: { flagStatus: o.bandera ?? 'notFlagged' },
+                      },
+                      { id: 'm2', parentFolderId: 'enviados' },
+                    ],
+                  }
+                : u.includes('from/emailAddress')
+                  ? { value: [{ id: 'x', parentFolderId: o.suyos ?? 'z' }] }
+                  : {};
+      return Promise.resolve(new Response(JSON.stringify(r)));
+    });
+    const buzon = new BuzonDeOutlook(
+      'contacto@valledelsolquillon.cl',
+      o.escribe ?? true,
+      pedir as never,
+    );
+    return {
+      buzon,
+      movidos: () => pedidos.filter((p) => /\/move$/.test(p.url)),
+    };
+  };
+  beforeAll(() => (process.env.MS_CLIENT_SECRET = 'x'));
+  afterAll(() => delete process.env.MS_CLIENT_SECRET);
+
+  it('Outlook mueve solo lo que sigue en la bandeja', async () => {
+    const { buzon, movidos } = outlook({});
+    expect(await buzon.guardar('h1', 'ana@gmail.com', 'Cabañas')).toBe(
+      'Cabañas',
+    );
+    expect(movidos()).toHaveLength(1);
+    expect(movidos()[0].url).toContain('/messages/m1/move');
+    expect(movidos()[0].cuerpo).toBe('{"destinationId":"cab"}');
+  });
+
+  it('manda la carpeta donde ya están los de esa persona', async () => {
+    const { buzon } = outlook({ suyos: 'ccu' });
+    expect(await buzon.guardar('h1', 'e@ccu.cl', 'Clientes atendidos')).toBe(
+      'Clientes/CCU',
+    );
+  });
+
+  it('con bandera, sin carpeta o en el laboratorio no mueve nada', async () => {
+    const roja = outlook({ bandera: 'flagged' });
+    expect(await roja.buzon.guardar('h1', 'a@b.cl', 'Cabañas')).toBeNull();
+    const sin = outlook({});
+    expect(await sin.buzon.guardar('h1', 'a@b.cl', 'No existe')).toBeNull();
+    const lab = outlook({ escribe: false });
+    expect(await lab.buzon.guardar('h1', 'a@b.cl', 'Cabañas')).toBe('Cabañas');
+    for (const x of [roja, sin, lab]) expect(x.movidos()).toHaveLength(0);
+  });
+});
+
+describe('lo que sabe la rutina de correo', () => {
+  it('qué hilos no tocar y los dudosos, sin los del buzón de Camila', async () => {
+    const canal = (c: Partial<Canal>) => ({ ...CANAL, ...c });
+    const s = new CorreoParaLaRutina(
+      {
+        hilosDe: (c: Canal) => Promise.resolve([`hilo-${String(c.id)}`]),
+        loQueNoEntro: (c: Canal) =>
+          Promise.resolve([
+            { id: 1, clase: 'duda', de: `duda-${String(c.id)}` },
+            { id: 2, clase: 'aviso', de: 'banco' },
+          ]),
+      } as never,
+      {
+        canales: () =>
+          Promise.resolve([
+            canal({ id: 1, solo_para: null }),
+            canal({ id: 2, solo_para: ['felipe'] }),
+            canal({ id: 3, solo_para: ['camila'], personal: true }),
+            canal({ id: 4, tipo: 'whatsapp', solo_para: null }),
+          ]),
+      } as never,
+    );
+    const { atendidos, dudosos } = await s.hoy(1);
+    // El 2 está a prueba: solo lo ve quien lo conectó.
+    expect(atendidos.flatMap((a) => a.hilos)).toEqual(['hilo-1', 'hilo-3']);
+    expect(dudosos.map((d) => d.de)).toEqual(['duda-1', 'duda-2']);
   });
 });
 
@@ -265,7 +495,12 @@ describe('los buzones', () => {
 
   it('en el laboratorio ninguno de los dos escribe', async () => {
     const pedir = jest.fn();
-    const r = { sobre: correo(), para: 'ana@gmail.com', html: '<p>x</p>' };
+    const r = {
+      sobre: correo(),
+      para: 'ana@gmail.com',
+      copia: [],
+      html: '<p>x</p>',
+    };
     await expect(
       new BuzonDeOutlook(RESERVAS, false, pedir).responder(r),
     ).rejects.toThrow('solo se lee');
@@ -423,9 +658,17 @@ describe('conectar un buzón', () => {
 describe('el lector', () => {
   const armar = (
     nuevos: CorreoLeido[],
-    o: { chat?: number; hilo?: CorreoLeido[]; vistos?: string[] } = {},
+    o: {
+      chat?: number;
+      hilo?: CorreoLeido[];
+      vistos?: string[];
+      cerrados?: Partial<Conversacion>[];
+      cerradoHace?: number;
+    } = {},
   ) => {
     const repo = {
+      porGuardar: jest.fn().mockResolvedValue(o.cerrados ?? []),
+      guardadoEn: jest.fn(),
       yaRevisados: jest.fn().mockResolvedValue(new Set(o.vistos)),
       chatDelHilo: jest.fn().mockResolvedValue(o.chat ?? null),
       revisado: jest.fn(),
@@ -437,7 +680,14 @@ describe('el lector', () => {
       recibir: jest.fn().mockResolvedValue({ conversacion_id: 7, nuevo: true }),
       anotar: jest.fn(),
       cambiar: jest.fn(),
+      cliente: jest.fn(),
+      mensajes: jest.fn().mockResolvedValue([]),
+      ultimoCierre: jest.fn().mockResolvedValue({
+        motivo: 'consulta',
+        created_at: HACE(o.cerradoHace ?? 10),
+      }),
     };
+    const guardar = jest.fn().mockResolvedValue('Cabañas atendidas');
     const sola = { alLlegar: jest.fn() };
     const lector = new LectorDeCorreo(
       repo as never,
@@ -447,14 +697,16 @@ describe('el lector', () => {
           direccion: RESERVAS,
           nuevos: () => Promise.resolve(nuevos),
           hilo: () => Promise.resolve(o.hilo ?? nuevos),
+          guardar,
         }),
+        aQuienMas: () => [],
       } as never,
       sola as never,
       { setContext: jest.fn(), warn: jest.fn() } as never,
     );
     const leer = (canal: Partial<Canal> = {}, conectados?: string[]) =>
       lector.leer({ ...CANAL, ...canal, leido_hasta: null }, conectados);
-    return { repo, chats, sola, leer, lector };
+    return { repo, chats, sola, leer, lector, guardar };
   };
 
   it('el reloj propio parte solo en el motor del laboratorio', () => {
@@ -477,6 +729,44 @@ describe('el lector', () => {
     expect(con('development')).toBe(0);
     process.env = antes;
     reloj.mockRestore();
+  });
+
+  it('al cerrar el chat, su correo pasa a su carpeta', async () => {
+    const cerrado = {
+      id: 7,
+      contacto_id_externo: 'h1',
+      contacto_correo: 'ana@gmail.com',
+      asunto: 'Cabaña para enero',
+    };
+    const a = armar([], { cerrados: [cerrado] });
+    await a.leer();
+    expect(a.guardar).toHaveBeenCalledWith(
+      'h1',
+      'ana@gmail.com',
+      'Cabañas atendidas',
+    );
+    expect(a.repo.guardadoEn).toHaveBeenCalledWith(
+      expect.anything(),
+      7,
+      'Cabañas atendidas',
+    );
+    // Recién cerrado: se alcanza a deshacer.
+    const recien = armar([], { cerrados: [cerrado], cerradoHace: 1 });
+    await recien.leer();
+    expect(recien.guardar).not.toHaveBeenCalled();
+    // Si el buzón falla, se intenta de nuevo; al otro día se deja donde está.
+    const falla = armar([], { cerrados: [cerrado] });
+    falla.guardar.mockRejectedValue(new Error('x'));
+    await falla.leer();
+    expect(falla.repo.guardadoEn).not.toHaveBeenCalled();
+    const vieja = armar([], { cerrados: [cerrado], cerradoHace: 60 * 25 });
+    vieja.guardar.mockRejectedValue(new Error('x'));
+    await vieja.leer();
+    expect(vieja.repo.guardadoEn).toHaveBeenCalledWith(
+      expect.anything(),
+      7,
+      '',
+    );
   });
 
   it('el que llegó a dos buzones entra solo por el primero', async () => {
@@ -531,6 +821,8 @@ describe('el lector', () => {
       asunto: 'Cabaña para enero',
       contacto_correo: 'ana@gmail.com',
       contacto_nombre: 'Ana Pérez',
+      copia: [],
+      carpeta: null,
     });
     expect(sola.alLlegar).toHaveBeenCalledWith(1, 7);
     expect(repo.leidoHasta).toHaveBeenCalled();

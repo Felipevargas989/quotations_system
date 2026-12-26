@@ -51,6 +51,7 @@ const adjunto = (a: AdjuntoDeOutlook, como: 'inline' | 'attachment') =>
 export const armarMime = (c: {
   de: string;
   para: string;
+  copia?: string[];
   asunto: string;
   enRespuestaA?: string;
   referencias?: string;
@@ -75,6 +76,7 @@ export const armarMime = (c: {
     [
       `From: ${direccion(c.de)}`,
       `To: ${direccion(c.para)}`,
+      ...(c.copia?.length ? [`Cc: ${c.copia.map(direccion).join(', ')}`] : []),
       `Subject: ${encabezado(c.asunto)}`,
       ...(c.enRespuestaA ? [`In-Reply-To: ${c.enRespuestaA}`] : []),
       ...(referencias ? [`References: ${referencias}`] : []),

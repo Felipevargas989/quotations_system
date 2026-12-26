@@ -101,6 +101,14 @@ export const comoSeVe = (
     : "enlace";
 };
 
+/** Al cerrar un chat de correo, dónde queda ese correo (doc 28 §78). */
+export const dondeQuedo = (carpeta: string | null | undefined) =>
+  carpeta
+    ? `Correo guardado en «${carpeta.replace(/\//g, " › ")}»`
+    : carpeta === ""
+      ? "El correo queda en la bandeja de entrada"
+      : "El correo pasa a su carpeta en unos minutos";
+
 export const MOTIVO_DE_CIERRE: Record<MotivoDeCierre, string> = {
   vendido: "Reservó o compró",
   consulta: "Consulta resuelta",

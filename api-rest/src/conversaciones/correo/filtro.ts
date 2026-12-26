@@ -32,6 +32,12 @@ const CONTABILIDAD = /@financialaccountant\.cl$/;
 const MAQUINA =
   /(^|[._+-])(no-?_?re(ply|sponder|spond\w*)|do-?not-?reply|donotreply|noresponder|notifica\w*|notification\w*|newsletter\w*|boletin\w*|marketing\w*|automated|alertas?|alerts?|reminders?|mailing|dte\w*|boleta\S*)([._+-]|@|$)/;
 
+/** De ahí no lee nadie. */
+export const esDeMaquina = (d: string): boolean =>
+  MAQUINA.test(d.split('@')[0]) ||
+  REBOTE.test(d) ||
+  EMPRESAS_QUE_AVISAN.test(d);
+
 const CURRICULUM =
   /curr[ií]cul|\bc\.?v\.?\b|postulaci[oó]n|\bpostul(o|ar)\b|busco (trabajo|empleo|pega)|pr[aá]ctica profesional/i;
 const OFERTA =

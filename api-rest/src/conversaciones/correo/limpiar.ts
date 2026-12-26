@@ -49,6 +49,39 @@ const BLOQUES = [
   /<div[^>]*id="[^"]*(divRplyFwdMsg|appendonsend|ms-outlook-mobile-signature)[\s\S]*$/i,
 ];
 
+/** Una fila corta queda en una línea, «Con desayuno · $364.000». La tabla que
+ *  solo ordena la página, una celda bajo la otra. */
+const CELDA_CORTA = 80;
+const filasEnLinea = (html: string): string => {
+  const TABLA = /<table\b(?:(?!<table\b)[\s\S])*?<\/table\s*>/gi;
+  let h = html;
+  // De la tabla de más adentro hacia afuera.
+  for (let i = 0; i < 12 && TABLA.test(h); i++) {
+    TABLA.lastIndex = 0;
+    h = h.replace(TABLA, (tabla) =>
+      tabla
+        .split(/<\/tr\s*>/i)
+        .map((fila) => {
+          const celdas = fila
+            .split(/<\/t[dh]\s*>/i)
+            .map((c) => aTexto(c))
+            .filter((c) => c.trim());
+          const corta =
+            celdas.length > 1 &&
+            celdas.every((c) => c.length <= CELDA_CORTA && !c.includes('\n'));
+          return corta
+            ? `<p>${celdas.map((c) => enHtml(c.trim())).join(' · ')}</p>`
+            : fila.replace(/<\/t[dh]\s*>/gi, '<br>');
+        })
+        .join('')
+        .replace(/<\/?(table|tbody|thead|tfoot|tr|td|th)\b[^>]*>/gi, ''),
+    );
+  }
+  return h;
+};
+const enHtml = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export const textoDelHtml = (html: string): string => {
   const sin = BLOQUES.reduce(
     (h, r) => {
@@ -58,7 +91,9 @@ export const textoDelHtml = (html: string): string => {
     html.replace(/<head[\s\S]*?<\/head>|<!--[\s\S]*?-->/gi, ''),
   );
   // El salto de línea del código html no es uno que se vea.
-  return soloLoNuevo(aTexto(conTildes(sin.replace(/\s*\n\s*/g, ' '))));
+  return soloLoNuevo(
+    aTexto(filasEnLinea(conTildes(sin.replace(/\s*\n\s*/g, ' ')))),
+  );
 };
 
 const TILDES: Record<string, string> = {
