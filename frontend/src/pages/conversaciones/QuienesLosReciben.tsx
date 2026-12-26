@@ -7,7 +7,7 @@ import {
   agregarTelefonoDeAvisos,
   quitarTelefonoDeAvisos,
   type Avisos,
-  type OtroTelefono,
+  type TelefonoDeAvisos,
 } from "../../services/conversaciones.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import {
@@ -20,13 +20,13 @@ import {
 const CAMPO =
   "mt-1 w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm";
 
-/** Los demás que reciben los avisos del equipo (doc 28 §81). Cada quien abre
- *  sus 24 horas escribiéndole a Bela. */
-export default function OtrosTelefonos({
-  otros,
+/** Quienes reciben los avisos del equipo, todos iguales (doc 28 §81). Cada
+ *  quien abre sus 24 horas escribiéndole a Bela. */
+export default function QuienesLosReciben({
+  telefonos,
   onCambio,
 }: {
-  readonly otros: OtroTelefono[];
+  readonly telefonos: TelefonoDeAvisos[];
   readonly onCambio: (nuevo: Avisos) => void;
 }) {
   const [agregando, setAgregando] = useState(false);
@@ -58,14 +58,14 @@ export default function OtrosTelefonos({
   const falta = !nombre.trim() || !telefono.trim() || !!problema;
 
   return (
-    <section aria-label="También los reciben" className="space-y-2">
-      {otros.length > 0 && (
+    <section aria-label="Quiénes los reciben" className="space-y-2">
+      {telefonos.length > 0 && (
         <>
           <h4 className="text-sm font-medium text-gray-900">
-            También los reciben
+            Quiénes los reciben
           </h4>
           <ul className="border border-gray-200 rounded-lg divide-y divide-gray-100 text-sm">
-            {otros.map((o) => (
+            {telefonos.map((o) => (
               <li key={o.id} className="px-3 py-2 space-y-1">
                 <span className="flex items-center gap-2">
                   <span className="font-medium text-gray-900 truncate">
@@ -174,7 +174,10 @@ export default function OtrosTelefonos({
           onClick={() => setAgregando(true)}
           className="flex items-center gap-1 text-sm text-blue-700 hover:underline"
         >
-          <Plus className="w-4 h-4" /> Agregar a otra persona
+          <Plus className="w-4 h-4" />{" "}
+          {telefonos.length
+            ? "Agregar a otra persona"
+            : "Agregar a una persona"}
         </button>
       )}
     </section>

@@ -653,7 +653,6 @@ export const desconectarCanal = async (id: number) =>
 
 export interface ConfigDeAvisos {
   canal_id: number;
-  telefono: string;
   hora: number;
   activo: boolean;
   dia: boolean;
@@ -666,16 +665,14 @@ export interface ConfigDeAvisos {
 export interface Avisos extends Omit<ConfigDeAvisos, "canal_id"> {
   canal_id: number | null;
   canales: { id: number; nombre: string }[];
-  /** Puede recibir el texto entero ahora, sin plantilla. */
-  abierta: boolean;
-  ultimo: { error: string | null; created_at: string } | null;
-  /** Los demás que los reciben (doc 28 §81). */
-  otros?: OtroTelefono[];
+  /** Quienes los reciben, todos iguales (doc 28 §81). */
+  telefonos: TelefonoDeAvisos[];
 }
-export interface OtroTelefono {
+export interface TelefonoDeAvisos {
   id: number;
   nombre: string;
   telefono: string;
+  /** Puede recibir el texto entero ahora, sin plantilla. */
   abierta: boolean;
   ultimo: { error: string | null; created_at: string } | null;
 }

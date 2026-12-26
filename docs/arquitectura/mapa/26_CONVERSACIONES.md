@@ -12,7 +12,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
 | Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que tiene que atender una persona; se ve sin abrir la lista. La regla, en `api-rest/src/conversaciones/para-el-equipo.ts` (§43); en la lista, su etiqueta «Para …» vibra cada 5 segundos (§62) |
-| Los avisos al WhatsApp del equipo (§46 y §56) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271); uno por grupo, con las tinajas y las comidas en `avisos/en-la-casa.ts` (§56, migración 273); en la mañana y en la tarde (§59); a más de un teléfono con `telefonos_de_avisos` y `OtrosTelefonos.tsx` (§81, migración 280) |
+| Los avisos al WhatsApp del equipo (§46 y §56) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271); uno por grupo, con las tinajas y las comidas en `avisos/en-la-casa.ts` (§56, migración 273); en la mañana y en la tarde (§59); a más de un teléfono con `telefonos_de_avisos` y `QuienesLosReciben.tsx` (§81, migraciones 280 y 281) |
 | «Nuevo chat» y los botones de arriba (§63) | `frontend/src/pages/conversaciones/NuevoChat.tsx`; `api-rest/src/conversaciones/nuevo-chat/` |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25) |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
@@ -73,7 +73,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
 | `GET /conversaciones/nuevo` | permiso `conversaciones` | Desde qué números puede escribir primero (los canales con `escribe_primero`, migración 274) y las plantillas (§63) |
 | `POST /conversaciones/nuevo` | permiso `conversaciones` | Manda una plantilla de WhatsApp, que se paga, y abre el chat. Con la ventana de 24 horas abierta no manda nada |
-| `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | A qué teléfono van los avisos, cuáles y a qué hora (§46) |
+| `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Quiénes reciben los avisos, cuáles y a qué hora (§46) |
 | `PUT /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Guardarlo |
 | `POST /conversaciones/avisos/telefonos` | permiso `conversaciones_canales`, reservado al súper administrador | Suma a otra persona que los recibe (§81) |
 | `DELETE /conversaciones/avisos/telefonos/:id` | permiso `conversaciones_canales`, reservado al súper administrador | La quita |
