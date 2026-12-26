@@ -1545,6 +1545,8 @@ function EventModal({
             pagado={netPaid}
             saldo={saldo}
             adicional={event.adicional}
+            exclusividad={quote.exclusividad}
+            items={quote.items}
             onFechaGuardada={onDataChanged}
           />
         )}

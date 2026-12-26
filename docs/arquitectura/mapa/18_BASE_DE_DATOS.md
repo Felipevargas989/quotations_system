@@ -848,6 +848,16 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
 
+### Migración 282 · `quotations.exclusividad` (26-12-2026)
+
+**Qué hace.** Una columna sí o no, apagada de fábrica: el recinto es solo de ese evento. No cambia el total.
+
+**Por qué.** La exclusividad incluida sin costo no quedaba en ninguna parte y Bela invitó a clientes un día cerrado (doc 28 §82).
+
+**Ojo con el orden del motor:** Bela la lee en cada respuesta: se aplica antes de subir el motor.
+
+**Estado.** Escrita el 26-12-2026. Aplicada en el laboratorio el 26-12-2026; en producción, todavía no.
+
 ### Migración 254 · `quotations.monto_cerrado` (17-12-2026)
 
 **Qué hace.** Una columna opcional con lo que se cobra, con IVA y sin propina. NULL = el total sale de los servicios. Si tiene valor, es mayor que cero.

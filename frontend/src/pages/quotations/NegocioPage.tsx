@@ -605,6 +605,8 @@ export default function NegocioPage() {
           )}
           ninos={detalle?.children_count ?? fila.children_count ?? 0}
           monto={fila.total_amount}
+          exclusividad={detalle?.exclusividad}
+          items={detalle?.items}
           onFechaGuardada={() => {
             void queryClient.invalidateQueries({ queryKey: ["quotations"] });
             void queryClient.invalidateQueries({ queryKey: ["quotation", id] });

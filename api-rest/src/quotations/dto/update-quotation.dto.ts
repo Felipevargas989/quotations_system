@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { IsInt, IsOptional, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, Min } from 'class-validator';
 import { CreateQuotationDto } from './create-quotation.dto';
 
 export class UpdateQuotationDto extends PartialType(CreateQuotationDto) {
@@ -13,4 +13,11 @@ export class UpdateQuotationDto extends PartialType(CreateQuotationDto) {
   @IsInt()
   @Min(1)
   reembolso_al_anular?: number;
+
+  /** El recinto es solo de este evento (migración 282): cierra el día al
+   *  público. Solo aquí y no al crear, que también es del formulario
+   *  público. */
+  @IsOptional()
+  @IsBoolean()
+  exclusividad?: boolean;
 }

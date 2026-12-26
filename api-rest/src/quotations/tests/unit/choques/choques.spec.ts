@@ -5,6 +5,8 @@ import { mockPinoLogger } from '../../../../testing/mocks';
 import {
   choquesDe,
   type CotizacionDelChoque,
+  diasCerrados,
+  esExclusiva,
   notaDelChoque,
   rangoDe,
   tieneExclusividad,
@@ -144,6 +146,39 @@ describe('qué choca (mapa 02 §5.6)', () => {
     expect(tieneExclusividad({ fixed_services: [{ name: 'Salón' }] })).toBe(
       false,
     );
+  });
+
+  it('la exclusividad también sale del interruptor, aunque no la traigan los servicios', () => {
+    expect(esExclusiva({ exclusividad: true, items: {} })).toBe(true);
+    expect(esExclusiva({ exclusividad: false, items: {} })).toBe(false);
+    expect(esExclusiva({ items: { fixed_services: ['Exclusividad'] } })).toBe(
+      true,
+    );
+  });
+
+  it('los días cerrados: desde hoy, en orden y solo de los exclusivos', () => {
+    const e = (desde: string, hasta: string | null, exclusividad: boolean) => ({
+      event_date: `${desde}T00:00:00+00:00`,
+      event_end_date: hasta && `${hasta}T00:00:00+00:00`,
+      exclusividad,
+    });
+    expect(
+      diasCerrados(
+        [
+          e('2027-01-06', '2027-01-08', true),
+          e('2026-12-25', '2026-12-27', true),
+          e('2026-12-27', null, true),
+          e('2026-12-29', null, false),
+        ],
+        '2026-12-26',
+      ),
+    ).toEqual([
+      '2026-12-26',
+      '2026-12-27',
+      '2027-01-06',
+      '2027-01-07',
+      '2027-01-08',
+    ]);
   });
 
   it('la línea de la bitácora, sin cifras', () => {

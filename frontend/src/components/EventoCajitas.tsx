@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { humanizeApiError } from "../utils/apiErrors";
+import ExclusividadDelEvento from "./ExclusividadDelEvento";
 import { toast } from "./toast/Toast";
 import {
   checkConflictsWithExistingQuotations,
@@ -29,6 +30,8 @@ export default function EventoCajitas({
   pagado,
   saldo,
   adicional,
+  exclusividad = false,
+  items,
   onFechaGuardada,
   // Quien no puede editar la cotización tampoco le mueve la fecha: el
   // servidor rechaza el PATCH con 403 (12-08). Por omisión SÍ se puede,
@@ -48,6 +51,10 @@ export default function EventoCajitas({
   /** Lo cobrado como adicional (doc 14 punto 9): va aparte, en violeta,
    *  y no entra en «Pagado» ni en «Saldo». */
   readonly adicional?: number;
+  /** El recinto es solo de este evento (doc 28 §82). */
+  readonly exclusividad?: boolean;
+  /** Los servicios: la exclusividad también puede venir ahí. */
+  readonly items?: unknown;
   readonly onFechaGuardada: () => void;
   readonly puedeEditarFecha?: boolean;
 }) {
@@ -122,6 +129,13 @@ export default function EventoCajitas({
         <p className="text-lg font-bold text-gray-900 truncate">
           {tipo || "—"}
         </p>
+        <ExclusividadDelEvento
+          quotationId={quotationId}
+          exclusividad={exclusividad}
+          items={items}
+          puedeEditar={puedeEditarFecha}
+          onGuardada={onFechaGuardada}
+        />
       </div>
 
       <div className="border border-gray-200 rounded-xl px-4 py-3 relative">
