@@ -2454,7 +2454,7 @@ El 26-12 el recinto era solo de Santo Tomás (481) y Bela invitó a tres cliente
 día. La exclusividad se había prometido por correo, incluida sin costo, y no estaba en la
 cotización. Felipe: *«Sería bueno que Vela leyera cuando los clientes tienen exclusividad»* y
 *«que diga exclusividad no es suficiente. Ya hace un interruptor»*. Rama
-`exclusividad-del-evento`, migración 282 (`quotations.exclusividad`), en el laboratorio.
+`exclusividad-del-evento`, migración 282 (`quotations.exclusividad`), en producción desde el 26-12-2026.
 
 - **El interruptor «Exclusividad»** va en la ficha del negocio y en la de Post-Venta, bajo el
   tipo de evento (`ExclusividadDelEvento`). No toca los servicios ni el total. Lo mueve quien
@@ -2557,5 +2557,5 @@ desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en 
   Si no hay fechas, no queda la de su tamaño o Aloha no responde, sale el texto de siempre.
 - A quien dijo «lo converso» no se le recuerda: se despidió (§51).
 - **Venir por el día en un día cerrado:** lo frena `cerrado_al_publico` (§82, «Exclusividad»).
-  Mientras no llegue a producción, el 6, 7 y 8 de enero van escritos en COMO_SE_ATIENDE.md:
-  se borran al subirla.
+  El 6, 7 y 8 de enero van escritos en COMO_SE_ATIENDE.md: el evento 506 va del 6 al 9 y el
+  interruptor cerraría también el sábado 9, que está abierto. Se borran pasada la fecha.
