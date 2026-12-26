@@ -330,7 +330,7 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
    «el monto de la reserva», el equipo pide una noche y las tres reservas para
    enero entraron con la tarifa no reembolsable, que según la política se paga
    completa.
-4. **Respondida (26-12-2026): sí, si es un perro grande.** Los mensajes lo piden según el tamaño; las reglas
+4. **Respondida (25-12-2026): sí, si es un perro grande.** Los mensajes lo piden según el tamaño; las reglas
    nuevas no lo nombran. El texto propuesto no lo incluye.
 5. **¿Desde cuándo abre la piscina?** Una ficha dice 15 de diciembre y las
    historias la venden desde el 2. El texto no pone fecha.
@@ -403,3 +403,18 @@ las plantillas de Booking después de guardar:
   y Calafate, así que «no tiene cocina» no va en estos mensajes.
 - Los textos antiguos están en `respaldo_mensajes_booking_2026-12-25.md`.
 - **Falta** ver la primera reserva real.
+
+## 11. La regla de mascotas (25-12-2026)
+
+Máximo una por persona, tenencia responsable, correa siempre, bozal si es un perro grande
+y recoger los desechos. Está escrita en ocho lugares; si cambia, se cambian todos:
+
+| Dónde | Cuáles |
+|---|---|
+| Aloha, «Página del hotel» (lo que acepta quien reserva en la web) | Reglas de la casa; Términos y condiciones, punto 8 |
+| Aloha, correos automáticos | «Antes de la llegada» y «Bienvenida» |
+| Booking | «Cómo llegar» y «Reglas de la casa» |
+| Airbnb | «Reglas de la casa Valle del Sol» |
+| Eventia | Respuesta guardada «mascotas» (y las reglas de Bela, doc 28 §74) |
+
+Los textos anteriores están en `respaldo_regla_mascotas_2026-12-25.md`.

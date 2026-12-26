@@ -2283,7 +2283,7 @@ conteste solo por Eventia. Reemplaza la «segunda etapa» del §28: no se descon
 Kapso. En Aloha siguen Booking, Airbnb y Expedia. Lo contestado en Aloha por ese WhatsApp no
 se ve en Eventia.
 
-## 74. Contestar todo, y las mascotas (26-12-2026)
+## 74. Contestar todo, y las mascotas (25-12-2026)
 
 Primer ajuste de conversación aprobado por Felipe. Sin migración.
 
