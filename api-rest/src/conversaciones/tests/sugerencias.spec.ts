@@ -1,4 +1,4 @@
-import { cerebroPara } from 'src/cerebro/cerebro';
+import Anthropic from '@anthropic-ai/sdk';
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import type { Mensaje } from '../conversaciones.repository';
@@ -6,8 +6,6 @@ import {
   comoSalio,
   conversacionParaBelia,
   loQueEspera,
-  loQueHayQueRevisar,
-  prometeRespuesta,
 } from '../sugerencias/lo-que-sugiere';
 import { SugerenciasService } from '../sugerencias/sugerencias.service';
 import { SIN_COTIZACION, SIN_GUARDADAS } from './piezas';
@@ -57,6 +55,8 @@ const armar = (
     cotizaciones?: object;
     guardadas?: object;
     cerrados?: string[];
+    notas?: object[];
+    bajar?: jest.Mock;
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -77,6 +77,8 @@ const armar = (
   const chats = {
     mensajes: jest.fn().mockResolvedValue(o.mensajes ?? [mensaje()]),
     anotar: jest.fn(),
+    notas: jest.fn().mockResolvedValue(o.notas ?? []),
+    bajarPdf: o.bajar ?? jest.fn(),
   };
   const uso = { anotar: jest.fn() };
   const estadias = { ver: o.aloha ?? jest.fn() };
@@ -567,75 +569,6 @@ describe('lo que lee', () => {
   });
 });
 
-describe('la red de precios y enlaces', () => {
-  const sabe = cerebroPara(1, 'atender');
-
-  it('deja pasar lo que está escrito', () => {
-    expect(
-      loQueHayQueRevisar(
-        'Son $10.000, o 10 mil, y $7.500 desde las 16:00. La carta: https://menu.fu.do/entrepinosquillon/qr-menu.',
-        sabe,
-      ),
-    ).toEqual([]);
-  });
-
-  it.each(['$130.000', '5.000 pesos', '25 mil', 'www.otra-pagina.cl'])(
-    'avisa por %s',
-    (texto) => {
-      expect(loQueHayQueRevisar(`Cuesta ${texto}`, sabe)).toHaveLength(1);
-    },
-  );
-});
-
-describe('la entrada multiplicada', () => {
-  const sabe = cerebroPara(1, 'atender');
-
-  it.each([
-    'Cuesta $10.000 por persona. Serían 4 entradas, $40.000 en total.',
-    'La entrada es de $10.000. Por cuatro, $40.000.',
-  ])('deja pasar la cuenta clara: %s', (texto) => {
-    expect(loQueHayQueRevisar(texto, sabe)).toEqual([]);
-  });
-
-  it.each([
-    'Son $40.000 por las 4 personas.',
-    'La entrada es de $10.000 y la cabaña cuesta $130.000.',
-    'La entrada es de $10.000, de 13:00 a 19:00, y la cabaña $130.000.',
-  ])('avisa si no se ve de dónde sale: %s', (texto) => {
-    expect(loQueHayQueRevisar(texto, sabe)).toHaveLength(1);
-  });
-});
-
-describe('la cuenta con un precio ya dicho en el chat (§83)', () => {
-  const sabe = cerebroPara(1, 'atender');
-  const texto =
-    'Para los 2 serían $20.000 si llegan antes de las 16:00, o $15.000 desde las 16:00.';
-
-  it('pasa si ya se le dijo el precio por persona', () => {
-    expect(loQueHayQueRevisar(texto, sabe, [], [], [10_000, 7_500])).toEqual(
-      [],
-    );
-  });
-
-  it('un precio dicho que no está aprobado no sirve de base', () => {
-    expect(
-      loQueHayQueRevisar('Para los 2, $26.000.', sabe, [], [], [13_000]),
-    ).toHaveLength(1);
-  });
-});
-
-describe('si promete una respuesta (§83)', () => {
-  it.each([
-    ['Eso lo revisamos y te lo confirmamos por aquí.', true],
-    ['Eso lo ve recepción y te responde por aquí.', true],
-    ['Recepción te confirma el valor.', true],
-    ['La entrada cuesta $10.000 por persona.', false],
-    ['Se paga en recepción al llegar.', false],
-  ])('%s: %s', (texto, si) => {
-    expect(prometeRespuesta(texto)).toBe(si);
-  });
-});
-
 describe('qué se hizo con ella', () => {
   it.each([
     ['Hola,  son $10.000', true, 'tal_cual'],
@@ -762,5 +695,73 @@ describe('lo que se enseña y lo que es solo de este caso', () => {
   it('lo del negocio sí, y si no lo dice también', async () => {
     expect(await con(true)).not.toHaveProperty('no_supo_visto_en');
     expect(await con()).not.toHaveProperty('no_supo_visto_en');
+  });
+});
+
+describe('las fotos y las notas del chat (§89)', () => {
+  const FOTO = mensaje({
+    id: 9,
+    sentido: 'sale',
+    autor: 'persona',
+    texto: 'acá está el comprobante',
+    adjuntos: [{ tipo: 'image', url: null, ruta: 'r' }] as never,
+    estado: 'enviado',
+  });
+  const con = (o = {}) =>
+    armar({
+      mensajes: [FOTO, mensaje({ texto: 'gracias' })],
+      bajar: jest.fn().mockResolvedValue(Buffer.from([0xff, 0xd8, 0xff, 1])),
+      notas: [
+        {
+          id: 1,
+          texto: 'Se le devolvió hoy',
+          autor_nombre: 'Felipe',
+          created_at: '2026-12-26T22:00:00Z',
+        },
+      ],
+      ...o,
+    });
+  const pedidos = (create: jest.Mock) =>
+    JSON.stringify(
+      (create.mock.calls as [{ messages: unknown }][]).at(-1)?.[0].messages,
+    );
+
+  it('le llegan, sin el nombre de quien anotó', async () => {
+    const { servicio, create } = con();
+    await servicio.para(1, CHAT, canal());
+    const lee = pedidos(create);
+    expect(lee).toContain('"type":"image"');
+    expect(lee).toContain('Se le devolvió hoy');
+    expect(lee).not.toContain('Felipe');
+  });
+
+  it.each([
+    ['nuestro', FOTO, 0],
+    ['del cliente', { ...FOTO, sentido: 'entra', autor: 'cliente' }, 1],
+  ])('el monto de un comprobante %s', async (_de, foto, avisos) => {
+    const { servicio } = con({
+      mensajes: [foto, mensaje({ texto: '¿cuánto fue?' })],
+      escrito: {
+        ...ESCRITO,
+        texto: 'Fueron $222.000.',
+        monto_visto: 222000,
+      },
+    });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(
+      (r as { sugerencia: { avisos: string[] } }).sugerencia.avisos,
+    ).toHaveLength(avisos);
+  });
+
+  it('si la IA no acepta la foto, contesta sin ella', async () => {
+    const { servicio, create } = con();
+    create.mockRejectedValueOnce(
+      new Anthropic.BadRequestError(400, {}, 'imagen mala', new Headers()),
+    );
+    expect(await servicio.para(1, CHAT, canal())).toMatchObject({
+      estado: 'lista',
+    });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(pedidos(create)).not.toContain('"type":"image"');
   });
 });

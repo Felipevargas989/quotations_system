@@ -2602,3 +2602,21 @@ involucre ambas?»*. Rama `un-solo-por-atender`, sin migración.
 La marca ámbar de la lista, el filtro y el número del menú (`GET /conversaciones/por-atender`) usan
 la misma regla. Los avisos por WhatsApp al equipo no cambian. Reemplaza lo de «Sin responder» del
 §12 y del §43.
+
+## 89. Bela retoma el chat sabiendo lo que pasó (26-12-2026)
+
+Felipe: *«yo meterme, responder las cosas que Bela no pueda, y que luego Bela lea la conversación,
+quede al tanto; si hay una foto, lee la foto, y sigue con el hilo»*. Rama
+`bela-lee-fotos-y-notas`, sin migración. Cambia el §18 (no veía archivos ni notas).
+
+- **Lee los 3 últimos archivos** del cliente o de una persona, entre los últimos 20 mensajes: fotos
+  de hasta 3,5 MB y PDF de hasta 5 páginas. Lo que manda ella no, ya lo conoce. Se pagan en cada
+  respuesta, por eso el tope (`sugerencias/lo-que-adjuntaron.ts`).
+- **Lee las 10 últimas notas internas,** sin el nombre de quien las escribió.
+- **Un comprobante del cliente no prueba que pagó:** sigue mandando Aloha o el banco. Uno nuestro
+  dice lo que ya hicimos: ella puede decir su monto, su día y su hora (`monto_visto`). Si el cliente
+  reclama que no le llegó, le dice eso y pasa el chat.
+- **Lo privado no sale:** no escribe RUT ni cuentas de un archivo, ni el monto de uno del cliente, ni cita una nota. Además
+  de la instrucción, el motor frena el mensaje que copia 7 palabras seguidas de una nota o lleva un
+  RUT: queda como sugerencia y pasa a una persona.
+- Si la IA no acepta un archivo, contesta sin él.

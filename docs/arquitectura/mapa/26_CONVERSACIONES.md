@@ -25,6 +25,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
 | El late check-out por link (§79) | `api-rest/src/conversaciones/reservas/late-checkout*.ts`; `frontend/src/pages/conversaciones/LateCheckout.tsx`, dentro de la tarjeta de la reserva. Tabla `late_checkouts_de_conversacion` (migración 279) |
 | La cotización desde el chat (§32) | `api-rest/src/conversaciones/cotizaciones/` (`datos-del-evento.ts`: lo que se revisa; `cotizaciones-del-chat.service.ts`: crearla y mandarla; `avisos.ts`: el texto junto al PDF); `frontend/src/pages/conversaciones/Cotizacion.tsx`. Arma y revisa con las piezas de Cotizaciones |
+| Las fotos, los PDF y las notas internas que lee Bela (doc 28 §89) | `api-rest/src/conversaciones/sugerencias/lo-que-adjuntaron.ts` |
 | Lo que sale por un canal | `api-rest/src/conversaciones/salida.service.ts` (texto, foto o PDF, de una persona o de BelIA; qué archivo es, en `documento.ts`) |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
@@ -123,7 +124,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **«Por atender»** es una sola lista desde el 26-12-2026 (doc 28 §88, `para-el-equipo.ts`): lo derivado a una persona que nadie ha contestado, lo que escribió el cliente donde no contesta Bela y lo de Bela si lleva más de 5 minutos callada. Abierto y sin posponer; leerlo no lo saca de ahí. El número del menú es el mismo.
 - Un chat pospuesto vuelve a su hora como «Recordatorio», arriba, o antes si el cliente escribe. Responder o cerrar quita el recordatorio.
 - **A cargo** (doc 28 §15; el filtro «BelIA», §43, son los que ella contesta sola ahora): quien responde primero un chat libre queda a cargo, solo si el mensaje salió. Responder el de otro no se lo quita. Estar a cargo no limita: el chat lo sigue viendo y respondiendo todo el que ve el canal.
-- **Las notas internas van en su propia tabla**, no entre los mensajes: ninguna salida las lee. No cambian el último mensaje ni el «Por atender».
+- **Las notas internas van en su propia tabla**, no entre los mensajes: ninguna salida las manda. Bela las lee para no perder el hilo, y el motor frena la respuesta que las copia (doc 28 §89). No cambian el último mensaje ni el «Por atender».
 - **El cliente lo confirma una persona** (doc 28 §16): Eventia solo sugiere, nunca enlaza sola.
 - **La plata del cliente** se ve con el permiso `cotizaciones` y si el cargo trabaja ese tipo de cliente (`AlcanceDeRecepcion`). Los otros chats, solo de los canales que ve.
 - **Los archivos** se copian al depósito privado apenas llegan, solo desde servidores de Meta y hasta 25 MB. La ruta no sale del motor: se abren por su puerta, que revisa el canal. Si el cliente borra el mensaje, se borra la copia.
