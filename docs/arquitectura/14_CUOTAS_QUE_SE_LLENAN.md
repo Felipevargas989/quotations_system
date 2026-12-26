@@ -613,6 +613,15 @@ pagos distintos parecerían uno repetido. Si coinciden en monto y día con otro,
 la varita avisa y no ordena. Lo que no pareció un comprobante no se da por
 leído: se mira otra vez en cada apretón, después de los que nunca se leyeron.
 
+**El comprobante «operación Express» del Banco de Chile (Felipe, 25-12-2026,
+casos 499 y 887; EN PRODUCCIÓN, sin migración).** Bela rechazaba el PDF que
+el banco le da a la empresa que paga. Las instrucciones ahora separan el
+comprobante que emite el banco del cliente (vale siempre, aunque muestre la
+cuenta de origen y diga «La operación se ha iniciado») de un movimiento de
+nuestra cuenta (donde un cargo sigue sin valer). Al rechazar un archivo, el
+registro del motor anota el motivo, sin montos ni nombres
+(`motivoDelRechazo`).
+
 #### Rectificar un pago (Felipe, 11-12-2026, falla del 496)
 
 En el #496 del laboratorio (el 353 con su reembolso de $37.350 y un
