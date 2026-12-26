@@ -12,9 +12,15 @@ import { correoDeVerdad } from '../simulado';
 import type { Canal, Conversacion, Mensaje } from '../tipos';
 import { BuzonDeGmail } from './buzon-gmail';
 import { BuzonDeOutlook } from './buzon-outlook';
-import { esDelCliente, esNuestra, type Buzon } from './correo-leido';
+import { copiaDe } from './carpeta';
+import {
+  esDelCliente,
+  esNuestra,
+  type Buzon,
+  type CorreoLeido,
+} from './correo-leido';
 import { CorreoRepository } from './correo.repository';
-import { quienEscribe } from './filtro';
+import { esDeMaquina, quienEscribe, traeClientes } from './filtro';
 import { comoCorreo } from './redactar';
 
 /** Las llaves de los buzones son de Valle del Sol: ninguna otra empresa los
@@ -58,7 +64,7 @@ export class CorreoDelChat {
   buzon(canal: Pick<Canal, 'company_id' | 'id_externo'>): Buzon {
     const d = canal.id_externo;
     if (canal.company_id !== EMPRESA_DE_LOS_BUZONES || !BUZONES.includes(d))
-      throw new ErrorDeMeta('Ese buzón no se atiende en Conversaciones.');
+      throw new ErrorDeMeta('Ese buzón no se atiende en Comunicaciones.');
     if (!this.conLlave(d))
       throw new ErrorDeMeta(`Falta la llave de ${d} en el servidor.`);
     let b = this.buzones.get(d);
@@ -82,6 +88,13 @@ export class CorreoDelChat {
           escribe,
         )
       : new BuzonDeOutlook(direccion, escribe);
+  }
+
+  /** Los de afuera que van en copia al contestar ese correo. */
+  aQuienMas(sobre: CorreoLeido, para: string): string[] {
+    return traeClientes(sobre.de)
+      ? []
+      : copiaDe(sobre, para, esNuestra, esDeMaquina);
   }
 
   /** Contesta en el hilo, sobre su último correo. Si llegó o salió algo que
@@ -120,6 +133,7 @@ export class CorreoDelChat {
       return await buzon.responder({
         sobre,
         para,
+        copia: this.aQuienMas(sobre, para),
         html: comoCorreo(texto),
         pdf,
       });

@@ -40,6 +40,7 @@ import { mostrarLeido } from "./alInstante";
 import { linkMandado, pasoDeLaReserva, porDecidir } from "./reservas";
 import {
   CANAL,
+  dondeQuedo,
   MOTIVO_DE_CIERRE,
   conNotas,
   cuandoVuelve,
@@ -324,6 +325,7 @@ export default function Chat({
   });
 
   const correo = canal?.tipo === "correo";
+  const conCopia = correo ? (conversacion.copia ?? []).join(", ") : "";
   const horas = horasParaResponder(conversacion.ultimo_del_cliente_en);
   const telefono = telefonoDe(conversacion, canal?.tipo);
   const conPlantilla =
@@ -479,6 +481,11 @@ export default function Chat({
             {data.cierre.autor_nombre ?? "Equipo"}
           </p>
         )}
+        {correo && cerrada && (
+          <p className="text-center text-xs text-gray-500">
+            {dondeQuedo(conversacion.carpeta)}
+          </p>
+        )}
         {/* Entre los mensajes: para aprobarla hay que poder leer el chat. Sin
             nada que decidir, está al lado, en la ficha (doc 28 §80). */}
         {reserva && (reservaAbierta || decidir) && (
@@ -527,6 +534,14 @@ export default function Chat({
               </button>
             ))}
           </div>
+          {escribe === "responder" && conCopia && (
+            <span
+              title={conCopia}
+              className="min-w-0 truncate text-xs text-gray-600"
+            >
+              Con copia a {conCopia}
+            </span>
+          )}
           <span className="flex-1" />
           {escribe === "responder" && conPlantilla && (
             <button

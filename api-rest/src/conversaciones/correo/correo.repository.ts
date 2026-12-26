@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from 'src/supabase/supabase.service';
-import type { Canal } from '../tipos';
+import type { Canal, Conversacion } from '../tipos';
 import type { CorreoLeido } from './correo-leido';
 import { quienEscribe, type Clase, type Veredicto } from './filtro';
 
@@ -129,7 +129,13 @@ export class CorreoRepository {
   async ponerSobre(
     canal: Canal,
     chat: number,
-    s: { asunto: string; contacto_correo: string; contacto_nombre: string },
+    s: {
+      asunto: string;
+      contacto_correo: string;
+      contacto_nombre: string;
+      copia: string[];
+      carpeta: null;
+    },
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('conversaciones')
@@ -137,6 +143,47 @@ export class CorreoRepository {
       .eq('id', chat)
       .eq('company_id', canal.company_id);
     if (error) throw error;
+  }
+
+  /** Los cerrados cuyo correo sigue sin guardar, lo más nuevo primero. */
+  async porGuardar(canal: Canal): Promise<Conversacion[]> {
+    const { data, error } = await this.supabase.client
+      .from('bandeja_de_conversaciones')
+      .select('*')
+      .eq('canal_id', canal.id)
+      .eq('company_id', canal.company_id)
+      .eq('estado', 'cerrada')
+      .is('carpeta', null)
+      .order('ultimo_mensaje_en', { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    return (data ?? []) as Conversacion[];
+  }
+
+  /** `''`: se queda en la bandeja. Solo si sigue cerrado. */
+  async guardadoEn(canal: Canal, chat: number, carpeta: string): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('conversaciones')
+      .update({ carpeta })
+      .eq('id', chat)
+      .eq('company_id', canal.company_id)
+      .eq('estado', 'cerrada');
+    if (error) throw error;
+  }
+
+  /** Los hilos que tienen su chat, para que nadie más los conteste. */
+  async hilosDe(canal: Canal, desde: Date): Promise<string[]> {
+    const { data, error } = await this.supabase.client
+      .from('conversaciones')
+      .select('contacto_id_externo')
+      .eq('canal_id', canal.id)
+      .eq('company_id', canal.company_id)
+      .gte('ultimo_mensaje_en', desde.toISOString())
+      .limit(1000);
+    if (error) throw error;
+    return ((data ?? []) as { contacto_id_externo: string }[]).map(
+      (f) => f.contacto_id_externo,
+    );
   }
 
   /** Los ids con que están guardados los correos de un chat. */

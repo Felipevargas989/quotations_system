@@ -4,6 +4,7 @@ import {
   INQUILINO_POR_DEFECTO,
   OutlookDeLaCasa,
 } from 'src/quotations/seguimiento/outlook';
+import { esDeTema } from './carpeta';
 import {
   porFecha,
   type Buzon,
@@ -43,6 +44,23 @@ const ARCHIVOS = '&$expand=attachments($select=id,name,contentType,isInline)';
 /** De a cuántos se piden, y cuántas páginas como mucho en una pasada. */
 const POR_PAGINA = 50;
 const PAGINAS = 10;
+
+type DeCarpeta = {
+  id: string;
+  parentFolderId?: string;
+  flag?: { flagStatus?: string };
+  categories?: string[];
+  singleValueExtendedProperties?: { value: string }[];
+};
+/** Outlook marca lo fijado con una fecha del año 4500. */
+const FIJADO = 'SystemTime 0x0F02';
+/** Lo que el equipo marcó a mano no se mueve. */
+const protegido = (m: DeCarpeta): boolean =>
+  m.flag?.flagStatus === 'flagged' ||
+  !!m.categories?.length ||
+  !!m.singleValueExtendedProperties?.some(
+    (p) => Number(p.value.slice(0, 4)) >= 3000,
+  );
 
 const correo = (p?: Persona) =>
   (p?.emailAddress?.address ?? '').trim().toLowerCase();
@@ -181,13 +199,19 @@ export class BuzonDeOutlook extends OutlookDeLaCasa implements Buzon {
     return Buffer.from(a.contentBytes ?? '', 'base64');
   }
 
-  async responder({ sobre, para, html, pdf }: Respuesta): Promise<string> {
+  async responder({
+    sobre,
+    para,
+    copia,
+    html,
+    pdf,
+  }: Respuesta): Promise<string> {
     const borrador = await this.borradorParaEnviar({
       buzon: this.direccion,
       idMensaje: sobre.id,
       html,
       para,
-      cc: [],
+      cc: copia,
       asunto: sobre.asunto,
       firma: firmaDe(this.direccion),
     });
@@ -199,5 +223,81 @@ export class BuzonDeOutlook extends OutlookDeLaCasa implements Buzon {
       });
     await this.enviar(this.direccion, borrador.id);
     return borrador.id;
+  }
+
+  /** Las carpetas de la bandeja, con las de adentro como «Clientes/CCU». */
+  private async carpetas(b: string): Promise<Map<string, string>> {
+    type Carpeta = {
+      id: string;
+      displayName: string;
+      childFolderCount?: number;
+    };
+    const de = async (id: string, antes = ''): Promise<[string, string][]> => {
+      const { value = [] } = await this.llamar<{ value?: Carpeta[] }>(
+        'GET',
+        `/users/${b}/mailFolders/${encodeURIComponent(id)}/childFolders?$top=200&$select=id,displayName,childFolderCount`,
+      );
+      const adentro = await Promise.all(
+        value
+          .filter((c) => !antes && c.childFolderCount)
+          .map((c) => de(c.id, `${c.displayName}/`)),
+      );
+      return [
+        ...value.map((c): [string, string] => [antes + c.displayName, c.id]),
+        ...adentro.flat(),
+      ];
+    };
+    return new Map(await de('inbox'));
+  }
+
+  async guardar(
+    hilo: string,
+    persona: string,
+    carpeta: string | null,
+  ): Promise<string | null> {
+    const b = this.buzon(this.direccion);
+    const texto = (t: string) => `'${t.replace(/'/g, "''")}'`;
+    const mensajes = (filtro: string, campos: string) =>
+      this.llamar<{ value?: DeCarpeta[] }>(
+        'GET',
+        `/users/${b}/messages?$filter=${encodeURIComponent(filtro)}&$top=100&$select=${campos}`,
+      ).then((r) => r.value ?? []);
+    const [bandeja, delHilo, suyos, hay] = await Promise.all([
+      this.llamar<{ id: string }>(
+        'GET',
+        `/users/${b}/mailFolders/inbox?$select=id`,
+      ),
+      mensajes(
+        `conversationId eq ${texto(hilo)}`,
+        `id,parentFolderId,flag,categories&$expand=${encodeURIComponent(`singleValueExtendedProperties($filter=id eq '${FIJADO}')`)}`,
+      ),
+      mensajes(
+        `from/emailAddress/address eq ${texto(persona)}`,
+        'id,parentFolderId',
+      ),
+      this.carpetas(b),
+    ]);
+    const quedan = delHilo.filter((m) => m.parentFolderId === bandeja.id);
+    if (!quedan.length || delHilo.some(protegido)) return null;
+    // Donde ya se guardaron los de esa persona; si es nueva, por el tema.
+    const nombre = new Map([...hay].map(([n, id]) => [id, n]));
+    const veces = new Map<string, number>();
+    for (const m of suyos) {
+      const n = nombre.get(m.parentFolderId ?? '');
+      if (n && esDeTema(this.direccion, n))
+        veces.set(n, (veces.get(n) ?? 0) + 1);
+    }
+    const donde =
+      [...veces].sort((x, y) => y[1] - x[1])[0]?.[0] ?? carpeta ?? '';
+    const destino = hay.get(donde);
+    if (!destino) return null;
+    if (this.escribe)
+      for (const m of quedan)
+        await this.llamar(
+          'POST',
+          `/users/${b}/messages/${encodeURIComponent(m.id)}/move`,
+          { destinationId: destino },
+        );
+    return donde;
   }
 }

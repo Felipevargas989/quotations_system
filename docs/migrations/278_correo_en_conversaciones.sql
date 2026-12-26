@@ -16,6 +16,9 @@
 -- 6. `personal`: el buzón de una persona. Lo ve ella y nadie más, tampoco el
 --    súper administrador, y no se abre por cargo.
 --
+-- 7. `copia`: los de afuera que van en copia al contestar. `carpeta`: dónde
+--    quedó el correo al cerrar el chat; vacía, se quedó en la bandeja.
+--
 -- Idempotente. Va antes del motor. Ningún chat cambia.
 -- ============================================================
 
@@ -30,7 +33,9 @@ alter table public.canales_de_conversacion
 
 alter table public.conversaciones
   add column if not exists asunto text,
-  add column if not exists contacto_correo text;
+  add column if not exists contacto_correo text,
+  add column if not exists copia text[],
+  add column if not exists carpeta text;
 
 create table if not exists public.correos_revisados (
   id bigint generated always as identity primary key,

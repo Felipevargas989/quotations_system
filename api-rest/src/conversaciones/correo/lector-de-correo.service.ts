@@ -6,6 +6,7 @@ import { ConversacionesRepository } from '../conversaciones.repository';
 import type { Adjunto } from '../meta/entrada';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import type { Canal } from '../tipos';
+import { carpetaDe } from './carpeta';
 import { BUZONES, CorreoDelChat } from './correo-del-chat.service';
 import { esDelCliente, type Buzon, type CorreoLeido } from './correo-leido';
 import { CorreoRepository } from './correo.repository';
@@ -20,6 +21,10 @@ const RECIEN_MS = 60_000;
 /** Más viejo que esto, Bela no parte contestando sola. */
 const FRESCO_MS = 24 * 3_600_000;
 const TOPE_DEL_HILO = 30;
+/** Un cierre por error se alcanza a deshacer antes de mover el correo. */
+const ESPERA_AL_CERRAR_MS = 5 * 60_000;
+/** Pasado un día sin poder guardarlo, se queda en la bandeja. */
+const SE_INSISTE_MS = 24 * 3_600_000;
 const CADA_MS = 2 * 60_000;
 
 const adjuntosDe = (c: CorreoLeido): Adjunto[] =>
@@ -91,6 +96,7 @@ export class LectorDeCorreo implements OnModuleInit {
       for (const c of nuevos)
         if (!vistos.has(c.id)) await this.uno(canal, buzon, c, conectados);
       await this.repo.leidoHasta(canal, parte);
+      await this.guardarCerrados(canal, buzon);
     } catch (error) {
       this.logger.warn(`correo de ${canal.id_externo}: ${mensajeDe(error)}`);
       await this.repo.anotarError(
@@ -162,6 +168,9 @@ export class LectorDeCorreo implements OnModuleInit {
       asunto: c.asunto.replace(/^(\s*(re|rv|fwd?|res)\s*:)+/i, '').trim(),
       contacto_correo: quienEscribe(c),
       contacto_nombre: this.comoSeLlama(c),
+      copia: this.correo.aQuienMas(c, quienEscribe(c)),
+      // Volvió a escribir: su correo está otra vez en la bandeja.
+      carpeta: null,
     });
     if (r.nuevo && Date.now() - Date.parse(c.fecha) < FRESCO_MS)
       void this.sola.alLlegar(canal.company_id, r.conversacion_id);
@@ -188,6 +197,47 @@ export class LectorDeCorreo implements OnModuleInit {
       adjuntos: adjuntosDe(c),
       enviadoEn: c.fecha,
     });
+  }
+
+  /** Al cerrar un chat, su correo sale de la bandeja a su carpeta. */
+  private async guardarCerrados(canal: Canal, buzon: Buzon): Promise<void> {
+    const empresa = canal.company_id;
+    for (const chat of await this.repo.porGuardar(canal)) {
+      const cierre = await this.chats.ultimoCierre(chat.id, empresa);
+      const hace = cierre
+        ? Date.now() - Date.parse(cierre.created_at)
+        : SE_INSISTE_MS;
+      if (hace < ESPERA_AL_CERRAR_MS) continue;
+      try {
+        const [mensajes, cliente] = await Promise.all([
+          this.chats.mensajes(chat.id, empresa),
+          chat.client_id ? this.chats.cliente(chat.client_id, empresa) : null,
+        ]);
+        const persona = chat.contacto_correo ?? '';
+        const donde = await buzon.guardar(
+          chat.contacto_id_externo,
+          persona,
+          carpetaDe(canal.id_externo, {
+            persona,
+            asunto: chat.asunto ?? '',
+            texto: mensajes
+              .filter((m) => m.sentido === 'entra')
+              .map((m) => m.texto ?? '')
+              .join('\n'),
+            motivo: cierre?.motivo ?? '',
+            tipoDeCliente: cliente?.client_type ?? null,
+            reservo: !!chat.etiquetas?.includes('reservo_cabana'),
+          }),
+        );
+        await this.repo.guardadoEn(canal, chat.id, donde ?? '');
+      } catch (error) {
+        this.logger.warn(
+          `sin guardar el correo del chat ${chat.id}: ${mensajeDe(error)}`,
+        );
+        if (hace >= SE_INSISTE_MS)
+          await this.repo.guardadoEn(canal, chat.id, '');
+      }
+    }
   }
 
   private async noLlego(canal: Canal, chat: number): Promise<void> {

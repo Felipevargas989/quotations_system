@@ -30,6 +30,7 @@ export interface Respuesta {
   /** El último correo del hilo: se contesta sobre ese. */
   sobre: CorreoLeido;
   para: string;
+  copia: string[];
   html: string;
   pdf?: { nombre: string; contenido: Buffer };
 }
@@ -46,6 +47,14 @@ export interface Buzon {
   archivo(id: string, cual: string): Promise<Buffer>;
   /** Contesta en el hilo. Devuelve el id con que queda en Enviados. */
   responder(r: Respuesta): Promise<string>;
+  /** Pasa a su carpeta lo que quede del hilo en la bandeja. Devuelve la
+   *  carpeta, o `null` si se queda: con bandera, categoría o fijado no se toca
+   *  nada del hilo. En el laboratorio solo dice adónde iría. */
+  guardar(
+    hilo: string,
+    persona: string,
+    carpeta: string | null,
+  ): Promise<string | null>;
 }
 
 /** Nuestras direcciones: lo que va entre ellas no es para un cliente. */

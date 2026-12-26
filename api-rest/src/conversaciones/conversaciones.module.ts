@@ -25,6 +25,10 @@ import { CorreoController } from './correo/correo.controller';
 import { CorreoRepository } from './correo/correo.repository';
 import { CorreoService } from './correo/correo.service';
 import { LectorDeCorreo } from './correo/lector-de-correo.service';
+import {
+  CorreoParaLaRutina,
+  CorreoParaLaRutinaController,
+} from './correo/para-la-rutina';
 import { CotizacionesDelChatRepository } from './cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
 import { HayLugarService } from './cotizaciones/hay-lugar.service';
@@ -71,6 +75,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     NuevoChatController,
     CorreoController,
     LateCheckoutController,
+    CorreoParaLaRutinaController,
     ConversacionesController,
   ],
   providers: [
@@ -89,6 +94,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     CorreoDelChat,
     CorreoService,
     LectorDeCorreo,
+    CorreoParaLaRutina,
     // Escribir primero, con una plantilla (doc 28 §63).
     NuevoChatService,
     // La respuesta que sugiere BelIA (doc 28 §18).

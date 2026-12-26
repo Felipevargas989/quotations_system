@@ -66,6 +66,10 @@ export interface Conversacion {
   /** Solo en el correo: cada hilo es un chat (doc 28 §78). */
   asunto?: string | null;
   contacto_correo?: string | null;
+  /** A quién más le llega lo que se conteste. */
+  copia?: string[] | null;
+  /** Dónde quedó el correo al cerrar: `""`, en la bandeja; null, falta. */
+  carpeta?: string | null;
   /** `nueva`: nadie lo tomó, lo atiende quien diga su canal. */
   estado: "nueva" | "belia" | "persona" | "cerrada";
   sin_leer: number;

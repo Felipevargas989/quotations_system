@@ -2368,12 +2368,28 @@ la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 - Lo que el equipo contesta desde Outlook o Gmail aparece en el chat y Bela no contesta encima.
 - Un rebote deja una nota y el chat pasa a una persona.
 
+- **Con copia:** va también a los de afuera que iban en copia (`aQuienMas`). Los que recibieron el
+  mismo correo cuentan solo si son de la misma empresa: quien cotiza escribe a varios complejos.
+  Se ve sobre la caja de respuesta. Los nuestros no: lo leen en el chat.
+
+**Al cerrar el chat** (`correo/carpeta.ts`)
+- A los 5 minutos el correo sale de la bandeja a su carpeta: donde ya están los de esa persona o,
+  si es nueva, la de su tema. El chat dice en cuál quedó.
+- Se queda en la bandeja si el hilo tiene bandera, categoría o está fijado, si no se entiende de qué
+  era, y las empresas en reservas@. Nunca crea carpetas ni usa «Archivo».
+
+**La rutina de correo de la empresa** pregunta en `GET /robot/correo`, con la llave del robot de OC
+(`x-robot-key`): qué hilos ya tienen chat, para no dejarles borrador, y los dudosos del día para el
+resumen. Un canal que ve solo quien lo conectó no cuenta como atendido. Los dudosos de camila@ no salen.
+
 **En el laboratorio** los relojes del motor están apagados, así que el lector trae el suyo
 (`onModuleInit`, solo en `api-rest-pruebas`). Los buzones se leen de verdad y no se escriben (`simulado.ts`): el propio
 buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links son simulados.
 
-**Falta:** archivar el hilo en su carpeta al cerrar el chat, los dudosos en el resumen del día, y
-que la rutina de borradores se salte lo que atiende Bela.
+**El módulo se llama Comunicaciones** (Felipe, 26-12-2026) en el menú, los permisos y los avisos. En el
+código, las tablas y la dirección de la página sigue `conversaciones`.
+
+**Falta:** enchufar la rutina de correo a `GET /robot/correo` al pasar a producción.
 
 ## 79. El late check-out se paga por link (26-12-2026)
 
