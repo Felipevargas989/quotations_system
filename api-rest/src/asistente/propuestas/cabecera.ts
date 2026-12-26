@@ -289,7 +289,7 @@ export const revisarCabecera = (
       const temporada = deTemporada(foto);
       if (temporada.length > 0) {
         avisos.push(
-          `Trae ítems de temporada (${temporada.join(', ')}): revisa que calcen con la fecha nueva. BelIA no los cambia sola.`,
+          `Trae ítems de temporada (${temporada.join(', ')}): revisa que calcen con la fecha nueva. Bela no los cambia sola.`,
         );
       }
     }

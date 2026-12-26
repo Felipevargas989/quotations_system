@@ -59,7 +59,7 @@ it('solo quien tiene el permiso, reservado al súper administrador', () => {
   expect(ensenaABelia({ ...admin, permisos: deOtro })).toBe(false);
 });
 
-it('BelIA la lee al atender clientes, y no al armar', () => {
+it('Bela la lee al atender clientes, y no al armar', () => {
   expect(seccionDeLecciones([REGLA, DE_CORREOS], 'atender')).toContain(
     'frigobar',
   );

@@ -50,7 +50,7 @@ export const TAREA_EN_PALABRAS: Record<TareaDeLeccion, string> = {
   todas: 'toda la IA de Eventia',
   armar: 'armar cotizaciones',
   escribir: 'escribir los correos de seguimiento',
-  conversar: 'BelIA en el chat',
+  conversar: 'Bela en el chat',
   atender: 'responderles a los clientes',
 };
 
@@ -85,7 +85,7 @@ export const seccionDeLecciones = (
   );
   if (valen.length === 0) return null;
   return [
-    '# Lo que aprendió BelIA',
+    '# Lo que aprendió Bela',
     '',
     'Lecciones de las correcciones del equipo, aprobadas por administración en Eventia. Valen como las reglas de arriba.',
     '',

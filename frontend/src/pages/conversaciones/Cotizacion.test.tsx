@@ -59,7 +59,7 @@ const LISTA: Partial<CotizacionDelChat> = {
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-it("crea la cotización con lo que juntó BelIA", async () => {
+it("crea la cotización con lo que juntó Bela", async () => {
   crear.mockResolvedValue(EVENTO);
   pintar();
   expect(screen.getByText(/25 personas/)).toBeInTheDocument();

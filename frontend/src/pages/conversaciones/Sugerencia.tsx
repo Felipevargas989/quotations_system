@@ -50,7 +50,7 @@ export default function Sugerencia({
       setDato(null);
       qc.setQueryData(llave, nueva);
       if (guardar) {
-        toast.success("BelIA lo aprendió");
+        toast.success("Bela lo aprendió");
         void qc.invalidateQueries({ queryKey: ["lo-ensenado"] });
       }
     },
@@ -68,13 +68,13 @@ export default function Sugerencia({
   if (data?.estado === "espera" || (isFetching && !data))
     return (
       <p role="status" className="px-4 py-2 text-xs text-violet-800">
-        BelIA está preparando una respuesta…
+        Bela está preparando una respuesta…
       </p>
     );
   if (isError || data?.estado === "no_pudo")
     return (
       <p role="status" className="px-4 py-2 text-xs text-gray-500">
-        BelIA no pudo sugerir una respuesta.{" "}
+        Bela no pudo sugerir una respuesta.{" "}
         <button
           type="button"
           disabled={isFetching}
@@ -88,7 +88,7 @@ export default function Sugerencia({
   if (data?.estado === "sin_cupo")
     return (
       <p role="status" className="px-4 py-2 text-xs text-amber-700">
-        BelIA llegó a su cupo de este mes para responder clientes.
+        Bela llegó a su cupo de este mes para responder clientes.
       </p>
     );
   if (data?.estado !== "lista") return null;
@@ -97,12 +97,12 @@ export default function Sugerencia({
   const ocupada = descartar.isPending || conDato.isPending;
   return (
     <section
-      aria-label="Respuesta sugerida por BelIA"
+      aria-label="Respuesta sugerida por Bela"
       className="mx-3 mt-3 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm"
     >
       <div className="flex items-center gap-1.5 text-xs font-medium text-violet-800">
         <Sparkles className="w-3.5 h-3.5 shrink-0" />
-        BelIA sugiere
+        Bela sugiere
         {s.accion === "pasar" && (
           <span className="px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 whitespace-nowrap">
             Para una persona

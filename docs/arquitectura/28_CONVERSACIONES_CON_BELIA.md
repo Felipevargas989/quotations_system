@@ -2252,3 +2252,15 @@ chat pasaba a «persona» sin nadie a cargo. Sin migración.
 Meta para el dueño de la página, dentro de la conversación. Eventia los guardaba como una
 respuesta automática (§40): se veían en el chat y, peor, lo dejaban como respondido, así que
 BelIA no contestaba. Ya no se guardan. Los que se guardaron antes quedan. Sin migración.
+
+## 71. BelIA pasa a llamarse Bela (25-12-2026)
+
+Felipe: *«solo Bela, no más»*. En toda Eventia, no solo en Conversaciones.
+
+- **Cambia** lo que se lee: pantallas, avisos al equipo, la firma de las notas nuevas y cómo
+  se nombra a sí misma. Con el cliente sigue siendo «la asistente virtual de Valle del Sol».
+- **No cambia** el historial: las notas firmadas «BelIA» quedan así y se reconocen como
+  suyas (`esNombreDeBela`), con su carita y la regla de mostrar solo la última.
+- **Tampoco** los nombres del código, la base ni estos documentos (`belia`, `crearComoBelia`):
+  «BelIA» en ellos es Bela.
+- Migración 276: el canal de ensayos pasa a llamarse «Ensayos con Bela».

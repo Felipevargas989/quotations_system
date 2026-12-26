@@ -280,7 +280,7 @@ cosas de pagos, tal vez. O eventos que ya estén como sobre la marcha"*.
 | Qué | Decisión | Felipe |
 |---|---|---|
 | Quiénes | Vendedor y arriba: vendedores, operaciones y administración. Operaciones entra porque está entre los dos. **Desde el 04-11 también recepción**, sin montos (§13) | *"lo usa administración y vendedores"*; *"para que también pueda la recepcionista trabajar con Belia"* |
-| Nombre | **BelIA**, por Bela (03-11, más tarde): reemplaza a «Evia», que reemplazó a «Camilia». Es una mascota, no el robot, y Felipe manda su imagen (§8b). El derecho sigue siendo `asistente` | *"no me gusta el robot, se llamará Belia, por Bela"* |
+| Nombre | **Bela** desde el 25-12-2026 (*"solo Bela, no más"*; doc 28 §71). Antes, **BelIA**, por Bela (03-11, más tarde): reemplaza a «Evia», que reemplazó a «Camilia». Es una mascota, no el robot, y Felipe manda su imagen (§8b). El derecho sigue siendo `asistente` | *"no me gusta el robot, se llamará Belia, por Bela"* |
 | Modelo | Opus 5.5 (`claude-opus-5-5`). Se cambia en Railway con `MODELO_ASISTENTE`, sin tocar código | *"ojalá Opus"* |
 | Tope | US$ 100 al mes, solo para Evia (§7) | *"mmm 100 USD mensuales?"* |
 | Cotizaciones aceptadas | Como Post-Venta → Servicios, con las consecuencias a la vista (§5) | *"si me sirve"* |

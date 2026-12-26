@@ -190,7 +190,7 @@ describe('lo que acepta PUT /asistente/conversacion', () => {
     expect(r.turnos[0].propuestas).toEqual([tarjeta]);
   });
 
-  it('rechaza un cargo que no existe y lo que BelIA está escribiendo', async () => {
+  it('rechaza un cargo que no existe y lo que Bela está escribiendo', async () => {
     await expect(
       validar({ cargo: 'superadmin', turnos: [] }),
     ).rejects.toBeDefined();

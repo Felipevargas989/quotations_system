@@ -434,7 +434,7 @@ export class RespuestaConBeliaService {
         this.logger.warn(`no pude anotar el correo: ${mensajeDe(err)}`),
       );
     this.logger.info(
-      `N° ${q.quotation_number}: correo a pedido enviado por BelIA a ${e.para} desde ${e.buzon} con ${adjuntos.length} adjuntos`,
+      `N° ${q.quotation_number}: correo a pedido enviado por Bela a ${e.para} desde ${e.buzon} con ${adjuntos.length} adjuntos`,
     );
     return {
       enviado_a: e.para,

@@ -81,7 +81,7 @@ describe('cómo atiende cada canal (doc 28 §31)', () => {
     await expect(pedir('whatsapp', con)).resolves.toBeDefined();
   });
 
-  it('«Que siga BelIA» y «Lo tomo yo»', async () => {
+  it('«Que siga Bela» y «Lo tomo yo»', async () => {
     const x = armar();
     await x.servicio.cambiarEstado(7, USUARIO, 'belia');
     expect(x.repo.cambiar).toHaveBeenCalledWith(

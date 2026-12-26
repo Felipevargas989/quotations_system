@@ -498,7 +498,7 @@ describe('el correo al cliente con sus facturas adjuntas', () => {
   });
 });
 
-describe('el correo a pedido que BelIA envía, con las facturas (doc 20 §22)', () => {
+describe('el correo a pedido que Bela envía, con las facturas (doc 20 §22)', () => {
   const q = cotizacion({
     id: 'q481',
     quotation_number: 481,

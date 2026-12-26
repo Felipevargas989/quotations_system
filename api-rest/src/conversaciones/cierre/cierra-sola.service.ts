@@ -92,7 +92,7 @@ export class CierraSolaService {
       if (!cerrado) return null;
       await this.chats.anotarCierre(c.id, empresa, toca.cerrar, {
         id: null,
-        nombre: 'BelIA',
+        nombre: 'Bela',
       });
       return 'cerrado';
     }

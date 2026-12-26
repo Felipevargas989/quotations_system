@@ -513,7 +513,7 @@ export class SugerenciasService {
         p.todas === true,
       );
     } catch (error) {
-      this.logger.warn(`Aloha no respondió a BelIA: ${mensajeDe(error)}`);
+      this.logger.warn(`Aloha no respondió a Bela: ${mensajeDe(error)}`);
       return {
         problema: 'El sistema de reservas no respondió: pasa el chat.',
       };
@@ -566,7 +566,7 @@ export class SugerenciasService {
       if (s.nota && estado !== 'no_usada')
         await this.chats.anotar(chatId, user.company_id, s.nota, {
           id: null,
-          nombre: 'BelIA',
+          nombre: 'Bela',
         });
     } catch (error) {
       this.logger.warn(

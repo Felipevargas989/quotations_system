@@ -90,7 +90,7 @@ export class LeerComprobanteService {
     const medio = medioDelArchivo(nombre, tipo);
     if (!medio) {
       throw new BadRequestException(
-        'BelIA lee el comprobante en PDF o como foto (JPG, PNG o WebP).',
+        'Bela lee el comprobante en PDF o como foto (JPG, PNG o WebP).',
       );
     }
     if (buffer.length > MAX_BYTES_COMPROBANTE) {
@@ -155,7 +155,7 @@ export class LeerComprobanteService {
     } catch (error) {
       this.logger.warn(`leer un comprobante: ${mensajeDe(error)}`);
       throw new BadRequestException(
-        errorDeIA(error, 'BelIA no pudo leer el comprobante'),
+        errorDeIA(error, 'Bela no pudo leer el comprobante'),
       );
     }
   }

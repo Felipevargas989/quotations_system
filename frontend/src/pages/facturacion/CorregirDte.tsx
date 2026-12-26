@@ -142,7 +142,7 @@ export default function CorregirDte({
           : {}),
       }));
     } catch (error) {
-      toast.error(humanizeApiError(error, "BelIA no pudo armar el DTE."));
+      toast.error(humanizeApiError(error, "Bela no pudo armar el DTE."));
     } finally {
       setArmando(false);
     }
@@ -191,7 +191,7 @@ export default function CorregirDte({
     <div className="space-y-3">
       {armando && (
         <p className="flex items-center gap-2 text-sm text-violet-700">
-          <Sparkles size={14} /> BelIA está armando el documento…
+          <Sparkles size={14} /> Bela está armando el documento…
         </p>
       )}
       <SeccionDocumento

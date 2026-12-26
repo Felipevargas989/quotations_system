@@ -74,7 +74,7 @@ describe('Los documentos del evento', () => {
 });
 
 describe('Emitir la factura del evento', () => {
-  it('sale con el folio que sigue y deja el PDF, la razón social nueva y la nota de BelIA', async () => {
+  it('sale con el folio que sigue y deja el PDF, la razón social nueva y la nota de Bela', async () => {
     const { servicio, repo, razones, bitacora } = armar();
     const emitida = await servicio.emitir('ev-423', USUARIO, PEDIDA);
 
@@ -198,7 +198,7 @@ describe('La boleta del evento', () => {
     receptor: { ...PEDIDA.receptor, correo: 'Novios@Gmail.com' },
   };
 
-  it('sale por el camino de las boletas, sin OC, con sus líneas con IVA, y deja la nota de BelIA', async () => {
+  it('sale por el camino de las boletas, sin OC, con sus líneas con IVA, y deja la nota de Bela', async () => {
     const { servicio, boletas, bitacora, simulado, repo } = armar();
     const r = await servicio.emitir('ev-423', USUARIO, BOLETA);
     expect(r).toMatchObject({ tipo: 39, folio: 1021 });
@@ -244,7 +244,7 @@ describe('La boleta del evento', () => {
 });
 
 describe('Preparar el DTE', () => {
-  it('BelIA lee las OC de Documentos y propone la factura, con lo que le queda a cada OC', async () => {
+  it('Bela lee las OC de Documentos y propone la factura, con lo que le queda a cada OC', async () => {
     const { servicio, ocs, repo } = armar();
     repo.facturado.mockResolvedValue({
       total: 480000,

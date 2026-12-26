@@ -161,7 +161,7 @@ export class AvisosService {
       throw new BadRequestException('Revisa el teléfono.');
     if (canal.nombre.replace(/\D/g, '').includes(telefono))
       throw new BadRequestException(
-        'Ese es el mismo número desde el que escribe BelIA: elige otro.',
+        'Ese es el mismo número desde el que escribe Bela: elige otro.',
       );
     const antes = await this.repo.de(user.company_id);
     await this.repo.guardar(user.company_id, {

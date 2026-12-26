@@ -108,7 +108,7 @@ const armar = (respuestas: unknown[], gastado = 0) => {
   return { servicio, create, repositorio };
 };
 
-describe('AsistenteService (BelIA)', () => {
+describe('AsistenteService (Bela)', () => {
   const llave = process.env.ANTHROPIC_API_KEY;
   const tope = process.env.TOPE_ASISTENTE_USD;
   beforeEach(() => {
@@ -450,7 +450,7 @@ describe('la conversación que viaja', () => {
   });
 });
 
-describe('el ánimo de BelIA (GET /asistente/estado)', () => {
+describe('el ánimo de Bela (GET /asistente/estado)', () => {
   it('cuenta lo vencido y lo de hoy con la regla del tablero, sin llamar a Claude', async () => {
     const hoy = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Santiago',

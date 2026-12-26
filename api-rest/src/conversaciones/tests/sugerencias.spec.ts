@@ -136,7 +136,7 @@ describe('una empresa', () => {
   it.each([
     [true, 'pasar'],
     [false, 'responder'],
-  ])('es_empresa %s: %s, aunque BelIA quiera seguir', async (es, accion) => {
+  ])('es_empresa %s: %s, aunque Bela quiera seguir', async (es, accion) => {
     const { servicio } = armar({ escrito: { ...ESCRITO, es_empresa: es } });
     const r = await servicio.para(1, CHAT, canal());
     expect(r).toMatchObject({ estado: 'lista', sugerencia: { accion } });
@@ -533,12 +533,12 @@ describe('qué se hizo con ella', () => {
     nota: 'Quiere rebaja.',
   };
 
-  it('al pasar el chat deja la nota firmada por BelIA', async () => {
+  it('al pasar el chat deja la nota firmada por Bela', async () => {
     const { servicio, chats } = armar({ ya: PASA });
     await servicio.alResponder(USUARIO, 7, PASA.texto, 1);
     expect(chats.anotar).toHaveBeenCalledWith(7, 1, PASA.nota, {
       id: null,
-      nombre: 'BelIA',
+      nombre: 'Bela',
     });
   });
 

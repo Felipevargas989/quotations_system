@@ -272,7 +272,7 @@ describe("Por facturar", () => {
     expect(screen.queryByText("OC 4500002")).not.toBeInTheDocument();
   });
 
-  it("la primera lectura: BelIA lee sola las OC sin leer, y lo que no pudo llega a la revisión (§9.26 y §9.31)", async () => {
+  it("la primera lectura: Bela lee sola las OC sin leer, y lo que no pudo llega a la revisión (§9.26 y §9.31)", async () => {
     eventos = [{ ...EVENTO, ocs_sin_leer: 2 }];
     leerOrdenesPendientes.mockResolvedValueOnce({
       leidas: 1,
@@ -288,7 +288,7 @@ describe("Por facturar", () => {
     });
     abrir();
     // §9.80: sin aviso de BelIA a la vista; el botón espera mientras lee.
-    expect(screen.queryByText(/BelIA está leyendo/)).toBeNull();
+    expect(screen.queryByText(/Bela está leyendo/)).toBeNull();
     expect(
       screen.getByRole("button", { name: /Emitir seleccionadas/ }),
     ).toHaveAttribute("title", "Preparando las órdenes de compra…");
@@ -307,7 +307,7 @@ describe("Por facturar", () => {
     ).toBeInTheDocument();
   });
 
-  it("sin OC por leer no le pide nada a BelIA", () => {
+  it("sin OC por leer no le pide nada a Bela", () => {
     eventos = [EVENTO];
     abrir();
     expect(leerOrdenesPendientes).not.toHaveBeenCalled();

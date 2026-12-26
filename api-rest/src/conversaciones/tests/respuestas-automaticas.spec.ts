@@ -110,7 +110,7 @@ describe('lo que sale por Instagram (§69)', () => {
     ({
       sentido: 'sale',
       autor: 'belia',
-      autor_nombre: 'BelIA',
+      autor_nombre: 'Bela',
       texto: null,
       adjuntos: [],
       enviado_en: a(seg),

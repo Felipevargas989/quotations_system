@@ -48,12 +48,12 @@ describe("la lista de personajes", () => {
   });
 });
 
-describe("la carita de BelIA (04-11-2026)", () => {
+describe("la carita de Bela (04-11-2026)", () => {
   it("tiene su imagen, su nombre y nadie la puede elegir", () => {
     expect(PERSONAJES.map((p) => p.clave)).not.toContain(PERSONAJE_BELIA);
     expect(esPersonajeElegible(PERSONAJE_BELIA)).toBe(false);
     expect(imagenDePersonaje(PERSONAJE_BELIA)).toBe("/belia/icono.png");
-    expect(nombreDePersonaje(PERSONAJE_BELIA)).toBe("BelIA");
+    expect(nombreDePersonaje(PERSONAJE_BELIA)).toBe("Bela");
     expect(
       existsSync(new URL("../../public/belia/icono.png", import.meta.url)),
     ).toBe(true);
@@ -149,18 +149,25 @@ describe("aparienciaDeAutor", () => {
     });
   });
 
-  it("BelIA lleva su carita y el gris de la IA", () => {
+  it("Bela lleva su carita y el gris de la IA", () => {
+    expect(aparienciaDeAutor(null, "Bela", apariencias)).toEqual({
+      personaje: PERSONAJE_BELIA,
+      color: COLOR_ASISTENTE,
+    });
+  });
+
+  it("las notas de cuando firmaba «BelIA» siguen siendo suyas", () => {
     expect(aparienciaDeAutor(null, "BelIA", apariencias)).toEqual({
       personaje: PERSONAJE_BELIA,
       color: COLOR_ASISTENTE,
     });
   });
 
-  it("una persona que guardara la carita de BelIA no la muestra", () => {
+  it("una persona que guardara la carita de Bela no la muestra", () => {
     const conBela = new Map<string, Apariencia>([
       ["a-5", { user_id: "a-5", personaje: PERSONAJE_BELIA, color: null }],
     ]);
-    expect(aparienciaDeAutor("a-5", "BelIA", conBela)).toEqual({
+    expect(aparienciaDeAutor("a-5", "Bela", conBela)).toEqual({
       personaje: null,
       color: null,
     });

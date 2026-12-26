@@ -31,7 +31,7 @@ const PEDIDO = {
   correo: 'ana@ejemplo.cl',
 };
 
-describe('los datos que junta BelIA', () => {
+describe('los datos que junta Bela', () => {
   const revisar = (o: object = {}, telefono: string | null = null) =>
     eventoDe({ ...PEDIDO, ...o }, CHARLA, PUEDE, '2099-01-10', telefono);
 
@@ -100,7 +100,7 @@ const COTIZACION = {
   },
 };
 const CHAT = { id: 7, canal_id: 1, client_id: null, estado: 'nueva' } as never;
-const YO = { id: null, company_id: 1, full_name: 'BelIA' };
+const YO = { id: null, company_id: 1, full_name: 'Bela' };
 
 const armar = (
   o: {
@@ -458,7 +458,7 @@ describe('mandarla', () => {
   });
 });
 
-describe('BelIA sola', () => {
+describe('Bela sola', () => {
   const turno = async (o: {
     cotiza_sola: boolean;
     por_revisar?: string[];

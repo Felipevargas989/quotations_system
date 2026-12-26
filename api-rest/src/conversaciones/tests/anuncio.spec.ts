@@ -87,7 +87,7 @@ describe('el anuncio que respondió', () => {
     ]);
   });
 
-  it('BelIA lo lee como anuncio nuestro, no como archivo', () => {
+  it('Bela lo lee como anuncio nuestro, no como archivo', () => {
     const m = {
       sentido: 'entra',
       estado: 'recibido',

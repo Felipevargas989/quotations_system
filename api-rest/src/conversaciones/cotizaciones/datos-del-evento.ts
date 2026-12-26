@@ -122,7 +122,7 @@ export const eventoDe = (
  *  cliente, no una orden del equipo. */
 export const comentarioDelChat = (d: DatosDelEvento): string =>
   [
-    'Lo pidió el cliente por chat y lo resumió BelIA:',
+    'Lo pidió el cliente por chat y lo resumió Bela:',
     d.pedido,
     d.alojan
       ? 'Se quedan a alojar.'

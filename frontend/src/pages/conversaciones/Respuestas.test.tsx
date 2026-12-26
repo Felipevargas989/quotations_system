@@ -123,7 +123,7 @@ it("el PDF se puede quitar, y vuelve si el mensaje no salió", async () => {
   expect(await screen.findByText("Full day.pdf")).toBeInTheDocument();
 });
 
-it("«Enviar así» manda el PDF que eligió BelIA", async () => {
+it("«Enviar así» manda el PDF que eligió Bela", async () => {
   getSugerencia.mockResolvedValue({
     estado: "lista",
     sugerencia: {
@@ -144,7 +144,7 @@ it("«Enviar así» manda el PDF que eligió BelIA", async () => {
   await waitFor(() => expect(responder).toHaveBeenCalledWith(7, "Hola", 9, 4));
 });
 
-it("para BelIA hay que decir cuándo la usa", async () => {
+it("para Bela hay que decir cuándo la usa", async () => {
   con(<Respuestas respuestas={[ADULTOS]} onCerrar={vi.fn()} />);
   fireEvent.click(screen.getByText("Editar"));
   const cuando = screen.getByLabelText("Cuándo la usa");
@@ -159,7 +159,7 @@ it("para BelIA hay que decir cuándo la usa", async () => {
   );
 });
 
-it("quien no administra no cambia lo que usa BelIA", () => {
+it("quien no administra no cambia lo que usa Bela", () => {
   quien.permisos = [];
   con(<Respuestas respuestas={[ADULTOS]} onCerrar={vi.fn()} />);
   expect(screen.queryByText("Editar")).toBeNull();

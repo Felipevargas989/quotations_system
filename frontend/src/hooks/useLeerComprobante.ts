@@ -89,7 +89,7 @@ export function useLeerComprobante(
         if (lectura === "tarde") {
           turno.current++;
           setLeyendo(false);
-          toast.warn("BelIA tardó demasiado; llena los datos a mano.");
+          toast.warn("Bela tardó demasiado; llena los datos a mano.");
           return;
         }
         const r = mezclarLectura(
@@ -105,7 +105,7 @@ export function useLeerComprobante(
         const avisos = lectura.avisos ?? [];
         setAvisos(
           r.propuestos.length === 0 && avisos.length === 0
-            ? ["BelIA no encontró monto, fecha ni medio: llénalos a mano."]
+            ? ["Bela no encontró monto, fecha ni medio: llénalos a mano."]
             : avisos,
         );
       } catch {

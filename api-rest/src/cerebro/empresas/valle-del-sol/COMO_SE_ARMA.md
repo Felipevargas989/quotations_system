@@ -2,7 +2,7 @@
 
 Es la guía de trabajo de los que arman cotizaciones: el botón «✨ Crear con
 IA» de Eventia, la skill `armar-cotizacion` del chat (Felipe, 17-10-2026:
-*"¿no podemos montar la skill que tenemos en ese agente?"*) y BelIA cuando
+*"¿no podemos montar la skill que tenemos en ese agente?"*) y Bela cuando
 propone un evento o una minuta (el cerebro común, 04-11-2026). Antes van lo
 común (`LA_CASA.md`) y lo de Valle del Sol (`EL_COMPLEJO.md`). Cada
 corrección de Felipe se escribe acá, en «Lecciones», y desde el siguiente

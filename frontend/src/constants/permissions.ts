@@ -504,7 +504,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   oportunidades: "El módulo de Oportunidades",
   cotizar_con_ia: "Cotizar con IA",
   seguimiento_con_ia: "El seguimiento con IA",
-  asistente: "BelIA, la asistente de Eventia",
+  asistente: "Bela, la asistente de Eventia",
   facturacion: "La facturación electrónica",
   conversaciones: "El módulo Conversaciones",
 };
