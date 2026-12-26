@@ -86,6 +86,25 @@ describe('el aviso del día', () => {
     );
   });
 
+  it('dice que el recinto está cerrado solo si el evento de hoy es exclusivo', () => {
+    const con = (o: Partial<EventoDelDia>) =>
+      avisoDelDia({
+        empresa: 'V',
+        hoy: '2026-12-26',
+        estadias: [],
+        tinajas: [],
+        notas: [],
+        eventos: [evento(o)],
+      });
+    expect(con({ exclusividad: true })).toContain(
+      '*Recinto cerrado al público*\nHoy es solo para Santo Tomás.',
+    );
+    expect(con({})).not.toContain('cerrado al público');
+    expect(
+      con({ exclusividad: true, event_date: '2026-12-28T00:00:00+00:00' }),
+    ).not.toContain('cerrado al público');
+  });
+
   it('un evento de varios días es de hoy mientras dura', () => {
     expect(
       avisoDelDia({

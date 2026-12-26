@@ -20,6 +20,10 @@ import type { ChoqueDeFecha } from "../services/quotations.service";
 // que los cierra todos: lo que se decide es que esta cotización sigue con
 // su fecha.
 //
+// UN DÍA EXCLUSIVO ES DE UN SOLO EVENTO (26-12-2026, doc 28 §82): con otro
+// evento (`bloquea`) no hay pregunta, el botón desaparece y queda cambiar la
+// fecha o cerrar la cotización. Con una estadía sí se pregunta.
+//
 // Los clics no siguen de largo: la tarjeta entera abre la ficha.
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}`;
@@ -29,8 +33,13 @@ const fechasDe = (c: ChoqueDeFecha) =>
     ? ddmm(c.aceptada.desde)
     : `${ddmm(c.aceptada.desde)} al ${ddmm(c.aceptada.hasta)}`;
 
+const exclusivoDe = (c: ChoqueDeFecha) =>
+  `${c.aceptada.desde === c.aceptada.hasta ? "Ese día es exclusivo" : "Esos días son exclusivos"} de ${c.aceptada.cliente ?? "otro evento"} (N° ${c.aceptada.numero}), ${fechasDe(c)}`;
+
 const detalleDe = (c: ChoqueDeFecha) =>
-  `Con la N° ${c.aceptada.numero}${c.aceptada.cliente ? ` · ${c.aceptada.cliente}` : ""} · aceptada, ${fechasDe(c)}${c.aceptada.exclusiva ? " · con exclusividad" : ""}`;
+  c.aceptada.exclusiva
+    ? exclusivoDe(c)
+    : `Con la N° ${c.aceptada.numero}${c.aceptada.cliente ? ` · ${c.aceptada.cliente}` : ""} · aceptada, ${fechasDe(c)}`;
 
 export default function AvisoDeChoque({
   choques,
@@ -49,7 +58,8 @@ export default function AvisoDeChoque({
 }) {
   if (choques.length === 0) return null;
   const textoSeguir = compacto ? "Puede seguir" : "Sí, puede seguir";
-  const seguir = puedeDecidir && (
+  const exclusivo = choques.some((c) => c.bloquea);
+  const seguir = puedeDecidir && !exclusivo && (
     <button
       type="button"
       disabled={guardando}
@@ -73,7 +83,7 @@ export default function AvisoDeChoque({
   const vineta = (
     <span
       className="inline-flex items-center gap-1 rounded-full border border-red-600 bg-red-600 px-2 py-0.5 text-xs font-semibold text-white"
-      title={`${choques.map(detalleDe).join("\n")}\nSe quita solo si cambia la fecha o se cierra la cotización; o con «${textoSeguir}».`}
+      title={`${choques.map(detalleDe).join("\n")}\nSe quita solo si cambia la fecha o se cierra la cotización${exclusivo ? "" : `; o con «${textoSeguir}»`}.`}
     >
       {compacto ? (
         <Calendar size={12} aria-hidden />
@@ -112,10 +122,19 @@ export default function AvisoDeChoque({
       <ul className="mt-1.5 space-y-0.5">
         {choques.map((c) => (
           <li key={c.aceptada.id}>
-            Choca con <b>N° {c.aceptada.numero}</b>
-            {c.aceptada.cliente ? ` · ${c.aceptada.cliente}` : ""} · aceptada,{" "}
-            {fechasDe(c)}
-            {c.aceptada.exclusiva && <b> · con exclusividad</b>}
+            {c.aceptada.exclusiva ? (
+              <b>
+                {exclusivoDe(c)}
+                {!c.bloquea && " · ¿pueden hacerse juntos?"}
+              </b>
+            ) : (
+              <>
+                Choca con <b>N° {c.aceptada.numero}</b>
+                {c.aceptada.cliente ? ` · ${c.aceptada.cliente}` : ""} ·
+                aceptada, {fechasDe(c)}
+                {c.bloquea && <b> · y esta lleva exclusividad</b>}
+              </>
+            )}
           </li>
         ))}
       </ul>

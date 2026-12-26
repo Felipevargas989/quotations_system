@@ -23,10 +23,24 @@ const con411 = {
     hasta: "2026-12-20",
     exclusiva: false,
   },
+  bloquea: false,
+  freno: null,
 };
 const con412 = {
   ...con411,
-  aceptada: { ...con411.aceptada, id: "q412", numero: 412, exclusiva: true },
+  aceptada: { ...con411.aceptada, id: "q412", numero: 412 },
+};
+const conExclusiva = {
+  ...con411,
+  aceptada: {
+    ...con411.aceptada,
+    id: "q481",
+    numero: 481,
+    cliente: "Santo Tomás",
+    exclusiva: true,
+  },
+  bloquea: true,
+  freno: "Esa fecha es exclusiva de Santo Tomás",
 };
 
 describe("AvisoDeChoque", () => {
@@ -60,7 +74,6 @@ describe("AvisoDeChoque", () => {
     const titulo = screen.getByText("Tope").getAttribute("title");
     expect(titulo).toContain("Con la N° 411 · Ferrocarril del Pacífico S.A");
     expect(titulo).toContain("Con la N° 412");
-    expect(titulo).toContain("con exclusividad");
     expect(titulo).toContain("o con «Puede seguir»");
     expect(
       screen.queryByRole("button", { name: "Hay que gestionar" }),
@@ -91,7 +104,7 @@ describe("AvisoDeChoque", () => {
     ).toBeInTheDocument();
   });
 
-  it("en la ficha: el detalle de cada tope a la vista, con la exclusividad", () => {
+  it("en la ficha: el detalle de cada tope a la vista", () => {
     render(
       <AvisoDeChoque
         choques={[con411, con412]}
@@ -106,11 +119,51 @@ describe("AvisoDeChoque", () => {
       "Choca con N° 411 · Ferrocarril del Pacífico S.A · aceptada, 20-12",
     );
     expect(lineas[1]).toHaveTextContent(
-      "Choca con N° 412 · Ferrocarril del Pacífico S.A · aceptada, 20-12 · con exclusividad",
+      "Choca con N° 412 · Ferrocarril del Pacífico S.A · aceptada, 20-12",
     );
     expect(
       screen.getAllByRole("button", { name: "Sí, puede seguir" }),
     ).toHaveLength(1);
+  });
+
+  it.each([true, false])(
+    "con una exclusiva no hay «puede seguir», aunque choque también con otra (compacto: %s)",
+    (compacto) => {
+      render(
+        <AvisoDeChoque
+          compacto={compacto}
+          choques={[con411, conExclusiva]}
+          puedeDecidir
+          guardando={false}
+          onSeguir={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole("button")).toBeNull();
+      const titulo = screen
+        .getByText(compacto ? "Tope" : "Tope de calendario")
+        .getAttribute("title");
+      expect(titulo).toContain(
+        "Ese día es exclusivo de Santo Tomás (N° 481), 20-12",
+      );
+      expect(titulo).not.toContain("uede seguir");
+    },
+  );
+
+  it("una estadía en un día exclusivo sí se pregunta", () => {
+    render(
+      <AvisoDeChoque
+        choques={[{ ...conExclusiva, bloquea: false }]}
+        puedeDecidir
+        guardando={false}
+        onSeguir={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Ese día es exclusivo de Santo Tomás (N° 481), 20-12 · ¿pueden hacerse juntos?",
+    );
+    expect(
+      screen.getByRole("button", { name: "Sí, puede seguir" }),
+    ).toBeInTheDocument();
   });
 
   it("la viñeta y el botón miden lo mismo: los dos con borde, así quedan parejos (06-11-2026)", () => {

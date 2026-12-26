@@ -2448,6 +2448,46 @@ su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12
   lado de su nombre. En `avisos_enviados`, la clave termina en `#id`.
 - Lo que escriba cualquiera de esos teléfonos a ese canal no entra a la bandeja (§46).
 
+## 82. El recinto cerrado por un evento exclusivo (26-12-2026)
+
+El 26-12 el recinto era solo de Santo Tomás (481) y Bela invitó a tres clientes a venir por el
+día. La exclusividad se había prometido por correo, incluida sin costo, y no estaba en la
+cotización. Felipe: *«Sería bueno que Vela leyera cuando los clientes tienen exclusividad»* y
+*«que diga exclusividad no es suficiente. Ya hace un interruptor»*. Rama
+`exclusividad-del-evento`, migración 282 (`quotations.exclusividad`), en el laboratorio.
+
+- **El interruptor «Exclusividad»** va en la ficha del negocio y en la de Post-Venta, bajo el
+  tipo de evento (`ExclusividadDelEvento`). No toca los servicios ni el total. Lo mueve quien
+  puede cambiar la fecha.
+- Si la exclusividad **viene entre los servicios**, está prendido con candado: vale igual.
+- **Cierra el día solo con el evento aceptado** (o realizado). Una cotización en juego no cierra
+  nada.
+- Bela recibe `cerrado_al_publico` con esos días en cada respuesta
+  (`ChoquesDeFechaService.diasCerrados`): no ofrece venir por el día, piscina, picnic, paseos,
+  tinaja ni restaurante a quien no se aloja, no dice de quién es el evento y propone otro día.
+- **Las cabañas no se cierran:** siguen saliendo de Aloha.
+- El aviso de la mañana (§46) parte con «Recinto cerrado al público».
+- También cuenta para la fecha de un grupo (§52).
+- **Un día exclusivo es de un solo evento** (Felipe: *«Bloquea los eventos y solo pregunta
+  cuando es que son estadías»*). La estadía sale del tipo de evento (`esEstadia`). Sin
+  exclusividad, todo sigue como en el mapa 02 §5.6. La regla vive en `choquesDe` (`bloquea` y
+  `freno`) y la cumple el motor en `ChoquesDeFechaService.revisarLaExclusividad`:
+
+  | Un día exclusivo y… | Otro evento | Una estadía |
+  |---|---|---|
+  | El tope de calendario | Sin «Sí, puede seguir», ni vale el de antes | Pregunta «¿pueden hacerse juntos?» |
+  | Aceptar | No deja y dice de quién es el día | Pide apretar antes «Sí, puede seguir» |
+  | Prender la exclusividad | No deja y nombra al otro | Pregunta ahí mismo (`HAY_ESTADIAS`) |
+  | Mover de fecha una aceptada | No deja | Deja, sin preguntar |
+
+- Aceptar pasa por dos puertas y las dos revisan: `PATCH /quotations/:id` y guardar el plan de
+  pagos (`POST /payments/plan`). La pantalla avisa antes de abrir el plan (`frenoAlAceptar`).
+- **La ganada de una licitación se acepta sola y no pasa por aquí:** ya está adjudicada.
+- Un grupo que se aloja y pide a Bela un día exclusivo de otro queda para que lo mire una
+  persona; por el día, no hay lugar.
+- Por qué se pregunta en las estadías: de octubre a diciembre las tres exclusivas (493, 384 y
+  477) convivieron con otra aceptada, casi siempre un grupo alojado.
+
 ## 83. Se pasa a Recepción, no «al equipo» (26-12-2026)
 
 Del diagnóstico de 96 chats salieron tres fallas. Felipe: *«eliminemos el concepto al equipo,

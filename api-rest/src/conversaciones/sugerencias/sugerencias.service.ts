@@ -15,6 +15,7 @@ import {
   MODELO_SONNET,
   usoDeLaRespuesta,
 } from 'src/oportunidades/analisis/comun';
+import { ChoquesDeFechaService } from 'src/quotations/choques/choques.service';
 import type { User } from 'src/users/entities/user.entity';
 import { UsoDeIaService } from 'src/uso-de-ia/uso-de-ia.service';
 import {
@@ -43,6 +44,7 @@ import {
 import {
   comoSalio,
   CONSULTAR_CABANAS,
+  conSuNombre,
   conversacionParaBelia,
   enlacesDe,
   ESQUEMA,
@@ -99,6 +101,7 @@ export class SugerenciasService {
     private readonly guardadas: RespuestasGuardadas,
     private readonly logger: PinoLogger,
     private readonly lates: LateCheckoutService,
+    private readonly choques: ChoquesDeFechaService,
   ) {
     this.logger.setContext(SugerenciasService.name);
   }
@@ -227,11 +230,12 @@ export class SugerenciasService {
     ].join('\n\n---\n\n');
     const modelo = this.modelo;
     try {
-      const [suya, suCotizacion, puede, tipo] = await Promise.all([
+      const [suya, suCotizacion, puede, tipo, cerrados] = await Promise.all([
         this.pagos.paraBelia(companyId, chatId),
         this.cotizaciones.paraBelia(companyId, chatId),
         this.cotizaciones.seCotiza(companyId),
         this.guardadas.paraBelia(companyId, mensajes),
+        this.choques.diasCerrados(companyId),
       ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
@@ -249,6 +253,7 @@ export class SugerenciasService {
           puede,
           telefono: this.cotizaciones.telefonoDe(canal, chat),
           tipo,
+          cerrados,
         },
       );
       // Cortada, rechazada o fuera del formato: no se muestra a medias.
@@ -355,6 +360,8 @@ export class SugerenciasService {
       puede: Awaited<ReturnType<CotizacionesDelChatService['seCotiza']>>;
       telefono: string | null;
       tipo: RespuestaParaBelia[];
+      /** Días en que el recinto es solo de un evento (§82). */
+      cerrados: string[];
     },
   ): Promise<{
     r: Anthropic.Message;
@@ -376,6 +383,9 @@ export class SugerenciasService {
       {
         role: 'user',
         content: conversacionParaBelia(mensajes, {
+          ...(suyo.cerrados.length && {
+            cerrado_al_publico: suyo.cerrados.map(conSuNombre),
+          }),
           ...(suya && { reserva_de_este_chat: suya.datos }),
           ...(cotizacion && { cotizacion_de_este_chat: cotizacion.datos }),
           ...(telefono && { telefono_del_chat: 'lo tenemos' }),

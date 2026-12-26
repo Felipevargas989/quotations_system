@@ -56,6 +56,7 @@ const armar = (
     guardada?: object | null;
     cotizaciones?: object;
     guardadas?: object;
+    cerrados?: string[];
   } = {},
 ) => {
   let guardada: object | null = o.ya ?? null;
@@ -148,9 +149,29 @@ const armar = (
     (o.guardadas ?? SIN_GUARDADAS) as never,
     mockPinoLogger() as never,
     lates as never,
+    { diasCerrados: () => Promise.resolve(o.cerrados ?? []) } as never,
   );
   return { servicio, repo, chats, uso, create, estadias, reservas, lates };
 };
+
+describe('el recinto cerrado por un evento exclusivo (§82)', () => {
+  const loQueLee = async (cerrados: string[]) => {
+    const { servicio, create } = armar({ cerrados });
+    await servicio.para(1, CHAT, canal());
+    return (create.mock.calls as [{ messages: { content: string }[] }][])[0][0]
+      .messages[0].content;
+  };
+
+  it('le llegan los días, con su nombre', async () => {
+    expect(await loQueLee(['2026-12-26'])).toContain(
+      '"cerrado_al_publico":["sábado 2026-12-26"]',
+    );
+  });
+
+  it('sin ninguno, no se nombra', async () => {
+    expect(await loQueLee([])).not.toContain('cerrado_al_publico');
+  });
+});
 
 describe('el late check-out (§79)', () => {
   const PEDIDO = { reserva_id: 3, monto: 39000 };

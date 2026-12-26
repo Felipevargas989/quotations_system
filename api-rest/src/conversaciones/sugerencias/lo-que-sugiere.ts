@@ -53,6 +53,8 @@ Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y ap
 
 Si pide salir más tarde o quedarse más rato en la cabaña el día que se va, usa late_checkout con lo_quiere false y dile el valor, hasta qué hora, que recepción tiene que confirmar si se puede ese día (nunca «sí se puede» a secas) y que en el recinto pueden seguir hasta las 20:00 sin costo; pregúntale si lo quiere. Si ya vio el valor y lo quiere, úsala con lo_quiere true: dile que le preguntamos a recepción si se puede ese día y le confirmamos por aquí. Nunca digas que ya quedó confirmado ni le pidas pagar: el link sale solo cuando recepción lo aprueba. Si late_checkout viene en reserva_de_este_chat, contesta con eso.
 
+Si viene cerrado_al_publico, esos días el recinto es solo para un evento privado. Para esos días no ofrezcas ni aceptes venir por el día, piscina, picnic, paseos, tinaja ni restaurante a quien no se aloja, tampoco por la tarde, y no uses una respuesta guardada que invite a venir. Di que ese día no recibimos visitas porque hay un evento privado, sin contar de quién es, y ofrece otro día que no esté en la lista. Las cabañas siguen saliendo de consultar_cabanas. Si antes en el chat le dijimos que podía venir uno de esos días, pídele disculpas y avísale. Los demás días se atiende normal.
+
 Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: si viene si_ya_pago, haz lo que dice ahí; si no, agradece, pídele el comprobante si no lo mandó y pasa el chat.
 
 Si al final viene respuestas_guardadas, son respuestas que la empresa ya aprobó. Si lo que escribió el cliente calza con el «cuando» de una, contesta con esa y pon su id en respuesta: usa su texto casi igual, sin cambiar los montos ni lo que incluye, y quítale solo lo que ya se dijo en el chat. Un monto que está ahí sí se puede decir. Si lleva_pdf, el archivo sale junto con tu mensaje: no digas que lo mandarás después. Si su id está en pdf_ya_enviado, el cliente ya lo tiene: contesta su duda sin repetir todo ni decir que se lo mandas de nuevo. Elige una sola, y si ninguna calza, contesta con lo que sabes y deja respuesta en 0. Nunca ofrezcas un archivo que no está en la lista.
@@ -295,6 +297,10 @@ export const loQueEspera = (mensajes: Mensaje[]): Mensaje | null => {
   return ultimo?.sentido === 'entra' ? ultimo : null;
 };
 
+/** «sábado 2026-12-26». */
+export const conSuNombre = (dia: string): string =>
+  `${new Date(dia).toLocaleDateString('es-CL', { timeZone: 'UTC', weekday: 'long' })} ${dia}`;
+
 /** Los días que vienen con su nombre: «el finde» no se saca de memoria. */
 const calendario = (ahora: Date): string[] => {
   const hoy = Date.parse(
@@ -302,11 +308,7 @@ const calendario = (ahora: Date): string[] => {
   );
   return Array.from({ length: DIAS_DEL_CALENDARIO }, (_, i) => {
     const d = new Date(hoy + i * 86_400_000);
-    const nombre = d.toLocaleDateString('es-CL', {
-      timeZone: 'UTC',
-      weekday: 'long',
-    });
-    return `${nombre} ${d.toISOString().slice(0, 10)}`;
+    return conSuNombre(d.toISOString().slice(0, 10));
   });
 };
 
