@@ -129,13 +129,13 @@ export class CorreoRepository {
   async ponerSobre(
     canal: Canal,
     chat: number,
-    s: {
+    s: Partial<{
       asunto: string;
       contacto_correo: string;
       contacto_nombre: string;
       copia: string[];
       carpeta: null;
-    },
+    }>,
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('conversaciones')

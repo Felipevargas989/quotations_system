@@ -48,7 +48,7 @@ export interface Buzon {
   /** Contesta en el hilo. Devuelve el id con que queda en Enviados. */
   responder(r: Respuesta): Promise<string>;
   /** Pasa a su carpeta lo que quede del hilo en la bandeja. Devuelve la
-   *  carpeta, o `null` si se queda: con bandera, categoría o fijado no se toca
+   *  carpeta (la que ya tenía, si alguien lo guardó antes), o `null` si se queda: con bandera, categoría o fijado no se toca
    *  nada del hilo. En el laboratorio solo dice adónde iría. */
   guardar(
     hilo: string,

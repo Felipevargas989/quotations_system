@@ -106,7 +106,7 @@ export const dondeQuedo = (carpeta: string | null | undefined) =>
   carpeta
     ? `Correo guardado en «${carpeta.replace(/\//g, " › ")}»`
     : carpeta === ""
-      ? "El correo queda en la bandeja de entrada"
+      ? "El correo queda donde estaba"
       : "El correo pasa a su carpeta en unos minutos";
 
 export const MOTIVO_DE_CIERRE: Record<MotivoDeCierre, string> = {

@@ -2377,6 +2377,7 @@ la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
   si es nueva, la de su tema. El chat dice en cuál quedó.
 - Se queda en la bandeja si el hilo tiene bandera, categoría o está fijado, si no se entiende de qué
   era, y las empresas en reservas@. Nunca crea carpetas ni usa «Archivo».
+  Si alguien ya lo había guardado, dice en cuál está.
 
 **La rutina de correo de la empresa** pregunta en `GET /robot/correo`, con la llave del robot de OC
 (`x-robot-key`): qué hilos ya tienen chat, para no dejarles borrador, y los dudosos del día para el

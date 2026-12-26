@@ -237,15 +237,18 @@ export class BuzonDeGmail implements Buzon {
     _persona: string,
     carpeta: string | null,
   ): Promise<string | null> {
-    if (!carpeta) return null;
     const ruta = `/threads/${encodeURIComponent(hilo)}`;
     const [{ messages = [] }, { labels = [] }] = await Promise.all([
       this.llamar<{ messages?: DeGmail[] }>(`${ruta}?format=minimal`),
-      this.llamar<{ labels?: { id: string; name: string }[] }>('/labels'),
+      this.llamar<{ labels?: { id: string; name: string; type?: string }[] }>(
+        '/labels',
+      ),
     ]);
     const tiene = (e: string) => messages.some((m) => m.labelIds?.includes(e));
+    if (!tiene('INBOX'))
+      return labels.find((l) => l.type === 'user' && tiene(l.id))?.name ?? null;
     const donde = labels.find((l) => l.name === carpeta);
-    if (!donde || tiene('STARRED') || !tiene('INBOX')) return null;
+    if (!carpeta || !donde || tiene('STARRED')) return null;
     if (this.escribe)
       await this.llamar(`${ruta}/modify`, {
         addLabelIds: [donde.id],

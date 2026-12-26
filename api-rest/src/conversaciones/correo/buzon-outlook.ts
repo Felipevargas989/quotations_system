@@ -278,9 +278,14 @@ export class BuzonDeOutlook extends OutlookDeLaCasa implements Buzon {
       this.carpetas(b),
     ]);
     const quedan = delHilo.filter((m) => m.parentFolderId === bandeja.id);
-    if (!quedan.length || delHilo.some(protegido)) return null;
     // Donde ya se guardaron los de esa persona; si es nueva, por el tema.
     const nombre = new Map([...hay].map(([n, id]) => [id, n]));
+    if (!quedan.length)
+      return (
+        delHilo.map((m) => nombre.get(m.parentFolderId ?? '')).find(Boolean) ??
+        null
+      );
+    if (delHilo.some(protegido)) return null;
     const veces = new Map<string, number>();
     for (const m of suyos) {
       const n = nombre.get(m.parentFolderId ?? '');
