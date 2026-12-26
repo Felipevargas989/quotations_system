@@ -135,7 +135,6 @@ export class ConversacionesRepository {
       q = q
         .neq('estado', 'cerrada')
         .gt('pospuesta_hasta', new Date().toISOString());
-    if (o.sinResponder) q = q.eq('ultimo_sentido', 'entra');
     if (o.etiqueta) q = q.contains('etiquetas', [o.etiqueta]);
     for (const asi of o.asi) q = q.or(asi);
     if (o.de === 'sin_asignar') q = q.is('asignada_a', null);
@@ -154,11 +153,11 @@ export class ConversacionesRepository {
     return (data ?? []) as unknown as Conversacion[];
   }
 
-  /** Cuántas abiertas hay así; si no se dice, con el cliente al final. */
+  /** Cuántas abiertas hay así. */
   async cuantas(
     companyId: number,
     canales: number[],
-    asi = 'ultimo_sentido.eq.entra',
+    asi: string,
   ): Promise<number> {
     if (!canales.length) return 0;
     const { count, error } = await this.supabase.client

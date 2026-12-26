@@ -232,30 +232,23 @@ export class ConversacionesService {
 
   async bandeja(
     user: User,
-    {
-      espera,
-      ...o
-    }: Omit<Filtro, 'persona' | 'asi'> & {
-      espera?: 'equipo';
-    },
+    { espera, ...o }: Omit<Filtro, 'persona' | 'asi'> & { espera?: 'equipo' },
   ) {
     const canales = await this.canales(user);
     const ids = canales.map((c) => c.id);
     const { asi, de, paraElEquipo, deBelia } = quePide(canales, espera, o.de);
-    const [lista, sinResponder, esperan, suyos] = await Promise.all([
+    const [lista, esperan, suyos] = await Promise.all([
       this.repo.lista(user.company_id, ids, {
         ...o,
         de,
         asi,
         persona: user.id,
       }),
-      this.repo.cuantas(user.company_id, ids),
       this.repo.cuantas(user.company_id, ids, paraElEquipo),
       this.repo.cuantas(user.company_id, ids, deBelia),
     ]);
     return {
       conversaciones: conLaMarca(canales, lista),
-      sin_responder: sinResponder,
       para_el_equipo: esperan,
       de_belia: suyos,
       canales,
@@ -268,9 +261,12 @@ export class ConversacionesService {
     return this.permisos.quienesVenAlguno(user.company_id, canales);
   }
 
-  async sinResponder(user: User) {
-    const ids = (await this.canalesDe(user)).map((c) => c.id);
-    return { sin_responder: await this.repo.cuantas(user.company_id, ids) };
+  /** El número del menú: el mismo de «Por atender». */
+  async porAtender(user: User) {
+    const suyos = await this.canalesDe(user);
+    const ids = suyos.map((c) => c.id);
+    const asi = quePide(suyos).paraElEquipo;
+    return { por_atender: await this.repo.cuantas(user.company_id, ids, asi) };
   }
 
   async chat(id: number, user: User) {

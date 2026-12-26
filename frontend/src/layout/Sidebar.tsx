@@ -29,7 +29,7 @@ import {
   Section,
 } from "../constants/permissions";
 import { useAuth } from "../contexts/AuthContext";
-import { getSinResponder } from "../services/conversaciones.service";
+import { getPorAtender } from "../services/conversaciones.service";
 
 interface SidebarProps {
   readonly isOpen: boolean;
@@ -51,11 +51,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     return canAccessSection(userRole, section as any, permisos);
   };
 
-  // Los chats que esperan respuesta (doc 28 §15). Se pregunta al abrir el
+  // Los chats por atender (doc 28 §15 y §88). Se pregunta al abrir el
   // menú, no todo el tiempo.
   const { data: chats } = useQuery({
-    queryKey: ["conversaciones", "sin-responder"],
-    queryFn: getSinResponder,
+    queryKey: ["conversaciones", "por-atender"],
+    queryFn: getPorAtender,
     enabled:
       isOpen &&
       canAccess("conversaciones") &&
@@ -311,12 +311,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                   <Icon size={20} />
                   <span className="flex-1">{item.name}</span>
                   {item.section === "conversaciones" &&
-                    Boolean(chats?.sin_responder) && (
+                    Boolean(chats?.por_atender) && (
                       <span
-                        aria-label={`${String(chats?.sin_responder)} sin responder`}
+                        aria-label={`${String(chats?.por_atender)} por atender`}
                         className="min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-amber-100 text-amber-800"
                       >
-                        {chats?.sin_responder}
+                        {chats?.por_atender}
                       </span>
                     )}
                   {conCandado && <Lock size={14} className="text-gray-400" />}

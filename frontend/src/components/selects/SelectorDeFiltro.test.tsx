@@ -14,13 +14,13 @@ const pintar = (valor = "abiertas") => {
       titulo="Estado"
       opciones={[
         { valor: "abiertas", nombre: "Abiertas" },
-        { valor: "sin_responder", nombre: "Sin responder", cantidad: 4 },
+        { valor: "por_atender", nombre: "Por atender", cantidad: 4 },
         { valor: "cerradas", nombre: "Cerradas" },
       ]}
       valor={valor}
       sinFiltrar="abiertas"
       onElegir={onElegir}
-      aviso={{ cantidad: 4, texto: "4 sin responder" }}
+      aviso={{ cantidad: 4, texto: "4 por atender" }}
     />,
   );
   return { onElegir, boton: screen.getByRole("combobox") };
@@ -29,7 +29,7 @@ const pintar = (valor = "abiertas") => {
 describe("SelectorDeFiltro", () => {
   it("cerrado dice qué filtra, lo elegido y el aviso", () => {
     const { boton } = pintar();
-    expect(boton).toHaveAccessibleName("Estado: Abiertas. 4 sin responder");
+    expect(boton).toHaveAccessibleName("Estado: Abiertas. 4 por atender");
     expect(boton).toHaveTextContent("4");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
@@ -53,7 +53,7 @@ describe("SelectorDeFiltro", () => {
     const { onElegir, boton } = pintar();
     boton.focus();
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-    expect(onElegir).toHaveBeenLastCalledWith("sin_responder");
+    expect(onElegir).toHaveBeenLastCalledWith("por_atender");
     await userEvent.keyboard("{Enter}{ArrowUp} ");
     expect(onElegir).toHaveBeenLastCalledWith("cerradas");
     expect(boton).toHaveFocus();

@@ -66,12 +66,7 @@ const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
   {
     id: "para_el_equipo",
     nombre: "Por atender",
-    vacia: "Nadie espera a una persona.",
-  },
-  {
-    id: "sin_responder",
-    nombre: "Sin responder",
-    vacia: "Nadie espera respuesta.",
+    vacia: "No hay chats por atender.",
   },
   {
     id: "pospuestas",
@@ -249,7 +244,7 @@ export default function ConversacionesPage() {
     },
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo abrir")),
   });
-  // Al contestarlo sale de «Sin responder», pero sigue abierto en pantalla.
+  // Al contestarlo sale de «Por atender», pero sigue abierto en pantalla.
   const actual =
     conversaciones.find((c) => c.id === abierta?.id) ?? abierta ?? undefined;
 
@@ -346,11 +341,9 @@ export default function ConversacionesPage() {
                   valor: v.id,
                   nombre: v.nombre,
                   cantidad:
-                    v.id === "sin_responder"
-                      ? data?.sin_responder
-                      : v.id === "para_el_equipo"
-                        ? data?.para_el_equipo
-                        : undefined,
+                    v.id === "para_el_equipo"
+                      ? data?.para_el_equipo
+                      : undefined,
                 }))}
                 valor={vista}
                 sinFiltrar="abiertas"
