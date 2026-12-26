@@ -15,7 +15,7 @@ export const cambioDeLaCotizacion = (c: CotizacionDelChat | null): number =>
 const SITUACION: Record<string, string> = {
   solicitada: 'Enviada al cliente. Espera su respuesta.',
   enviada: 'Enviada al cliente. Espera su respuesta.',
-  en_negociacion: 'El equipo la está conversando con el cliente.',
+  en_negociacion: 'Un ejecutivo la está conversando con el cliente.',
   aceptada: 'Aceptada.',
   realizada: 'El evento ya se hizo.',
 };

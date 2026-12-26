@@ -153,7 +153,7 @@ export const lugarParaBelia = (l: Lugar) =>
           'Dile que justo en esa fecha no nos queda disponibilidad y ofrécele otras_fechas, si vienen; si no, pregúntale si tiene otra. No prepares la cotización para esa fecha ni cuentes quién está.',
       }
     : {
-        hay_lugar: l.hay === 'si' ? true : 'lo confirma el equipo',
+        hay_lugar: l.hay === 'si' ? true : 'lo confirma recepción',
         que_hacer:
           'Sigue juntando los datos. No digas que la fecha está reservada ni asegurada.',
       };

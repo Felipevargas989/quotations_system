@@ -130,7 +130,7 @@ export default function Sugerencia({
         )}
         {s.nota && (
           <p className="mt-2 whitespace-pre-wrap break-words text-xs text-amber-900">
-            <span className="font-medium">Nota para el equipo:</span> {s.nota}
+            <span className="font-medium">Nota interna:</span> {s.nota}
           </p>
         )}
         {s.no_supo && (

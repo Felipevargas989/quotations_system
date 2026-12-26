@@ -41,7 +41,7 @@ export default function CajaDeNota({
       }}
     >
       <p className="text-xs text-amber-800 mb-1.5">
-        Solo la ve el equipo. El cliente no la recibe.
+        Es interna: el cliente no la recibe.
       </p>
       <div className="flex items-end gap-2">
         <textarea
@@ -56,7 +56,7 @@ export default function CajaDeNota({
           rows={2}
           maxLength={2000}
           readOnly={guardar.isPending}
-          placeholder="Escribe una nota para el equipo…"
+          placeholder="Escribe una nota interna…"
           aria-label="Nota interna"
           className="flex-1 min-w-0 resize-none px-3 py-2 border border-amber-300 rounded-lg text-sm bg-white"
         />
