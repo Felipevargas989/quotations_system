@@ -2369,7 +2369,7 @@ producción desde el 26-12-2026.
 ## 81. Los avisos, a más de un teléfono (26-12-2026)
 
 Felipe pidió que los avisos del equipo le lleguen también a Camila, y que cada quien conteste
-su «ok». Rama `avisos-a-varios`, migración 280. En el laboratorio.
+su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12-2026.
 
 - En Canales → «Avisos al equipo», **«Agregar a otra persona»**: nombre y WhatsApp, hasta cinco
   además del principal. Todos reciben lo mismo y a la misma hora.
