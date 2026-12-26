@@ -2559,3 +2559,14 @@ desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en 
 - **Venir por el día en un día cerrado:** lo frena `cerrado_al_publico` (§82, «Exclusividad»).
   El 6, 7 y 8 de enero van escritos en COMO_SE_ATIENDE.md: el evento 506 va del 6 al 9 y el
   interruptor cerraría también el sábado 9, que está abierto. Se borran pasada la fecha.
+
+## 86. La reserva que no quedaba lista (26-12-2026)
+
+Chat 190 (Instagram): Ruth dio todos sus datos y Bela no contestó. Desde Instagram y Messenger
+el teléfono no viene con el chat. Rama `bela-no-se-queda-callada`, sin migración.
+
+- **El teléfono:** si Bela no lo copia en `preparar_reserva` y el cliente escribió uno solo, es
+  ese. Ya era así en las cotizaciones de eventos. Si copia uno que no es, se rechaza igual.
+- **El mensaje vacío:** con el pedido rechazado tres veces se acababan las consultas y la
+  respuesta venía con el texto vacío («vino sin texto»). Al gastarse la última se le dice que
+  escriba ya, con lo que tiene.
