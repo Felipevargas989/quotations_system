@@ -741,8 +741,11 @@ export interface MuestraDeAvisos {
   chat_de_ejemplo: boolean;
 }
 
-export const getAvisos = async () =>
-  (await apiRequest(`${BASE}/avisos`, "GET")) as Avisos;
+/** Mientras se publica puede contestar el motor de antes, sin la lista. */
+export const getAvisos = async (): Promise<Avisos> => ({
+  telefonos: [],
+  ...((await apiRequest(`${BASE}/avisos`, "GET")) as Omit<Avisos, "telefonos">),
+});
 export const guardarAvisos = async (c: ConfigDeAvisos) =>
   (await apiRequest(`${BASE}/avisos`, "PUT", c)) as Avisos;
 export const agregarTelefonoDeAvisos = async (o: {
