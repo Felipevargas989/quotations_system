@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { esFoto, mimeDelDocumento, type Documento } from '../documento';
 import type { DeLaPagina } from '../respuestas-automaticas';
 import { enPartes, MAXIMO_DE_INSTAGRAM } from './en-partes';
 import type { TipoDeCanal } from './entrada';
@@ -209,21 +210,24 @@ export class MetaClient {
     llave: string,
     paginaId: string,
     contacto: string,
-    pdf: { nombre: string; contenido: Buffer },
+    pdf: Documento,
     texto: string,
     tipo: TipoDeCanal = 'messenger',
   ): Promise<string> {
     const pagina = encodeURIComponent(paginaId);
+    const clase = esFoto(pdf) ? 'image' : 'file';
     const cuerpo = new FormData();
     cuerpo.append(
       'message',
       JSON.stringify({
-        attachment: { type: 'file', payload: { is_reusable: true } },
+        attachment: { type: clase, payload: { is_reusable: true } },
       }),
     );
     cuerpo.append(
       'filedata',
-      new Blob([new Uint8Array(pdf.contenido)], { type: 'application/pdf' }),
+      new Blob([new Uint8Array(pdf.contenido)], {
+        type: mimeDelDocumento(pdf),
+      }),
       pdf.nombre,
     );
     const { attachment_id: archivo } = await this.pedir<{
@@ -235,23 +239,32 @@ export class MetaClient {
       TOPE_DE_SUBIDA_MS,
     );
     if (!archivo) throw new ErrorDeMeta('Meta no recibió el archivo.');
-    const mid = await this.enviar(llave, paginaId, contacto, texto, tipo);
+    // Una foto puede ir sin texto (§87).
+    const mid = texto
+      ? await this.enviar(llave, paginaId, contacto, texto, tipo)
+      : null;
     try {
-      await this.pedir(llave, `/${pagina}/messages`, {
-        recipient: { id: contacto },
-        messaging_type: 'RESPONSE',
-        message: {
-          attachment: { type: 'file', payload: { attachment_id: archivo } },
+      const r = await this.pedir<{ message_id?: string }>(
+        llave,
+        `/${pagina}/messages`,
+        {
+          recipient: { id: contacto },
+          messaging_type: 'RESPONSE',
+          message: {
+            attachment: { type: clase, payload: { attachment_id: archivo } },
+          },
         },
-      });
+      );
+      const suyo = mid ?? r.message_id;
+      if (!suyo) throw new ErrorDeMeta('Meta no confirmó el mensaje.');
+      return suyo;
     } catch (error) {
-      if (!(error instanceof ErrorDeMeta)) throw error;
+      if (!(error instanceof ErrorDeMeta) || !mid) throw error;
       throw new ErrorDeMeta(
-        `El texto salió, pero el PDF no: ${error.message}`,
+        `El texto salió, pero ${clase === 'image' ? 'la foto' : 'el PDF'} no: ${error.message}`,
         error.codigo,
       );
     }
-    return mid;
   }
 
   // ---- WhatsApp (doc 28 §27) ----
@@ -293,20 +306,23 @@ export class MetaClient {
     });
   }
 
-  /** Un PDF con su texto: se sube y se manda por su id. */
+  /** Un PDF o una foto con su texto al pie: se sube y se manda por su id. Un
+   *  texto que no cabe al pie sale antes, entero. */
   async enviarDocumento(
     llave: string,
     numeroId: string,
     contacto: string,
-    pdf: { nombre: string; contenido: Buffer },
+    pdf: Documento,
     texto: string,
   ): Promise<string> {
     const cuerpo = new FormData();
     cuerpo.append('messaging_product', 'whatsapp');
-    cuerpo.append('type', 'application/pdf');
+    cuerpo.append('type', mimeDelDocumento(pdf));
     cuerpo.append(
       'file',
-      new Blob([new Uint8Array(pdf.contenido)], { type: 'application/pdf' }),
+      new Blob([new Uint8Array(pdf.contenido)], {
+        type: mimeDelDocumento(pdf),
+      }),
       pdf.nombre,
     );
     const { id: archivo } = await this.pedir<{ id?: string }>(
@@ -316,14 +332,31 @@ export class MetaClient {
       TOPE_DE_SUBIDA_MS,
     );
     if (!archivo) throw new ErrorDeMeta('Meta no recibió el archivo.');
-    return this.porWhatsapp(llave, numeroId, contacto, {
-      type: 'document',
-      document: {
-        id: archivo,
-        filename: pdf.nombre,
-        caption: texto.slice(0, TOPE_DEL_PIE),
-      },
-    });
+    const alPie = texto.length <= TOPE_DEL_PIE;
+    const antes = alPie
+      ? null
+      : await this.enviarWhatsapp(llave, numeroId, contacto, texto);
+    const conPie = { id: archivo, ...(alPie && texto && { caption: texto }) };
+    try {
+      const mid = await this.porWhatsapp(
+        llave,
+        numeroId,
+        contacto,
+        esFoto(pdf)
+          ? { type: 'image', image: conPie }
+          : {
+              type: 'document',
+              document: { ...conPie, filename: pdf.nombre },
+            },
+      );
+      return antes ?? mid;
+    } catch (error) {
+      if (!antes || !(error instanceof ErrorDeMeta)) throw error;
+      throw new ErrorDeMeta(
+        `El texto salió, pero el archivo no: ${error.message}`,
+        error.codigo,
+      );
+    }
   }
 
   private async porWhatsapp(

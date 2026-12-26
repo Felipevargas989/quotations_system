@@ -445,13 +445,16 @@ export const responder = async (
   texto: string,
   /** La sugerencia de BelIA de la que partió, si la usó. */
   sugerencia?: number,
-  /** La respuesta guardada cuyo PDF va con el mensaje. */
-  respuesta?: number,
+  /** La respuesta guardada cuyo PDF va con el mensaje, o lo que se subió. */
+  adjunto?: number | PdfDeRespuesta,
 ) =>
   (await apiRequest(`${BASE}/${String(id)}/responder`, "POST", {
     texto,
     ...(sugerencia ? { sugerencia } : {}),
-    ...(respuesta ? { respuesta } : {}),
+    ...(typeof adjunto === "number" ? { respuesta: adjunto } : {}),
+    ...(typeof adjunto === "object"
+      ? { archivo: { ruta: adjunto.ruta, nombre: adjunto.nombre } }
+      : {}),
   })) as { enviado: boolean; motivo: string | null };
 
 /** Lo que BelIA respondería (doc 28 §18). */

@@ -17,7 +17,7 @@ import { ArchivosDelChat } from './archivos.service';
 import { AvisosService } from './avisos/avisos.service';
 import { ClienteDelChat } from './cliente-del-chat.service';
 import { cambiosDelCanal } from './configurar-canal';
-import type { ConfigurarCanalDto } from './conversaciones.dto';
+import type { ConfigurarCanalDto, ResponderDto } from './conversaciones.dto';
 import {
   ConversacionesRepository,
   type Canal,
@@ -618,23 +618,24 @@ export class ConversacionesService {
     escrito: string,
     sugerencia?: number,
     respuesta?: number,
+    archivo?: ResponderDto['archivo'],
   ) {
     const texto = escrito.trim();
-    if (!texto) throw new BadRequestException('Escribe un mensaje.');
+    if (!texto && !archivo) throw new BadRequestException('Escribe algo.');
     const { conversacion, canal } = await this.exigir(id, user);
     if (!canal.activo)
       throw new BadRequestException('Este canal está desconectado.');
 
-    // La respuesta guardada de la que partió: su PDF va con el mensaje.
-    const pdf = respuesta
-      ? await this.guardadas.documento(user.company_id, respuesta)
-      : null;
+    const pdf = archivo
+      ? await this.archivos.subido(user.company_id, id, archivo)
+      : respuesta &&
+        (await this.guardadas.documento(user.company_id, respuesta));
     const motivo = await this.salida.salir(
       canal,
       conversacion,
       texto,
       user,
-      pdf ?? undefined,
+      pdf || undefined,
     );
     if (motivo !== null) return { enviado: false, motivo };
     await this.repo.tomarSiEstaLibre(id, user.company_id, {

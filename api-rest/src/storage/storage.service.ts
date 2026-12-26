@@ -126,6 +126,17 @@ export class StorageService {
         )}`;
         break;
       }
+      // La que el equipo manda en un chat (doc 28 §87). WhatsApp no recibe
+      // WebP como foto. Que el chat sea suyo lo revisa el motor al mandarla.
+      case 'archivo-del-chat': {
+        const chat = soloId(dto.conversacion_id, 'conversacion_id');
+        if (file.mimetype === 'image/webp')
+          throw new BadRequestException('Tiene que ser JPG, PNG o PDF.');
+        path = `c${companyId}/conversaciones/${chat}/${ts}_${sanitize(
+          file.originalname,
+        )}`;
+        break;
+      }
       case 'event-document': {
         const q = soloId(dto.quotation_id, 'quotation_id');
         const cat = sanitize(dto.category || 'general');

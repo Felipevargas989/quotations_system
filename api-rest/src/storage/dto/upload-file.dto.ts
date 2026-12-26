@@ -16,6 +16,8 @@ export const KINDS = [
   'consulta-brochure',
   // El PDF de una respuesta guardada del chat (doc 28 §41).
   'respuesta-guardada',
+  // Una foto o un PDF que el equipo manda en un chat (doc 28 §87).
+  'archivo-del-chat',
   // Comprobante subido por el CLIENTE desde el portal (Fase 2b). No se
   // sube por /storage/upload (esa ruta exige sesión): lo usa el portal
   // internamente con el token del mandante ya validado.
@@ -63,6 +65,11 @@ export class UploadFileDto {
   @IsString()
   @MaxLength(64)
   client_id?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  conversacion_id?: string;
 }
 
 export class SignedUrlDto {

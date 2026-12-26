@@ -17,7 +17,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | «Nuevo chat» y los botones de arriba (§63) | `frontend/src/pages/conversaciones/NuevoChat.tsx`; `api-rest/src/conversaciones/nuevo-chat/` |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25). Solo lista lo que dura; lo de un cliente o de un día nace visto (§84) |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
-| Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
+| Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `Adjuntar.tsx` (el clip, §87), `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
 | Quién atiende (BelIA o una persona), las notas internas y los emoticones | `frontend/src/pages/conversaciones/QuienAtiende.tsx`, `CajaDeNota.tsx`, `Emoticones.tsx` |
 | La ficha: quién es, su historia y sus otros chats | `frontend/src/pages/conversaciones/Ficha.tsx`, `QuienEs.tsx`, `Historia.tsx`, `ProximaReserva.tsx`, `Cabanas.tsx`; `api-rest/src/conversaciones/cabanas-del-cliente.service.ts`; `api-rest/src/conversaciones/cliente-del-chat.service.ts`, con el saldo de `payments/saldos-de-eventos.service.ts` |
 | Las fotos y archivos (a la vista, §66) | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
@@ -25,7 +25,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
 | El late check-out por link (§79) | `api-rest/src/conversaciones/reservas/late-checkout*.ts`; `frontend/src/pages/conversaciones/LateCheckout.tsx`, dentro de la tarjeta de la reserva. Tabla `late_checkouts_de_conversacion` (migración 279) |
 | La cotización desde el chat (§32) | `api-rest/src/conversaciones/cotizaciones/` (`datos-del-evento.ts`: lo que se revisa; `cotizaciones-del-chat.service.ts`: crearla y mandarla; `avisos.ts`: el texto junto al PDF); `frontend/src/pages/conversaciones/Cotizacion.tsx`. Arma y revisa con las piezas de Cotizaciones |
-| Lo que sale por un canal | `api-rest/src/conversaciones/salida.service.ts` (texto o PDF, de una persona o de BelIA) |
+| Lo que sale por un canal | `api-rest/src/conversaciones/salida.service.ts` (texto, foto o PDF, de una persona o de BelIA; qué archivo es, en `documento.ts`) |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
 | El número del menú | `frontend/src/layout/Sidebar.tsx` |
 | La puerta de Meta | `api-rest/src/conversaciones/meta/meta.controller.ts` |
@@ -149,7 +149,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 
 ## 7. Lo que falta
 
-- Mandar fotos y archivos al cliente (solo sale el PDF de una cotización, por WhatsApp).
+- Mandar varios archivos en un solo mensaje, audios, videos o documentos de Word (doc 28 §87: va una foto o un PDF).
 - Un archivo que no se alcanzó a copiar se reintenta al abrir el chat, una vez por cada arranque del motor. Si el enlace de Meta ya venció, se perdió.
 - La pantalla pregunta cada 5 y 10 segundos; en vivo, sprint 3.
 

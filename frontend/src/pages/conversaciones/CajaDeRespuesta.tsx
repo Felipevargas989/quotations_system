@@ -11,8 +11,12 @@ import {
   type RespuestaGuardada,
   type SugerenciaDeBelia,
 } from "../../services/conversaciones.service";
+import { uploadArchivoDelChat } from "../../services/storage.service";
+import { useArrastreDeArchivos } from "../../hooks/useArrastreDeArchivos";
 import { humanizeApiError } from "../../utils/apiErrors";
+import { achicarFoto } from "../../utils/achicarFoto";
 import { matchesSearch } from "../../utils/searchMatch";
+import Adjuntar from "./Adjuntar";
 import Emoticones from "./Emoticones";
 import PdfAdjunto from "./PdfAdjunto";
 import Respuestas from "./Respuestas";
@@ -21,8 +25,9 @@ import { mostrarEnviando } from "./alInstante";
 import { guardarBorrador, leerBorrador } from "./borradores";
 import { insertarRespuesta, loQueSigueALaBarra } from "./conversaciones";
 
-/** El PDF que va con el mensaje, y la respuesta guardada de la que viene. */
-type Adjunto = { id: number; pdf: PdfDeRespuesta };
+/** Lo que va con el mensaje. Con `id`, es el PDF de esa respuesta guardada;
+ *  sin él, lo subió la persona (doc 28 §87). */
+type Adjunto = { id?: number; pdf: PdfDeRespuesta };
 
 /** Lo que sale, y la sugerencia de BelIA de la que partió. */
 type Saliente = { texto: string; sugerencia?: number; adjunto?: Adjunto };
@@ -85,7 +90,8 @@ export default function CajaDeRespuesta({
     guardarBorrador(quien, chat, t);
     if (!t.trim()) {
       guardarBorrador(quien, llaveDeOrigen, "");
-      adjuntar();
+      // El de una respuesta guardada se va con su texto; lo subido se queda.
+      if (adjunto?.id) adjuntar();
     }
     if (t.trim() && Date.now() - avisado.current > AVISAR_CADA_MS) {
       avisado.current = Date.now();
@@ -129,7 +135,12 @@ export default function CajaDeRespuesta({
 
   const enviar = useMutation({
     mutationFn: (m: Saliente) =>
-      responder(chat, m.texto.trim(), m.sugerencia, m.adjunto?.id),
+      responder(
+        chat,
+        m.texto.trim(),
+        m.sugerencia,
+        m.adjunto?.id ?? m.adjunto?.pdf,
+      ),
     // Pasa al chat de inmediato y la caja queda libre. Si no salió, se repone.
     onMutate: (m) => {
       setTexto("");
@@ -155,7 +166,33 @@ export default function CajaDeRespuesta({
     },
     onSettled: onEnviado,
   });
-  const puedeEnviar = Boolean(texto.trim()) && !enviar.isPending && activo;
+  const subir = useMutation({
+    mutationFn: async (archivo: File) => {
+      const f = await achicarFoto(archivo);
+      const r = await uploadArchivoDelChat(f, chat);
+      if (!r.url) throw new Error(r.error ?? "No se pudo adjuntar");
+      return { nombre: f.name, ruta: r.url };
+    },
+    onSuccess: (pdf) => {
+      adjuntar({ pdf });
+      caja.current?.focus();
+    },
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo adjuntar")),
+  });
+  const recibir = ([archivo, ...otros]: File[]) => {
+    if (!archivo || !activo || subir.isPending) return;
+    if (otros.length) toast.warn("Va uno por mensaje: quedó el primero");
+    subir.mutate(archivo);
+  };
+  const { arrastrando, zona } = useArrastreDeArchivos(recibir, {
+    desactivado: !activo,
+  });
+  // Una foto o un PDF puede ir sin texto.
+  const puedeEnviar =
+    Boolean(texto.trim() || (adjunto && !adjunto.id)) &&
+    !enviar.isPending &&
+    !subir.isPending &&
+    activo;
 
   const usar = (r: RespuestaGuardada) => {
     escribir(insertarRespuesta(texto, r.texto));
@@ -217,6 +254,8 @@ export default function CajaDeRespuesta({
       {activo &&
         esperaRespuesta !== null &&
         !texto.trim() &&
+        !adjunto &&
+        !subir.isPending &&
         !enviar.isPending && (
           <Sugerencia
             chat={chat}
@@ -238,7 +277,8 @@ export default function CajaDeRespuesta({
           />
         )}
       <form
-        className="p-3"
+        {...zona}
+        className={`p-3 ${arrastrando ? "bg-emerald-50 ring-2 ring-inset ring-emerald-300" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           mandar();
@@ -283,6 +323,11 @@ export default function CajaDeRespuesta({
             desactivado={!activo}
             onElegir={ponerEmoji}
           />
+          <Adjuntar
+            desactivado={!activo}
+            subiendo={subir.isPending}
+            onElegir={(f) => recibir([f])}
+          />
           <button
             type="button"
             onClick={() => setVerRespuestas(true)}
@@ -297,6 +342,12 @@ export default function CajaDeRespuesta({
             value={texto}
             onChange={(e) => escribir(e.target.value)}
             onKeyDown={alTeclear}
+            onPaste={(e) => {
+              const pegados = [...e.clipboardData.files];
+              if (!pegados.length) return;
+              e.preventDefault();
+              recibir(pegados);
+            }}
             rows={2}
             maxLength={largo}
             disabled={!activo}

@@ -593,7 +593,7 @@ export class ConversacionesRepository {
         autor: de,
         autor_id: autor.id,
         autor_nombre: autor.nombre,
-        texto,
+        texto: texto || null,
         estado: 'enviando',
       })
       .select('id')

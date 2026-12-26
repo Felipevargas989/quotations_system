@@ -594,3 +594,45 @@ it('a Meta le llega el PDF subido y después el documento', async () => {
     global.fetch = antes;
   }
 });
+
+describe('una foto por WhatsApp (§87)', () => {
+  const mandar = async (texto: string) => {
+    const pedir = jest.fn((...pedido: unknown[]) =>
+      Promise.resolve(
+        String(pedido[1]).includes('media')
+          ? { id: 'f1' }
+          : { messages: [{ id: 'w1' }] },
+      ),
+    );
+    const meta = new MetaClient();
+    (meta as unknown as { pedir: unknown }).pedir = pedir;
+    await meta.enviarDocumento(
+      'l',
+      '55',
+      '56911112222',
+      { nombre: 'a.png', contenido: Buffer.from('x'), mime: 'image/png' },
+      texto,
+    );
+    return pedir.mock.calls.slice(1).map((pedido) => pedido[2]);
+  };
+
+  it('va como foto con el texto al pie', async () => {
+    expect(await mandar('El salón')).toEqual([
+      expect.objectContaining({
+        type: 'image',
+        image: { id: 'f1', caption: 'El salón' },
+      }),
+    ]);
+  });
+
+  it('sin texto no lleva pie, y uno largo sale antes y entero', async () => {
+    expect(await mandar('')).toEqual([
+      expect.objectContaining({ image: { id: 'f1' } }),
+    ]);
+    const largo = 'a'.repeat(1500);
+    expect(await mandar(largo)).toEqual([
+      expect.objectContaining({ text: { body: largo } }),
+      expect.objectContaining({ image: { id: 'f1' } }),
+    ]);
+  });
+});

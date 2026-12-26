@@ -10,14 +10,11 @@ import {
   type Conversacion,
 } from './conversaciones.repository';
 import { CorreoDelChat } from './correo/correo-del-chat.service';
+import { esFoto, type Documento } from './documento';
 import { resumenDe } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
 
-/** Un PDF que se manda por el chat. */
-export interface Documento {
-  nombre: string;
-  contenido: Buffer;
-}
+export type { Documento } from './documento';
 
 /** Una aprobada por Meta: el texto es cómo la lee el cliente (§63). */
 export interface ConPlantilla {
@@ -65,10 +62,12 @@ export class SalidaDelChat {
     const adjuntos = documento
       ? [
           {
-            tipo: 'file',
+            tipo: esFoto(documento) ? 'image' : 'file',
             titulo: documento.nombre,
             url: null,
-            ruta: await this.archivos.guardarDocumento(empresa, id, documento),
+            ruta:
+              documento.ruta ??
+              (await this.archivos.guardarDocumento(empresa, id, documento)),
           },
         ]
       : [];

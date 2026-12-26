@@ -137,6 +137,16 @@ describe('lo que sale por Instagram (§69)', () => {
     expect(deQuienEs(sale(3, 'Ya'), [alguien, cliente(0)])).toBe('equipo');
   });
 
+  it('el eco de una foto nuestra es de Eventia; el de otra cosa, no', () => {
+    const foto = fila(15, { texto: null, adjuntos: [{ tipo: 'image' }] });
+    expect(deQuienEs(sale(20, null, 'image'), [cliente(0), foto])).toBe(
+      'eventia',
+    );
+    expect(deQuienEs(sale(20, null, 'video'), [cliente(0), foto])).toBe(
+      'equipo',
+    );
+  });
+
   it('el eco del PDF y de las partes de un texto largo es de Eventia', () => {
     const pdf = fila(15, { texto: 'Va', adjuntos: [{ tipo: 'file' }] });
     expect(deQuienEs(sale(20, null, 'file'), [cliente(0), pdf])).toBe(
