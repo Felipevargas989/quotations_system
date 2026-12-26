@@ -2357,8 +2357,8 @@ Rama `bela-late-checkout`, migración 279. En producción desde el 26-12-2026.
 ## 80. La reserva, en la ficha (26-12-2026)
 
 Felipe: *«que esté constantemente en el chat es incómodo»*; al lado, «como próxima reserva», y
-*«si pincho al lado que se abra en el chat»*. Rama `reserva-en-la-ficha`, solo pantalla, en el
-laboratorio.
+*«si pincho al lado que se abra en el chat»*. Rama `reserva-en-la-ficha`, solo pantalla, en
+producción desde el 26-12-2026.
 
 - La ficha muestra **«Próxima reserva»** hasta el día de salida, con su estado y el del late
   check-out. Al apretarla se abre en el chat; se cierra con la «×» o apretándola de nuevo.
