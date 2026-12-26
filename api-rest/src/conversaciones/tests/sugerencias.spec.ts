@@ -699,3 +699,26 @@ describe('las respuestas guardadas (doc 28 §41)', () => {
     expect(r).not.toMatchObject({ sugerencia: { avisos: [] } });
   });
 });
+
+// §84. «¿Cuánta gente hay hoy?» no se enseña: mañana es otra la respuesta.
+describe('lo que se enseña y lo que es solo de este caso', () => {
+  const con = async (se_ensena?: boolean) => {
+    const x = armar({
+      escrito: { ...ESCRITO, no_supo: 'Cuánta gente hay hoy', se_ensena },
+    });
+    const r = await x.servicio.para(1, CHAT, canal());
+    return (r as { sugerencia: { no_supo_visto_en?: string } }).sugerencia;
+  };
+
+  it('lo de este caso no va a la lista por enseñar', async () => {
+    expect(await con(false)).toMatchObject({
+      no_supo: 'Cuánta gente hay hoy',
+      no_supo_visto_en: expect.any(String) as string,
+    });
+  });
+
+  it('lo del negocio sí, y si no lo dice también', async () => {
+    expect(await con(true)).not.toHaveProperty('no_supo_visto_en');
+    expect(await con()).not.toHaveProperty('no_supo_visto_en');
+  });
+});

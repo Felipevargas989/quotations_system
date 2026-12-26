@@ -2475,3 +2475,21 @@ conserva su hora. `salida.service.ts` ya no da por contestado un chat al que le 
 
 **La cuenta clara.** «Para los 2 serían $20.000» no salía por no nombrar los $10.000. Ahora vale
 si ese precio, aprobado, ya se le dijo en el chat.
+
+## 84. Solo se enseña lo que dura (26-12-2026)
+
+Felipe: *«¿cuánta gente hay hoy en el recinto? Eso nunca lo va a aprender Belia […] tiene que
+identificar si las preguntas son particulares o si son que se pueden mantener en el tiempo»*.
+Rama `bela-lo-que-se-ensena`, sin migración, en el laboratorio.
+
+Junto a `no_supo`, Bela dice en `se_ensena` si la respuesta le serviría igual a otro cliente
+dentro de un mes.
+
+| Va a «Le preguntaron y no supo» | No va |
+|---|---|
+| Precios, horarios, qué hay, qué se puede, condiciones, promociones | Cuánta gente hay hoy, si queda cupo mañana |
+| «Si hay quinchos», «Si se abre los feriados» | Su reserva, su cotización, su pago, un mensaje que no se entendió |
+
+- Lo particular nace con `no_supo_visto_en`: no sale en la lista. El chat pasa a Recepción igual.
+- En el chat se le puede dar el dato («Darle el dato»), solo con «Solo esta vez».
+- Si Bela no lo dice, va a la lista: se pierde menos con una de más que con una de menos.

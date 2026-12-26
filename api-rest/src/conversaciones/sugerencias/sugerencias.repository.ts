@@ -24,6 +24,8 @@ export interface Sugerencia {
   /** Escribe por una empresa o institución (§75). */
   es_empresa: boolean;
   no_supo: string | null;
+  /** Con fecha: ya se enseñó o es solo de este caso (§84). */
+  no_supo_visto_en?: string | null;
   se_apoya_en: string | null;
   avisos: string[];
   /** La respuesta guardada que eligió; su PDF sale con el mensaje (§41). */
@@ -37,7 +39,7 @@ export interface Sugerencia {
 const TABLA = 'sugerencias_de_conversacion';
 const TOPE_DE_PREGUNTAS = 30;
 const COLUMNAS =
-  'id, mensaje_id, accion, texto, nota, puede_seguir, se_despide, es_empresa, no_supo, se_apoya_en, avisos, respuesta_id, respuesta:respuestas_guardadas(pdf), estado, created_at';
+  'id, mensaje_id, accion, texto, nota, puede_seguir, se_despide, es_empresa, no_supo, no_supo_visto_en, se_apoya_en, avisos, respuesta_id, respuesta:respuestas_guardadas(pdf), estado, created_at';
 
 @Injectable()
 export class SugerenciasRepository {
@@ -128,7 +130,7 @@ export class SugerenciasRepository {
     ).map(({ chat, ...p }) => ({ ...p, contacto: chat.contacto_nombre }));
   }
 
-  /** Ya se le enseñó, o no hace falta. */
+  /** Ya se le enseñó, o no se enseña. */
   async noSupoVisto(companyId: number, id: number): Promise<void> {
     const { error } = await this.supabase.client
       .from(TABLA)
