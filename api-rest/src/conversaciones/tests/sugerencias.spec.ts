@@ -199,6 +199,24 @@ describe('el late check-out (§79)', () => {
   });
 });
 
+describe('la estadía en que quedó la conversación (§85)', () => {
+  const E = { llegada: '2027-01-15', salida: '2027-01-18', personas: 4 };
+  it.each([
+    ['completa', E, E],
+    ['sin saber cuántos son', { ...E, personas: 0 }, null],
+    ['sin fechas', { llegada: '', salida: '', personas: 4 }, null],
+    ['que no viene', undefined, null],
+  ])('%s', async (_que, estadia, queda) => {
+    const { servicio, repo } = armar({ escrito: { ...ESCRITO, estadia } });
+    await servicio.para(1, CHAT, canal());
+    expect(repo.guardar).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.objectContaining({ estadia: queda }),
+    );
+  });
+});
+
 describe('una empresa', () => {
   it.each([
     [true, 'pasar'],

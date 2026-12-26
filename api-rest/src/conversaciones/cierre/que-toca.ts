@@ -99,6 +99,29 @@ export const queToca = (
   return null;
 };
 
+export const RECUERDA_LA_CABANA =
+  'Hola, ¿siguen interesados en la cabaña? Si prefieren otra fecha o tienen alguna duda, escríbannos por aquí y lo vemos.';
+
+/** «del 15 al 18 de enero», «del 30 de enero al 2 de febrero». */
+const deTalATal = (llegada: string, salida: string) => {
+  const dia = (f: string, conMes: boolean) =>
+    new Date(f).toLocaleDateString('es-CL', {
+      timeZone: 'UTC',
+      day: 'numeric',
+      ...(conMes ? { month: 'long' } : {}),
+    });
+  const mismoMes = llegada.slice(0, 7) === salida.slice(0, 7);
+  return `del ${dia(llegada, !mismoMes)} al ${dia(salida, true)}`;
+};
+
+/** Con sus fechas: solo después de mirar en Aloha que sigue libre (§85). */
+export const recuerdaQueSigueLibre = (
+  cabana: string,
+  llegada: string,
+  salida: string,
+): string =>
+  `Hola, la ${cabana.toLowerCase()} ${deTalATal(llegada, salida)} sigue libre. ¿Se la dejamos lista?`;
+
 /** Lo que se le escribe, o null si lo último nuestro no le pedía nada. Son
  *  textos fijos: no gastan IA ni pueden inventar un valor. */
 export const recordatorio = (
@@ -125,6 +148,6 @@ export const recordatorio = (
   )
     return null;
   return nuestros.slice(-3).some((m) => /cabaña/i.test(m.texto ?? ''))
-    ? 'Hola, ¿siguen interesados en la cabaña? Si prefieren otra fecha o tienen alguna duda, escríbannos por aquí y lo vemos.'
+    ? RECUERDA_LA_CABANA
     : 'Hola, ¿les podemos ayudar con algo más de su consulta? Escríbannos por aquí y lo vemos.';
 };

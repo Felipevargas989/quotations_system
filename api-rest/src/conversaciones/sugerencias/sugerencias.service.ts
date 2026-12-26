@@ -49,6 +49,7 @@ import {
   enlacesDe,
   ESQUEMA,
   INSTRUCCIONES,
+  laEstadia,
   LATE_CHECKOUT,
   loQueEspera,
   loQueHayQueRevisar,
@@ -273,6 +274,7 @@ export class SugerenciasService {
         se_despide?: boolean;
         se_ensena?: boolean;
         respuesta?: number;
+        estadia?: unknown;
       };
       const texto = escrito.texto.trim();
       if (!texto) throw new Error('vino sin texto');
@@ -312,6 +314,7 @@ export class SugerenciasService {
           (!!late || quedoDebiendo || escrito.puede_seguir === true),
         se_despide: accion === 'responder' && escrito.se_despide === true,
         es_empresa: empresa,
+        estadia: laEstadia(escrito.estadia),
         no_supo: noSupo || null,
         // Lo de este cliente o de este día no se enseña: no va a la lista.
         ...(noSupo && escrito.se_ensena === false
@@ -560,7 +563,9 @@ export class SugerenciasService {
               for (const o of [visto, ...(visto.otras_fechas ?? [])]
                 .flatMap((f) => f.cabanas)
                 .flatMap((c) => c.opciones))
-                if (o.total) precios.push(o.total);
+                precios.push(
+                  ...[o.total, o.por_noche].filter((v): v is number => !!v),
+                );
             return {
               type: 'tool_result',
               tool_use_id: b.id,

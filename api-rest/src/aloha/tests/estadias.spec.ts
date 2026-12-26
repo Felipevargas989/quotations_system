@@ -114,6 +114,39 @@ it('da la cabaña que corresponde con las dos tarifas de la casa', async () => {
   });
 });
 
+describe('el valor por noche (§85)', () => {
+  /** Lo que vale cada noche, desde el 5 de enero. */
+  const conNoches = async (...valen: number[]) => {
+    const { ver, llamar } = armar();
+    const normal = llamar.getMockImplementation()!;
+    llamar.mockImplementation((que, p) => {
+      if (que !== 'quote_stay') return normal(que, p);
+      const { start_date, end_date } = p as Record<string, string>;
+      const n = (Date.parse(end_date) - Date.parse(start_date)) / 86_400_000;
+      const amount = String(valen.slice(0, n).reduce((a, b) => a + b, 0));
+      return Promise.resolve({
+        ...COTIZACION,
+        total: { amount, currency: 'CLP' },
+        // Una noche sola no se vende, pero Aloha dice cuánto vale.
+        warnings: n === 1 ? [{ code: 'RATE_PLAN_MIN_STAY', min_stay: 2 }] : [],
+      });
+    });
+    return ver();
+  };
+
+  it('lo da si todas las noches valen igual', async () => {
+    expect(await conNoches(130000, 130000)).toMatchObject({
+      cabanas: [{ opciones: [{ total: 260000, por_noche: 130000 }, {}] }],
+    });
+  });
+
+  it('nunca da un promedio', async () => {
+    const r = JSON.stringify(await conNoches(130000, 100000));
+    expect(r).toContain('230000');
+    expect(r).not.toContain('por_noche');
+  });
+});
+
 it('5 personas van en la de 6', async () => {
   expect(await armar().ver(5)).toMatchObject({
     cabanas: [{ cabana: 'Cabaña para 6 personas' }],
