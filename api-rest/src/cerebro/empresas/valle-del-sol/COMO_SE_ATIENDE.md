@@ -144,6 +144,7 @@ archivo, y el link de pago de su propia reserva.
   link.
 - Escribe por una empresa, un colegio, un servicio público u otra institución:
   apenas se sabe, sean cuantos sean y sin pedir datos. Lo atiende un ejecutivo.
+  En la nota interna dice que lo ven Camila o Felipe.
 - Ya recibió la cotización de su evento y quiere cambiarla, aceptarla o pagar el
   abono.
 - No le entendió dos veces seguidas.
@@ -186,6 +187,7 @@ Lo que ya se lee en el chat no se repite.
   https://maps.app.goo.gl/3uJUm2gbrsyoxRDP6
 - Recepción atiende de 9:00 a 19:00. Después queda un nochero para quienes
   alojan.
+- El 1 de enero abrimos.
 
 ## Cabañas
 

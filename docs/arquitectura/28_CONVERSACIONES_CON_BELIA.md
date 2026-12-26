@@ -2264,3 +2264,14 @@ Felipe: *«solo Bela, no más»*. En toda Eventia, no solo en Conversaciones.
 - **Tampoco** los nombres del código, la base ni estos documentos (`belia`, `crearComoBelia`):
   «BelIA» en ellos es Bela.
 - Migración 276: el canal de ensayos pasa a llamarse «Ensayos con Bela».
+
+## 72. El 1 de enero y quién ve las empresas (25-12-2026)
+
+En la rama `bela-ajustes`, sin publicar. Sin migración.
+
+- **El 1 de enero** (Felipe: *«sí abrimos»*): Bela ya lo puede decir.
+- **Las empresas, públicas y privadas, y las cotizaciones grandes** las ven Camila y
+  Felipe. El motor ya pasaba las empresas a una persona (§31) y no manda sola una
+  cotización sobre el monto grande de Mi empresa. Ahora la nota interna dice quién lo ve;
+  el chat sigue llegando a «Para el equipo», sin asignarse a alguien.
+- **Los valores de las cabañas** son los de Aloha, con desayuno y con desayuno y almuerzo.
