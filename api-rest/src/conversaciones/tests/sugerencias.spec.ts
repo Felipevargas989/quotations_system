@@ -735,6 +735,24 @@ describe('las fotos y las notas del chat (§89)', () => {
     expect(lee).not.toContain('Felipe');
   });
 
+  it.each([
+    ['nuestro', FOTO, 0],
+    ['del cliente', { ...FOTO, sentido: 'entra', autor: 'cliente' }, 1],
+  ])('el monto de un comprobante %s', async (_de, foto, avisos) => {
+    const { servicio } = con({
+      mensajes: [foto, mensaje({ texto: '¿cuánto fue?' })],
+      escrito: {
+        ...ESCRITO,
+        texto: 'Fueron $222.000.',
+        monto_visto: 222000,
+      },
+    });
+    const r = await servicio.para(1, CHAT, canal());
+    expect(
+      (r as { sugerencia: { avisos: string[] } }).sugerencia.avisos,
+    ).toHaveLength(avisos);
+  });
+
   it('si la IA no acepta la foto, contesta sin ella', async () => {
     const { servicio, create } = con();
     create.mockRejectedValueOnce(

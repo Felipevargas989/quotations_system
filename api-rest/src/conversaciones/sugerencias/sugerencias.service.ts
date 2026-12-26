@@ -45,6 +45,7 @@ import {
   conSusArchivos,
   leerArchivos,
   loPrivadoQueSale,
+  montoDeLoNuestro,
   notasParaBelia,
   type ArchivoLeido,
 } from './lo-que-adjuntaron';
@@ -291,6 +292,7 @@ export class SugerenciasService {
         se_despide?: boolean;
         se_ensena?: boolean;
         respuesta?: number;
+        monto_visto?: number;
         estadia?: unknown;
       };
       const texto = escrito.texto.trim();
@@ -329,7 +331,7 @@ export class SugerenciasService {
         ...loQueHayQueRevisar(
           texto,
           sabe,
-          precios,
+          [...precios, ...montoDeLoNuestro(escrito.monto_visto, archivos)],
           [
             ...(suya?.enlaces ?? []),
             ...tipo.flatMap((t) => enlacesDe(t.texto)),
