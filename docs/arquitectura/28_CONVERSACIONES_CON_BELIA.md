@@ -2315,3 +2315,15 @@ Aprobado por Felipe. Rama `bela-saludo-y-por-aqui`, sin migración, en el labora
   venir por el día o hacer un evento?». Sin pedir el nombre ni ofrecer una llamada.
 - **No manda al cliente a otro número ni correo**: lo que falta se revisa y se le confirma
   por el mismo chat.
+
+## 77. Cinco respuestas que no sabía (26-12-2026)
+
+Las dio Felipe. Misma rama del §76, en el laboratorio.
+
+- **Entrada por el día, todo el verano:** $10.000, y $7.500 desde las 16:00. Hasta el 15 de
+  diciembre eran $7.500 y $5.000. Las respuestas guardadas «entrada por el día» y «picnic y
+  asado» dicen lo mismo: si una cambia, cambian todas.
+- **Cena** no hay para quienes alojan: solo las tarifas con desayuno, y con desayuno y almuerzo.
+- **El desayuno** no se lleva a la cabaña: se sirve en el restaurante.
+- **No armamos salidas abiertas:** se viene por el día, o con un grupo.
+- **Las promociones** se lanzan en las historias de nuestras redes.
