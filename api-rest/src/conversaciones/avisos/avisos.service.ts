@@ -71,7 +71,7 @@ export const PLANTILLAS = {
 } as const;
 
 /** Con más, cada aviso son muchos mensajes. */
-const TOPE_DE_OTROS = 5;
+const TOPE_DE_TELEFONOS = 6;
 
 /** Para no despertar a nadie. */
 const ULTIMA_HORA = 20;
@@ -135,19 +135,17 @@ export class AvisosService {
   }
 
   async ver(user: User) {
-    const [c, ultimo, canales, otros] = await Promise.all([
+    const [c, canales, telefonos] = await Promise.all([
       this.repo.de(user.company_id),
-      this.repo.ultimo(user.company_id),
       this.canales(user),
-      this.repo.otros(user.company_id),
+      this.repo.telefonos(user.company_id),
     ]);
-    const fallas = await Promise.all(
-      otros.map((o) => this.repo.ultimo(user.company_id, o)),
+    const ultimos = await Promise.all(
+      telefonos.map((t) => this.repo.ultimo(user.company_id, t)),
     );
     return {
       canales: canales.map(({ id, nombre }) => ({ id, nombre })),
       canal_id: c?.canal_id ?? canales[0]?.id ?? null,
-      telefono: c?.telefono ?? '',
       hora: c?.hora ?? 8,
       activo: c?.activo ?? false,
       dia: c?.dia ?? true,
@@ -156,15 +154,13 @@ export class AvisosService {
       restaurante: c?.restaurante ?? true,
       contingencias: c?.contingencias ?? true,
       hora_restaurante: c?.hora_restaurante ?? 18,
-      /** Puede recibir el texto entero ahora, sin plantilla. */
-      abierta: !!c && this.abierta(c),
-      ultimo,
-      otros: otros.map((o, i) => ({
-        id: o.id,
-        nombre: o.nombre,
-        telefono: o.telefono,
-        abierta: this.abierta(o),
-        ultimo: fallas[i],
+      telefonos: telefonos.map((t, i) => ({
+        id: t.id,
+        nombre: t.nombre,
+        telefono: t.telefono,
+        /** Puede recibir el texto entero ahora, sin plantilla. */
+        abierta: this.abierta(t),
+        ultimo: ultimos[i],
       })),
     };
   }
@@ -172,62 +168,40 @@ export class AvisosService {
   async guardar(user: User, dto: AvisosDto) {
     const canal = (await this.canales(user)).find((c) => c.id === dto.canal_id);
     if (!canal) throw new NotFoundException('Ese WhatsApp no está conectado.');
-    const telefono = dto.telefono.replace(/\D/g, '');
-    if (!/^\d{8,15}$/.test(telefono))
-      throw new BadRequestException('Revisa el teléfono.');
-    if (canal.nombre.replace(/\D/g, '').includes(telefono))
-      throw new BadRequestException(
-        'Ese es el mismo número desde el que escribe Bela: elige otro.',
-      );
-    const [antes, otros] = await Promise.all([
-      this.repo.de(user.company_id),
-      this.repo.otros(user.company_id),
-    ]);
-    if (otros.some((o) => o.telefono === telefono))
-      throw new BadRequestException('Ese teléfono ya los recibe.');
-    await this.repo.guardar(user.company_id, {
-      ...dto,
-      telefono,
-      // Otro teléfono u otro canal: la ventana era de la conversación de antes.
-      ...(antes &&
-      (antes.telefono !== telefono || antes.canal_id !== dto.canal_id)
-        ? { escribio_en: null }
-        : {}),
-    });
+    const antes = await this.repo.de(user.company_id);
+    await this.repo.guardar(user.company_id, dto);
+    // Otro WhatsApp: la ventana era de la conversación de antes.
     if (antes && antes.canal_id !== dto.canal_id)
-      await this.repo.cerrarOtros(user.company_id);
+      await this.repo.cerrarVentanas(user.company_id);
     return this.ver(user);
   }
 
-  /** Otra persona que también los recibe (§81). */
+  /** Una persona más que los recibe: todas iguales (§81). */
   async agregar(user: User, dto: TelefonoDeAvisosDto) {
     const e = user.company_id;
     const telefono = dto.telefono.replace(/\D/g, '');
     if (!/^\d{8,15}$/.test(telefono))
       throw new BadRequestException('Revisa el teléfono.');
-    const [c, otros, canales] = await Promise.all([
-      this.repo.de(e),
-      this.repo.otros(e),
+    const [telefonos, canales] = await Promise.all([
+      this.repo.telefonos(e),
       this.canales(user),
     ]);
-    if (!c)
-      throw new BadRequestException('Escribe primero el teléfono principal.');
-    if ([c, ...otros].some((o) => o.telefono === telefono))
+    if (telefonos.some((t) => t.telefono === telefono))
       throw new BadRequestException('Ese teléfono ya los recibe.');
     if (canales.some((k) => k.nombre.replace(/\D/g, '').includes(telefono)))
       throw new BadRequestException(
         'Ese es un número desde el que escribe Bela: elige otro.',
       );
-    if (otros.length >= TOPE_DE_OTROS)
+    if (telefonos.length >= TOPE_DE_TELEFONOS)
       throw new BadRequestException(
-        `Son hasta ${String(TOPE_DE_OTROS)} además del principal.`,
+        `Son hasta ${String(TOPE_DE_TELEFONOS)} personas.`,
       );
-    await this.repo.agregarOtro(e, { nombre: dto.nombre.trim(), telefono });
+    await this.repo.agregar(e, { nombre: dto.nombre.trim(), telefono });
     return this.ver(user);
   }
 
   async quitar(user: User, id: number) {
-    await this.repo.quitarOtro(user.company_id, id);
+    await this.repo.quitar(user.company_id, id);
     return this.ver(user);
   }
 
@@ -373,18 +347,10 @@ export class AvisosService {
 
   // ---- Lo que sale ----
 
-  /** El principal y los demás: cada uno con sus propias 24 horas. */
+  /** Cada uno con sus propias 24 horas. */
   private async destinos(c: ConfigDeAvisos): Promise<Destino[]> {
-    const otros = await this.repo.otros(c.company_id);
-    return [
-      c,
-      ...otros.map((otro) => ({
-        ...c,
-        telefono: otro.telefono,
-        escribio_en: otro.escribio_en,
-        otro,
-      })),
-    ];
+    const telefonos = await this.repo.telefonos(c.company_id);
+    return telefonos.map((t) => ({ ...c, ...t }));
   }
 
   /** Los textos se arman una vez para todos: leer los correos cuesta. */
@@ -400,13 +366,13 @@ export class AvisosService {
     };
   }
 
-  private abierta(c: Pick<ConfigDeAvisos, 'escribio_en'>): boolean {
+  private abierta(c: Pick<Destino, 'escribio_en'>): boolean {
     return (
       !!c.escribio_en && Date.now() - Date.parse(c.escribio_en) < VENTANA_MS
     );
   }
 
-  private async mandar(c: ConfigDeAvisos, s: Sale): Promise<string> {
+  private async mandar(c: Destino, s: Sale): Promise<string> {
     const canal = await this.repo.canal(c.company_id, c.canal_id);
     if (!canal) throw new ErrorDeMeta('El WhatsApp no está conectado.');
     const llave = this.salida.llaveDe(canal);
@@ -440,7 +406,7 @@ export class AvisosService {
     que: string,
     armar: () => Promise<Sale[]>,
   ): Promise<string | null> {
-    const clave = que + marcaDe(c.otro);
+    const clave = que + marcaDe(c);
     if (!(await this.repo.apartar(c.company_id, clave))) return null;
     try {
       let id = '';
@@ -465,7 +431,7 @@ export class AvisosService {
   /** Los encendidos de esos. `pedido`: lo escribieron desde el teléfono, y
    *  sin contingencias se contesta igual que no hay. */
   private async armar(
-    c: ConfigDeAvisos,
+    c: Destino,
     cuales: Cual[],
     pedido = false,
     /** La del aviso de la tarde, para su título. */
@@ -520,7 +486,7 @@ export class AvisosService {
     const fallas: string[] = [];
     for (const d of await this.destinos(c)) {
       const motivo = await this.unaVez(d, clave, () => textos(d));
-      if (motivo) fallas.push(d.otro ? `${d.otro.nombre}: ${motivo}` : motivo);
+      if (motivo) fallas.push(`${d.nombre}: ${motivo}`);
     }
     if (fallas.length) throw new BadRequestException(fallas.join(' '));
     return this.ver(user);
@@ -541,7 +507,7 @@ export class AvisosService {
   }
 
   /** Queda una hora de ventana, o es de noche y se cierra antes del próximo. */
-  private porCerrarse(c: ConfigDeAvisos, ahora: Date): boolean {
+  private porCerrarse(c: Destino, ahora: Date): boolean {
     const queda =
       Date.parse(c.escribio_en ?? '') + VENTANA_MS - ahora.getTime();
     if (!(queda > 0)) return false;
@@ -605,7 +571,7 @@ export class AvisosService {
     );
     if (!c) return false;
     if (m.sentido === 'entra') {
-      await this.repo.escribio(c.company_id, m.enviadoEn, c.otro?.id);
+      await this.repo.escribio(c.company_id, c.id, m.enviadoEn);
       const cual = queAvisoPide(m.texto);
       // Aparte: Meta espera la respuesta en 5 segundos.
       if (cual)
