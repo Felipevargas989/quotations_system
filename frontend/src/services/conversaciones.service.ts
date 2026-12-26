@@ -721,6 +721,15 @@ export interface Avisos extends Omit<ConfigDeAvisos, "canal_id"> {
   /** Puede recibir el texto entero ahora, sin plantilla. */
   abierta: boolean;
   ultimo: { error: string | null; created_at: string } | null;
+  /** Los demás que los reciben (doc 28 §81). */
+  otros?: OtroTelefono[];
+}
+export interface OtroTelefono {
+  id: number;
+  nombre: string;
+  telefono: string;
+  abierta: boolean;
+  ultimo: { error: string | null; created_at: string } | null;
 }
 export interface MuestraDeAvisos {
   dia: string;
@@ -735,6 +744,15 @@ export const getAvisos = async () =>
   (await apiRequest(`${BASE}/avisos`, "GET")) as Avisos;
 export const guardarAvisos = async (c: ConfigDeAvisos) =>
   (await apiRequest(`${BASE}/avisos`, "PUT", c)) as Avisos;
+export const agregarTelefonoDeAvisos = async (o: {
+  nombre: string;
+  telefono: string;
+}) => (await apiRequest(`${BASE}/avisos/telefonos`, "POST", o)) as Avisos;
+export const quitarTelefonoDeAvisos = async (id: number) =>
+  (await apiRequest(
+    `${BASE}/avisos/telefonos/${String(id)}`,
+    "DELETE",
+  )) as Avisos;
 export const getMuestraDeAvisos = async () =>
   (await apiRequest(`${BASE}/avisos/muestra`, "GET")) as MuestraDeAvisos;
 export const mandarAvisoAhora = async () =>
