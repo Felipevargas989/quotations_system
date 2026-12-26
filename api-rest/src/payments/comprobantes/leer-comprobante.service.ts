@@ -23,6 +23,7 @@ import {
   lecturaDelComprobante,
   MAX_BYTES_COMPROBANTE,
   medioDelArchivo,
+  motivoDelRechazo,
   type ResultadoDeLectura,
 } from './leer-comprobante';
 
@@ -151,7 +152,16 @@ export class LeerComprobanteService {
       this.logger.info(
         `comprobante leído (empresa ${companyId}, evento ${quotationId}): US$${costo}`,
       );
-      return lecturaDelComprobante(respuesta.parsed_output, hoyEnChile());
+      const lectura = lecturaDelComprobante(
+        respuesta.parsed_output,
+        hoyEnChile(),
+      );
+      if (!lectura.propuesta) {
+        this.logger.info(
+          `comprobante rechazado (evento ${quotationId}): ${motivoDelRechazo(respuesta.parsed_output)}`,
+        );
+      }
+      return lectura;
     } catch (error) {
       this.logger.warn(`leer un comprobante: ${mensajeDe(error)}`);
       throw new BadRequestException(

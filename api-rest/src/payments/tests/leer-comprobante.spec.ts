@@ -1,6 +1,8 @@
 import {
+  instruccionesDelComprobante,
   lecturaDelComprobante,
   medioDelArchivo,
+  motivoDelRechazo,
   rutaDelComprobante,
 } from '../comprobantes/leer-comprobante';
 
@@ -85,6 +87,46 @@ describe('lecturaDelComprobante', () => {
       HOY,
     );
     expect(r.propuesta).toBeNull();
+  });
+
+  it('el comprobante «operación Express» del Banco de Chile vale, con su número y su hora (casos 499 y 887)', () => {
+    expect(
+      lecturaDelComprobante(
+        {
+          movimiento_del_banco: '',
+          es_comprobante_de_pago: true,
+          monto: 1446000,
+          fecha: '2026-12-09',
+          medio: 'Transferencia',
+          operacion: '6049149046',
+          hora: '20:31',
+        },
+        HOY,
+      ),
+    ).toEqual({
+      propuesta: {
+        monto: 1446000,
+        fecha: '2026-12-09',
+        medio: 'Transferencia',
+      },
+      avisos: [],
+      operacion: '6049149046',
+      hora: '20:31',
+    });
+    const texto = instruccionesDelComprobante();
+    expect(texto).toContain('Comprobante de la operación Express');
+    expect(texto).toContain('La operación se ha iniciado');
+  });
+
+  it('el motivo de un rechazo no lleva montos ni nombres', () => {
+    expect(
+      motivoDelRechazo({
+        movimiento_del_banco: 'cargo',
+        es_comprobante_de_pago: true,
+        monto: 1446000,
+        operacion: '6049149046',
+      }),
+    ).toBe('movimiento del banco «cargo», comprobante de pago: sí');
   });
 
   it('si no es un comprobante, no propone nada y lo dice', () => {
