@@ -256,9 +256,12 @@ export default function ConversacionesPage() {
       <div className="flex items-center gap-3 flex-wrap">
         <h1 className="text-2xl font-bold text-gray-900">Comunicaciones</h1>
         <span className="flex-1" />
-        {canales.some(
-          (c) => c.activo && (c.escribe_primero || c.tipo === "prueba"),
-        ) && (
+        {/* Mientras carga ya está: si no, al actualizar aparece de golpe y
+            corre a los demás botones. */}
+        {(isLoading ||
+          canales.some(
+            (c) => c.activo && (c.escribe_primero || c.tipo === "prueba"),
+          )) && (
           <button
             type="button"
             onClick={() => setNuevo({})}
