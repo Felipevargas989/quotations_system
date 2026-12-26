@@ -35,9 +35,9 @@ export const CANAL: Record<
   },
   correo: {
     nombre: "Correo",
-    chip: "bg-teal-50 text-teal-700 border-teal-200",
-    punto: "bg-teal-500",
-    avatar: "bg-teal-100 text-teal-800",
+    chip: "bg-orange-100 text-orange-800 border-orange-300",
+    punto: "bg-orange-500",
+    avatar: "bg-orange-200 text-orange-900",
   },
   prueba: {
     nombre: "Prueba",
