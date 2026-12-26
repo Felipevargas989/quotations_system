@@ -22,9 +22,9 @@ begin
     alter table public.canales_de_conversacion add column empresas_a uuid;
     -- Solo al crearla: repetirla no pisa lo que se elija en la pantalla.
     update public.canales_de_conversacion set empresas_a = (
-      select id from public.user_profiles
+      select user_id from public.user_profiles
       where company_id = 1 and full_name ilike 'Camila Carvajal%'
-      order by id limit 1
+      order by user_id limit 1
     )
     where company_id = 1;
   end if;
