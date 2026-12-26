@@ -35,7 +35,7 @@ export default function CorreoCompleto({
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className={`mt-1 flex items-center gap-1 text-xs hover:underline ${claro ? "text-blue-100" : "text-teal-700"}`}
+        className={`mt-1 flex items-center gap-1 text-xs hover:underline ${claro ? "text-blue-100" : "text-orange-700"}`}
       >
         <Mail className="h-3.5 w-3.5 shrink-0" /> Ver correo completo
       </button>
