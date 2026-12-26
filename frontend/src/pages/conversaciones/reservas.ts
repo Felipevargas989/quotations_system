@@ -27,14 +27,15 @@ export const cuandoVence = (momento: string) =>
 export const pasoDeLaReserva = (r?: ReservaDelChat | null) =>
   !r || r.estado === "preparada" || r.estado === "creando"
     ? ""
-    : `${r.estado}${r.link_pago ? " con link" : ""}`;
+    : [r.estado, r.link_pago && "con link", r.late && `late ${r.late.estado}`]
+        .filter(Boolean)
+        .join(" ");
 
 /** Si al cliente ya le salió el link: no se ofrece mandarlo de nuevo. */
 export const linkMandado = (
-  r: ReservaDelChat,
+  { link_pago: link }: { link_pago: string | null },
   mensajes: Pick<Mensaje, "sentido" | "estado" | "texto">[],
 ) => {
-  const link = r.link_pago;
   return (
     !!link &&
     mensajes.some(

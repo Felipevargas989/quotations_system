@@ -14,6 +14,8 @@ import {
   avisoDePlazoCumplido,
   avisoDeReserva,
 } from '../reservas/avisos';
+import { avisoDePagado } from '../reservas/late-checkout';
+import { LateCheckoutService } from '../reservas/late-checkout.service';
 import {
   PagoDeLaReservaService,
   type NovedadDelPago,
@@ -70,6 +72,7 @@ export class AtiendeSolaService {
     private readonly guardadas: RespuestasGuardadas,
     private readonly encargado: EncargadoDeEmpresas,
     private readonly logger: PinoLogger,
+    private readonly lates: LateCheckoutService,
   ) {
     this.logger.setContext(AtiendeSolaService.name);
   }
@@ -79,6 +82,8 @@ export class AtiendeSolaService {
     this.enviar = enviar;
     this.pagos.alCambiar = (empresa, chatId, r, que) =>
       this.novedad(empresa, chatId, r, que);
+    this.lates.alPagar = (empresa, chatId, r, late) =>
+      this.confirmarPago(empresa, chatId, avisoDePagado(r, late));
   }
 
   /** Un mensaje que ella inicia, si el chat sigue siendo suyo (§51). */
@@ -391,7 +396,8 @@ export class AtiendeSolaService {
     que: NovedadDelPago,
   ): Promise<boolean> {
     try {
-      if (que === 'pagada') return await this.confirmarPago(empresa, chatId, r);
+      if (que === 'pagada')
+        return await this.confirmarPago(empresa, chatId, avisoDePago(r));
       const esta = await this.leer(empresa, chatId);
       if (!esta?.canal.reserva_sola) return false;
       await this.pagos.liberar(this.quien(empresa), chatId, r.id);
@@ -417,14 +423,13 @@ export class AtiendeSolaService {
   private async confirmarPago(
     empresa: number,
     chatId: number,
-    r: ReservaDelChat,
+    texto: string,
   ): Promise<boolean> {
     const esta = await this.donde(empresa, chatId);
     if (!esta?.canal.activo) return false;
     const { canal, chat } = esta;
     const suyo = atiendeBelia(canal, chat);
     const antes = suyo ? [] : await this.chats.mensajes(chatId, empresa);
-    const texto = avisoDePago(r);
     if (!(await this.enviar(canal, chat, texto))) {
       await this.pasar(empresa, chat, `No le llegó este aviso: ${texto}`);
       return true;

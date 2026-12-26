@@ -1,5 +1,6 @@
 import { cuando } from './avisos';
-import { unaNoche } from './links';
+import { lateParaBelia } from './late-checkout';
+import { esSimulada, unaNoche } from './links';
 import type { ReservaDelChat } from './reservas.repository';
 
 /** Lo que BelIA sabe de la reserva de ese chat (doc 28 §24). */
@@ -18,6 +19,9 @@ export const cambioDeLaReserva = (r: ReservaDelChat | null): number =>
   Math.max(
     Date.parse(r?.resuelta_en ?? '') || 0,
     (r?.link_pago && Date.parse(r.link_pedido_en ?? '')) || 0,
+    // El pedido lo escribe ella misma: no la hace pensar de nuevo.
+    (r?.late && r.late.estado !== 'pedido' && Date.parse(r.late.cambio_en)) ||
+      0,
   );
 
 /** `segura` es que Aloha acaba de contestar. Sin eso no se afirma nada. */
@@ -64,14 +68,28 @@ export const reservaParaBelia = (
     return lista(
       'El equipo la está revisando. No digas en qué está: pasa el chat.',
     );
-  if (r.estado === 'confirmada')
-    return pagado > 0
+  if (r.estado === 'confirmada') {
+    const late = lateParaBelia(r.late);
+    // En Aloha el late check-out se paga en la misma reserva: no es abono.
+    const abonado =
+      r.late?.estado === 'pagado' && !esSimulada(r)
+        ? Math.max(0, pagado - Number(r.late.monto))
+        : pagado;
+    const falta = Math.max(0, total - abonado);
+    return abonado > 0
       ? lista(
           'Confirmada, con el pago registrado.',
-          { pagado, falta_pagar: Math.max(0, total - pagado) },
-          [pagado, Math.max(0, total - pagado)],
+          { pagado: abonado, falta_pagar: falta, ...late.datos },
+          [abonado, falta, ...late.montos],
+          late.enlaces,
         )
-      : lista('Confirmada por el equipo, sin un pago registrado.');
+      : lista(
+          'Confirmada por el equipo, sin un pago registrado.',
+          late.datos,
+          late.montos,
+          late.enlaces,
+        );
+  }
   if (r.estado === 'liberada')
     return lista(
       'Cancelada: la cabaña ya no está tomada para el cliente. Si todavía la quiere, consulta de nuevo la disponibilidad.',

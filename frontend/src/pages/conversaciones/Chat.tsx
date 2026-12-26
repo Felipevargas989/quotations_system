@@ -471,6 +471,7 @@ export default function Chat({
             chat={id}
             reserva={reserva}
             mandado={linkMandado(reserva, mensajes)}
+            lateMandado={!!reserva.late && linkMandado(reserva.late, mensajes)}
             onCambio={refrescar}
           />
         )}

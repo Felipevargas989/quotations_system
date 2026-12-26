@@ -23,6 +23,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | Las fotos y archivos (a la vista, §66) | `frontend/src/pages/conversaciones/Archivo.tsx`; `api-rest/src/conversaciones/archivos.service.ts` |
 | La respuesta que sugiere BelIA | `api-rest/src/conversaciones/sugerencias/` (`lo-que-sugiere.ts`: lo que se le pide y la red de precios; `sugerencias.service.ts`: cuándo piensa y qué se hizo con ella); `frontend/src/pages/conversaciones/Sugerencia.tsx`. Lo que sabe, `cerebro/empresas/valle-del-sol/COMO_SE_ATIENDE.md` |
 | BelIA atiende sola y los ensayos (§26) | `api-rest/src/conversaciones/sola/` (`atiende-sola.service.ts`: los turnos; `ensayo.*`: hacer de cliente), `reservas/avisos.ts` (los textos fijos); `frontend/src/pages/conversaciones/CajaDelCliente.tsx` |
+| El late check-out por link (§79) | `api-rest/src/conversaciones/reservas/late-checkout*.ts`; `frontend/src/pages/conversaciones/LateCheckout.tsx`, dentro de la tarjeta de la reserva. Tabla `late_checkouts_de_conversacion` (migración 279) |
 | La cotización desde el chat (§32) | `api-rest/src/conversaciones/cotizaciones/` (`datos-del-evento.ts`: lo que se revisa; `cotizaciones-del-chat.service.ts`: crearla y mandarla; `avisos.ts`: el texto junto al PDF); `frontend/src/pages/conversaciones/Cotizacion.tsx`. Arma y revisa con las piezas de Cotizaciones |
 | Lo que sale por un canal | `api-rest/src/conversaciones/salida.service.ts` (texto o PDF, de una persona o de BelIA) |
 | Los motivos de cierre | `api-rest/src/conversaciones/motivos.ts`; sus nombres, en `conversaciones.ts` de la pantalla |
@@ -59,12 +60,15 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/:id/reserva/:cual/link` | permisos `conversaciones` y `conversaciones_reservar` | Crea en Aloha el link de pago por una noche (doc 28 §23) |
 | `POST /conversaciones/:id/reserva/:cual/liberar` | permisos `conversaciones` y `conversaciones_reservar` | Anula el link de pago (`LinksDePagoClient`, `ALOHA_PAGOS_KEY`) y cancela en Aloha la reserva sin pago (doc 28 §23) |
 | `PATCH /conversaciones/:id/reserva/:cual/descartar` | permiso `conversaciones` | Descarta la reserva preparada |
+| `POST /conversaciones/:id/late-checkout/:cual/aceptar` | permisos `conversaciones` y `conversaciones_reservar` | Suma el cargo en Aloha, crea el link y lo manda; repetirlo hace solo lo que faltó (doc 28 §79) |
+| `POST /conversaciones/:id/late-checkout/:cual/rechazar` | permisos `conversaciones` y `conversaciones_reservar` | Le avisa al cliente que ese día no se puede |
+| `POST /conversaciones/:id/late-checkout/:cual/anular` | permisos `conversaciones` y `conversaciones_reservar` | Apaga el link; el cargo se quita a mano en Aloha |
 | `POST /conversaciones/:id/cotizacion/:cual` | permiso `conversaciones`, y `cotizaciones` de ese tipo de cliente | Crea el cliente y la cotización armada con lo que juntó BelIA (gasta IA, hasta un minuto) |
 | `POST /conversaciones/:id/cotizacion/:cual/enviar` | igual | Manda su PDF por el chat y la deja «Enviada» |
 | `PATCH /conversaciones/:id/cotizacion/:cual/descartar` | igual | Descarta los datos, sin crear nada |
 | `POST /conversaciones/ensayo` | súper administrador (`belia_ensenar`) | Abre un chat de ensayo que atiende BelIA sola. Crea el canal `prueba` si falta, solo para quien ensaya (§44) |
 | `POST /conversaciones/ensayo/:id/mensaje` | súper administrador | Escribe como si fuera el cliente. Solo en un canal `prueba` |
-| `POST /conversaciones/ensayo/:id/simular` | súper administrador | `pagar` o `vencer` una reserva simulada |
+| `POST /conversaciones/ensayo/:id/simular` | súper administrador | `pagar` o `vencer` una reserva simulada; `pagar_late`, su late check-out |
 | `PATCH /conversaciones/:id/estado` | permiso `conversaciones` | Cerrar, con su motivo, o reabrir. `belia` se lo deja a ella y `persona` lo toma quien aprieta |
 | `PATCH /conversaciones/:id/posponer` | permiso `conversaciones` | Sale de «Abiertas» hasta esa hora (90 días de tope); con `null` vuelve ahora |
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |

@@ -11,10 +11,12 @@ export type Lectura =
   | 'quote_stay'
   | 'list_guests'
   | 'get_guest'
-  | 'get_payment_links';
+  | 'get_payment_links'
+  | 'get_pricing_calendar';
 export type Escritura =
   | 'prepare_create_booking'
   | 'prepare_create_payment_link'
+  | 'prepare_add_charge'
   | 'prepare_change_booking_status'
   | 'confirm_action';
 /** Llama una herramienta y devuelve lo que trajo. */
