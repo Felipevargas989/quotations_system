@@ -44,6 +44,12 @@ const CARPETAS: Record<string, Partial<Record<Tema, string>>> = {
     spam: '8. Avisos y publicidad/Publicidad',
   },
 };
+/** Otras donde la persona puede tener ya sus correos. */
+const DE_SUS_CLIENTES: Record<string, string[]> = {
+  [`contacto${CASA}`]: ['Abuelitos'],
+  [`recepcion${CASA}`]: ['Joker', 'Agencias de turismo'],
+  [`camila${CASA}`]: ['Graduaciones', 'Tour Operador'],
+};
 const CONFIRMADAS = '1. Cabañas/Reservas confirmadas';
 
 const INSTITUCION =
@@ -52,7 +58,7 @@ const MATRIMONIO = /matrimonio|\bboda\b|\bnovi[oa]s\b/i;
 const CELEBRACION = /cumplea[nñ]os|bautizo|aniversario|celebraci[oó]n/i;
 const EMPRESA =
   /empresa|jornada|capacitaci[oó]n|seminario|paseo|fin de a[nñ]o|orden de compra/i;
-const CABANA = /caba[nñ]a|alojamiento|hosped|reserva|noches?\b|check-?in/i;
+const CABANA = /caba[nñ]a|alojamiento|hosped|\d noches?\b|check-?in/i;
 const LIBRES =
   /@(gmail|hotmail|outlook|yahoo|icloud|live|aol|gmx|proton(mail)?|mail)\./i;
 
@@ -98,6 +104,7 @@ export const carpetaDe = (buzon: string, c: Cerrado): string | null => {
  *  clientes grandes de contacto@ tienen la suya en «Clientes». */
 export const esDeTema = (buzon: string, carpeta: string): boolean =>
   Object.values(CARPETAS[buzon] ?? {}).includes(carpeta) ||
+  !!DE_SUS_CLIENTES[buzon]?.includes(carpeta) ||
   (buzon === `contacto${CASA}` && carpeta.startsWith('Clientes/'));
 
 /** A quién más se le contesta: los de afuera que iban en copia. Los que

@@ -124,8 +124,16 @@ export class LectorDeCorreo implements OnModuleInit {
     const chat = await this.repo.chatDelHilo(canal, c.hilo);
     if (c.sentido === 'sale') {
       // Lo que contestó el equipo desde su correo aparece en el chat.
-      if (chat && Date.now() - Date.parse(c.fecha) > RECIEN_MS)
+      if (chat && Date.now() - Date.parse(c.fecha) > RECIEN_MS) {
         await this.guardar(canal, c);
+        // Se contesta sobre este: si sumó o sacó a alguien, el chat lo dice.
+        const a = (await this.chats.una(chat, canal.company_id))
+          ?.contacto_correo;
+        if (a && esDelCliente(c))
+          await this.repo.ponerSobre(canal, chat, {
+            copia: this.correo.aQuienMas(c, a),
+          });
+      }
       return;
     }
     let v = clasificar(c);

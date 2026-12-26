@@ -65,7 +65,7 @@ describe("el correo en Comunicaciones (doc 28 §78)", () => {
     expect(dondeQuedo("Clientes/CCU")).toBe(
       "Correo guardado en «Clientes › CCU»",
     );
-    expect(dondeQuedo("")).toContain("queda en la bandeja");
+    expect(dondeQuedo("")).toContain("queda donde estaba");
     expect(dondeQuedo(null)).toContain("en unos minutos");
   });
 
