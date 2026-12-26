@@ -125,7 +125,8 @@ export function diasCerrados(
 
 /** Los topes de calendario: cada viva con cada aceptada cuyas fechas se
  *  topan (desde hoy en adelante), menos los que ya se revisaron con «Sí,
- *  puede seguir» y esas mismas fechas. Primero los más próximos. */
+ *  puede seguir» y esas mismas fechas. Con una exclusiva no hay «puede
+ *  seguir» que valga (doc 28 §82). Primero los más próximos. */
 export function choquesDe(p: {
   vivas: CotizacionDelChoque[];
   aceptadas: CotizacionDelChoque[];
@@ -147,6 +148,7 @@ export function choquesDe(p: {
       if (!(rv.desde <= ra.hasta && ra.desde <= rv.hasta)) continue;
       const d = decididas.get(`${v.id}|${a.id}`);
       if (
+        !a.exclusiva &&
         d &&
         d.decision === 'puede_seguir' &&
         d.fechas_viva === textoDelRango(rv) &&
@@ -176,11 +178,18 @@ export function choquesDe(p: {
   );
 }
 
+/** «el 27-11» o «del 09-11 al 22-11». */
+export const fechasDelTope = (a: { desde: string; hasta: string }): string =>
+  a.desde === a.hasta
+    ? `el ${ddmm(a.desde)}`
+    : `del ${ddmm(a.desde)} al ${ddmm(a.hasta)}`;
+
+/** «Santo Tomás (N° 481)». */
+export const nombreDeLaAceptada = (a: AceptadaQueChoca): string =>
+  `${a.cliente?.trim() ?? 'otro evento'} (N° ${a.numero})`;
+
 /** La línea de la bitácora de la cotización viva, sin cifras. */
 export function notaDelChoque(a: AceptadaQueChoca): string {
-  const fechas =
-    a.desde === a.hasta
-      ? `el ${ddmm(a.desde)}`
-      : `del ${ddmm(a.desde)} al ${ddmm(a.hasta)}`;
+  const fechas = fechasDelTope(a);
   return `Revisado el choque de fecha con la N° ${a.numero}${a.cliente ? ` (${a.cliente})` : ''}, aceptada ${fechas}${a.exclusiva ? ', con exclusividad' : ''}: puede seguir con su fecha.`;
 }

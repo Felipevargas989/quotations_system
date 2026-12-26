@@ -137,6 +137,29 @@ describe('qué choca (mapa 02 §5.6)', () => {
     ).toEqual({ desde: '2026-12-04', hasta: '2026-12-04' });
   });
 
+  it('un «puede seguir» de antes no vale si después quedó exclusiva', () => {
+    const p = {
+      vivas: [cot('v', 634, '2026-11-27')],
+      decisiones: [
+        {
+          quotation_id: 'v',
+          aceptada_id: 'a',
+          decision: 'puede_seguir' as const,
+          fechas_viva: '2026-11-27..2026-11-27',
+          fechas_aceptada: '2026-11-27..2026-11-27',
+        },
+      ],
+      hoy: '2026-11-01',
+    };
+    const con = (exclusiva: boolean) =>
+      choquesDe({
+        ...p,
+        aceptadas: [cot('a', 384, '2026-11-27', null, { exclusiva })],
+      });
+    expect(con(false)).toHaveLength(0);
+    expect(con(true)).toHaveLength(1);
+  });
+
   it('la exclusividad sale del ítem del catálogo', () => {
     expect(
       tieneExclusividad({
@@ -271,6 +294,37 @@ describe('ChoquesDeFechaService.seguir', () => {
       followup_id: 900,
       decidido_por: 'u1',
     });
+  });
+
+  it('si la aceptada es exclusiva no se puede seguir, y dice de quién es', async () => {
+    const { servicio, repositorio, bitacora } = armar(
+      fila('v', 634, 'enviada', '2099-11-12'),
+      { ...fila('a', 481, 'aceptada', '2099-11-12'), exclusividad: true },
+    );
+    await expect(servicio.seguir(usuario, 'v', 'a')).rejects.toThrow(
+      'exclusivo de Cliente 481 (N° 481)',
+    );
+    expect(bitacora.create).not.toHaveBeenCalled();
+    expect(repositorio.guardar).not.toHaveBeenCalled();
+  });
+
+  it('exclusividad: no se prende con otro aceptado esos días, y consigo misma no choca', async () => {
+    const mia = fila('m', 481, 'aceptada', '2099-11-12');
+    const con = (otras: FilaDelChoque[]) =>
+      new ChoquesDeFechaService(
+        {
+          una: () => Promise.resolve(mia),
+          cotizaciones: () => Promise.resolve([mia, ...otras]),
+        } as unknown as ChoquesRepository,
+        {} as unknown as QuotationFollowupsService,
+        mockPinoLogger() as unknown as PinoLogger,
+      ).exigirSinOtroEvento(1, 'm');
+    await expect(
+      con([fila('a', 500, 'aceptada', '2099-11-09', '2099-11-22')]),
+    ).rejects.toThrow('Cliente 500 (N° 500), del 09-11 al 22-11');
+    await expect(
+      con([fila('b', 501, 'aceptada', '2099-11-13')]),
+    ).resolves.toBeUndefined();
   });
 
   it('si ya no chocan o cambió un estado, 409 sin tocar la bitácora', async () => {
