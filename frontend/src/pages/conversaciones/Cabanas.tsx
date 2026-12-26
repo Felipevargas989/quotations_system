@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   getCabanas,
   type EstadiaDelCliente,
+  type ReservaDelChat,
 } from "../../services/conversaciones.service";
 import { formatFechaEvento } from "../../utils/dates";
 
@@ -26,7 +27,14 @@ const resumen = (filas: EstadiaDelCliente[]) => {
 };
 
 /** Sus reservas de cabaña, leídas de Aloha (doc 28 §36). */
-export default function Cabanas({ chat }: { readonly chat: number }) {
+export default function Cabanas({
+  chat,
+  proxima,
+}: {
+  readonly chat: number;
+  /** Ya está arriba, en «Próxima reserva». */
+  readonly proxima?: Pick<ReservaDelChat, "cabana" | "llegada" | "salida">;
+}) {
   const [todas, setTodas] = useState(false);
   const { data, isError, isPending } = useQuery({
     // Bajo la ficha: al cambiar de cliente se vuelve a leer.
@@ -35,10 +43,18 @@ export default function Cabanas({ chat }: { readonly chat: number }) {
     staleTime: 5 * 60_000,
     retry: false,
   });
+  const repetida = data?.find(
+    (e) =>
+      e.estado !== "cancelled" &&
+      e.cabana === proxima?.cabana &&
+      e.llegada === proxima.llegada &&
+      e.salida === proxima.salida,
+  );
+  const suyas = data?.filter((e) => e !== repetida);
   // Solo si tiene historial (doc 28 §53).
-  if (isPending || (!isError && !data?.length)) return null;
+  if (isPending || (!isError && !suyas?.length)) return null;
   // Las canceladas al final: primero lo que vale.
-  const filas = [...(data ?? [])].sort(
+  const filas = [...(suyas ?? [])].sort(
     (a, b) =>
       Number(a.estado === "cancelled") - Number(b.estado === "cancelled"),
   );

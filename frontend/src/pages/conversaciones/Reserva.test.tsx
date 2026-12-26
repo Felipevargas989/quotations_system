@@ -11,7 +11,8 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReservaDelChat } from "../../services/conversaciones.service";
 import Reserva from "./Reserva";
-import { linkMandado, quedoAtras } from "./reservas";
+import ProximaReserva from "./ProximaReserva";
+import { esProxima, linkMandado, porDecidir, quedoAtras } from "./reservas";
 
 const quien = vi.hoisted(() => ({
   permisos: ["conversaciones_reservar"],
@@ -174,4 +175,46 @@ it("la de un ensayo no ofrece tocar Aloha, solo simular el pago", async () => {
   expect(screen.queryByText("Reservada en Aloha")).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("Simular que pagó"));
   await waitFor(() => expect(simularPago).toHaveBeenCalledWith(7, "pagar"));
+});
+
+it("ocupa el chat solo si hay algo que decidir", () => {
+  const link = "https://pago/x";
+  const ya = [
+    {
+      sentido: "sale" as const,
+      estado: "enviado" as const,
+      texto: `Paga aquí: ${link}`,
+      enviado_en: "2026-12-26T10:00:00Z",
+    },
+  ];
+  const ahora = Date.parse("2026-12-26T11:00:00Z");
+  const r = (v: Partial<ReservaDelChat>) => ({ ...RESERVA, ...v });
+  const late = (estado: "pedido" | "por_pagar" | "pagado") =>
+    r({
+      estado: "confirmada",
+      late: { id: 1, estado, monto: 39000, link_pago: link } as never,
+    });
+  expect(porDecidir(r({}), ya, ahora)).toBe(true);
+  const tomada = { estado: "reservada", link_pago: link } as const;
+  expect(porDecidir(r(tomada), [], ahora)).toBe(true);
+  expect(porDecidir(r(tomada), ya, ahora)).toBe(false);
+  expect(
+    porDecidir(r({ ...tomada, vence_en: "2026-12-26T10:30:00Z" }), ya, ahora),
+  ).toBe(true);
+  expect(porDecidir(r({ estado: "confirmada" }), ya, ahora)).toBe(false);
+  expect(porDecidir(late("pedido"), ya, ahora)).toBe(true);
+  expect(porDecidir(late("por_pagar"), [], ahora)).toBe(true);
+  expect(porDecidir(late("por_pagar"), ya, ahora)).toBe(false);
+  expect(porDecidir(late("pagado"), ya, ahora)).toBe(false);
+});
+
+it("en la ficha va la tomada hasta el día de salida, y se abre al apretarla", () => {
+  const r = { ...RESERVA, estado: "confirmada" as const };
+  expect(esProxima(r, new Date("2027-01-07T20:00:00Z"))).toBe(true);
+  expect(esProxima(r, new Date("2027-01-08T20:00:00Z"))).toBe(false);
+  expect(esProxima(RESERVA, new Date("2027-01-01T20:00:00Z"))).toBe(false);
+  const onVer = vi.fn();
+  render(<ProximaReserva r={r} abierta={false} onVer={onVer} />);
+  fireEvent.click(screen.getByRole("button", { name: /Confirmada/ }));
+  expect(onVer).toHaveBeenCalled();
 });

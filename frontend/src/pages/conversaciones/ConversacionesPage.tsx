@@ -200,6 +200,8 @@ export default function ConversacionesPage() {
   const [verCanales, setVerCanales] = useState(false);
   const [verEnsenar, setVerEnsenar] = useState(false);
   const [verFicha, setVerFicha] = useState(false);
+  /** El chat donde abrieron la reserva desde la ficha (doc 28 §80). */
+  const [conReserva, setConReserva] = useState<number | null>(null);
   const [nuevo, setNuevo] = useState<{ para?: AQuien } | null>(null);
 
   const { data, isLoading, isError, isPlaceholderData } = useQuery({
@@ -461,9 +463,19 @@ export default function ConversacionesPage() {
               }
               onVerFicha={() => setVerFicha(true)}
               onPlantilla={(para) => setNuevo({ para })}
+              reservaAbierta={conReserva === actual.id}
+              onCerrarReserva={() => setConReserva(null)}
             />
             <div className="hidden xl:block border-l border-gray-200 overflow-y-auto">
-              <Ficha c={actual} canales={canales} onAbrir={setAbierta} />
+              <Ficha
+                c={actual}
+                canales={canales}
+                onAbrir={setAbierta}
+                reservaAbierta={conReserva === actual.id}
+                onVerReserva={() =>
+                  setConReserva((v) => (v === actual.id ? null : actual.id))
+                }
+              />
             </div>
           </>
         ) : (
@@ -485,6 +497,11 @@ export default function ConversacionesPage() {
             canales={canales}
             onAbrir={(c) => {
               setAbierta(c);
+              setVerFicha(false);
+            }}
+            reservaAbierta={conReserva === actual.id}
+            onVerReserva={() => {
+              setConReserva(actual.id);
               setVerFicha(false);
             }}
           />
