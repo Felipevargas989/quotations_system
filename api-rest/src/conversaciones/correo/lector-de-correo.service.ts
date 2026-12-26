@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
@@ -20,6 +20,7 @@ const RECIEN_MS = 60_000;
 /** Más viejo que esto, Bela no parte contestando sola. */
 const FRESCO_MS = 24 * 3_600_000;
 const TOPE_DEL_HILO = 30;
+const CADA_MS = 2 * 60_000;
 
 const adjuntosDe = (c: CorreoLeido): Adjunto[] =>
   c.archivos.map((a) => ({
@@ -36,7 +37,7 @@ const adjuntosDe = (c: CorreoLeido): Adjunto[] =>
  * se queda en el buzón y se ve en Canales.
  */
 @Injectable()
-export class LectorDeCorreo {
+export class LectorDeCorreo implements OnModuleInit {
   private ocupado = false;
 
   constructor(
@@ -47,6 +48,13 @@ export class LectorDeCorreo {
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(LectorDeCorreo.name);
+  }
+
+  /** En el laboratorio los relojes están apagados: el correo trae el suyo. */
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'production') return;
+    if (process.env.RAILWAY_SERVICE_NAME !== 'api-rest-pruebas') return;
+    setInterval(() => void this.revisar(), CADA_MS).unref();
   }
 
   @Cron('30 */2 * * * *')

@@ -356,8 +356,30 @@ describe('el lector', () => {
       { setContext: jest.fn(), warn: jest.fn() } as never,
     );
     const leer = () => lector.leer({ ...CANAL, leido_hasta: null });
-    return { repo, chats, sola, leer };
+    return { repo, chats, sola, leer, lector };
   };
+
+  it('el reloj propio parte solo en el motor del laboratorio', () => {
+    const reloj = jest
+      .spyOn(global, 'setInterval')
+      .mockReturnValue({ unref: jest.fn() } as never);
+    const antes = process.env;
+    const con = (nodo: string, servicio?: string) => {
+      reloj.mockClear();
+      process.env = {
+        ...antes,
+        NODE_ENV: nodo,
+        RAILWAY_SERVICE_NAME: servicio,
+      };
+      armar([]).lector.onModuleInit();
+      return reloj.mock.calls.length;
+    };
+    expect(con('staging', 'api-rest-pruebas')).toBe(1);
+    expect(con('production', 'api-rest')).toBe(0);
+    expect(con('development')).toBe(0);
+    process.env = antes;
+    reloj.mockRestore();
+  });
 
   it('un cliente nuevo entra con su asunto, y lo atiende Bela', async () => {
     const { repo, chats, sola, leer } = armar([

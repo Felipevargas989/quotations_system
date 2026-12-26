@@ -2362,7 +2362,8 @@ la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 - Lo que el equipo contesta desde Outlook o Gmail aparece en el chat y Bela no contesta encima.
 - Un rebote deja una nota y el chat pasa a una persona.
 
-**En el laboratorio** (`simulado.ts`) los buzones se leen de verdad y no se escriben: el propio
+**En el laboratorio** los relojes del motor están apagados, así que el lector trae el suyo
+(`onModuleInit`, solo en `api-rest-pruebas`). Los buzones se leen de verdad y no se escriben (`simulado.ts`): el propio
 buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links son simulados.
 
 **Falta:** archivar el hilo en su carpeta al cerrar el chat, los dudosos en el resumen del día, y
