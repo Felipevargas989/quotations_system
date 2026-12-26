@@ -13,6 +13,7 @@ import {
 } from "../../services/conversaciones.service";
 import { useAuth } from "../../contexts/AuthContext";
 import { humanizeApiError } from "../../utils/apiErrors";
+import LateCheckout from "./LateCheckout";
 import { cuandoVence, diaDeEstadia } from "./reservas";
 
 const pesos = (n: number) => `$${n.toLocaleString("es-CL")}`;
@@ -33,12 +34,15 @@ export default function Reserva({
   chat,
   reserva: r,
   mandado,
+  lateMandado = false,
   onCambio,
 }: {
   readonly chat: number;
   readonly reserva: ReservaDelChat;
   /** Al cliente ya le salió el link. */
   readonly mandado: boolean;
+  /** Y el del late check-out. */
+  readonly lateMandado?: boolean;
   readonly onCambio: () => unknown;
 }) {
   const puede = useAuth().permisos.includes("conversaciones_reservar");
@@ -259,6 +263,16 @@ export default function Reserva({
             </>
           )}
         </div>
+      )}
+      {r.estado === "confirmada" && r.late && (
+        <LateCheckout
+          chat={chat}
+          reserva={r}
+          late={r.late}
+          mandado={lateMandado}
+          puede={puede}
+          onCambio={onCambio}
+        />
       )}
     </section>
   );

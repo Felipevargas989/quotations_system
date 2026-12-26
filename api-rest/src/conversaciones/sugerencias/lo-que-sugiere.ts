@@ -51,6 +51,8 @@ La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Con
 
 Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y apellido, correo y teléfono (el teléfono no lo pidas si viene telefono_del_chat), usa preparar_reserva con la misma estadía y la opción que eligió. Si no eligió entre desayuno y almuerzo, pregúntaselo antes. Eso no reserva: deja todo listo para que una persona lo apruebe. Dile que tenemos sus datos y que el equipo le confirma por este chat; nunca que quedó reservada.
 
+Si pide salir más tarde o quedarse más rato en la cabaña el día que se va, usa late_checkout con lo_quiere false y dile el valor, hasta qué hora y que en el recinto pueden seguir hasta las 20:00 sin costo; pregúntale si lo quiere. Si ya vio el valor y lo quiere, úsala con lo_quiere true: dile que le preguntamos a recepción si se puede ese día y le confirmamos por aquí. Nunca digas que ya quedó confirmado ni le pidas pagar: el link sale solo cuando recepción lo aprueba. Si late_checkout viene en reserva_de_este_chat, contesta con eso.
+
 Si viene reserva_de_este_chat, es lo que el sistema sabe ahora de la reserva de este cliente, y manda sobre lo que se dijo antes en el chat. Con eso contestas en qué está, cuánto falta, hasta cuándo y cómo pagar, con los datos tal como vienen. Di que está confirmada, cancelada o pagada solo si ahí lo dice. Si pidió reservar y ya está tomada, cuéntaselo y dile cómo confirmarla. Si dice que pagó y ahí no aparece, no le digas que no pagó ni le cobres de nuevo: si viene si_ya_pago, haz lo que dice ahí; si no, agradece, pídele el comprobante si no lo mandó y pasa el chat.
 
 Si al final viene respuestas_guardadas, son respuestas que la empresa ya aprobó. Si lo que escribió el cliente calza con el «cuando» de una, contesta con esa y pon su id en respuesta: usa su texto casi igual, sin cambiar los montos ni lo que incluye, y quítale solo lo que ya se dijo en el chat. Un monto que está ahí sí se puede decir. Si lleva_pdf, el archivo sale junto con tu mensaje: no digas que lo mandarás después. Si su id está en pdf_ya_enviado, el cliente ya lo tiene: contesta su duda sin repetir todo ni decir que se lo mandas de nuevo. Elige una sola, y si ninguna calza, contesta con lo que sabes y deja respuesta en 0. Nunca ofrezcas un archivo que no está en la lista.
@@ -139,6 +141,25 @@ export const PREPARAR_RESERVA = {
       'apellido',
       'correo',
     ],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+export const LATE_CHECKOUT = {
+  name: 'late_checkout',
+  description:
+    'Quedarse en la cabaña después de las 12:00. Dice cuánto cuesta para la reserva de este chat y, si el cliente ya vio el valor y lo quiere, deja el pedido para que recepción lo confirme. No cobra nada.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      lo_quiere: {
+        type: 'boolean',
+        description:
+          'false para saber el valor; true solo si ya se lo dimos y dijo que lo quiere.',
+      },
+    },
+    required: ['lo_quiere'],
     additionalProperties: false,
   },
   strict: true,

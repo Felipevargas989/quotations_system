@@ -26,6 +26,11 @@ import {
 import type { DatosDelEvento } from '../cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
 import { cambioDeLaCotizacion } from '../cotizaciones/para-belia';
+import { notaDelPedido } from '../reservas/late-checkout';
+import {
+  LateCheckoutService,
+  type PedidoDeLate,
+} from '../reservas/late-checkout.service';
 import { PagoDeLaReservaService } from '../reservas/pago-de-la-reserva.service';
 import { cambioDeLaReserva } from '../reservas/para-belia';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
@@ -41,6 +46,7 @@ import {
   enlacesDe,
   ESQUEMA,
   INSTRUCCIONES,
+  LATE_CHECKOUT,
   loQueEspera,
   loQueHayQueRevisar,
   montosDe,
@@ -90,6 +96,7 @@ export class SugerenciasService {
     private readonly cotizaciones: CotizacionesDelChatService,
     private readonly guardadas: RespuestasGuardadas,
     private readonly logger: PinoLogger,
+    private readonly lates: LateCheckoutService,
   ) {
     this.logger.setContext(SugerenciasService.name);
   }
@@ -225,8 +232,9 @@ export class SugerenciasService {
       ]);
       // Después de mirar Aloha, que pudo cambiarla recién.
       const leida = new Date().toISOString();
-      const { r, precios, reserva, evento } = await this.conversar(
+      const { r, precios, reserva, evento, late } = await this.conversar(
         companyId,
+        chatId,
         modelo,
         sabe,
         mensajes,
@@ -260,10 +268,10 @@ export class SugerenciasService {
       // A una empresa la atiende siempre una persona, aunque BelIA siga.
       const empresa = escrito.es_empresa === true;
       const accion =
-        empresa || escrito.accion === 'pasar' ? 'pasar' : 'responder';
+        empresa || late || escrito.accion === 'pasar' ? 'pasar' : 'responder';
       const nota = [
         empresa && 'Es una empresa: la toma un ejecutivo.',
-        escrito.nota.trim(),
+        late ? notaDelPedido(late.monto) : escrito.nota.trim(),
       ]
         .filter(Boolean)
         .join('\n');
@@ -271,6 +279,7 @@ export class SugerenciasService {
       // algo que confirmar.
       if (reserva)
         await this.reservas.guardar(companyId, chatId, mensajeId, reserva);
+      if (late) await this.lates.guardar(companyId, chatId, late);
       if (evento && !empresa)
         await this.cotizaciones.guardar(companyId, chatId, mensajeId, evento);
       const s = {
@@ -279,7 +288,9 @@ export class SugerenciasService {
         texto,
         nota: (accion === 'pasar' && nota) || null,
         puede_seguir:
-          accion === 'pasar' && !empresa && escrito.puede_seguir === true,
+          accion === 'pasar' &&
+          !empresa &&
+          (!!late || escrito.puede_seguir === true),
         se_despide: accion === 'responder' && escrito.se_despide === true,
         es_empresa: empresa,
         no_supo: escrito.no_supo.trim() || null,
@@ -312,6 +323,7 @@ export class SugerenciasService {
    *  sigue. Cada vuelta anota su gasto. */
   private async conversar(
     companyId: number,
+    chatId: number,
     modelo: string,
     sabe: string,
     mensajes: Mensaje[],
@@ -327,6 +339,7 @@ export class SugerenciasService {
     precios: number[];
     reserva?: DatosDeReserva;
     evento?: DatosDelEvento;
+    late?: PedidoDeLate;
   }> {
     const { reserva: suya, cotizacion, puede, telefono, tipo } = suyo;
     const precios: number[] = [
@@ -336,6 +349,7 @@ export class SugerenciasService {
     ];
     let reserva: DatosDeReserva | undefined;
     let evento: DatosDelEvento | undefined;
+    let late: PedidoDeLate | undefined;
     const messages: Anthropic.MessageParam[] = [
       {
         role: 'user',
@@ -362,6 +376,7 @@ export class SugerenciasService {
         tools: [
           CONSULTAR_CABANAS,
           PREPARAR_RESERVA,
+          LATE_CHECKOUT,
           ...(puede ? [VER_FECHA, prepararCotizacion(puede)] : []),
         ],
         // Con las consultas gastadas, contesta con lo que tiene.
@@ -404,7 +419,7 @@ export class SugerenciasService {
         inicio,
       });
       if (r.stop_reason !== 'tool_use' || vuelta >= TOPE_DE_CONSULTAS)
-        return { r, precios, reserva, evento };
+        return { r, precios, reserva, evento, late };
       const respuestas = await Promise.all(
         r.content
           .filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
@@ -433,6 +448,34 @@ export class SugerenciasService {
                         ojo: 'Todavía no está reservada: la confirma el equipo.',
                       }
                     : lista,
+                ),
+              };
+            }
+            if (b.name === LATE_CHECKOUT.name) {
+              const visto = await this.lates.ver(
+                companyId,
+                chatId,
+                (b.input as { lo_quiere?: unknown } | null)?.lo_quiere === true,
+                mensajes,
+              );
+              if ('valor' in visto) {
+                precios.push(visto.valor);
+                late = visto.pedido;
+              }
+              return {
+                type: 'tool_result',
+                tool_use_id: b.id,
+                content: JSON.stringify(
+                  'valor' in visto
+                    ? {
+                        valor: visto.valor,
+                        hasta: visto.hasta,
+                        ...(visto.pedido && {
+                          pedido: true,
+                          ojo: 'Todavía no está confirmado: recepción ve si se puede.',
+                        }),
+                      }
+                    : visto,
                 ),
               };
             }

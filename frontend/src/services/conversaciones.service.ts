@@ -179,6 +179,24 @@ export interface RespuestaGuardada {
   cuando: string | null;
 }
 
+/** El late check-out que pidió, por confirmar en Recepción (doc 28 §79). */
+export interface LateCheckout {
+  id: number;
+  estado:
+    | "pedido"
+    | "cobrando"
+    | "por_revisar"
+    | "por_pagar"
+    | "pagado"
+    | "rechazado"
+    | "anulado";
+  monto: number;
+  /** El cargo ya está en Aloha. */
+  cargo_en: string | null;
+  link_pago: string | null;
+  resuelto_por_nombre: string | null;
+}
+
 /** La reserva de cabaña de un chat (doc 28 §22). */
 export interface ReservaDelChat {
   id: number;
@@ -209,6 +227,7 @@ export interface ReservaDelChat {
   link_monto: number | null;
   /** Lo que Aloha dice que se pagó. */
   pagado: number | null;
+  late?: LateCheckout | null;
   /** De un ensayo: en Aloha no existe. */
   simulada: boolean;
   /** Si aquí está prendido reservar en Aloha. */
@@ -484,8 +503,22 @@ export const abrirEnsayo = async () =>
 export const escribirComoCliente = async (id: number, texto: string) =>
   apiRequest(`${BASE}/ensayo/${String(id)}/mensaje`, "POST", { texto });
 
-export const simularPago = async (id: number, que: "pagar" | "vencer") =>
-  apiRequest(`${BASE}/ensayo/${String(id)}/simular`, "POST", { que });
+/** Lo que decide Recepción del late check-out. */
+export const decidirLate = async (
+  id: number,
+  cual: number,
+  que: "aceptar" | "rechazar" | "anular",
+) =>
+  apiRequest(
+    `${BASE}/${String(id)}/late-checkout/${String(cual)}/${que}`,
+    "POST",
+    {},
+  );
+
+export const simularPago = async (
+  id: number,
+  que: "pagar" | "pagar_late" | "vencer",
+) => apiRequest(`${BASE}/ensayo/${String(id)}/simular`, "POST", { que });
 
 export const descartarReserva = async (id: number, cual: number) =>
   apiRequest(

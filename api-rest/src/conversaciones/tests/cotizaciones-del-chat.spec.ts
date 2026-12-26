@@ -511,6 +511,7 @@ describe('Bela sola', () => {
       {} as never,
       encargado as never,
       mockPinoLogger() as never,
+      {} as never,
     );
     await sola.turno(1, 7);
     return { chat, chats, cotizaciones, encargado };
