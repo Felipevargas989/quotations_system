@@ -250,6 +250,19 @@ describe('los buzones', () => {
     );
   });
 
+  it('de Gmail vale lo que se ve, no el aviso del texto plano', () => {
+    const parte = (mimeType: string, t: string) => ({
+      mimeType,
+      body: { data: Buffer.from(t).toString('base64url') },
+    });
+    const m = g('a', 'casa@gmail.com');
+    m.payload!.parts = [
+      parte('text/plain', 'Este correo se lee en formato HTML.'),
+      parte('text/html', '<p>Hola, Clayton: sí hay.</p>'),
+    ];
+    expect(aCorreo(m, 'casa@gmail.com').texto).toBe('Hola, Clayton: sí hay.');
+  });
+
   it('en el laboratorio ninguno de los dos escribe', async () => {
     const pedir = jest.fn();
     const r = { sobre: correo(), para: 'ana@gmail.com', html: '<p>x</p>' };
@@ -487,6 +500,25 @@ describe('el lector', () => {
       await a.leer(canal, [...conectados]);
       expect(a.chats.recibir).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('el de un formulario se llama como puso en él', async () => {
+    const { repo, leer } = armar([
+      correo({
+        de: 'contacto@devacaschile.com',
+        responderA: 'clayton@gmail.com',
+        texto: 'Consulta:\nNombre: Clayton Parada\nLlegada: 25/12/2026',
+      }),
+    ]);
+    await leer();
+    expect(repo.ponerSobre).toHaveBeenCalledWith(
+      expect.anything(),
+      7,
+      expect.objectContaining({
+        contacto_nombre: 'Clayton Parada',
+        contacto_correo: 'clayton@gmail.com',
+      }),
+    );
   });
 
   it('un cliente nuevo entra con su asunto, y lo atiende Bela', async () => {

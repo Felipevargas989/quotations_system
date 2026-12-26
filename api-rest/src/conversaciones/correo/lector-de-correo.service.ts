@@ -9,7 +9,7 @@ import type { Canal } from '../tipos';
 import { BUZONES, CorreoDelChat } from './correo-del-chat.service';
 import { esDelCliente, type Buzon, type CorreoLeido } from './correo-leido';
 import { CorreoRepository } from './correo.repository';
-import { clasificar, quienEscribe } from './filtro';
+import { clasificar, quienEscribe, traeClientes } from './filtro';
 
 /** Al conectar un buzón se traen los de estos días. */
 const AL_CONECTAR_MS = 3 * 86_400_000;
@@ -167,8 +167,13 @@ export class LectorDeCorreo implements OnModuleInit {
       void this.sola.alLlegar(canal.company_id, r.conversacion_id);
   }
 
-  /** Un formulario llega a nombre de la página: vale el correo de la persona. */
+  /** Un formulario llega a nombre de la página: vale el «Nombre:» que puso la
+   *  persona o, si no, su correo. */
   private comoSeLlama(c: CorreoLeido): string {
+    const puesto = traeClientes(c.de)
+      ? /^\s*nombre( completo)?\s*:\s*(\S.{0,79})$/im.exec(c.texto)?.[2].trim()
+      : undefined;
+    if (puesto) return puesto;
     const suyo = quienEscribe(c) === c.de.toLowerCase();
     return (suyo && c.nombre) || quienEscribe(c);
   }
