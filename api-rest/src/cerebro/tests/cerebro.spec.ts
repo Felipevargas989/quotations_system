@@ -94,6 +94,7 @@ describe('atender a un cliente por chat (doc 28 §17)', () => {
       '$10.000',
       '$15.000',
       '$30.000',
+      '$7.500',
     ]);
   });
 

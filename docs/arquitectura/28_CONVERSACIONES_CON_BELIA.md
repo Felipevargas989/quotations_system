@@ -2321,7 +2321,7 @@ Aprobado por Felipe. Rama `bela-saludo-y-por-aqui`, sin migración, en el labora
 Las dio Felipe. Misma rama del §76, en el laboratorio.
 
 - **Entrada por el día, todo el verano:** $10.000, y $7.500 desde las 16:00. Hasta el 15 de
-  diciembre eran $7.500 y $5.000. Las respuestas guardadas «entrada por el día» y «picnic y
+  diciembre costaba menos; Bela no repite el valor antiguo. Las respuestas guardadas «entrada por el día» y «picnic y
   asado» dicen lo mismo: si una cambia, cambian todas.
 - **Cena** no hay para quienes alojan: solo las tarifas con desayuno, y con desayuno y almuerzo.
 - **El desayuno** no se lleva a la cabaña: se sirve en el restaurante.

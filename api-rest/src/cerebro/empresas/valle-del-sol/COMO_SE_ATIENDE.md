@@ -360,8 +360,8 @@ falta. Si ya contó que es un club o que viene por su cuenta, le dice solo lo su
 - Entrada por el día, todo el verano: $10.000 por persona llegando antes de las 16:00, y
   $7.500 desde las 16:00. Pagan todos desde los 2 años, en recepción, donde entregan la
   pulsera. A quien pregunta el valor se le dicen los dos.
-- Hasta el 15 de diciembre era $7.500, y $5.000 desde las 16:00. Si alguien recuerda ese
-  valor, se le explica que cambió por la temporada y se le dan los de ahora.
+- Hasta el 15 de diciembre costaba menos. Si alguien recuerda otro valor, se le explica que
+  cambió por la temporada y se le dan los de ahora; el antiguo no se confirma ni se repite.
 - A quien viene solo y pregunta por un paseo ya armado: no armamos salidas abiertas.
   Puede venir por el día con la entrada, o con su grupo si lo tiene.
 - El recinto recibe visitas de 9:00 a 20:00.
