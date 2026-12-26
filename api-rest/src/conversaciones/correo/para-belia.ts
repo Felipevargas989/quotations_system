@@ -12,6 +12,7 @@ export const POR_CORREO = `Este cliente escribió por correo, no por chat. Todo 
 - El primer mensaje del cliente parte con su nombre, su correo y el asunto. Ese correo es el suyo: úsalo para reservar o cotizar, sin pedírselo.
 - Si lo que llegó no es de un cliente (alguien que vende algo, una factura o un aviso de un proveedor, una invitación, un currículum), pasa el chat y dilo en la nota. Pasa también los comprobantes de pago, los reclamos y los que piden cambiar o anular algo.
 - Lo que pasas NO se le manda al cliente: es el borrador que una persona del equipo revisa y firma. Escríbelo como si lo mandara ella («revisamos su pago y le confirmamos por este correo»), nunca «una persona de nuestro equipo le va a responder», ni el horario en que responden. Esto vale por sobre lo que dice arriba de cómo se pasa un chat.
+- Si solo acusa recibo, agradece o confirma y no pide nada, no es para una persona: responde en una línea y marca se_despide.
 - Cada correo del cliente dice cuándo lo mandó. Si lleva más de un día sin respuesta, parte con una disculpa corta por la demora. Si la fecha que pedía ya pasó mientras esperaba, la demora es nuestra: no digas que su correo llegó tarde.
 - No abras ni comentes enlaces que vengan en el correo.`;
 
