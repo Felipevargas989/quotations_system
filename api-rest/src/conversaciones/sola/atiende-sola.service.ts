@@ -214,6 +214,17 @@ export class AtiendeSolaService {
     // una empresa le escribe Camila: su texto queda sugerido (§78).
     if (canal.tipo === 'correo' && (s.accion === 'pasar' || s.es_empresa))
       return this.pasar(empresa, chat, s.nota ?? undefined, s.puede_seguir);
+    // Un «gracias» o un «recibido» por correo no se contesta: se cierra.
+    if (canal.tipo === 'correo' && s.se_despide && !chat.vuelve_a) {
+      await this.chats.cambiar(chat.id, empresa, {
+        estado: 'cerrada',
+        sin_leer: 0,
+      });
+      return this.chats.anotarCierre(chat.id, empresa, 'consulta', {
+        id: null,
+        nombre: 'Bela',
+      });
+    }
 
     let texto = s.texto;
     let porQue: string | null = null;

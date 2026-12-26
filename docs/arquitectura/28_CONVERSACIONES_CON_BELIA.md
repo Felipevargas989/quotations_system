@@ -2353,7 +2353,8 @@ la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 - Bela, con lo mismo que sabe en los otros canales; `correo/para-belia.ts` solo cambia la forma.
 - **A una empresa no le contesta**: pasa el chat, con su respuesta sugerida. Igual con lo que
   toca una persona (comprobantes, reclamos, cambios): por correo no hay «ya te contestan».
-- No rigen las 24 horas de Meta, y no hay recordatorio ni cierre automático.
+- Un «gracias» o un «recibido» no se contesta: el chat se cierra solo.
+- No rigen las 24 horas de Meta, y no hay recordatorio ni cierre por silencio.
 
 **Cómo sale**
 - En el mismo hilo, desde el mismo buzón y con la firma del complejo. Queda en Enviados.
