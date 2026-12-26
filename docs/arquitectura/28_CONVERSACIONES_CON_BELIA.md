@@ -2480,7 +2480,7 @@ si ese precio, aprobado, ya se le dijo en el chat.
 
 Felipe: *«¿cuánta gente hay hoy en el recinto? Eso nunca lo va a aprender Belia […] tiene que
 identificar si las preguntas son particulares o si son que se pueden mantener en el tiempo»*.
-Rama `bela-lo-que-se-ensena`, sin migración, en el laboratorio.
+Rama `bela-lo-que-se-ensena`, sin migración, en producción desde el 26-12-2026.
 
 Junto a `no_supo`, Bela dice en `se_ensena` si la respuesta le serviría igual a otro cliente
 dentro de un mes.
