@@ -2452,7 +2452,7 @@ su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12
 
 Del diagnóstico de 96 chats salieron tres fallas. Felipe: *«eliminemos el concepto al equipo,
 sino que se lo pasa a recepción. Recepción, si no puede, lo escala a Camila. Si Camila no puede,
-me lo escala a mí»*. Rama `bela-a-recepcion`, migración 283, en el laboratorio.
+me lo escala a mí»*. Rama `bela-a-recepcion`, migración 283, en producción desde el 26-12-2026.
 
 **A quién se le pasa.** Todo chat que Bela no resuelve queda a cargo, al tiro, de la persona que
 diga el canal en «Lo que Bela no puede resolver» (`pasa_a`): Recepción. Las empresas y las
