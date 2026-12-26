@@ -2296,7 +2296,7 @@ Primer ajuste de conversación aprobado por Felipe. Sin migración.
 
 ## 75. Empresas a Camila, de usted a los clubes y la cabaña más grande (25-12-2026)
 
-Rama `bela-empresas-a-camila`, migración 277, en el laboratorio.
+Rama `bela-empresas-a-camila`, migración 277. En producción desde el 26-12-2026.
 
 - **Las empresas y las cotizaciones grandes quedan a cargo de Camila** (Felipe: *«hay que
   dejárselo por default a las empresas a Camila»*; reemplaza el «Camila y Felipe» del §72).
