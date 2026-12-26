@@ -2498,7 +2498,7 @@ dentro de un mes.
 
 Felipe: *«tampoco es la idea de estar como vendedor de auto […] compre, lleve ya, todo free.
 Pero sí que las respuestas tengan siempre un fin comercial»*. De 44 chats con precio de cabaña
-desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en el laboratorio.
+desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en producción desde el 26-12-2026.
 
 | Situación | Qué hace |
 |---|---|
@@ -2517,4 +2517,5 @@ desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en 
   Si no hay fechas, no queda la de su tamaño o Aloha no responde, sale el texto de siempre.
 - A quien dijo «lo converso» no se le recuerda: se despidió (§51).
 - **Venir por el día en un día cerrado:** lo frena `cerrado_al_publico` (§82, «Exclusividad»).
-  Conviene que llegue a producción antes o junto con esto.
+  Mientras no llegue a producción, el 6, 7 y 8 de enero van escritos en COMO_SE_ATIENDE.md:
+  se borran al subirla.

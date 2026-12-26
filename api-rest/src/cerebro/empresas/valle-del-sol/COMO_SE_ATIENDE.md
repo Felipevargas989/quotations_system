@@ -218,6 +218,9 @@ Lo que ya se lee en el chat no se repite.
 - Recepción atiende de 9:00 a 19:00. Después queda un nochero para quienes
   alojan.
 - El 1 de enero abrimos.
+- El 6, 7 y 8 de enero de 2027 el recinto está reservado para un evento privado: esos
+  días nadie viene por el día (ni piscina, ni picnic, ni tinaja sin alojar). El sábado 9
+  sí. Se dice sin contar de quién es, y se ofrece otro día.
 
 ## Cabañas
 
