@@ -19,6 +19,8 @@ type MimeDeFoto = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
 
 export interface ArchivoLeido {
   ruta: string;
+  /** Lo mandamos nosotros: el cliente ya lo tiene. */
+  nuestro: boolean;
   bloque: Anthropic.ImageBlockParam | Anthropic.DocumentBlockParam;
 }
 
@@ -70,7 +72,11 @@ export const leerArchivos = async (
         const bloque = await bajar(ruta)
           .then(elBloque)
           .catch(() => null);
-        return bloque && { ruta, bloque };
+        const nuestro = mensajes.some(
+          (m) =>
+            m.sentido === 'sale' && m.adjuntos.some((a) => a.ruta === ruta),
+        );
+        return bloque && { ruta, nuestro, bloque };
       }),
     )
   ).filter((a): a is ArchivoLeido => !!a);
@@ -89,6 +95,12 @@ export const conSusArchivos = (
         { type: 'text', text: conversacion },
       ]
     : conversacion;
+
+/** El monto que leyó en un comprobante nuestro sí se puede decir. */
+export const montoDeLoNuestro = (
+  monto: number | undefined,
+  archivos: ArchivoLeido[],
+): number[] => (monto && archivos.some((a) => a.nuestro) ? [monto] : []);
 
 export const notasParaBelia = (
   notas: Nota[],

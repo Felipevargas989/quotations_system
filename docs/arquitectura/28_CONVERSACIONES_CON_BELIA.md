@@ -2614,8 +2614,9 @@ quede al tanto; si hay una foto, lee la foto, y sigue con el hilo»*. Rama
   respuesta, por eso el tope (`sugerencias/lo-que-adjuntaron.ts`).
 - **Lee las 10 últimas notas internas,** sin el nombre de quien las escribió.
 - **Un comprobante del cliente no prueba que pagó:** sigue mandando Aloha o el banco. Uno nuestro
-  dice lo que ya hicimos; si el cliente reclama que no le llegó, pasa el chat.
-- **Lo privado no sale:** no escribe montos, RUT ni cuentas de un archivo, ni cita una nota. Además
+  dice lo que ya hicimos: ella puede decir su monto, su día y su hora (`monto_visto`). Si el cliente
+  reclama que no le llegó, le dice eso y pasa el chat.
+- **Lo privado no sale:** no escribe RUT ni cuentas de un archivo, ni el monto de uno del cliente, ni cita una nota. Además
   de la instrucción, el motor frena el mensaje que copia 7 palabras seguidas de una nota o lleva un
   RUT: queda como sugerencia y pasa a una persona.
 - Si la IA no acepta un archivo, contesta sin él.
