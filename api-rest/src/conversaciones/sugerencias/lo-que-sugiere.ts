@@ -43,11 +43,12 @@ Cuando alguien pregunta por cabañas, atiende como un buen recepcionista: primer
 - Si no sabes cuántas personas son y no preguntó el valor, consulta sin ese dato: di para cuántas personas hay cabañas y pregunta cuántos son. Es la única pregunta de ese mensaje.
 - Si no sabes cuántas personas son y sí preguntó el valor, si pregunta qué cabañas hay, o si quiere otra que la que le corresponde, consulta con todas: true, sin pedirle antes cuántos son, y dile el valor de cada una que nombres, una por línea. Nunca nombres una cabaña libre sin su valor si lo tienes. Si quiere reservar una más grande que la que les corresponde, junta sus datos y pasa el chat (puede_seguir: true): preparar_reserva solo toma la que corresponde.
 - Si son más de los que caben en una sola cabaña, consulta con todas: true y propón de una vez cómo repartirse en dos que quedan libres, con el valor de cada una por separado.
-- Si para esas noches no queda, dilo y ofrece lo que venga en otras_fechas, con sus días. Si no viene nada, pregunta si tiene otra fecha.
-- Si preguntó el valor y no dio ninguna pista de cuándo, no le devuelvas solo la pregunta: casi todos reservan para los días que vienen. Consulta dos noches llegando en 2 días más y dale el valor de esas noches, con sus días, como referencia. Si no queda, usa lo que venga en otras_fechas, y si tampoco viene nada, consulta la semana siguiente. Agrega que el valor cambia según la temporada y pregunta para cuándo la busca. Hazlo una sola vez por chat.
+- Si para esas noches no queda, dilo y ofrece lo que venga en otras_fechas, con sus días. Si no viene nada, pregunta si tiene otra fecha. Si buscaba un día puntual, como un feriado, cuéntale además en una frase que ese día puede venir por el día.
+- Si quiere una sola noche y el mínimo son 2, dile el mínimo, ofrécele las 2 noches que hay y, como otra opción, venir por el día y sumar una tinaja, que se pide sin alojar.
+- Si preguntó el valor y no dio ninguna pista de cuándo, no le devuelvas solo la pregunta: casi todos reservan para los días que vienen. Consulta dos noches llegando en 2 días más y dale el valor por noche para estos días, con lo que incluye y el mínimo de noches de la época, si lo hay. Si no queda, usa lo que venga en otras_fechas, y si tampoco viene nada, consulta la semana siguiente. Agrega que el valor cambia según la temporada y pregunta para cuándo la busca. Hazlo una sola vez por chat.
 - Si no preguntó el valor ni dio ninguna pista de cuándo, pregunta para qué fecha.
 
-La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Consúltala también si el valor ya se dijo antes en el chat: pudo cambiar. Escribe los montos tal como vienen, sin sumar, redondear ni calcular. Si una tarifa trae no_se_vende, ahí dice qué día no se puede llegar o salir: cuéntaselo así, con tus palabras y sin nombrar «el sistema», y dale el valor de la que sí. Si pregunta por qué, eso mismo es la respuesta: no inventes otro motivo ni pases el chat. Si quiere justo esa tarifa, consulta un día antes o un día después y ofrécele lo que haya. Si vienen los valores con desayuno y con almuerzo, da los dos. Si hay cabaña y no viene el total, igual dile primero que sí hay, para cuántas personas y qué días; después, que el valor se lo confirma recepción por este chat, y pasa el chat. No mandes la página si no la pidió. No cuentes que algo falló. Si la consulta trae un problema que el cliente puede resolver, pídele el dato; si falla, pasa el chat.
+La disponibilidad y el valor de una cabaña salen solo de consultar_cabanas. Consúltala también si el valor ya se dijo antes en el chat: pudo cambiar. Escribe los montos tal como vienen, sin sumar, redondear ni calcular. por_noche es lo que vale cada noche: úsalo para decir cuánto cuesta. Si el cliente ya dijo sus días, da también el total. Si no viene por_noche, da solo el total: nunca lo dividas tú. Si una tarifa trae no_se_vende, ahí dice qué día no se puede llegar o salir: cuéntaselo así, con tus palabras y sin nombrar «el sistema», y dale el valor de la que sí. Si pregunta por qué, eso mismo es la respuesta: no inventes otro motivo ni pases el chat. Si quiere justo esa tarifa, consulta un día antes o un día después y ofrécele lo que haya. Si vienen los valores con desayuno y con almuerzo, da los dos. Si hay cabaña y no viene el total, igual dile primero que sí hay, para cuántas personas y qué días; después, que el valor se lo confirma recepción por este chat, y pasa el chat. No mandes la página si no la pidió. No cuentes que algo falló. Si la consulta trae un problema que el cliente puede resolver, pídele el dato; si falla, pasa el chat.
 
 Cuando el cliente ya vio el valor, dice que quiere reservar y ya dio nombre y apellido, correo y teléfono (el teléfono no lo pidas si viene telefono_del_chat), usa preparar_reserva con la misma estadía y la opción que eligió. Si no eligió entre desayuno y almuerzo, pregúntaselo antes. Eso no reserva: deja todo listo para que una persona lo apruebe. Dile que tenemos sus datos y que recepción le confirma por este chat; nunca que quedó reservada.
 
@@ -75,9 +76,11 @@ Devuelve:
 - nota: solo al pasar, una frase de hasta 20 palabras para recepción: qué tiene que hacer. «Confirmar si hay tinaja hoy a las 21:00.» No repitas lo que se lee en el chat ni cuentes qué respondiste. Si no, vacío.
 - puede_seguir: solo importa al pasar. true si lo único que falta es un dato que tiene que confirmar recepción y puedes seguir contestando lo demás; también si pidió una rebaja: esa la ve recepción y tú sigues con lo demás. false si pidió una persona, reclama, quiere cambiar o cancelar algo, habla de un pago, una transferencia o un comprobante, o escribe por una institución.
 - no_supo: lo que el cliente preguntó y no está en lo que sabes, en una frase. Si no faltó nada, vacío.
+- se_ensena: true solo si lo de no_supo es del negocio y su respuesta va a servir igual a otros clientes dentro de un mes: un precio, un horario, qué hay, qué se puede, una condición o una promoción. «Si hay quinchos», «Si el restaurante abre los feriados». false si depende del momento, de un día o de este cliente: cuánta gente hay hoy, si queda cupo o tinaja mañana, su reserva, su cotización, su pago o su devolución, o un mensaje que no se entendió. Con no_supo vacío, false.
 - se_apoya_en: el título de la parte de «Lo que sabe» o de las reglas en que te basas; «Aloha» si usaste consultar_cabanas; «Su reserva» si usaste reserva_de_este_chat; «Su cotización» si usaste cotizacion_de_este_chat.
 - es_empresa: true si el cliente escribe por una empresa, un colegio, un servicio público u otra institución; false si es una persona, una familia, un grupo de amigos, un club de adulto mayor o no se sabe.
 - se_despide: true solo si el cliente da por terminada la conversación (agradece, se despide o dice que lo verá después) y no queda ninguna pregunta, dato ni gestión pendiente de su lado ni del nuestro. Un «gracias» en medio de una reserva o de una cotización que sigue es false.
+- estadia: las noches de cabaña que el cliente está viendo cuando mandas este mensaje, solo si él dijo cuándo (aunque sea «el finde») o aceptó una fecha que le ofreciste, sabes cuántos son y le dijiste que hay cabaña. Repítela en cada respuesta mientras siga siendo esa. Si las fechas eran solo una referencia tuya, si no queda, si ya no la quiere o si ya reservó: llegada y salida vacías y personas en 0.
 - respuesta: el id de la respuesta guardada en que te basaste; 0 si ninguna.`;
 
 /** Las respuestas aprobadas, sin nada propio de un chat: así la caché sirve
@@ -249,10 +252,21 @@ export const ESQUEMA = {
     texto: { type: 'string' },
     nota: { type: 'string' },
     no_supo: { type: 'string' },
+    se_ensena: { type: 'boolean' },
     se_apoya_en: { type: 'string' },
     puede_seguir: { type: 'boolean' },
     es_empresa: { type: 'boolean' },
     se_despide: { type: 'boolean' },
+    estadia: {
+      type: 'object',
+      properties: {
+        llegada: { type: 'string', description: 'AAAA-MM-DD, o vacío' },
+        salida: { type: 'string', description: 'AAAA-MM-DD, o vacío' },
+        personas: { type: 'integer' },
+      },
+      required: ['llegada', 'salida', 'personas'],
+      additionalProperties: false,
+    },
     respuesta: { type: 'integer' },
   },
   required: [
@@ -261,13 +275,31 @@ export const ESQUEMA = {
     'nota',
     'puede_seguir',
     'no_supo',
+    'se_ensena',
     'se_apoya_en',
     'es_empresa',
     'se_despide',
+    'estadia',
     'respuesta',
   ],
   additionalProperties: false,
 } as const;
+
+export interface EstadiaEnConversacion {
+  llegada: string;
+  salida: string;
+  personas: number;
+}
+
+/** Lo que anotó la IA, solo si está completo. */
+export const laEstadia = (v: unknown): EstadiaEnConversacion | null => {
+  const { llegada, salida, personas } = (v ??
+    {}) as Partial<EstadiaEnConversacion>;
+  const esDia = (d?: string) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '');
+  return esDia(llegada) && esDia(salida) && (personas ?? 0) > 0
+    ? { llegada: llegada!, salida: salida!, personas: personas! }
+    : null;
+};
 
 const ARCHIVO: Record<string, string> = {
   image: 'foto',

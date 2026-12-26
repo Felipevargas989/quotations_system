@@ -2515,3 +2515,47 @@ conserva su hora. `salida.service.ts` ya no da por contestado un chat al que le 
 
 **La cuenta clara.** «Para los 2 serían $20.000» no salía por no nombrar los $10.000. Ahora vale
 si ese precio, aprobado, ya se le dijo en el chat.
+
+## 84. Solo se enseña lo que dura (26-12-2026)
+
+Felipe: *«¿cuánta gente hay hoy en el recinto? Eso nunca lo va a aprender Belia […] tiene que
+identificar si las preguntas son particulares o si son que se pueden mantener en el tiempo»*.
+Rama `bela-lo-que-se-ensena`, sin migración, en producción desde el 26-12-2026.
+
+Junto a `no_supo`, Bela dice en `se_ensena` si la respuesta le serviría igual a otro cliente
+dentro de un mes.
+
+| Va a «Le preguntaron y no supo» | No va |
+|---|---|
+| Precios, horarios, qué hay, qué se puede, condiciones, promociones | Cuánta gente hay hoy, si queda cupo mañana |
+| «Si hay quinchos», «Si se abre los feriados» | Su reserva, su cotización, su pago, un mensaje que no se entendió |
+
+- Lo particular nace con `no_supo_visto_en`: no sale en la lista. El chat pasa a Recepción igual.
+- En el chat se le puede dar el dato («Darle el dato»), solo con «Solo esta vez».
+- Si Bela no lo dice, va a la lista: se pierde menos con una de más que con una de menos.
+
+## 85. Con un fin comercial (26-12-2026)
+
+Felipe: *«tampoco es la idea de estar como vendedor de auto […] compre, lleve ya, todo free.
+Pero sí que las respuestas tengan siempre un fin comercial»*. De 44 chats con precio de cabaña
+desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en producción desde el 26-12-2026.
+
+| Situación | Qué hace |
+|---|---|
+| «¿Cuánto cuesta la noche?» | Lo que vale la noche, qué incluye y el mínimo; el total, cuando hay fechas |
+| No queda su fecha | Otras fechas y, si era un día puntual, venir por el día |
+| Quiere una noche | Las 2 noches, o venir por el día y sumar una tinaja |
+| «Lo converso y te aviso» | Lo deja tranquilo y le dice cómo se reserva; sin pregunta |
+| Recordatorio del día siguiente | «La cabaña para 4 personas del 15 al 18 de enero sigue libre», solo si es verdad |
+
+- **Una sola puerta por mensaje**, sin apuros ni rebajas. Si dice que no, se despide.
+- **`por_noche` lo da Aloha** (`EstadiasDeAlohaService.porNoche`): cotiza la primera noche sola y
+  vale solo si, por las noches, da el total. En marzo o al cruzar de temporada no viene: un
+  promedio sería un precio que no existe.
+- **«Sigue libre»** (`cierre/sigue-libre.service.ts`): Bela anota en `estadia` las noches que el
+  cliente está viendo (nunca unas de referencia) y el reloj las mira en Aloha antes de escribir.
+  Si no hay fechas, no queda la de su tamaño o Aloha no responde, sale el texto de siempre.
+- A quien dijo «lo converso» no se le recuerda: se despidió (§51).
+- **Venir por el día en un día cerrado:** lo frena `cerrado_al_publico` (§82, «Exclusividad»).
+  Mientras no llegue a producción, el 6, 7 y 8 de enero van escritos en COMO_SE_ATIENDE.md:
+  se borran al subirla.

@@ -16,6 +16,7 @@ const f = vi.hoisted(() => ({
   ensenar: vi.fn(),
   responderConDato: vi.fn(),
   quien: { permisos: ["belia_ensenar"] },
+  caso: { no_supo_visto_en: null as string | null },
   TODO: {
     reglas: [
       {
@@ -55,6 +56,7 @@ vi.mock("../../services/conversaciones.service", () => ({
         nota: null,
         no_supo: "Si hay sauna",
         avisos: [],
+        ...f.caso,
       },
     }),
   descartarSugerencia: vi.fn(),
@@ -63,6 +65,7 @@ vi.mock("../../services/conversaciones.service", () => ({
 
 beforeEach(() => {
   f.quien.permisos = ["belia_ensenar"];
+  f.caso.no_supo_visto_en = null;
   f.ensenar.mockReset().mockResolvedValue({ ...f.TODO, preguntas: [] });
   f.responderConDato.mockReset().mockResolvedValue({ estado: "nada" });
 });
@@ -126,4 +129,20 @@ it("a otra persona no le aparece la caja para enseñar", async () => {
   expect(
     screen.queryByRole("button", { name: "Enseñarle" }),
   ).not.toBeInTheDocument();
+});
+
+it("lo que es solo de este cliente no se guarda como regla", async () => {
+  f.caso.no_supo_visto_en = "2026-12-26T12:00:00Z";
+  con(sugerencia);
+  fireEvent.click(await screen.findByText("Darle el dato"));
+  fireEvent.change(screen.getByLabelText("La respuesta que no sabía"), {
+    target: { value: "Hay poca gente" },
+  });
+  expect(screen.queryByRole("button", { name: "Enseñar" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Solo esta vez" }));
+  await waitFor(() =>
+    expect(f.responderConDato.mock.calls[0][2]).toMatchObject({
+      guardar: false,
+    }),
+  );
 });

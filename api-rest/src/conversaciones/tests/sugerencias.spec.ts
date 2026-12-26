@@ -199,6 +199,24 @@ describe('el late check-out (§79)', () => {
   });
 });
 
+describe('la estadía en que quedó la conversación (§85)', () => {
+  const E = { llegada: '2027-01-15', salida: '2027-01-18', personas: 4 };
+  it.each([
+    ['completa', E, E],
+    ['sin saber cuántos son', { ...E, personas: 0 }, null],
+    ['sin fechas', { llegada: '', salida: '', personas: 4 }, null],
+    ['que no viene', undefined, null],
+  ])('%s', async (_que, estadia, queda) => {
+    const { servicio, repo } = armar({ escrito: { ...ESCRITO, estadia } });
+    await servicio.para(1, CHAT, canal());
+    expect(repo.guardar).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.objectContaining({ estadia: queda }),
+    );
+  });
+});
+
 describe('una empresa', () => {
   it.each([
     [true, 'pasar'],
@@ -718,5 +736,28 @@ describe('las respuestas guardadas (doc 28 §41)', () => {
     const r = await x.servicio.para(1, CHAT, canal());
     expect(JSON.stringify(r)).toContain('34.300');
     expect(r).not.toMatchObject({ sugerencia: { avisos: [] } });
+  });
+});
+
+// §84. «¿Cuánta gente hay hoy?» no se enseña: mañana es otra la respuesta.
+describe('lo que se enseña y lo que es solo de este caso', () => {
+  const con = async (se_ensena?: boolean) => {
+    const x = armar({
+      escrito: { ...ESCRITO, no_supo: 'Cuánta gente hay hoy', se_ensena },
+    });
+    const r = await x.servicio.para(1, CHAT, canal());
+    return (r as { sugerencia: { no_supo_visto_en?: string } }).sugerencia;
+  };
+
+  it('lo de este caso no va a la lista por enseñar', async () => {
+    expect(await con(false)).toMatchObject({
+      no_supo: 'Cuánta gente hay hoy',
+      no_supo_visto_en: expect.any(String) as string,
+    });
+  });
+
+  it('lo del negocio sí, y si no lo dice también', async () => {
+    expect(await con(true)).not.toHaveProperty('no_supo_visto_en');
+    expect(await con()).not.toHaveProperty('no_supo_visto_en');
   });
 });
