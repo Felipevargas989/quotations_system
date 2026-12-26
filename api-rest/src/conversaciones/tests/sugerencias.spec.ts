@@ -442,6 +442,9 @@ describe('las cabañas, desde Aloha', () => {
     expect(create).toHaveBeenLastCalledWith(
       expect.objectContaining({ tool_choice: { type: 'none' } }),
     );
+    expect(JSON.stringify(create.mock.lastCall)).toContain(
+      'texto nunca va vacío',
+    );
   });
 });
 

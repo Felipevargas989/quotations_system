@@ -74,6 +74,10 @@ export const TOPE_POR_DEFECTO_USD = 50;
 
 /** Las veces que puede consultar Aloha para una respuesta. */
 const TOPE_DE_CONSULTAS = 3;
+// Sin esto, si una consulta le devuelve un problema tres veces, contesta con el
+// texto vacío y el cliente queda sin respuesta (doc 28 §86).
+const SIN_MAS_CONSULTAS =
+  'Ya no puedes hacer más consultas en esta respuesta. Escribe ahora el mensaje para el cliente con lo que tienes: texto nunca va vacío. Si faltó un dato que él puede dar, pídeselo; si no, pasa el chat y dile que recepción le responde por aquí.';
 
 const VENTANA_MS = 24 * 3_600_000;
 
@@ -578,7 +582,13 @@ export class SugerenciasService {
       );
       messages.push(
         { role: 'assistant', content: r.content },
-        { role: 'user', content: respuestas },
+        {
+          role: 'user',
+          content:
+            vuelta + 1 < TOPE_DE_CONSULTAS
+              ? respuestas
+              : [...respuestas, { type: 'text', text: SIN_MAS_CONSULTAS }],
+        },
       );
     }
   }
@@ -614,12 +624,15 @@ export class SugerenciasService {
     telefono: string | null,
   ) {
     try {
-      return await this.reservas.preparar(
+      const lista = await this.reservas.preparar(
         companyId,
         (pedido ?? {}) as Record<string, unknown>,
         mensajes,
         telefono,
       );
+      if ('problema' in lista)
+        this.logger.warn(`la reserva no quedó lista: ${lista.problema}`);
+      return lista;
     } catch (error) {
       this.logger.warn(`sin preparar la reserva: ${mensajeDe(error)}`);
       return { problema: 'El sistema de reservas no respondió: pasa el chat.' };

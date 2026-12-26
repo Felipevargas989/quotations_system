@@ -1588,7 +1588,7 @@ Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, 
 - **Si reserva BelIA, 1 hora:** el cliente está en el chat. **Si la aprueba una
   persona, 3 horas:** puede no estar mirando (`plazoDePago`).
 - **Por correo, 24 horas** (26-12-2026): el cliente contesta cuando lo lee. Si llega en menos de
-  dos días, 3 horas. Rama `plazo-por-correo`, todavía no está en producción.
+  dos días, 3 horas. En producción con su OK (26-12-2026), sin migración.
 - El aviso dice la hora: «Te la guardamos hasta las 23:50 de hoy».
 - Al cumplirse, el reloj de cada 5 minutos la libera y anula el link, si el canal
   reserva solo; si no, le avisa al equipo. Con un pago hecho o en camino, no.
@@ -2285,7 +2285,7 @@ conteste solo por Eventia. Reemplaza la «segunda etapa» del §28: no se descon
 Kapso. En Aloha siguen Booking, Airbnb y Expedia. Lo contestado en Aloha por ese WhatsApp no
 se ve en Eventia.
 
-## 74. Contestar todo, y las mascotas (26-12-2026)
+## 74. Contestar todo, y las mascotas (25-12-2026)
 
 Primer ajuste de conversación aprobado por Felipe. Sin migración.
 
@@ -2298,7 +2298,7 @@ Primer ajuste de conversación aprobado por Felipe. Sin migración.
 
 ## 75. Empresas a Camila, de usted a los clubes y la cabaña más grande (25-12-2026)
 
-Rama `bela-empresas-a-camila`, migración 277, en el laboratorio.
+Rama `bela-empresas-a-camila`, migración 277. En producción desde el 26-12-2026.
 
 - **Las empresas y las cotizaciones grandes quedan a cargo de Camila** (Felipe: *«hay que
   dejárselo por default a las empresas a Camila»*; reemplaza el «Camila y Felipe» del §72).
@@ -2311,7 +2311,7 @@ Rama `bela-empresas-a-camila`, migración 277, en el laboratorio.
 
 ## 76. El saludo y «por aquí» (26-12-2026)
 
-Aprobado por Felipe. Rama `bela-saludo-y-por-aqui`, sin migración, en el laboratorio.
+Aprobado por Felipe. Rama `bela-saludo-y-por-aqui`, sin migración. En producción desde el 26-12-2026.
 
 - **Si solo saludan**, Bela pregunta: «Hola 🌿 ¿Qué te gustaría saber: alojar en cabaña,
   venir por el día o hacer un evento?». Sin pedir el nombre ni ofrecer una llamada.
@@ -2320,7 +2320,7 @@ Aprobado por Felipe. Rama `bela-saludo-y-por-aqui`, sin migración, en el labora
 
 ## 77. Cinco respuestas que no sabía (26-12-2026)
 
-Las dio Felipe. Misma rama del §76, en el laboratorio.
+Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
 
 - **Entrada por el día, todo el verano:** $10.000, y $7.500 desde las 16:00. Hasta el 15 de
   diciembre costaba menos; Bela no repite el valor antiguo. Las respuestas guardadas «entrada por el día» y «picnic y
@@ -2332,7 +2332,7 @@ Las dio Felipe. Misma rama del §76, en el laboratorio.
 
 ## 78. El correo, otro canal (26-12-2026)
 
-Rama `feature/correo-en-conversaciones`, migración 278. **Solo en el laboratorio.** Felipe:
+Rama `feature/correo-en-conversaciones`, migración 278. En producción desde el 26-12-2026. Felipe:
 *«es una misma pregunta que te pueden hacer por Messenger o por WhatsApp y que la respuesta es
 la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
 
@@ -2392,12 +2392,12 @@ buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links
 **El módulo se llama Comunicaciones** (Felipe, 26-12-2026) en el menú, los permisos y los avisos. En el
 código, las tablas y la dirección de la página sigue `conversaciones`.
 
-**Falta:** enchufar la rutina de correo a `GET /robot/correo` al pasar a producción.
+**Falta:** enchufar la rutina de correo a `GET /robot/correo` cuando un buzón se abra al equipo.
 
 ## 79. El late check-out se paga por link (26-12-2026)
 
 Felipe: *«Vamos a intentar que eso se pague también por un link»* y *«Hasta las 18:00»*.
-Rama `bela-late-checkout`, migración 279. En el laboratorio, sin publicar.
+Rama `bela-late-checkout`, migración 279. En producción desde el 26-12-2026.
 
 1. El cliente pide quedarse más tarde en la cabaña. Bela le da el valor: **la mitad de su
    última noche, siempre a la tarifa con desayuno**, hasta las 18:00. Le cuenta que en el
@@ -2423,8 +2423,8 @@ Rama `bela-late-checkout`, migración 279. En el laboratorio, sin publicar.
 ## 80. La reserva, en la ficha (26-12-2026)
 
 Felipe: *«que esté constantemente en el chat es incómodo»*; al lado, «como próxima reserva», y
-*«si pincho al lado que se abra en el chat»*. Rama `reserva-en-la-ficha`, solo pantalla, en el
-laboratorio.
+*«si pincho al lado que se abra en el chat»*. Rama `reserva-en-la-ficha`, solo pantalla, en
+producción desde el 26-12-2026.
 
 - La ficha muestra **«Próxima reserva»** hasta el día de salida, con su estado y el del late
   check-out. Al apretarla se abre en el chat; se cierra con la «×» o apretándola de nuevo.
@@ -2435,7 +2435,7 @@ laboratorio.
 ## 81. Los avisos, a más de un teléfono (26-12-2026)
 
 Felipe pidió que los avisos del equipo le lleguen también a Camila, y que cada quien conteste
-su «ok». Rama `avisos-a-varios`, migración 280. En el laboratorio.
+su «ok». Rama `avisos-a-varios`, migración 280. En producción desde el 26-12-2026.
 
 - En Canales → «Avisos al equipo», **«Quiénes los reciben»**: nombre y WhatsApp, hasta seis.
   Todos reciben lo mismo y a la misma hora.
@@ -2454,7 +2454,7 @@ El 26-12 el recinto era solo de Santo Tomás (481) y Bela invitó a tres cliente
 día. La exclusividad se había prometido por correo, incluida sin costo, y no estaba en la
 cotización. Felipe: *«Sería bueno que Vela leyera cuando los clientes tienen exclusividad»* y
 *«que diga exclusividad no es suficiente. Ya hace un interruptor»*. Rama
-`exclusividad-del-evento`, migración 282 (`quotations.exclusividad`), en el laboratorio.
+`exclusividad-del-evento`, migración 282 (`quotations.exclusividad`), en producción desde el 26-12-2026.
 
 - **El interruptor «Exclusividad»** va en la ficha del negocio y en la de Post-Venta, bajo el
   tipo de evento (`ExclusividadDelEvento`). No toca los servicios ni el total. Lo mueve quien
@@ -2492,7 +2492,7 @@ cotización. Felipe: *«Sería bueno que Vela leyera cuando los clientes tienen 
 
 Del diagnóstico de 96 chats salieron tres fallas. Felipe: *«eliminemos el concepto al equipo,
 sino que se lo pasa a recepción. Recepción, si no puede, lo escala a Camila. Si Camila no puede,
-me lo escala a mí»*. Rama `bela-a-recepcion`, migración 283, en el laboratorio.
+me lo escala a mí»*. Rama `bela-a-recepcion`, migración 283, en producción desde el 26-12-2026.
 
 **A quién se le pasa.** Todo chat que Bela no resuelve queda a cargo, al tiro, de la persona que
 diga el canal en «Lo que Bela no puede resolver» (`pasa_a`): Recepción. Las empresas y las
@@ -2520,7 +2520,7 @@ si ese precio, aprobado, ya se le dijo en el chat.
 
 Felipe: *«¿cuánta gente hay hoy en el recinto? Eso nunca lo va a aprender Belia […] tiene que
 identificar si las preguntas son particulares o si son que se pueden mantener en el tiempo»*.
-Rama `bela-lo-que-se-ensena`, sin migración, en el laboratorio.
+Rama `bela-lo-que-se-ensena`, sin migración, en producción desde el 26-12-2026.
 
 Junto a `no_supo`, Bela dice en `se_ensena` si la respuesta le serviría igual a otro cliente
 dentro de un mes.
@@ -2538,7 +2538,7 @@ dentro de un mes.
 
 Felipe: *«tampoco es la idea de estar como vendedor de auto […] compre, lleve ya, todo free.
 Pero sí que las respuestas tengan siempre un fin comercial»*. De 44 chats con precio de cabaña
-desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en el laboratorio.
+desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en producción desde el 26-12-2026.
 
 | Situación | Qué hace |
 |---|---|
@@ -2557,4 +2557,16 @@ desde el 24-12, 41 no reservaron. Rama `bela-fin-comercial`, migración 284, en 
   Si no hay fechas, no queda la de su tamaño o Aloha no responde, sale el texto de siempre.
 - A quien dijo «lo converso» no se le recuerda: se despidió (§51).
 - **Venir por el día en un día cerrado:** lo frena `cerrado_al_publico` (§82, «Exclusividad»).
-  Conviene que llegue a producción antes o junto con esto.
+  El 6, 7 y 8 de enero van escritos en COMO_SE_ATIENDE.md: el evento 506 va del 6 al 9 y el
+  interruptor cerraría también el sábado 9, que está abierto. Se borran pasada la fecha.
+
+## 86. La reserva que no quedaba lista (26-12-2026)
+
+Chat 190 (Instagram): Ruth dio todos sus datos y Bela no contestó. Desde Instagram y Messenger
+el teléfono no viene con el chat. Rama `bela-no-se-queda-callada`, sin migración.
+
+- **El teléfono:** si Bela no lo copia en `preparar_reserva` y el cliente escribió uno solo, es
+  ese. Ya era así en las cotizaciones de eventos. Si copia uno que no es, se rechaza igual.
+- **El mensaje vacío:** con el pedido rechazado tres veces se acababan las consultas y la
+  respuesta venía con el texto vacío («vino sin texto»). Al gastarse la última se le dice que
+  escriba ya, con lo que tiene.
