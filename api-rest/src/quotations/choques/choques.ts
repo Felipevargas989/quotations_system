@@ -214,7 +214,10 @@ export const nombreDeLaAceptada = (a: AceptadaQueChoca): string =>
 function frenoAlAceptar(a: AceptadaQueChoca, bloquea: boolean): string {
   const quien = `${nombreDeLaAceptada(a)}, ${fechasDelTope(a)}`;
   if (!bloquea) {
-    return `Con exclusividad de por medio hay que confirmar: choca con ${quien}. Si pueden hacerse juntos, aprieta primero «Sí, puede seguir» en el tope de calendario.`;
+    const motivo = a.exclusiva
+      ? `Esa fecha es exclusiva de ${quien}`
+      : `Esta cotización lleva exclusividad y ya está alojado ${quien}`;
+    return `${motivo}. Si pueden hacerse juntos, aprieta primero «Sí, puede seguir».`;
   }
   return a.exclusiva
     ? `Esa fecha es exclusiva de ${quien}: cambia la fecha o cierra esta cotización.`
