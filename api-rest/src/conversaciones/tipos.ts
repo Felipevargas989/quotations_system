@@ -70,6 +70,8 @@ export interface Canal {
   cierra_sola: boolean;
   /** Sale en «Nuevo chat»: tiene tarjeta en Meta para plantillas (§63). */
   escribe_primero: boolean;
+  /** A cargo de quién quedan las empresas (migración 277, §75). */
+  empresas_a: string | null;
 }
 
 export interface Conversacion {

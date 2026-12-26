@@ -26,6 +26,8 @@ export interface Canal {
   cierra_sola: boolean;
   /** Sale en «Nuevo chat» (§63). */
   escribe_primero: boolean;
+  /** A cargo de quién quedan las empresas (§75). */
+  empresas_a: string | null;
   privado: boolean;
 }
 
@@ -39,6 +41,7 @@ export type CambiosDelCanal = Partial<
     | "cotiza_sola"
     | "cierra_sola"
     | "escribe_primero"
+    | "empresas_a"
   >
 >;
 

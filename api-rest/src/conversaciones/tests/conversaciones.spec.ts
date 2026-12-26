@@ -60,6 +60,7 @@ const CANAL: Canal = {
   cotiza_sola: false,
   cierra_sola: false,
   escribe_primero: false,
+  empresas_a: null,
 };
 const CHAT = {
   id: 7,
