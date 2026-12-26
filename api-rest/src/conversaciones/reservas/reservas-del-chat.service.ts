@@ -181,6 +181,7 @@ export class ReservasDelChatService {
     chatId: number,
     id: number,
     simulada = false,
+    porCorreo = false,
   ): Promise<void> {
     if (!simulada && !this.conector.puedeReservar)
       throw new BadRequestException(
@@ -199,6 +200,8 @@ export class ReservasDelChatService {
         ...mas,
       });
 
+    const plazo = () =>
+      plazoDePago(user, Date.now(), porCorreo ? r : undefined);
     let confirmando = false;
     let creada: unknown;
     try {
@@ -222,7 +225,7 @@ export class ReservasDelChatService {
         );
       }
       if (simulada) {
-        await quedar('reservada', { vence_en: plazoDePago(user) });
+        await quedar('reservada', { vence_en: plazo() });
         return;
       }
       creada = await this.conector.paraReservar(
@@ -276,7 +279,7 @@ export class ReservasDelChatService {
     }
     await quedar('reservada', {
       aloha_reserva_id: alohaId,
-      vence_en: plazoDePago(user),
+      vence_en: plazo(),
     });
   }
 

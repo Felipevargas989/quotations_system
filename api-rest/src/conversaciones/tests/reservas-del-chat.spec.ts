@@ -170,6 +170,17 @@ describe('hasta cuándo se guarda sin pago', () => {
   ])('%s', (_q, id, plazo) => {
     expect(plazoDePago({ id }, AHORA)).toBe(plazo);
   });
+
+  it.each([
+    ['24 horas, también si reserva Bela', null, '2027-01-05', 24],
+    ['24 horas si la aprueba una persona', 'u1', '2027-01-05', 24],
+    ['llega mañana: 3 horas', null, '2026-12-23', 3],
+    ['llega pasado mañana: 3 horas', 'u1', '2026-12-24', 3],
+  ])('por correo, %s', (_q, id, llegada, horas) => {
+    expect(Date.parse(plazoDePago({ id }, AHORA, { llegada })) - AHORA).toBe(
+      horas * 3_600_000,
+    );
+  });
 });
 
 describe('reservar', () => {

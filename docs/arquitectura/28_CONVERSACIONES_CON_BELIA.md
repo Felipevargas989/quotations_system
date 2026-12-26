@@ -1587,6 +1587,8 @@ Felipe: *«me suena como mucho reservar la cabaña por 48 horas sin un pago»*, 
 
 - **Si reserva BelIA, 1 hora:** el cliente está en el chat. **Si la aprueba una
   persona, 3 horas:** puede no estar mirando (`plazoDePago`).
+- **Por correo, 24 horas** (26-12-2026): el cliente contesta cuando lo lee. Si llega en menos de
+  dos días, 3 horas. En producción con su OK (26-12-2026), sin migración.
 - El aviso dice la hora: «Te la guardamos hasta las 23:50 de hoy».
 - Al cumplirse, el reloj de cada 5 minutos la libera y anula el link, si el canal
   reserva solo; si no, le avisa al equipo. Con un pago hecho o en camino, no.

@@ -389,7 +389,7 @@ describe('la reserva sola', () => {
     const x = armar({ guardadas: [LISTA, HECHA] });
     await x.servicio.turno(1, 7);
     const yo = expect.objectContaining({ id: null, full_name: 'Bela' });
-    expect(x.reservas.reservar).toHaveBeenCalledWith(yo, 7, 3, true);
+    expect(x.reservas.reservar).toHaveBeenCalledWith(yo, 7, 3, true, false);
     expect(x.pagos.crearLink).toHaveBeenCalledWith(yo, 7, 3, true);
     expect(dicho(x.enviar)).toContain('$78.000');
     expect(dicho(x.enviar)).toContain('https://pago-simulado.invalid/3');

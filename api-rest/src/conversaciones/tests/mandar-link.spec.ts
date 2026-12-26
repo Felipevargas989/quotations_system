@@ -67,7 +67,7 @@ const salio = (estado: string) => ({
 it('un toque reserva, crea el link y lo manda una vez', async () => {
   const x = armar();
   await x.servicio.reservar(7, USUARIO, 3);
-  expect(x.reservas.reservar).toHaveBeenCalledWith(USUARIO, 7, 3, false);
+  expect(x.reservas.reservar).toHaveBeenCalledWith(USUARIO, 7, 3, false, false);
   expect(x.pagos.crearLink).toHaveBeenCalledTimes(1);
   expect(x.salida.salir).toHaveBeenCalledTimes(1);
   expect((x.salida.salir.mock.calls[0] as unknown[])[2]).toContain(LINK);
@@ -102,7 +102,7 @@ it('sin saber si quedó en Aloha, no manda nada', async () => {
 it('desde un ensayo, la reserva es simulada', async () => {
   const x = armar({ canal: 'prueba' });
   await x.servicio.reservar(7, USUARIO, 3);
-  expect(x.reservas.reservar).toHaveBeenCalledWith(USUARIO, 7, 3, true);
+  expect(x.reservas.reservar).toHaveBeenCalledWith(USUARIO, 7, 3, true, false);
   expect(x.pagos.crearLink).toHaveBeenCalledWith(USUARIO, 7, 3, true);
 });
 
