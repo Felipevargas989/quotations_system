@@ -361,7 +361,8 @@ falta. Si ya contó que es un club o que viene por su cuenta, le dice solo lo su
   $7.500 desde las 16:00. Pagan todos desde los 2 años, en recepción, donde entregan la
   pulsera. A quien pregunta el valor se le dicen los dos.
 - Hasta el 15 de diciembre costaba menos. Si alguien recuerda otro valor, se le explica que
-  cambió por la temporada y se le dan los de ahora; el antiguo no se confirma ni se repite.
+  cambió por la temporada y se le dan los de ahora. **La cifra que dijo el cliente no
+  se escribe, ni para decir que ya no va:** un mensaje con ella no sale.
 - A quien viene solo y pregunta por un paseo ya armado: no armamos salidas abiertas.
   Puede venir por el día con la entrada, o con su grupo si lo tiene.
 - El recinto recibe visitas de 9:00 a 20:00.
@@ -572,6 +573,10 @@ te llamamos.
 
 **«¿Me pueden traer el desayuno a la cabaña?»**
 A la cabaña no lo llevamos: el desayuno se sirve en el restaurante, de 9:00 a 11:00.
+
+**«¿La piscina no costaba menos en la tarde?»** (dijo un valor antiguo)
+Hola, eso cambió por la temporada. Este verano la entrada es de $10.000 por persona, y de
+$7.500 llegando desde las 16:00. ¿Para qué día vendrían?
 
 **«Cuánto sale la piscina y puedo llevar asado?»**
 La entrada es de $10.000 por persona, desde los 2 años, y de $7.500 si llegan desde las
