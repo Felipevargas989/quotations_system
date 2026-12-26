@@ -501,6 +501,7 @@ describe('Bela sola', () => {
         return Promise.resolve(null);
       }),
     };
+    const encargado = { asignar: jest.fn() };
     const sola = new AtiendeSolaService(
       chats as never,
       {} as never,
@@ -508,10 +509,11 @@ describe('Bela sola', () => {
       {} as never,
       cotizaciones as never,
       {} as never,
+      encargado as never,
       mockPinoLogger() as never,
     );
     await sola.turno(1, 7);
-    return { chat, chats, cotizaciones };
+    return { chat, chats, cotizaciones, encargado };
   };
 
   it('prendido y sin nada que revisar: la crea y la manda una vez', async () => {
@@ -532,6 +534,16 @@ describe('Bela sola', () => {
     expect(x.chat.estado).toBe('persona');
     // La tarjeta dice el valor y qué revisar: sin nota.
     expect(x.chats.anotar).not.toHaveBeenCalled();
+  });
+
+  it('una grande queda a cargo de quien ve las empresas', async () => {
+    const grande = await turno({
+      cotiza_sola: true,
+      por_revisar: ['Pasa de $3.000.000, el monto de cotización grande.'],
+    });
+    expect(grande.encargado.asignar).toHaveBeenCalledTimes(1);
+    const otra = await turno({ cotiza_sola: true, por_revisar: ['Otra cosa'] });
+    expect(otra.encargado.asignar).not.toHaveBeenCalled();
   });
 
   it('la que creó una persona no la manda ella', async () => {

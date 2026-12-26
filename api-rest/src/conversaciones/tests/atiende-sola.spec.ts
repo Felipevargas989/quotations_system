@@ -127,6 +127,7 @@ const armar = (
     contestado = true;
     return Promise.resolve(o.sale ?? true);
   });
+  const encargado = { asignar: jest.fn().mockResolvedValue(undefined) };
   const servicio = new SinEspera(
     chats as never,
     sugerencias as never,
@@ -134,6 +135,7 @@ const armar = (
     pagos as never,
     SIN_COTIZACION,
     (o.respuestas ?? SIN_GUARDADAS) as never,
+    encargado as never,
     mockPinoLogger() as never,
   );
   servicio.conectar(enviar);
@@ -150,6 +152,7 @@ const armar = (
     pagos,
     reservas,
     sugerencias,
+    encargado,
     enviar,
     notas,
     escribe,
@@ -164,6 +167,16 @@ describe('qué chats contesta sola', () => {
     expect(dicho(x.enviar)).toBe(SUGERENCIA.texto);
     expect(x.enviar).toHaveBeenCalledTimes(1);
     expect(x.chat.estado).toBe('belia');
+  });
+
+  it('una empresa queda a cargo de quien las ve; los demás no', async () => {
+    const x = armar({ sugerencia: { accion: 'pasar', es_empresa: true } });
+    await x.servicio.turno(1, 7);
+    expect(x.chat.estado).toBe('persona');
+    expect(x.encargado.asignar).toHaveBeenCalledWith(1, expect.anything(), 7);
+    const familia = armar({ sugerencia: { accion: 'pasar' } });
+    await familia.servicio.turno(1, 7);
+    expect(familia.encargado.asignar).not.toHaveBeenCalled();
   });
 
   it('nunca uno de una persona', async () => {

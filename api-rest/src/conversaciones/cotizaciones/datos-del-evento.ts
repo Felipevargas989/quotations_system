@@ -8,6 +8,9 @@ import type { DatosDelEvento } from './cotizaciones-del-chat.repository';
 /** Bajo esto no se cotiza un evento, si la empresa no puso el suyo. */
 /** En un ensayo no se crea la cotización: quedaría de verdad en Eventia, con
  *  su cliente. Solo el laboratorio, con el correo silenciado, la crea. */
+/** Con esto termina el reparo de una cotización sobre el monto grande. */
+export const ES_GRANDE = 'el monto de cotización grande.';
+
 export const soloEnsaya = (
   canal: { tipo: string },
   env: NodeJS.ProcessEnv = process.env,

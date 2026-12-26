@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ConfirmInline from "../../components/ConfirmInline";
 import Interruptor from "../../components/Interruptor";
+import SelectWithSearch from "../../components/selects/SelectWithSearch";
 import { toast } from "../../components/toast/Toast";
 import {
   configurarCanal,
   desconectarCanal,
+  getEquipoDeLaBandeja,
   type Canal,
   type CambiosDelCanal,
 } from "../../services/conversaciones.service";
@@ -24,6 +26,8 @@ const HORARIOS = [
   ["siempre", "Siempre"],
   ["noche", "Solo de noche"],
 ] as const;
+
+const SIN_ASIGNAR = "nadie";
 
 function Opciones<T extends string>({
   nombre,
@@ -98,6 +102,11 @@ export default function ConfigurarCanal({
       qc.invalidateQueries({ queryKey: ["conversaciones"] }),
       qc.invalidateQueries({ queryKey: ["conversacion"] }),
     ]);
+  const { data: equipo = [] } = useQuery({
+    queryKey: ["equipo-de-la-bandeja"],
+    queryFn: getEquipoDeLaBandeja,
+    staleTime: 10 * 60_000,
+  });
   const guardar = useMutation({
     mutationFn: (cambios: CambiosDelCanal) => configurarCanal(c.id, cambios),
     onSuccess: () => toast.success("Guardado"),
@@ -237,9 +246,27 @@ export default function ConfigurarCanal({
               onCambiar={(cierra_sola) => guardar.mutate({ cierra_sola })}
             />
           </Funcion>
-          <p className="text-xs text-gray-600">
-            Las empresas e instituciones siempre pasan a una persona.
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-gray-900">
+              Empresas y cotizaciones grandes
+            </p>
+            <p className="text-xs text-gray-600">
+              Siempre las ve una persona. Cuando Bela responde sola, le deja el
+              chat a cargo a:
+            </p>
+            <SelectWithSearch
+              sinLimpiar
+              tamano="sm"
+              options={[
+                { value: SIN_ASIGNAR, label: "Sin asignar" },
+                ...equipo.map((p) => ({ value: p.id, label: p.nombre })),
+              ]}
+              value={c.empresas_a ?? SIN_ASIGNAR}
+              onChange={(id) =>
+                guardar.mutate({ empresas_a: id === SIN_ASIGNAR ? null : id })
+              }
+            />
+          </div>
         </div>
       )}
 

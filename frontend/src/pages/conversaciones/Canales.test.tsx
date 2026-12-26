@@ -19,6 +19,9 @@ vi.mock("../../services/conversaciones.service", () => ({
   desconectarCanal: vi.fn(),
   conectarCanal: vi.fn(),
   conectarWhatsapp: vi.fn(),
+  getEquipoDeLaBandeja: vi.fn(() =>
+    Promise.resolve([{ id: "c", nombre: "Camila" }]),
+  ),
 }));
 
 const CANAL: Canal = {
@@ -34,6 +37,7 @@ const CANAL: Canal = {
   cotiza_sola: false,
   cierra_sola: false,
   escribe_primero: false,
+  empresas_a: null,
   puede_cotizar: false,
   privado: true,
 };
@@ -95,6 +99,15 @@ describe("la configuración de un canal", () => {
     expect(
       screen.queryByRole("switch", { name: "Escribir primero" }),
     ).toBeNull();
+  });
+
+  it("se elige a cargo de quién quedan las empresas", async () => {
+    abrir();
+    fireEvent.click(await screen.findByText("Sin asignar"));
+    fireEvent.click(await screen.findByText("Camila"));
+    await waitFor(() =>
+      expect(configurarCanal).toHaveBeenCalledWith(1, { empresas_a: "c" }),
+    );
   });
 
   it("con Aloha habilitado, se prende", async () => {

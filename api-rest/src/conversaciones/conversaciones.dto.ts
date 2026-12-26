@@ -171,6 +171,11 @@ export class ConfigurarCanalDto {
   @IsOptional()
   @IsBoolean()
   escribe_primero?: boolean;
+
+  /** Una persona que ve el canal; null, sin asignar. */
+  @IsOptional()
+  @IsUUID()
+  empresas_a?: string | null;
 }
 
 export class ConectarWhatsappDto {

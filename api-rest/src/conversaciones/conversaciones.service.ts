@@ -657,6 +657,7 @@ export class ConversacionesService {
       cotiza_sola: c.cotiza_sola,
       cierra_sola: c.cierra_sola,
       escribe_primero: c.escribe_primero,
+      empresas_a: c.empresas_a,
       puede_cotizar: tieneDerecho(user.derechos, 'cotizar_con_ia'),
       privado: Boolean(c.solo_para),
     }));
@@ -664,14 +665,18 @@ export class ConversacionesService {
 
   /** Cómo atiende BelIA en ese canal, y su nombre (doc 28 §31). */
   async configurar(id: number, user: User, dto: ConfigurarCanalDto) {
+    const empresa = user.company_id;
     const canal = (await this.canalesDe(user)).find((c) => c.id === id);
     if (!canal) throw new NotFoundException('Ese canal no existe.');
     await this.repo.cambiarCanal(
       id,
-      user.company_id,
+      empresa,
       cambiosDelCanal(canal, dto, {
         reservar: this.reservas.puedeReservar,
         cotizar: tieneDerecho(user.derechos, 'cotizar_con_ia'),
+        aCargo: dto.empresas_a
+          ? await this.permisos.quienesVenElCanal(empresa, canal)
+          : [],
       }),
     );
     this.logger.info(

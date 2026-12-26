@@ -6,7 +6,7 @@ import type { Canal } from './conversaciones.repository';
 export const cambiosDelCanal = (
   canal: Pick<Canal, 'tipo'>,
   dto: ConfigurarCanalDto,
-  puede: { reservar: boolean; cotizar: boolean },
+  puede: { reservar: boolean; cotizar: boolean; aCargo: { id: string }[] },
 ): Partial<
   Pick<
     Canal,
@@ -17,6 +17,7 @@ export const cambiosDelCanal = (
     | 'cotiza_sola'
     | 'cierra_sola'
     | 'escribe_primero'
+    | 'empresas_a'
   >
 > => {
   const nombre = dto.nombre?.trim();
@@ -29,6 +30,8 @@ export const cambiosDelCanal = (
     throw new BadRequestException(
       'Para cotizar sola falta un plan que cotiza con IA.',
     );
+  if (dto.empresas_a && !puede.aCargo.some((p) => p.id === dto.empresas_a))
+    throw new BadRequestException('Esa persona no ve este canal.');
   return {
     ...(nombre && { nombre }),
     ...(dto.belia && { belia: dto.belia }),
@@ -39,5 +42,6 @@ export const cambiosDelCanal = (
     ...(dto.escribe_primero !== undefined && {
       escribe_primero: dto.escribe_primero,
     }),
+    ...(dto.empresas_a !== undefined && { empresas_a: dto.empresas_a }),
   };
 };
