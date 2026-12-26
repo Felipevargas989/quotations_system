@@ -2570,3 +2570,19 @@ el teléfono no viene con el chat. Rama `bela-no-se-queda-callada`, sin migraci�
 - **El mensaje vacío:** con el pedido rechazado tres veces se acababan las consultas y la
   respuesta venía con el texto vacío («vino sin texto»). Al gastarse la última se le dice que
   escriba ya, con lo que tiene.
+
+## 87. Adjuntar una foto o un PDF (26-12-2026)
+
+Felipe: *«¿Pusiste ya el botoncito para adjuntar en el chat? PDFs y fotos»*. Rama
+`adjuntar-en-el-chat`, sin migración.
+
+- **El clip** está al lado de los emoticones; también se arrastra o se pega. Uno por mensaje, con
+  texto o sin él. JPG, PNG o PDF de hasta 5 MB; una foto más pesada se achica sola antes de subir
+  (2.048 por su lado largo, `utils/achicarFoto.ts`).
+- **Se sube al elegirlo** (`archivo-del-chat`, en la carpeta del chat) y sale al apretar Enviar.
+  El motor revisa que sea de ese chat y mira por dentro qué es: el nombre no vale.
+- **Por canal:** en WhatsApp la foto lleva el texto al pie; en Messenger e Instagram son dos
+  mensajes; en el correo va adjunta.
+- **Un texto de más de 1.024 letras con archivo, por WhatsApp,** sale antes y entero. Hasta ahora
+  se cortaba al pie del PDF sin avisar.
+- Bela no manda fotos: solo el PDF de sus respuestas guardadas.

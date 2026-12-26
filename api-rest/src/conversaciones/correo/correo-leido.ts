@@ -1,3 +1,4 @@
+import type { Documento } from '../documento';
 /** Un correo como lo lee Eventia, venga de Outlook o de Gmail. */
 export interface CorreoLeido {
   id: string;
@@ -32,7 +33,7 @@ export interface Respuesta {
   para: string;
   copia: string[];
   html: string;
-  pdf?: { nombre: string; contenido: Buffer };
+  pdf?: Documento;
 }
 
 /** Un buzón conectado. Leer nunca marca ni mueve nada. */

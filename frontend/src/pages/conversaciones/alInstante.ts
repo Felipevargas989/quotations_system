@@ -4,6 +4,7 @@ import {
   type Conversacion,
   type Mensaje,
 } from "../../services/conversaciones.service";
+import { esFoto } from "./conversaciones";
 
 // LO QUE SE VE ANTES DE QUE RESPONDA EL MOTOR (doc 28 §18.1): cada ida y
 // vuelta demora, y la pantalla no la espera. El motor confirma detrás: si algo
@@ -24,7 +25,7 @@ export async function mostrarEnviando(
   id: number,
   texto: string,
   autor: string | null,
-  pdf?: string,
+  archivo?: string,
 ) {
   // Una lectura que venía de antes lo borraría.
   await qc.cancelQueries({ queryKey: llave(id) });
@@ -34,7 +35,15 @@ export async function mostrarEnviando(
     autor: "persona",
     autor_nombre: autor,
     texto,
-    adjuntos: pdf ? [{ tipo: "file", titulo: pdf, se_abre: false }] : [],
+    adjuntos: archivo
+      ? [
+          {
+            tipo: esFoto(archivo) ? "image" : "file",
+            titulo: archivo,
+            se_abre: false,
+          },
+        ]
+      : [],
     estado: "enviando",
     error: null,
     enviado_en: new Date().toISOString(),

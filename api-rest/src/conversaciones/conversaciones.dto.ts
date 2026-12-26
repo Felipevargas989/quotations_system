@@ -64,9 +64,19 @@ export class NotaDto {
   texto: string;
 }
 
-export class ResponderDto {
+export class ArchivoSubidoDto {
   @IsString()
-  @MinLength(1)
+  @MaxLength(400)
+  ruta: string;
+
+  @IsString()
+  @MaxLength(200)
+  nombre: string;
+}
+
+export class ResponderDto {
+  // Vacío solo si va un archivo: una foto puede ir sin texto.
+  @IsString()
   // Un correo es más largo; el tope de cada canal lo pone la pantalla.
   @MaxLength(6000)
   texto: string;
@@ -80,6 +90,12 @@ export class ResponderDto {
   @IsOptional()
   @IsInt()
   respuesta?: number;
+
+  /** La foto o el PDF que subió para este chat (§87). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ArchivoSubidoDto)
+  archivo?: ArchivoSubidoDto;
 }
 
 export class CambiarEstadoDto {

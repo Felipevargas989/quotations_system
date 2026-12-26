@@ -1,8 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { StorageService } from 'src/storage/storage.service';
 import { ConversacionesRepository } from './conversaciones.repository';
+import {
+  mimeDelDocumento,
+  mimePorDentro,
+  nombreDeArchivo,
+  type Documento,
+} from './documento';
 import type { Adjunto } from './meta/entrada';
 import { MetaClient } from './meta/meta.client';
 
@@ -146,11 +152,30 @@ export class ArchivosDelChat {
     }
   }
 
-  /** La copia de un PDF que manda Eventia. */
+  /** La foto o el PDF que el equipo subió para este chat (doc 28 §87). */
+  async subido(
+    companyId: number,
+    conversacionId: number,
+    { ruta, nombre }: { ruta: string; nombre: string },
+  ): Promise<Documento> {
+    const carpeta = `c${companyId}/conversaciones/${conversacionId}/`;
+    if (!ruta.startsWith(carpeta) || ruta.includes('..'))
+      throw new BadRequestException('Ese archivo no es de este chat.');
+    const contenido = await this.repo.bajarPdf(ruta).catch(() => null);
+    if (!contenido)
+      throw new BadRequestException(
+        'Ese archivo ya no está: adjúntalo otra vez.',
+      );
+    const mime = mimePorDentro(contenido);
+    if (!mime) throw new BadRequestException('Tiene que ser JPG, PNG o PDF.');
+    return { nombre: nombreDeArchivo(nombre, mime), contenido, mime, ruta };
+  }
+
+  /** La copia de lo que manda Eventia. */
   async guardarDocumento(
     companyId: number,
     conversacionId: number,
-    d: { nombre: string; contenido: Buffer },
+    d: Documento,
   ): Promise<string> {
     const { url } = await this.storage.guardarDelMotor(
       companyId,
@@ -158,7 +183,7 @@ export class ArchivosDelChat {
       String(conversacionId),
       d.nombre,
       d.contenido,
-      'application/pdf',
+      mimeDelDocumento(d),
     );
     return url;
   }

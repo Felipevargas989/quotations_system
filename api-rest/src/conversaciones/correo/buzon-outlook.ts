@@ -4,6 +4,7 @@ import {
   INQUILINO_POR_DEFECTO,
   OutlookDeLaCasa,
 } from 'src/quotations/seguimiento/outlook';
+import { mimeDelDocumento } from '../documento';
 import { esDeTema } from './carpeta';
 import {
   porFecha,
@@ -218,7 +219,7 @@ export class BuzonDeOutlook extends OutlookDeLaCasa implements Buzon {
     if (pdf)
       await this.adjuntar(this.direccion, borrador.id, {
         name: pdf.nombre,
-        contentType: 'application/pdf',
+        contentType: mimeDelDocumento(pdf),
         contentBytes: pdf.contenido.toString('base64'),
       });
     await this.enviar(this.direccion, borrador.id);

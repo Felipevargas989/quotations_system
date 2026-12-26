@@ -188,6 +188,16 @@ describe('el PDF por Messenger', () => {
     expect(orden).toEqual(['subir']);
   });
 
+  it('una foto va como foto, y puede ir sin texto (§87)', async () => {
+    const { meta, orden, pedir } = armarMeta();
+    const foto = { ...doc, nombre: 'a.jpg', mime: 'image/jpeg' as const };
+    expect(await meta.enviarConArchivo('l', 'P', 'C', foto, '')).toBe('m1');
+    expect(orden).toEqual(['subir', 'archivo']);
+    expect(pedir.mock.calls[1][2]).toMatchObject({
+      message: { attachment: { type: 'image' } },
+    });
+  });
+
   it('por Instagram se sube para Instagram', async () => {
     const { meta, orden, pedir } = armarMeta();
     await meta.enviarConArchivo('l', 'P', 'C', doc, 'Hola', 'instagram');
