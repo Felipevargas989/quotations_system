@@ -2327,3 +2327,10 @@ Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
 - **El desayuno** no se lleva a la cabaña: se sirve en el restaurante.
 - **No armamos salidas abiertas:** se viene por el día, o con un grupo.
 - **Las promociones** se lanzan en las historias de nuestras redes.
+
+## 78. La cabaña se entrega a las 12:00 (26-12-2026)
+
+Felipe: «En la cabaña no se puede quedar». Sale la oferta de quedarse por la mitad de una
+noche: la cabaña se entrega a las 12:00 y el recinto se usa hasta las 20:00. La respuesta
+guardada «cabaña salir más tarde» dice lo mismo. Rama `bela-salida-a-las-12`, sin
+migración, en el laboratorio.
