@@ -2306,3 +2306,24 @@ Rama `bela-empresas-a-camila`, migración 277. En producción desde el 26-12-202
 - **A los clubes de adultos mayores, siempre de usted.**
 - **Si a una pareja solo le queda la cabaña de 4**, se dice que es la de 4 y su valor, nunca
   «sale lo mismo».
+
+## 76. El saludo y «por aquí» (26-12-2026)
+
+Aprobado por Felipe. Rama `bela-saludo-y-por-aqui`, sin migración. En producción desde el 26-12-2026.
+
+- **Si solo saludan**, Bela pregunta: «Hola 🌿 ¿Qué te gustaría saber: alojar en cabaña,
+  venir por el día o hacer un evento?». Sin pedir el nombre ni ofrecer una llamada.
+- **No manda al cliente a otro número ni correo**: lo que falta se revisa y se le confirma
+  por el mismo chat.
+
+## 77. Cinco respuestas que no sabía (26-12-2026)
+
+Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
+
+- **Entrada por el día, todo el verano:** $10.000, y $7.500 desde las 16:00. Hasta el 15 de
+  diciembre costaba menos; Bela no repite el valor antiguo. Las respuestas guardadas «entrada por el día» y «picnic y
+  asado» dicen lo mismo: si una cambia, cambian todas.
+- **Cena** no hay para quienes alojan: solo las tarifas con desayuno, y con desayuno y almuerzo.
+- **El desayuno** no se lleva a la cabaña: se sirve en el restaurante.
+- **No armamos salidas abiertas:** se viene por el día, o con un grupo.
+- **Las promociones** se lanzan en las historias de nuestras redes.

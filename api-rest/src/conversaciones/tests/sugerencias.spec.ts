@@ -485,13 +485,13 @@ describe('la red de precios y enlaces', () => {
   it('deja pasar lo que está escrito', () => {
     expect(
       loQueHayQueRevisar(
-        'Son $10.000, o 10 mil. La carta: https://menu.fu.do/entrepinosquillon/qr-menu.',
+        'Son $10.000, o 10 mil, y $7.500 desde las 16:00. La carta: https://menu.fu.do/entrepinosquillon/qr-menu.',
         sabe,
       ),
     ).toEqual([]);
   });
 
-  it.each(['$130.000', '7.500 pesos', '25 mil', 'www.otra-pagina.cl'])(
+  it.each(['$130.000', '5.000 pesos', '25 mil', 'www.otra-pagina.cl'])(
     'avisa por %s',
     (texto) => {
       expect(loQueHayQueRevisar(`Cuesta ${texto}`, sabe)).toHaveLength(1);
