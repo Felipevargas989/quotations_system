@@ -12,7 +12,7 @@ const EMPIEZA_LO_CITADO = [
   /^\s*(De|From):\s.+\n\s*(Enviado|Enviado el|Sent|Fecha|Date):\s/im,
 ];
 const EMPIEZA_LA_FIRMA = [
-  /^-- ?$/m,
+  /^[ \t]*--[ \t]*$/m,
   /^\s*(Enviado desde mi|Sent from my|Obtener Outlook para|Get Outlook for)\b.*$/im,
 ];
 

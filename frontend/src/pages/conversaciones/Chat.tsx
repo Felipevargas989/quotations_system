@@ -424,7 +424,7 @@ export default function Chat({
           if (c.clientHeight !== altoVisto.current) return;
           alFinal.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
         }}
-        className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3"
+        className="relative flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3"
       >
         {isLoading && <p className="text-sm text-gray-500">Cargando…</p>}
         {isError && (

@@ -76,7 +76,7 @@ export const clasificar = (c: CorreoLeido): Veredicto => {
       : { clase: 'duda', motivo: 'Formulario sin el correo de la persona' };
   if (esNuestra(de)) return { clase: 'aviso', motivo: 'Lo mandamos nosotros' };
   if (PORTALES.test(de))
-    return { clase: 'aviso', motivo: 'Portal de reservas: se ve en Aloha' };
+    return { clase: 'aviso', motivo: 'Es de un portal de reservas' };
   if (EMPRESAS_QUE_AVISAN.test(de))
     return { clase: 'aviso', motivo: 'Aviso automático' };
   if (/^auto-/i.test(h['auto-submitted'] ?? '') || h['x-autoreply'])
