@@ -107,6 +107,10 @@ export default function ConfigurarCanal({
     queryFn: getEquipoDeLaBandeja,
     staleTime: 10 * 60_000,
   });
+  const aCargo = [
+    { value: SIN_ASIGNAR, label: "Sin asignar" },
+    ...equipo.map((p) => ({ value: p.id, label: p.nombre })),
+  ];
   const guardar = useMutation({
     mutationFn: (cambios: CambiosDelCanal) => configurarCanal(c.id, cambios),
     onSuccess: () => toast.success("Guardado"),
@@ -250,6 +254,23 @@ export default function ConfigurarCanal({
           )}
           <div className="space-y-1">
             <p className="text-sm font-medium text-gray-900">
+              Lo que Bela no puede resolver
+            </p>
+            <p className="text-xs text-gray-600">
+              El chat le queda a cargo, al tiro, a:
+            </p>
+            <SelectWithSearch
+              sinLimpiar
+              tamano="sm"
+              options={aCargo}
+              value={c.pasa_a ?? SIN_ASIGNAR}
+              onChange={(id) =>
+                guardar.mutate({ pasa_a: id === SIN_ASIGNAR ? null : id })
+              }
+            />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-gray-900">
               Empresas y cotizaciones grandes
             </p>
             <p className="text-xs text-gray-600">
@@ -261,10 +282,7 @@ export default function ConfigurarCanal({
             <SelectWithSearch
               sinLimpiar
               tamano="sm"
-              options={[
-                { value: SIN_ASIGNAR, label: "Sin asignar" },
-                ...equipo.map((p) => ({ value: p.id, label: p.nombre })),
-              ]}
+              options={aCargo}
               value={c.empresas_a ?? SIN_ASIGNAR}
               onChange={(id) =>
                 guardar.mutate({ empresas_a: id === SIN_ASIGNAR ? null : id })

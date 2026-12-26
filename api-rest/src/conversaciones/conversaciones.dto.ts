@@ -177,6 +177,11 @@ export class ConfigurarCanalDto {
   @IsOptional()
   @IsUUID()
   empresas_a?: string | null;
+
+  /** Lo mismo, para lo que Bela no puede resolver. */
+  @IsOptional()
+  @IsUUID()
+  pasa_a?: string | null;
 }
 
 export class ConectarWhatsappDto {

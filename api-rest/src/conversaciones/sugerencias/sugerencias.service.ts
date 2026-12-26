@@ -53,6 +53,7 @@ import {
   montosDe,
   PREPARAR_RESERVA,
   prepararCotizacion,
+  prometeRespuesta,
   respuestasParaBelia,
   VER_FECHA,
 } from './lo-que-sugiere';
@@ -271,15 +272,23 @@ export class SugerenciasService {
       if (!texto) throw new Error('vino sin texto');
       // A una empresa la atiende siempre una persona, aunque BelIA siga.
       const empresa = escrito.es_empresa === true;
+      const noSupo = escrito.no_supo.trim();
+      // Prometió averiguar algo y no pasó el chat: nadie se iba a enterar.
+      const quedoDebiendo =
+        escrito.accion !== 'pasar' && !!noSupo && prometeRespuesta(texto);
       const accion =
-        empresa || late || escrito.accion === 'pasar' ? 'pasar' : 'responder';
+        empresa || late || quedoDebiendo || escrito.accion === 'pasar'
+          ? 'pasar'
+          : 'responder';
       const nota = [
         empresa && 'Es una empresa: la toma un ejecutivo.',
-        late ? notaDelPedido(late.monto) : escrito.nota.trim(),
+        late
+          ? notaDelPedido(late.monto)
+          : escrito.nota.trim() || (quedoDebiendo && `Averiguar: ${noSupo}`),
       ]
         .filter(Boolean)
         .join('\n');
-      // Antes que el texto: si dice que el equipo confirma, tiene que haber
+      // Antes que el texto: si dice que recepción confirma, tiene que haber
       // algo que confirmar.
       if (reserva)
         await this.reservas.guardar(companyId, chatId, mensajeId, reserva);
@@ -294,19 +303,27 @@ export class SugerenciasService {
         puede_seguir:
           accion === 'pasar' &&
           !empresa &&
-          (!!late || escrito.puede_seguir === true),
+          (!!late || quedoDebiendo || escrito.puede_seguir === true),
         se_despide: accion === 'responder' && escrito.se_despide === true,
         es_empresa: empresa,
-        no_supo: escrito.no_supo.trim() || null,
+        no_supo: noSupo || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         // Solo una de las que se le mostraron.
         respuesta_id:
           tipo.find((t) => t.id === escrito.respuesta && !t.ya_salio)?.id ??
           null,
-        avisos: loQueHayQueRevisar(texto, sabe, precios, [
-          ...(suya?.enlaces ?? []),
-          ...tipo.flatMap((t) => enlacesDe(t.texto)),
-        ]),
+        avisos: loQueHayQueRevisar(
+          texto,
+          sabe,
+          precios,
+          [
+            ...(suya?.enlaces ?? []),
+            ...tipo.flatMap((t) => enlacesDe(t.texto)),
+          ],
+          mensajes
+            .filter((m) => m.sentido === 'sale' && m.estado !== 'fallo')
+            .flatMap((m) => montosDe(m.texto ?? '')),
+        ),
         modelo,
         created_at: leida,
       } as const;
@@ -453,7 +470,7 @@ export class SugerenciasService {
                         cabana: lista.datos.cabana,
                         tarifa: lista.datos.tarifa,
                         total: lista.datos.total,
-                        ojo: 'Todavía no está reservada: la confirma el equipo.',
+                        ojo: 'Todavía no está reservada: la confirma recepción.',
                       }
                     : lista,
                 ),

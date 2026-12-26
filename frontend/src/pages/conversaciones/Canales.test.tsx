@@ -39,6 +39,7 @@ const CANAL: Canal = {
   cierra_sola: false,
   escribe_primero: false,
   empresas_a: null,
+  pasa_a: null,
   puede_cotizar: false,
   privado: true,
 };
@@ -102,12 +103,15 @@ describe("la configuración de un canal", () => {
     ).toBeNull();
   });
 
-  it("se elige a cargo de quién quedan las empresas", async () => {
+  it.each([
+    [0, "pasa_a"],
+    [1, "empresas_a"],
+  ])("se elige a quién le queda el chat (%i: %s)", async (cual, campo) => {
     abrir();
-    fireEvent.click(await screen.findByText("Sin asignar"));
+    fireEvent.click((await screen.findAllByText("Sin asignar"))[cual]);
     fireEvent.click(await screen.findByText("Camila"));
     await waitFor(() =>
-      expect(configurarCanal).toHaveBeenCalledWith(1, { empresas_a: "c" }),
+      expect(configurarCanal).toHaveBeenCalledWith(1, { [campo]: "c" }),
     );
   });
 

@@ -65,7 +65,7 @@ const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
   { id: "abiertas", nombre: "Abiertas", vacia: "No hay chats abiertos." },
   {
     id: "para_el_equipo",
-    nombre: "Para el equipo",
+    nombre: "Por atender",
     vacia: "Nadie espera a una persona.",
   },
   {
@@ -83,7 +83,7 @@ const VISTAS: { id: Vista; nombre: string; vacia: string }[] = [
 ];
 
 const DE_QUIEN: { id: ACargoDe; nombre: string }[] = [
-  { id: "todos", nombre: "Todo el equipo" },
+  { id: "todos", nombre: "Todos" },
   { id: "mias", nombre: "Mías" },
   { id: "belia", nombre: "Bela" },
 ];
@@ -167,7 +167,9 @@ function Fila({
           <span className="flex shrink-0 animate-vibrar-cada-tanto items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800 motion-reduce:animate-none">
             <UserRound aria-hidden="true" className="h-3 w-3 shrink-0" />
             <span className="max-w-24 truncate">
-              Para {c.asignada_nombre?.trim().split(/\s+/)[0] ?? "el equipo"}
+              {c.asignada_nombre
+                ? `Para ${c.asignada_nombre.trim().split(/\s+/)[0]}`
+                : "Sin asignar"}
             </span>
           </span>
         ) : c.asignada_nombre ? (
@@ -359,7 +361,7 @@ export default function ConversacionesPage() {
                   data?.para_el_equipo
                     ? {
                         cantidad: data.para_el_equipo,
-                        texto: `${String(data.para_el_equipo)} para el equipo`,
+                        texto: `${String(data.para_el_equipo)} por atender`,
                       }
                     : undefined
                 }

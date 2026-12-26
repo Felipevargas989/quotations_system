@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BUCKET_PRIVADO } from 'src/storage/storage.service';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import { enOrden } from './en-orden';
 import {
   resumenDe,
   type Adjunto,
@@ -253,19 +254,19 @@ export class ConversacionesRepository {
     if (error) throw error;
   }
 
-  /** Queda a cargo solo si no había nadie: si dos contestan a la vez, vale
-   *  el primero. */
+  /** Queda a cargo solo si no había nadie, o si estaba `enLugarDe`. */
   async tomarSiEstaLibre(
     id: number,
     companyId: number,
     quien: { id: string; nombre: string },
+    enLugarDe?: string | null,
   ): Promise<void> {
     const { error } = await this.supabase.client
       .from('conversaciones')
       .update({ asignada_a: quien.id, asignada_nombre: quien.nombre })
       .eq('id', id)
       .eq('company_id', companyId)
-      .is('asignada_a', null);
+      .or(`asignada_a.is.null,asignada_a.eq.${enLugarDe ?? quien.id}`);
     if (error) throw error;
   }
 
@@ -461,7 +462,7 @@ export class ConversacionesRepository {
       .order('id', { ascending: false })
       .limit(TOPE_DE_MENSAJES);
     if (error) throw error;
-    return ((data ?? []) as unknown as Mensaje[]).reverse();
+    return enOrden((data ?? []) as unknown as Mensaje[]);
   }
 
   /** Guarda lo que llegó y pone al día su conversación, en un solo paso de

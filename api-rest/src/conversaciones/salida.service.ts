@@ -101,11 +101,17 @@ export class SalidaDelChat {
     }
 
     await this.repo.marcarEnviado(mensajeId, id, idExterno);
+    // Si el cliente escribió mientras salía, lo suyo es lo último (§83).
+    const escribio = (await this.repo.mensajes(id, empresa)).some(
+      (m) => m.sentido === 'entra' && m.id > mensajeId,
+    );
     await this.repo.cambiar(id, empresa, {
-      ultimo_mensaje: resumenDe(texto, adjuntos),
-      ultimo_mensaje_en: new Date().toISOString(),
-      ultimo_sentido: 'sale',
-      sin_leer: 0,
+      ...(!escribio && {
+        ultimo_mensaje: resumenDe(texto, adjuntos),
+        ultimo_mensaje_en: new Date().toISOString(),
+        ultimo_sentido: 'sale' as const,
+        sin_leer: 0,
+      }),
       pospuesta_hasta: null,
       escribe_en: null,
       ...(user && { espera_equipo_en: null }),

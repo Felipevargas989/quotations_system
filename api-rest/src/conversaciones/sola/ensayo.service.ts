@@ -101,7 +101,7 @@ export class EnsayoService {
       const hizo = await this.cierra.simular(user.company_id, id);
       if (!hizo)
         throw new BadRequestException(
-          'Este chat no se cierra solo: espera al equipo, está pospuesto o tiene algo pendiente.',
+          'Este chat no se cierra solo: espera a una persona, está pospuesto o tiene algo pendiente.',
         );
       return { ok: true, hizo };
     }
