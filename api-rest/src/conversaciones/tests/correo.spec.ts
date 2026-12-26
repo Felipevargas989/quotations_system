@@ -115,6 +115,12 @@ describe('lo que se muestra de un correo', () => {
     ).toBe('Sí, confirmo.');
   });
 
+  it('corta la firma aunque la raya venga con espacios raros', () => {
+    expect(soloLoNuevo('¿Puedo transferir?\n-- \u00a0\nRodrigo\nDocente')).toBe(
+      '¿Puedo transferir?',
+    );
+  });
+
   it('lee el html con sus tildes', () => {
     expect(textoDelHtml('<p>Caba&ntilde;a</p><p>para 4</p>')).toMatch(
       /^Cabaña\n+para 4$/,
@@ -122,13 +128,22 @@ describe('lo que se muestra de un correo', () => {
   });
 
   it('Bela lee quién escribe y el asunto', () => {
-    const [m] = conElSobre([{ sentido: 'entra', texto: 'Hola' } as Mensaje], {
-      asunto: 'Cabaña',
-      contacto_correo: 'ana@gmail.com',
-      contacto_nombre: 'Ana Pérez',
-    });
+    const [m] = conElSobre(
+      [
+        {
+          sentido: 'entra',
+          texto: 'Hola',
+          enviado_en: '2026-12-01T01:30:00Z',
+        } as Mensaje,
+      ],
+      {
+        asunto: 'Cabaña',
+        contacto_correo: 'ana@gmail.com',
+        contacto_nombre: 'Ana Pérez',
+      },
+    );
     expect(m.texto).toBe(
-      'De: Ana Pérez <ana@gmail.com>\nAsunto: Cabaña\n\nHola',
+      'De: Ana Pérez <ana@gmail.com>\nAsunto: Cabaña\nEnviado el lunes, 30 de noviembre de 2026\n\nHola',
     );
   });
 });

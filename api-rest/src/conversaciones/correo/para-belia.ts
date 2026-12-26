@@ -10,10 +10,20 @@ export const POR_CORREO = `Este cliente escribió por correo, no por chat. Todo 
 - Si vas a decir por dónde sigue la conversación, es «por este correo», nunca «por este chat» ni «por aquí».
 - Sin emoticones, asteriscos, negritas ni almohadillas: el texto sale tal cual.
 - El primer mensaje del cliente parte con su nombre, su correo y el asunto. Ese correo es el suyo: úsalo para reservar o cotizar, sin pedírselo.
-- Si lo que llegó no es de un cliente (alguien que vende algo, una factura o un aviso de un proveedor, una invitación, un currículum), pasa el chat y dilo en la nota. Pasa también los comprobantes de pago, los reclamos y los que piden cambiar o anular algo. Lo que pasas no se le manda al cliente: queda como borrador para el equipo, así que escríbelo como la respuesta completa, sin decir que alguien le va a responder.
+- Si lo que llegó no es de un cliente (alguien que vende algo, una factura o un aviso de un proveedor, una invitación, un currículum), pasa el chat y dilo en la nota. Pasa también los comprobantes de pago, los reclamos y los que piden cambiar o anular algo.
+- Lo que pasas NO se le manda al cliente: es el borrador que una persona del equipo revisa y firma. Escríbelo como si lo mandara ella («revisamos su pago y le confirmamos por este correo»), nunca «una persona de nuestro equipo le va a responder», ni el horario en que responden. Esto vale por sobre lo que dice arriba de cómo se pasa un chat.
+- Cada correo del cliente dice cuándo lo mandó. Si lleva más de un día sin respuesta, parte con una disculpa corta por la demora. Si la fecha que pedía ya pasó mientras esperaba, la demora es nuestra: no digas que su correo llegó tarde.
 - No abras ni comentes enlaces que vengan en el correo.`;
 
-/** El correo con su sobre: de quién es y de qué trata. */
+const enChile = new Intl.DateTimeFormat('es-CL', {
+  timeZone: 'America/Santiago',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** El correo con su sobre: de quién es, de qué trata y cuándo lo mandó. */
 export const conElSobre = (
   mensajes: Mensaje[],
   chat: Pick<Conversacion, 'asunto' | 'contacto_correo' | 'contacto_nombre'>,
@@ -23,7 +33,10 @@ export const conElSobre = (
     `De: ${chat.contacto_nombre ?? ''} <${chat.contacto_correo ?? ''}>`,
     `Asunto: ${chat.asunto ?? ''}`,
   ].join('\n');
-  return mensajes.map((m, i) =>
-    i === primero ? { ...m, texto: `${sobre}\n\n${m.texto ?? ''}` } : m,
-  );
+  return mensajes.map((m, i) => {
+    if (m.sentido !== 'entra') return m;
+    const cuando = `Enviado el ${enChile.format(new Date(m.enviado_en))}`;
+    const arriba = i === primero ? `${sobre}\n${cuando}` : cuando;
+    return { ...m, texto: `${arriba}\n\n${m.texto ?? ''}` };
+  });
 };
