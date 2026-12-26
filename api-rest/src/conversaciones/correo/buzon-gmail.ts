@@ -77,7 +77,9 @@ export const aCorreo = (m: DeGmail, direccion: string): CorreoLeido => {
     para: direcciones(cabeceras.to),
     copia: direcciones(cabeceras.cc),
     asunto: cabeceras.subject ?? '',
-    texto: plano ? soloLoNuevo(leer(plano)) : textoDelHtml(leer(html)),
+    // Primero el html, que es lo que ve la persona: hay programas que en el
+    // texto plano ponen solo «este correo se lee en html».
+    texto: textoDelHtml(leer(html)) || soloLoNuevo(leer(plano)),
     cabeceras,
     archivos: partes(m.payload)
       .filter((p) => {
