@@ -240,12 +240,13 @@ describe('el envío', () => {
   const CANAL = { id: 7, company_id: 1, tipo: 'whatsapp', id_externo: 'N' };
   const A_LAS_8 = new Date('2026-12-24T11:05:00Z');
 
-  const armar = (config: Partial<typeof CONFIG> = {}) => {
+  const armar = (config: Partial<typeof CONFIG> = {}, otros: object[] = []) => {
     const c = { ...CONFIG, ...config };
     const claves = new Set<string>();
     const repo = {
       encendidas: () => Promise.resolve([c]),
       de: () => Promise.resolve(c),
+      otros: () => Promise.resolve(otros),
       canal: () => Promise.resolve(CANAL),
       apartar: jest.fn((_e: number, k: string) =>
         Promise.resolve(!claves.has(k) && !!claves.add(k)),
@@ -438,6 +439,57 @@ describe('el envío', () => {
     expect(await servicio.esElEquipo(CANAL as never, llega())).toBe(true);
     await despues();
     expect(meta.enviarWhatsapp).toHaveBeenCalledTimes(3);
+  });
+
+  // Otros teléfonos (§81).
+  const CAMILA = {
+    id: 4,
+    nombre: 'Camila',
+    telefono: '56922222222',
+    escribio_en: null as string | null,
+  };
+  const paraQuien = (m: jest.Mock) =>
+    (m.mock.calls as string[][]).map((c) => c[2]);
+
+  it('a otra persona le llega lo mismo, y los textos se arman una vez', async () => {
+    const { servicio, repo, meta, correos } = armar(
+      { escribio_en: reciente() },
+      [{ ...CAMILA, escribio_en: reciente() }],
+    );
+    await servicio.revisar(A_LAS_8);
+    await servicio.revisar(A_LAS_8);
+    const a = CONFIG.telefono;
+    const b = CAMILA.telefono;
+    expect(paraQuien(meta.enviarWhatsapp)).toEqual([a, a, a, b, b, b]);
+    expect(textos(meta).slice(0, 3)).toEqual(textos(meta).slice(3));
+    expect(correos.leer).toHaveBeenCalledTimes(1);
+    expect(repo.apartar).toHaveBeenCalledWith(1, `dia:${HOY}#4`);
+  });
+
+  it('las 24 horas de cada uno van aparte, y un fallo no frena al otro', async () => {
+    const { servicio, repo, meta } = armar({ escribio_en: reciente() }, [
+      CAMILA,
+    ]);
+    meta.enviarWhatsapp.mockRejectedValue(new ErrorDeMeta('no salió'));
+    await servicio.revisar(A_LAS_8);
+    expect(paraQuien(meta.enviarPlantilla)).toEqual([CAMILA.telefono]);
+    expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}`, {
+      error: 'no salió',
+    });
+    expect(repo.anotar).toHaveBeenCalledWith(1, `dia:${HOY}#4`, {
+      id_externo: 'm2',
+    });
+  });
+
+  it('su «aviso» abre su propia ventana y le contesta a esa persona', async () => {
+    const { servicio, repo, meta } = armar({}, [CAMILA]);
+    const suyo = llega({ contacto: CAMILA.telefono, texto: 'aviso' });
+    expect(await servicio.esElEquipo(CANAL as never, suyo)).toBe(true);
+    await despues();
+    expect(repo.escribio).toHaveBeenCalledWith(1, expect.any(String), 4);
+    expect(new Set(paraQuien(meta.enviarWhatsapp))).toEqual(
+      new Set([CAMILA.telefono]),
+    );
   });
 
   it('otro número sigue siendo un cliente, y apagado también', async () => {

@@ -20,6 +20,7 @@ import {
   phoneProblem,
 } from "../../utils/phone";
 import { Funcion } from "./ConfigurarCanal";
+import OtrosTelefonos from "./OtrosTelefonos";
 import { cuandoCorto } from "./conversaciones";
 
 const LLAVE = ["avisos-al-equipo"];
@@ -219,6 +220,7 @@ function Configurar({ avisos: a }: { readonly avisos: Avisos }) {
           />
         </div>
       </div>
+      {a.telefono && <OtrosTelefonos otros={a.otros ?? []} onCambio={alDia} />}
       {a.canales.length > 1 && (
         <div>
           <p className="mb-1 text-sm font-medium text-gray-900">

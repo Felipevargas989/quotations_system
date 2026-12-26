@@ -18,6 +18,21 @@ export interface ConfigDeAvisos {
   escribio_en: string | null;
 }
 
+/** Otro teléfono que también los recibe, con sus propias 24 horas (§81). */
+export interface OtroTelefono {
+  id: number;
+  nombre: string;
+  telefono: string;
+  escribio_en: string | null;
+}
+
+/** A quién le sale: el de la configuración, u otro. */
+export type Destino = ConfigDeAvisos & { otro?: OtroTelefono };
+
+/** Lo que distingue en `avisos_enviados` lo mandado a otro teléfono. */
+export const marcaDe = (otro?: Pick<OtroTelefono, 'id'>) =>
+  otro ? `#${String(otro.id)}` : '';
+
 export interface ChatQueEspera {
   id: number;
   nombre: string;
@@ -73,10 +88,53 @@ export class AvisosRepository {
     if (error) throw error;
   }
 
-  async escribio(companyId: number, cuando: string): Promise<void> {
-    const { error } = await this.db
-      .from('avisos_al_equipo')
+  async escribio(
+    companyId: number,
+    cuando: string,
+    otro?: number,
+  ): Promise<void> {
+    const q = this.db
+      .from(otro ? 'telefonos_de_avisos' : 'avisos_al_equipo')
       .update({ escribio_en: cuando })
+      .eq('company_id', companyId);
+    const { error } = await (otro ? q.eq('id', otro) : q);
+    if (error) throw error;
+  }
+
+  async otros(companyId: number): Promise<OtroTelefono[]> {
+    const { data, error } = await this.db
+      .from('telefonos_de_avisos')
+      .select('id, nombre, telefono, escribio_en')
+      .eq('company_id', companyId)
+      .order('id');
+    if (error) throw error;
+    return (data ?? []) as OtroTelefono[];
+  }
+
+  async agregarOtro(
+    companyId: number,
+    o: Pick<OtroTelefono, 'nombre' | 'telefono'>,
+  ): Promise<void> {
+    const { error } = await this.db
+      .from('telefonos_de_avisos')
+      .insert({ ...o, company_id: companyId });
+    if (error) throw error;
+  }
+
+  async quitarOtro(companyId: number, id: number): Promise<void> {
+    const { error } = await this.db
+      .from('telefonos_de_avisos')
+      .delete()
+      .eq('company_id', companyId)
+      .eq('id', id);
+    if (error) throw error;
+  }
+
+  /** Se eligió otro WhatsApp para mandarlos: nadie le ha escrito a ese. */
+  async cerrarOtros(companyId: number): Promise<void> {
+    const { error } = await this.db
+      .from('telefonos_de_avisos')
+      .update({ escribio_en: null })
       .eq('company_id', companyId);
     if (error) throw error;
   }
@@ -123,12 +181,18 @@ export class AvisosRepository {
 
   async ultimo(
     companyId: number,
+    otro?: OtroTelefono,
   ): Promise<{ error: string | null; created_at: string } | null> {
-    const { data, error } = await this.db
+    const q = this.db
       .from('avisos_enviados')
       .select('error, created_at')
       .eq('company_id', companyId)
-      .not('clave', 'like', 'toque:%')
+      .not('clave', 'like', 'toque:%');
+    const { data, error } = await (
+      otro
+        ? q.like('clave', `%${marcaDe(otro)}`)
+        : q.not('clave', 'like', '%#%')
+    )
       .order('id', { ascending: false })
       .limit(1)
       .maybeSingle();
