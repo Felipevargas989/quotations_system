@@ -1,8 +1,8 @@
 # 28 · Los mensajes del huésped en las plataformas
 
 Estado: **los seis textos, APROBADOS por Felipe el 21-12-2026** (*«Apruebo los
-textos»*). Quedan preguntas abiertas (§7) y nada está
-configurado en Aloha ni en las plataformas. Es la rama 3 del árbol de
+textos»*). **En Airbnb están puestos desde el 25-12-2026 (§9)**; en Booking,
+Expedia y Agoda todavía no. Quedan preguntas abiertas (§7). Es la rama 3 del árbol de
 `28_CONVERSACIONES_CON_BELIA.md` (§12). Son mensajes del chat de Booking,
 Airbnb, Expedia y Agoda; no son correos.
 
@@ -353,3 +353,53 @@ encender otros en Aloha para los mismos momentos. Si no, llegan dos.
 3. Confirmar ahí las reglas de Booking y Expedia que no se encontraron.
 4. Apagar los mensajes antiguos al encender los nuevos, uno por plataforma.
 5. Revisar la primera reserva real de cada plataforma.
+
+## 9. Lo puesto en Airbnb (25-12-2026)
+
+Felipe: *«ok deja solo la confirmación al reservar»*. El mensaje 1 no va
+aparte: su frase del WhatsApp 2 y la de los pagos quedaron dentro de la
+confirmación. Leído en la lista de Airbnb después de guardar:
+
+| Plantilla en Airbnb | Cabañas | Cuándo sale | Reservas de último minuto |
+|---|---|---|---|
+| Mensaje de bienvenida Valle del Sol (la confirmación) | 14 | Al reservar | No aplica |
+| Reglas de la casa Valle del Sol | 14 | 7 días antes, 10:00 | Sí |
+| Cómo llegar Valle del Sol | 12 | 3 días antes, 10:00 | Sí |
+| Cómo llegar Maqui y Calafate (con «no tiene cocina») | 2 | 3 días antes, 10:00 | Sí |
+| Salida Valle del Sol | 14 | 1 día antes de la salida, 18:00 | No, a propósito |
+| Reseña Valle del Sol | 14 | 1 día después de la salida, 11:00 | No |
+| Consulta Valle del Sol | 14 | No se programa: se elige a mano en el chat | No aplica |
+
+- **Apagado, sin borrar:** «Registro de ingreso Valle del Sol», el que pedía
+  RUT y dirección.
+- **«Mensaje de despedida»** quedó solo para los 2 departamentos de La Serena.
+  La cuenta es compartida: sus otras plantillas no se tocaron ni se tocan.
+- El editor de Airbnb se come el texto que sigue a «¡»: los cierres van sin
+  signos («Buen viaje.», «Gracias por visitarnos.»).
+- Los textos antiguos están en la carpeta de respaldos de Eventia,
+  `respaldo_mensajes_airbnb_2026-12-25.md`.
+- **Falta** ver la primera reserva real: que salgan en orden y que Airbnb no
+  tape el número de WhatsApp.
+
+Aloha respondió (25-12) que no: su conexión no permite saber de qué plataforma
+viene cada reserva ni contestar esos mensajes desde Eventia.
+
+## 10. Lo puesto en Booking (25-12-2026)
+
+Solo en Valle del Sol Quillón; los departamentos de La Serena no se tocaron. Leído en
+las plantillas de Booking después de guardar:
+
+| Plantilla en Booking | Cuándo sale |
+|---|---|
+| Confirmación de reserva | Al reservar |
+| Cómo llegar, con las reglas de la casa adentro | 3 días antes de la llegada |
+| Salida | 1 día antes de la salida |
+| Reglas de la casa | No se programa: se elige a mano |
+| Reseña | No se programa: se elige a mano |
+
+- **Un solo mensaje automático por momento** (reserva, llegada y salida): con los tres
+  puestos, «Programar nueva plantilla» queda gris. Por eso las reglas van en «Cómo llegar».
+- **No nombra la cabaña:** Booking no tiene esa variable. Tampoco se probó separar Maqui
+  y Calafate, así que «no tiene cocina» no va en estos mensajes.
+- Los textos antiguos están en `respaldo_mensajes_booking_2026-12-25.md`.
+- **Falta** ver la primera reserva real.
