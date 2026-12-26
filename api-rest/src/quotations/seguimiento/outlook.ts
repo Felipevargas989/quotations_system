@@ -204,7 +204,7 @@ export class OutlookDeLaCasa {
   readonly buzones: string[];
   private readonly dominiosDeLaCasa: Set<string>;
 
-  constructor(private readonly o: OpcionesDeOutlook) {
+  constructor(protected readonly o: OpcionesDeOutlook) {
     this.buzones = o.buzones.map((b) => b.trim().toLowerCase());
     // La casa son los dominios de sus buzones y el de Eventia (de ahí sale
     // el envío de la cotización, con copia oculta a contacto@).
@@ -275,7 +275,7 @@ export class OutlookDeLaCasa {
   }
 
   /** El buzón, solo si está en la lista. */
-  private buzon(b: string): string {
+  protected buzon(b: string): string {
     const limpio = b.trim().toLowerCase();
     if (!this.buzones.includes(limpio)) {
       throw new ErrorDeOutlook(
@@ -286,7 +286,7 @@ export class OutlookDeLaCasa {
     return encodeURIComponent(limpio);
   }
 
-  private async llamar<T>(
+  protected async llamar<T>(
     metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     ruta: string,
     cuerpo?: unknown,

@@ -1,4 +1,4 @@
-# 26 · Conversaciones
+# 26 · Comunicaciones (en el código, `conversaciones`)
 
 > **Estado: verificado contra el código** al nacer (sprints 1 y 3a del doc 28, 21-12-2026; a cargo, notas, cliente, cierre, archivos y la respuesta sugerida, 22-12-2026; los filtros de la bandeja, lo que espera al equipo, enseñarle a BelIA y los avisos al equipo, 24-12-2026). En producción desde el 23-12-2026, con los canales privados para quien los conecta (doc 28 §28).
 
@@ -12,6 +12,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 |---|---|
 | La pantalla en tres columnas | `frontend/src/pages/conversaciones/ConversacionesPage.tsx`, `Chat.tsx` |
 | Los filtros de la bandeja: estado, a cargo y canal (este, con más de un tipo de canal) en una fila | `frontend/src/components/selects/SelectorDeFiltro.tsx`. El número ámbar de «Estado» son los que tiene que atender una persona; se ve sin abrir la lista. La regla, en `api-rest/src/conversaciones/para-el-equipo.ts` (§43); en la lista, su etiqueta «Para …» vibra cada 5 segundos (§62) |
+| El correo como canal (§78) | `frontend/src/pages/conversaciones/{ConectarCorreo,CorreosAfuera,CorreoCompleto}.tsx`; `api-rest/src/conversaciones/correo/` (`filtro.ts` decide qué entra, `lector-de-correo.service.ts` lee, `correo-del-chat.service.ts` contesta, `carpeta.ts` dice a qué carpeta va al cerrar, `para-la-rutina.ts` es la puerta de la rutina de correo) y `simulado.ts` |
 | Los avisos al WhatsApp del equipo (§46 y §56) | `frontend/src/pages/conversaciones/AvisosAlEquipo.tsx`; `api-rest/src/conversaciones/avisos/` (`textos.ts` los arma, `avisos-cron.service.ts` mira cada minuto). Tablas `avisos_al_equipo` y `avisos_enviados` (migración 271); uno por grupo, con las tinajas y las comidas en `avisos/en-la-casa.ts` (§56, migración 273); en la mañana y en la tarde (§59); a más de un teléfono con `telefonos_de_avisos` y `QuienesLosReciben.tsx` (§81, migraciones 280 y 281) |
 | «Nuevo chat» y los botones de arriba (§63) | `frontend/src/pages/conversaciones/NuevoChat.tsx`; `api-rest/src/conversaciones/nuevo-chat/` |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25) |
@@ -73,6 +74,12 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
 | `GET /conversaciones/nuevo` | permiso `conversaciones` | Desde qué números puede escribir primero (los canales con `escribe_primero`, migración 274) y las plantillas (§63) |
 | `POST /conversaciones/nuevo` | permiso `conversaciones` | Manda una plantilla de WhatsApp, que se paga, y abre el chat. Con la ventana de 24 horas abierta no manda nada |
+| `GET /conversaciones/correo/buzones` | administrador, `conversaciones_canales` | Los buzones que se pueden conectar, y si su llave está en el servidor (§78) |
+| `POST /conversaciones/correo/conectar` | administrador, `conversaciones_canales` | Conecta un buzón de la lista; parte privado y con Bela sugiriendo. Uno personal queda para su dueño |
+| `POST /conversaciones/correo/desconectar` | administrador, `conversaciones_canales` | Desconecta un buzón: es la única vía para uno personal, que quien lo conectó no ve |
+| `GET /conversaciones/correo/canales/:id/afuera` | administrador, `conversaciones_canales` | Los correos de 7 días que el filtro dejó en el buzón, con el motivo (`correos_revisados`, migración 278) |
+| `GET /robot/correo` | llave `x-robot-key` (la del robot de OC) | Qué hilos ya tienen chat y los correos dudosos del último día, sin el texto de ninguno (§78) |
+| `GET /conversaciones/correo/chats/:id/mensajes/:mensaje` | permiso `conversaciones` | «Ver correo completo»: se pide al buzón cada vez, no se guarda |
 | `GET /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Quiénes reciben los avisos, cuáles y a qué hora (§46) |
 | `PUT /conversaciones/avisos` | permiso `conversaciones_canales`, reservado al súper administrador | Guardarlo |
 | `POST /conversaciones/avisos/telefonos` | permiso `conversaciones_canales`, reservado al súper administrador | Suma a otra persona que los recibe (§81) |

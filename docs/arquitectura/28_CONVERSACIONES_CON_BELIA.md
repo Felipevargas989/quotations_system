@@ -2328,6 +2328,70 @@ Las dio Felipe. Misma rama del §76, en producción desde el 26-12-2026.
 - **No armamos salidas abiertas:** se viene por el día, o con un grupo.
 - **Las promociones** se lanzan en las historias de nuestras redes.
 
+## 78. El correo, otro canal (26-12-2026)
+
+Rama `feature/correo-en-conversaciones`, migración 278. En producción desde el 26-12-2026. Felipe:
+*«es una misma pregunta que te pueden hacer por Messenger o por WhatsApp y que la respuesta es
+la misma finalmente. Entonces no necesita pasar por la revisión nuestra»*.
+
+**Qué es**
+- Un buzón es un canal `correo`: reservas@, contacto@, recepcion@, el Gmail del complejo y
+  camila@. felipe@ y pagos@ quedan fuera. La lista está en `correo-del-chat.service.ts`, y
+  solo Valle del Sol puede conectarlos: las llaves son suyas.
+- **camila@ es personal** (`personal`): lo ve solo quien entra a Eventia con ese correo, tampoco
+  el súper administrador, y no se abre por cargo. Sale con la firma de Camila. Lo conecta y lo
+  desconecta el súper administrador, desde la lista de buzones.
+- Un correo que llegó a varios buzones conectados entra solo por el primero de la lista.
+- **Cada hilo es un chat**, con el asunto a la vista. El globo muestra solo lo nuevo, sin lo
+  citado; «Ver correo completo» abre el original encerrado (sin programas ni imágenes de afuera).
+- No hay carpetas en Eventia: el correo sigue en su buzón.
+
+**Qué entra** (`correo/filtro.ts`, sin IA)
+- Entra quien pregunta por venir, quien responde un correo nuestro y los formularios que traen
+  clientes (a nombre de la persona).
+- La contabilidad (sueldos) y la factura de un proveedor no entran: no son de un cliente.
+- Se quedan en el buzón los portales, los avisos automáticos, la publicidad y lo dudoso. Se ven
+  en Canales, «Correos que no entraron», con su motivo. Nada se borra ni se contesta.
+- Una duda entra igual si ya le habíamos contestado en ese hilo.
+
+**Quién contesta**
+- Bela, con lo mismo que sabe en los otros canales; `correo/para-belia.ts` solo cambia la forma.
+- **A una empresa no le contesta**: pasa el chat, con su respuesta sugerida. Igual con lo que
+  toca una persona (comprobantes, reclamos, cambios): por correo no hay «ya te contestan».
+- Un «gracias» o un «recibido» no se contesta: el chat se cierra solo.
+- No rigen las 24 horas de Meta, y no hay recordatorio ni cierre por silencio.
+
+**Cómo sale**
+- En el mismo hilo, desde el mismo buzón y con la firma de ese buzón. Queda en Enviados.
+- **Candado:** se contesta sobre el último correo del hilo. Si llegó o salió otro que el chat no
+  muestra, no se manda.
+- Lo que el equipo contesta desde Outlook o Gmail aparece en el chat y Bela no contesta encima.
+- Un rebote deja una nota y el chat pasa a una persona.
+
+- **Con copia:** va también a los de afuera que iban en copia (`aQuienMas`). Los que recibieron el
+  mismo correo cuentan solo si son de la misma empresa: quien cotiza escribe a varios complejos.
+  Se ve sobre la caja de respuesta. Los nuestros no: lo leen en el chat.
+
+**Al cerrar el chat** (`correo/carpeta.ts`)
+- A los 5 minutos el correo sale de la bandeja a su carpeta: donde ya están los de esa persona o,
+  si es nueva, la de su tema. El chat dice en cuál quedó.
+- Se queda en la bandeja si el hilo tiene bandera, categoría o está fijado, si no se entiende de qué
+  era, y las empresas en reservas@. Nunca crea carpetas ni usa «Archivo».
+  Si alguien ya lo había guardado, dice en cuál está.
+
+**La rutina de correo de la empresa** pregunta en `GET /robot/correo`, con la llave del robot de OC
+(`x-robot-key`): qué hilos ya tienen chat, para no dejarles borrador, y los dudosos del día para el
+resumen. Un canal que ve solo quien lo conectó no cuenta como atendido. Los dudosos de camila@ no salen.
+
+**En el laboratorio** los relojes del motor están apagados, así que el lector trae el suyo
+(`onModuleInit`, solo en `api-rest-pruebas`). Los buzones se leen de verdad y no se escriben (`simulado.ts`): el propio
+buzón rechaza todo lo que no sea leer. Las respuestas, las cabañas y los links son simulados.
+
+**El módulo se llama Comunicaciones** (Felipe, 26-12-2026) en el menú, los permisos y los avisos. En el
+código, las tablas y la dirección de la página sigue `conversaciones`.
+
+**Falta:** enchufar la rutina de correo a `GET /robot/correo` cuando un buzón se abra al equipo.
+
 ## 79. El late check-out se paga por link (26-12-2026)
 
 Felipe: *«Vamos a intentar que eso se pague también por un link»* y *«Hasta las 18:00»*.

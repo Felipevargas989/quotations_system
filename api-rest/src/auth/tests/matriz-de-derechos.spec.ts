@@ -190,7 +190,7 @@ const ESPERADO: Array<{
   },
   {
     // La bandeja (doc 28, migración 256): módulo propio de Valle del Sol.
-    nombre: 'Conversaciones',
+    nombre: 'Comunicaciones',
     cls: ConversacionesController,
     derecho: 'conversaciones',
     abiertas: 0,

@@ -4,7 +4,12 @@ import { apiRequest } from "./api";
 
 /** La bandeja de los canales de afuera (doc 28): Messenger, Instagram y WhatsApp. */
 
-export type TipoDeCanal = "messenger" | "instagram" | "whatsapp" | "prueba";
+export type TipoDeCanal =
+  | "messenger"
+  | "instagram"
+  | "whatsapp"
+  | "correo"
+  | "prueba";
 
 export interface Canal {
   id: number;
@@ -58,6 +63,13 @@ export interface Conversacion {
   /** En WhatsApp, su teléfono; en los demás, un id de Meta. */
   contacto_id_externo: string;
   contacto_nombre: string | null;
+  /** Solo en el correo: cada hilo es un chat (doc 28 §78). */
+  asunto?: string | null;
+  contacto_correo?: string | null;
+  /** A quién más le llega lo que se conteste. */
+  copia?: string[] | null;
+  /** Dónde quedó el correo al cerrar: `""`, en la bandeja; null, falta. */
+  carpeta?: string | null;
   /** `nueva`: nadie lo tomó, lo atiende quien diga su canal. */
   estado: "nueva" | "belia" | "persona" | "cerrada";
   sin_leer: number;
@@ -638,6 +650,50 @@ export const conectarWhatsapp = async (d: {
     cuenta: d.cuenta.trim(),
     llave: d.llave.trim(),
   })) as Canal[];
+
+// ---- El correo (doc 28 §78) ----
+
+export interface BuzonParaConectar {
+  direccion: string;
+  conectado: boolean;
+  tiene_llave: boolean;
+  personal: boolean;
+  /** En uno personal, la única persona que lo ve. */
+  solo_lo_ve: string | null;
+}
+
+/** Un correo que no entró a Conversaciones. Sigue en su buzón. */
+export interface CorreoAfuera {
+  id: number;
+  de: string;
+  asunto: string | null;
+  clase: "aviso" | "publicidad" | "duda" | "rebote";
+  motivo: string;
+  recibido_en: string;
+}
+
+export const getBuzones = async () =>
+  (await apiRequest(`${BASE}/correo/buzones`, "GET")) as BuzonParaConectar[];
+
+export const conectarBuzon = async (buzon: string) =>
+  (await apiRequest(`${BASE}/correo/conectar`, "POST", { buzon })) as Canal[];
+
+export const desconectarBuzon = async (buzon: string) =>
+  (await apiRequest(`${BASE}/correo/desconectar`, "POST", {
+    buzon,
+  })) as Canal[];
+
+export const getCorreosAfuera = async (canal: number) =>
+  (await apiRequest(
+    `${BASE}/correo/canales/${String(canal)}/afuera`,
+    "GET",
+  )) as CorreoAfuera[];
+
+export const getCorreoCompleto = async (chat: number, mensaje: number) =>
+  (await apiRequest(
+    `${BASE}/correo/chats/${String(chat)}/mensajes/${String(mensaje)}`,
+    "GET",
+  )) as { html: string };
 
 export const configurarCanal = async (id: number, cambios: CambiosDelCanal) =>
   (await apiRequest(

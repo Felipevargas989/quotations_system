@@ -161,20 +161,20 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   {
     clave: 'conversaciones',
     area: 'conversaciones',
-    nombre: 'Conversaciones',
+    nombre: 'Comunicaciones',
     detalle:
-      'Entrar a Conversaciones: leer los chats de los canales que tenga prendidos, contestar, tomar, asignar, anotar y cerrar.',
+      'Entrar a Comunicaciones: leer los chats de los canales que tenga prendidos, contestar, tomar, asignar, anotar y cerrar.',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
   },
   // Mandar al cliente el link de pago y bloquear o soltar su cabaña en
-  // Aloha (doc 22 §14). Exige además «Conversaciones».
+  // Aloha (doc 22 §14). Exige además «Comunicaciones».
   {
     clave: 'conversaciones_reservar',
     area: 'conversaciones',
     nombre: 'Reservar y cobrar desde el chat',
     detalle:
-      'Desde un chat: reservar la cabaña en Aloha, mandar el link de pago y liberarla. Necesita «Conversaciones».',
+      'Desde un chat: reservar la cabaña en Aloha, mandar el link de pago y liberarla. Necesita «Comunicaciones».',
     fabrica: [R, V, A],
     derecho: 'conversaciones',
   },
@@ -664,7 +664,13 @@ export const tiposQueTrabaja = (
 export const claveDeCanal = (id: number): string => `canal:${id}`;
 
 /** Un canal conectado. `solo_para`: quien lo conectó, mientras no lo abran. */
-export type CanalConPersonas = { id: number; solo_para?: string[] | null };
+export type CanalConPersonas = {
+  id: number;
+  solo_para?: string[] | null;
+  /** El buzón de una persona (doc 28 §78): lo ve ella y nadie más, tampoco
+   *  el súper administrador, y no se abre. */
+  personal?: boolean;
+};
 
 /** ¿El cargo ve este canal? De fábrica, todos lo ven. */
 export const canalPrendido = (

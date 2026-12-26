@@ -59,6 +59,8 @@ export interface Canal {
   ultimo_error: string | null;
   /** Privado: los user_id que lo ven (migración 258). */
   solo_para: string[] | null;
+  /** El buzón de una persona: lo ve solo ella (migración 278). */
+  personal?: boolean;
   /** Cómo atiende BelIA (migración 265). */
   belia: ModoDeBelia;
   cuando: 'siempre' | 'noche';
@@ -79,6 +81,14 @@ export interface Conversacion {
   canal_id: number;
   contacto_id_externo: string;
   contacto_nombre: string | null;
+  /** En el correo, cada hilo es un chat: su asunto y a quién se le contesta
+   *  (migración 278). */
+  asunto?: string | null;
+  contacto_correo?: string | null;
+  /** A quién más se le contesta, y dónde quedó su correo al cerrar el chat:
+   *  `''` es que sigue en la bandeja, `null` que falta guardarlo. */
+  copia?: string[] | null;
+  carpeta?: string | null;
   estado: EstadoDeConversacion;
   sin_leer: number;
   ultimo_mensaje: string | null;

@@ -97,6 +97,7 @@ const armar = (
       ),
     ),
     anotar: jest.fn().mockResolvedValue(undefined),
+    anotarCierre: jest.fn().mockResolvedValue(undefined),
     cambiar: jest.fn((_i: number, _e: number, c: object) => {
       Object.assign(chat, c);
       return Promise.resolve();
@@ -178,6 +179,31 @@ describe('qué chats contesta sola', () => {
     const familia = armar({ sugerencia: { accion: 'pasar' } });
     await familia.servicio.turno(1, 7);
     expect(familia.encargado.asignar).not.toHaveBeenCalled();
+  });
+
+  it('por correo, lo de una persona o una empresa queda sin mandar', async () => {
+    const canal = { belia: 'atiende' };
+    for (const sugerencia of [
+      { accion: 'pasar' },
+      { accion: 'responder', es_empresa: true },
+    ]) {
+      const x = armar({ tipo: 'correo', canal, sugerencia });
+      await x.servicio.turno(1, 7);
+      expect(x.enviar).not.toHaveBeenCalled();
+      expect(x.chat.estado).toBe('persona');
+    }
+  });
+
+  it('por correo, a un «recibido» no se le contesta: se cierra', async () => {
+    const x = armar({
+      tipo: 'correo',
+      canal: { belia: 'atiende' },
+      sugerencia: { se_despide: true },
+    });
+    await x.servicio.turno(1, 7);
+    expect(x.enviar).not.toHaveBeenCalled();
+    expect(x.chat.estado).toBe('cerrada');
+    expect(x.chats.anotarCierre).toHaveBeenCalledTimes(1);
   });
 
   it('nunca uno de una persona', async () => {

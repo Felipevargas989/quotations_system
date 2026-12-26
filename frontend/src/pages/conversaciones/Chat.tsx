@@ -28,6 +28,7 @@ import Archivo from "./Archivo";
 import CajaDeNota from "./CajaDeNota";
 import CajaDelCliente from "./CajaDelCliente";
 import CajaDeRespuesta from "./CajaDeRespuesta";
+import CorreoCompleto from "./CorreoCompleto";
 import type { AQuien } from "./NuevoChat";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
@@ -39,6 +40,7 @@ import { mostrarLeido } from "./alInstante";
 import { linkMandado, pasoDeLaReserva, porDecidir } from "./reservas";
 import {
   CANAL,
+  dondeQuedo,
   MOTIVO_DE_CIERRE,
   conNotas,
   cuandoVuelve,
@@ -88,10 +90,12 @@ function Globo({
   chat,
   m,
   contacto,
+  correo,
 }: {
   readonly chat: number;
   readonly m: Mensaje;
   readonly contacto: string;
+  readonly correo: boolean;
 }) {
   const { caja, dato, oscuro } = globo(m);
   const entra = m.sentido === "entra";
@@ -132,6 +136,9 @@ function Globo({
                   claro={oscuro}
                 />
               ),
+            )}
+            {correo && (entra || m.autor === "afuera") && (
+              <CorreoCompleto chat={chat} mensaje={m.id} claro={oscuro} />
             )}
           </>
         )}
@@ -317,6 +324,8 @@ export default function Chat({
     onSettled: refrescar,
   });
 
+  const correo = canal?.tipo === "correo";
+  const conCopia = correo ? (conversacion.copia ?? []).join(", ") : "";
   const horas = horasParaResponder(conversacion.ultimo_del_cliente_en);
   const telefono = telefonoDe(conversacion, canal?.tipo);
   const conPlantilla =
@@ -360,6 +369,14 @@ export default function Chat({
           <h2 className="font-semibold text-gray-900 truncate leading-tight">
             {contacto}
           </h2>
+          {conversacion.asunto && (
+            <p
+              title={conversacion.asunto}
+              className="truncate text-xs text-gray-900"
+            >
+              {conversacion.asunto}
+            </p>
+          )}
           <div className="flex min-w-0 items-center gap-2 mt-0.5 overflow-hidden">
             {canal && <DeDonde canal={canal} />}
             <button
@@ -382,6 +399,7 @@ export default function Chat({
         {!cerrada && (
           <Posponer
             conversacion={conversacion}
+            sinPlazo={correo}
             ocupado={dormir.isPending}
             onElegir={(hasta) => dormir.mutate(hasta)}
           />
@@ -422,7 +440,7 @@ export default function Chat({
           if (c.clientHeight !== altoVisto.current) return;
           alFinal.current = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
         }}
-        className="flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3"
+        className="relative flex-1 min-h-0 overflow-y-auto bg-gray-50 px-4 py-3 space-y-3"
       >
         {isLoading && <p className="text-sm text-gray-500">Cargando…</p>}
         {isError && (
@@ -451,6 +469,7 @@ export default function Chat({
                   chat={id}
                   m={m.mensaje}
                   contacto={contacto}
+                  correo={correo}
                 />
               ),
             )}
@@ -460,6 +479,11 @@ export default function Chat({
           <p className="text-center text-xs text-gray-500">
             Cerrado: {MOTIVO_DE_CIERRE[data.cierre.motivo]} ·{" "}
             {data.cierre.autor_nombre ?? "Equipo"}
+          </p>
+        )}
+        {correo && cerrada && (
+          <p className="text-center text-xs text-gray-500">
+            {dondeQuedo(conversacion.carpeta)}
           </p>
         )}
         {/* Entre los mensajes: para aprobarla hay que poder leer el chat. Sin
@@ -510,6 +534,14 @@ export default function Chat({
               </button>
             ))}
           </div>
+          {escribe === "responder" && conCopia && (
+            <span
+              title={conCopia}
+              className="min-w-0 truncate text-xs text-gray-600"
+            >
+              Con copia a {conCopia}
+            </span>
+          )}
           <span className="flex-1" />
           {escribe === "responder" && conPlantilla && (
             <button
@@ -520,7 +552,8 @@ export default function Chat({
               Usar plantilla
             </button>
           )}
-          {escribe === "responder" && (
+          {/* Un correo se puede contestar cuando sea. */}
+          {escribe === "responder" && !(correo && canal.activo) && (
             <span
               title={
                 canal?.activo && horas === 0
@@ -547,6 +580,7 @@ export default function Chat({
         <CajaDeRespuesta
           chat={id}
           activo={Boolean(canal?.activo)}
+          correo={correo}
           // Si contesta BelIA sola, no hay nada que sugerir.
           esperaRespuesta={
             cerrada || data?.atiende_belia ? null : esperaRespuesta(mensajes)

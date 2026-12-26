@@ -15,10 +15,13 @@ import {
 /** Saca el chat de la bandeja hasta la hora elegida. */
 export default function Posponer({
   conversacion,
+  sinPlazo = false,
   ocupado,
   onElegir,
 }: {
   readonly conversacion: Conversacion;
+  /** Un correo no tiene las 24 horas de Meta. */
+  readonly sinPlazo?: boolean;
   readonly ocupado: boolean;
   /** `null`: vuelve ahora (o quita el recordatorio). */
   readonly onElegir: (hasta: string | null) => void;
@@ -28,7 +31,8 @@ export default function Posponer({
   const propia = fecha && hora ? enChile(fecha, hora) : null;
   const sirve = propia !== null && new Date(propia).getTime() > Date.now();
   // Si ya pasaron, lo dice la caja de respuesta: aquí sobra.
-  const aTiempo = horasParaResponder(conversacion.ultimo_del_cliente_en) > 0;
+  const aTiempo =
+    !sinPlazo && horasParaResponder(conversacion.ultimo_del_cliente_en) > 0;
   const aviso = (hasta: string) =>
     aTiempo &&
     pasaLas24Horas(conversacion.ultimo_del_cliente_en, hasta) && (

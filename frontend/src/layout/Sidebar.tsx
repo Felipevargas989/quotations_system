@@ -121,7 +121,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
-      name: "Conversaciones",
+      name: "Comunicaciones",
       href: "/conversaciones",
       icon: MessagesSquare,
       section: "conversaciones",

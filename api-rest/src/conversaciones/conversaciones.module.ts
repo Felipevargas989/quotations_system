@@ -20,6 +20,15 @@ import { ClienteDelChat } from './cliente-del-chat.service';
 import { ConversacionesController } from './conversaciones.controller';
 import { ConversacionesRepository } from './conversaciones.repository';
 import { ConversacionesService } from './conversaciones.service';
+import { CorreoDelChat } from './correo/correo-del-chat.service';
+import { CorreoController } from './correo/correo.controller';
+import { CorreoRepository } from './correo/correo.repository';
+import { CorreoService } from './correo/correo.service';
+import { LectorDeCorreo } from './correo/lector-de-correo.service';
+import {
+  CorreoParaLaRutina,
+  CorreoParaLaRutinaController,
+} from './correo/para-la-rutina';
 import { CotizacionesDelChatRepository } from './cotizaciones/cotizaciones-del-chat.repository';
 import { CotizacionesDelChatService } from './cotizaciones/cotizaciones-del-chat.service';
 import { HayLugarService } from './cotizaciones/hay-lugar.service';
@@ -56,14 +65,16 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     QuotationsModule,
     StorageModule,
   ],
-  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos` y `/nuevo` no
-  // deben caer en `:id`.
+  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos`, `/nuevo` y `/correo`
+  // no deben caer en `:id`.
   controllers: [
     MetaController,
     EnsayoController,
     EnsenarController,
     AvisosController,
     NuevoChatController,
+    CorreoController,
+    CorreoParaLaRutinaController,
     LateCheckoutController,
     ConversacionesController,
   ],
@@ -78,6 +89,12 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     RespuestasGuardadas,
     // Lo que sale por cada canal, con o sin un PDF.
     SalidaDelChat,
+    // El correo como canal (doc 28 §78).
+    CorreoRepository,
+    CorreoDelChat,
+    CorreoService,
+    LectorDeCorreo,
+    CorreoParaLaRutina,
     // Escribir primero, con una plantilla (doc 28 §63).
     NuevoChatService,
     // La respuesta que sugiere BelIA (doc 28 §18).

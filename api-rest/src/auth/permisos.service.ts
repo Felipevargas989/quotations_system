@@ -54,9 +54,10 @@ import {
 // propio bloque, y `tiposDelCargo` le dice a `AlcanceDeRecepcion` (lo que
 // ve cada cargo de las cotizaciones) y al perfil cuáles son.
 
-/** ¿El canal se le puede abrir al equipo? El de ensayos es de una persona. */
+/** ¿El canal se le puede abrir al equipo? El de ensayos y un buzón personal
+ *  son de una persona. */
 const seAbre = (c: CanalConPersonas & { tipo: string }): boolean =>
-  !(c.tipo === 'prueba' && c.solo_para);
+  !c.personal && !(c.tipo === 'prueba' && c.solo_para);
 
 export type CeldaDePermiso = { prendido: boolean; fabrica: boolean };
 
@@ -448,8 +449,8 @@ export class PermisosService {
 
   /** De esos canales, los que ve esta persona. Si los permisos no se
    *  pueden leer, el error sube: aquí no vale «lo de fábrica», que es
-   *  mostrarlos todos. El súper administrador los ve todos: es quien los
-   *  abre. */
+   *  mostrarlos todos. El súper administrador los ve todos, porque es quien
+   *  los abre, salvo el buzón personal de otro. */
   async canalesQueVe<T extends CanalConPersonas>(
     quien: { id: string; company_id: number; role: string },
     canales: T[],
@@ -458,8 +459,10 @@ export class PermisosService {
     const filas =
       (ya as FilaDePermiso[] | undefined) ??
       (await this.leer(quien.company_id));
-    if (quien.id === (await this.duenoDe(quien.company_id))) return canales;
-    return canales.filter((c) => veElCanal(quien, c, filas));
+    const esDueno = quien.id === (await this.duenoDe(quien.company_id));
+    return canales.filter(
+      (c) => (esDueno && !c.personal) || veElCanal(quien, c, filas),
+    );
   }
 
   /** Quiénes de la empresa ven ese canal: con «Conversaciones» y el canal. */
@@ -475,7 +478,7 @@ export class PermisosService {
     return equipo.filter(
       (p) =>
         permisosDelCargo(p.cargo, filas).includes('conversaciones') &&
-        (p.id === dueno ||
+        ((p.id === dueno && !canal.personal) ||
           veElCanal({ id: p.id, role: p.cargo }, canal, filas)),
     );
   }
@@ -586,7 +589,7 @@ export class PermisosService {
   ): Promise<(CanalConPersonas & { tipo: string; nombre: string })[]> {
     const { data, error } = await this.supabase.client
       .from('canales_de_conversacion')
-      .select('id, tipo, nombre, solo_para')
+      .select('id, tipo, nombre, solo_para, personal')
       .eq('company_id', companyId)
       .order('id');
     if (error) throw error;

@@ -54,6 +54,9 @@ export default function Ficha({
   const telefono = telefonoDe(c, canal?.tipo);
   const datos: [string, string][] = [
     ...(telefono ? [["Teléfono", telefono] as [string, string]] : []),
+    ...(c.contacto_correo
+      ? [["Correo", c.contacto_correo] as [string, string]]
+      : []),
     ["Canal", canal ? CANAL[canal.tipo].nombre : "—"],
     ["Cuenta", canal?.nombre ?? "—"],
     ["A cargo", c.asignada_nombre ?? "Nadie"],

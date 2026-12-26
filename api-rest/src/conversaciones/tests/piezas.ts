@@ -22,6 +22,15 @@ export const SIN_GUARDADAS = {
   documento: () => Promise.resolve(null),
 } as never;
 
+/** Los adjuntos de los otros canales se abren como siempre. */
+export const SIN_CORREO = {
+  conCopia: (
+    _chat: unknown,
+    m: { adjuntos: unknown[] } | undefined,
+    cual: number,
+  ) => Promise.resolve(m?.adjuntos[cual]),
+} as never;
+
 /** Ningún teléfono recibe los avisos del equipo. */
 export const SIN_AVISOS = {
   esElEquipo: () => Promise.resolve(false),
@@ -41,6 +50,7 @@ export const salidaYCotizaciones = (
       repo as never,
       meta as never,
       archivos as never,
+      SIN_CORREO,
     ),
     { delChat: () => Promise.resolve(null) } as never,
     SIN_GUARDADAS,
