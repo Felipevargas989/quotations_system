@@ -261,7 +261,7 @@ export class AvisosRepository {
     const { data, error } = await this.db
       .from('quotations')
       .select(
-        'quotation_number, event_date, event_end_date, people_count, children_count, observations, items, clients(name)',
+        'quotation_number, event_date, event_end_date, people_count, children_count, observations, exclusividad, items, clients(name)',
       )
       .eq('company_id', companyId)
       .in('quotation_status', ['aceptada', 'realizada'])

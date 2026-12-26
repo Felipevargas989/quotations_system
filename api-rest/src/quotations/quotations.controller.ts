@@ -473,13 +473,22 @@ export class QuotationsController {
   @Roles(...RECEPTION_AND_UP)
   @Permiso('requerimientos', 'cotizaciones', 'postventa')
   @Patch(':id')
-  update(
+  async update(
     @Param('id') id: string,
     @Body() updateQuotationDto: UpdateQuotationDto,
     @CurrentUser() user: User,
   ) {
     this.logger.info(
       `PATCH /quotations/${id} with updateQuotationDto ${JSON.stringify(updateQuotationDto)}`,
+    );
+    // Un día exclusivo es de un solo evento (doc 28 §82).
+    const conEstadias = updateQuotationDto.exclusividad_con_estadias;
+    delete updateQuotationDto.exclusividad_con_estadias;
+    await this.choques.revisarLaExclusividad(
+      user.company_id,
+      id,
+      updateQuotationDto,
+      conEstadias,
     );
     // Espejo del candado de create (28-07): recepción trabaja
     // requerimientos, no cotizaciones. Acá el tipo NO viene en el

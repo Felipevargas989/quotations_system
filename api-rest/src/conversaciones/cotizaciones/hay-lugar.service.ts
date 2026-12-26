@@ -98,6 +98,7 @@ export class HayLugarService {
         id: g.cotizacion_id,
         event_date: g.fecha,
         event_end_date: g.fecha_termino,
+        estadia: g.alojan,
       }),
       duerme
         ? this.cupo(companyId, g.fecha, g.fecha_termino as string)
@@ -120,7 +121,8 @@ export class HayLugarService {
       notas.push('Se quedan a alojar: mira si quedan cabañas en Aloha.');
     return {
       hay:
-        noCaben || otros.some((o) => o.exclusiva)
+        // Con una exclusiva, una estadía la decide una persona (§82).
+        noCaben || (!g.alojan && otros.some((o) => o.exclusiva))
           ? 'no'
           : otros.length || (g.alojan && typeof cupo !== 'number')
             ? 'revisar'

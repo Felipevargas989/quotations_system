@@ -1,3 +1,4 @@
+import { esExclusiva } from 'src/quotations/choques/choques';
 import { compromisoVivo } from 'src/quotations/seguimiento/elegibles';
 
 // LOS TEXTOS DE LOS AVISOS AL EQUIPO (doc 28 §46). Puros: reciben lo leído y
@@ -24,6 +25,8 @@ export interface EventoDelDia {
   people_count: number | null;
   children_count: number | null;
   observations: string | null;
+  /** El recinto es solo de ese evento (migración 282). */
+  exclusividad?: boolean | null;
   /** Lo cotizado: de aquí salen las comidas y las tinajas del evento. */
   items?: {
     fixed_services?: { nombre?: string; day?: number | null }[];
@@ -143,6 +146,14 @@ export function avisoDelDia(d: ParaElDia): string {
   const proximo = d.eventos.find((e) => dia(e.event_date) > d.hoy);
   return unir([
     `*${d.empresa} · ${fechaLarga(d.hoy)}*`,
+    seccion(
+      'Recinto cerrado al público',
+      hoy
+        .filter(esExclusiva)
+        .map(
+          (e) => `Hoy es solo para ${e.clients?.name.trim() ?? 'un evento'}.`,
+        ),
+    ),
     !llegan
       ? '*Cabañas*\nNo se pudieron leer: revísalas en Aloha.'
       : llegan.length

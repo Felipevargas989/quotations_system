@@ -24,6 +24,7 @@ import {
 } from 'src/auth/roles.decorator';
 import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
 import { DelEvento } from 'src/clients/del-evento.decorator';
+import { ChoquesDeFechaService } from 'src/quotations/choques/choques.service';
 import { Quotation } from 'src/quotations/entities/quotation.entity';
 import type { User } from 'src/users/entities/user.entity';
 import { MAX_BYTES_COMPROBANTE } from './comprobantes/leer-comprobante';
@@ -62,6 +63,8 @@ export class PaymentsController {
     private readonly alcance: AlcanceDeRecepcion,
     private readonly ordenarPagos: OrdenarPagosService,
     private readonly leerComprobante: LeerComprobanteService,
+    // Guardar el plan acepta la cotización (doc 28 §82).
+    private readonly choques: ChoquesDeFechaService,
   ) {}
 
   // BelIA lee el comprobante que se acaba de elegir en «Registrar pago»
@@ -129,11 +132,16 @@ export class PaymentsController {
   @DentroDe('cotizaciones')
   @DelEvento({ body: 'quotation_id' })
   @Post('plan')
-  createPaymentPlan(
+  async createPaymentPlan(
     @Body() createPaymentPlanDto: CreatePaymentPlanDto,
     @CurrentUser() user: User,
   ) {
     this.logger.info(`POST /payments/plan with user ${user.id}`);
+    await this.choques.revisarLaExclusividad(
+      user.company_id,
+      createPaymentPlanDto.quotation_id,
+      { quotation_status: 'aceptada' },
+    );
     return this.paymentsService.createPaymentPlan(
       createPaymentPlanDto,
       user.company_id,

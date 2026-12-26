@@ -71,6 +71,15 @@ export function useChoquesDeFecha() {
     /** Tiene tope de calendario: borde rojo. */
     conTope: (quotationId: string) =>
       choques.some((c) => c.quotation_id === quotationId),
+    /** Por qué no se puede aceptar (un día exclusivo de otro evento, doc 28
+     *  §82): se dice antes de abrir el plan de pagos. El motor lo vuelve a
+     *  revisar. Primero lo que no tiene vuelta. */
+    frenoAlAceptar: (quotationId: string) => {
+      const frenos = choques.filter(
+        (c) => c.quotation_id === quotationId && c.freno,
+      );
+      return (frenos.find((c) => c.bloquea) ?? frenos[0])?.freno ?? null;
+    },
     guardandoDe: (quotationId: string) => guardando === quotationId,
     seguir,
   };

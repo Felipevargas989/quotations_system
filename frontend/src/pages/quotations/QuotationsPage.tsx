@@ -441,6 +441,11 @@ export default function QuotationsPage() {
   ) => {
     try {
       if (newStatus === QuotationStatus.ACEPTADA) {
+        const freno = choquesDeFecha.frenoAlAceptar(quotationId);
+        if (freno) {
+          toast.error(freno);
+          return false;
+        }
         // ACEPTAR SIEMPRE PASA POR EL PLAN (Felipe, 28-10-2026; caso 703):
         // antes la cotización se buscaba solo en el embudo vivo, así que una
         // anulada, rechazada o cerrada que llegaba por la búsqueda se

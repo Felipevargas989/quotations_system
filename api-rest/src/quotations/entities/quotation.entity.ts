@@ -76,6 +76,8 @@ export interface Quotation {
   subtotal_amount: number;
   // Lo que se cobra aunque cambien los servicios (doc 27, migración 254).
   monto_cerrado?: number | null;
+  // El recinto es solo de este evento (migración 282).
+  exclusividad?: boolean;
   items: QuotationItem;
   company_id: number;
   // Motivo al rechazar o anular (migración 61).
