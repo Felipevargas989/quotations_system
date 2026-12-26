@@ -281,6 +281,7 @@ export class SugerenciasService {
         puede_seguir:
           accion === 'pasar' && !empresa && escrito.puede_seguir === true,
         se_despide: accion === 'responder' && escrito.se_despide === true,
+        es_empresa: empresa,
         no_supo: escrito.no_supo.trim() || null,
         se_apoya_en: escrito.se_apoya_en.trim() || null,
         // Solo una de las que se le mostraron.

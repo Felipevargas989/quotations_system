@@ -47,6 +47,7 @@ import {
 } from './cotizaciones-del-chat.repository';
 import {
   comentarioDelChat,
+  ES_GRANDE,
   esFecha,
   eventoDe,
   MINIMO_DE_PERSONAS,
@@ -464,7 +465,7 @@ export class CotizacionesDelChatService {
           ]
         : []),
       ...(tope && hecha.total_amount > tope
-        ? [`Pasa de ${pesos(tope)}, el monto de cotización grande.`]
+        ? [`Pasa de ${pesos(tope)}, ${ES_GRANDE}`]
         : []),
       ...lugar.notas,
       ...(c.fecha < enDias(hoyEnChile(), DIAS_PARA_PREPARARSE)

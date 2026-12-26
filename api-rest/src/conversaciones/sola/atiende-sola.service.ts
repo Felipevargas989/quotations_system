@@ -8,7 +8,7 @@ import {
   type Conversacion,
 } from '../conversaciones.repository';
 import { CotizacionesDelChatService } from '../cotizaciones/cotizaciones-del-chat.service';
-import { soloEnsaya } from '../cotizaciones/datos-del-evento';
+import { ES_GRANDE, soloEnsaya } from '../cotizaciones/datos-del-evento';
 import {
   avisoDePago,
   avisoDePlazoCumplido,
@@ -28,6 +28,7 @@ import {
   SILENCIO_MS,
   SugerenciasService,
 } from '../sugerencias/sugerencias.service';
+import { EncargadoDeEmpresas } from './encargado-de-empresas';
 import { atiendeBelia, horaEnChile, puedeRetomar } from './quien-atiende';
 
 /** Desde esta hora ya no se reserva para llegar el mismo día. */
@@ -66,6 +67,7 @@ export class AtiendeSolaService {
     private readonly pagos: PagoDeLaReservaService,
     private readonly cotizaciones: CotizacionesDelChatService,
     private readonly guardadas: RespuestasGuardadas,
+    private readonly encargado: EncargadoDeEmpresas,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AtiendeSolaService.name);
@@ -187,6 +189,8 @@ export class AtiendeSolaService {
       const ultimo = loQueEspera(await this.chats.mensajes(chatId, empresa));
       if (ultimo?.id !== r.sugerencia.mensaje_id) continue;
       await this.contestar(empresa, sigue.canal, sigue.chat, r.sugerencia);
+      if (r.sugerencia.es_empresa)
+        await this.encargado.asignar(empresa, sigue.canal, chatId);
     }
   }
 
@@ -291,6 +295,8 @@ export class AtiendeSolaService {
             ? undefined
             : `Creé el requerimiento N° ${n}, pero falta armarlo.`,
         );
+        if (lista.por_revisar.some((p) => p.endsWith(ES_GRANDE)))
+          await this.encargado.asignar(empresa, canal, chat.id);
       } else if (
         c?.estado === 'lista' &&
         // La que creó una persona, la manda una persona.

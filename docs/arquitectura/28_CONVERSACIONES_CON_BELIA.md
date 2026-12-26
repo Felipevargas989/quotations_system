@@ -2293,3 +2293,16 @@ Primer ajuste de conversación aprobado por Felipe. Sin migración.
   desechos y cada dueño responde por la suya. *«Eso debe estar en cada mensaje que enviemos
   a la gente que traiga mascota»*, en las políticas de la web y en las reglas de la casa.
 - La respuesta guardada «mascotas» dice lo mismo: si una cambia, cambia la otra.
+
+## 75. Empresas a Camila, de usted a los clubes y la cabaña más grande (25-12-2026)
+
+Rama `bela-empresas-a-camila`, migración 277, en el laboratorio.
+
+- **Las empresas y las cotizaciones grandes quedan a cargo de Camila** (Felipe: *«hay que
+  dejárselo por default a las empresas a Camila»*; reemplaza el «Camila y Felipe» del §72).
+  Se elige en Canales, por canal (`canales_de_conversacion.empresas_a`): vacío, queda sin
+  asignar. Lo hace `sola/encargado-de-empresas.ts` cuando Bela responde sola y pasa el chat;
+  si alguien ya lo tenía, sigue siendo suyo. Un canal nuevo parte sin asignar.
+- **A los clubes de adultos mayores, siempre de usted.**
+- **Si a una pareja solo le queda la cabaña de 4**, se dice que es la de 4 y su valor, nunca
+  «sale lo mismo».
