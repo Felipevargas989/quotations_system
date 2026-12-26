@@ -12,11 +12,12 @@ import {
   type ChoqueDeFecha,
   choquesDe,
   type CotizacionDelChoque,
+  diasCerrados,
+  esExclusiva,
   ESTADOS_VIVOS_DEL_CHOQUE,
   notaDelChoque,
   rangoDe,
   textoDelRango,
-  tieneExclusividad,
 } from './choques';
 import { ChoquesRepository, type FilaDelChoque } from './choques.repository';
 
@@ -37,7 +38,7 @@ const aCotizacion = (f: FilaDelChoque): CotizacionDelChoque => ({
 
 const aAceptada = (f: FilaDelChoque): CotizacionDelChoque => ({
   ...aCotizacion(f),
-  exclusiva: tieneExclusividad(f.items),
+  exclusiva: esExclusiva(f),
 });
 
 @Injectable()
@@ -82,6 +83,21 @@ export class ChoquesDeFechaService {
       decisiones,
       hoy,
     }).map((c) => c.aceptada);
+  }
+
+  /** Los días que vienen en que el recinto está cerrado al público porque un
+   *  evento lo tiene en exclusiva. Lo lee Bela al contestar (doc 28 §82). */
+  async diasCerrados(companyId: number): Promise<string[]> {
+    const hoy = fechaEnChile();
+    return diasCerrados(
+      await this.repositorio.cotizaciones(
+        companyId,
+        ['aceptada', 'realizada'],
+        hoy,
+        true,
+      ),
+      hoy,
+    );
   }
 
   private async calcular(companyId: number): Promise<ChoqueDeFecha[]> {

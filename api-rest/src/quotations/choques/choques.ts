@@ -89,6 +89,40 @@ export const textoDelRango = (r: Rango): string => `${r.desde}..${r.hasta}`;
 export const tieneExclusividad = (items: unknown): boolean =>
   /exclusividad/i.test(JSON.stringify(items ?? ''));
 
+/** El recinto es solo de ese evento: por el interruptor de la ficha
+ *  (migración 282), que sirve cuando va incluida sin costo, o porque la
+ *  exclusividad viene entre sus servicios. */
+export const esExclusiva = (q: {
+  exclusividad?: boolean | null;
+  items?: unknown;
+}): boolean => q.exclusividad === true || tieneExclusividad(q.items);
+
+const TOPE_DE_DIAS_CERRADOS = 90;
+
+/** Los días, desde hoy, en que el recinto es solo de un evento: AAAA-MM-DD,
+ *  en orden y sin repetir. */
+export function diasCerrados(
+  aceptadas: {
+    event_date: string | null;
+    event_end_date: string | null;
+    exclusividad?: boolean | null;
+    items?: unknown;
+  }[],
+  hoy: string,
+): string[] {
+  const dias = new Set<string>();
+  for (const a of aceptadas) {
+    const r = esExclusiva(a) ? rangoDe(a) : null;
+    if (!r) continue;
+    let dia = r.desde < hoy ? hoy : r.desde;
+    for (let i = 0; dia <= r.hasta && i < TOPE_DE_DIAS_CERRADOS; i++) {
+      dias.add(dia);
+      dia = new Date(Date.parse(dia) + 86_400_000).toISOString().slice(0, 10);
+    }
+  }
+  return [...dias].sort().slice(0, TOPE_DE_DIAS_CERRADOS);
+}
+
 /** Los topes de calendario: cada viva con cada aceptada cuyas fechas se
  *  topan (desde hoy en adelante), menos los que ya se revisaron con «Sí,
  *  puede seguir» y esas mismas fechas. Primero los más próximos. */
