@@ -28,6 +28,7 @@ import { GenerarCotizacionService } from 'src/quotations/generar/generar.service
 import { QuotationsRepository } from 'src/quotations/quotations.repository';
 import { QuotationsService } from 'src/quotations/quotations.service';
 import { RevisionDelEnvioService } from 'src/quotations/revision-del-envio.service';
+import { trasEnviarla } from 'src/quotations/seguimiento/proximo';
 import { UserRole, type User } from 'src/users/entities/user.entity';
 import {
   ConversacionesRepository,
@@ -588,12 +589,16 @@ export class CotizacionesDelChatService {
       tipo: TIPO_DE_NOTA[canal.tipo] ?? 'otro',
     };
     const user = this.usuario(quien, []);
+    const proximo = trasEnviarla(q);
     await (
       quien.id
-        ? this.bitacora.create(user, nota)
+        ? this.bitacora.create(user, {
+            ...nota,
+            next_contact_date: proximo ?? undefined,
+          })
         : this.bitacora.crearComoBelia(quien.company_id, {
             ...nota,
-            next_contact_date: null,
+            next_contact_date: proximo,
           })
     ).catch((error: unknown) =>
       this.logger.warn(`sin la nota del envío: ${mensajeDe(error)}`),

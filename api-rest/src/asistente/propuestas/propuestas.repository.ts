@@ -76,6 +76,7 @@ export class PropuestasRepository {
     Array<{
       id: string;
       quotation_number: number;
+      quotation_status: string;
       event_date: string | null;
       sent_at: string | null;
       created_at: string;
@@ -85,7 +86,7 @@ export class PropuestasRepository {
     const { data, error } = await this.supabase.client
       .from('quotations')
       .select(
-        'id, quotation_number, event_date, sent_at, created_at, clients ( name, client_type )',
+        'id, quotation_number, quotation_status, event_date, sent_at, created_at, clients ( name, client_type )',
       )
       .eq('company_id', companyId)
       .in('quotation_status', ['enviada', 'en_negociacion'])

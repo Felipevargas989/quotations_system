@@ -2666,10 +2666,44 @@ comunicaciones»*. Rama `revisar-seguimientos`, sin migración. Cambia del §90 
      un borrador esperando, escribió esta semana, o falta un correo o un celular.
 - **Bela lee el hilo antes de escribir** y puede ver más seguimientos que los anotados: esa pasa sola a
   «Llamar o dar de baja», y la que espera una respuesta nuestra, a «Todavía no».
-- **Con correo va siempre por correo,** aunque el próximo contacto diga WhatsApp. WhatsApp, solo si
-  no tiene.
+- **Con correo va por correo,** aunque el próximo contacto diga WhatsApp; WhatsApp, si no tiene. Desde
+  el §92, a quien habló por WhatsApp se le sigue por WhatsApp.
 - **El correo enviado abre su chat** en Comunicaciones, con el hilo anterior, el cliente y una nota
   (`correo/hilo-al-chat.service.ts`). Si el buzón no se atiende ahí (felipe@), no hay chat.
 - **Se mira todo de nuevo al enviar:** si alguien le escribió mientras se revisaba, no sale.
-- El WhatsApp que no contestan vuelve a la lista a la semana, con una llamada.
+- El WhatsApp que no contestan vuelve a la lista: con un correo si tiene, o con una llamada (§92).
 - El botón de la tarjeta y el de la ficha abren la misma ventana con esa sola cotización.
+
+## 92. El seguimiento va por donde habló y se mueve con lo que contesta (27-12-2026)
+
+Felipe: *«si habló por Messenger, el seguimiento es por Messenger»* y *«el próximo seguimiento tiene
+que ir de la mano con las respuestas (…) que quede automáticamente calendarizado»*. Rama
+`primer-seguimiento-7-dias`, sin migración. Los plazos están en el doc 18 §13.
+
+| Habló por | Mientras se le puede escribir | Después |
+|---|---|---|
+| WhatsApp | En su chat | Por WhatsApp, aunque tenga correo |
+| Messenger o Instagram | En su chat: el recordatorio de las 20 horas | Por correo; si no hay, por WhatsApp |
+| Correo, o no hay chat | En su hilo | Por correo; si no hay, por WhatsApp |
+
+- **Por qué no por Messenger a la semana:** Meta deja escribir hasta 24 horas después del último
+  mensaje del cliente, y no permite usar la etiqueta de 7 días para insistir en una venta.
+- **Por WhatsApp, uno solo hasta que conteste.** Después sigue el correo o, si no tiene, la llamada.
+- **El recordatorio de las 20 horas (§51) nombra su cotización** («N° 900 para el 8 de febrero») si es
+  una sola, y queda anotado en ella. No cuenta como seguimiento ni mueve la fecha.
+- **Lo que contesta mueve la fecha** (`lo-que-contesto.service.ts`): cada hora Haiku lee los chats
+  donde escribió un cliente con una cotización viva, callados hace 3 horas (24 si espera a alguien), y
+  Bela lo anota en la bitácora. No le escribe a nadie ni cambia el estado.
+
+| Qué contestó | Próximo contacto |
+|---|---|
+| Lo está viendo | El día que dijo que avisaba o, si no dijo, según cuánto falta |
+| Pide un cambio | A los 3 días, y «Todavía no» hasta que salga la nueva |
+| La quiere | Una llamada al día siguiente |
+| No sigue | Ese mismo día, en «Llamar o dar de baja» |
+| Otra cosa | No se anota nada |
+
+- **No pisa la fecha que puso una persona** si todavía no vence.
+- **El buzón personal y los canales privados no se leen,** y en producción tampoco los ensayos.
+- El chat es suyo por el cliente vinculado, el teléfono o el correo (`esSuChat`).
+- El gasto queda en `uso_de_ia` como `respuesta_de_cotizacion`.

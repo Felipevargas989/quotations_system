@@ -3,11 +3,16 @@ import { PinoLogger } from 'nestjs-pino';
 import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
 import { mensajeDe as explicar } from 'src/logging/mensaje-de-error';
 import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
-import { sumarDias } from 'src/quotations/generar/fechas';
+import { seguimientosDe } from 'src/quotations/seguimiento/cuantos-van';
 import {
   compromisoVivo,
   fechaEnChile,
 } from 'src/quotations/seguimiento/elegibles';
+import { SEGUIMIENTOS_ANTES_DE_LLAMAR } from 'src/quotations/seguimiento/envio';
+import {
+  PLAZO_DEL_PRIMERO,
+  proximaFecha,
+} from 'src/quotations/seguimiento/proximo';
 import { correosDeLaCotizacion } from 'src/quotations/seguimiento/ultimo-correo';
 import type { User } from 'src/users/entities/user.entity';
 import { ConversacionesRepository } from '../conversaciones.repository';
@@ -15,7 +20,6 @@ import { NuevoChatService } from '../nuevo-chat/nuevo-chat.service';
 import { puedeDejarselo } from '../sola/quien-atiende';
 import {
   aQuienEscribirle,
-  DIAS_DE_ESPERA,
   esSeguimiento,
   mensajeDe,
   notaDeEnviado,
@@ -46,8 +50,8 @@ export interface ResultadoPorWhatsapp {
 /**
  * EL SEGUIMIENTO POR WHATSAPP (doc 28 §90): el botón de la ficha y «Generar
  * seguimientos» cuando no hay correo. Sale con una plantilla, queda en
- * Comunicaciones y en la bitácora, y no se insiste: si no contesta, a la
- * semana toca llamarlo o darlo de baja.
+ * Comunicaciones y en la bitácora, y no se insiste por ahí: si no contesta,
+ * sigue un correo o, si no tiene, llamarlo o darlo de baja.
  */
 @Injectable()
 export class SeguimientoPorWhatsappService {
@@ -138,7 +142,18 @@ export class SeguimientoPorWhatsappService {
       if (r.motivo) return { ...saltada(r.motivo), chat };
       if (r.enviado && chat) {
         const antes = chats.find((c) => c.canal_id === canal.id);
-        await this.anotar(user, q, notas, canal.nombre, hoy);
+        await this.anotar(
+          user,
+          q,
+          notas,
+          canal.nombre,
+          hoy,
+          chats
+            .map((c) => c.ultimo_del_cliente_en)
+            .filter((x) => !!x)
+            .sort()
+            .at(-1) ?? null,
+        );
         await this.alChat(user, q, chat, canal.id, !antes?.asignada_a);
       }
       return {
@@ -160,16 +175,29 @@ export class SeguimientoPorWhatsappService {
     notas: NotaDeUna[],
     canal: string,
     hoy: string,
+    escribio: string | null,
   ) {
     const sigue = esSeguimiento(q, hoy);
+    const tipo =
+      correosDeLaCotizacion(q).length &&
+      seguimientosDe(notas, escribio).van + 1 < SEGUIMIENTOS_ANTES_DE_LLAMAR
+        ? 'correo'
+        : 'llamada';
+    const fecha = sigue
+      ? proximaFecha(
+          q.event_date,
+          hoy,
+          tipo === 'llamada' ? PLAZO_DEL_PRIMERO : undefined,
+        )
+      : null;
     try {
       await this.bitacora.crearComoBeliaAPedidoDe(user, {
         quotation_id: q.id,
-        // Si no contesta, vuelve a la lista para llamarlo o darlo de baja.
-        tipo: sigue ? 'llamada' : 'whatsapp',
-        next_contact_date: sigue ? sumarDias(hoy, DIAS_DE_ESPERA) : null,
+        // Si no contesta, vuelve a la lista: por correo, o para llamarlo.
+        tipo: sigue ? tipo : 'whatsapp',
+        next_contact_date: fecha,
         note: sigue
-          ? notaDeEnviado(canal)
+          ? notaDeEnviado(canal, fecha ? { tipo, fecha } : null)
           : `Mensaje por WhatsApp enviado desde ${canal}.`,
       });
       const vivo = sigue ? compromisoVivo(notas) : null;

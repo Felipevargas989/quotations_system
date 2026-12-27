@@ -19,6 +19,7 @@ import { NuevoChatService } from '../nuevo-chat/nuevo-chat.service';
 import { correoDeVerdad } from '../simulado';
 import {
   aQuienEscribirle,
+  esSuChat,
   mensajeDe,
   notaParaElChat,
   repartir,
@@ -103,18 +104,18 @@ export class RevisarSeguimientosService {
       deCada.set(n.quotation_id, [...(deCada.get(n.quotation_id) ?? []), n]);
     return lista.flatMap((q) => {
       const { telefono, nombre } = aQuienEscribirle(q);
-      const suyo = chats.find(
-        (c) =>
-          (q.client_id && c.client_id === q.client_id) ||
-          (telefono && c.contacto_id_externo === telefono),
-      );
+      const suyo = chats.find((c) => esSuChat(q, c));
       const r = repartir(q, {
         notas: deCada.get(q.id) ?? [],
         hoy,
         conTope: conTope.has(q.id),
         borradorEn: borradores.get(q.id) ?? null,
         escribio: suyo
-          ? { en: suyo.ultimo_del_cliente_en, chat: suyo.id }
+          ? {
+              en: suyo.ultimo_del_cliente_en,
+              chat: suyo.id,
+              por: suyo.canal.tipo,
+            }
           : null,
         hayWhatsapp: canales.length > 0,
       });
@@ -241,7 +242,8 @@ export class RevisarSeguimientosService {
   porWhatsapp(user: User, id: string) {
     return this.deAUno(id, async () => {
       await this.exigir(user, id, 'whatsapp');
-      return this.whatsapp.enviar(user, id);
+      // Que no lleve otro sin contestar ya lo miró `exigir`.
+      return this.whatsapp.enviar(user, id, { otra_vez: true });
     });
   }
 

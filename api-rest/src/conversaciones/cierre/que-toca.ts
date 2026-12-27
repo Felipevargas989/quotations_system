@@ -130,13 +130,15 @@ export const recordatorio = (
     'sentido' | 'texto' | 'autor' | 'autor_nombre' | 'estado'
   >[],
   etiquetas: Conversacion['etiquetas'],
+  /** «N° 862 para el 17 de enero», si es una sola (§92). */
+  cotizacion: string | null = null,
 ): string | null => {
   const nuestros = mensajes.filter(
     (m) => m.sentido === 'sale' && m.estado === 'enviado',
   );
   const ultimo = nuestros.at(-1);
   if (etiquetas?.includes('cotizacion_enviada'))
-    return 'Hola, ¿alcanzaron a ver la cotización? Si quieren cambiar algo o tienen alguna duda, escríbannos por aquí.';
+    return `Hola, ¿alcanzaron a ver la cotización${cotizacion ? ` ${cotizacion}` : ''}? Si quieren cambiar algo o tienen alguna duda, escríbannos por aquí.`;
   if (
     !ultimo ||
     !(

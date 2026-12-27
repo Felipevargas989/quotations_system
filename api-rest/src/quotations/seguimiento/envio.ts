@@ -4,13 +4,13 @@
 // respuesta pasa a calendarizarse un llamado a la siguiente semana." Al
 // ver que el borrador salió, Eventia anota el envío en la bitácora con el
 // próximo contacto. El tipo de esa nota ES el tipo del próximo contacto
-// (Felipe, con la 607): correo, o llamada cuando ya van dos.
+// (Felipe, con la 607): correo, o llamada cuando ya van tres. Desde el
+// 27-12-2026 los días dependen de cuánto falta para el evento (`proximo.ts`).
 
-import { sumarDias } from '../generar/fechas';
+import { diasEntre } from '../generar/fechas';
 import { ddmm, fechaEnChile } from './elegibles';
+import { PLAZO_DEL_PRIMERO, proximaFecha } from './proximo';
 
-export const DIAS_HASTA_EL_PROXIMO_CORREO = 14;
-export const DIAS_HASTA_LA_LLAMADA = 7;
 /** Desde cuántos seguimientos sin respuesta lo que sigue es llamar o dar de
  *  baja. Eran 2 correos; desde el 27-12-2026 son 3, por cualquier medio
  *  (Felipe; doc 18 §12). */
@@ -25,11 +25,15 @@ export type ProximoContacto = {
 export function proximoTrasElEnvio(
   enviado: string,
   sinRespuesta: number,
-): ProximoContacto {
-  const dia = fechaEnChile(new Date(enviado));
-  return sinRespuesta >= SEGUIMIENTOS_ANTES_DE_LLAMAR
-    ? { tipo: 'llamada', fecha: sumarDias(dia, DIAS_HASTA_LA_LLAMADA) }
-    : { tipo: 'correo', fecha: sumarDias(dia, DIAS_HASTA_EL_PROXIMO_CORREO) };
+  evento: string | null,
+): ProximoContacto | null {
+  const llamar = sinRespuesta >= SEGUIMIENTOS_ANTES_DE_LLAMAR;
+  const fecha = proximaFecha(
+    evento,
+    fechaEnChile(new Date(enviado)),
+    llamar ? PLAZO_DEL_PRIMERO : undefined,
+  );
+  return fecha ? { tipo: llamar ? 'llamada' : 'correo', fecha } : null;
 }
 
 /** La línea de la bitácora, a nombre de «Asistente»: una línea, sin cifras
@@ -52,5 +56,5 @@ export function notaDelEnvio(p: {
   if (p.proximo.tipo === 'llamada') {
     return `${que} Van ${p.sinRespuesta} seguimientos sin respuesta: toca llamar el ${ddmm(p.proximo.fecha)}.`;
   }
-  return `${que} Próximo contacto por correo el ${ddmm(p.proximo.fecha)}, en ${DIAS_HASTA_EL_PROXIMO_CORREO} días.`;
+  return `${que} Próximo contacto por correo el ${ddmm(p.proximo.fecha)}, en ${diasEntre(fechaEnChile(new Date(p.enviado)), p.proximo.fecha)} días.`;
 }

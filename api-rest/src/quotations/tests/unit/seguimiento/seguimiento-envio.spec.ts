@@ -30,7 +30,7 @@ describe('cuando el borrador sale (doc 18 §9): Eventia lo anota solo', () => {
     restaurarEnv('MS_CLIENT_SECRET', outlookLlave);
   });
 
-  it('salió: lo anota a nombre de Asistente con el próximo correo a 14 días, y la cotización sale de la lista', async () => {
+  it('salió: lo anota a nombre de Asistente con el próximo correo según cuánto falta, y la cotización sale de la lista', async () => {
     const outlook = outlookFalso();
     outlook.estadoDelBorrador.mockResolvedValue({
       estado: 'enviado',
@@ -57,9 +57,9 @@ describe('cuando el borrador sale (doc 18 §9): Eventia lo anota solo', () => {
     );
     expect(bitacora.crearComoBelia).toHaveBeenCalledWith(1, {
       quotation_id: 'q607',
-      note: 'Seguimiento con IA enviado desde contacto@ el 17-10. Próximo contacto por correo el 31-10, en 14 días.',
+      note: 'Seguimiento con IA enviado desde contacto@ el 17-10. Próximo contacto por correo el 07-11, en 21 días.',
       tipo: 'correo',
-      next_contact_date: '2026-10-31',
+      next_contact_date: '2026-11-07',
     });
     expect(repositorio.cerrarBorrador).toHaveBeenCalledWith(1, 7, {
       estado: 'enviado',
@@ -137,9 +137,9 @@ describe('cuando el borrador sale (doc 18 §9): Eventia lo anota solo', () => {
     expect(outlook.mensajesDelHilo).toHaveBeenCalledWith(CONTACTO, 'h1');
     expect(bitacora.crearComoBelia).toHaveBeenCalledWith(1, {
       quotation_id: 'q607',
-      note: 'Se envió un seguimiento en el hilo de contacto@ el 17-10 (el borrador de la IA no se usó). Próximo contacto por correo el 31-10, en 14 días.',
+      note: 'Se envió un seguimiento en el hilo de contacto@ el 17-10 (el borrador de la IA no se usó). Próximo contacto por correo el 07-11, en 21 días.',
       tipo: 'correo',
-      next_contact_date: '2026-10-31',
+      next_contact_date: '2026-11-07',
     });
   });
 
