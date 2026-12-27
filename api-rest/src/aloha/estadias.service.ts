@@ -370,6 +370,7 @@ export class EstadiasDeAlohaService {
     tipo: TipoLibre,
     e: Estadia,
   ): Promise<OpcionDeEstadia[]> {
+    const suelto = await this.sabadoSuelto(llamar, tipo, e);
     const vistas = await Promise.all(
       tipo.tarifas.map(async (t): Promise<OpcionDeEstadia | null> => {
         const c = (await llamar('quote_stay', {
@@ -381,9 +382,11 @@ export class EstadiasDeAlohaService {
           adults: Math.min(e.personas ?? 1, tipo.cupo || 1),
         })) as Cotizacion;
         // Al equipo Aloha solo le avisa; a un cliente no se le ofrece.
-        const avisos = c.warnings ?? [];
-        const minimo = avisos.find((w) => w.min_stay)?.min_stay;
-        if (minimo)
+        const todos = c.warnings ?? [];
+        const minimo = todos.find((w) => w.min_stay)?.min_stay;
+        // El sábado suelto no le quita un viernes a domingo: se vende.
+        const avisos = suelto ? todos.filter((w) => !w.min_stay) : todos;
+        if (minimo && !suelto)
           return {
             tarifa_id: t.id,
             tarifa: t.nombre,
@@ -414,6 +417,32 @@ export class EstadiasDeAlohaService {
       }),
     );
     return vistas.filter((o): o is OpcionDeEstadia => o !== null);
+  }
+
+  /**
+   * Un sábado por una noche se vende aunque el mínimo del fin de semana sean
+   * 2, si de esa cabaña quedan menos libres el viernes que el sábado: alguien
+   * sale el sábado y esa noche no le quita a nadie un viernes a domingo
+   * (Felipe, 27-12-2026). Si la consulta del viernes falla, vale el mínimo.
+   */
+  private async sabadoSuelto(
+    llamar: Llamar,
+    tipo: TipoLibre,
+    e: Estadia,
+  ): Promise<boolean> {
+    if (e.noches !== 1 || new Date(e.llegada).getUTCDay() !== 6) return false;
+    try {
+      const viernes = await this.porElConector(llamar, {
+        llegada: mover(e.llegada, -1),
+        salida: e.llegada,
+        noches: 1,
+        personas: null,
+      });
+      const v = viernes.find((t) => t.id === tipo.id);
+      return !!v && v.quedan < tipo.quedan;
+    } catch {
+      return false;
+    }
   }
 
   /** El valor de la primera noche, si las demás valen igual. Es un extra: si
