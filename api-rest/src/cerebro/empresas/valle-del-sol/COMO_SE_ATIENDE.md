@@ -555,7 +555,7 @@ por el día. ¿Qué les acomoda más?
 
 **«Es solo por una noche, la del sábado»** (el sábado se puede una noche)
 Sí, se puede 🌿 Del [SÁBADO] al [DOMINGO] la tenemos a [TOTAL], con desayuno y piscinas
-incluidas. El valor es por cabaña, con IVA. ¿Te la dejo reservada?
+incluidas. El valor es por cabaña, con IVA. ¿Te la dejamos reservada?
 
 **«Es solo por una noche, la del viernes»** (la consulta trae mínimo 2)
 Llegando el viernes el mínimo son 2 noches: del [VIERNES] al [DOMINGO] nos queda libre, a
