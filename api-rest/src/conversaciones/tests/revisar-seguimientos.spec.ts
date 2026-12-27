@@ -173,6 +173,7 @@ describe('el correo que salió, en Comunicaciones', () => {
         ]),
       chatDelHilo: () => Promise.resolve(estaba),
       ponerSobre: jest.fn(),
+      ponerAutor: jest.fn(),
     };
     const chats = {
       recibir: jest.fn().mockResolvedValue({ conversacion_id: 33 }),
@@ -203,6 +204,7 @@ describe('el correo que salió, en Comunicaciones', () => {
     para: 'ana@example.com',
     copia: [],
     nombre: 'Ana',
+    autor: { id: 'u1', nombre: 'Felipe' },
   };
 
   it('trae el hilo entero y lo que salió, con su asunto', async () => {
@@ -212,6 +214,12 @@ describe('el correo que salió, en Comunicaciones', () => {
       ([, m]) => m.id,
     );
     expect(ids).toEqual(['m1', 'm2']);
+    expect(repo.ponerAutor).toHaveBeenCalledWith(
+      expect.anything(),
+      33,
+      'm2',
+      SALIO.autor,
+    );
     expect(repo.ponerSobre).toHaveBeenCalledWith(
       expect.anything(),
       33,

@@ -15,6 +15,7 @@ export interface CorreoQueSalio {
   para: string;
   copia: string[];
   nombre: string | null;
+  autor: { id: string; nombre: string };
 }
 
 /**
@@ -59,6 +60,7 @@ export class HiloAlChat {
       adjuntos: [],
       enviadoEn: new Date().toISOString(),
     });
+    await this.repo.ponerAutor(canal, chat, c.id, c.autor);
     await this.repo.ponerSobre(canal, chat, {
       copia: c.copia,
       ...(!estaba && {

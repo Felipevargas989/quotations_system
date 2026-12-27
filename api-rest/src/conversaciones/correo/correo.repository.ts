@@ -126,6 +126,26 @@ export class CorreoRepository {
     return (data as { id: number } | null)?.id ?? null;
   }
 
+  /** Uno que mandó Eventia por su cuenta: queda a nombre de quien lo envió. */
+  async ponerAutor(
+    canal: Canal,
+    chat: number,
+    id: string,
+    autor: { id: string; nombre: string },
+  ): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('mensajes_de_conversacion')
+      .update({
+        autor: 'persona',
+        autor_id: autor.id,
+        autor_nombre: autor.nombre,
+      })
+      .eq('company_id', canal.company_id)
+      .eq('conversacion_id', chat)
+      .eq('id_externo', id);
+    if (error) throw error;
+  }
+
   async ponerSobre(
     canal: Canal,
     chat: number,
