@@ -75,7 +75,7 @@ it("no manda el PDF hasta que se confirma", async () => {
   expect(screen.getByText(/ya hay un evento/)).toBeInTheDocument();
   fireEvent.click(screen.getByText("Enviar por el chat"));
   expect(enviar).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Sí, enviar"));
+  fireEvent.click(screen.getByText("Sí"));
   await waitFor(() => expect(enviar).toHaveBeenCalledWith(7, 4));
 });
 
@@ -101,6 +101,6 @@ it("la que no se ha enviado pregunta antes de quitarla", async () => {
   pintar(LISTA);
   fireEvent.click(screen.getByLabelText("Quitar del chat"));
   expect(quitar).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Sí, quitar"));
+  fireEvent.click(screen.getByText("Sí"));
   await waitFor(() => expect(quitar).toHaveBeenCalledWith(7, 4));
 });
