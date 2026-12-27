@@ -5174,7 +5174,7 @@ por producto, y la boleta de una cabaña repetía su pago.
    detalle de la línea. En efectivo, la primera es el sencillo.
 3. **Se corrige tocando la línea:** «¿Cómo se pagó?», con un medio o con dos.
    **Cualquier venta se divide**, no solo las cabañas.
-4. **Lo demás, en «¿Qué pasó?»:** «Recepción informó mal» (el total correcto y
+4. **Lo demás, en «¿Qué pasó?»**, solo si el medio no cuadra: «Recepción informó mal» (el total correcto y
    dónde se vio; en efectivo no, §9.89) o «Falta anotar algo» (el pago de un
    evento, otro ingreso y, en efectivo, un retiro o un gasto).
 5. **Lo que no tiene medio** va en una fila aparte, para elegirlo.

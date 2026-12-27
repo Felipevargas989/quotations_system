@@ -161,6 +161,19 @@ const CIERRE: caja.CierreDeCaja = {
   correcciones: [],
 };
 
+// Ningún medio cuadra: en todos se puede decir qué pasó (§9.90).
+const NADA_CUADRA: caja.CierreDeCaja = {
+  ...CIERRE,
+  cuadre: {
+    ...CIERRE.cuadre,
+    lineas: CIERRE.cuadre.lineas.map((l) => ({
+      ...l,
+      validado: l.declarado,
+      diferencia: l.diferencia || -1000,
+    })),
+  },
+};
+
 beforeEach(() => {
   c.getCierres.mockResolvedValue(LISTA);
   c.getResumenDeCierres.mockResolvedValue({
@@ -250,6 +263,8 @@ describe("los cierres de la caja (§9.43)", () => {
   it("§9.51: el efectivo parte con el sencillo y trae ingresos y retiros por hora, con quién", async () => {
     const s = await abrirElCierre();
     grupo(s, /^Efectivo/);
+    // Cuadra: no pide nada.
+    expect(s.queryByRole("button", { name: "Falta anotar algo" })).toBeNull();
     const filas = s.getAllByRole("listitem");
     expect(filas[0]).toHaveTextContent("Sencillo con que abrió$20.000");
     // Por hora: el ingreso de las 15:10 antes del retiro de las 17:30.
@@ -272,6 +287,7 @@ describe("los cierres de la caja (§9.43)", () => {
         medio: null,
       },
     ]);
+    c.getCierre.mockResolvedValue(NADA_CUADRA);
     c.traerPagoDeEvento.mockResolvedValue({
       ...CIERRE,
       movimientos: [
@@ -312,11 +328,16 @@ describe("los cierres de la caja (§9.43)", () => {
   });
 
   it("§9.86: anota un gasto (siempre efectivo), corrige y quita con confirmación", async () => {
-    c.anotarEnElCierre.mockResolvedValue(CIERRE);
-    c.corregirMovimiento.mockResolvedValue(CIERRE);
-    c.quitarMovimiento.mockResolvedValue(CIERRE);
+    for (const f of [
+      c.getCierre,
+      c.anotarEnElCierre,
+      c.corregirMovimiento,
+      c.quitarMovimiento,
+    ])
+      f.mockResolvedValue(NADA_CUADRA);
     const s = await abrirElCierre();
     // En débito no hay gastos; tampoco se corrige lo contado en efectivo.
+    grupo(s, /^Débito.*Eventia/);
     fireEvent.click(s.getByRole("button", { name: "Falta anotar algo" }));
     expect(s.queryByRole("button", { name: "Gasto" })).toBeNull();
     grupo(s, /^Efectivo/);
