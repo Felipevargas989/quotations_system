@@ -1,5 +1,6 @@
 import { seguimientosDe } from 'src/quotations/seguimiento/cuantos-van';
 import {
+  conversacionMarcada,
   hayQueMoverlo,
   notaDeLoQueDijo,
   yaSePuedeLeer,
@@ -68,6 +69,30 @@ describe('la respuesta mueve el próximo seguimiento (§92)', () => {
     expect(
       cuenta(nota('2027-06-01', { clase: 'pide_un_cambio' })).pidioCambio,
     ).toBe(true);
+  });
+
+  it('marca dónde recibió la cotización: lo de antes no es respuesta (§94)', () => {
+    const m = (enviado_en: string, texto: string, sentido = 'entra') =>
+      ({ enviado_en, texto, sentido, estado: 'recibido' }) as never;
+    const lineas = conversacionMarcada(
+      [
+        m('2026-12-27T13:50:00Z', 'Mejor con almuerzo'),
+        m('2026-12-27T14:15:22Z', 'Aquí va tu cotización', 'sale'),
+        m('2026-12-27T14:50:00Z', '¿Aceptan mascotas?'),
+      ],
+      [
+        { quotation_number: 902, sent_at: '2026-12-27T14:15:25.043+00:00' },
+        { quotation_number: 880, sent_at: '2026-11-01T12:00:00+00:00' },
+        { quotation_number: 890, sent_at: null },
+      ],
+    );
+    expect(lineas).toEqual([
+      '=== AQUÍ SE LE ENVIÓ LA COTIZACIÓN N° 880 ===',
+      '[2026-12-27] CLIENTE: Mejor con almuerzo',
+      '[2026-12-27] NOSOTROS: Aquí va tu cotización',
+      '=== AQUÍ SE LE ENVIÓ LA COTIZACIÓN N° 902 ===',
+      '[2026-12-27] CLIENTE: ¿Aceptan mascotas?',
+    ]);
   });
 
   it('espera a que termine la conversación', () => {

@@ -1,10 +1,12 @@
 import { sumarDias } from 'src/quotations/generar/fechas';
 import {
   ddmm,
+  fechaEnChile,
   type NotaDeBitacora,
 } from 'src/quotations/seguimiento/elegibles';
 import { proximaFecha } from 'src/quotations/seguimiento/proximo';
 import type { TipoDeCanal } from '../meta/entrada';
+import type { Mensaje } from '../tipos';
 import { NO_SIGUE } from './reglas';
 import type {
   ChatQueContesto,
@@ -49,6 +51,37 @@ export const yaSePuedeLeer = (
   (c.ultimo_sentido === 'sale' && !c.espera_equipo_en
     ? CALLADO_MS
     : SIN_ATENDER_MS);
+
+const TOPE_DE_MENSAJES = 16;
+const TOPE_DEL_TEXTO = 800;
+
+/** Lo que lee la IA: la conversación con una línea donde se envió cada
+ *  cotización. Lo que pidió antes ya venía en ella (la 902, §94). */
+export const conversacionMarcada = (
+  mensajes: Pick<Mensaje, 'sentido' | 'estado' | 'texto' | 'enviado_en'>[],
+  cotizaciones: Pick<CotizacionParaEscribir, 'quotation_number' | 'sent_at'>[],
+): string[] =>
+  [
+    ...mensajes
+      .filter((m) => m.texto?.trim() && m.estado !== 'fallo')
+      .slice(-TOPE_DE_MENSAJES)
+      .map((m) => ({
+        en: Date.parse(m.enviado_en),
+        linea: `[${fechaEnChile(new Date(m.enviado_en))}] ${m.sentido === 'entra' ? 'CLIENTE' : 'NOSOTROS'}: ${m.texto!.slice(0, TOPE_DEL_TEXTO)}`,
+      })),
+    ...cotizaciones.flatMap((q) =>
+      q.sent_at
+        ? [
+            {
+              en: Date.parse(q.sent_at),
+              linea: `=== AQUÍ SE LE ENVIÓ LA COTIZACIÓN N° ${String(q.quotation_number)} ===`,
+            },
+          ]
+        : [],
+    ),
+  ]
+    .sort((a, b) => a.en - b.en)
+    .map((x) => x.linea);
 
 const DE_LA_CASA = /^(bela|belia|asistente)$/i;
 
