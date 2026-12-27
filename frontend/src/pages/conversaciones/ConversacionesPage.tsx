@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   keepPreviousData,
   useMutation,
@@ -24,6 +25,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import {
   abrirEnsayo,
   getBandeja,
+  getChat,
   getEquipoDeLaBandeja,
   type ACargoDe,
   type Canal,
@@ -215,6 +217,17 @@ export default function ConversacionesPage() {
     // Al cambiar de filtro queda la lista de antes, no una en blanco.
     placeholderData: keepPreviousData,
   });
+  // Desde una cotización se llega con el chat elegido (doc 28 §90).
+  const [parametros, setParametros] = useSearchParams();
+  const pedido = Number(parametros.get("chat")) || null;
+  useEffect(() => {
+    if (!pedido) return;
+    setParametros({}, { replace: true });
+    getChat(pedido).then(
+      (r) => setAbierta(r.conversacion),
+      (e: unknown) => toast.error(humanizeApiError(e, "No se pudo abrir")),
+    );
+  }, [pedido, setParametros]);
   const { data: equipo } = useQuery({
     queryKey: ["equipo-de-la-bandeja"],
     queryFn: getEquipoDeLaBandeja,

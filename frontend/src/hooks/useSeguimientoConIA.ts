@@ -6,6 +6,13 @@ import {
   getSeguimientosPendientes,
   revisarSeguimientos,
 } from "../services/quotations.service";
+import {
+  enviarSeguimientoPorWhatsapp,
+  getPendientesPorWhatsapp,
+  revisarLosDeWhatsapp,
+} from "../services/seguimientoPorWhatsapp.service";
+import { useAuth } from "../contexts/AuthContext";
+import { tieneDerecho } from "../constants/permissions";
 import { humanizeApiError } from "../utils/apiErrors";
 
 // «✉ GENERAR SEGUIMIENTO» Y «✉ GENERAR SEGUIMIENTOS» (Felipe, 17-10-2026;
@@ -20,16 +27,22 @@ import { humanizeApiError } from "../utils/apiErrors";
 // el próximo contacto y la cotización sale sola de la lista; mientras
 // esperan, la tarjeta muestra el aviso «Borrador en Outlook». Sin IA, y como
 // mucho una vez cada 5 minutos.
+//
+// Primero el correo; si el próximo contacto es por WhatsApp, o el cliente no
+// tiene correo, sale por WhatsApp (doc 28 §90, Felipe 27-12-2026). Ese no
+// queda de borrador: se envía, y por eso la pregunta los nombra.
 
 export type Seguimiento = { id: string; numero: number };
 
 export type ResultadoDeSeguimiento = {
   id: string;
   numero: number;
-  accion: "borrador" | "saltada" | "error";
+  accion: "borrador" | "enviado" | "saltada" | "error";
   /** En palabras de la casa: dónde quedó y con qué ángulo, o por qué no. */
   detalle: string;
   enlace: string | null;
+  /** El chat de Comunicaciones, si salió por WhatsApp. */
+  chat?: number | null;
 };
 
 /** Tope de «Generar seguimientos» por vez (el de la skill de correos). */
@@ -37,6 +50,12 @@ export const TOPE_POR_VEZ = 20;
 
 /** El mismo freno del motor: Outlook se mira como mucho cada 5 minutos. */
 const REVISAR_CADA_MS = 5 * 60_000;
+
+/** Las dos listas de lo que pide seguimiento. */
+const LISTAS = [
+  ["seguimiento-ia", "pendientes"],
+  ["seguimiento-ia", "por-whatsapp"],
+];
 
 /** "contacto@" de "contacto@valledelsolquillon.cl". */
 const buzonCorto = (buzon: string | null) =>
@@ -46,6 +65,24 @@ export function useSeguimientoConIA({
   conLista = false,
 }: { readonly conLista?: boolean } = {}) {
   const queryClient = useQueryClient();
+  const { company, permisos } = useAuth();
+  const conWhatsapp =
+    conLista &&
+    permisos.includes("conversaciones") &&
+    tieneDerecho(company, "conversaciones");
+  const porWhatsappQuery = useQuery({
+    queryKey: ["seguimiento-ia", "por-whatsapp"],
+    enabled: conWhatsapp,
+    staleTime: 60_000,
+    queryFn: getPendientesPorWhatsapp,
+  });
+  const revisionDeWhatsapp = useQuery({
+    queryKey: ["seguimiento-ia", "revision-whatsapp"],
+    enabled: conWhatsapp,
+    staleTime: REVISAR_CADA_MS,
+    retry: false,
+    queryFn: revisarLosDeWhatsapp,
+  });
   const pendientesQuery = useQuery({
     queryKey: ["seguimiento-ia", "pendientes"],
     enabled: conLista,
@@ -61,19 +98,34 @@ export function useSeguimientoConIA({
   });
   // Si algún borrador salió o se descartó: su bitácora, el semáforo y la
   // lista se vuelven a leer.
-  const cambiaron = revision.data?.cambiaron;
+  const deOutlook = revision.data?.cambiaron;
+  const deWhatsapp = revisionDeWhatsapp.data?.cambiaron;
   useEffect(() => {
-    if (!cambiaron?.length) return;
+    const cambiaron = [...(deOutlook ?? []), ...(deWhatsapp ?? [])];
+    if (!cambiaron.length) return;
     void Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: ["seguimiento-ia", "pendientes"],
-      }),
+      ...LISTAS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       queryClient.invalidateQueries({ queryKey: ["seguimientos", "map"] }),
       ...cambiaron.map((id) =>
         queryClient.invalidateQueries({ queryKey: ["seguimientos", id] }),
       ),
     ]);
-  }, [cambiaron, queryClient]);
+  }, [deOutlook, deWhatsapp, queryClient]);
+  // La que no tiene correo sale en las dos listas: va por WhatsApp.
+  const porWhatsapp = porWhatsappQuery.data ?? [];
+  const pendientes = [
+    ...porWhatsapp,
+    ...(pendientesQuery.data ?? []).filter(
+      (p) => !porWhatsapp.some((w) => w.id === p.id),
+    ),
+  ].sort((a, b) => b.dias_vencido - a.dias_vencido);
+  /** Por dónde le toca, o null si hoy no pide seguimiento. */
+  const viaDe = (id: string): "correo" | "whatsapp" | null =>
+    porWhatsapp.some((w) => w.id === id)
+      ? "whatsapp"
+      : pendientes.some((p) => p.id === id)
+        ? "correo"
+        : null;
   const [trabajando, setTrabajando] = useState<string | null>(null);
   const [lote, setLote] = useState<{ hecho: number; total: number } | null>(
     null,
@@ -85,9 +137,7 @@ export function useSeguimientoConIA({
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["seguimientos", id] }),
       queryClient.invalidateQueries({ queryKey: ["seguimientos", "map"] }),
-      queryClient.invalidateQueries({
-        queryKey: ["seguimiento-ia", "pendientes"],
-      }),
+      ...LISTAS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     ]);
 
   const una = async ({
@@ -97,6 +147,24 @@ export function useSeguimientoConIA({
     setTrabajando(id);
     let resultado: ResultadoDeSeguimiento;
     try {
+      if (viaDe(id) === "whatsapp") {
+        const r = await enviarSeguimientoPorWhatsapp(id, { tanda: true });
+        resultado = {
+          id,
+          numero,
+          accion: r.accion === "enviado" ? "enviado" : "saltada",
+          detalle:
+            r.accion === "enviado"
+              ? "enviado por WhatsApp"
+              : r.accion === "abierto"
+                ? "escribió hace menos de 24 horas: respóndele en su chat."
+                : (r.motivo ?? "no se envió."),
+          enlace: null,
+          chat: r.chat,
+        };
+        setResultados((p) => [resultado, ...p.filter((x) => x.id !== id)]);
+        return resultado;
+      }
       const r = await generarSeguimiento(id);
       resultado =
         r.accion === "borrador"
@@ -136,6 +204,8 @@ export function useSeguimientoConIA({
       toast.success(
         `N° ${r.numero}: ${r.detalle}. Revísalo en Outlook y envíalo desde ahí.`,
       );
+    } else if (r.accion === "enviado") {
+      toast.success(`N° ${r.numero}: ${r.detalle}.`);
     } else if (r.accion === "saltada") {
       toast.warn(`N° ${r.numero}: no se escribió, ${r.detalle}`);
     } else {
@@ -149,21 +219,29 @@ export function useSeguimientoConIA({
     if (tanda.length === 0) return;
     setLote({ hecho: 0, total: tanda.length });
     let borradores = 0;
+    let enviados = 0;
     for (const [i, s] of tanda.entries()) {
-      if ((await una(s)).accion === "borrador") borradores++;
+      const { accion } = await una(s);
+      if (accion === "borrador") borradores++;
+      if (accion === "enviado") enviados++;
       setLote({ hecho: i + 1, total: tanda.length });
       await refrescar(s.id);
     }
     setLote(null);
-    const texto = `Seguimientos: ${borradores} borradores de ${tanda.length}.`;
-    if (borradores === tanda.length) toast.success(texto);
+    const texto = `Seguimientos: ${[
+      enviados && `${enviados} por WhatsApp`,
+      (borradores || !enviados) && `${borradores} en borrador`,
+    ]
+      .filter(Boolean)
+      .join(" y ")}, de ${tanda.length}.`;
+    if (borradores + enviados === tanda.length) toast.success(texto);
     else
       toast.warn(`${texto} Los que no salieron quedan listados con su motivo.`);
   };
 
-  const pendientes = pendientesQuery.data ?? [];
   return {
     pendientes,
+    viaDe,
     /** El borrador de la IA que espera en Outlook, si hay uno. */
     borradorDe: (id: string) =>
       pendientes.find((p) => p.id === id)?.borrador ?? null,

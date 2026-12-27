@@ -323,3 +323,11 @@ correo y lo citado. El texto de la IA sigue sin despedida: la firma ya trae
 «Con afecto,». En `outlook.ts` la firma es obligatoria, para que ningún
 borrador nuevo se quede sin ella. Sin migración. Rama
 `fix/firma-generar-seguimiento`.
+
+## 11. Cuando no va por correo, sale por WhatsApp (27-12-2026)
+
+Felipe: *"cuando pinche generar seguimientos, si no está el correo por primera
+opción, lo genera a través de WhatsApp"*. Los de correo no cambian. Los de
+WhatsApp salen con una plantilla, sin IA ni borrador: **se envían**, y por eso
+la confirmación los nombra. Las reglas están en el doc 28 §90. Rama
+`seguimiento-por-whatsapp`, sin migración.

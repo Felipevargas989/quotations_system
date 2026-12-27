@@ -23,6 +23,7 @@ import { toast } from "../../components/toast/Toast";
 import QuotationViewer from "../../components/QuotationViewer";
 import { ROLE_GROUPS, tieneDerecho } from "../../constants/permissions";
 import AvisoDeChoque from "../../components/AvisoDeChoque";
+import BotonDeWhatsapp from "../../components/BotonDeWhatsapp";
 import BotonSeguimientoIA from "../../components/BotonSeguimientoIA";
 import GenerarSeguimientos, {
   ConfirmarSeguimientos,
@@ -1197,7 +1198,15 @@ export default function QuotationsPage() {
                             }
                           />
                           {conSeguimientoIA &&
-                            pendientesIA.has(quotation.id) && (
+                            pendientesIA.has(quotation.id) &&
+                            (seguimientoIA.viaDe(quotation.id) === "whatsapp" &&
+                            !seguimientoIA.resultadoDe(quotation.id) ? (
+                              <BotonDeWhatsapp
+                                donde="tarjeta"
+                                id={quotation.id}
+                                numero={quotation.quotation_number}
+                              />
+                            ) : (
                               <BotonSeguimientoIA
                                 compacto
                                 trabajando={
@@ -1217,7 +1226,7 @@ export default function QuotationsPage() {
                                   })
                                 }
                               />
-                            )}
+                            ))}
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
