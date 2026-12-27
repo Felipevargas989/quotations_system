@@ -48,6 +48,7 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
+import { LoQueContestoService } from './seguimiento/lo-que-contesto.service';
 import { RevisarSeguimientosController } from './seguimiento/revisar-seguimientos.controller';
 import { RevisarSeguimientosService } from './seguimiento/revisar-seguimientos.service';
 import { SeguimientoPorWhatsappController } from './seguimiento/seguimiento-por-whatsapp.controller';
@@ -136,6 +137,8 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     CierraSolaService,
     SigueLibreService,
     CierraSolaRepository,
+    // Su respuesta mueve el próximo seguimiento (doc 28 §92).
+    LoQueContestoService,
     // Lo que Felipe le enseña para los clientes (doc 28 §43).
     EnsenarService,
     // Los avisos al WhatsApp del equipo (doc 28 §46).

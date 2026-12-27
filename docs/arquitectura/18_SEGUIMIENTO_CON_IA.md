@@ -354,3 +354,31 @@ modal"*. La ventana y sus tres grupos están en el doc 28 §91.
   (`OutlookQueSoloLee`): lo que se «envía» solo se anota y abre su chat.
 
 Rama `revisar-seguimientos`, sin migración.
+
+## 13. Cuándo toca el próximo (27-12-2026)
+
+Reemplaza los 14 días fijos del §9. Felipe: *"cada vez que se envía una
+cotización o se haga un seguimiento, se tiene que anotar el próximo (…)
+depende de la fecha del evento"*.
+
+| Faltan para el evento | Próximo seguimiento |
+|---|---|
+| 10 días o menos | A los 3 días |
+| 11 a 21 días | A los 5 días |
+| 22 a 60 días | A los 7 días |
+| 61 a 120 días | A los 14 días |
+| Más de 120 días | A los 21 días |
+
+- **El primero, tras enviar la cotización, y la llamada nunca esperan más de
+  7 días.** Siempre a más tardar dos días antes del evento: aparece en la
+  lista al día siguiente de su fecha. Si el evento es mañana, no se agenda.
+- **Se anota solo** al enviar la cotización (el botón, Bela y el chat) y al
+  enviar un seguimiento (correo y WhatsApp).
+- **Una enviada sin fecha anotada igual tiene la suya:** el plazo del primero
+  desde lo último que se hizo. La calculan la ventana, la tarjeta y BelIA.
+  «Sin gestión N d» queda para las solicitadas y las de evento pasado.
+- La regla está en `quotations/seguimiento/proximo.ts` y su copia en
+  `frontend/src/utils/proximoSeguimiento.ts`: se cambian juntas.
+- Lo que contesta el cliente mueve la fecha: doc 28 §92.
+
+Rama `primer-seguimiento-7-dias`, sin migración.

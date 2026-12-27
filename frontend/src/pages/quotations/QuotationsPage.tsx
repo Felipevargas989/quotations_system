@@ -54,6 +54,7 @@ import { CreatePayment } from "../../types/payments.types";
 import { planCubreElTotal } from "../../utils/planDePagos";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatISOUTCDateToString } from "../../utils/dates";
+import { proximoSeguimiento } from "../../utils/proximoSeguimiento";
 import { matchesSearch, normalizeText } from "../../utils/searchMatch";
 import {
   chipEstado,
@@ -316,7 +317,20 @@ export default function QuotationsPage() {
     if (!ESTADOS_VIVOS.has(q.quotation_status)) return null;
     const info = seguimientosMap[q.id];
     const hoy = hoyLocal();
-    const next = info?.next_contact_date || null;
+    const candidatas = [
+      info?.last_at,
+      q.sent_at || null,
+      String(q.created_at),
+    ].filter(Boolean) as string[];
+    // Una enviada siempre tiene su fecha, aunque nadie la haya anotado.
+    const next =
+      info?.next_contact_date ||
+      (q.quotation_status === QuotationStatus.SOLICITADA
+        ? null
+        : proximoSeguimiento(
+            q.event_date ? String(q.event_date) : null,
+            candidatas,
+          ));
     if (next && next >= hoy) {
       return {
         texto: `Próx: ${ddmm(next)}`,
@@ -335,11 +349,6 @@ export default function QuotationsPage() {
     }
     // Sin próximo contacto: escala por días desde la última gestión
     // (nota, envío al cliente o — como piso — la creación).
-    const candidatas = [
-      info?.last_at,
-      q.sent_at || null,
-      String(q.created_at),
-    ].filter(Boolean) as string[];
     const ordenadas = [...candidatas].sort();
     const ultima = ordenadas[ordenadas.length - 1];
     const d = diasDesde(ultima);
@@ -352,7 +361,7 @@ export default function QuotationsPage() {
       urgencia: 100 + d,
     };
   };
-  // "Requiere seguimiento": vencida, o 3+ días sin gestión.
+  // "Requiere seguimiento": vencida, o una solicitada con 3+ días sin gestión.
   const requiereSeguimiento = (q: QuotationWithClient) => {
     const s = semaforoDe(q);
     return !!s && s.urgencia >= 103;

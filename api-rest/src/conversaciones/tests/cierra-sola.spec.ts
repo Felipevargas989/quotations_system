@@ -199,7 +199,13 @@ describe('«sigue libre» (§85)', () => {
 });
 
 describe('el reloj', () => {
-  const armar = (chat: object, igual = true, libre: string | null = null) => {
+  const armar = (
+    chat: object,
+    igual = true,
+    libre: string | null = null,
+    cotizaciones: object[] = [],
+  ) => {
+    const bitacora = { crearComoBelia: jest.fn().mockResolvedValue({}) };
     const repo = {
       canales: jest.fn().mockResolvedValue([CANAL]),
       quietas: jest.fn().mockResolvedValue([{ ...CHAT, ...chat }]),
@@ -227,8 +233,10 @@ describe('el reloj', () => {
       sola as never,
       mockPinoLogger() as never,
       { texto: () => Promise.resolve(libre) } as never,
+      { enviadasDelChat: () => Promise.resolve(cotizaciones) } as never,
+      bitacora as never,
     );
-    return { repo, chats, sola, servicio };
+    return { repo, chats, sola, servicio, bitacora };
   };
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -274,6 +282,36 @@ describe('el reloj', () => {
     const { servicio, sola } = armar({}, true, 'sigue libre');
     await servicio.revisar();
     expect(sola.escribir).toHaveBeenCalledWith(1, 7, 'sigue libre');
+  });
+
+  const COTIZACION = {
+    id: 'q1',
+    quotation_number: 900,
+    quotation_status: 'enviada',
+    event_date: '2099-02-08T00:00:00+00:00',
+  };
+  it('nombra su cotización y lo deja en su seguimiento, sin fecha', async () => {
+    jest.setSystemTime(CLIENTE + 21.2 * HORA);
+    const enviada = { etiquetas: ['cotizacion_enviada'] };
+    const una = armar(enviada, true, null, [COTIZACION]);
+    await una.servicio.revisar();
+    expect(una.sola.escribir).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.stringContaining('la cotización N° 900 para el 8 de febrero?'),
+    );
+    expect(una.bitacora.crearComoBelia).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ quotation_id: 'q1', next_contact_date: null }),
+    );
+    const dos = armar(enviada, true, null, [COTIZACION, COTIZACION]);
+    await dos.servicio.revisar();
+    expect(dos.sola.escribir).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.stringContaining('ver la cotización?'),
+    );
+    expect(dos.bitacora.crearComoBelia).not.toHaveBeenCalled();
   });
 
   it('en un ensayo adelanta el tiempo: primero recuerda y después cierra', async () => {

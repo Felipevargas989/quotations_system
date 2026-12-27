@@ -47,6 +47,7 @@ import {
   type OutlookDeLaCasa,
 } from '../seguimiento/outlook';
 import type { Uso } from '../seguimiento/preguntar';
+import { trasEnviarla } from '../seguimiento/proximo';
 import { SeguimientoRepository } from '../seguimiento/seguimiento.repository';
 import { SeguimientoConIAService } from '../seguimiento/seguimiento.service';
 import { FIRMA_DEL_COMPLEJO } from './firma-del-complejo';
@@ -419,7 +420,7 @@ export class EnvioConBeliaService {
       .crearComoBeliaAPedidoDe(user, {
         quotation_id: q.id,
         tipo: 'correo',
-        next_contact_date: null,
+        next_contact_date: trasEnviarla(q),
         note: `${MARCA_DE_ENVIO} a ${e.para} desde ${desde}${e.en_hilo ? ', en su hilo' : ''}, con el PDF adjunto.${e.nota ? ` Lo hablado: ${e.nota}` : ''}`,
       })
       .catch((err: unknown) =>

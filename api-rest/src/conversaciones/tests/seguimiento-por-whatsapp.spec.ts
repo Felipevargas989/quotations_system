@@ -2,6 +2,7 @@ import { sumarDias } from 'src/quotations/generar/fechas';
 import { fechaEnChile } from 'src/quotations/seguimiento/elegibles';
 import {
   mensajeDe,
+  NO_SIGUE,
   notaDeEnviado,
   notaDeNoLlego,
   repartir,
@@ -21,6 +22,7 @@ const Q: CotizacionParaEscribir = {
   quotation_number: 862,
   quotation_status: 'enviada',
   created_at: '2026-12-01T12:00:00Z',
+  sent_at: '2026-12-01T12:00:00Z',
   event_type: 'Paseo',
   event_date: '2099-01-17T00:00:00+00:00',
   event_end_date: null,
@@ -119,9 +121,57 @@ describe('en qué grupo va cada una', () => {
   it('si escribió esta semana, se sigue en su chat', () =>
     expect(
       va(Q, hechos('2026-11-30', '2026-12-08', '2026-12-15'), {
-        escribio: { en: '2026-12-26T12:00:00Z', chat: 44 },
+        escribio: { en: '2026-12-26T12:00:00Z', chat: 44, por: 'messenger' },
       }),
     ).toMatchObject({ grupo: 'todavia_no', chat: 44 }));
+  const hablo = (
+    por: 'whatsapp' | 'messenger',
+    en = '2026-12-05T12:00:00Z',
+  ) => ({
+    escribio: { en, chat: 44, por },
+  });
+  it('habló por WhatsApp: por ahí, aunque tenga correo', () =>
+    expect(va(Q, [nota()], hablo('whatsapp'))).toMatchObject({
+      via: 'whatsapp',
+      porque: 'habló por WhatsApp',
+    }));
+  it('habló por WhatsApp y no contestó el seguimiento: sigue el correo', () =>
+    expect(
+      va(Q, [nota({ note: notaDeEnviado('x') })], hablo('whatsapp')),
+    ).toMatchObject({ grupo: 'enviar', via: 'correo' }));
+  it('habló por Messenger: correo, y si no hay, WhatsApp', () => {
+    expect(va(Q, [nota()], hablo('messenger'))?.via).toBe('correo');
+    expect(va(SIN_CORREO, [nota()], hablo('messenger'))?.via).toBe('whatsapp');
+  });
+  it('sin fecha anotada, a los 7 días de lo último', () => {
+    const sin = (dia: string) =>
+      nota({
+        created_at: `${dia}T12:00:00Z`,
+        note: 'x',
+        next_contact_date: null,
+      });
+    expect(va(Q, [])?.grupo).toBe('enviar');
+    expect(va(Q, [sin('2026-12-19')])?.grupo).toBe('enviar');
+    expect(va(Q, [sin('2026-12-20')])).toBeNull();
+  });
+  it('si dijo que no sigue, se da de baja sin esperar', () =>
+    expect(
+      va(
+        Q,
+        [
+          nota({
+            created_at: '2026-12-26T18:00:00Z',
+            tipo: 'llamada',
+            note: `${NO_SIGUE}, por Messenger.`,
+            next_contact_date: '2026-12-25',
+          }),
+        ],
+        hablo('messenger', '2026-12-26T12:00:00Z'),
+      ),
+    ).toMatchObject({
+      grupo: 'llamar',
+      motivo: 'Dijo que no sigue: dala de baja',
+    }));
   it('un tope, un borrador o un cambio pedido frenan', () => {
     expect(va(Q, [nota()], { conTope: true })?.grupo).toBe('todavia_no');
     expect(va(Q, [nota()], { borradorEn: 'contacto@x.cl' })?.motivo).toContain(
@@ -235,8 +285,9 @@ describe('enviar', () => {
     expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
       USUARIO,
       expect.objectContaining({
-        tipo: 'llamada',
-        next_contact_date: sumarDias(fechaEnChile(), 7),
+        // Tiene correo: si no contesta, sigue por ahí. Su evento está lejos.
+        tipo: 'correo',
+        next_contact_date: sumarDias(fechaEnChile(), 21),
       }),
     );
     expect(bitacora.update.mock.calls[0]).toContain(9);

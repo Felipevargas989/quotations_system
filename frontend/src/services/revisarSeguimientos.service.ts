@@ -16,6 +16,8 @@ export interface FilaDeSeguimiento {
   evento: string | null;
   grupo: "enviar" | "llamar" | "todavia_no";
   via: "correo" | "whatsapp" | null;
+  /** Por qué sale por WhatsApp. */
+  porque: string | null;
   /** Por qué no se envía. */
   motivo: string | null;
   /** Seguimientos seguidos sin que conteste, por cualquier medio. */

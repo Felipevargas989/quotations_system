@@ -39,6 +39,7 @@ const fila = (f: Partial<FilaDeSeguimiento>): FilaDeSeguimiento => ({
   evento: "2027-01-17",
   grupo: "enviar",
   via: "correo",
+  porque: null,
   motivo: null,
   van: 0,
   ultimo: null,
@@ -50,6 +51,7 @@ const WHATSAPP = fila({
   id: "q2",
   quotation_number: 775,
   via: "whatsapp",
+  porque: "no tiene correo",
   texto: "Hola Gloria",
 });
 const NO_RESPONDE = fila({

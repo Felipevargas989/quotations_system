@@ -743,7 +743,7 @@ export class SeguimientoConIAService {
       // Un negocio que se aceptó o se perdió mientras el borrador esperaba
       // no lleva próximo contacto.
       const proximo = ESTADOS_CON_SEGUIMIENTO.includes(q.quotation_status)
-        ? proximoTrasElEnvio(envio.fecha, sinRespuesta)
+        ? proximoTrasElEnvio(envio.fecha, sinRespuesta, q.event_date)
         : null;
       // El envío lo ve Eventia sola en Outlook: BelIA, sin «a pedido de».
       await this.bitacora.crearComoBelia(companyId, {
