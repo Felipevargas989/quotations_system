@@ -13,8 +13,10 @@ import type {
 } from '../caja/caja.repository';
 import { CajaService } from '../caja/caja.service';
 import { CorreccionesDeMedioService } from '../caja/correcciones-de-medio.service';
+import { documentoDelCierre } from '../caja/documento-del-cierre';
 import { MovimientosDelCierreService } from '../caja/movimientos-del-cierre.service';
 import { ValidacionDelCierreService } from '../caja/validacion-del-cierre.service';
+import { partesDeLaVenta } from '../caja/venta-dividida';
 
 // CAMILA VALIDA ANTES DE APROBAR (doc 19 §9.89), con los montos del cierre
 // real del 26-12-2026: la caja informó 365.950 y Eventia esperaba 891.950.
@@ -288,8 +290,94 @@ describe('el pago de una cabaña (§9.89)', () => {
     const { medios, solicitudes } = armar();
     await expect(
       medios.corregirMedioDeSolicitud(CAMILA, 47, 54, { medio: 'credito' }),
-    ).rejects.toThrow(/Pagos de cabañas/);
+    ).rejects.toThrow(/en el pago de la cabaña/);
     expect(solicitudes.cambiarMedio).not.toHaveBeenCalled();
+  });
+});
+
+describe('una venta con dos medios (§9.90)', () => {
+  const EN_DOS = {
+    medio: 'efectivo' as const,
+    partes: [
+      { medio: 'efectivo' as const, monto: 4000 },
+      { medio: 'debito' as const, monto: 6000 },
+    ],
+  };
+
+  it('cuenta por partes, la boleta sigue a la mayor y vuelve a uno solo', async () => {
+    const { medios, r, base } = armar();
+    const c = await medios.corregirMedio(CAMILA, 47, 30, EN_DOS);
+    expect(diferencias(c)).toMatchObject({ efectivo: 16000, debito: -218000 });
+    expect(c.cuadre.vendido).toBe(808000);
+    expect(r.cambiarMedio).toHaveBeenLastCalledWith(1, 47, 30, 'debito');
+    expect(c.documentos.find((d) => d.id === 30)).toMatchObject({
+      partes: EN_DOS.partes,
+      cambios: [{ antes: [{ medio: 'debito', monto: 10000 }] }],
+    });
+    // Lo mismo otra vez no se anota.
+    await medios.corregirMedio(CAMILA, 47, 30, EN_DOS);
+    expect(base.turno.ventas_divididas).toHaveLength(1);
+    const uno = await medios.corregirMedio(CAMILA, 47, 30, { medio: 'debito' });
+    expect(diferencias(uno)).toMatchObject({ efectivo: 20000 });
+    expect(uno.documentos.find((d) => d.id === 30)?.partes).toBeNull();
+    expect(base.turno.ventas_divididas).toHaveLength(2);
+  });
+
+  it('las partes suman la venta y la caja tiene que estar cerrada', async () => {
+    const { medios, r } = armar();
+    await expect(
+      medios.corregirMedio(CAMILA, 47, 30, {
+        ...EN_DOS,
+        partes: [EN_DOS.partes[0], { medio: 'debito', monto: 1 }],
+      }),
+    ).rejects.toThrow(/Las partes suman/);
+    await expect(
+      armar({ cerrada_en: null }).medios.corregirMedio(CAMILA, 47, 30, EN_DOS),
+    ).rejects.toThrow(/sigue abierta/);
+    expect(r.cambiarMedio).not.toHaveBeenCalled();
+  });
+
+  it('dividida como solicitud, sigue dividida al emitirse; si el total cambió, entera', () => {
+    const divididas = [
+      {
+        documento_id: null,
+        solicitud_id: 9,
+        partes: EN_DOS.partes,
+        antes: [],
+        por: null,
+        en: '',
+      },
+    ];
+    const d = { id: 80, total: 10000, de_solicitud: 9 };
+    expect(partesDeLaVenta(divididas, d)).toEqual(EN_DOS.partes);
+    expect(partesDeLaVenta(divididas, { ...d, total: 9000 })).toBeNull();
+    // Otro documento con el mismo número que la solicitud no se confunde.
+    expect(partesDeLaVenta(divididas, { id: 9, total: 10000 })).toBeNull();
+  });
+
+  it('cada documento dice qué se vendió y de qué pago de cabaña es', async () => {
+    const { caja } = armar();
+    const c = await caja.cierre(CAMILA, 47);
+    expect(c.documentos.map((d) => d.pago_id)).toEqual([null, 3]);
+    expect(
+      documentoDelCierre(
+        {
+          id: 1,
+          tipo: 39,
+          folio: 1,
+          estado: 'emitido',
+          total: 1,
+          medio_de_pago: 'debito',
+          emitido_en: null,
+          detalle: [
+            { descripcion: 'Ticket diario', cantidad: 2 },
+            { descripcion: 'Cabaña 4 · Tinaja', cantidad: 1 },
+          ],
+        },
+        [],
+        [],
+      ).descripcion,
+    ).toBe('2 × Ticket diario, Tinaja');
   });
 });
 

@@ -17,11 +17,15 @@ const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
 
 export default function TraerPagoDeEvento({
   cierreId,
+  medioDelGrupo,
   guardando,
   onTraer,
   onCancelar,
 }: {
   readonly cierreId: number;
+  /** §9.90: el medio que se está revisando. Resuelve «Tarjeta», que no dice
+   *  si fue débito o crédito. */
+  readonly medioDelGrupo: MedioDePago;
   readonly guardando: boolean;
   readonly onTraer: (d: { pago_grupo: string; medio: MedioDePago }) => void;
   readonly onCancelar: () => void;
@@ -37,7 +41,7 @@ export default function TraerPagoDeEvento({
   const [medio, setMedio] = useState<MedioDePago | null>(null);
 
   return (
-    <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-3">
+    <div className="space-y-3">
       <p className="text-sm font-semibold text-gray-800">
         ¿Qué pago entró por esta caja?
       </p>
@@ -62,7 +66,13 @@ export default function TraerPagoDeEvento({
                   aria-pressed={suyo}
                   onClick={() => {
                     setElegido(p);
-                    setMedio(p.medio);
+                    setMedio(
+                      p.medio ??
+                        (medioDelGrupo === "debito" ||
+                        medioDelGrupo === "credito"
+                          ? medioDelGrupo
+                          : null),
+                    );
                   }}
                   className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left ${
                     suyo ? "bg-blue-50" : "hover:bg-gray-50"

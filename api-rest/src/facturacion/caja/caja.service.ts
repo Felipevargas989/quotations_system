@@ -45,6 +45,7 @@ import {
   cuentaLaSolicitud,
   vendidoPorItem,
 } from './cuadre';
+import { documentoDelCierre } from './documento-del-cierre';
 import { EntradasDelTurnoService } from './entradas.service';
 
 /** Quién abre o cierra: el nombre del perfil de la sesión (Felipe, 09-11:
@@ -618,20 +619,9 @@ export class CajaService {
       cuadre: c,
       // §9.49: deberían quedar, contadas y la diferencia (solo quien revisa).
       pulseras,
-      documentos: documentos.map((d) => ({
-        id: d.id,
-        tipo: d.tipo,
-        folio: d.folio,
-        estado: d.estado,
-        total: d.total,
-        medio_de_pago: d.medio_de_pago,
-        emitido_en: d.emitido_en,
-        // §9.45: la solicitud de recepción que esta fila representa.
-        solicitud_id: d.solicitud_id ?? null,
-        // Doc 26 §6: boleta de cabaña; su plata va por el pago de Aloha.
-        // §9.89: su medio se corrige en ese pago.
-        de_aloha: !!d.aloha_reserva_id,
-      })),
+      documentos: documentos.map((d) =>
+        documentoDelCierre(d, turno.ventas_divididas, pagos),
+      ),
       // Doc 26 §6: los pagos de cabañas registrados en Aloha en el turno.
       pagos_de_aloha: pagos.map((p) => ({
         id: p.id,

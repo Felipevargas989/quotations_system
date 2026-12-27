@@ -111,11 +111,31 @@ export class CerrarCajaDto {
   pulseras?: number | null;
 }
 
+export class ParteDelPagoDto {
+  @IsIn([...MEDIOS_DE_PAGO], {
+    message: 'El medio de pago es efectivo, débito, crédito o transferencia',
+  })
+  medio: MedioDePago;
+
+  @IsInt(PESOS)
+  @Min(1, { message: 'Cada parte tiene que ser mayor que cero' })
+  monto: number;
+}
+
 export class CorregirMedioDto {
   @IsIn([...MEDIOS_DE_PAGO], {
     message: 'El medio de pago es efectivo, débito, crédito o transferencia',
   })
   medio: MedioDePago;
+
+  /** §9.90: la venta pagada con dos medios; sin ellas, entera con `medio`. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(2, { message: 'Dividida va en dos medios o más' })
+  @ArrayMaxSize(MEDIOS_DE_PAGO.length)
+  @ValidateNested({ each: true })
+  @Type(() => ParteDelPagoDto)
+  partes?: ParteDelPagoDto[] | null;
 }
 
 /** §9.86: lo que anota o corrige quien revisa, con la caja ya cerrada. El
@@ -171,17 +191,6 @@ export class ValidarMedioDto {
   @IsString()
   @MaxLength(200)
   motivo?: string | null;
-}
-
-export class ParteDelPagoDto {
-  @IsIn([...MEDIOS_DE_PAGO], {
-    message: 'El medio de pago es efectivo, débito, crédito o transferencia',
-  })
-  medio: MedioDePago;
-
-  @IsInt(PESOS)
-  @Min(1, { message: 'Cada parte tiene que ser mayor que cero' })
-  monto: number;
 }
 
 /** §9.89: con qué se pagó la cabaña; con dos o más partes, dividido. */

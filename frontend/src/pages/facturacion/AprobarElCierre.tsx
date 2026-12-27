@@ -69,7 +69,7 @@ export default function AprobarElCierre({
       : [];
 
   return (
-    <Seccion titulo="Revisión">
+    <Seccion titulo="Decisión">
       {historial.length > 0 && (
         <ul className="space-y-0.5 text-xs text-gray-600">
           {historial.map((r) => (
@@ -95,7 +95,9 @@ export default function AprobarElCierre({
         <>
           <label className="block">
             <span className="text-xs text-gray-500">
-              {cuadra ? "Nota de la revisión" : "Motivo de la diferencia"}
+              {cuadra
+                ? "Nota de la revisión"
+                : "Para cerrar con diferencia, explica qué pasó"}
             </span>
             <input
               value={nota ?? c.nota_revision ?? ""}

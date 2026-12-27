@@ -1,25 +1,26 @@
 import { useState } from "react";
 import NumberInput from "../../components/inputs/NumberInput";
 import type { MedioDePago } from "../../constants/facturacion";
-import type {
-  PagoDeAlohaDelCierre,
-  ParteDelPago,
-} from "../../services/caja.service";
+import type { ParteDelPago } from "../../services/caja.service";
 import BotonesDelMedio from "./BotonesDelMedio";
 
-// CON QUÉ SE PAGÓ UNA CABAÑA, ENTERA O EN DOS MEDIOS (doc 19 §9.89). El
-// monto del pago no cambia: al dividir se escribe la primera parte y la
+// CÓMO SE PAGÓ UNA VENTA O UNA CABAÑA, ENTERA O EN DOS MEDIOS (doc 19 §9.89
+// y §9.90). El monto no cambia: al dividir se escribe la primera parte y la
 // segunda es lo que queda.
 
 const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
 
-export default function MedioDelPagoDeCabana({
+export default function ComoSePago({
   pago: p,
   guardando,
   onGuardar,
   onCancelar,
 }: {
-  readonly pago: PagoDeAlohaDelCierre;
+  readonly pago: {
+    monto: number;
+    medio: MedioDePago | "tarjeta" | null;
+    partes?: ParteDelPago[] | null;
+  };
   readonly guardando: boolean;
   readonly onGuardar: (partes: ParteDelPago[]) => void;
   readonly onCancelar: () => void;
@@ -40,7 +41,8 @@ export default function MedioDelPagoDeCabana({
     (!dividido || (!!otro && otro !== medio && !!primera && resto > 0));
 
   return (
-    <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+    <div className="space-y-3">
+      <p className="text-sm font-semibold text-gray-900">¿Cómo se pagó?</p>
       <div className="flex flex-wrap items-end gap-3">
         <BotonesDelMedio valor={medio} onElegir={setMedio} />
         {dividido && (
@@ -96,7 +98,7 @@ export default function MedioDelPagoDeCabana({
           onClick={() => setDividido(!dividido)}
           className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
         >
-          {dividido ? "Un solo medio" : "Dividir en dos medios"}
+          {dividido ? "Un solo medio" : "Con dos medios"}
         </button>
         <button
           type="button"

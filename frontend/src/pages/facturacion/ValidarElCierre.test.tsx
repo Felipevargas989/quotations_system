@@ -13,8 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as caja from "../../services/caja.service";
 import CierresDeCaja from "./CierresDeCaja";
 
-// CAMILA VALIDA ANTES DE APROBAR (doc 19 §9.89): lo informado queda fijo, lo
-// validado al lado, el pago de una cabaña se divide y la caja se aprueba.
+// CAMILA VALIDA ANTES DE APROBAR (doc 19 §9.89 y §9.90): lo informado queda
+// fijo, lo correcto al lado, todo se corrige en una sola lista y se aprueba.
 
 vi.mock("../../services/caja.service", () => ({
   getCierres: vi.fn(),
@@ -89,6 +89,25 @@ const DEL_26: caja.CierreDeCaja = {
       medio_de_pago: "debito",
       solicitud_id: 54,
       de_aloha: true,
+      pago_id: 3,
+      descripcion: "Alojamiento",
+      partes: null,
+      cambios: [],
+    },
+    {
+      tipo: 39,
+      folio: 45012,
+      total: 10000,
+      emitido_en: "2026-12-26T16:00:00Z",
+      id: 30,
+      estado: "emitido",
+      medio_de_pago: "debito",
+      solicitud_id: null,
+      de_aloha: false,
+      pago_id: null,
+      descripcion: "2 × Ticket diario",
+      partes: null,
+      cambios: [],
     },
   ],
   pagos_de_aloha: [
@@ -146,7 +165,9 @@ const abrir = (lista = [enLaLista("por_revisar", null)]) => {
 const abrirElDel26 = async () => {
   abrir();
   fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
-  await screen.findByText("Pagos de cabañas");
+  return within(
+    await screen.findByRole("region", { name: "Por medio de pago" }),
+  );
 };
 
 describe("validar y aprobar la caja (§9.89)", () => {
@@ -163,25 +184,21 @@ describe("validar y aprobar la caja (§9.89)", () => {
         },
       ],
     });
-    await abrirElDel26();
-    // El efectivo contado no se valida.
-    expect(
-      screen.queryByRole("button", { name: "Validar Efectivo" }),
-    ).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Validar Transferencia" }),
-    );
-    const guardar = screen.getByRole("button", { name: "Guardar" });
-    fireEvent.change(screen.getByLabelText("Monto validado"), {
+    const s = await abrirElDel26();
+    fireEvent.click(s.getByRole("button", { name: /^Transferencia/ }));
+    fireEvent.click(s.getByRole("button", { name: "Recepción informó mal" }));
+    const guardar = s.getByRole("button", { name: "Guardar" });
+    fireEvent.change(s.getByLabelText("Total correcto"), {
       target: { value: "546000" },
     });
     expect(guardar).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Motivo"), {
+    fireEvent.change(s.getByLabelText("¿Dónde lo viste?"), {
       target: { value: "Banco" },
     });
     fireEvent.click(guardar);
+    expect(await screen.findByText("La caja cuadra")).toBeVisible();
     expect(
-      await screen.findByText(/Transferencia: validado en \$546\.000/),
+      screen.getByText(/el total correcto es \$546\.000 \(Banco\)/),
     ).toHaveTextContent("Camila Carvajal");
     expect(c.validarMedio).toHaveBeenCalledWith(7, {
       medio: "transferencia",
@@ -203,37 +220,97 @@ describe("validar y aprobar la caja (§9.89)", () => {
     ).toBeVisible();
   });
 
+  const enDosMedios = (s: Awaited<ReturnType<typeof abrirElDel26>>) => {
+    fireEvent.click(s.getByRole("button", { name: "Crédito" }));
+    fireEvent.click(s.getByRole("button", { name: "Con dos medios" }));
+  };
+
   it("divide el pago de una cabaña; la segunda parte es lo que queda", async () => {
     c.corregirPagoDeCabana.mockResolvedValue(CUADRADO);
-    await abrirElDel26();
-    // La boleta de la cabaña ya no ofrece un cambio que no hacía nada.
-    expect(
-      screen.getByText("cabaña: se corrige en «Pagos de cabañas»"),
-    ).toBeVisible();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Corregir el medio de Cabaña 14" }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Crédito" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Dividir en dos medios" }),
-    );
-    fireEvent.change(screen.getByLabelText("Primera parte"), {
+    const s = await abrirElDel26();
+    // Cada venta sale una sola vez: la boleta es un dato de su pago.
+    expect(s.getAllByText("$252.000")).toHaveLength(1);
+    expect(s.getByText(/Boleta solicitada/)).toBeVisible();
+    fireEvent.click(s.getByRole("button", { name: /^Cabaña 14/ }));
+    enDosMedios(s);
+    fireEvent.change(s.getByLabelText("Primera parte"), {
       target: { value: "222000" },
     });
-    const segunda = within(
-      screen.getByRole("group", { name: "Segunda parte" }),
-    );
+    const segunda = within(s.getByRole("group", { name: "Segunda parte" }));
     expect(segunda.getByText("$30.000")).toBeVisible();
     fireEvent.click(segunda.getByRole("button", { name: "Crédito" }));
-    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    expect(s.getByRole("button", { name: "Guardar" })).toBeDisabled();
     fireEvent.click(segunda.getByRole("button", { name: "Débito" }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(s.getByRole("button", { name: "Guardar" }));
     await waitFor(() =>
       expect(c.corregirPagoDeCabana).toHaveBeenCalledWith(7, 3, [
         { medio: "credito", monto: 222000 },
         { medio: "debito", monto: 30000 },
       ]),
     );
+  });
+
+  it("§9.90: divide cualquier venta; cada parte sale en su medio", async () => {
+    const partes: caja.ParteDelPago[] = [
+      { medio: "credito", monto: 4000 },
+      { medio: "debito", monto: 6000 },
+    ];
+    c.corregirMedio.mockResolvedValue({
+      ...DEL_26,
+      documentos: DEL_26.documentos.map((d) =>
+        d.id === 30
+          ? {
+              ...d,
+              partes,
+              cambios: [
+                {
+                  antes: [{ medio: "debito", monto: 10000 }],
+                  por: "Camila Carvajal",
+                  en: "2026-12-27T20:00:00Z",
+                },
+              ],
+            }
+          : d,
+      ),
+    });
+    const s = await abrirElDel26();
+    fireEvent.click(s.getByRole("button", { name: /^2 × Ticket diario/ }));
+    enDosMedios(s);
+    fireEvent.change(s.getByLabelText("Primera parte"), {
+      target: { value: "4000" },
+    });
+    fireEvent.click(
+      within(s.getByRole("group", { name: "Segunda parte" })).getByRole(
+        "button",
+        { name: "Débito" },
+      ),
+    );
+    fireEvent.click(s.getByRole("button", { name: "Guardar" }));
+    expect(
+      await screen.findByText(/Boleta 45012: antes decía Débito \$10\.000/),
+    ).toBeInTheDocument();
+    expect(c.corregirMedio).toHaveBeenCalledWith(7, 30, "credito", partes);
+    expect(s.getByText("$6.000")).toBeVisible();
+    fireEvent.click(s.getByRole("button", { name: /^Crédito/ }));
+    expect(s.getByText("$4.000")).toBeVisible();
+    expect(s.getByText(/parte de \$10\.000/)).toBeVisible();
+  });
+
+  it("§9.90: lo que no tiene medio va aparte, para elegirlo", async () => {
+    abrir();
+    c.getCierre.mockResolvedValue({
+      ...DEL_26,
+      documentos: DEL_26.documentos.map((d) =>
+        d.id === 30 ? { ...d, medio_de_pago: null } : d,
+      ),
+    });
+    fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Sin medio de pago/ }),
+    );
+    expect(screen.getByText("1 por elegir")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^2 × Ticket/ }));
+    expect(screen.getByText("¿Cómo se pagó?")).toBeVisible();
   });
 
   it("la lista dice cómo terminó cada una", async () => {

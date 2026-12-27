@@ -16,6 +16,9 @@
 --   decidir, o revisada antes de esta migración.
 -- - `revisiones`: cada decisión, con su nota, quién y cuándo.
 --
+-- - `ventas_divididas` (§9.90): las ventas pagadas con dos medios, con lo que
+--   decían antes, quién y cuándo. Manda la última de cada venta.
+--
 -- En `pagos_de_aloha`:
 -- - `partes`: el pago de una cabaña dividido en varios medios. Nulo: entero
 --   con `medio`. Suman siempre el monto del pago.
@@ -27,7 +30,8 @@
 alter table public.turnos_de_caja
   add column if not exists validaciones jsonb not null default '[]'::jsonb,
   add column if not exists resultado_revision text,
-  add column if not exists revisiones jsonb not null default '[]'::jsonb;
+  add column if not exists revisiones jsonb not null default '[]'::jsonb,
+  add column if not exists ventas_divididas jsonb not null default '[]'::jsonb;
 
 alter table public.turnos_de_caja
   drop constraint if exists turnos_de_caja_resultado_check;
@@ -45,6 +49,8 @@ comment on column public.turnos_de_caja.validaciones is
   'Lo que quien revisa validó sobre lo informado, por medio; manda la última (doc 19 §9.89).';
 comment on column public.turnos_de_caja.revisiones is
   'Cada decisión de la revisión, con quién y cuándo (doc 19 §9.89).';
+comment on column public.turnos_de_caja.ventas_divididas is
+  'Las ventas del turno pagadas con dos medios; manda la última de cada una (doc 19 §9.90).';
 comment on column public.pagos_de_aloha.partes is
   'El pago dividido en varios medios; nulo, entero con `medio` (doc 19 §9.89).';
 
