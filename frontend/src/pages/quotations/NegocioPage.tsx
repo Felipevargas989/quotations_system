@@ -526,7 +526,6 @@ export default function NegocioPage() {
               )}
               {wspHref && fila && (
                 <BotonDeWhatsapp
-                  donde="ficha"
                   id={fila.id}
                   numero={fila.quotation_number}
                   enlace={wspHref}

@@ -21,7 +21,7 @@ import {
   adjuntarAlBorrador,
   type FacturasParaElCorreo,
 } from './adjuntos-del-borrador';
-import { buzonesDelEntorno } from './buzones-de-la-casa';
+import { BUZONES_DE_LA_CASA, buzonesDelEntorno } from './buzones-de-la-casa';
 import { mensajeDelSeguimiento } from './contexto';
 import {
   compromisoVivo,
@@ -46,7 +46,9 @@ import {
   INQUILINO_POR_DEFECTO,
   limpiarHtml,
   type MensajeDelBuzon,
+  type OpcionesDeOutlook,
   OutlookDeLaCasa,
+  OutlookQueSoloLee,
 } from './outlook';
 import { preguntarALaIA, type Uso } from './preguntar';
 import {
@@ -176,15 +178,25 @@ export class SeguimientoConIAService {
     if (!this.outlookDeLaCasa) {
       const buzones = buzonesDelEntorno();
       this.logger.info(`seguimiento con IA: buzones ${buzones.join(', ')}`);
-      this.outlookDeLaCasa = new OutlookDeLaCasa({
-        secreto,
-        inquilino: process.env.MS_TENANT_ID?.trim() || INQUILINO_POR_DEFECTO,
-        aplicacion: process.env.MS_CLIENT_ID?.trim() || APLICACION_POR_DEFECTO,
-        buzones,
-        empresa: 'Valle del Sol',
-      });
+      this.outlookDeLaCasa = new OutlookDeLaCasa(this.opciones(buzones));
     }
     return this.outlookDeLaCasa;
+  }
+
+  private opciones(buzones: string[]): OpcionesDeOutlook {
+    return {
+      secreto: process.env.MS_CLIENT_SECRET?.trim() ?? '',
+      inquilino: process.env.MS_TENANT_ID?.trim() || INQUILINO_POR_DEFECTO,
+      aplicacion: process.env.MS_CLIENT_ID?.trim() || APLICACION_POR_DEFECTO,
+      buzones,
+      empresa: 'Valle del Sol',
+    };
+  }
+
+  /** Para buscar el hilo en los buzones de verdad sin poder tocarlos: es lo
+   *  que usa el laboratorio al revisar los seguimientos (doc 18 §12). */
+  outlookQueSoloLee(): OutlookDeLaCasa {
+    return new OutlookQueSoloLee(this.opciones(BUZONES_DE_LA_CASA));
   }
 
   /** La misma llave para el envío con BelIA (doc 20 §19). */

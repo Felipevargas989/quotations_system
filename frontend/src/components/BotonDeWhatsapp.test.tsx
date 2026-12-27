@@ -41,7 +41,6 @@ const abrir = () => {
         }
       >
         <BotonDeWhatsapp
-          donde="ficha"
           id="q1"
           numero={862}
           enlace="https://wa.me/56912345678"

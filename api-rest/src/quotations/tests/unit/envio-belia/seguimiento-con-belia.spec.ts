@@ -84,6 +84,7 @@ const armar = (
       .fn()
       .mockResolvedValue({ estado: o.borrador ?? 'borrador' }),
     enviar: jest.fn().mockResolvedValue(undefined),
+    botarBorrador: jest.fn().mockResolvedValue(undefined),
   };
   const q = {
     id: 'q1',
@@ -114,7 +115,10 @@ const armar = (
     borradoresEnEspera: jest.fn().mockResolvedValue([]),
     registrarBorrador: jest.fn().mockResolvedValue(undefined),
   };
-  const seguimiento = { llaveDeOutlook: () => outlook };
+  const seguimiento = {
+    llaveDeOutlook: () => outlook,
+    outlookQueSoloLee: () => outlook,
+  };
   const envio = {
     buzon: () =>
       o.ensayo === false
@@ -284,9 +288,9 @@ describe('SeguimientoConBeliaService.enviar', () => {
     expect(r.aviso).toMatch(/en su hilo/);
   });
 
-  it('con dos sin respuesta, lo que sigue es llamar', async () => {
+  it('con tres sin respuesta, lo que sigue es llamar', async () => {
     const { s, bitacora } = armar();
-    await s.enviar(preparado({ sin_respuesta: 1 }), usuario);
+    await s.enviar(preparado({ sin_respuesta: 2 }), usuario);
     const [, fila] = bitacora.crearComoBeliaAPedidoDe.mock.calls[0];
     expect(fila.tipo).toBe('llamada');
     expect(fila.note).toMatch(/toca llamar/);
@@ -323,5 +327,71 @@ describe('SeguimientoConBeliaService.enviar', () => {
     const { s, outlook } = armar({ borrador: 'no_esta' });
     await expect(s.enviar(preparado(), usuario)).rejects.toThrow(/Pídemelo/);
     expect(outlook.enviar).not.toHaveBeenCalled();
+  });
+});
+
+describe('SeguimientoConBeliaService.enviarRevisado', () => {
+  const correo = (id: string, de: string, fecha: string) => ({
+    id,
+    hilo: 'h612',
+    de,
+    para: [CONTACTO],
+    cc: [],
+    asunto: 'Cotización N° 612',
+    fecha,
+    borrador: false,
+    adelanto: '',
+    adjuntos: false,
+  });
+  const NUESTRO = correo('m1', CONTACTO, '2026-11-20T12:00:00Z');
+  const p = {
+    sobre: 'm1',
+    html: '<p>Hola Ana</p>',
+    asunto: '',
+    nota: '',
+    resumen: '',
+    deVerdad: true,
+  };
+
+  it('sale sobre el último correo del hilo y queda anotado', async () => {
+    const { s, outlook, bitacora } = armar({ ensayo: false });
+    outlook.buscar.mockResolvedValue([NUESTRO]);
+    const r = await s.enviarRevisado('q1', usuario, p);
+    expect(outlook.borradorParaEnviar).toHaveBeenCalledWith(
+      expect.objectContaining({ idMensaje: 'm1', para: 'ana@ecofor.cl' }),
+    );
+    expect(outlook.enviar).toHaveBeenCalledWith(CONTACTO, 'inm1');
+    expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledTimes(1);
+    expect(r.solo_borrador).toBeUndefined();
+  });
+
+  it('si salió o llegó otro después, no sale', async () => {
+    const { s, outlook } = armar({ ensayo: false });
+    outlook.buscar.mockResolvedValue([
+      NUESTRO,
+      correo('m2', CONTACTO, '2026-12-01T12:00:00Z'),
+    ]);
+    await expect(s.enviarRevisado('q1', usuario, p)).rejects.toThrow(
+      'más nuevo',
+    );
+    expect(outlook.borradorParaEnviar).not.toHaveBeenCalled();
+  });
+
+  it('en el laboratorio no se toca ningún buzón, pero se anota', async () => {
+    const { s, outlook, bitacora } = armar();
+    outlook.buscar.mockResolvedValue([NUESTRO]);
+    const r = await s.enviarRevisado('q1', usuario, { ...p, deVerdad: false });
+    expect(outlook.borradorParaEnviar).not.toHaveBeenCalled();
+    expect(outlook.enviar).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ buzon: CONTACTO, hilo_id: 'h612' });
+    expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledTimes(1);
+  });
+
+  it('si no se pudo enviar, no deja el borrador botado', async () => {
+    const { s, outlook } = armar({ ensayo: false });
+    outlook.buscar.mockResolvedValue([NUESTRO]);
+    outlook.enviar.mockRejectedValue(new Error('sin red'));
+    await expect(s.enviarRevisado('q1', usuario, p)).rejects.toThrow();
+    expect(outlook.botarBorrador).toHaveBeenCalledWith(CONTACTO, 'inm1');
   });
 });

@@ -231,30 +231,6 @@ export const generarConIA = async (quotationId: string) =>
 
 // ---- «✉ Generar seguimiento» (17-10-2026, doc 18) ----
 
-/** Una cotización cuyo próximo contacto venció y es por correo. */
-export type SeguimientoPendiente = {
-  id: string;
-  quotation_number: number;
-  estado: string;
-  cliente: string;
-  tipo_evento: string | null;
-  /** AAAA-MM-DD del compromiso vencido. */
-  proximo: string;
-  dias_vencido: number;
-  nota: string;
-  /** El borrador de la IA que espera en Outlook a que alguien lo envíe
-   *  (doc 18 §9). Opcional: un motor anterior no lo manda. */
-  borrador?: BorradorEnEspera | null;
-};
-
-/** Un borrador de la IA que todavía no sale de Outlook. */
-export type BorradorEnEspera = {
-  buzon: string;
-  enlace: string | null;
-  /** ISO: cuándo quedó. */
-  creado: string;
-};
-
 /** Lo que encontró el motor al mirar Outlook. */
 export type RevisionDeSeguimientos = {
   revisados: number;
@@ -262,27 +238,6 @@ export type RevisionDeSeguimientos = {
    *  descartó. */
   cambiaron: string[];
 };
-
-/** Lo que dejó el motor: un borrador en Outlook, o por qué se saltó. */
-export type ResultadoDelSeguimiento = {
-  quotation_number: number;
-  accion: "borrador" | "saltada";
-  motivo: string | null;
-  buzon: string | null;
-  modo: "seguimiento" | "responder" | "nuevo" | null;
-  /** Para abrir el borrador en Outlook web. */
-  enlace: string | null;
-  angulo: string | null;
-  segundos: number;
-  costo_usd: number | null;
-};
-
-/** Las que piden seguimiento por correo hoy, las más vencidas primero. */
-export const getSeguimientosPendientes = async () =>
-  (await apiRequest(
-    `${API_ROUTES.QUOTATIONS}/seguimiento/pendientes`,
-    "GET",
-  )) as SeguimientoPendiente[];
 
 /** Al abrir Cotizaciones (doc 18 §9): el motor le pregunta a Outlook si los
  *  borradores que esperan ya salieron y, si salieron, anota el envío. */
@@ -292,15 +247,6 @@ export const revisarSeguimientos = async () =>
     "POST",
     {},
   )) as RevisionDeSeguimientos;
-
-/** El motor escribe el seguimiento con IA y lo deja de BORRADOR en el hilo
- *  del cliente (o en un correo nuevo). Nunca envía. */
-export const generarSeguimiento = async (quotationId: string) =>
-  (await apiRequest(
-    `${API_ROUTES.QUOTATIONS}/${quotationId}/seguimiento`,
-    "POST",
-    {},
-  )) as ResultadoDelSeguimiento;
 
 // ---- Choques de fecha (18-10-2026, mapa 02 §5.6) ----
 

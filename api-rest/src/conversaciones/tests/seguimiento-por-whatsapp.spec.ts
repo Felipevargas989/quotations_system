@@ -1,9 +1,12 @@
+import { sumarDias } from 'src/quotations/generar/fechas';
+import { fechaEnChile } from 'src/quotations/seguimiento/elegibles';
 import {
   mensajeDe,
   notaDeEnviado,
   notaDeNoLlego,
-  porQueNoVaPorWhatsapp,
+  repartir,
   yaSeLeEnvio,
+  type LoQueSeSabe,
 } from '../seguimiento/reglas';
 import { SeguimientoPorWhatsappService } from '../seguimiento/seguimiento-por-whatsapp.service';
 import type {
@@ -50,23 +53,89 @@ const SOLO_FIJO = {
   clients: { ...Q.clients!, client_contacts: [] },
 };
 
-describe('a cuál le toca WhatsApp', () => {
-  const no = (q: CotizacionParaEscribir, n: NotaDeUna[]) =>
-    porQueNoVaPorWhatsapp(q, n, HOY);
+describe('en qué grupo va cada una', () => {
+  const va = (
+    q: CotizacionParaEscribir,
+    notas: NotaDeUna[],
+    mas: Partial<LoQueSeSabe> = {},
+  ) =>
+    repartir(q, {
+      notas,
+      hoy: HOY,
+      conTope: false,
+      borradorEn: null,
+      escribio: null,
+      hayWhatsapp: true,
+      ...mas,
+    });
+  const hechos = (...dias: string[]) =>
+    dias.map((d) =>
+      nota({ created_at: `${d}T12:00:00Z`, note: 'Se realiza seguimiento.' }),
+    );
 
-  it('vencido y por WhatsApp', () => expect(no(Q, [nota()])).toBeNull());
-  it('por correo, primero el correo', () =>
-    expect(no(Q, [nota({ tipo: 'correo' })])).toContain('por correo'));
-  it('por correo, pero no tiene: WhatsApp', () =>
-    expect(no(SIN_CORREO, [nota({ tipo: 'correo' })])).toBeNull());
-  it('una llamada se llama', () =>
-    expect(no(SIN_CORREO, [nota({ tipo: 'llamada' })])).toContain('llamada'));
-  it('sin vencer, no', () =>
-    expect(no(Q, [nota({ next_contact_date: HOY })])).toContain('no vence'));
-  it('un teléfono fijo no sirve', () =>
-    expect(no(SOLO_FIJO, [nota()])).toContain('celular'));
-  it('si el evento pasó, no', () =>
-    expect(no({ ...Q, event_date: '2026-12-17' }, [nota()])).toContain('pasó'));
+  it('con correo, siempre correo, aunque la nota diga WhatsApp', () =>
+    expect(va(Q, [nota()])).toMatchObject({ grupo: 'enviar', via: 'correo' }));
+  it('sin correo, WhatsApp', () =>
+    expect(va(SIN_CORREO, [nota({ tipo: 'correo' })])).toMatchObject({
+      grupo: 'enviar',
+      via: 'whatsapp',
+    }));
+  it('sin correo ni celular, se dice', () =>
+    expect(
+      va({ ...SOLO_FIJO, clients: { ...SOLO_FIJO.clients, email: null } }, [
+        nota(),
+      ])?.motivo,
+    ).toBe('Falta un correo o un celular'));
+  it('con tres sin respuesta, se llama o se da de baja', () =>
+    expect(
+      va(Q, hechos('2026-11-30', '2026-12-08', '2026-12-15')),
+    ).toMatchObject({
+      grupo: 'llamar',
+      van: 3,
+      motivo: 'Lleva 3 seguimientos y no responde',
+    }));
+  it('una llamada vencida se llama', () =>
+    expect(va(Q, [nota({ tipo: 'llamada' })])?.motivo).toBe(
+      'Tocaba llamar el 20-12',
+    ));
+  it('si se le escribió hace menos de una semana, se espera', () =>
+    expect(va(Q, hechos('2026-12-25'))).toMatchObject({
+      grupo: 'todavia_no',
+      motivo: 'Se le escribió el 25-12: desde el 01-01',
+    }));
+  it('la 815: su evento es mañana, no se espera', () =>
+    expect(
+      va({ ...Q, event_date: '2026-12-28' }, hechos('2026-12-25')),
+    ).toMatchObject({
+      grupo: 'llamar',
+      motivo: 'Se le escribió el 25-12 y su evento es el 28-12',
+    }));
+  it('sin correo y con el WhatsApp sin contestar, se llama', () =>
+    expect(
+      va(SIN_CORREO, [
+        nota({ created_at: '2026-12-10T12:00:00Z', note: notaDeEnviado('x') }),
+      ]),
+    ).toMatchObject({ grupo: 'llamar' }));
+  it('si escribió esta semana, se sigue en su chat', () =>
+    expect(
+      va(Q, hechos('2026-11-30', '2026-12-08', '2026-12-15'), {
+        escribio: { en: '2026-12-26T12:00:00Z', chat: 44 },
+      }),
+    ).toMatchObject({ grupo: 'todavia_no', chat: 44 }));
+  it('un tope, un borrador o un cambio pedido frenan', () => {
+    expect(va(Q, [nota()], { conTope: true })?.grupo).toBe('todavia_no');
+    expect(va(Q, [nota()], { borradorEn: 'contacto@x.cl' })?.motivo).toContain(
+      'contacto@',
+    );
+    expect(
+      va(Q, [nota({ note: 'Cliente pide modificar la cotización' })])?.motivo,
+    ).toContain('cambio');
+  });
+  it('sin vencer, con el evento pasado o ya aceptada, no aparece', () => {
+    expect(va(Q, [nota({ next_contact_date: HOY })])).toBeNull();
+    expect(va({ ...Q, event_date: '2026-12-17' }, [nota()])).toBeNull();
+    expect(va({ ...Q, quotation_status: 'aceptada' }, [nota()])).toBeNull();
+  });
 });
 
 describe('el mensaje', () => {
@@ -107,7 +176,6 @@ describe('enviar', () => {
     o: {
       notas?: NotaDeUna[];
       escribir?: object;
-      conversaron?: boolean;
       chats?: object[];
       belia?: string;
       fallidos?: object[];
@@ -116,10 +184,8 @@ describe('enviar', () => {
     const repo = {
       cotizacion: () => Promise.resolve(Q),
       porNumero: () => Promise.resolve(Q),
-      vivas: () => Promise.resolve([Q]),
       notas: jest.fn().mockResolvedValue(o.notas ?? [nota()]),
       chats: () => Promise.resolve(o.chats ?? []),
-      conversaron: () => Promise.resolve(!!o.conversaron),
       fallidos: () => Promise.resolve(o.fallidos ?? []),
     };
     const chats = {
@@ -155,7 +221,6 @@ describe('enviar', () => {
         exigirElTipo: () => Promise.resolve(),
         tiposDelCargo: () => Promise.resolve(null),
       } as never,
-      { cotizacionesConTope: () => Promise.resolve(new Set()) } as never,
       { setContext: jest.fn(), error: jest.fn() } as never,
     );
     return { s, chats, nuevo, bitacora };
@@ -163,13 +228,16 @@ describe('enviar', () => {
 
   it('sale, se anota, cierra el compromiso y queda con Bela', async () => {
     const { s, chats, bitacora } = armar();
-    expect(await s.enviar(USUARIO, 'q1', { tanda: true })).toMatchObject({
+    expect(await s.enviar(USUARIO, 'q1')).toMatchObject({
       accion: 'enviado',
       chat: 7,
     });
     expect(bitacora.crearComoBeliaAPedidoDe).toHaveBeenCalledWith(
       USUARIO,
-      expect.objectContaining({ tipo: 'whatsapp', next_contact_date: null }),
+      expect.objectContaining({
+        tipo: 'llamada',
+        next_contact_date: sumarDias(fechaEnChile(), 7),
+      }),
     );
     expect(bitacora.update.mock.calls[0]).toContain(9);
     expect(chats.cambiar).toHaveBeenCalledWith(
@@ -205,13 +273,6 @@ describe('enviar', () => {
     const { s, nuevo } = armar();
     await Promise.all([s.enviar(USUARIO, 'q1'), s.enviar(USUARIO, 'q1')]);
     expect(nuevo.escribir).toHaveBeenCalledTimes(1);
-  });
-
-  it('en la tanda, si ya conversan, no', async () => {
-    const { s, nuevo } = armar({ conversaron: true });
-    const r = await s.enviar(USUARIO, 'q1', { tanda: true });
-    expect(r.motivo).toContain('conversación');
-    expect(nuevo.escribir).not.toHaveBeenCalled();
   });
 
   it('si no salió, no se anota como enviado', async () => {

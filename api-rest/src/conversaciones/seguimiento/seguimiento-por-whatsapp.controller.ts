@@ -17,10 +17,6 @@ import { SeguimientoPorWhatsappService } from './seguimiento-por-whatsapp.servic
 class EnviarSeguimientoDto {
   @IsOptional()
   @IsBoolean()
-  tanda?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
   otra_vez?: boolean;
 }
 
@@ -31,11 +27,6 @@ class EnviarSeguimientoDto {
 @Controller('conversaciones/seguimiento')
 export class SeguimientoPorWhatsappController {
   constructor(private readonly seguimiento: SeguimientoPorWhatsappService) {}
-
-  @Get('pendientes')
-  pendientes(@CurrentUser() user: User) {
-    return this.seguimiento.pendientes(user);
-  }
 
   @Post('revisar')
   revisar(@CurrentUser() user: User) {

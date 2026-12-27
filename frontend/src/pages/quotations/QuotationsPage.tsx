@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   Filter,
+  Mail,
   MessageSquare,
   Plus,
   Search,
@@ -21,14 +22,10 @@ import { getFollowupsMap } from "../../services/quotationFollowups.service";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "../../components/toast/Toast";
 import QuotationViewer from "../../components/QuotationViewer";
-import { ROLE_GROUPS, tieneDerecho } from "../../constants/permissions";
+import { ROLE_GROUPS } from "../../constants/permissions";
 import AvisoDeChoque from "../../components/AvisoDeChoque";
-import BotonDeWhatsapp from "../../components/BotonDeWhatsapp";
-import BotonSeguimientoIA from "../../components/BotonSeguimientoIA";
-import GenerarSeguimientos, {
-  ConfirmarSeguimientos,
-} from "../../components/GenerarSeguimientos";
-import ResultadosDeSeguimiento from "../../components/ResultadosDeSeguimiento";
+import BotonDeSeguimiento from "../../components/BotonDeSeguimiento";
+import RevisarSeguimientos from "../../components/RevisarSeguimientos";
 import { useChoquesDeFecha } from "../../hooks/useChoquesDeFecha";
 import { useSeguimientoConIA } from "../../hooks/useSeguimientoConIA";
 import PaymentPlanEditor from "../../components/PaymentPlanEditor";
@@ -149,16 +146,15 @@ export default function QuotationsPage() {
   // Recepción ve el tablero pero no cotiza (12-08): sin esto, el botón
   // la mandaba a una ruta que la rebota.
   const puedeEditar = permisos.includes("cotizaciones");
-  // «✉ Generar seguimiento» (17-10-2026, doc 18): quien vende, en la
-  // empresa con el módulo propio. El motor dice cuáles vencieron por correo.
-  const conSeguimientoIA =
-    puedeEditar && tieneDerecho(company, "seguimiento_con_ia");
-  const seguimientoIA = useSeguimientoConIA({ conLista: conSeguimientoIA });
-  const pendientesIA = new Set(seguimientoIA.pendientes.map((p) => p.id));
+  // «Generar seguimientos» (doc 28 §91): el motor dice a quién le toca hoy.
+  const seguimientos = useSeguimientoConIA();
+  const porHacer = seguimientos.filas.filter(
+    (f) => f.grupo !== "todavia_no",
+  ).length;
+  const [revisandoSeguimientos, setRevisandoSeguimientos] = useState(false);
   // Topes de calendario con una aceptada (18-10-2026, mapa 02 §5.6): el
   // tope lo ve todo el tablero; «Sí, puede seguir» es de quien vende.
   const choquesDeFecha = useChoquesDeFecha();
-  const [confirmandoSeguimientos, setConfirmandoSeguimientos] = useState(false);
   // Post-Venta vive detrás de "payments" (operaciones para arriba).
   const puedeVerPostVenta = permisos.includes("postventa");
   // Umbral de alto valor (migración 60): 💎 en las tarjetas.
@@ -872,12 +868,16 @@ export default function QuotationsPage() {
             </button>
           )}
           <div className="flex items-center gap-3 ml-auto">
-            {conSeguimientoIA && (
-              <GenerarSeguimientos
-                seguimiento={seguimientoIA}
-                confirmando={confirmandoSeguimientos}
-                onConfirmando={setConfirmandoSeguimientos}
-              />
+            {seguimientos.filas.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRevisandoSeguimientos(true)}
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-violet-600 bg-white px-4 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50"
+                title="Ver qué se le escribe a cada uno, con su hilo, y enviarlo"
+              >
+                <Mail size={16} aria-hidden />
+                Generar seguimientos ({porHacer})
+              </button>
             )}
             {/* Sin permiso de edición no hay botón: no se ofrecen
                 puertas cerradas (12-08). Recepción mira el tablero pero
@@ -893,14 +893,6 @@ export default function QuotationsPage() {
             )}
           </div>
         </div>
-        {/* La pregunta de «Generar seguimientos», en su franja: nada se
-            corre de lugar mientras se decide. */}
-        {conSeguimientoIA && confirmandoSeguimientos && (
-          <ConfirmarSeguimientos
-            seguimiento={seguimientoIA}
-            onCerrar={() => setConfirmandoSeguimientos(false)}
-          />
-        )}
         <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3">
           <div className="flex-1 min-w-[240px] relative">
             <Search
@@ -1003,10 +995,12 @@ export default function QuotationsPage() {
         </div>
       </div>
 
-      <ResultadosDeSeguimiento
-        resultados={seguimientoIA.resultados}
-        onCerrar={seguimientoIA.limpiar}
-      />
+      {revisandoSeguimientos && (
+        <RevisarSeguimientos
+          filas={seguimientos.filas}
+          onCerrar={() => setRevisandoSeguimientos(false)}
+        />
+      )}
 
       {/* Tablero (Etapa 2): el embudo vivo en 3 columnas. Sin arrastre
           por ahora — el estado se cambia con la píldora de siempre. */}
@@ -1197,36 +1191,10 @@ export default function QuotationsPage() {
                               void choquesDeFecha.seguir(lista)
                             }
                           />
-                          {conSeguimientoIA &&
-                            pendientesIA.has(quotation.id) &&
-                            (seguimientoIA.viaDe(quotation.id) === "whatsapp" &&
-                            !seguimientoIA.resultadoDe(quotation.id) ? (
-                              <BotonDeWhatsapp
-                                donde="tarjeta"
-                                id={quotation.id}
-                                numero={quotation.quotation_number}
-                              />
-                            ) : (
-                              <BotonSeguimientoIA
-                                compacto
-                                trabajando={
-                                  seguimientoIA.trabajando === quotation.id
-                                }
-                                ocupado={seguimientoIA.ocupado}
-                                resultado={seguimientoIA.resultadoDe(
-                                  quotation.id,
-                                )}
-                                enEspera={seguimientoIA.borradorDe(
-                                  quotation.id,
-                                )}
-                                onGenerar={() =>
-                                  void seguimientoIA.generar({
-                                    id: quotation.id,
-                                    numero: quotation.quotation_number,
-                                  })
-                                }
-                              />
-                            ))}
+                          <BotonDeSeguimiento
+                            compacto
+                            fila={seguimientos.de(quotation.id)}
+                          />
                           <button
                             onClick={(e) => {
                               e.stopPropagation();

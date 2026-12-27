@@ -2647,3 +2647,27 @@ WhatsApp»*. Rama `seguimiento-por-whatsapp`, sin migración.
 - **Si WhatsApp avisa después que no lo entregó,** al abrir Cotizaciones se anota y el contacto
   vuelve a quedar pendiente: por correo si tiene, y si no, con una llamada.
 - A una aceptada no se le pregunta si le interesa: sale la plantilla «Cotización o reserva».
+
+## 91. «Revisar seguimientos»: qué se le escribe a cada uno (27-12-2026)
+
+Felipe: *«que me muestre como un modal, así como revisar qué cosas se le va a escribir a cada uno con
+su hilo de conversación, enviarlo (…) y yo pueda ver el correo a través del módulo de
+comunicaciones»*. Rama `revisar-seguimientos`, sin migración. Cambia del §90 a quién le escribe
+«Generar seguimientos».
+
+- **Una ventana con tres grupos,** de las que tienen el próximo contacto vencido:
+  1. *Se envían ahora*: el correo que escribió Bela, que se puede corregir, con su hilo; o el
+     WhatsApp, con el texto que aprobó Meta. Cada uno con su casilla.
+  2. *No responden: llamar o dar de baja*: 3 o más seguimientos sin respuesta, una llamada vencida,
+     un WhatsApp sin contestar y sin correo, o el evento cae antes de cumplir la semana de espera.
+     «Llamar» la agenda para hoy; «Dar de baja» la pasa a Rechazada por «No respondió», sin
+     escribirle al cliente. Siempre lo decide una persona.
+  3. *Todavía no*, con su porqué: menos de 7 días del último, pidió un cambio, tope de calendario,
+     un borrador esperando, escribió esta semana, o falta un correo o un celular.
+- **Con correo va siempre por correo,** aunque el próximo contacto diga WhatsApp. WhatsApp, solo si
+  no tiene.
+- **El correo enviado abre su chat** en Comunicaciones, con el hilo anterior, el cliente y una nota
+  (`correo/hilo-al-chat.service.ts`). Si el buzón no se atiende ahí (felipe@), no hay chat.
+- **Se mira todo de nuevo al enviar:** si alguien le escribió mientras se revisaba, no sale.
+- El WhatsApp que no contestan vuelve a la lista a la semana, con una llamada.
+- El botón de la tarjeta y el de la ficha abren la misma ventana con esa sola cotización.

@@ -125,23 +125,47 @@ export class SeguimientoPorWhatsappRepository {
     return data ?? [];
   }
 
-  /** ¿Hubo mensajes, de cualquiera de los dos, desde entonces? */
-  async conversaron(
-    chats: number[],
+  /** Los chats donde escribió alguien desde entonces, el más nuevo primero. */
+  async escribieron(
     companyId: number,
     desde: string,
-  ): Promise<boolean> {
-    if (!chats.length) return false;
+  ): Promise<
+    {
+      id: number;
+      client_id: string | null;
+      contacto_id_externo: string;
+      ultimo_del_cliente_en: string;
+    }[]
+  > {
     const { data, error } = await this.supabase.client
-      .from('mensajes_de_conversacion')
-      .select('id')
+      .from('conversaciones')
+      .select('id, client_id, contacto_id_externo, ultimo_del_cliente_en')
       .eq('company_id', companyId)
-      .in('conversacion_id', chats)
-      .neq('estado', 'fallo')
-      .gte('enviado_en', desde)
-      .limit(1);
+      .gte('ultimo_del_cliente_en', desde)
+      .order('ultimo_del_cliente_en', { ascending: false })
+      .limit(PAGINA);
     if (error) throw error;
-    return (data ?? []).length > 0;
+    return data ?? [];
+  }
+
+  /** Dónde espera el borrador de antes, por cotización (doc 18 §9). */
+  async borradores(
+    companyId: number,
+    desde: string,
+  ): Promise<Map<string, string>> {
+    const { data, error } = await this.supabase.client
+      .from('seguimientos_con_ia')
+      .select('quotation_id, buzon')
+      .eq('company_id', companyId)
+      .eq('estado', 'borrador')
+      .gte('created_at', desde);
+    if (error) throw error;
+    return new Map(
+      ((data ?? []) as { quotation_id: string; buzon: string }[]).map((b) => [
+        b.quotation_id,
+        b.buzon,
+      ]),
+    );
   }
 
   /** Los que Meta aceptó y después avisó que no llegaron. */
