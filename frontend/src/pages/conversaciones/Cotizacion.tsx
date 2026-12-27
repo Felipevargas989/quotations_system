@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { toast } from "../../components/toast/Toast";
 import {
@@ -33,6 +33,7 @@ export default function Cotizacion({
   readonly onCambio: () => unknown;
 }) {
   const [confirma, setConfirma] = useState(false);
+  const [cierra, setCierra] = useState(false);
   const crear = useMutation({
     mutationFn: () => crearCotizacionDelChat(chat, c.id),
     onError: (e) => toast.error(humanizeApiError(e, "No se pudo crear")),
@@ -49,13 +50,18 @@ export default function Cotizacion({
   });
   const descartar = useMutation({
     mutationFn: () => descartarCotizacionDelChat(chat, c.id),
-    onError: (e) => toast.error(humanizeApiError(e, "No se pudo descartar")),
-    onSettled: onCambio,
+    onError: (e) => toast.error(humanizeApiError(e, "No se pudo quitar")),
+    onSettled: () => {
+      setCierra(false);
+      return onCambio();
+    },
   });
   const ocupada = crear.isPending || enviar.isPending || descartar.isPending;
   const q = c.cotizacion;
   const personas = c.adultos + c.ninos;
   const estado = crear.isPending ? "armando" : c.estado;
+  // Salió por correo: queda por si también se la quieren mandar por aquí.
+  const yaSalio = estado === "lista" && !!q && q.estado !== "solicitada";
 
   return (
     <section
@@ -64,7 +70,7 @@ export default function Cotizacion({
     >
       <p className="flex items-center gap-1.5 text-xs font-medium text-blue-800">
         <FileText className="w-3.5 h-3.5 shrink-0" />
-        {CABECERA[estado]}
+        {yaSalio ? "Cotización ya enviada" : CABECERA[estado]}
         {q && ` · N° ${String(q.numero)}`}
         <span className="flex-1" />
         {!!q?.total && (
@@ -72,7 +78,31 @@ export default function Cotizacion({
             ${q.total.toLocaleString("es-CL")}
           </span>
         )}
+        {estado === "lista" && (
+          <button
+            type="button"
+            aria-label="Quitar del chat"
+            title="Quitar del chat (la cotización sigue en Eventia)"
+            disabled={ocupada || !c.se_puede}
+            onClick={() => (yaSalio ? descartar.mutate() : setCierra(true))}
+            className="p-1 rounded text-gray-500 hover:bg-blue-100 hover:text-gray-900 disabled:opacity-50"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </p>
+      {cierra && (
+        <div className="mt-2">
+          <ConfirmInline
+            question="Todavía no se le envía. Queda en Eventia, pero sale del chat. ¿Quitarla?"
+            yesLabel="Sí, quitar"
+            tono="normal"
+            busy={ocupada}
+            onYes={() => descartar.mutate()}
+            onNo={() => setCierra(false)}
+          />
+        </div>
+      )}
       <p className="mt-1 text-gray-900">
         {c.tipo_evento} · {diaDeEstadia(c.fecha)}
         {c.fecha_termino && ` al ${diaDeEstadia(c.fecha_termino)}`} · {personas}{" "}
