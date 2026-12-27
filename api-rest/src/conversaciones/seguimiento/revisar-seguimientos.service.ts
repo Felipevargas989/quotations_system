@@ -264,6 +264,7 @@ export class RevisarSeguimientosService {
         para: e.para,
         copia: e.cc,
         nombre: aQuienEscribirle(q).nombre || null,
+        autor: { id: user.id, nombre: user.full_name ?? 'Equipo' },
       });
       if (!chat) return null;
       await this.chats.anotar(chat, empresa, notaParaElChat(q), {
