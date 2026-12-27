@@ -39,7 +39,7 @@ export default function LlamarODarDeBaja({
     mutationFn: () =>
       createFollowup({
         quotation_id: fila.id,
-        note: `Se agenda una llamada para hoy: ${fila.motivo ?? ""}.`,
+        note: "Se agenda una llamada para hoy.",
         tipo: "llamada",
         next_contact_date: hoyEnChile(),
       }),

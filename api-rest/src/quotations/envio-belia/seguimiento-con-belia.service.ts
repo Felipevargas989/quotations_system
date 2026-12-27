@@ -27,7 +27,11 @@ import {
   porQueNoEntraAPedido,
   type NotaDeBitacora,
 } from '../seguimiento/elegibles';
-import { notaDelEnvio, proximoTrasElEnvio } from '../seguimiento/envio';
+import {
+  notaDelEnvio,
+  proximoTrasElEnvio,
+  SEGUIMIENTOS_ANTES_DE_LLAMAR,
+} from '../seguimiento/envio';
 import {
   copiasDelHilo,
   decidirHilo,
@@ -246,10 +250,11 @@ export class SeguimientoConBeliaService {
       soloLeer,
     );
     const { decision, buzon } = donde;
+    if (decision.modo === 'saltar') return saltada(decision.motivo);
     let delHilo: SeguimientoEscrito['hilo'] = [];
     let sinRespuesta = seguimientosDe(notas).van;
     try {
-      if (decision.modo === 'seguimiento' || decision.modo === 'responder') {
+      if (decision.modo !== 'nuevo') {
         // Los de WhatsApp están solo en la bitácora; los que el equipo mandó
         // sin anotar, solo en el hilo.
         sinRespuesta = Math.max(
@@ -260,6 +265,11 @@ export class SeguimientoConBeliaService {
             esDeEventia: (c) => outlook.esDeEventia(c),
           }),
         );
+        // Al revisarlos ya no se escribe otro: ni se le pide a la IA.
+        if (soloLeer && sinRespuesta >= SEGUIMIENTOS_ANTES_DE_LLAMAR)
+          return saltada(
+            `toca llamar: lleva ${sinRespuesta} seguimientos y no responde.`,
+          );
         delHilo = await Promise.all(
           decision.hilo
             .filter((m) => !m.borrador)
@@ -273,7 +283,6 @@ export class SeguimientoConBeliaService {
     } catch (e) {
       throw this.errorDeOutlook(e, q.quotation_number);
     }
-    if (decision.modo === 'saltar') return saltada(decision.motivo);
 
     const contacto =
       q.clients?.client_contacts?.find((c) => c.id === q.client_contact_id) ??

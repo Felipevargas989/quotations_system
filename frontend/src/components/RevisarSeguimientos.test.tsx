@@ -72,6 +72,7 @@ const abrir = (...filas: FilaDeSeguimiento[]) =>
 beforeEach(() => {
   escribir.mockResolvedValue({
     motivo: null,
+    grupo: "enviar",
     correo: {
       buzon: "contacto@valledelsolquillon.cl",
       para: "ana@example.com",
@@ -143,6 +144,18 @@ it("a quien no responde se le llama", async () => {
   expect(anotar).toHaveBeenCalledWith(
     expect.objectContaining({ quotation_id: "q3", tipo: "llamada" }),
   );
+});
+
+it("si Bela lee el hilo y toca llamar, cambia de grupo", async () => {
+  escribir.mockResolvedValue({
+    motivo: "toca llamar: lleva 3 seguimientos y no responde.",
+    grupo: "llamar",
+    correo: null,
+  });
+  abrir(fila({}));
+  expect(await screen.findByText(/No responden/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Dar de baja" })).toBeVisible();
+  expect(screen.queryByText("Se envían ahora")).not.toBeInTheDocument();
 });
 
 it("dar de baja pide confirmar", async () => {

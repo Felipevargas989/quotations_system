@@ -64,10 +64,7 @@ export default function RevisarSeguimientos({
   const [enviando, setEnviando] = useState(false);
   const [turno, setTurno] = useState(A_LA_VEZ);
 
-  const enviar = filas.filter((f) => f.grupo === "enviar");
-  const llamar = filas.filter((f) => f.grupo === "llamar");
-  const todaviaNo = filas.filter((f) => f.grupo === "todavia_no");
-  const deCorreo = enviar.filter((f) => f.via === "correo");
+  const deCorreo = filas.filter((f) => f.via === "correo");
   const escritos = useQueries({
     queries: deCorreo.map((f, i) => ({
       queryKey: ["seguimiento-escrito", f.id],
@@ -85,6 +82,14 @@ export default function RevisarSeguimientos({
 
   const escritoDe = (id: string) =>
     escritos[deCorreo.findIndex((f) => f.id === id)];
+  // Bela leyó el hilo y a algunas les toca otra cosa.
+  const repartidas = filas.map((f) => {
+    const e = escritoDe(f.id)?.data;
+    return e?.motivo ? { ...f, grupo: e.grupo, motivo: e.motivo } : f;
+  });
+  const enviar = repartidas.filter((f) => f.grupo === "enviar");
+  const llamar = repartidas.filter((f) => f.grupo === "llamar");
+  const todaviaNo = repartidas.filter((f) => f.grupo === "todavia_no");
   const textoDe = (id: string) =>
     textos[id] ?? escritoDe(id)?.data?.correo?.texto ?? "";
   const salen = enviar.filter(

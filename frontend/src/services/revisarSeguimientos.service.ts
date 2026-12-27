@@ -46,6 +46,8 @@ export interface CorreoEscrito {
 export interface EscritoPorBela {
   /** Por qué no lo escribió. */
   motivo: string | null;
+  /** Al leer el hilo puede tocarle otra cosa que lo que decía la lista. */
+  grupo: FilaDeSeguimiento["grupo"];
   correo: CorreoEscrito | null;
 }
 

@@ -151,10 +151,6 @@ export default function PorEnviar({
           />
           <p className="text-xs text-gray-500">La firma se agrega sola.</p>
         </>
-      ) : escrito?.data?.motivo ? (
-        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          No se escribió: {escrito.data.motivo}
-        </p>
       ) : escrito?.isError ? (
         <p className="mt-2 text-xs text-red-700">
           {humanizeApiError(escrito.error, "No se pudo escribir.")}

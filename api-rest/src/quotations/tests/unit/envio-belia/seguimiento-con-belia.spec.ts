@@ -360,6 +360,23 @@ describe('SeguimientoConBeliaService.enviarRevisado', () => {
     deVerdad: true,
   };
 
+  it('con tres sin respuesta en el hilo, no se escribe otro', async () => {
+    const { s, outlook } = armar({ ensayo: false });
+    outlook.buscar.mockResolvedValue([
+      NUESTRO,
+      correo('m2', CONTACTO, '2026-11-27T12:00:00Z'),
+      correo('m3', CONTACTO, '2026-12-04T12:00:00Z'),
+    ]);
+    const r = await s.escribir('q1', usuario, {
+      aPedido: true,
+      soloLeer: true,
+    });
+    expect(r).toMatchObject({
+      motivo: expect.stringContaining('toca llamar: lleva 3') as string,
+    });
+    expect(outlook.leerTexto).not.toHaveBeenCalled();
+  });
+
   it('sale sobre el último correo del hilo y queda anotado', async () => {
     const { s, outlook, bitacora } = armar({ ensayo: false });
     outlook.buscar.mockResolvedValue([NUESTRO]);
