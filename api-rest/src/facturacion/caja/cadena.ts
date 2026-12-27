@@ -36,7 +36,9 @@ export interface CadenaDelTurno {
 
 export const cadenaDelTurno = (
   cerrado: boolean,
-  lineas: Pick<LineaDelCuadre, 'medio' | 'esperado' | 'declarado'>[],
+  lineas: (Pick<LineaDelCuadre, 'medio' | 'esperado' | 'declarado'> &
+    // §9.89: en tarjetas y transferencias manda lo validado.
+    Partial<Pick<LineaDelCuadre, 'validado'>>)[],
 ): CadenaDelTurno => {
   const efectivo = lineas.find((l) => l.medio === 'efectivo');
   if (!cerrado || !efectivo || efectivo.declarado == null)
@@ -52,7 +54,7 @@ export const cadenaDelTurno = (
     cerro_con: efectivo.declarado,
     diferencia_efectivo: efectivo.declarado - efectivo.esperado,
     diferencia_otros: otros.reduce(
-      (s, l) => s + ((l.declarado ?? 0) - l.esperado),
+      (s, l) => s + ((l.validado ?? l.declarado ?? 0) - l.esperado),
       0,
     ),
   };
@@ -60,7 +62,7 @@ export const cadenaDelTurno = (
 
 export interface FilaParaElResumen {
   abierta_en: string;
-  estado: 'abierta' | 'por_revisar' | 'revisada';
+  estado: 'abierta' | 'por_revisar' | 'observada' | 'revisada';
   diferencia_efectivo: number | null;
   apertura: AperturaComparada | null;
   /** §9.58: lo que el turno SIGUIENTE de la misma caja abrió de más sobre
@@ -110,7 +112,10 @@ export const resumenDeLaCadena = (
         (f.apertura && f.apertura.diferencia < 0 ? f.apertura.diferencia : 0),
       0,
     ),
-    por_revisar: enLaVentana.filter((f) => f.estado === 'por_revisar').length,
+    // §9.89: la observada sigue sin resolverse.
+    por_revisar: enLaVentana.filter(
+      (f) => f.estado === 'por_revisar' || f.estado === 'observada',
+    ).length,
   };
 };
 

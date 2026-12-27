@@ -14,6 +14,7 @@ import {
 } from "../../services/caja.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import FormularioDelMovimiento from "./FormularioDelMovimiento";
+import { diaYHora, hora } from "./horaDelCierre";
 import { movimientosDe, TIPO } from "./tipoDeMovimiento";
 import { Seccion } from "./PiezasDelDocumento";
 import TraerPagoDeEvento from "./TraerPagoDeEvento";
@@ -28,14 +29,6 @@ import TraerPagoDeEvento from "./TraerPagoDeEvento";
 // declaró recepción no se toca; cada cambio queda escrito debajo.
 
 const clp = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
-const hora = (iso: string) =>
-  new Date(iso).toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-/** «16-12 09:40»: lo de después del cierre puede ser de otro día. */
-const diaYHora = (iso: string) =>
-  `${new Date(iso).toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit" })} ${hora(iso)}`;
 
 /** Lo que decía antes de una corrección: solo lo que cambió de vista. */
 const loDeAntes = (

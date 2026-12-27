@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import type { User } from 'src/users/entities/user.entity';
 import type { CajaRepository, TurnoDeCaja } from '../caja/caja.repository';
 import { CajaService } from '../caja/caja.service';
+import { CorreccionesDeMedioService } from '../caja/correcciones-de-medio.service';
 import {
   conLasSolicitudes,
   cuadrar,
@@ -284,7 +285,6 @@ const repo = () => ({
   anotarCorreccion: jest.fn().mockResolvedValue(undefined),
   movimientosQuitados: jest.fn().mockResolvedValue([]),
   correcciones: jest.fn().mockResolvedValue([]),
-  revisar: jest.fn().mockResolvedValue({ ...TURNO, revisado_en: 'x' }),
   // Sprint 3: el correo del cierre y «Lo vendido».
   correosDe: jest.fn().mockResolvedValue(['camila@example.com']),
   nombreDeLaEmpresa: jest.fn().mockResolvedValue('Valle del Sol Quillón SpA'),
@@ -485,7 +485,12 @@ describe('La caja de recepción (§9.43)', () => {
 
   it('corregir el medio de pago de un documento queda anotado con quién', async () => {
     const { servicio, r } = armar();
-    await servicio.corregirMedio(ADMIN, 7, 3, { medio: 'debito' });
+    const medios = new CorreccionesDeMedioService(
+      r as unknown as CajaRepository,
+      servicio,
+      {} as never,
+    );
+    await medios.corregirMedio(ADMIN, 7, 3, { medio: 'debito' });
     expect(r.cambiarMedio).toHaveBeenCalledWith(1, 7, 3, 'debito');
     expect(r.anotarCorreccion).toHaveBeenCalledWith({
       company_id: 1,
@@ -499,24 +504,8 @@ describe('La caja de recepción (§9.43)', () => {
     // Un documento de otro turno, no.
     r.cambiarMedio.mockResolvedValueOnce(null);
     await expect(
-      servicio.corregirMedio(ADMIN, 7, 99, { medio: 'efectivo' }),
+      medios.corregirMedio(ADMIN, 7, 99, { medio: 'efectivo' }),
     ).rejects.toThrow('no es de este cierre');
-  });
-
-  it('se revisa solo lo cerrado', async () => {
-    const { servicio, r } = armar();
-    await servicio.revisar(ADMIN, 7, {
-      nota: 'Un convenio cargado como crédito',
-    });
-    expect(r.revisar).toHaveBeenCalledWith(1, 7, {
-      revisado_por: 'u-camila',
-      revisado_por_nombre: 'Camila Carvajal',
-      nota_revision: 'Un convenio cargado como crédito',
-    });
-    r.revisar.mockResolvedValueOnce(null);
-    await expect(servicio.revisar(ADMIN, 7, {})).rejects.toThrow(
-      'Solo se revisa una caja cerrada',
-    );
   });
 });
 

@@ -484,6 +484,9 @@ viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
 - **Reservas en otra moneda:** los pesos se escriben (los del voucher) y con
   el pago queda cerrada.
 
+**Con la caja ya cerrada (27-12-2026, doc 19 §9.89):** quien revisa corrige en el
+cierre con qué se pagó la cabaña, o divide el pago en dos medios, sin quitarlo.
+
 ### 7.1 Recepción en tres bloques (Felipe, 16-12-2026)
 
 Felipe: *"debería tener en cabañas como check-in hoy, próximo check-in… y

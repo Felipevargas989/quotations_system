@@ -197,7 +197,7 @@ describe("los cierres de la caja (§9.43)", () => {
     ]);
   });
 
-  it("cada cierre: declarado, según Eventia y la diferencia; se corrige el medio y se marca revisado", async () => {
+  it("cada cierre: declarado, según Eventia y la diferencia; se corrige el medio y se aprueba con diferencia", async () => {
     abrir();
     fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
     expect(await screen.findByText("Sobran $5.000")).toBeInTheDocument();
@@ -213,13 +213,20 @@ describe("los cierres de la caja (§9.43)", () => {
     await waitFor(() =>
       expect(c.corregirMedio).toHaveBeenCalledWith(7, 30, "debito"),
     );
-    fireEvent.change(screen.getByLabelText("Nota de la revisión"), {
+    // §9.89: con diferencia pide el motivo.
+    expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();
+    const aprobar = screen.getByRole("button", {
+      name: "Aprobar con diferencia",
+    });
+    expect(aprobar).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Motivo de la diferencia"), {
       target: { value: "Un convenio cargado como crédito" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Marcar revisado" }));
+    fireEvent.click(aprobar);
     await waitFor(() =>
       expect(c.revisarCierre).toHaveBeenCalledWith(
         7,
+        "con_diferencia",
         "Un convenio cargado como crédito",
       ),
     );

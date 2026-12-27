@@ -18,6 +18,7 @@ import {
   AbrirCajaDto,
   CerrarCajaDto,
   CorregirMedioDto,
+  CorregirPagoDeCabanaDto,
   GastoDeCajaDto,
   IngresoDeCajaDto,
   LoVendidoQueryDto,
@@ -25,9 +26,12 @@ import {
   PagoDeEventoDto,
   RetiroDeCajaDto,
   RevisarCierreDto,
+  ValidarMedioDto,
 } from './caja.dto';
 import { CajaService } from './caja.service';
+import { CorreccionesDeMedioService } from './correcciones-de-medio.service';
 import { MovimientosDelCierreService } from './movimientos-del-cierre.service';
+import { ValidacionDelCierreService } from './validacion-del-cierre.service';
 
 // LA CAJA DE RECEPCIÓN (doc 19 §9.43, sprint 2). Dos permisos, como los
 // aprobó Felipe el 09-11: operar la caja («Caja de recepción», de fábrica
@@ -49,6 +53,8 @@ export class CajaController {
   constructor(
     private readonly caja: CajaService,
     private readonly movimientos: MovimientosDelCierreService,
+    private readonly medios: CorreccionesDeMedioService,
+    private readonly validacion: ValidacionDelCierreService,
   ) {}
 
   /** El estado de la caja, ciego: quien la opera y, desde el 16-11 (doc 19
@@ -152,7 +158,7 @@ export class CajaController {
     @Body() dto: CorregirMedioDto,
     @CurrentUser() user: User,
   ) {
-    return this.caja.corregirMedio(user, id, documentoId, dto);
+    return this.medios.corregirMedio(user, id, documentoId, dto);
   }
 
   /** §9.45: el medio de una solicitud de recepción del turno. */
@@ -165,7 +171,7 @@ export class CajaController {
     @Body() dto: CorregirMedioDto,
     @CurrentUser() user: User,
   ) {
-    return this.caja.corregirMedioDeSolicitud(user, id, solicitudId, dto);
+    return this.medios.corregirMedioDeSolicitud(user, id, solicitudId, dto);
   }
 
   /** §9.86: lo que recepción no supo, anotado con la caja ya cerrada. */
@@ -226,6 +232,32 @@ export class CajaController {
     return this.movimientos.traerPagoDeEvento(user, id, dto);
   }
 
+  /** §9.89: lo validado en débito, crédito o transferencia. */
+  @Permiso('caja_revision')
+  @Patch('cierres/:id/validado')
+  @Roles(...ADMIN_ONLY)
+  validar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ValidarMedioDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.validacion.validar(user, id, dto);
+  }
+
+  /** §9.89: con qué se pagó una cabaña, entera o dividida. */
+  @Permiso('caja_revision')
+  @Patch('cierres/:id/pagos-de-cabanas/:pagoId')
+  @Roles(...ADMIN_ONLY)
+  corregirPago(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('pagoId', ParseIntPipe) pagoId: number,
+    @Body() dto: CorregirPagoDeCabanaDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.validacion.corregirPago(user, id, pagoId, dto);
+  }
+
+  /** §9.89: aprobar, aprobar con diferencia o dejar observada. */
   @Permiso('caja_revision')
   @Post('cierres/:id/revisar')
   @Roles(...ADMIN_ONLY)
@@ -234,6 +266,6 @@ export class CajaController {
     @Body() dto: RevisarCierreDto,
     @CurrentUser() user: User,
   ) {
-    return this.caja.revisar(user, id, dto);
+    return this.validacion.revisar(user, id, dto);
   }
 }
