@@ -172,7 +172,7 @@ describe("validar y aprobar la caja (§9.89)", () => {
       screen.getByRole("button", { name: "Validar Transferencia" }),
     );
     const guardar = screen.getByRole("button", { name: "Guardar" });
-    fireEvent.change(screen.getByLabelText("Transferencia validado"), {
+    fireEvent.change(screen.getByLabelText("Monto validado"), {
       target: { value: "546000" },
     });
     expect(guardar).toBeDisabled();

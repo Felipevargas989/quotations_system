@@ -58,12 +58,11 @@ function Validar({
     l.validado ?? undefined,
   );
   const [motivo, setMotivo] = useState(l.validacion?.motivo ?? "");
-  const nombre = nombreDelMedio(l.medio) ?? "";
   return (
     <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3">
       <div className="flex flex-wrap items-end gap-2">
         <label className="block w-36">
-          <span className="text-xs text-gray-600">{nombre} validado</span>
+          <span className="text-xs text-gray-600">Monto validado</span>
           <NumberInput
             value={monto}
             min={0}
@@ -149,14 +148,14 @@ export default function CuadreDelCierre({
   return (
     <Seccion titulo="Por medio de pago">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-sm">
+        <table className="w-full min-w-[36rem] text-sm">
           <thead>
             <tr className="text-left text-xs text-gray-500">
               <th className="pb-1 font-normal">Medio</th>
-              <th className="pb-1 text-right font-normal">Informó</th>
-              <th className="pb-1 text-right font-normal">Validado</th>
-              <th className="pb-1 text-right font-normal">Eventia</th>
-              <th className="pb-1 text-right font-normal">Diferencia</th>
+              <th className="pb-1 pl-3 text-right font-normal">Informó</th>
+              <th className="pb-1 pl-3 text-right font-normal">Validado</th>
+              <th className="pb-1 pl-3 text-right font-normal">Eventia</th>
+              <th className="pb-1 pl-3 text-right font-normal">Diferencia</th>
             </tr>
           </thead>
           <tbody>
@@ -167,7 +166,7 @@ export default function CuadreDelCierre({
                     {nombreDelMedio(l.medio)}
                     {l.medio === "efectivo" && (
                       <span className="block text-xs text-gray-400">
-                        sencillo + ventas + ingresos − retiros − gastos
+                        sencillo + ventas + movimientos
                       </span>
                     )}
                     {/* §9.86: un ingreso con tarjeta o transferencia. */}
@@ -183,19 +182,10 @@ export default function CuadreDelCierre({
                       </span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap py-1.5 text-right text-gray-500">
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right text-gray-500">
                     {pesos(l.declarado)}
                   </td>
-                  <td className="whitespace-nowrap py-1.5 text-right">
-                    <span
-                      className={
-                        l.validacion
-                          ? "rounded bg-blue-50 px-1 font-semibold text-blue-700"
-                          : ""
-                      }
-                    >
-                      {pesos(l.validado ?? l.declarado)}
-                    </span>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right">
                     {/* El motor de antes no manda `validado`. */}
                     {l.medio !== "efectivo" && l.validado != null && (
                       <button
@@ -205,16 +195,25 @@ export default function CuadreDelCierre({
                         onClick={() =>
                           setAbierto(abierto === l.medio ? null : l.medio)
                         }
-                        className="ml-1 rounded p-1 align-middle text-blue-500 hover:bg-blue-50 hover:text-blue-700"
+                        className="mr-1 rounded p-1 align-middle text-blue-500 hover:bg-blue-50 hover:text-blue-700"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                     )}
+                    <span
+                      className={
+                        l.validacion
+                          ? "rounded bg-blue-50 font-semibold text-blue-700"
+                          : ""
+                      }
+                    >
+                      {pesos(l.validado ?? l.declarado)}
+                    </span>
                   </td>
-                  <td className="whitespace-nowrap py-1.5 text-right">
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right">
                     {clp(l.esperado)}
                   </td>
-                  <td className="py-1.5 text-right">
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right">
                     <Diferencia valor={l.diferencia} />
                   </td>
                 </tr>
@@ -236,16 +235,16 @@ export default function CuadreDelCierre({
             ))}
             <tr className="border-t border-gray-200 font-semibold">
               <td className="py-1.5">Total</td>
-              <td className="whitespace-nowrap py-1.5 text-right text-gray-500">
+              <td className="whitespace-nowrap py-1.5 pl-3 text-right text-gray-500">
                 {pesos(c.cuadre.declarado)}
               </td>
-              <td className="whitespace-nowrap py-1.5 text-right">
+              <td className="whitespace-nowrap py-1.5 pl-3 text-right">
                 {pesos(c.cuadre.validado ?? c.cuadre.declarado)}
               </td>
-              <td className="whitespace-nowrap py-1.5 text-right">
+              <td className="whitespace-nowrap py-1.5 pl-3 text-right">
                 {clp(c.cuadre.esperado)}
               </td>
-              <td className="py-1.5 text-right">
+              <td className="whitespace-nowrap py-1.5 pl-3 text-right">
                 <Diferencia valor={c.cuadre.diferencia} />
               </td>
             </tr>

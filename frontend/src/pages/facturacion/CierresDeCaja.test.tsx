@@ -248,7 +248,7 @@ describe("los cierres de la caja (§9.43)", () => {
     // La fila vieja sin nombre no muestra nada.
     expect(filas[1]).not.toHaveTextContent("·");
     expect(
-      screen.getByText("sencillo + ventas + ingresos − retiros − gastos"),
+      screen.getByText("sencillo + ventas + movimientos"),
     ).toBeInTheDocument();
   });
 
