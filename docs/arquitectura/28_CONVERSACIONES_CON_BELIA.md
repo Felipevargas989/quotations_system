@@ -2716,7 +2716,8 @@ clienta y Recepción la mandó por correo).
 
 - **La tarjeta por enviar tiene una X.** Si la cotización ya salió por otro lado dice «Cotización ya
   enviada», sigue ofreciendo «Enviar por el chat» y la X la quita de una vez. Si no se ha enviado,
-  pregunta antes. En Eventia no cambia nada.
+  pregunta en el mismo lugar «¿Quitar? Sí · No» (una frase larga ahí le pareció invasiva; la de
+  enviar también quedó corta: «¿Enviarle el PDF?»). En Eventia no cambia nada.
 - **Bela sabe que ya le llegó** aunque la tarjeta siga ahí (`yaSalio`): antes decía que la estábamos
   preparando.
 

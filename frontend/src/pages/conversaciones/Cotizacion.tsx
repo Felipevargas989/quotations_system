@@ -78,31 +78,29 @@ export default function Cotizacion({
             ${q.total.toLocaleString("es-CL")}
           </span>
         )}
-        {estado === "lista" && (
-          <button
-            type="button"
-            aria-label="Quitar del chat"
-            title="Quitar del chat (la cotización sigue en Eventia)"
-            disabled={ocupada || !c.se_puede}
-            onClick={() => (yaSalio ? descartar.mutate() : setCierra(true))}
-            className="p-1 rounded text-gray-500 hover:bg-blue-100 hover:text-gray-900 disabled:opacity-50"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
+        {estado === "lista" &&
+          (cierra ? (
+            <ConfirmInline
+              question="¿Quitar?"
+              yesLabel="Sí"
+              tono="normal"
+              busy={ocupada}
+              onYes={() => descartar.mutate()}
+              onNo={() => setCierra(false)}
+            />
+          ) : (
+            <button
+              type="button"
+              aria-label="Quitar del chat"
+              title="Quitar del chat (la cotización sigue en Eventia)"
+              disabled={ocupada || !c.se_puede}
+              onClick={() => (yaSalio ? descartar.mutate() : setCierra(true))}
+              className="p-1 rounded text-gray-500 hover:bg-blue-100 hover:text-gray-900 disabled:opacity-50"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ))}
       </p>
-      {cierra && (
-        <div className="mt-2">
-          <ConfirmInline
-            question="Todavía no se le envía. Queda en Eventia, pero sale del chat. ¿Quitarla?"
-            yesLabel="Sí, quitar"
-            tono="normal"
-            busy={ocupada}
-            onYes={() => descartar.mutate()}
-            onNo={() => setCierra(false)}
-          />
-        </div>
-      )}
       <p className="mt-1 text-gray-900">
         {c.tipo_evento} · {diaDeEstadia(c.fecha)}
         {c.fecha_termino && ` al ${diaDeEstadia(c.fecha_termino)}`} · {personas}{" "}
@@ -146,8 +144,8 @@ export default function Cotizacion({
         {c.estado === "lista" &&
           (confirma ? (
             <ConfirmInline
-              question={`Le llega el PDF a ${c.nombre} por este chat. ¿Enviarlo?`}
-              yesLabel="Sí, enviar"
+              question="¿Enviarle el PDF?"
+              yesLabel="Sí"
               tono="exito"
               busy={ocupada}
               onYes={() => enviar.mutate()}
