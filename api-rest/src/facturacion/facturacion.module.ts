@@ -18,8 +18,10 @@ import { BoletasService } from './boletas/boletas.service';
 import { CajaController } from './caja/caja.controller';
 import { CajaRepository } from './caja/caja.repository';
 import { CajaService } from './caja/caja.service';
+import { CorreccionesDeMedioService } from './caja/correcciones-de-medio.service';
 import { EntradasDelTurnoService } from './caja/entradas.service';
 import { MovimientosDelCierreService } from './caja/movimientos-del-cierre.service';
+import { ValidacionDelCierreService } from './caja/validacion-del-cierre.service';
 import { FacturasTraidasController } from './facturas-traidas/facturas-traidas.controller';
 import { FacturasTraidasRepository } from './facturas-traidas/facturas-traidas.repository';
 import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.service';
@@ -103,7 +105,9 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     CobrosRepository,
     CajaService,
     EntradasDelTurnoService,
+    CorreccionesDeMedioService,
     MovimientosDelCierreService,
+    ValidacionDelCierreService,
     CajaRepository,
     PulserasService,
     PulserasRepository,

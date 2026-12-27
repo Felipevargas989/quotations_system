@@ -5,6 +5,7 @@ import type {
   MovimientoDeCaja,
   TipoDeMovimiento,
 } from "../../services/caja.service";
+import type { MedioDePago } from "../../constants/facturacion";
 import BotonesDelMedio from "./BotonesDelMedio";
 import { TIPO } from "./tipoDeMovimiento";
 
@@ -17,18 +18,21 @@ const TIPOS: TipoDeMovimiento[] = ["ingreso", "retiro", "gasto"];
 
 export default function FormularioDelMovimiento({
   inicial,
+  nuevo,
   guardando,
   onGuardar,
   onCancelar,
 }: {
   /** El movimiento que se corrige; sin él, uno nuevo. */
   readonly inicial?: MovimientoDeCaja;
+  /** §9.90: qué es y con qué medio ya se eligió en la lista del cierre. */
+  readonly nuevo?: { tipo: TipoDeMovimiento; medio: MedioDePago };
   readonly guardando: boolean;
   readonly onGuardar: (d: DatosDelMovimiento) => void;
   readonly onCancelar: () => void;
 }) {
-  const [tipo, setTipo] = useState(inicial?.tipo);
-  const [medio, setMedio] = useState(inicial?.medio ?? null);
+  const [tipo, setTipo] = useState(inicial?.tipo ?? nuevo?.tipo);
+  const [medio, setMedio] = useState(inicial?.medio ?? nuevo?.medio ?? null);
   const [monto, setMonto] = useState<number | undefined>(inicial?.monto);
   const [motivo, setMotivo] = useState(inicial?.motivo ?? "");
   const soloElMedio = !!inicial?.de_evento;
@@ -36,8 +40,8 @@ export default function FormularioDelMovimiento({
   const listo = !!tipo && !!suMedio && !!monto && !!motivo.trim();
 
   return (
-    <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-3">
-      {!soloElMedio && (
+    <div className="space-y-3">
+      {!soloElMedio && !nuevo && (
         <div className="flex gap-1" role="group" aria-label="Tipo">
           {TIPOS.map((t) => (
             <button
@@ -56,7 +60,7 @@ export default function FormularioDelMovimiento({
           ))}
         </div>
       )}
-      {tipo === "ingreso" && (
+      {tipo === "ingreso" && !nuevo && (
         <BotonesDelMedio valor={medio} onElegir={setMedio} />
       )}
       {!soloElMedio && (

@@ -28,12 +28,10 @@ import {
 import type {
   AbrirCajaDto,
   CerrarCajaDto,
-  CorregirMedioDto,
   GastoDeCajaDto,
   IngresoDeCajaDto,
   LoVendidoQueryDto,
   RetiroDeCajaDto,
-  RevisarCierreDto,
 } from './caja.dto';
 import {
   CajaRepository,
@@ -47,6 +45,7 @@ import {
   cuentaLaSolicitud,
   vendidoPorItem,
 } from './cuadre';
+import { documentoDelCierre } from './documento-del-cierre';
 import { EntradasDelTurnoService } from './entradas.service';
 
 /** Quién abre o cierra: el nombre del perfil de la sesión (Felipe, 09-11:
@@ -130,7 +129,7 @@ export class CajaService {
 
   /** Los documentos de esos turnos con sus solicitudes (§9.45): cada venta
    *  una vez, se haya emitido o no. */
-  private async delTurno(companyId: number, turnoIds: number[]) {
+  async delTurno(companyId: number, turnoIds: number[]) {
     const [documentos, solicitudes] = await Promise.all([
       this.repo.documentos(companyId, turnoIds),
       this.solicitudes?.delTurno(companyId, turnoIds) ?? Promise.resolve([]),
@@ -620,19 +619,9 @@ export class CajaService {
       cuadre: c,
       // §9.49: deberían quedar, contadas y la diferencia (solo quien revisa).
       pulseras,
-      documentos: documentos.map((d) => ({
-        id: d.id,
-        tipo: d.tipo,
-        folio: d.folio,
-        estado: d.estado,
-        total: d.total,
-        medio_de_pago: d.medio_de_pago,
-        emitido_en: d.emitido_en,
-        // §9.45: la solicitud de recepción que esta fila representa.
-        solicitud_id: d.solicitud_id ?? null,
-        // Doc 26 §6: boleta de cabaña; su plata va por el pago de Aloha.
-        de_aloha: !!d.aloha_reserva_id,
-      })),
+      documentos: documentos.map((d) =>
+        documentoDelCierre(d, turno.ventas_divididas, pagos),
+      ),
       // Doc 26 §6: los pagos de cabañas registrados en Aloha en el turno.
       pagos_de_aloha: pagos.map((p) => ({
         id: p.id,
@@ -643,7 +632,12 @@ export class CajaService {
         medio: p.medio,
         registrado_en: p.registrado_en,
         conceptos: p.conceptos ?? null,
+        partes: p.partes ?? null,
+        cambios: p.cambios ?? [],
       })),
+      // §9.89: cada validación y cada decisión, para el historial.
+      validaciones: turno.validaciones ?? [],
+      revisiones: turno.revisiones ?? [],
       ...losMovimientos(movimientos),
       // §9.86: los que se quitaron (no cuentan), con quién y cuándo.
       quitados: quitados.map((m) => ({
@@ -653,83 +647,6 @@ export class CajaService {
       })),
       correcciones,
     };
-  }
-
-  /** La revisión corrige el medio de pago de un documento del turno. */
-  async corregirMedio(
-    user: User,
-    turnoId: number,
-    documentoId: number,
-    dto: CorregirMedioDto,
-  ) {
-    const companyId = user.company_id;
-    const turno = await this.repo.turno(companyId, turnoId);
-    if (!turno) throw new NotFoundException('Ese cierre no existe');
-    const cambio = await this.repo.cambiarMedio(
-      companyId,
-      turnoId,
-      documentoId,
-      dto.medio,
-    );
-    if (!cambio)
-      throw new NotFoundException('Ese documento no es de este cierre');
-    if (cambio.medio_antes !== dto.medio)
-      await this.repo.anotarCorreccion({
-        company_id: companyId,
-        turno_id: turnoId,
-        documento_id: documentoId,
-        medio_antes: cambio.medio_antes,
-        medio_despues: dto.medio,
-        corregido_por: user.id ?? null,
-        corregido_por_nombre: user.full_name ?? null,
-      });
-    return this.cierre(user, turnoId);
-  }
-
-  /** §9.45: la revisión corrige el medio de una solicitud del turno (la
-   *  pendiente o la rechazada cuentan en la caja; la aprobada lo lleva a su
-   *  documento). */
-  async corregirMedioDeSolicitud(
-    user: User,
-    turnoId: number,
-    solicitudId: number,
-    dto: CorregirMedioDto,
-  ) {
-    const companyId = user.company_id;
-    const turno = await this.repo.turno(companyId, turnoId);
-    if (!turno || !this.solicitudes)
-      throw new NotFoundException('Ese cierre no existe');
-    const cambio = await this.solicitudes.cambiarMedio(
-      companyId,
-      turnoId,
-      solicitudId,
-      dto.medio,
-    );
-    if (!cambio)
-      throw new NotFoundException('Esa solicitud no es de este cierre');
-    if (cambio.medio_antes !== dto.medio)
-      await this.repo.anotarCorreccion({
-        company_id: companyId,
-        turno_id: turnoId,
-        documento_id: null,
-        solicitud_id: solicitudId,
-        medio_antes: cambio.medio_antes,
-        medio_despues: dto.medio,
-        corregido_por: user.id ?? null,
-        corregido_por_nombre: user.full_name ?? null,
-      });
-    return this.cierre(user, turnoId);
-  }
-
-  async revisar(user: User, id: number, dto: RevisarCierreDto) {
-    const revisado = await this.repo.revisar(user.company_id, id, {
-      revisado_por: user.id ?? null,
-      revisado_por_nombre: user.full_name ?? null,
-      nota_revision: textoLimpio(dto.nota) || null,
-    });
-    if (!revisado)
-      throw new ConflictException('Solo se revisa una caja cerrada');
-    return this.cierre(user, id);
   }
 
   /** §9.49: si el cierre pide las pulseras. Si falla la consulta, no
@@ -776,9 +693,13 @@ const resumen = (t: TurnoDeCaja) => ({
   cerrada_en: t.cerrada_en,
   revisado_por_nombre: t.revisado_por_nombre,
   revisado_en: t.revisado_en,
+  // §9.89: nulo sin decidir, o revisada antes de que se aprobara.
+  resultado: t.resultado_revision ?? null,
   estado: !t.cerrada_en
     ? ('abierta' as const)
     : t.revisado_en
       ? ('revisada' as const)
-      : ('por_revisar' as const),
+      : t.resultado_revision === 'observada'
+        ? ('observada' as const)
+        : ('por_revisar' as const),
 });

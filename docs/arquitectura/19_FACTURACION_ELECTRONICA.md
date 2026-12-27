@@ -3390,7 +3390,7 @@ esto podría estar en los switch de permisos)"*.
   correo del cierre traen `gastos`.
 - **La pantalla:** `MovimientosDelTurno` recibe los `tipos` que puede anotar
   quien mira (los arma `PanelDeLaCajaAbierta`); el gasto, en ámbar con −.
-  `MovimientosDelCierre` suma la cifra «Gastos». La pestaña Caja la ve
+  `MovimientosDelCierre` (hoy `ListaDelCierre`, §9.90) suma la cifra «Gastos». La pestaña Caja la ve
   también quien solo tiene «Anotar gastos».
 - **Las pruebas:** `caja-gastos.spec.ts` (el cuadre, anotar un gasto, el
   estado ciego, el correo y quién pasa por cada puerta) y, en la vitrina,
@@ -5080,7 +5080,7 @@ evento 798, registrado ese día.
    **quita**. Solo con la caja cerrada y solo quien revisa
    (`caja_revision`). Con la caja abierta se anota en la caja, como siempre.
 2. **Lo que declaró recepción no se toca.** Cambia lo esperado, y con él la
-   diferencia. Un cierre ya revisado sigue revisado.
+   diferencia. Desde el §9.89, un cierre ya aprobado vuelve a «Por revisar».
 3. **Un ingreso puede ser con efectivo, débito, crédito o transferencia** y
    suma a lo esperado de ese medio (`cuadrar`). No es venta. Un retiro o un
    gasto sale siempre del efectivo.
@@ -5096,7 +5096,7 @@ evento 798, registrado ese día.
 plata ya cuenta por el documento; traerlo además la contaría dos veces.
 
 **Dónde vive:** `MovimientosDelCierreService`, `CajaRepository`
-(`movimientos` deja fuera lo quitado), `MovimientosDelCierre`,
+(`movimientos` deja fuera lo quitado), `ListaDelCierre` (§9.90),
 `FormularioDelMovimiento`, `TraerPagoDeEvento` y `BotonesDelMedio`. Pruebas:
 `caja-despues-del-cierre.spec.ts` y los casos «§9.86» de
 `CierresDeCaja.test.tsx`. La 250 va ANTES del motor.
@@ -5142,3 +5142,78 @@ las 100 que entregué ahora"*. Corrige la cuenta del §9.49, sin migración.
   descuenta. El total de arriba no mira los conteos (§9.49), así que puede
   ser distinto de la suma de lo de cada cierre.
 - Dónde: `Saldo` en `pulseras/cuenta.ts` y `SinPulsera` en `Pulseras.tsx`.
+
+### 9.89 Camila valida antes de aprobar (27-12-2026; migración 285)
+
+Felipe, 27-12: Camila *"está antes de aprobar el cierre de caja, está haciendo
+sus ajustes, pero no se están viendo reflejados para que las cajas cierren
+finalmente cuadradas"*. En producción desde el 27-12-2026, junto con el §9.90.
+
+El caso medido (cierre del 26-12): recepción informó $365.950 y Eventia
+esperaba $891.950. Una cabaña de $252.000 se pasó de débito a crédito en su
+boleta, pero la caja cuenta el pago (doc 26 §6) y el cuadre no se movió. Y una
+transferencia de $546.000 que no se informó no tenía dónde anotarse: como
+movimiento, contaba dos veces.
+
+1. **Lo informado queda fijo.** Al lado va **«Validado»**: quien revisa
+   corrige débito, crédito o transferencia, con su motivo. La diferencia es
+   validado menos Eventia. Se puede volver a lo informado.
+2. **El efectivo contado no se valida:** se explica con movimientos (§9.86).
+   La apertura del día siguiente sigue mirando el efectivo declarado (§9.53).
+3. **El medio de una cabaña se corrige en su pago**, y el pago se
+   puede **dividir en dos medios**: las partes suman siempre el pago. La
+   boleta de esa reserva sigue a la parte más grande (con dos pagos de la
+   misma reserva en el turno, no se toca). Su boleta ya no ofrece cambiar el
+   medio: el motor responde 409 y dice dónde.
+4. **Tres salidas:** «Aprobar» solo si cada medio cuadra (no basta el total:
+   débito y crédito se compensan); «Aprobar con diferencia» y «Dejar
+   observada», con motivo. La observada sigue contando como por revisar.
+5. **Ajustar un cierre aprobado lo devuelve a «Por revisar».** Aprobó otros
+   números.
+6. **Todo queda escrito** con quién y cuándo: `validaciones` y `revisiones` en
+   `turnos_de_caja`; `partes` y `cambios` en `pagos_de_aloha`.
+
+Los cierres revisados antes siguen «Revisado», sin resultado.
+
+**Dónde vive:** `caja/validacion.ts` (puro), `ValidacionDelCierreService`,
+`CorreccionesDeMedioService`, `volverARevisar` y `cuadrar`; en la pantalla,
+`ListaDelCierre` (§9.90), `ComoSePago` y `AprobarElCierre`. Pruebas:
+`caja-validar.spec.ts` y `ValidarElCierre.test.tsx`. La 285
+va ANTES del motor.
+
+### 9.90 El cierre en una sola lista (27-12-2026; migración 285)
+
+Felipe, 27-12, al revisar el §9.89 en pantalla: *"No sé cuál es la diferencia
+entre los vendidos del turno y los documentos del turno"* y *"que entreguemos
+un reporte que sea simple de manejar por cualquier persona que no entienda
+cómo está hecho el sistema"*. Aprobó la maqueta con «Sí, constrúyelo». En
+producción desde el 27-12-2026, con su OK.
+
+Tenía razón: «Documentos» y «Lo vendido» eran las mismas ventas, por papel y
+por producto, y la boleta de una cabaña repetía su pago.
+
+1. **Una lista, cuatro medios.** Cada uno dice lo que se informó, lo que
+   registró Eventia y «Cuadra», «Faltan» o «Sobran». Se abre solo el primero
+   que no cuadra.
+2. **Cada peso sale una vez.** Dentro del medio va una línea por venta, pago o
+   movimiento, y suman lo que dice Eventia. La boleta y los productos son el
+   detalle de la línea. En efectivo, la primera es el sencillo.
+3. **Se corrige tocando la línea:** «¿Cómo se pagó?», con un medio o con dos.
+   **Cualquier venta se divide**, no solo las cabañas.
+4. **Lo demás, en «¿Qué pasó?»**, solo si el medio no cuadra: «Recepción informó mal» (el total correcto y
+   dónde se vio; en efectivo no, §9.89) o «Falta anotar algo» (el pago de un
+   evento, otro ingreso y, en efectivo, un retiro o un gasto).
+5. **Lo que no tiene medio** va en una fila aparte, para elegirlo.
+6. **Lo corregido**, con quién y cuándo, en «Ver los cambios», plegado. Las
+   pulseras salen solo si no calzan. Con la caja abierta nada se toca.
+
+**La venta dividida** se guarda en `turnos_de_caja.ventas_divididas`, no en la
+boleta, que dice un solo medio: el de la parte más grande. Manda la última de
+cada venta. Si se dividió como solicitud, la sigue al emitirse; si el total
+cambió y las partes ya no lo suman, cuenta entera.
+
+**Dónde vive:** `caja/venta-dividida.ts` y `caja/documento-del-cierre.ts`
+(puros), `cuadrar` y `CorreccionesDeMedioService`; en la pantalla,
+`lineasDelCierre.ts` (puro), `ListaDelCierre`, `QuePaso`, `ComoSePago` y
+`CambiosDelCierre`. Pruebas: `caja-validar.spec.ts`,
+`CierresDeCaja.test.tsx` y `ValidarElCierre.test.tsx`.

@@ -15,6 +15,7 @@ import {
   type TurnoDeCaja,
 } from './caja.repository';
 import { CajaService, nombreDelPerfil } from './caja.service';
+import { volverARevisar } from './volver-a-revisar';
 
 /** §9.86: el medio que se propone al traer el pago de un evento. «Tarjeta»
  *  no dice si fue débito o crédito: eso se pregunta. */
@@ -29,7 +30,8 @@ const MEDIO_DEL_PAGO: Record<string, MedioDePago> = {
  * Felipe, 15-12: *"hoy pagué un evento con la caja de recepción y la chica
  * no sabía"*. Solo quien revisa. Lo declarado nunca se toca: cambia lo
  * esperado, y con él la diferencia. Nada se borra. Cada cambio responde el
- * cierre entero, ya recalculado.
+ * cierre entero, ya recalculado, y si estaba aprobado vuelve a revisión
+ * (§9.89).
  */
 @Injectable()
 export class MovimientosDelCierreService {
@@ -39,7 +41,7 @@ export class MovimientosDelCierreService {
   ) {}
 
   async anotarEnElCierre(user: User, id: number, dto: MovimientoDelCierreDto) {
-    await this.cerradaO409(user.company_id, id);
+    const turno = await this.cerradaO409(user.company_id, id);
     await this.repo.agregarMovimiento({
       company_id: user.company_id,
       turno_id: id,
@@ -48,6 +50,7 @@ export class MovimientosDelCierreService {
       creado_por_nombre: nombreDelPerfil(user),
       despues_del_cierre: true,
     });
+    await volverARevisar(this.repo, user, turno);
     return this.caja.cierre(user, id);
   }
 
@@ -60,7 +63,7 @@ export class MovimientosDelCierreService {
     movimientoId: number,
     dto: MovimientoDelCierreDto,
   ) {
-    await this.cerradaO409(user.company_id, id);
+    const turno = await this.cerradaO409(user.company_id, id);
     const m = (await this.repo.movimientos(user.company_id, [id])).find(
       (x) => x.id === movimientoId,
     );
@@ -98,12 +101,13 @@ export class MovimientosDelCierreService {
       );
       if (!cambiado)
         throw new ConflictException('Ese movimiento ya se había quitado');
+      await volverARevisar(this.repo, user, turno);
     }
     return this.caja.cierre(user, id);
   }
 
   async quitarMovimiento(user: User, id: number, movimientoId: number) {
-    await this.cerradaO409(user.company_id, id);
+    const turno = await this.cerradaO409(user.company_id, id);
     const quitado = await this.repo.cambiarMovimiento(
       user.company_id,
       id,
@@ -116,6 +120,7 @@ export class MovimientosDelCierreService {
     );
     if (!quitado)
       throw new NotFoundException('Ese movimiento no es de este cierre');
+    await volverARevisar(this.repo, user, turno);
     return this.caja.cierre(user, id);
   }
 
@@ -166,6 +171,7 @@ export class MovimientosDelCierreService {
         throw new ConflictException('Ese pago ya está en una caja');
       throw error;
     }
+    await volverARevisar(this.repo, user, turno);
     return this.caja.cierre(user, id);
   }
 

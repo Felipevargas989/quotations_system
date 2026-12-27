@@ -20,6 +20,7 @@ import type { User } from 'src/users/entities/user.entity';
 import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import { BoletasRepository } from '../boletas/boletas.repository';
 import { CajaRepository } from '../caja/caja.repository';
+import { volverARevisar } from '../caja/volver-a-revisar';
 import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import {
   COBRO_DESDE,
@@ -344,7 +345,8 @@ export class CobrosService {
     const pago = await this.cobros.pago(companyId, pagoId);
     if (!pago) throw new NotFoundException('Ese pago ya no está');
     const abierto = await this.caja.turnoAbierto(companyId);
-    if (pago.turno_de_caja_id !== abierto?.id) {
+    const deCerrada = pago.turno_de_caja_id !== abierto?.id;
+    if (deCerrada) {
       const suyos = await this.permisos.delUsuario(
         companyId,
         user.role,
@@ -357,6 +359,12 @@ export class CobrosService {
     }
     await this.cobros.quitar(companyId, pagoId, nombreDe(user));
     this.logger.info(`pago de cabaña ${pagoId} quitado`);
+    // Doc 19 §9.89: si ese cierre estaba aprobado, vuelve a revisión.
+    const cierre =
+      deCerrada && pago.turno_de_caja_id != null
+        ? await this.caja.turno(companyId, pago.turno_de_caja_id)
+        : null;
+    if (cierre) await volverARevisar(this.caja, user, cierre);
     // §7.3: quitar una compra no reabre la reserva que ya estaba pagada.
     if (sumaAparte(pago.conceptos) >= pago.monto)
       return this.fila(companyId, pago.reserva_id);

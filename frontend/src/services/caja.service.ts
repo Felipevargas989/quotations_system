@@ -118,7 +118,30 @@ export interface AperturaComparada {
   diferencia: number;
 }
 
-export type EstadoDelCierre = "abierta" | "por_revisar" | "revisada";
+export type EstadoDelCierre =
+  | "abierta"
+  | "por_revisar"
+  | "observada"
+  | "revisada";
+
+/** §9.89: cómo termina la revisión. */
+export type ResultadoDeLaRevision = "aprobada" | "con_diferencia" | "observada";
+
+/** §9.89: lo que quien revisa validó sobre lo informado. */
+export interface Validacion {
+  medio: MedioDePago;
+  /** Nulo: volvió a lo informado. */
+  monto: number | null;
+  motivo: string | null;
+  por: string | null;
+  en: string;
+}
+
+/** §9.89: una parte del pago de una cabaña. */
+export interface ParteDelPago {
+  medio: MedioDePago;
+  monto: number;
+}
 
 export interface CierreEnLaLista {
   id: number;
@@ -130,6 +153,8 @@ export interface CierreEnLaLista {
   revisado_por_nombre: string | null;
   revisado_en: string | null;
   estado: EstadoDelCierre;
+  /** §9.89: nulo sin decidir, o revisada antes de que se aprobara. */
+  resultado?: ResultadoDeLaRevision | null;
   /** §9.53: opcional, el motor de antes no la manda. */
   apertura?: AperturaComparada | null;
   /** §9.54, la cadena del efectivo, solo en efectivo: lo esperado, lo
@@ -151,6 +176,10 @@ export interface LineaDelCuadre {
   vendido: number;
   esperado: number;
   declarado: number | null;
+  /** §9.89: lo informado o, si se corrigió, lo validado. Opcionales: el
+   *  motor de antes no los manda. */
+  validado?: number | null;
+  validacion?: Validacion | null;
   diferencia: number | null;
   documentos: number;
   /** §9.86: los ingresos anotados con este medio (opcional). */
@@ -170,6 +199,14 @@ export interface PagoDeAlohaDelCierre {
   registrado_en: string;
   /** Qué se cobró (doc 26 §7.3). */
   conceptos?: { nombre: string; cantidad: number; precio: number }[] | null;
+  /** §9.89: dividido en varios medios; nulo, entero con `medio`. */
+  partes?: ParteDelPago[] | null;
+  /** §9.89: lo que decía antes de cada corrección. */
+  cambios?: {
+    antes: { medio: MedioDePago | "tarjeta"; monto: number }[];
+    por: string | null;
+    en: string;
+  }[];
 }
 
 export interface CierreDeCaja
@@ -179,6 +216,14 @@ export interface CierreDeCaja
   > {
   comentario: string | null;
   nota_revision: string | null;
+  /** §9.89: cada validación y cada decisión, de la más vieja a la última. */
+  validaciones?: Validacion[];
+  revisiones?: {
+    resultado: string;
+    nota: string | null;
+    por: string | null;
+    en: string;
+  }[];
   /** §9.49: nulo si ese cierre no contó las pulseras. */
   pulseras?: PulserasDelCierre | null;
   cuadre: {
@@ -191,6 +236,8 @@ export interface CierreDeCaja
     gastos?: number;
     esperado: number;
     declarado: number | null;
+    /** §9.89: opcional, el motor de antes no lo manda. */
+    validado?: number | null;
     diferencia: number | null;
     porConfirmar: number;
     /** Doc 26 §6: los pagos de cabañas registrados en Aloha (opcional,
@@ -218,6 +265,18 @@ export interface CierreDeCaja
     solicitud_id: number | null;
     /** Doc 26 §6: boleta de cabaña; su plata va por el pago de Aloha. */
     de_aloha?: boolean;
+    // §9.90, opcionales: el motor de antes no los manda.
+    /** El pago de cabaña de este cierre que boletea. */
+    pago_id?: number | null;
+    /** Qué se vendió: «2 × Ticket diario, Tinaja». */
+    descripcion?: string;
+    /** Pagada con dos medios; nulo, entera. */
+    partes?: ParteDelPago[] | null;
+    cambios?: {
+      antes: { medio: MedioDePago | null; monto: number }[];
+      por: string | null;
+      en: string;
+    }[];
   }[];
   /** Doc 26 §6: los pagos de cabañas registrados en Aloha en el turno. */
   pagos_de_aloha?: PagoDeAlohaDelCierre[];
@@ -344,13 +403,13 @@ export const corregirMedio = async (
   id: number,
   documentoId: number,
   medio: MedioDePago,
+  /** §9.90: con dos medios. */
+  partes?: ParteDelPago[],
 ): Promise<CierreDeCaja> =>
   (await apiRequest(
     `${base}/cierres/${id}/documentos/${documentoId}`,
     "PATCH",
-    {
-      medio,
-    },
+    { medio, partes },
   )) as CierreDeCaja;
 
 /** §9.45: el medio de pago de una solicitud de recepción del turno. */
@@ -358,11 +417,12 @@ export const corregirMedioDeSolicitud = async (
   id: number,
   solicitudId: number,
   medio: MedioDePago,
+  partes?: ParteDelPago[],
 ): Promise<CierreDeCaja> =>
   (await apiRequest(
     `${base}/cierres/${id}/solicitudes/${solicitudId}`,
     "PATCH",
-    { medio },
+    { medio, partes },
   )) as CierreDeCaja;
 
 /** §9.86: lo que recepción no supo, anotado con la caja ya cerrada. */
@@ -415,11 +475,36 @@ export const traerPagoDeEvento = async (
 
 export const revisarCierre = async (
   id: number,
+  resultado: ResultadoDeLaRevision,
   nota: string | null,
 ): Promise<CierreDeCaja> =>
   (await apiRequest(`${base}/cierres/${id}/revisar`, "POST", {
+    resultado,
     nota,
   })) as CierreDeCaja;
+
+/** §9.89: lo validado en un medio; sin monto, vuelve a lo informado. */
+export const validarMedio = async (
+  id: number,
+  datos: { medio: MedioDePago; monto: number | null; motivo: string | null },
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/validado`,
+    "PATCH",
+    datos,
+  )) as CierreDeCaja;
+
+/** §9.89: con qué se pagó una cabaña, entera o dividida. */
+export const corregirPagoDeCabana = async (
+  id: number,
+  pagoId: number,
+  partes: ParteDelPago[],
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/pagos-de-cabanas/${pagoId}`,
+    "PATCH",
+    { partes },
+  )) as CierreDeCaja;
 
 /** «Lo vendido» (sprint 3): lo del tarifario del período, por ítem. */
 export interface LoVendido {
