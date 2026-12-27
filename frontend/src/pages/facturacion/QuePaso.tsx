@@ -181,6 +181,9 @@ export default function QuePaso({
         />
       </div>
     );
+  // Un medio que cuadra no pide nada; con el total corregido, se puede
+  // volver a lo informado.
+  if (!l.diferencia && !l.validacion) return null;
   return (
     <div className="space-y-2 px-4 py-3">
       {!!l.diferencia && (
@@ -200,13 +203,15 @@ export default function QuePaso({
             Recepción informó mal
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => setPaso("falta")}
-          className={BOTON}
-        >
-          Falta anotar algo
-        </button>
+        {!!l.diferencia && (
+          <button
+            type="button"
+            onClick={() => setPaso("falta")}
+            className={BOTON}
+          >
+            Falta anotar algo
+          </button>
+        )}
       </div>
     </div>
   );
