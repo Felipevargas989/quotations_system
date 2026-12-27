@@ -174,9 +174,18 @@ export class RevisarSeguimientosService {
       aPedido: true,
       soloLeer: true,
     });
-    if ('motivo' in e) return { motivo: e.motivo, correo: null };
+    if ('motivo' in e)
+      return {
+        motivo: e.motivo,
+        // Leyó el hilo y vio más de lo que hay en la bitácora.
+        grupo: /toca llamar/i.test(e.motivo)
+          ? ('llamar' as const)
+          : ('todavia_no' as const),
+        correo: null,
+      };
     return {
       motivo: null,
+      grupo: 'enviar' as const,
       correo: {
         buzon: e.buzon,
         para: e.para,

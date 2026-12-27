@@ -2664,6 +2664,8 @@ comunicaciones»*. Rama `revisar-seguimientos`, sin migración. Cambia del §90 
      escribirle al cliente. Siempre lo decide una persona.
   3. *Todavía no*, con su porqué: menos de 7 días del último, pidió un cambio, tope de calendario,
      un borrador esperando, escribió esta semana, o falta un correo o un celular.
+- **Bela lee el hilo antes de escribir** y puede ver más seguimientos que los anotados: esa pasa sola a
+  «Llamar o dar de baja», y la que espera una respuesta nuestra, a «Todavía no».
 - **Con correo va siempre por correo,** aunque el próximo contacto diga WhatsApp. WhatsApp, solo si
   no tiene.
 - **El correo enviado abre su chat** en Comunicaciones, con el hilo anterior, el cliente y una nota

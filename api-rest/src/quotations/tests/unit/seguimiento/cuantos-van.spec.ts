@@ -71,6 +71,7 @@ describe('cuántos seguimientos van sin respuesta', () => {
     'Un seguimiento más y fuera',
     'Borrador de seguimiento con IA listo en el hilo de contacto@: pregunta la fecha',
     'Se agenda revisión',
+    'Se agenda una llamada para hoy.',
     'Se agenda una llamada para hoy: Lleva 3 seguimientos y no responde.',
     'Se agenda una llamada para hoy: Se le escribió el 25-12 y su evento es el 28-12.',
   ])('no es un seguimiento: %s', (nota) =>
