@@ -18,6 +18,7 @@ import { ConversacionesRepository } from '../conversaciones.repository';
 import type { Mensaje } from '../tipos';
 import {
   CLASES,
+  conversacionMarcada,
   hayQueMoverlo,
   notaDeLoQueDijo,
   yaSePuedeLeer,
@@ -31,8 +32,6 @@ import {
 } from './seguimiento.repository';
 
 const TRES_DIAS_MS = 3 * 86_400_000;
-const TOPE_DE_MENSAJES = 16;
-const TOPE_DEL_TEXTO = 800;
 
 const ESQUEMA = {
   type: 'object',
@@ -53,6 +52,8 @@ const INSTRUCCIONES = `Trabajas en un complejo turístico de Chile. Recibes las 
 - «no_sigue»: dice con claridad que no la va a tomar.
 - «otra_cosa»: habla de algo distinto (una cabaña, un pago, otro evento), es una respuesta automática, o no dice nada de la cotización.
 Si dudas entre «no_sigue» y otra, no es «no_sigue».
+
+La línea «=== AQUÍ SE LE ENVIÓ LA COTIZACIÓN ===» marca cuándo la recibió. Clasifica y resume SOLO lo que dijo el CLIENTE después de esa línea. Lo de antes es contexto: lo que pidió ahí ya viene en la cotización y no es un cambio.
 
 «cotizacion»: el número de la cotización de la que habla, o 0 si es «otra_cosa». «avisa»: si dijo cuándo contesta, ese día como AAAA-MM-DD; si no, vacío. «resumen»: qué dijo, en 15 palabras o menos, en español de Chile, sin montos, teléfonos ni correos.
 
@@ -187,13 +188,7 @@ export class LoQueContestoService {
                 `N° ${String(q.quotation_number)}: ${q.event_type ?? 'evento'}, ${q.event_date?.slice(0, 10) ?? 'sin fecha'}, ${String(q.people_count ?? '?')} personas`,
             ),
             'Conversación, del más antiguo al más nuevo:',
-            ...mensajes
-              .filter((m) => m.texto?.trim() && m.estado !== 'fallo')
-              .slice(-TOPE_DE_MENSAJES)
-              .map(
-                (m) =>
-                  `[${fechaEnChile(new Date(m.enviado_en))}] ${m.sentido === 'entra' ? 'CLIENTE' : 'NOSOTROS'}: ${m.texto!.slice(0, TOPE_DEL_TEXTO)}`,
-              ),
+            ...conversacionMarcada(mensajes, cotizaciones),
           ].join('\n'),
         },
       ],

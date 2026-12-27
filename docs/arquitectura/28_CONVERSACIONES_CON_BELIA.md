@@ -2722,3 +2722,14 @@ clienta y Recepción la mandó por correo).
   preparando.
 
 Rama `cotizacion-ya-enviada`, sin migración.
+
+## 94. Solo es respuesta lo que dijo después de recibirla (27-12-2026)
+
+La primera lectura en producción (§92) anotó en la 902 «Cliente pidió un cambio»: era lo que la
+clienta pidió antes de recibirla. Después solo preguntó por mascotas.
+
+- La conversación que lee Haiku lleva una línea donde se envió cada cotización (`sent_at`), y se le
+  pide clasificar solo lo que el cliente dijo después (`conversacionMarcada`).
+- Lo de antes queda como contexto.
+
+Rama `respuesta-despues-del-envio`, sin migración.
