@@ -2707,3 +2707,15 @@ que ir de la mano con las respuestas (…) que quede automáticamente calendariz
 - **El buzón personal y los canales privados no se leen,** y en producción tampoco los ensayos.
 - El chat es suyo por el cliente vinculado, el teléfono o el correo (`esSuChat`).
 - El gasto queda en `uso_de_ia` como `respuesta_de_cotizacion`.
+
+## 93. La cotización que salió por correo ya no queda «por enviar» (27-12-2026)
+
+Felipe: *«ese cuadro azul no puedo eliminarlo de ahí»* (N° 903). La tarjeta solo se iba si el PDF
+salía por el chat: Messenger no se lo entregó a la clienta, Recepción la mandó por correo y la
+tarjeta siguió ofreciendo enviarla. Bela, además, seguía diciendo que la estábamos preparando.
+
+- **Manda el estado de la cotización:** si ya no está «Solicitada», la del chat pasa a `enviada` al
+  abrirlo o al contestar Bela, y la tarjeta se va (§53). Queda en la ficha, al lado.
+- Vale igual si la rechazaron o la aceptaron: ya no hay nada que enviar.
+
+Rama `cotizacion-ya-enviada`, sin migración.

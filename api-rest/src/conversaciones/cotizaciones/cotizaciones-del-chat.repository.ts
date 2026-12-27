@@ -118,6 +118,18 @@ export class CotizacionesDelChatRepository {
         ],
       });
     }
+    // Salió por otro lado (el correo, la ficha) o la cerraron: ya no está por
+    // enviar, y BelIA no dice que la estamos preparando (doc 28 §93).
+    if (
+      c.estado === 'lista' &&
+      c.cotizacion &&
+      c.cotizacion.quotation_status !== 'solicitada'
+    ) {
+      c.estado = 'enviada';
+      await this.pasar(companyId, conversacionId, c.id, 'lista', {
+        estado: 'enviada',
+      });
+    }
     // La eliminaron en Eventia: ya no es de este chat.
     return !c.cotizacion && (c.estado === 'lista' || c.estado === 'enviada')
       ? null
