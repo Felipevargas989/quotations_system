@@ -57,7 +57,11 @@ import {
   type LoQueSePuede,
 } from './datos-del-evento';
 import { HayLugarService, lugarParaBelia } from './hay-lugar.service';
-import { cotizacionParaBelia, type CotizacionParaBelia } from './para-belia';
+import {
+  cotizacionParaBelia,
+  yaSalio,
+  type CotizacionParaBelia,
+} from './para-belia';
 
 /** De dónde llegó; los demás, WhatsApp. */
 const ORIGEN: Partial<Record<string, string>> = {
@@ -256,9 +260,15 @@ export class CotizacionesDelChatService {
       );
   }
 
-  descartar(user: User, chatId: number, id: number): Promise<boolean> {
-    return this.repo.pasar(user.company_id, chatId, id, 'preparada', {
-      estado: 'descartada',
+  /** La saca del chat: los datos sin cotizar, o la X de la que está por
+   *  enviar (§93). La cotización sigue igual en Eventia; si ya le llegó por
+   *  otro lado, Bela lo sigue sabiendo. */
+  async descartar(user: User, chatId: number, id: number): Promise<boolean> {
+    const c = await this.repo.delChat(user.company_id, chatId);
+    if (c?.id !== id || (c.estado !== 'preparada' && c.estado !== 'lista'))
+      return false;
+    return this.repo.pasar(user.company_id, chatId, id, c.estado, {
+      estado: yaSalio(c) ? 'enviada' : 'descartada',
       resuelta_por: user.id,
       resuelta_por_nombre: user.full_name,
     });

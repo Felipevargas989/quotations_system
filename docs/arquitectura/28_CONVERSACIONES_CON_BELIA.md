@@ -2708,14 +2708,16 @@ que ir de la mano con las respuestas (…) que quede automáticamente calendariz
 - El chat es suyo por el cliente vinculado, el teléfono o el correo (`esSuChat`).
 - El gasto queda en `uso_de_ia` como `respuesta_de_cotizacion`.
 
-## 93. La cotización que salió por correo ya no queda «por enviar» (27-12-2026)
+## 93. La X de la cotización del chat (27-12-2026)
 
-Felipe: *«ese cuadro azul no puedo eliminarlo de ahí»* (N° 903). La tarjeta solo se iba si el PDF
-salía por el chat: Messenger no se lo entregó a la clienta, Recepción la mandó por correo y la
-tarjeta siguió ofreciendo enviarla. Bela, además, seguía diciendo que la estábamos preparando.
+Felipe: *«podría quedarse ahí por si también lo quiero enviar por Messenger, pero si lo quiero cerrar
+debería tener una X; no es necesario que se borre solo»* (N° 903: Messenger no se la entregó a la
+clienta y Recepción la mandó por correo).
 
-- **Manda el estado de la cotización:** si ya no está «Solicitada», la del chat pasa a `enviada` al
-  abrirlo o al contestar Bela, y la tarjeta se va (§53). Queda en la ficha, al lado.
-- Vale igual si la rechazaron o la aceptaron: ya no hay nada que enviar.
+- **La tarjeta por enviar tiene una X.** Si la cotización ya salió por otro lado dice «Cotización ya
+  enviada», sigue ofreciendo «Enviar por el chat» y la X la quita de una vez. Si no se ha enviado,
+  pregunta antes. En Eventia no cambia nada.
+- **Bela sabe que ya le llegó** aunque la tarjeta siga ahí (`yaSalio`): antes decía que la estábamos
+  preparando.
 
 Rama `cotizacion-ya-enviada`, sin migración.

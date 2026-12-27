@@ -14,10 +14,11 @@ import Cotizacion from "./Cotizacion";
 
 const crear = vi.fn();
 const enviar = vi.fn();
+const quitar = vi.fn();
 vi.mock("../../services/conversaciones.service", () => ({
   crearCotizacionDelChat: (...a: unknown[]) => crear(...a) as unknown,
   enviarCotizacionDelChat: (...a: unknown[]) => enviar(...a) as unknown,
-  descartarCotizacionDelChat: vi.fn(),
+  descartarCotizacionDelChat: (...a: unknown[]) => quitar(...a) as unknown,
 }));
 
 const EVENTO: CotizacionDelChat = {
@@ -81,4 +82,25 @@ it("no manda el PDF hasta que se confirma", async () => {
 it("quien no trabaja ese cliente no la crea ni la manda", () => {
   pintar({ se_puede: false });
   expect(screen.getByText("Crear cotización")).toBeDisabled();
+});
+
+it("la que ya salió por correo se queda, y la X la quita", async () => {
+  quitar.mockResolvedValue(undefined);
+  pintar({
+    ...LISTA,
+    cotizacion: { numero: 903, estado: "enviada", total: 772800 },
+  });
+  expect(screen.getByText(/Cotización ya enviada/)).toBeInTheDocument();
+  expect(screen.getByText("Enviar por el chat")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Quitar del chat"));
+  await waitFor(() => expect(quitar).toHaveBeenCalledWith(7, 4));
+});
+
+it("la que no se ha enviado pregunta antes de quitarla", async () => {
+  quitar.mockResolvedValue(undefined);
+  pintar(LISTA);
+  fireEvent.click(screen.getByLabelText("Quitar del chat"));
+  expect(quitar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Sí, quitar"));
+  await waitFor(() => expect(quitar).toHaveBeenCalledWith(7, 4));
 });
