@@ -1,5 +1,6 @@
 import { AlertTriangle, ExternalLink, Mail, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { rutaDelChat } from "../utils/rutaDelChat";
 import type { ResultadoDeSeguimiento } from "../hooks/useSeguimientoConIA";
 
 // Lo que dejó «Generar seguimiento» en esta visita al tablero (17-10-2026,
@@ -19,7 +20,9 @@ export default function ResultadosDeSeguimiento({
       <div className="mb-2 flex items-center justify-between">
         <p className="flex items-center gap-1.5 font-semibold text-violet-900">
           <Mail size={16} aria-hidden />
-          Seguimientos con IA: revísalos en Outlook y envíalos desde ahí
+          {resultados.some((r) => r.accion === "borrador")
+            ? "Seguimientos: los borradores se revisan y se envían desde Outlook"
+            : "Seguimientos"}
         </p>
         <button
           type="button"
@@ -32,7 +35,7 @@ export default function ResultadosDeSeguimiento({
       </div>
       <ul className="space-y-1">
         {resultados.map((r) =>
-          r.accion === "borrador" ? (
+          r.accion === "borrador" || r.accion === "enviado" ? (
             <li key={r.id} className="flex flex-wrap items-center gap-x-2">
               <Link
                 to={`/negocio/${r.id}`}
@@ -51,6 +54,14 @@ export default function ResultadosDeSeguimiento({
                   <ExternalLink size={13} aria-hidden />
                   Abrir en Outlook
                 </a>
+              )}
+              {r.chat && (
+                <Link
+                  to={rutaDelChat(r.chat)}
+                  className="font-medium text-violet-700 hover:text-violet-900"
+                >
+                  Ver el chat
+                </Link>
               )}
             </li>
           ) : (

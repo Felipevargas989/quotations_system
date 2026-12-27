@@ -7,8 +7,8 @@ import {
 
 // «✉ Generar seguimientos (N)» arriba del tablero (17-10-2026, doc 18): la
 // IA escribe, de a uno, el seguimiento de cada cotización cuyo próximo
-// contacto venció y es por correo, y lo deja de borrador en Outlook. Nada
-// se envía. Con borde violeta: es de segundo nivel; el único botón de color
+// contacto venció y es por correo, y lo deja de borrador en Outlook. Los
+// que van por WhatsApp (doc 28 §90) sí se envían: la pregunta los nombra. Con borde violeta: es de segundo nivel; el único botón de color
 // fuerte de la barra es Nueva Cotización (Felipe, 17-10).
 //
 // La pregunta va en su propia franja, debajo de la fila de acciones, y el
@@ -49,7 +49,7 @@ export default function GenerarSeguimientos({
       className={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap border border-violet-600 text-violet-800 flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed ${
         confirmando ? "bg-violet-100" : "bg-white hover:bg-violet-50"
       }`}
-      title={`La IA escribe el seguimiento de las cotizaciones con el próximo contacto por correo vencido y lo deja de borrador en Outlook, de a uno (hasta ${TOPE_POR_VEZ} por vez).`}
+      title={`El seguimiento de las cotizaciones con el próximo contacto vencido: por correo queda de borrador en Outlook; si no va por correo, sale por WhatsApp (hasta ${TOPE_POR_VEZ} por vez).`}
     >
       {lote ? (
         <Loader2 size={16} className="animate-spin" aria-hidden />
@@ -74,18 +74,31 @@ export function ConfirmarSeguimientos({
   readonly onCerrar: () => void;
 }) {
   const porGenerar = porGenerarDe(seguimiento);
-  const cuantos = Math.min(porGenerar.length, TOPE_POR_VEZ);
+  const tanda = porGenerar.slice(0, TOPE_POR_VEZ);
+  const cuantos = tanda.length;
   if (cuantos === 0) return null;
+  const porWhatsapp = tanda.filter(
+    (p) => seguimiento.viaDe(p.id) === "whatsapp",
+  );
+  const porCorreo = cuantos - porWhatsapp.length;
+  const correo = `${porCorreo} por correo ${porCorreo === 1 ? "queda" : "quedan"} de borrador en Outlook`;
+  const whatsapp = `${porWhatsapp.length} por WhatsApp ${porWhatsapp.length === 1 ? "se envía" : "se envían"} ahora: ${porWhatsapp
+    .map((p) => `N° ${p.quotation_number} ${p.cliente}`)
+    .join(", ")}`;
   return (
     <div className="flex justify-end rounded-lg bg-violet-50 px-3 py-2">
       <ConfirmInline
         tono="normal"
-        question={`¿Escribir con IA ${cuantos} seguimiento${cuantos === 1 ? "" : "s"}? Quedan de borrador en Outlook; nada se envía.`}
-        yesLabel="Sí, escribir"
+        question={
+          porWhatsapp.length === 0
+            ? `¿Escribir con IA ${cuantos} seguimiento${cuantos === 1 ? "" : "s"}? Quedan de borrador en Outlook; nada se envía.`
+            : `¿Generar ${cuantos} seguimiento${cuantos === 1 ? "" : "s"}? ${porCorreo ? `${correo}. ` : ""}${whatsapp}.`
+        }
+        yesLabel={porWhatsapp.length === 0 ? "Sí, escribir" : "Sí, enviar"}
         onYes={() => {
           onCerrar();
           void seguimiento.generarTodos(
-            porGenerar.map((p) => ({ id: p.id, numero: p.quotation_number })),
+            tanda.map((p) => ({ id: p.id, numero: p.quotation_number })),
           );
         }}
         onNo={onCerrar}
