@@ -1,8 +1,13 @@
+import { sumarDias } from 'src/quotations/generar/fechas';
+import { seguimientosDe } from 'src/quotations/seguimiento/cuantos-van';
 import {
   compromisoVivo,
+  ddmm,
   ESTADOS_CON_SEGUIMIENTO,
+  fechaEnChile,
   type NotaDeBitacora,
 } from 'src/quotations/seguimiento/elegibles';
+import { SEGUIMIENTOS_ANTES_DE_LLAMAR } from 'src/quotations/seguimiento/envio';
 import { correosDeLaCotizacion } from 'src/quotations/seguimiento/ultimo-correo';
 import {
   llenar,
@@ -12,15 +17,16 @@ import {
 } from '../nuevo-chat/plantillas';
 import type { CotizacionParaEscribir } from './seguimiento.repository';
 
-// EL SEGUIMIENTO POR WHATSAPP (doc 28 §90; Felipe, 27-12-2026): uno solo por
-// cotización. Aquí se decide; quien manda es `seguimiento-por-whatsapp.service`.
+// LOS SEGUIMIENTOS (doc 28 §90 y §91; Felipe, 27-12-2026): el correo primero,
+// WhatsApp si no hay correo, y a quien no responde se le llama o se da de baja.
+// Aquí se decide; mandan `seguimiento-por-whatsapp` y `revisar-seguimientos`.
 
 /** Con esto se reconoce en la bitácora: no se le escribe dos veces. */
 const ENVIADO = 'Seguimiento por WhatsApp enviado';
 const NO_LLEGO = 'El seguimiento por WhatsApp no llegó';
 
 export const notaDeEnviado = (canal: string) =>
-  `${ENVIADO} desde ${canal}. Si no contesta, no se le insiste.`;
+  `${ENVIADO} desde ${canal}. Si no contesta, toca llamarlo o darlo de baja.`;
 export const notaDeNoLlego = (motivo: string) =>
   `${NO_LLEGO}: ${motivo.replace(/[.\s]+$/, '')}. Hay que contactarlo por otro medio.`;
 
@@ -95,26 +101,112 @@ export const mensajeDe = (q: CotizacionParaEscribir, hoy: string) => {
   };
 };
 
-/** null si le toca WhatsApp hoy; si no, por qué. El correo va primero: solo
- *  si el próximo contacto no es por correo, o no hay correo a donde escribir. */
-export const porQueNoVaPorWhatsapp = (
+/** Lo que lee el equipo en el chat que se abre al escribirle. */
+export const notaParaElChat = (q: CotizacionParaEscribir) =>
+  `Le escribimos por su cotización N° ${String(q.quotation_number)}: ${[
+    q.event_type,
+    q.event_date?.slice(0, 10),
+    q.people_count && `${String(q.people_count)} personas`,
+  ]
+    .filter(Boolean)
+    .join(
+      ', ',
+    )}. Si quiere confirmarla o cambiarla, lo ve una persona del equipo.`;
+
+/** Entre un seguimiento y el siguiente. */
+export const DIAS_DE_ESPERA = 7;
+
+export interface LoQueSeSabe {
+  notas: NotaDeBitacora[];
+  hoy: string;
+  conTope: boolean;
+  /** El buzón donde espera un borrador de antes. */
+  borradorEn: string | null;
+  /** Su último mensaje en Comunicaciones, y en qué chat. */
+  escribio: { en: string; chat: number } | null;
+  /** Hay un número desde donde escribir primero. */
+  hayWhatsapp: boolean;
+}
+
+export interface Reparto {
+  grupo: 'enviar' | 'llamar' | 'todavia_no';
+  via: 'correo' | 'whatsapp' | null;
+  /** Por qué no se envía. */
+  motivo: string | null;
+  van: number;
+  ultimo: string | null;
+  chat: number | null;
+}
+
+/** En qué grupo de la ventana va, o null si hoy no le toca nada. */
+export const repartir = (
   q: CotizacionParaEscribir,
-  notas: NotaDeBitacora[],
-  hoy: string,
-): string | null => {
-  if (!ESTADOS_CON_SEGUIMIENTO.includes(q.quotation_status))
-    return 'ya no está enviada ni en negociación.';
-  if (yaPaso(q, hoy)) return 'el evento ya pasó.';
-  const compromiso = compromisoVivo(notas);
-  if (!compromiso?.next_contact_date) return 'no tiene próximo contacto.';
-  if (compromiso.next_contact_date.slice(0, 10) >= hoy)
-    return 'su próximo contacto todavía no vence.';
+  s: LoQueSeSabe,
+): Reparto | null => {
+  if (!ESTADOS_CON_SEGUIMIENTO.includes(q.quotation_status)) return null;
+  if (yaPaso(q, s.hoy)) return null;
+  const compromiso = compromisoVivo(s.notas);
+  const proximo = compromiso?.next_contact_date?.slice(0, 10);
+  if (!proximo || proximo >= s.hoy) return null;
+
+  const { van, ultimo, pidioCambio } = seguimientosDe(
+    s.notas,
+    s.escribio?.en ?? null,
+  );
+  const es = (
+    grupo: Reparto['grupo'],
+    motivo: string | null,
+    mas: Partial<Reparto> = {},
+  ): Reparto => ({ grupo, motivo, via: null, van, ultimo, chat: null, ...mas });
+
+  if (s.conTope)
+    return es(
+      'todavia_no',
+      'Tiene tope de calendario: decide primero si sigue con su fecha',
+    );
+  if (s.borradorEn)
+    return es(
+      'todavia_no',
+      `Hay un borrador esperando en ${s.borradorEn.split('@')[0]}@: envíalo o bórralo`,
+    );
   if (
-    compromiso.tipo !== 'whatsapp' &&
-    !(compromiso.tipo === 'correo' && !correosDeLaCotizacion(q).length)
+    s.escribio &&
+    sumarDias(fechaEnChile(new Date(s.escribio.en)), DIAS_DE_ESPERA) > s.hoy
   )
-    return `su próximo contacto es por ${compromiso.tipo ?? 'otro medio'}.`;
-  if (!esCelular(aQuienEscribirle(q).telefono))
-    return 'el cliente no tiene un celular anotado.';
-  return null;
+    return es('todavia_no', 'Escribió esta semana: síguelo en su chat', {
+      chat: s.escribio.chat,
+    });
+  if (van >= SEGUIMIENTOS_ANTES_DE_LLAMAR)
+    return es('llamar', `Lleva ${String(van)} seguimientos y no responde`);
+  if (compromiso?.tipo === 'llamada')
+    return es('llamar', `Tocaba llamar el ${ddmm(proximo)}`);
+  if (compromiso?.tipo === 'reunion')
+    return es('llamar', `Tocaba una reunión el ${ddmm(proximo)}`);
+  if (pidioCambio)
+    return es('todavia_no', 'Pidió un cambio: corrige la cotización');
+
+  const correo = correosDeLaCotizacion(q).length > 0;
+  const celular = esCelular(aQuienEscribirle(q).telefono);
+  if (!correo && !celular)
+    return es('todavia_no', 'Falta un correo o un celular');
+  if (!correo && yaSeLeEnvio(s.notas))
+    return es('llamar', 'No respondió el WhatsApp y no tiene correo');
+  const desde = ultimo && sumarDias(ultimo, DIAS_DE_ESPERA);
+  if (ultimo && desde && desde > s.hoy) {
+    const evento = q.event_date?.slice(0, 10);
+    // Esperar la semana sería escribirle cuando ya pasó.
+    return evento && evento <= desde
+      ? es(
+          'llamar',
+          `Se le escribió el ${ddmm(ultimo)} y su evento es ${evento === s.hoy ? 'hoy' : `el ${ddmm(evento)}`}`,
+        )
+      : es(
+          'todavia_no',
+          `Se le escribió el ${ddmm(ultimo)}: desde el ${ddmm(desde)}`,
+        );
+  }
+  if (correo) return es('enviar', null, { via: 'correo' });
+  return s.hayWhatsapp
+    ? es('enviar', null, { via: 'whatsapp' })
+    : es('todavia_no', 'No hay un WhatsApp desde donde escribirle');
 };

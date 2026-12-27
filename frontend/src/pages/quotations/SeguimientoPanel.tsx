@@ -32,10 +32,8 @@ import { toast } from "../../components/toast/Toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../contexts/AuthContext";
 import ConfirmInline from "../../components/ConfirmInline";
-import BotonDeWhatsapp from "../../components/BotonDeWhatsapp";
-import BotonSeguimientoIA from "../../components/BotonSeguimientoIA";
+import BotonDeSeguimiento from "../../components/BotonDeSeguimiento";
 import Personaje from "../../components/Personaje";
-import { tieneDerecho } from "../../constants/permissions";
 import { compromisoVigente } from "./compromisoVigente";
 import { useApariencias } from "../../hooks/useApariencias";
 import { useChoquesDeFecha } from "../../hooks/useChoquesDeFecha";
@@ -207,15 +205,8 @@ export function HiloSeguimiento({
   // Post-Venta (Quotation a secas) sin inventar datos (07-08).
   readonly quotation: CotizacionDelHilo;
 }) {
-  const { user, company, permisos } = useAuth();
-  // «✉ Generar seguimiento» (17-10-2026, doc 18): quien vende, en la
-  // empresa con el módulo propio.
-  const conSeguimientoIA =
-    permisos.includes("cotizaciones") &&
-    tieneDerecho(company, "seguimiento_con_ia");
-  // Con la lista: si el borrador de antes sigue en Outlook, el aviso
-  // muestra el aviso «Borrador en Outlook» en vez del botón (doc 18 §9).
-  const seguimientoIA = useSeguimientoConIA({ conLista: conSeguimientoIA });
+  const { user } = useAuth();
+  const seguimientos = useSeguimientoConIA();
   // Tope de calendario (18-10-2026, mapa 02 §5.6): el hilo con borde rojo
   // hasta que se resuelva el choque con la aceptada.
   const conTope = useChoquesDeFecha().conTope(quotation.id);
@@ -532,40 +523,7 @@ export function HiloSeguimiento({
             >
               Registrar gestión
             </button>
-            {/* Vencido y por correo, vendiendo: la IA deja el seguimiento
-                de borrador en el hilo del cliente (doc 18). La misma regla
-                que revisa el motor. */}
-            {/* Con tope de calendario no se insiste al cliente (mapa 02
-                §5.6): el botón vuelve con «Sí, puede seguir». */}
-            {seguimientoIA.viaDe(quotation.id) === "whatsapp" && (
-              <BotonDeWhatsapp
-                donde="aviso"
-                id={quotation.id}
-                numero={quotation.quotation_number ?? 0}
-              />
-            )}
-            {conSeguimientoIA &&
-              seguimientoIA.viaDe(quotation.id) !== "whatsapp" &&
-              !conTope &&
-              compromisoCara === "vencido" &&
-              notaCompromiso?.tipo === "correo" &&
-              ["enviada", "en_negociacion"].includes(
-                quotation.quotation_status || "",
-              ) && (
-                <BotonSeguimientoIA
-                  trabajando={seguimientoIA.trabajando === quotation.id}
-                  ocupado={seguimientoIA.ocupado}
-                  resultado={seguimientoIA.resultadoDe(quotation.id)}
-                  enEspera={seguimientoIA.borradorDe(quotation.id)}
-                  texto="Generar seguimiento con IA"
-                  onGenerar={() =>
-                    void seguimientoIA.generar({
-                      id: quotation.id,
-                      numero: quotation.quotation_number ?? 0,
-                    })
-                  }
-                />
-              )}
+            <BotonDeSeguimiento fila={seguimientos.de(quotation.id)} />
             {/* La puerta "Listo" es SOLO del evento ganado (nació el
                 07-08 para Post-Venta; reafirmado por Felipe el 12-08):
                 ahí agendar es voluntario, así que cumplir sin anotar

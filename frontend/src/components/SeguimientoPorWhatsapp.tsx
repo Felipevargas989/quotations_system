@@ -48,8 +48,7 @@ export default function SeguimientoPorWhatsapp({
         [
           ["seguimientos", id],
           ["seguimientos", "map"],
-          ["seguimiento-ia", "pendientes"],
-          ["seguimiento-ia", "por-whatsapp"],
+          ["seguimiento-ia", "lista"],
           ["conversaciones"],
         ].map((queryKey) => qc.invalidateQueries({ queryKey })),
       );

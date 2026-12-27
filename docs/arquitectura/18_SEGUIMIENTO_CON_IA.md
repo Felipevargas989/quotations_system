@@ -331,3 +331,26 @@ opción, lo genera a través de WhatsApp"*. Los de correo no cambian. Los de
 WhatsApp salen con una plantilla, sin IA ni borrador: **se envían**, y por eso
 la confirmación los nombra. Las reglas están en el doc 28 §90. Rama
 `seguimiento-por-whatsapp`, sin migración.
+
+## 12. Se revisa en una ventana y se envía (27-12-2026)
+
+Reemplaza lo de «queda de borrador» del §3, §5 y §9 para lo que sale desde
+«Generar seguimientos» y desde el botón de cada cotización. Felipe: *"No que
+queden borradores, sino que se envíe finalmente (…) que me muestre como un
+modal"*. La ventana y sus tres grupos están en el doc 28 §91.
+
+- **El hilo se busca como siempre** (`decidirHilo`): se contesta sobre el
+  último correo del hilo de la cotización, desde el buzón donde está; sin
+  hilo, correo nuevo desde contacto@. Al enviar se busca de nuevo: si llegó o
+  salió algo después de lo que se mostró, no sale.
+- **Un buzón personal ajeno no envía** (doc 20 §23): ahí sigue quedando el
+  borrador para su dueño, y la ventana lo dice.
+- **Son 3 sin respuesta, no 2,** y cuentan los de cualquier medio, también los
+  anotados a mano (`cuantos-van.ts`). Un cliente que contesta, o una
+  cotización enviada de nuevo, parte de cero. Desde ahí toca llamar o dar de
+  baja: *"este cliente se le han hecho 3 seguimientos y no responde. Lo que
+  conviene ya es llamarlo o bien darlo de baja"*.
+- **En el laboratorio** lee los buzones de verdad y no puede escribir en ellos
+  (`OutlookQueSoloLee`): lo que se «envía» solo se anota y abre su chat.
+
+Rama `revisar-seguimientos`, sin migración.
