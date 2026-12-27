@@ -77,7 +77,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `GET /conversaciones/equipo` | permiso `conversaciones` | Quienes ven algún canal, para filtrar «A cargo» |
 | `GET /conversaciones/nuevo` | permiso `conversaciones` | Desde qué números puede escribir primero (los canales con `escribe_primero`, migración 274) y las plantillas (§63) |
 | `POST /conversaciones/nuevo` | permiso `conversaciones` | Manda una plantilla de WhatsApp, que se paga, y abre el chat. Con la ventana de 24 horas abierta no manda nada |
-| `GET /conversaciones/seguimientos` | permiso `conversaciones`, derecho `seguimiento_con_ia` | Las que tienen el próximo contacto vencido, repartidas en enviar, llamar y todavía no (§91) |
+| `GET /conversaciones/seguimientos` | permiso `conversaciones`, derecho `seguimiento_con_ia` | Las que tienen el próximo contacto vencido, anotado o calculado (doc 18 §13), repartidas en enviar, llamar y todavía no (§91, §92) |
 | `POST /conversaciones/seguimientos/:id/escribir` | igual, y el tipo de cliente del cargo | Bela busca el hilo y escribe el correo; no toca ningún buzón (§91) |
 | `POST /conversaciones/seguimientos/:id/correo` | igual, y el tipo de cliente del cargo | Manda el correo revisado en su hilo, lo anota y abre su chat (§91) |
 | `POST /conversaciones/seguimientos/:id/whatsapp` | igual, y el tipo de cliente del cargo | Manda el WhatsApp si de verdad le toca (§91) |
@@ -152,6 +152,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - La pantalla muestra antes de que el motor confirme (`frontend/src/pages/conversaciones/alInstante.ts`). Si algo no resulta, lo repone: lo que no salió vuelve a la caja.
 - Lo escrito a medias vive en la pestaña de quien lo escribió, no en la base.
 - **¿Hay lugar?** (doc 28 §52, `cotizaciones/hay-lugar.service.ts`): cruza la fecha del grupo con los eventos aceptados (`ChoquesDeFechaService.aceptadasEn`) y el cupo de Aloha (`EstadiasDeAlohaService.cupoDelGrupo`). Se mira al conversar, al dejar los datos y al mandar; sin lugar, `enviar` se niega. Con «Cotizar eventos» apagado, BelIA no crea la cotización.
+- **La respuesta mueve el seguimiento** (doc 28 §92, `seguimiento/lo-que-contesto*.ts`): `LoQueContestoService` lee cada hora con Haiku lo que contestaron quienes tienen una cotización viva y anota el próximo contacto en su bitácora. Por dónde sale el siguiente lo decide `repartir` (`seguimiento/reglas.ts`), y cuándo, `quotations/seguimiento/proximo.ts` (doc 18 §13).
 - **El cierre solo** (doc 28 §51, `cierre/que-toca.ts`, migración 272): `CierraSolaService` mira cada 5 minutos los canales con `cierra_sola`. Toda razón nueva para no cerrar un chat se agrega en `queToca`. La bandeja y `una` leen la vista `bandeja_de_conversaciones`, que trae las etiquetas: **una columna nueva de `conversaciones` obliga a recrear la vista**. Los tipos viven en `tipos.ts`.
 - **El valor por noche y «sigue libre»** (doc 28 §85, migración 284): `por_noche` viene de Aloha solo si todas las noches valen igual; nadie lo divide. El recordatorio nombra la cabaña solo si `SigueLibreService` la ve libre en ese momento; con cualquier duda, el texto de siempre.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.

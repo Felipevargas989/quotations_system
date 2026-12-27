@@ -20,6 +20,8 @@ export type FuncionDeIa =
   | 'leer_comprobante'
   // Cuáles correos esperan algo del equipo (doc 28 §46).
   | 'correos_por_resolver'
+  // Qué contestó el cliente sobre su cotización (doc 28 §92).
+  | 'respuesta_de_cotizacion'
   // La respuesta sugerida a un cliente (doc 28 §18). Tiene su propio cupo.
   | 'atender_cliente';
 

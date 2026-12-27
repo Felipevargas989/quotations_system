@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
+import { QuotationFollowupsService } from 'src/quotation-followups/quotation-followups.service';
+import { fechaEnChile } from 'src/quotations/seguimiento/elegibles';
 import { ConversacionesRepository } from '../conversaciones.repository';
+import { comoSeNombra, esSeguimiento } from '../seguimiento/reglas';
+import { SeguimientoPorWhatsappRepository } from '../seguimiento/seguimiento.repository';
+import { esSimulado } from '../simulado';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import type { Canal } from '../tipos';
 import { CierraSolaRepository, type Quieta } from './cierra-sola.repository';
@@ -33,6 +38,8 @@ export class CierraSolaService {
     private readonly sola: AtiendeSolaService,
     private readonly logger: PinoLogger,
     private readonly sigueLibre: SigueLibreService,
+    private readonly cotizaciones: SeguimientoPorWhatsappRepository,
+    private readonly bitacora: QuotationFollowupsService,
   ) {
     this.logger.setContext(CierraSolaService.name);
   }
@@ -99,9 +106,11 @@ export class CierraSolaService {
       });
       return 'cerrado';
     }
+    const suya = await this.laCotizacion(empresa, c);
     const deSiempre = recordatorio(
       await this.chats.mensajes(c.id, empresa),
       c.etiquetas,
+      suya && comoSeNombra(suya),
     );
     if (!deSiempre) return null;
     const texto =
@@ -113,7 +122,29 @@ export class CierraSolaService {
       recordado_en: new Date().toISOString(),
     });
     if (!marcado) return null;
-    await this.sola.escribir(empresa, c.id, texto);
+    const salio = await this.sola.escribir(empresa, c.id, texto);
+    // Queda en su cotización; no cuenta como seguimiento ni mueve su fecha.
+    if (salio && suya && !esSimulado(canal))
+      await this.bitacora
+        .crearComoBelia(empresa, {
+          quotation_id: suya.id,
+          note: 'Recordatorio de la cotización enviado en su chat de Comunicaciones.',
+          tipo: 'otro',
+          next_contact_date: null,
+        })
+        .catch((error: unknown) =>
+          this.logger.warn(`sin la nota del recordatorio: ${mensajeDe(error)}`),
+        );
     return 'recordado';
+  }
+
+  /** La que se le envió, si es una sola: con varias no se nombra ninguna. */
+  private async laCotizacion(empresa: number, c: Quieta) {
+    if (!c.etiquetas?.includes('cotizacion_enviada')) return null;
+    const hoy = fechaEnChile();
+    const vivas = (
+      await this.cotizaciones.enviadasDelChat(empresa, c.id, c.client_id)
+    ).filter((q) => esSeguimiento(q, hoy));
+    return vivas.length === 1 ? vivas[0] : null;
   }
 }

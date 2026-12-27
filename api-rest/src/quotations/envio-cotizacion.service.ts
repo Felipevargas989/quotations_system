@@ -27,6 +27,7 @@ import { firmarTokenImpresion, validarTokenImpresion } from './firma-impresion';
 import { listaBlancaDeHoja } from './hoja-publica';
 import { QuotationsRepository } from './quotations.repository';
 import { RevisionDelEnvioService } from './revision-del-envio.service';
+import { trasEnviarla } from './seguimiento/proximo';
 
 /** La marca con que la bitácora reconoce un envío de cotización. Se
  *  usa al ESCRIBIR la nota y al CONTAR versiones — cambiarla rompe el
@@ -315,6 +316,7 @@ export class EnvioCotizacionService {
           numeroDeVersion > 1 ? ` (versión ${String(numeroDeVersion)})` : ''
         }, con el PDF adjunto.`,
         tipo: 'correo',
+        next_contact_date: trasEnviarla(q) ?? undefined,
       });
     } catch (e) {
       this.logger.error(`bitácora del envío falló: ${String(e)}`);

@@ -22,6 +22,7 @@ import { mensajeDelSeguimiento } from '../seguimiento/contexto';
 import { seguimientosDe } from '../seguimiento/cuantos-van';
 import {
   compromisoVivo,
+  ddmm,
   ESTADOS_CON_SEGUIMIENTO,
   fechaEnChile,
   porQueNoEntraAPedido,
@@ -585,7 +586,8 @@ export class SeguimientoConBeliaService {
         enlace: null,
         hilo: hilo[0]?.hilo ?? ensayo,
       });
-      if (!simulado.solo_borrador) await this.anotarEnvio(simulado, user);
+      if (!simulado.solo_borrador)
+        await this.anotarEnvio(simulado, user, q.event_date);
       return simulado;
     }
     const listo = await this.dejarListo(e, user);
@@ -640,7 +642,7 @@ export class SeguimientoConBeliaService {
       throw this.errorDeOutlook(error, q.quotation_number);
     }
 
-    return this.anotarEnvio(e, user);
+    return this.anotarEnvio(e, user, q.event_date);
   }
 
   /** Ya salió: lo que sigue no lo rompe. El próximo contacto, con la misma
@@ -648,16 +650,17 @@ export class SeguimientoConBeliaService {
   private async anotarEnvio(
     e: EnvioPreparado,
     user: User,
+    evento: string | null,
   ): Promise<{ enviado_a: string; aviso: string }> {
     const enviado = new Date().toISOString();
     const sinRespuesta = (e.sin_respuesta ?? 0) + 1;
-    const proximo = proximoTrasElEnvio(enviado, sinRespuesta);
+    const proximo = proximoTrasElEnvio(enviado, sinRespuesta, evento);
     const desde = `${e.buzon.split('@')[0]}@`;
     await this.bitacora
       .crearComoBeliaAPedidoDe(user, {
         quotation_id: e.quotation_id,
-        tipo: proximo.tipo,
-        next_contact_date: proximo.fecha,
+        tipo: proximo?.tipo ?? 'correo',
+        next_contact_date: proximo?.fecha ?? null,
         note: `${notaDelEnvio({
           buzon: e.buzon,
           enviado,
@@ -670,11 +673,11 @@ export class SeguimientoConBeliaService {
         this.logger.warn(`no pude anotar el seguimiento: ${mensajeDe(err)}`),
       );
     this.logger.info(
-      `N° ${e.numero}: seguimiento enviado por Bela a ${e.para} desde ${e.buzon}; próximo contacto ${proximo.tipo} el ${proximo.fecha}`,
+      `N° ${e.numero}: seguimiento enviado por Bela a ${e.para} desde ${e.buzon}; próximo contacto ${proximo ? `${proximo.tipo} el ${proximo.fecha}` : 'ninguno'}`,
     );
     return {
       enviado_a: e.para,
-      aviso: `Seguimiento enviado a ${e.para} desde ${desde}${e.en_hilo ? ', en su hilo' : ''}. Próximo contacto: ${proximo.tipo === 'llamada' ? 'llamada' : 'correo'} el ${proximo.fecha.slice(8, 10)}-${proximo.fecha.slice(5, 7)}.`,
+      aviso: `Seguimiento enviado a ${e.para} desde ${desde}${e.en_hilo ? ', en su hilo' : ''}.${proximo ? ` Próximo contacto: ${proximo.tipo} el ${ddmm(proximo.fecha)}.` : ''}`,
     };
   }
 

@@ -600,16 +600,20 @@ describe('cuando el borrador sale (doc 18 §9)', () => {
     ).toBeNull();
   });
 
-  it('el próximo contacto: correo a 14 días; con 3 sin respuesta, llamada a la semana (día de Chile)', () => {
+  it('el próximo contacto: correo según cuánto falta; con 3 sin respuesta, llamada a la semana (día de Chile)', () => {
     // 23:30 del sábado 17-10 en Chile (02:30 del 18 en UTC).
-    expect(proximoTrasElEnvio('2026-10-18T02:30:00Z', 1)).toEqual({
-      tipo: 'correo',
-      fecha: '2026-10-31',
-    });
-    expect(proximoTrasElEnvio('2026-10-18T02:30:00Z', 3)).toEqual({
-      tipo: 'llamada',
-      fecha: '2026-10-24',
-    });
+    expect(proximoTrasElEnvio('2026-10-18T02:30:00Z', 1, '2027-01-20')).toEqual(
+      {
+        tipo: 'correo',
+        fecha: '2026-10-31',
+      },
+    );
+    expect(proximoTrasElEnvio('2026-10-18T02:30:00Z', 3, '2027-01-20')).toEqual(
+      {
+        tipo: 'llamada',
+        fecha: '2026-10-24',
+      },
+    );
   });
 
   it('la línea de la bitácora, sin cifras', () => {

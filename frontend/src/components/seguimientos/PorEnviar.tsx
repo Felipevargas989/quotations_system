@@ -83,8 +83,8 @@ export default function PorEnviar({
         <>
           <p className="mt-1 text-xs text-gray-500">
             A {fila.contacto}
-            {fila.telefono && `, ${formatPhone(fila.telefono)}`} · no tiene
-            correo · {cuantos}
+            {fila.telefono && `, ${formatPhone(fila.telefono)}`} · {fila.porque}{" "}
+            · {cuantos}
           </p>
           <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-gray-900">
             {fila.texto}

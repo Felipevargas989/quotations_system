@@ -4,6 +4,8 @@ import {
   QuotationStatus,
   RequestType,
 } from 'src/quotations/constants/constants';
+import { ESTADOS_CON_SEGUIMIENTO } from 'src/quotations/seguimiento/elegibles';
+import { elQueFalta } from 'src/quotations/seguimiento/proximo';
 import {
   conDia,
   diaDelEvento,
@@ -42,11 +44,22 @@ export type Semaforo =
 
 /** La regla del tablero, sin pantalla. `hoy` es AAAA-MM-DD en Chile. */
 export const semaforo = (
-  q: { sent_at?: string | null; created_at: string },
+  q: {
+    sent_at?: string | null;
+    created_at: string;
+    quotation_status?: string;
+    event_date?: Date | string | null;
+  },
   info: InfoDeBitacora | undefined,
   hoy: string,
 ): Semaforo => {
-  const proximo = info?.next_contact_date?.slice(0, 10) || null;
+  // Una enviada sin próximo contacto anotado igual tiene su fecha: la misma
+  // de la tarjeta (doc 18 §13).
+  const proximo =
+    info?.next_contact_date?.slice(0, 10) ||
+    (ESTADOS_CON_SEGUIMIENTO.includes(q.quotation_status ?? '')
+      ? elQueFalta(q.event_date, [info?.last_at, q.sent_at, q.created_at])
+      : null);
   if (proximo && proximo >= hoy) return { requiere: false };
   if (proximo) {
     const d = diasEntre(proximo, hoy);
@@ -100,6 +113,8 @@ export const pendientesDe = async (
           // lo declare.
           sent_at: (q as { sent_at?: string | null }).sent_at ?? null,
           created_at: String(q.created_at),
+          quotation_status: q.quotation_status,
+          event_date: q.event_date,
         },
         bitacora[q.id],
         ctx.hoy,
@@ -121,7 +136,7 @@ export const seguimientosPendientes: Herramienta = {
   nombre: 'seguimientos_pendientes',
   descripcion:
     'Las cotizaciones que requieren seguimiento, con la misma regla del filtro «Requieren ' +
-    'seguimiento» del tablero: compromiso vencido, o 3 días o más sin gestión. Devuelve el ' +
+    'seguimiento» del tablero: próximo contacto vencido, o una solicitada con 3 días o más sin gestión. Devuelve el ' +
     'total, cuántas son por cada motivo y las más urgentes primero.',
   esquema: {
     type: 'object',
