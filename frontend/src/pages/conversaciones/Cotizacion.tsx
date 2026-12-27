@@ -73,7 +73,8 @@ export default function Cotizacion({
         {yaSalio ? "Cotización ya enviada" : CABECERA[estado]}
         {q && ` · N° ${String(q.numero)}`}
         <span className="flex-1" />
-        {!!q?.total && (
+        {/* Mientras pregunta, el monto deja el lugar: en celular no caben. */}
+        {!!q?.total && !cierra && (
           <span className="text-sm font-semibold whitespace-nowrap text-gray-900">
             ${q.total.toLocaleString("es-CL")}
           </span>
