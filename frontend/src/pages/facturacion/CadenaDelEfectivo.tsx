@@ -49,6 +49,7 @@ const chip =
 const VERDE = `${chip} border-green-200 bg-green-50 text-green-700`;
 const ROJO = `${chip} border-red-200 bg-red-50 text-red-700`;
 const AMBAR = `${chip} border-amber-200 bg-amber-50 text-amber-800`;
+const VIOLETA = `${chip} border-violet-200 bg-violet-50 text-violet-700`;
 const AZUL = `${chip} border-blue-200 bg-blue-50 text-blue-700`;
 
 /** «Cuadra» verde, o «Faltan $X» / «Sobran $X» rojo; sin dato, «—». */
@@ -67,11 +68,20 @@ function Estado({ c }: { readonly c: CierreEnLaLista }) {
   if (c.estado === "abierta") return <span className={AZUL}>Abierta</span>;
   if (c.estado === "por_revisar")
     return <span className={AMBAR}>Por revisar</span>;
+  // §9.89: revisada, pero sigue por resolver.
+  if (c.estado === "observada")
+    return <span className={VIOLETA}>Observada</span>;
   const d = c.diferencia ?? 0;
   const detalle = `Revisado · ${d === 0 ? "cuadra" : d < 0 ? `faltan ${pesos(d)}` : `sobran ${pesos(d)}`}`;
+  if (c.resultado === "con_diferencia")
+    return (
+      <span className={AMBAR} title={`Aprobada con diferencia · ${detalle}`}>
+        Aprobada
+      </span>
+    );
   return (
     <span className={VERDE} title={detalle}>
-      Revisado
+      {c.resultado ? "Aprobada" : "Revisado"}
     </span>
   );
 }

@@ -1,4 +1,8 @@
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -9,11 +13,18 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import {
   MEDIOS_DE_PAGO,
   type MedioDePago,
 } from '../facturas/pago-de-la-factura';
+import {
+  MEDIOS_QUE_SE_VALIDAN,
+  RESULTADOS,
+  type MedioValidable,
+  type ResultadoDeLaRevision,
+} from './validacion';
 
 /**
  * LO QUE LLEGA A LA CAJA DE RECEPCIÓN (doc 19 §9.43, sprint 2). Quién abre y
@@ -142,7 +153,53 @@ export class PagoDeEventoDto {
   medio: MedioDePago;
 }
 
+/** §9.89: lo que quien revisa valida sobre lo informado. El efectivo no:
+ *  se explica con movimientos. */
+export class ValidarMedioDto {
+  @IsIn([...MEDIOS_QUE_SE_VALIDAN], {
+    message: 'Se valida débito, crédito o transferencia',
+  })
+  medio: MedioValidable;
+
+  /** Nulo: vuelve a lo que informó recepción. */
+  @IsOptional()
+  @IsInt(PESOS)
+  @Min(0, NO_NEGATIVO)
+  monto?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  motivo?: string | null;
+}
+
+export class ParteDelPagoDto {
+  @IsIn([...MEDIOS_DE_PAGO], {
+    message: 'El medio de pago es efectivo, débito, crédito o transferencia',
+  })
+  medio: MedioDePago;
+
+  @IsInt(PESOS)
+  @Min(1, { message: 'Cada parte tiene que ser mayor que cero' })
+  monto: number;
+}
+
+/** §9.89: con qué se pagó la cabaña; con dos o más partes, dividido. */
+export class CorregirPagoDeCabanaDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Falta el medio de pago' })
+  @ArrayMaxSize(MEDIOS_DE_PAGO.length)
+  @ValidateNested({ each: true })
+  @Type(() => ParteDelPagoDto)
+  partes: ParteDelPagoDto[];
+}
+
 export class RevisarCierreDto {
+  /** §9.89. Sin él (la pantalla de antes), lo dice la diferencia. */
+  @IsOptional()
+  @IsIn([...RESULTADOS], { message: 'Esa decisión no existe' })
+  resultado?: ResultadoDeLaRevision;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

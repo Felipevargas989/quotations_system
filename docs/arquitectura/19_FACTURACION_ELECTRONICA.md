@@ -5054,7 +5054,7 @@ evento 798, registrado ese día.
    **quita**. Solo con la caja cerrada y solo quien revisa
    (`caja_revision`). Con la caja abierta se anota en la caja, como siempre.
 2. **Lo que declaró recepción no se toca.** Cambia lo esperado, y con él la
-   diferencia. Un cierre ya revisado sigue revisado.
+   diferencia. Desde el §9.89, un cierre ya aprobado vuelve a «Por revisar».
 3. **Un ingreso puede ser con efectivo, débito, crédito o transferencia** y
    suma a lo esperado de ese medio (`cuadrar`). No es venta. Un retiro o un
    gasto sale siempre del efectivo.
@@ -5116,3 +5116,41 @@ las 100 que entregué ahora"*. Corrige la cuenta del §9.49, sin migración.
   descuenta. El total de arriba no mira los conteos (§9.49), así que puede
   ser distinto de la suma de lo de cada cierre.
 - Dónde: `Saldo` en `pulseras/cuenta.ts` y `SinPulsera` en `Pulseras.tsx`.
+
+### 9.89 Camila valida antes de aprobar (27-12-2026; migración 285)
+
+Felipe, 27-12: Camila *"está antes de aprobar el cierre de caja, está haciendo
+sus ajustes, pero no se están viendo reflejados para que las cajas cierren
+finalmente cuadradas"*. Construido para el laboratorio; producción espera su OK.
+
+El caso medido (cierre del 26-12): recepción informó $365.950 y Eventia
+esperaba $891.950. Una cabaña de $252.000 se pasó de débito a crédito en su
+boleta, pero la caja cuenta el pago (doc 26 §6) y el cuadre no se movió. Y una
+transferencia de $546.000 que no se informó no tenía dónde anotarse: como
+movimiento, contaba dos veces.
+
+1. **Lo informado queda fijo.** Al lado va **«Validado»**: quien revisa
+   corrige débito, crédito o transferencia, con su motivo. La diferencia es
+   validado menos Eventia. Se puede volver a lo informado.
+2. **El efectivo contado no se valida:** se explica con movimientos (§9.86).
+   La apertura del día siguiente sigue mirando el efectivo declarado (§9.53).
+3. **El medio de una cabaña se corrige en «Pagos de cabañas»**, y el pago se
+   puede **dividir en dos medios**: las partes suman siempre el pago. La
+   boleta de esa reserva sigue a la parte más grande (con dos pagos de la
+   misma reserva en el turno, no se toca). Su boleta ya no ofrece cambiar el
+   medio: el motor responde 409 y dice dónde.
+4. **Tres salidas:** «Aprobar» solo si cada medio cuadra (no basta el total:
+   débito y crédito se compensan); «Aprobar con diferencia» y «Dejar
+   observada», con motivo. La observada sigue contando como por revisar.
+5. **Ajustar un cierre aprobado lo devuelve a «Por revisar».** Aprobó otros
+   números.
+6. **Todo queda escrito** con quién y cuándo: `validaciones` y `revisiones` en
+   `turnos_de_caja`; `partes` y `cambios` en `pagos_de_aloha`.
+
+Los cierres revisados antes siguen «Revisado», sin resultado.
+
+**Dónde vive:** `caja/validacion.ts` (puro), `ValidacionDelCierreService`,
+`CorreccionesDeMedioService`, `volverARevisar` y `cuadrar`; en la pantalla,
+`CuadreDelCierre`, `MedioDelPagoDeCabana` y `AprobarElCierre`. Pruebas:
+`caja-validar.spec.ts` y `ValidarElCierre.test.tsx`. La 285
+va ANTES del motor.

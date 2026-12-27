@@ -261,7 +261,11 @@ describe('registrar y quitar', () => {
       registrar: jest.fn().mockResolvedValue(true),
       quitar: jest.fn(),
     };
-    const caja = { turnoAbierto: jest.fn().mockResolvedValue({ id: 40 }) };
+    const caja = {
+      turnoAbierto: jest.fn().mockResolvedValue({ id: 40 }),
+      turno: jest.fn().mockResolvedValue({ id: 39, revisado_en: 'x' }),
+      cambiarTurno: jest.fn().mockResolvedValue(undefined),
+    };
     const permisos = { delUsuario: jest.fn().mockResolvedValue(['boletas']) };
     const servicio = new CobrosService(
       reservas as never,
@@ -408,11 +412,17 @@ describe('registrar y quitar', () => {
 
   it('quitar de una caja cerrada: solo quien revisa los cierres', async () => {
     const viejo = [pago({ turno_de_caja_id: 39 })];
-    const { servicio, cobros, permisos } = armar(reserva(), viejo);
+    const { servicio, cobros, permisos, caja } = armar(reserva(), viejo);
     await expect(servicio.quitar(user, 1)).rejects.toThrow('ya cerrada');
     permisos.delUsuario.mockResolvedValue(['caja_revision']);
     await servicio.quitar(user, 1);
     expect(cobros.quitar).toHaveBeenCalledWith(1, 1, 'Rosa');
+    // Doc 19 §9.89: el cierre aprobado vuelve a revisión.
+    expect(caja.cambiarTurno).toHaveBeenCalledWith(
+      1,
+      39,
+      expect.objectContaining({ revisado_en: null }),
+    );
   });
 });
 

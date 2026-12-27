@@ -2,6 +2,7 @@ import {
   MEDIOS_DE_PAGO,
   type MedioDePago,
 } from '../facturas/pago-de-la-factura';
+import { validacionDe, type ParteDelPago, type Validacion } from './validacion';
 
 /**
  * EL CUADRE DE LA CAJA DE RECEPCIÓN (doc 19 §9.43, sprint 2). Puro: recibe
@@ -18,7 +19,8 @@ import {
  *   ese medio, no al efectivo.
  * - Lo declarado lo anotó quien cerró, sin ver lo esperado (cierre ciego).
  * - La diferencia es declarado menos esperado: positiva sobra, negativa
- *   falta.
+ *   falta. §9.89: si quien revisa validó otro monto, manda el validado; lo
+ *   declarado queda a la vista.
  * - Lo vendido: cada ítem del tarifario con su cantidad y su monto con IVA.
  * - §9.45: la venta es del turno en que se cobró. Las solicitudes de
  *   recepción cuentan como lo emitido: la pendiente, la rechazada (la plata
@@ -64,6 +66,8 @@ export interface TurnoParaCuadrar {
   declarado_debito: number | null;
   declarado_credito: number | null;
   declarado_transferencia: number | null;
+  /** §9.89: lo que validó quien revisa. */
+  validaciones?: Validacion[] | null;
 }
 
 export interface LineaDelCuadre {
@@ -71,6 +75,10 @@ export interface LineaDelCuadre {
   vendido: number;
   esperado: number;
   declarado: number | null;
+  /** §9.89: lo declarado o, si se corrigió, lo validado. */
+  validado: number | null;
+  /** §9.89: la corrección que manda, si hay. */
+  validacion: Validacion | null;
   diferencia: number | null;
   documentos: number;
   /** §9.86: los ingresos anotados con este medio (no son venta). */
@@ -127,6 +135,8 @@ export interface SolicitudDelTurno {
 export interface PagoParaCuadrar {
   monto: number;
   medio: MedioDePago | 'tarjeta';
+  /** §9.89: dividido en varios medios. */
+  partes?: ParteDelPago[] | null;
 }
 
 /** La boleta de una cabaña de Aloha: su plata va por el pago de Aloha. */
@@ -270,8 +280,12 @@ export const cuadrar = (
   const emitidos = documentos.filter(cuentaEnLaCaja);
   // Doc 26 §6: la plata de las cabañas va por sus pagos de Aloha.
   const conPlata = emitidos.filter((d) => !esDeAloha(d));
+  // §9.89: un pago dividido cuenta por cada una de sus partes.
+  const partes = pagosDeAloha.flatMap(
+    (p): Pick<PagoParaCuadrar, 'medio' | 'monto'>[] => p.partes ?? [p],
+  );
   const pagosCon = (medio: PagoParaCuadrar['medio']) =>
-    pagosDeAloha
+    partes
       .filter((p) => p.medio === medio)
       .reduce((s, p) => s + Number(p.monto), 0);
   const creditoDeEventia = conPlata
@@ -284,7 +298,10 @@ export const cuadrar = (
   const tarjetas = repartirTarjetas(
     pagosCon('tarjeta'),
     creditoDeEventia + ingresosCon('credito') + pagosCon('credito'),
-    turno.declarado_credito == null ? null : Number(turno.declarado_credito),
+    validacionDe(turno.validaciones, 'credito')?.monto ??
+      (turno.declarado_credito == null
+        ? null
+        : Number(turno.declarado_credito)),
   );
   const deAloha: Record<MedioDePago, number> = {
     efectivo: pagosCon('efectivo'),
@@ -317,13 +334,18 @@ export const cuadrar = (
           totalRetiros -
           totalGastos
         : vendido + ingresosCon(medio);
-    const dec = declarado[medio];
+    const dec = declarado[medio] == null ? null : Number(declarado[medio]);
+    const validacion =
+      dec == null ? null : validacionDe(turno.validaciones, medio);
+    const validado = validacion?.monto ?? dec;
     return {
       medio,
       vendido,
       esperado,
-      declarado: dec == null ? null : Number(dec),
-      diferencia: dec == null ? null : Number(dec) - esperado,
+      declarado: dec,
+      validado,
+      validacion,
+      diferencia: validado == null ? null : validado - esperado,
       documentos: suyos.length,
       ingresos: ingresosCon(medio),
       cabanas: deAloha[medio],
@@ -333,6 +355,9 @@ export const cuadrar = (
   const esperado = lineas.reduce((s, l) => s + l.esperado, 0);
   const declaradoTotal = cerrado
     ? lineas.reduce((s, l) => s + (l.declarado ?? 0), 0)
+    : null;
+  const validadoTotal = cerrado
+    ? lineas.reduce((s, l) => s + (l.validado ?? 0), 0)
     : null;
 
   return {
@@ -351,7 +376,8 @@ export const cuadrar = (
     gastos: totalGastos,
     esperado,
     declarado: declaradoTotal,
-    diferencia: declaradoTotal == null ? null : declaradoTotal - esperado,
+    validado: validadoTotal,
+    diferencia: validadoTotal == null ? null : validadoTotal - esperado,
     porConfirmar: documentos.filter((d) => d.estado === 'por_confirmar').length,
     vendidoPorItem: vendidoPorItem(emitidos),
   };

@@ -3,6 +3,12 @@ import { SupabaseService } from 'src/supabase/supabase.service';
 import type { ConceptoCobrado } from '../aloha/conceptos';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
 import type { DocumentoDelTurno, PagoParaCuadrar } from './cuadre';
+import type {
+  DecisionDeLaRevision,
+  ParteDelPago,
+  ResultadoDeLaRevision,
+  Validacion,
+} from './validacion';
 
 /** Un turno de la caja de recepción, como se guarda (migración 199). */
 export interface TurnoDeCaja {
@@ -25,6 +31,10 @@ export interface TurnoDeCaja {
   revisado_por_nombre: string | null;
   revisado_en: string | null;
   nota_revision: string | null;
+  // §9.89 (migración 285); opcionales: las pruebas de antes no los traen.
+  validaciones?: Validacion[];
+  resultado_revision?: ResultadoDeLaRevision | null;
+  revisiones?: DecisionDeLaRevision[];
 }
 
 /** §9.51: lo que se anota en `retiros_de_caja` (la tabla guarda los dos
@@ -97,6 +107,14 @@ export interface PagoDeAlohaDelTurno {
   registrado_en: string;
   /** Qué se cobró (doc 26 §7.3). */
   conceptos?: ConceptoCobrado[] | null;
+  /** §9.89: dividido en varios medios; nulo, entero con `medio`. */
+  partes?: ParteDelPago[] | null;
+  /** §9.89: cada corrección, con lo que decía antes. */
+  cambios?: {
+    antes: { medio: PagoParaCuadrar['medio']; monto: number }[];
+    por: string | null;
+    en: string;
+  }[];
 }
 
 /** Un documento del período, para «Lo vendido» (sprint 3). */
@@ -133,7 +151,7 @@ const comoMovimiento = (r: MovimientoDeCaja): MovimientoDeCaja => ({
 });
 
 const TURNO =
-  'id, company_id, caja, abierta_por, abierta_por_nombre, abierta_en, sencillo_inicial, cerrada_por, cerrada_por_nombre, cerrada_en, declarado_efectivo, declarado_debito, declarado_credito, declarado_transferencia, comentario, revisado_por, revisado_por_nombre, revisado_en, nota_revision';
+  'id, company_id, caja, abierta_por, abierta_por_nombre, abierta_en, sencillo_inicial, cerrada_por, cerrada_por_nombre, cerrada_en, declarado_efectivo, declarado_debito, declarado_credito, declarado_transferencia, comentario, revisado_por, revisado_por_nombre, revisado_en, nota_revision, validaciones, resultado_revision, revisiones';
 
 const numeros = (t: TurnoDeCaja): TurnoDeCaja => ({
   ...t,
@@ -442,7 +460,7 @@ export class CajaRepository {
     const { data, error } = await this.db
       .from('pagos_de_aloha')
       .select(
-        'id, reserva_id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en, conceptos',
+        'id, reserva_id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en, conceptos, partes, cambios',
       )
       .eq('company_id', companyId)
       .in('turno_de_caja_id', turnoIds)
@@ -517,26 +535,50 @@ export class CajaRepository {
     return (data ?? []) as CorreccionDeCaja[];
   }
 
-  /** Marca revisado un turno cerrado; nulo si no está cerrado. */
-  async revisar(
+  /** §9.89: lo que cambia la revisión de un turno cerrado. */
+  async cambiarTurno(
     companyId: number,
     id: number,
-    revision: {
-      revisado_por: string | null;
-      revisado_por_nombre: string | null;
-      nota_revision: string | null;
-    },
-  ): Promise<TurnoDeCaja | null> {
-    const { data, error } = await this.db
+    cambio: Partial<
+      Pick<
+        TurnoDeCaja,
+        | 'validaciones'
+        | 'resultado_revision'
+        | 'revisiones'
+        | 'revisado_por'
+        | 'revisado_por_nombre'
+        | 'revisado_en'
+        | 'nota_revision'
+      >
+    >,
+  ): Promise<void> {
+    const { error } = await this.db
       .from('turnos_de_caja')
-      .update({ ...revision, revisado_en: new Date().toISOString() })
+      .update(cambio)
       .eq('company_id', companyId)
       .eq('id', id)
-      .not('cerrada_en', 'is', null)
-      .select(TURNO)
-      .maybeSingle();
+      .not('cerrada_en', 'is', null);
     if (error) throw error;
-    return data ? numeros(data as TurnoDeCaja) : null;
+  }
+
+  /** §9.89: con qué se pagó una cabaña de ese turno; falso si ya se quitó. */
+  async cambiarPago(
+    companyId: number,
+    turnoId: number,
+    id: number,
+    cambio: Pick<PagoDeAlohaDelTurno, 'medio' | 'partes' | 'cambios'>,
+  ): Promise<boolean> {
+    const { data, error } = await this.db
+      .from('pagos_de_aloha')
+      .update(cambio)
+      .eq('company_id', companyId)
+      .eq('turno_de_caja_id', turnoId)
+      .eq('origen', 'eventia')
+      .eq('id', id)
+      .is('revertido_en', null)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
   }
 
   /** Las boletas y facturas emitidas del período, por páginas. */

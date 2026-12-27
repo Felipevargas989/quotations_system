@@ -1,0 +1,383 @@
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import type { PinoLogger } from 'nestjs-pino';
+import { PERMISO_KEY } from 'src/auth/permiso.decorator';
+import type { User } from 'src/users/entities/user.entity';
+import { CajaController } from '../caja/caja.controller';
+import { CorregirPagoDeCabanaDto, ValidarMedioDto } from '../caja/caja.dto';
+import type {
+  CajaRepository,
+  MovimientoDeCaja,
+  PagoDeAlohaDelTurno,
+  TurnoDeCaja,
+} from '../caja/caja.repository';
+import { CajaService } from '../caja/caja.service';
+import { CorreccionesDeMedioService } from '../caja/correcciones-de-medio.service';
+import { MovimientosDelCierreService } from '../caja/movimientos-del-cierre.service';
+import { ValidacionDelCierreService } from '../caja/validacion-del-cierre.service';
+
+// CAMILA VALIDA ANTES DE APROBAR (doc 19 §9.89), con los montos del cierre
+// real del 26-12-2026: la caja informó 365.950 y Eventia esperaba 891.950.
+
+const CAMILA = {
+  id: 'u-camila',
+  company_id: 1,
+  full_name: 'Camila Carvajal',
+} as unknown as User;
+
+const TURNO: TurnoDeCaja = {
+  id: 47,
+  company_id: 1,
+  caja: 'recepcion',
+  abierta_por: null,
+  abierta_por_nombre: 'Recepción',
+  abierta_en: '2026-12-26T12:00:00Z',
+  sencillo_inicial: 83950,
+  cerrada_por_nombre: 'Recepción',
+  cerrada_en: '2026-12-26T23:06:00Z',
+  declarado_efectivo: 103950,
+  declarado_debito: 40000,
+  declarado_credito: 222000,
+  declarado_transferencia: 0,
+  comentario: null,
+  revisado_por: null,
+  revisado_por_nombre: null,
+  revisado_en: null,
+  nota_revision: null,
+} as unknown as TurnoDeCaja;
+
+const pago = (p: Partial<PagoDeAlohaDelTurno>) =>
+  ({
+    turno_de_caja_id: 47,
+    codigo: 'X',
+    huesped: 'Huésped',
+    registrado_en: '2026-12-26T15:00:00Z',
+    conceptos: null,
+    ...p,
+  }) as PagoDeAlohaDelTurno;
+
+/** Una base de mentira que guarda, para ver el cuadre moverse. */
+const armar = (inicial: Partial<TurnoDeCaja> = {}) => {
+  const base = {
+    turno: { ...TURNO, ...inicial } as TurnoDeCaja,
+    pagos: [
+      pago({
+        id: 3,
+        reserva_id: 'r14',
+        cabana: 'Cabaña 14',
+        monto: 252000,
+        medio: 'debito',
+      }),
+      pago({
+        id: 4,
+        reserva_id: 'r9',
+        cabana: 'Cabaña 9',
+        monto: 546000,
+        medio: 'transferencia',
+      }),
+    ],
+    solicitudes: [
+      {
+        id: 54,
+        tipo: 39,
+        estado: 'pendiente',
+        total: 252000,
+        medio_de_pago: 'debito',
+        detalle: [],
+        turno_de_caja_id: 47,
+        created_at: '2026-12-26T15:00:00Z',
+        solicitud_id: 54,
+        aloha_reserva_id: 'r14',
+      },
+    ],
+    movimientos: [] as MovimientoDeCaja[],
+  };
+  const r = {
+    turno: jest.fn(() => Promise.resolve(base.turno)),
+    turnoAnterior: jest.fn().mockResolvedValue(null),
+    // Lo demás del turno: 10.000 en débito.
+    documentos: jest.fn().mockResolvedValue([
+      {
+        id: 30,
+        tipo: 39,
+        folio: 1,
+        estado: 'emitido',
+        total: 10000,
+        medio_de_pago: 'debito',
+        detalle: [],
+        turno_de_caja_id: 47,
+        emitido_en: '2026-12-26T16:00:00Z',
+      },
+    ]),
+    movimientos: jest.fn(() => Promise.resolve(base.movimientos)),
+    movimientosQuitados: jest.fn().mockResolvedValue([]),
+    correcciones: jest.fn().mockResolvedValue([]),
+    pagosDeAloha: jest.fn(() => Promise.resolve(base.pagos)),
+    cambiarMedio: jest.fn().mockResolvedValue({ medio_antes: 'debito' }),
+    anotarCorreccion: jest.fn().mockResolvedValue(undefined),
+    agregarMovimiento: jest.fn().mockResolvedValue(undefined),
+    cambiarTurno: jest.fn((_c: number, _id: number, cambio: object) => {
+      base.turno = { ...base.turno, ...cambio };
+      return Promise.resolve();
+    }),
+    cambiarPago: jest.fn(
+      (_c: number, _t: number, id: number, cambio: object) => {
+        base.pagos = base.pagos.map((p) =>
+          p.id === id ? { ...p, ...cambio } : p,
+        );
+        return Promise.resolve(true);
+      },
+    ),
+  };
+  const solicitudes = {
+    delTurno: jest.fn(() => Promise.resolve(base.solicitudes)),
+    cambiarMedio: jest.fn().mockResolvedValue({ medio_antes: 'debito' }),
+  };
+  const repo = r as unknown as CajaRepository;
+  const caja = new CajaService(
+    repo,
+    { setContext: jest.fn() } as unknown as PinoLogger,
+    {} as never,
+    {} as never,
+    solicitudes as never,
+  );
+  const medios = new CorreccionesDeMedioService(
+    repo,
+    caja,
+    solicitudes as never,
+  );
+  return {
+    base,
+    r,
+    solicitudes,
+    caja,
+    medios,
+    movimientos: new MovimientosDelCierreService(repo, caja),
+    s: new ValidacionDelCierreService(repo, caja, medios),
+  };
+};
+
+type Cierre = Awaited<ReturnType<CajaService['cierre']>>;
+const diferencias = (c: Cierre) =>
+  Object.fromEntries(c.cuadre.lineas.map((l) => [l.medio, l.diferencia]));
+
+const DIVIDIDO = {
+  partes: [
+    { medio: 'credito' as const, monto: 222000 },
+    { medio: 'debito' as const, monto: 30000 },
+  ],
+};
+
+describe('el caso del 26-12: la caja termina cuadrada (§9.89)', () => {
+  it('se divide la Cabaña 14 y se valida la transferencia: solo queda el efectivo', async () => {
+    const { s, caja, solicitudes, r } = armar();
+    expect(diferencias(await caja.cierre(CAMILA, 47))).toEqual({
+      efectivo: 20000,
+      debito: 40000 - 262000,
+      credito: 222000,
+      transferencia: -546000,
+    });
+    const dividido = await s.corregirPago(CAMILA, 47, 3, DIVIDIDO);
+    expect(diferencias(dividido)).toEqual({
+      efectivo: 20000,
+      debito: 0,
+      credito: 0,
+      transferencia: -546000,
+    });
+    // Quedó lo que decía antes, y la boleta siguió a la parte más grande.
+    expect(dividido.pagos_de_aloha[0]).toMatchObject({
+      medio: 'credito',
+      partes: DIVIDIDO.partes,
+      cambios: [
+        { antes: [{ medio: 'debito', monto: 252000 }], por: 'Camila Carvajal' },
+      ],
+    });
+    expect(solicitudes.cambiarMedio).toHaveBeenCalledWith(1, 47, 54, 'credito');
+    const validado = await s.validar(CAMILA, 47, {
+      medio: 'transferencia',
+      monto: 546000,
+      motivo: 'Comprobante del banco, Cabaña 9',
+    });
+    expect(diferencias(validado)).toEqual({
+      efectivo: 20000,
+      debito: 0,
+      credito: 0,
+      transferencia: 0,
+    });
+    // Lo informado no se tocó.
+    const linea = validado.cuadre.lineas[3];
+    expect(linea).toMatchObject({ declarado: 0, validado: 546000 });
+    expect(validado.cuadre).toMatchObject({
+      declarado: 365950,
+      validado: 911950,
+      diferencia: 20000,
+    });
+    for (const [, , cambio] of r.cambiarTurno.mock.calls)
+      expect(Object.keys(cambio).join()).not.toContain('declarado');
+  });
+});
+
+describe('validar un medio (§9.89)', () => {
+  it('pide el motivo, vuelve a lo informado y lo mismo dos veces no se anota', async () => {
+    const { s, base } = armar();
+    const dto = { medio: 'debito' as const, monto: 45000, motivo: ' Voucher ' };
+    await expect(
+      s.validar(CAMILA, 47, { ...dto, motivo: '  ' }),
+    ).rejects.toThrow('Falta el motivo');
+    await s.validar(CAMILA, 47, dto);
+    await s.validar(CAMILA, 47, dto);
+    expect(base.turno.validaciones).toHaveLength(1);
+    expect(base.turno.validaciones![0]).toMatchObject({
+      motivo: 'Voucher',
+      por: 'Camila Carvajal',
+    });
+    // Lo mismo que se informó: sin ajuste, y el historial queda.
+    const c = await s.validar(CAMILA, 47, { medio: 'debito', monto: 40000 });
+    expect(c.cuadre.lineas[1]).toMatchObject({
+      validado: 40000,
+      validacion: null,
+    });
+    expect(c.validaciones).toHaveLength(2);
+  });
+
+  it('con la caja abierta no; el efectivo no se valida', async () => {
+    const { s } = armar({ cerrada_en: null });
+    await expect(
+      s.validar(CAMILA, 47, { medio: 'debito', monto: 1, motivo: 'x' }),
+    ).rejects.toThrow(/sigue abierta/);
+    const dto = plainToInstance(ValidarMedioDto, {
+      medio: 'efectivo',
+      monto: 1,
+    });
+    expect(validateSync(dto)).toHaveLength(1);
+  });
+});
+
+describe('el pago de una cabaña (§9.89)', () => {
+  it('las partes suman el pago, sin repetir medio, y es de este cierre', async () => {
+    const { s, r } = armar();
+    const con = (partes: { medio: 'debito' | 'credito'; monto: number }[]) =>
+      s.corregirPago(CAMILA, 47, 3, { partes });
+    await expect(con([{ medio: 'credito', monto: 222000 }])).rejects.toThrow(
+      'Las partes suman $222.000 y el pago es de $252.000',
+    );
+    await expect(
+      con([
+        { medio: 'debito', monto: 126000 },
+        { medio: 'debito', monto: 126000 },
+      ]),
+    ).rejects.toThrow('una sola vez');
+    await expect(s.corregirPago(CAMILA, 47, 99, DIVIDIDO)).rejects.toThrow(
+      'Ese pago no es de este cierre',
+    );
+    // Lo mismo que ya decía: nada que anotar.
+    await con([{ medio: 'debito', monto: 252000 }]);
+    expect(r.cambiarPago).not.toHaveBeenCalled();
+  });
+
+  it('valida cada parte de lo que llega de la pantalla', () => {
+    const problemas = (partes: unknown) =>
+      validateSync(plainToInstance(CorregirPagoDeCabanaDto, { partes })).length;
+    expect(problemas(DIVIDIDO.partes)).toBe(0);
+    expect(problemas([])).toBe(1);
+    expect(problemas([{ medio: 'cheque', monto: 1 }])).toBe(1);
+    expect(problemas([{ medio: 'debito', monto: 0 }])).toBe(1);
+  });
+
+  it('corregir la boleta de una cabaña ya no se queda callado', async () => {
+    const { medios, solicitudes } = armar();
+    await expect(
+      medios.corregirMedioDeSolicitud(CAMILA, 47, 54, { medio: 'credito' }),
+    ).rejects.toThrow(/Pagos de cabañas/);
+    expect(solicitudes.cambiarMedio).not.toHaveBeenCalled();
+  });
+});
+
+describe('aprobar (§9.89)', () => {
+  const cuadrada = { declarado_efectivo: 83950 };
+  const cuadrar = async (x: ReturnType<typeof armar>) => {
+    await x.s.corregirPago(CAMILA, 47, 3, DIVIDIDO);
+    await x.s.validar(CAMILA, 47, {
+      medio: 'transferencia',
+      monto: 546000,
+      motivo: 'Banco',
+    });
+  };
+
+  it('«Aprobar» solo con todos los medios en cero', async () => {
+    const x = armar(cuadrada);
+    await expect(
+      x.s.revisar(CAMILA, 47, { resultado: 'aprobada' }),
+    ).rejects.toThrow(/no cuadra/);
+    await cuadrar(x);
+    await expect(
+      x.s.revisar(CAMILA, 47, { resultado: 'con_diferencia', nota: 'x' }),
+    ).rejects.toThrow('La caja cuadra: apruébala');
+    const c = await x.s.revisar(CAMILA, 47, { resultado: 'aprobada' });
+    expect(c).toMatchObject({
+      estado: 'revisada',
+      resultado: 'aprobada',
+      revisado_por_nombre: 'Camila Carvajal',
+    });
+  });
+
+  it('con diferencia u observada piden motivo; la observada sigue por resolver', async () => {
+    const { s } = armar();
+    for (const resultado of ['con_diferencia', 'observada'] as const)
+      await expect(s.revisar(CAMILA, 47, { resultado })).rejects.toThrow(
+        'Falta el motivo',
+      );
+    const observada = await s.revisar(CAMILA, 47, {
+      resultado: 'observada',
+      nota: 'Falta el voucher',
+    });
+    expect(observada).toMatchObject({ estado: 'observada', revisado_en: null });
+    const c = await s.revisar(CAMILA, 47, {
+      resultado: 'con_diferencia',
+      nota: 'Sobran 20.000 sin explicar',
+    });
+    expect(c).toMatchObject({
+      estado: 'revisada',
+      resultado: 'con_diferencia',
+    });
+    expect(c.revisiones.map((v) => v.resultado)).toEqual([
+      'observada',
+      'con_diferencia',
+    ]);
+  });
+
+  it('ajustar una aprobada la devuelve a «Por revisar», con su historial', async () => {
+    const x = armar(cuadrada);
+    await cuadrar(x);
+    await x.s.revisar(CAMILA, 47, { resultado: 'aprobada' });
+    const c = await x.movimientos.anotarEnElCierre(CAMILA, 47, {
+      tipo: 'gasto',
+      monto: 5000,
+      motivo: 'Hielo',
+    });
+    expect(c.estado).toBe('por_revisar');
+    expect(c.revisiones.map((v) => v.resultado)).toEqual([
+      'aprobada',
+      'reabierta',
+    ]);
+  });
+
+  it('la pantalla de antes, sin decir el resultado, sigue revisando; abierta no', async () => {
+    const { s } = armar();
+    const c = await s.revisar(CAMILA, 47, {});
+    expect(c.resultado).toBe('con_diferencia');
+    await expect(
+      armar({ cerrada_en: null }).s.revisar(CAMILA, 47, {}),
+    ).rejects.toThrow('Solo se revisa una caja cerrada');
+  });
+});
+
+it.each(['validar', 'corregirPago', 'revisar'])(
+  'la puerta «%s» pide «Revisar cierres de caja»',
+  (metodo) => {
+    const h = (CajaController.prototype as unknown as Record<string, object>)[
+      metodo
+    ];
+    expect(Reflect.getMetadata(PERMISO_KEY, h)).toEqual(['caja_revision']);
+  },
+);
