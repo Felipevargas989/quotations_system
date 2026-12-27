@@ -67,7 +67,7 @@ describe('cuando el borrador sale (doc 18 §9): Eventia lo anota solo', () => {
     });
   });
 
-  it('con dos seguimientos sin respuesta, lo que sigue es una llamada a la semana', async () => {
+  it('con tres seguimientos sin respuesta, lo que sigue es una llamada a la semana', async () => {
     const outlook = outlookFalso();
     outlook.estadoDelBorrador.mockResolvedValue({
       estado: 'enviado',
@@ -76,6 +76,7 @@ describe('cuando el borrador sale (doc 18 §9): Eventia lo anota solo', () => {
     });
     outlook.mensajesDelHilo.mockResolvedValue([
       delHilo('hola@eventi-app.com', '2026-10-01T13:34:00Z'),
+      delHilo(CONTACTO, '2026-10-05T15:00:00Z'),
       delHilo(CONTACTO, '2026-10-08T15:00:00Z'),
       delHilo(CONTACTO, '2026-10-17T20:58:00Z'),
     ]);
@@ -88,7 +89,7 @@ describe('cuando el borrador sale (doc 18 §9): Eventia lo anota solo', () => {
 
     expect(bitacora.crearComoBelia).toHaveBeenCalledWith(1, {
       quotation_id: 'q607',
-      note: 'Seguimiento con IA enviado desde contacto@ el 17-10. Van 2 seguimientos por correo sin respuesta: toca llamar el 24-10.',
+      note: 'Seguimiento con IA enviado desde contacto@ el 17-10. Van 3 seguimientos sin respuesta: toca llamar el 24-10.',
       tipo: 'llamada',
       next_contact_date: '2026-10-24',
     });

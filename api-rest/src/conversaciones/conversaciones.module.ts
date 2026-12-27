@@ -25,6 +25,7 @@ import { CorreoDelChat } from './correo/correo-del-chat.service';
 import { CorreoController } from './correo/correo.controller';
 import { CorreoRepository } from './correo/correo.repository';
 import { CorreoService } from './correo/correo.service';
+import { HiloAlChat } from './correo/hilo-al-chat.service';
 import { LectorDeCorreo } from './correo/lector-de-correo.service';
 import {
   CorreoParaLaRutina,
@@ -47,6 +48,8 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
+import { RevisarSeguimientosController } from './seguimiento/revisar-seguimientos.controller';
+import { RevisarSeguimientosService } from './seguimiento/revisar-seguimientos.service';
 import { SeguimientoPorWhatsappController } from './seguimiento/seguimiento-por-whatsapp.controller';
 import { SeguimientoPorWhatsappService } from './seguimiento/seguimiento-por-whatsapp.service';
 import { SeguimientoPorWhatsappRepository } from './seguimiento/seguimiento.repository';
@@ -69,7 +72,8 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     QuotationsModule,
     StorageModule,
   ],
-  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos`, `/nuevo`, `/seguimiento` y `/correo`
+  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos`, `/nuevo`, `/seguimiento`,
+  // `/seguimientos` y `/correo`
   // no deben caer en `:id`.
   controllers: [
     MetaController,
@@ -78,6 +82,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     AvisosController,
     NuevoChatController,
     SeguimientoPorWhatsappController,
+    RevisarSeguimientosController,
     CorreoController,
     CorreoParaLaRutinaController,
     LateCheckoutController,
@@ -105,6 +110,9 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     // El seguimiento de una cotización por WhatsApp (doc 28 §90).
     SeguimientoPorWhatsappService,
     SeguimientoPorWhatsappRepository,
+    // «Generar seguimientos»: revisar y enviar (doc 28 §91).
+    RevisarSeguimientosService,
+    HiloAlChat,
     // La respuesta que sugiere BelIA (doc 28 §18).
     SugerenciasService,
     SugerenciasRepository,

@@ -716,3 +716,20 @@ export class OutlookDeLaCasa {
       .sort((x, y) => Date.parse(x.fecha) - Date.parse(y.fecha));
   }
 }
+
+/** El mismo Outlook sin poder tocar nada: en el laboratorio se buscan los
+ *  hilos de verdad y cualquier cambio se rechaza aquí (doc 18 §12). */
+export class OutlookQueSoloLee extends OutlookDeLaCasa {
+  protected llamar<T>(
+    metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    ruta: string,
+    cuerpo?: unknown,
+    inmutable?: boolean,
+  ): Promise<T> {
+    if (metodo !== 'GET')
+      return Promise.reject(
+        new ErrorDeOutlook('En el laboratorio los buzones solo se leen.', 400),
+      );
+    return super.llamar<T>(metodo, ruta, cuerpo, inmutable);
+  }
+}

@@ -20,14 +20,14 @@ const REPITE_MS = 10 * 60_000;
 const RECIEN_MS = 60_000;
 /** Más viejo que esto, Bela no parte contestando sola. */
 const FRESCO_MS = 24 * 3_600_000;
-const TOPE_DEL_HILO = 30;
+export const TOPE_DEL_HILO = 30;
 /** Un cierre por error se alcanza a deshacer antes de mover el correo. */
 const ESPERA_AL_CERRAR_MS = 5 * 60_000;
 /** Pasado un día sin poder guardarlo, se queda en la bandeja. */
 const SE_INSISTE_MS = 24 * 3_600_000;
 const CADA_MS = 2 * 60_000;
 
-const adjuntosDe = (c: CorreoLeido): Adjunto[] =>
+export const adjuntosDe = (c: CorreoLeido): Adjunto[] =>
   c.archivos.map((a) => ({
     tipo: a.mime.startsWith('image/') ? 'image' : 'file',
     url: null,

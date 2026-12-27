@@ -11,8 +11,10 @@ import { ddmm, fechaEnChile } from './elegibles';
 
 export const DIAS_HASTA_EL_PROXIMO_CORREO = 14;
 export const DIAS_HASTA_LA_LLAMADA = 7;
-/** Desde cuántos seguimientos sin respuesta lo que sigue es llamar. */
-export const SEGUIMIENTOS_ANTES_DE_LLAMAR = 2;
+/** Desde cuántos seguimientos sin respuesta lo que sigue es llamar o dar de
+ *  baja. Eran 2 correos; desde el 27-12-2026 son 3, por cualquier medio
+ *  (Felipe; doc 18 §12). */
+export const SEGUIMIENTOS_ANTES_DE_LLAMAR = 3;
 
 export type ProximoContacto = {
   tipo: 'correo' | 'llamada';
@@ -48,7 +50,7 @@ export function notaDelEnvio(p: {
     : `Se envió un seguimiento en el hilo de ${buzon} el ${dia} (el borrador de la IA no se usó).`;
   if (!p.proximo) return que;
   if (p.proximo.tipo === 'llamada') {
-    return `${que} Van ${p.sinRespuesta} seguimientos por correo sin respuesta: toca llamar el ${ddmm(p.proximo.fecha)}.`;
+    return `${que} Van ${p.sinRespuesta} seguimientos sin respuesta: toca llamar el ${ddmm(p.proximo.fecha)}.`;
   }
   return `${que} Próximo contacto por correo el ${ddmm(p.proximo.fecha)}, en ${DIAS_HASTA_EL_PROXIMO_CORREO} días.`;
 }

@@ -1,5 +1,4 @@
 import type { TipoDeCanal } from "./conversaciones.service";
-import type { SeguimientoPendiente } from "./quotations.service";
 import { apiRequest } from "./api";
 
 // EL SEGUIMIENTO DE UNA COTIZACIÓN POR WHATSAPP (doc 28 §90): sale desde el
@@ -27,9 +26,6 @@ export interface ResultadoPorWhatsapp {
   chat: number | null;
 }
 
-export const getPendientesPorWhatsapp = async () =>
-  (await apiRequest(`${BASE}/pendientes`, "GET")) as SeguimientoPendiente[];
-
 /** Los que WhatsApp aceptó y no entregó vuelven a pedir contacto. */
 export const revisarLosDeWhatsapp = async () =>
   (await apiRequest(`${BASE}/revisar`, "POST", {})) as { cambiaron: string[] };
@@ -39,6 +35,6 @@ export const verSeguimientoPorWhatsapp = async (id: string) =>
 
 export const enviarSeguimientoPorWhatsapp = async (
   id: string,
-  opciones: { tanda?: boolean; otra_vez?: boolean } = {},
+  opciones: { otra_vez?: boolean } = {},
 ) =>
   (await apiRequest(`${BASE}/${id}`, "POST", opciones)) as ResultadoPorWhatsapp;

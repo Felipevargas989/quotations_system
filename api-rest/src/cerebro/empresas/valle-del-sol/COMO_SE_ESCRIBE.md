@@ -2,7 +2,7 @@
 
 Es la guía de trabajo de los que escriben seguimientos: el botón «✉ Generar
 seguimiento» de Eventia, la skill `correos-cotizaciones-vds` del chat
-(Felipe, 17-10-2026: *"sigue los principios de la skill de correo"*) y Bela
+(Felipe, 17-10-2026: _"sigue los principios de la skill de correo"_) y Bela
 cuando ayuda con un correo (el cerebro común, 04-11-2026). Antes van lo
 común (`LA_CASA.md`) y lo de Valle del Sol (`EL_COMPLEJO.md`). Cada
 corrección de Felipe se escribe acá, en «Lecciones», y desde el siguiente
@@ -31,7 +31,7 @@ Tienen que ser cálidos de leer y fáciles de aprobar.
 - Lo que hace falta es responder algo que el cliente pidió y que necesita
   una decisión (rebaja, disponibilidad, otras condiciones): «requiere
   decisión de Felipe».
-- Ya van dos seguimientos por correo sin respuesta: lo que sigue es el
+- Ya van tres seguimientos sin respuesta, por correo o WhatsApp: lo que sigue es el
   teléfono o el cierre por no respuesta, no un tercer correo.
 
 ## El ángulo: los seguimientos no se repiten
