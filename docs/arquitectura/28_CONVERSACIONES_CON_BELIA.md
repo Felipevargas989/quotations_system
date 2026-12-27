@@ -2733,3 +2733,27 @@ clienta pidió antes de recibirla. Después solo preguntó por mascotas.
 - Lo de antes queda como contexto.
 
 Rama `respuesta-despues-del-envio`, sin migración.
+
+## 95. Las noches que se venden sueltas (27-12-2026)
+
+Felipe: *«la idea es arrendar viernes, sábado y domingo. En caso de que haya ocupación, bueno, se
+arrienda de una»*.
+
+| Pide solo… | Bela |
+|---|---|
+| Domingo a jueves | La vende |
+| El viernes | 2 noches, salvo que el sábado queden menos libres de esa cabaña |
+| El sábado | 2 noches, salvo que el viernes queden menos libres de esa cabaña |
+| El 31 de diciembre | Siempre 2 noches; soltarlo lo decide una persona |
+
+- **El mínimo vive en el calendario de Aloha:** los viernes y sábados del 1-01 al 27-02-2027 y el
+  31-12-2026. Desde marzo no hay. Al equipo Aloha solo se lo avisa.
+- **La excepción la aplica Eventia** (`nocheSuelta`, en `estadias.service.ts`): compara cuántas de ese
+  tipo quedan cada noche, no una cabaña en particular. Aloha y las OTAs siguen pidiendo 2 noches.
+- **La reserva usa la misma consulta,** así que lo que se ofrece se puede reservar.
+- Si la consulta de la otra noche falla, vale el mínimo.
+- Bela no propone partir el fin de semana por su cuenta: la suelta se ofrece a quien pide esa noche.
+- El caso: la cabaña para 2 del viernes 1-01-2027, con el sábado vendido, no se le ofreció a quien
+  pedía justo esa noche.
+
+El sábado salió en los PR #619, #621 y #622; el viernes, en la rama `viernes-suelto`, sin migración.

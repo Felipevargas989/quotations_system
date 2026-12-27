@@ -8,6 +8,8 @@ const DIA = 86_400_000;
 const TOPE_DE_NOCHES = 30;
 const NOCHES_PARA_BUSCAR_CERCA = 7;
 const OTRAS_FECHAS = 2;
+const VIERNES = 5;
+const SABADO = 6;
 
 /** Una tarifa de la casa para esa estadía, con el total que calcula Aloha. */
 export interface OpcionDeEstadia {
@@ -370,7 +372,7 @@ export class EstadiasDeAlohaService {
     tipo: TipoLibre,
     e: Estadia,
   ): Promise<OpcionDeEstadia[]> {
-    const suelto = await this.sabadoSuelto(llamar, tipo, e);
+    const suelta = await this.nocheSuelta(llamar, tipo, e);
     const vistas = await Promise.all(
       tipo.tarifas.map(async (t): Promise<OpcionDeEstadia | null> => {
         const c = (await llamar('quote_stay', {
@@ -384,9 +386,9 @@ export class EstadiasDeAlohaService {
         // Al equipo Aloha solo le avisa; a un cliente no se le ofrece.
         const todos = c.warnings ?? [];
         const minimo = todos.find((w) => w.min_stay)?.min_stay;
-        // El sábado suelto no le quita un viernes a domingo: se vende.
-        const avisos = suelto ? todos.filter((w) => !w.min_stay) : todos;
-        if (minimo && !suelto)
+        // La noche suelta no le quita un viernes a domingo: se vende.
+        const avisos = suelta ? todos.filter((w) => !w.min_stay) : todos;
+        if (minimo && !suelta)
           return {
             tarifa_id: t.id,
             tarifa: t.nombre,
@@ -420,26 +422,33 @@ export class EstadiasDeAlohaService {
   }
 
   /**
-   * Un sábado por una noche se vende aunque el mínimo del fin de semana sean
-   * 2, si de esa cabaña quedan menos libres el viernes que el sábado: alguien
-   * sale el sábado y esa noche no le quita a nadie un viernes a domingo
-   * (Felipe, 27-12-2026). Si la consulta del viernes falla, vale el mínimo.
+   * Un viernes o un sábado por una noche se vende aunque el mínimo del fin de
+   * semana sean 2, si de esa cabaña quedan menos libres la otra noche: ya no
+   * le quita a nadie un viernes a domingo (Felipe, 27-12-2026; doc 28 §95).
+   * El 31 de diciembre no se suelta. Si la consulta falla, vale el mínimo.
    */
-  private async sabadoSuelto(
+  private async nocheSuelta(
     llamar: Llamar,
     tipo: TipoLibre,
     e: Estadia,
   ): Promise<boolean> {
-    if (e.noches !== 1 || new Date(e.llegada).getUTCDay() !== 6) return false;
+    const dia = new Date(e.llegada).getUTCDay();
+    if (
+      e.noches !== 1 ||
+      (dia !== VIERNES && dia !== SABADO) ||
+      e.llegada.endsWith('-12-31')
+    )
+      return false;
+    const otra = mover(e.llegada, dia === VIERNES ? 1 : -1);
     try {
-      const viernes = await this.porElConector(llamar, {
-        llegada: mover(e.llegada, -1),
-        salida: e.llegada,
+      const libres = await this.porElConector(llamar, {
+        llegada: otra,
+        salida: mover(otra, 1),
         noches: 1,
         personas: null,
       });
-      const v = viernes.find((t) => t.id === tipo.id);
-      return !!v && v.quedan < tipo.quedan;
+      const o = libres.find((t) => t.id === tipo.id);
+      return !!o && o.quedan < tipo.quedan;
     } catch {
       return false;
     }
