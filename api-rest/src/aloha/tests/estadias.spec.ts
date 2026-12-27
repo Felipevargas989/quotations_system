@@ -22,6 +22,8 @@ const COTIZACION = {
 const armar = (
   o: {
     quedan?: Record<string, number>;
+    /** Lo que queda llegando ese día, si es distinto. */
+    quedanEl?: Record<string, Record<string, number>>;
     cot?: object;
     conectado?: boolean;
     /** Solo hay cabaña llegando estos días. */
@@ -41,13 +43,17 @@ const armar = (
       que === 'check_availability'
         ? {
             units: {
-              items: TIPOS.map(({ cupo, ...unit }) => ({
-                unit,
-                available: hay(p) && !!quedan[unit.id],
-                remaining: quedan[unit.id] ?? 0,
-                max_occupancy: cupo,
-                rate_plans: TARIFAS,
-              })),
+              items: TIPOS.map(({ cupo, ...unit }) => {
+                const q =
+                  o.quedanEl?.[(p as { from?: string }).from ?? ''] ?? quedan;
+                return {
+                  unit,
+                  available: hay(p) && !!q[unit.id],
+                  remaining: q[unit.id] ?? 0,
+                  max_occupancy: cupo,
+                  rate_plans: TARIFAS,
+                };
+              }),
             },
           }
         : (o.cot ?? COTIZACION),
@@ -273,6 +279,42 @@ it('con menos noches que el mínimo dice el mínimo, sin precio', async () => {
     cabanas: [{ opciones: [{ minimo_de_noches: 2 }, {}] }],
   });
   expect(JSON.stringify(r)).not.toContain('total');
+});
+
+describe('el sábado suelto (Felipe, 27-12-2026)', () => {
+  const MINIMO = {
+    cot: {
+      ...COTIZACION,
+      warnings: [{ code: 'RATE_PLAN_MIN_STAY', min_stay: 2 }],
+    },
+  };
+  it('se vende si el viernes quedan menos que el sábado', async () => {
+    const { ver } = armar({
+      ...MINIMO,
+      quedanEl: { '2027-01-15': { u2: 0, u4: 1, u6: 2 } },
+    });
+    const r = await ver(2, '2027-01-16', '2027-01-17');
+    expect(r).toMatchObject({
+      cabanas: [{ unidad_id: 'u2', opciones: [{ total: 156000 }, {}] }],
+    });
+    expect(JSON.stringify(r)).not.toContain('minimo_de_noches');
+  });
+  it('con el viernes igual de libre, vale el mínimo', async () => {
+    const { ver } = armar(MINIMO);
+    const r = await ver(2, '2027-01-16', '2027-01-17');
+    expect(r).toMatchObject({
+      cabanas: [{ opciones: [{ minimo_de_noches: 2 }, {}] }],
+    });
+    expect(JSON.stringify(r)).not.toContain('total');
+  });
+  it('un viernes por una noche nunca se suelta', async () => {
+    const { ver } = armar({
+      ...MINIMO,
+      quedanEl: { '2027-01-14': { u2: 0, u4: 0, u6: 0 } },
+    });
+    const r = await ver(2, '2027-01-15', '2027-01-16');
+    expect(JSON.stringify(r)).not.toContain('total');
+  });
 });
 
 it('sin conectar dice qué queda, sin precio', async () => {
