@@ -32,6 +32,7 @@ import { toast } from "../../components/toast/Toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../contexts/AuthContext";
 import ConfirmInline from "../../components/ConfirmInline";
+import BotonDeWhatsapp from "../../components/BotonDeWhatsapp";
 import BotonSeguimientoIA from "../../components/BotonSeguimientoIA";
 import Personaje from "../../components/Personaje";
 import { tieneDerecho } from "../../constants/permissions";
@@ -536,7 +537,15 @@ export function HiloSeguimiento({
                 que revisa el motor. */}
             {/* Con tope de calendario no se insiste al cliente (mapa 02
                 §5.6): el botón vuelve con «Sí, puede seguir». */}
+            {seguimientoIA.viaDe(quotation.id) === "whatsapp" && (
+              <BotonDeWhatsapp
+                donde="aviso"
+                id={quotation.id}
+                numero={quotation.quotation_number ?? 0}
+              />
+            )}
             {conSeguimientoIA &&
+              seguimientoIA.viaDe(quotation.id) !== "whatsapp" &&
               !conTope &&
               compromisoCara === "vencido" &&
               notaCompromiso?.tipo === "correo" &&

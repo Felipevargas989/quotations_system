@@ -2620,3 +2620,30 @@ quede al tanto; si hay una foto, lee la foto, y sigue con el hilo»*. Rama
   de la instrucción, el motor frena el mensaje que copia 7 palabras seguidas de una nota o lleva un
   RUT: queda como sugerencia y pasa a una persona.
 - Si la IA no acepta un archivo, contesta sin él.
+
+## 90. El seguimiento de una cotización por WhatsApp (27-12-2026)
+
+Felipe: *«¿no será mejor enviar un solo seguimiento por WhatsApp? (…) y si ya no contesta,
+obviarlo»*; y con el botón de la ficha a la vista: *«sí, conéctalo y también conecta que cuando
+pinche generar seguimientos, si no está el correo por primera opción, lo genera a través de
+WhatsApp»*. Rama `seguimiento-por-whatsapp`, sin migración.
+
+- **El botón «WhatsApp» de la ficha** ya no abre el teléfono de cada uno: muestra el mensaje y sale
+  desde el número de la empresa (el primero con «Escribir primero»). Si el cliente escribió hace
+  menos de 24 horas, abre su chat y no gasta plantilla. Quien no usa Comunicaciones conserva el
+  enlace a su propio WhatsApp.
+- **«Generar seguimientos»**: primero el correo, que sigue quedando de borrador en Outlook. Va por
+  WhatsApp si el próximo contacto es por WhatsApp, o es por correo y el cliente no tiene. Ese **se
+  envía**: la pregunta dice cuántos y a quiénes. Una llamada o una reunión no se reemplaza.
+- **Uno solo por cotización.** Se reconoce por su línea en la bitácora. El botón deja mandar otro,
+  avisando la fecha del anterior; «Generar seguimientos», nunca.
+- **No le escribe** a quien conversó por WhatsApp en los últimos 7 días, a una con tope de
+  calendario, si el evento pasó, ni a un teléfono fijo.
+- **Al salir:** queda «Seguimiento por WhatsApp enviado…» en la bitácora, el compromiso vencido se
+  da por cumplido, y el chat queda con su cliente, una nota interna con la cotización y a cargo de
+  Bela, si ella atiende sola ese número y el chat no era de nadie.
+- **Si no contesta,** no se insiste y la cotización no se marca perdida: el chat se cierra solo a
+  las 48 horas (§51).
+- **Si WhatsApp avisa después que no lo entregó,** al abrir Cotizaciones se anota y el contacto
+  vuelve a quedar pendiente: por correo si tiene, y si no, con una llamada.
+- A una aceptada no se le pregunta si le interesa: sale la plantilla «Cotización o reserva».

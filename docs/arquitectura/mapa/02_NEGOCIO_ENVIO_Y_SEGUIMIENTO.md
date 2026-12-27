@@ -688,3 +688,7 @@ App (Vitest, corre en CI con `npm run test`):
 ### Documento que manda
 
 - `docs/arquitectura/13_ENVIO_DE_COTIZACIONES.md`
+
+## Seguimiento por WhatsApp (27-12-2026)
+
+El botón «WhatsApp» de la ficha (`BotonDeWhatsapp`) y «Generar seguimientos», cuando no va por correo, escriben al cliente desde el número de la empresa: queda en Comunicaciones y en la bitácora con `tipo = 'whatsapp'`, y da por cumplido el compromiso vencido. Uno solo por cotización. Reglas en el [doc 28 §90](../28_CONVERSACIONES_CON_BELIA.md); puertas en el [mapa 26](26_CONVERSACIONES.md).

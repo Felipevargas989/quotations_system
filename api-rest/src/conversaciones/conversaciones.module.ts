@@ -47,6 +47,9 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
+import { SeguimientoPorWhatsappController } from './seguimiento/seguimiento-por-whatsapp.controller';
+import { SeguimientoPorWhatsappService } from './seguimiento/seguimiento-por-whatsapp.service';
+import { SeguimientoPorWhatsappRepository } from './seguimiento/seguimiento.repository';
 import { AQuienPasa } from './sola/a-quien-pasa';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { EnsayoController } from './sola/ensayo.controller';
@@ -66,7 +69,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     QuotationsModule,
     StorageModule,
   ],
-  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos`, `/nuevo` y `/correo`
+  // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos`, `/nuevo`, `/seguimiento` y `/correo`
   // no deben caer en `:id`.
   controllers: [
     MetaController,
@@ -74,6 +77,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     EnsenarController,
     AvisosController,
     NuevoChatController,
+    SeguimientoPorWhatsappController,
     CorreoController,
     LateCheckoutController,
     CorreoParaLaRutinaController,
@@ -98,6 +102,9 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     CorreoParaLaRutina,
     // Escribir primero, con una plantilla (doc 28 §63).
     NuevoChatService,
+    // El seguimiento de una cotización por WhatsApp (doc 28 §90).
+    SeguimientoPorWhatsappService,
+    SeguimientoPorWhatsappRepository,
     // La respuesta que sugiere BelIA (doc 28 §18).
     SugerenciasService,
     SugerenciasRepository,
