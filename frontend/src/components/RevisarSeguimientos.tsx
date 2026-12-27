@@ -1,6 +1,6 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Clock, Phone, Send } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   enviarPorCorreo,
@@ -63,6 +63,15 @@ export default function RevisarSeguimientos({
   const [envios, setEnvios] = useState<Record<string, EstadoDelEnvio>>({});
   const [enviando, setEnviando] = useState(false);
   const [turno, setTurno] = useState(A_LA_VEZ);
+  // Lo enviado se olvida al cerrar: antes, Bela lo escribiría otra vez.
+  const enviados = useRef<string[]>([]);
+  useEffect(() => {
+    const ids = enviados.current;
+    return () => {
+      for (const id of ids)
+        qc.removeQueries({ queryKey: ["seguimiento-escrito", id] });
+    };
+  }, [qc]);
 
   const deCorreo = filas.filter((f) => f.via === "correo");
   const escritos = useQueries({
@@ -134,7 +143,7 @@ export default function RevisarSeguimientos({
       );
       if (r.paso === "listo") {
         bien++;
-        qc.removeQueries({ queryKey: ["seguimiento-escrito", f.id] });
+        enviados.current.push(f.id);
       }
       setEnvios((p) => ({ ...p, [f.id]: r }));
       void qc.invalidateQueries({ queryKey: ["seguimientos", f.id] });

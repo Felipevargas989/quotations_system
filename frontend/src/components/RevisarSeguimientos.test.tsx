@@ -119,6 +119,9 @@ it("muestra el correo y su hilo, y envía lo corregido", async () => {
   expect(
     await screen.findByRole("link", { name: "Ver en Comunicaciones" }),
   ).toHaveAttribute("href", "/conversaciones?chat=33");
+  // Ya enviado, Bela no lo escribe de nuevo y sigue a la vista.
+  expect(escribir).toHaveBeenCalledTimes(1);
+  expect(caja).toBeInTheDocument();
   expect(porCorreo).toHaveBeenCalledWith(
     "q1",
     expect.objectContaining({ texto: "Hola Ana, ¿sigue en pie?", sobre: "m1" }),
