@@ -192,7 +192,9 @@ export class RevisarSeguimientosService {
         cc: e.cc,
         sobre: sobreCual(e.decision),
         asunto: e.hilo[0]?.asunto ?? e.asunto,
-        texto: aTexto(e.html),
+        // Una línea en blanco entre párrafos: así vuelve a ser párrafo al
+        // enviarlo (`comoCorreo`).
+        texto: aTexto(e.html.replace(/<\/p>/gi, '</p><br>')),
         resumen: e.resumen,
         nota: e.nota,
         /** Es el buzón personal de otra persona: lo envía ella. */

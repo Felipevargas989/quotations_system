@@ -53,6 +53,11 @@ describe('enviar lo revisado', () => {
       enviar: jest.fn().mockResolvedValue({ accion: 'enviado', chat: 9 }),
     };
     const correos = {
+      escribir: jest.fn().mockResolvedValue({
+        decision: { modo: 'nuevo' },
+        hilo: [],
+        html: '<p>Hola Ana,</p><p>¿Sigue en pie?</p>',
+      }),
       enviarRevisado: jest.fn().mockResolvedValue({
         buzon: 'contacto@x.cl',
         borrador_id: 'm2',
@@ -82,6 +87,12 @@ describe('enviar lo revisado', () => {
     );
     return { s, notas, chats, whatsapp, correos, alChat };
   };
+
+  it('lo que se muestra vuelve a ser los mismos párrafos', async () => {
+    const { s } = armar();
+    const { correo } = await s.escribir(USUARIO, 'q1');
+    expect(correo?.texto).toBe('Hola Ana,\n\n¿Sigue en pie?');
+  });
 
   it('sale lo que quedó escrito y abre su chat con el cliente', async () => {
     const { s, correos, alChat, chats } = armar();
