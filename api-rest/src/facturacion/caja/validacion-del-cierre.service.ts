@@ -16,6 +16,7 @@ import { CajaService, nombreDelPerfil } from './caja.service';
 import { CorreccionesDeMedioService } from './correcciones-de-medio.service';
 import {
   medioPrincipal,
+  mismasPartes,
   problemaDeLasPartes,
   validacionDe,
   type ParteDelPago,
@@ -88,12 +89,7 @@ export class ValidacionDelCierreService {
       ({ medio, monto }): ParteDelPago => ({ medio, monto }),
     );
     const antes = pago.partes ?? [{ medio: pago.medio, monto: pago.monto }];
-    const clave = (ps: { medio: string; monto: number }[]) =>
-      ps
-        .map((p) => `${p.medio}:${p.monto}`)
-        .sort()
-        .join();
-    if (clave(antes) !== clave(partes)) {
+    if (!mismasPartes(antes, partes)) {
       const medio = medioPrincipal(partes);
       const cambiado = await this.repo.cambiarPago(companyId, id, pagoId, {
         medio,

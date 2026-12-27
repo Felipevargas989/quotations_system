@@ -197,21 +197,36 @@ describe("los cierres de la caja (§9.43)", () => {
     ]);
   });
 
-  it("cada cierre: declarado, según Eventia y la diferencia; se corrige el medio y se aprueba con diferencia", async () => {
+  // §9.90: una sola lista; el grupo de cada medio se abre tocándolo.
+  const abrirElCierre = async () => {
     abrir();
     fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
-    expect(await screen.findByText("Sobran $5.000")).toBeInTheDocument();
-    expect(screen.getByText("Faltan $5.000")).toBeInTheDocument();
-    expect(screen.getByText(/se compensan/)).toBeInTheDocument();
-    expect(
-      screen.getByText("Ticket diario, temporada media"),
-    ).toBeInTheDocument();
-    // El medio de pago de la boleta 45012, de crédito a débito.
-    const fila = screen.getByText(/Boleta 45012/).closest("li") as HTMLElement;
-    fireEvent.click(within(fila).getByRole("button", { name: /Crédito/ }));
-    fireEvent.click(screen.getByRole("button", { name: /^Débito/ }));
+    return within(
+      await screen.findByRole("region", { name: "Por medio de pago" }),
+    );
+  };
+  type Lista = Awaited<ReturnType<typeof abrirElCierre>>;
+  const grupo = (s: Lista, nombre: RegExp) =>
+    fireEvent.click(s.getByRole("button", { name: nombre }));
+
+  it("cada cierre: declarado, según Eventia y la diferencia; se corrige el medio y se aprueba con diferencia", async () => {
+    const s = await abrirElCierre();
+    expect(s.getByText("Sobran $5.000")).toBeVisible();
+    expect(s.getByText("Faltan $5.000")).toBeVisible();
+    expect(screen.getByText("Falta revisar 2 de 4")).toBeVisible();
+    // Parte abierto el primero que no cuadra.
+    expect(s.getByRole("button", { name: /^Débito/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(s.getByText(/se compensan/)).toBeVisible();
+    // La boleta 45012, de crédito a débito, tocándola.
+    grupo(s, /^Crédito/);
+    fireEvent.click(s.getByRole("button", { name: /Boleta 45012/ }));
+    fireEvent.click(s.getByRole("button", { name: "Débito" }));
+    fireEvent.click(s.getByRole("button", { name: "Guardar" }));
     await waitFor(() =>
-      expect(c.corregirMedio).toHaveBeenCalledWith(7, 30, "debito"),
+      expect(c.corregirMedio).toHaveBeenCalledWith(7, 30, "debito", undefined),
     );
     // §9.89: con diferencia pide el motivo.
     expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();
@@ -219,7 +234,7 @@ describe("los cierres de la caja (§9.43)", () => {
       name: "Aprobar con diferencia",
     });
     expect(aprobar).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Motivo de la diferencia"), {
+    fireEvent.change(screen.getByLabelText(/explica qué pasó/), {
       target: { value: "Un convenio cargado como crédito" },
     });
     fireEvent.click(aprobar);
@@ -232,35 +247,20 @@ describe("los cierres de la caja (§9.43)", () => {
     );
   });
 
-  it("§9.51: los ingresos y los retiros en líneas separadas, por hora y con quién los anotó", async () => {
-    abrir();
-    fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
-    const seccion = (await screen.findByText("Movimientos del turno"))
-      .parentElement as HTMLElement;
-    // El total de cada uno y su fila.
-    expect(within(seccion).getAllByText("+$30.000")).toHaveLength(2);
-    expect(within(seccion).getAllByText("−$50.000")).toHaveLength(2);
-    const filas = within(seccion).getAllByRole("listitem");
+  it("§9.51: el efectivo parte con el sencillo y trae ingresos y retiros por hora, con quién", async () => {
+    const s = await abrirElCierre();
+    grupo(s, /^Efectivo/);
+    const filas = s.getAllByRole("listitem");
+    expect(filas[0]).toHaveTextContent("Sencillo con que abrió$20.000");
     // Por hora: el ingreso de las 15:10 antes del retiro de las 17:30.
-    expect(filas[0]).toHaveTextContent("Ingreso");
-    expect(filas[0]).toHaveTextContent("· Ana");
-    expect(filas[1]).toHaveTextContent("Retiro");
-    // La fila vieja sin nombre no muestra nada.
-    expect(filas[1]).not.toHaveTextContent("·");
-    expect(
-      screen.getByText("sencillo + ventas + movimientos"),
-    ).toBeInTheDocument();
+    expect(filas[1]).toHaveTextContent(/Ingreso · .* · Ana\$30\.000$/);
+    expect(filas[2]).toHaveTextContent(/Retiro · .*−\$50\.000$/);
+    // La fila vieja sin nombre no inventa uno.
+    expect(filas[2]).not.toHaveTextContent("Ana");
   });
 
   // §9.86: lo que recepción no supo, con la caja ya cerrada.
-  const losMovimientos = async () => {
-    abrir();
-    fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
-    return (await screen.findByText("Movimientos del turno"))
-      .parentElement as HTMLElement;
-  };
-
-  it("§9.86: trae el pago de un evento; con «Tarjeta» hay que elegir débito o crédito", async () => {
+  it("§9.86: trae el pago de un evento; «Tarjeta» toma el medio que se revisa", async () => {
     c.getPagosDeEventos.mockResolvedValue([
       {
         pago_grupo: "g1",
@@ -274,12 +274,6 @@ describe("los cierres de la caja (§9.43)", () => {
     ]);
     c.traerPagoDeEvento.mockResolvedValue({
       ...CIERRE,
-      cuadre: {
-        ...CIERRE.cuadre,
-        lineas: CIERRE.cuadre.lineas.map((l) =>
-          l.medio === "debito" ? { ...l, ingresos: 348800 } : l,
-        ),
-      },
       movimientos: [
         {
           id: 9,
@@ -294,22 +288,26 @@ describe("los cierres de la caja (§9.43)", () => {
         },
       ],
     });
-    const s = within(await losMovimientos());
-    fireEvent.click(s.getByRole("button", { name: "Traer pago de un evento" }));
-    fireEvent.click(await s.findByRole("button", { name: /798 · Club/ }));
-    const traer = s.getByRole("button", { name: "Traer a la caja" });
-    expect(traer).toBeDisabled();
-    fireEvent.click(s.getByRole("button", { name: "Débito" }));
-    fireEvent.click(traer);
-    expect(await s.findByText("Después del cierre")).toBeVisible();
+    const s = await abrirElCierre();
+    // Desde transferencia, una tarjeta hay que decir cuál.
+    grupo(s, /^Transferencia/);
+    const elegir = async () => {
+      fireEvent.click(s.getByRole("button", { name: "Falta anotar algo" }));
+      fireEvent.click(s.getByRole("button", { name: "Pago de un evento" }));
+      fireEvent.click(await s.findByRole("button", { name: /798 · Club/ }));
+      return s.getByRole("button", { name: "Traer a la caja" });
+    };
+    expect(await elegir()).toBeDisabled();
+    grupo(s, /^Débito.*Eventia/);
+    fireEvent.click(await elegir());
+    expect(await s.findByText(/Después del cierre/)).toBeVisible();
     expect(c.traerPagoDeEvento).toHaveBeenCalledWith(7, {
       pago_grupo: "g1",
       medio: "debito",
     });
-    expect(screen.getByText("incluye $348.800 de ingresos")).toBeVisible();
     // Del pago de un evento se corrige solo el medio.
-    fireEvent.click(s.getByRole("button", { name: /Corregir Evento 798/ }));
-    expect(s.queryByText("Monto")).toBeNull();
+    fireEvent.click(s.getByRole("button", { name: /Evento 798/ }));
+    expect(s.queryByLabelText("Monto")).toBeNull();
     expect(s.getByRole("button", { name: "Crédito" })).toBeVisible();
   });
 
@@ -317,10 +315,16 @@ describe("los cierres de la caja (§9.43)", () => {
     c.anotarEnElCierre.mockResolvedValue(CIERRE);
     c.corregirMovimiento.mockResolvedValue(CIERRE);
     c.quitarMovimiento.mockResolvedValue(CIERRE);
-    const s = within(await losMovimientos());
-    fireEvent.click(s.getByRole("button", { name: "Anotar movimiento" }));
+    const s = await abrirElCierre();
+    // En débito no hay gastos; tampoco se corrige lo contado en efectivo.
+    fireEvent.click(s.getByRole("button", { name: "Falta anotar algo" }));
+    expect(s.queryByRole("button", { name: "Gasto" })).toBeNull();
+    grupo(s, /^Efectivo/);
+    expect(
+      s.queryByRole("button", { name: "Recepción informó mal" }),
+    ).toBeNull();
+    fireEvent.click(s.getByRole("button", { name: "Falta anotar algo" }));
     fireEvent.click(s.getByRole("button", { name: "Gasto" }));
-    expect(s.queryByRole("group", { name: "Medio" })).toBeNull();
     fireEvent.change(s.getByLabelText("Monto"), { target: { value: "5000" } });
     fireEvent.change(s.getByLabelText("En qué se gastó"), {
       target: { value: "Hielo" },
@@ -334,9 +338,9 @@ describe("los cierres de la caja (§9.43)", () => {
         motivo: "Hielo",
       }),
     );
-    fireEvent.click(
-      await s.findByRole("button", { name: /Corregir Entregado/ }),
-    );
+    // Guardado: el formulario se cierra solo.
+    await s.findByRole("button", { name: "Falta anotar algo" });
+    fireEvent.click(s.getByRole("button", { name: /^Entregado/ }));
     fireEvent.change(s.getByLabelText("Motivo"), {
       target: { value: "Entregado a Camila" },
     });
@@ -348,13 +352,15 @@ describe("los cierres de la caja (§9.43)", () => {
         expect.objectContaining({ motivo: "Entregado a Camila", monto: 50000 }),
       ),
     );
-    fireEvent.click(await s.findByRole("button", { name: /Quitar Entregado/ }));
+    await s.findByRole("button", { name: "Falta anotar algo" });
+    fireEvent.click(s.getByRole("button", { name: /^Entregado/ }));
+    fireEvent.click(s.getByRole("button", { name: "Quitar de la caja" }));
     expect(c.quitarMovimiento).not.toHaveBeenCalled();
     fireEvent.click(s.getByRole("button", { name: "Sí, quitar" }));
     await waitFor(() => expect(c.quitarMovimiento).toHaveBeenCalledWith(7, 1));
   });
 
-  it("§9.86: lo quitado y lo corregido quedan a la vista; con la caja abierta no hay botones", async () => {
+  it("§9.86: lo quitado y lo corregido quedan en «Ver los cambios»; con la caja abierta no se toca nada", async () => {
     const [retiro, ingreso] = CIERRE.movimientos!;
     c.getCierre.mockResolvedValue({
       ...CIERRE,
@@ -383,19 +389,23 @@ describe("los cierres de la caja (§9.43)", () => {
         },
       ],
     });
-    const s = within(await losMovimientos());
+    await abrirElCierre();
+    fireEvent.click(screen.getByText("Ver los cambios (2)"));
     expect(
-      s.getByText(/Antes: Retiro · \$40\.000 · Entregado\. Lo corrigió Felipe/),
+      screen.getByText(/antes decía Retiro \$40\.000, Entregado · Felipe/),
     ).toBeVisible();
-    expect(s.getByText(/Lo quitó Camila Carvajal/)).toBeVisible();
+    expect(screen.getByText(/Se quitó: Ingreso .* · Camila/)).toBeVisible();
     cleanup();
     c.getCierre.mockResolvedValue({
       ...CIERRE,
       estado: "abierta",
       cerrada_en: null,
     });
-    const abierta = within(await losMovimientos());
-    expect(abierta.queryByRole("button")).toBeNull();
+    const s = await abrirElCierre();
+    grupo(s, /^Efectivo/);
+    expect(s.getByText("Entregado a administración")).toBeVisible();
+    expect(s.queryByRole("button", { name: /^Entregado/ })).toBeNull();
+    expect(s.queryByRole("button", { name: "Falta anotar algo" })).toBeNull();
   });
 
   // Felipe, 09-11: *"que diga las dos"*. La hora sale en la zona y el
@@ -633,10 +643,9 @@ describe("los cierres de la caja (§9.43)", () => {
     await waitFor(() => expect(c.getCierre).toHaveBeenCalledWith(6));
   });
 
-  it("§9.56: los gastos van aparte, con su total y su fila en ámbar", async () => {
+  it("§9.56: un gasto resta del efectivo y dice que es un gasto", async () => {
     c.getCierre.mockResolvedValue({
       ...CIERRE,
-      cuadre: { ...CIERRE.cuadre, gastos: 4500 },
       movimientos: [
         ...(CIERRE.movimientos ?? []),
         {
@@ -649,16 +658,11 @@ describe("los cierres de la caja (§9.43)", () => {
         },
       ],
     });
-    abrir();
-    fireEvent.click((await screen.findByText("Por revisar")).closest("tr")!);
-    const seccion = (await screen.findByText("Movimientos del turno"))
-      .parentElement as HTMLElement;
-    expect(seccion).toHaveTextContent("Gastos −$4.500");
-    const gasto = within(seccion)
-      .getByText("Taxi al banco")
-      .closest("li") as HTMLElement;
-    expect(within(gasto).getByText("Gasto")).toHaveClass("text-amber-800");
-    expect(gasto).toHaveTextContent("−$4.500");
+    const s = await abrirElCierre();
+    grupo(s, /^Efectivo/);
+    expect(s.getByText("Taxi al banco").closest("li")).toHaveTextContent(
+      /Gasto · .*−\$4\.500$/,
+    );
   });
 });
 

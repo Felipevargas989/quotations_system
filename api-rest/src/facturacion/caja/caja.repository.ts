@@ -9,6 +9,7 @@ import type {
   ResultadoDeLaRevision,
   Validacion,
 } from './validacion';
+import type { VentaDividida } from './venta-dividida';
 
 /** Un turno de la caja de recepción, como se guarda (migración 199). */
 export interface TurnoDeCaja {
@@ -35,6 +36,8 @@ export interface TurnoDeCaja {
   validaciones?: Validacion[];
   resultado_revision?: ResultadoDeLaRevision | null;
   revisiones?: DecisionDeLaRevision[];
+  /** §9.90: las ventas pagadas con dos medios. */
+  ventas_divididas?: VentaDividida[];
 }
 
 /** §9.51: lo que se anota en `retiros_de_caja` (la tabla guarda los dos
@@ -151,7 +154,7 @@ const comoMovimiento = (r: MovimientoDeCaja): MovimientoDeCaja => ({
 });
 
 const TURNO =
-  'id, company_id, caja, abierta_por, abierta_por_nombre, abierta_en, sencillo_inicial, cerrada_por, cerrada_por_nombre, cerrada_en, declarado_efectivo, declarado_debito, declarado_credito, declarado_transferencia, comentario, revisado_por, revisado_por_nombre, revisado_en, nota_revision, validaciones, resultado_revision, revisiones';
+  'id, company_id, caja, abierta_por, abierta_por_nombre, abierta_en, sencillo_inicial, cerrada_por, cerrada_por_nombre, cerrada_en, declarado_efectivo, declarado_debito, declarado_credito, declarado_transferencia, comentario, revisado_por, revisado_por_nombre, revisado_en, nota_revision, validaciones, resultado_revision, revisiones, ventas_divididas';
 
 const numeros = (t: TurnoDeCaja): TurnoDeCaja => ({
   ...t,
@@ -545,6 +548,7 @@ export class CajaRepository {
         | 'validaciones'
         | 'resultado_revision'
         | 'revisiones'
+        | 'ventas_divididas'
         | 'revisado_por'
         | 'revisado_por_nombre'
         | 'revisado_en'

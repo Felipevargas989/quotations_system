@@ -265,6 +265,18 @@ export interface CierreDeCaja
     solicitud_id: number | null;
     /** Doc 26 §6: boleta de cabaña; su plata va por el pago de Aloha. */
     de_aloha?: boolean;
+    // §9.90, opcionales: el motor de antes no los manda.
+    /** El pago de cabaña de este cierre que boletea. */
+    pago_id?: number | null;
+    /** Qué se vendió: «2 × Ticket diario, Tinaja». */
+    descripcion?: string;
+    /** Pagada con dos medios; nulo, entera. */
+    partes?: ParteDelPago[] | null;
+    cambios?: {
+      antes: { medio: MedioDePago | null; monto: number }[];
+      por: string | null;
+      en: string;
+    }[];
   }[];
   /** Doc 26 §6: los pagos de cabañas registrados en Aloha en el turno. */
   pagos_de_aloha?: PagoDeAlohaDelCierre[];
@@ -391,13 +403,13 @@ export const corregirMedio = async (
   id: number,
   documentoId: number,
   medio: MedioDePago,
+  /** §9.90: con dos medios. */
+  partes?: ParteDelPago[],
 ): Promise<CierreDeCaja> =>
   (await apiRequest(
     `${base}/cierres/${id}/documentos/${documentoId}`,
     "PATCH",
-    {
-      medio,
-    },
+    { medio, partes },
   )) as CierreDeCaja;
 
 /** §9.45: el medio de pago de una solicitud de recepción del turno. */
@@ -405,11 +417,12 @@ export const corregirMedioDeSolicitud = async (
   id: number,
   solicitudId: number,
   medio: MedioDePago,
+  partes?: ParteDelPago[],
 ): Promise<CierreDeCaja> =>
   (await apiRequest(
     `${base}/cierres/${id}/solicitudes/${solicitudId}`,
     "PATCH",
-    { medio },
+    { medio, partes },
   )) as CierreDeCaja;
 
 /** §9.86: lo que recepción no supo, anotado con la caja ya cerrada. */

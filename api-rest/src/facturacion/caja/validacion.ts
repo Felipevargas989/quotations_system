@@ -63,6 +63,19 @@ export const problemaDeLasPartes = (
     : `Las partes suman $${suma.toLocaleString('es-CL')} y el pago es de $${monto.toLocaleString('es-CL')}`;
 };
 
+/** Si dicen lo mismo, sin importar el orden. */
+export const mismasPartes = (
+  a: { medio: string | null; monto: number }[],
+  b: { medio: string | null; monto: number }[],
+) => {
+  const clave = (ps: typeof a) =>
+    ps
+      .map((p) => `${p.medio}:${p.monto}`)
+      .sort()
+      .join();
+  return clave(a) === clave(b);
+};
+
 /** El medio principal: el de la parte más grande. */
 export const medioPrincipal = (partes: ParteDelPago[]): MedioDePago =>
   partes.reduce((a, b) => (b.monto > a.monto ? b : a)).medio;

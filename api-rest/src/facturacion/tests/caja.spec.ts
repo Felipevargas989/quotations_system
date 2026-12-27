@@ -496,6 +496,7 @@ describe('La caja de recepción (§9.43)', () => {
       company_id: 1,
       turno_id: 7,
       documento_id: 3,
+      solicitud_id: null,
       medio_antes: 'credito',
       medio_despues: 'debito',
       corregido_por: 'u-camila',
