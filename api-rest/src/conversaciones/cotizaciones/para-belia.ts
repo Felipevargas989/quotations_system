@@ -12,6 +12,14 @@ export interface CotizacionParaBelia {
 export const cambioDeLaCotizacion = (c: CotizacionDelChat | null): number =>
   (c?.estado === 'enviada' && Date.parse(c.resuelta_en ?? '')) || 0;
 
+/** Ya le llegó: por el chat, o por correo aunque su tarjeta siga a la vista
+ *  por si también se la quieren mandar por aquí (doc 28 §93). */
+export const yaSalio = (c: CotizacionDelChat): boolean =>
+  c.estado === 'enviada' ||
+  (c.estado === 'lista' &&
+    !!c.cotizacion &&
+    c.cotizacion.quotation_status !== 'solicitada');
+
 const SITUACION: Record<string, string> = {
   solicitada: 'Enviada al cliente. Espera su respuesta.',
   enviada: 'Enviada al cliente. Espera su respuesta.',
@@ -29,7 +37,7 @@ export const cotizacionParaBelia = (
     personas: c.adultos + c.ninos,
     pedido: c.pedido,
   };
-  if (c.estado !== 'enviada' || !c.cotizacion)
+  if (!yaSalio(c) || !c.cotizacion)
     return {
       datos: {
         situacion:

@@ -2707,3 +2707,18 @@ que ir de la mano con las respuestas (…) que quede automáticamente calendariz
 - **El buzón personal y los canales privados no se leen,** y en producción tampoco los ensayos.
 - El chat es suyo por el cliente vinculado, el teléfono o el correo (`esSuChat`).
 - El gasto queda en `uso_de_ia` como `respuesta_de_cotizacion`.
+
+## 93. La X de la cotización del chat (27-12-2026)
+
+Felipe: *«podría quedarse ahí por si también lo quiero enviar por Messenger, pero si lo quiero cerrar
+debería tener una X; no es necesario que se borre solo»* (N° 903: Messenger no se la entregó a la
+clienta y Recepción la mandó por correo).
+
+- **La tarjeta por enviar tiene una X.** Si la cotización ya salió por otro lado dice «Cotización ya
+  enviada», sigue ofreciendo «Enviar por el chat» y la X la quita de una vez. Si no se ha enviado,
+  pregunta en el mismo lugar «¿Quitar? Sí · No» (una frase larga ahí le pareció invasiva; la de
+  enviar también quedó corta: «¿Enviarle el PDF?»). En Eventia no cambia nada.
+- **Bela sabe que ya le llegó** aunque la tarjeta siga ahí (`yaSalio`): antes decía que la estábamos
+  preparando.
+
+Rama `cotizacion-ya-enviada`, sin migración.

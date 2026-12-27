@@ -636,3 +636,40 @@ describe('una foto por WhatsApp (§87)', () => {
     ]);
   });
 });
+
+describe('la X de la tarjeta (§93)', () => {
+  const U = { id: 'u', company_id: 1, full_name: 'Ana' } as User;
+  const en = (quotation_status: string, estado = 'lista') => {
+    const cotizacion = { ...COTIZACION, quotation_status };
+    return armar({ guardada: { estado, cotizacion_id: 'q1', cotizacion } });
+  };
+
+  it.each([
+    ['enviada', 'lista', 'enviada'],
+    ['solicitada', 'lista', 'descartada'],
+    ['solicitada', 'preparada', 'descartada'],
+  ])('la que está %s y %s queda %s', async (st, estado, queda) => {
+    const { servicio, repo } = en(st, estado);
+    expect(await servicio.descartar(U, 7, 4)).toBe(true);
+    expect(repo.pasar).toHaveBeenCalledWith(
+      1,
+      7,
+      4,
+      estado,
+      expect.objectContaining({ estado: queda }),
+    );
+  });
+
+  it('no saca la que se está enviando', async () => {
+    const { servicio, repo } = en('solicitada', 'enviando');
+    expect(await servicio.descartar(U, 7, 4)).toBe(false);
+    expect(repo.pasar).not.toHaveBeenCalled();
+  });
+
+  it('la que salió por correo, Bela la cuenta como enviada', async () => {
+    const dice = async (st: string) =>
+      (await en(st).servicio.paraBelia(1, 7))?.datos.situacion;
+    expect(await dice('enviada')).toContain('Enviada al cliente');
+    expect(await dice('solicitada')).toContain('se la estamos preparando');
+  });
+});
