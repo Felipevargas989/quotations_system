@@ -5147,7 +5147,7 @@ las 100 que entregué ahora"*. Corrige la cuenta del §9.49, sin migración.
 
 Felipe, 27-12: Camila *"está antes de aprobar el cierre de caja, está haciendo
 sus ajustes, pero no se están viendo reflejados para que las cajas cierren
-finalmente cuadradas"*. Construido para el laboratorio; producción espera su OK.
+finalmente cuadradas"*. En producción desde el 27-12-2026, junto con el §9.90.
 
 El caso medido (cierre del 26-12): recepción informó $365.950 y Eventia
 esperaba $891.950. Una cabaña de $252.000 se pasó de débito a crédito en su
@@ -5186,8 +5186,8 @@ va ANTES del motor.
 Felipe, 27-12, al revisar el §9.89 en pantalla: *"No sé cuál es la diferencia
 entre los vendidos del turno y los documentos del turno"* y *"que entreguemos
 un reporte que sea simple de manejar por cualquier persona que no entienda
-cómo está hecho el sistema"*. Aprobó la maqueta con «Sí, constrúyelo». Hecho
-para el laboratorio; producción espera su OK.
+cómo está hecho el sistema"*. Aprobó la maqueta con «Sí, constrúyelo». En
+producción desde el 27-12-2026, con su OK.
 
 Tenía razón: «Documentos» y «Lo vendido» eran las mismas ventas, por papel y
 por producto, y la boleta de una cabaña repetía su pago.
