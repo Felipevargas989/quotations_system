@@ -433,6 +433,8 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
       'Ver el resultado, la caja y el balance de la empresa, mes a mes, con lo que viene, y cargar los libros.',
     fabrica: [A],
     derecho: 'contabilidad',
+    // Trae los sueldos por nombre. Felipe, 28-12-2026: «Solo yo».
+    reservado: true,
   },
   // Felipe, 01-12-2026 (doc 22 §10): «la idea es que precios y nombres los
   // pueda cambiar solo yo... Camila las recetas» y «mi cuenta debería ser

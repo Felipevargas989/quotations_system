@@ -20,7 +20,8 @@ import { DetalleDto, MesDePagoDto } from './dto';
 const MAX_BYTES_LIBROS = 20 * 1024 * 1024;
 
 // CONTABILIDAD Y CAJA (doc 29): el resultado, la caja y el balance, mes a
-// mes, con lo que viene. De fábrica, solo el administrador.
+// mes, con lo que viene. Reservado al súper administrador de la
+// empresa (doc 22 §10): trae los sueldos por nombre.
 @Roles(...ADMIN_ONLY)
 @Derecho('contabilidad')
 @Permiso('contabilidad')
