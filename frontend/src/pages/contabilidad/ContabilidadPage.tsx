@@ -407,7 +407,7 @@ export default function ContabilidadPage() {
   if (isLoading) return <PageSkeleton />;
   const hay = !!data?.meses.length;
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-900">
           Contabilidad y caja

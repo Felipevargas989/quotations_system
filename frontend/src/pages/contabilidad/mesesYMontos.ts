@@ -36,7 +36,7 @@ export const miles = (n: number): string =>
   n === 0 ? "–" : Math.round(n).toLocaleString("es-CL");
 
 export const enMillones = (n: number): string =>
-  `$${(n / 1e6).toLocaleString("es-CL", {
+  `${n <= -50_000 ? "-" : ""}$${(Math.abs(n) / 1e6).toLocaleString("es-CL", {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })} M`;

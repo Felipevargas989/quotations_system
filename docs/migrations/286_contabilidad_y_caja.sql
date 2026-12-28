@@ -122,6 +122,7 @@ begin
   foreach t in array array['cuentas', 'asientos', 'lineas', 'movimientos_banco', 'proyeccion', 'cargas'] loop
     execute format('alter table public.contabilidad_%s enable row level security', t);
     execute format('revoke all on public.contabilidad_%s from anon, authenticated', t);
+    execute format('grant select, insert, update, delete on public.contabilidad_%s to service_role', t);
   end loop;
 end $$;
 
