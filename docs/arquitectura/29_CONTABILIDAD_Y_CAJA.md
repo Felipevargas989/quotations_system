@@ -44,6 +44,15 @@ Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:
 - Las compras decididas (sábanas, loza, sillas) van en `puntuales`. Sin eso, la inversión es cero.
 - **Límite:** un abono recibido después de la última carga baja el saldo por cobrar y todavía no está en la caja. Con libros de más de 7 días la pantalla lo avisa.
 
+### 3.2 Por cobrar y por pagar (28-12-2026, migración 287)
+
+Felipe: *"las cuentas por cobrar y por pagar deberían estar acá"* y *"mientras traigamos los datos desde Clay, luego hacemos lo otro"* (Fintoc y facturacion.cl). Dos tarjetas que abren su lista; no cambian con «Desde» y «Hasta».
+
+- **Por cobrar**: los eventos ya hechos con saldo, desde Eventia, porque Clay solo conoce lo facturado. Vence 30 días después del último día. Cada evento lleva a su ficha de Post-Venta.
+- **Por pagar**: la deuda de cada proveedor según los libros, con el mes en que se le paga. Al cambiarlo se mueve la caja en el acto; «Sin fecha» la saca de la caja. Lo elegido (`contabilidad_forecast.pagos`) se respeta en los cálculos que siguen; un mes que ya pasó vuelve a 15 días.
+- **Provisiones** (`parametros.provisiones`): lo que se debe sin factura, como el arriendo, se muestra aparte.
+- Las listas son la foto del último cálculo (`contabilidad_forecast.cuentas`).
+
 ## 4. Lo que el balance todavía no trae
 
 El capital de la empresa, los bienes (la política de la casa manda todo a gasto), la deuda del convenio con Tesorería y las otras cuentas abiertas de 2025. La pantalla avisa las cuentas con el signo al revés y cualquier mes que no cuadre.

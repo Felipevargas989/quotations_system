@@ -17,6 +17,7 @@ export type FilaDelForecast = {
 };
 
 export type EventoCerrado = {
+  id: string;
   numero: number;
   cliente: string;
   fecha: string;
@@ -73,6 +74,8 @@ export type ReglasDelForecast = {
   ivaEstimado?: Record<string, number>;
   /** Compras decididas, una fila por resultado y otra por caja. */
   puntuales?: FilaDelForecast[];
+  /** Lo que se debe sin factura: se muestra aparte y no entra a la caja. */
+  provisiones?: { cuenta: string; nombre: string }[];
 };
 
 export type LibrosDelForecast = {
@@ -84,7 +87,7 @@ export type LibrosDelForecast = {
   caja: { linea: string; mes: string; monto: number }[];
   /** Ventas sin factura ya anotadas, neto, por número de cotización. */
   ventasPorCotizacion: { numero: number; neto: number }[];
-  deudas: { nombre: string; monto: number }[];
+  deudas: { clave: string; nombre: string; monto: number }[];
 };
 
 export type EntradaDelForecast = {
@@ -93,6 +96,8 @@ export type EntradaDelForecast = {
   libros: LibrosDelForecast;
   eventos: EventoCerrado[];
   cabanas: CabanaReservada[];
+  /** El mes elegido para pagarle a cada proveedor; vacío es «sin fecha». */
+  pagos: Record<string, string>;
   /** Turnos por pagar desde la última carga. */
   turnos: { dia: string; monto: number }[];
 };
@@ -103,7 +108,7 @@ const CTA_HOSPEDAJE = '4.01.01.02';
 const IVA_VENTAS = '2.06.02.01';
 const IVA_COMPRAS = '1.08.02.01';
 /** Se cobra 30 días después del evento. */
-const DIAS_DE_COBRO = 30;
+export const DIAS_DE_COBRO = 30;
 /** Lo vencido y lo atrasado se espera dentro de 15 días. */
 const DIAS_DE_ESPERA = 15;
 /** Meses que se muestran después del que está en curso, y el tope. */
@@ -137,6 +142,20 @@ export const sumarMeses = (mes: string, n: number): string => {
 const mayor = (a: string, b: string) => (a > b ? a : b);
 const porCiento = (x: number) =>
   `${(x * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })} %`;
+
+/** Cuándo se le paga a un proveedor: el mes elegido, o en 15 días si no se
+ *  eligió o ya pasó. Vacío es «sin fecha». */
+export function mesDePago(
+  clave: string,
+  e: Pick<EntradaDelForecast, 'hoy' | 'libros' | 'pagos'>,
+): string {
+  const elegido = e.pagos[clave];
+  if (elegido === '') return '';
+  const desde = mayor(mesDe(e.libros.dia), mesDe(e.hoy));
+  return elegido && elegido >= desde
+    ? elegido
+    : mayor(desde, mesDe(sumarDias(e.hoy, DIAS_DE_ESPERA)));
+}
 
 export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
   const { hoy, reglas: r, libros } = e;
@@ -419,14 +438,11 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
       'Según lo cerrado',
       -x * (1 + IVA),
     );
-  for (const d of libros.deudas)
-    poner(
-      'caja',
-      mayor(base, mesDe(pronto)),
-      'Deuda actual con proveedores',
-      d.nombre,
-      -d.monto,
-    );
+  for (const d of libros.deudas) {
+    const mes = mesDePago(d.clave, e);
+    if (mes)
+      poner('caja', mes, 'Deuda actual con proveedores', d.nombre, -d.monto);
+  }
 
   // ── IVA: el de un mes se paga el siguiente; lo que sobra se arrastra.
   const enLibros = (mes: string) =>

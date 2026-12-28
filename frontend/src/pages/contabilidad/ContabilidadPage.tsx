@@ -12,6 +12,7 @@ import {
 } from "../../services/contabilidad.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import GraficoDeCaja from "./GraficoDeCaja";
+import PorCobrarYPorPagar, { type ListaAbierta } from "./PorCobrarYPorPagar";
 import TablaPorMes, { type FilaDeTabla } from "./TablaPorMes";
 import { enMillones, estadoDelMes, rotuloDeMes, suma } from "./mesesYMontos";
 
@@ -96,15 +97,20 @@ function Tarjeta({
   valor,
   detalle,
   color,
+  abierta,
+  onAbrir,
 }: {
   readonly titulo: string;
   readonly valor: number;
   readonly detalle: string;
   /** El color de la cifra; en contra, siempre rojo. */
   readonly color: string;
+  /** Con lista propia, la tarjeta es un botón que la abre. */
+  readonly abierta?: boolean;
+  readonly onAbrir?: () => void;
 }) {
-  return (
-    <div className="rounded-lg bg-white p-4 shadow">
+  const contenido = (
+    <>
       <p className="text-sm text-gray-700">{titulo}</p>
       <p
         className={`whitespace-nowrap text-2xl font-bold ${valor < 0 ? "text-red-600" : color}`}
@@ -112,7 +118,19 @@ function Tarjeta({
         {enMillones(valor)}
       </p>
       <p className="text-xs text-gray-600">{detalle}</p>
-    </div>
+    </>
+  );
+  if (!onAbrir)
+    return <div className="rounded-lg bg-white p-4 shadow">{contenido}</div>;
+  return (
+    <button
+      type="button"
+      aria-expanded={abierta}
+      onClick={onAbrir}
+      className={`rounded-lg bg-white p-4 text-left shadow hover:bg-gray-50 ${abierta ? "ring-2 ring-blue-500" : ""}`}
+    >
+      {contenido}
+    </button>
   );
 }
 
@@ -162,8 +180,8 @@ function BotonDeCarga({ principal }: { readonly principal?: boolean }) {
 }
 
 function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
-  const { meses, mesEnCurso, caja, balance, resultado, carga, forecastEn } =
-    panel;
+  const { meses, mesEnCurso, caja, balance, resultado, carga } = panel;
+  const { forecastEn, cuentas } = panel;
   const ultimo = meses[meses.length - 1];
   const anio = (mesEnCurso ?? ultimo).slice(0, 4);
   // Parte en la segunda mitad del año: lo que se está viviendo y lo que viene.
@@ -172,6 +190,9 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
   );
   const [hasta, setHasta] = useState(ultimo);
   const [pestana, setPestana] = useState<Pestana>("resultado");
+  const [lista, setLista] = useState<ListaAbierta>(null);
+  const alternar = (cual: ListaAbierta) =>
+    setLista((ya) => (ya === cual ? null : cual));
 
   const elegidos = useMemo(
     () => meses.flatMap((m, i) => (m >= desde && m <= hasta ? [i] : [])),
@@ -281,7 +302,9 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
         ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <div
+        className={`grid grid-cols-2 gap-3 ${cuentas ? "lg:grid-cols-4" : "lg:grid-cols-3 xl:grid-cols-6"}`}
+      >
         <Tarjeta
           titulo="Ventas"
           valor={de("ingresos")}
@@ -318,7 +341,37 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           detalle={`A fines de ${rotuloDeMes(meses[bajo])}`}
           color="text-indigo-600"
         />
+        {cuentas && (
+          <>
+            <Tarjeta
+              titulo="Por cobrar"
+              valor={suma(cuentas.porCobrar.map((c) => c.monto))}
+              detalle={`Hoy, ${cuentas.porCobrar.length} eventos hechos`}
+              color="text-blue-600"
+              abierta={lista === "cobrar"}
+              onAbrir={() => alternar("cobrar")}
+            />
+            <Tarjeta
+              titulo="Por pagar"
+              valor={suma(cuentas.porPagar.map((c) => c.monto))}
+              detalle={`Hoy, ${cuentas.porPagar.length} proveedores`}
+              color="text-amber-600"
+              abierta={lista === "pagar"}
+              onAbrir={() => alternar("pagar")}
+            />
+          </>
+        )}
       </div>
+
+      {cuentas && lista && (
+        <PorCobrarYPorPagar
+          key={lista}
+          lista={lista}
+          cuentas={cuentas}
+          mesesDePago={meses.filter((m) => !mesEnCurso || m >= mesEnCurso)}
+          onCerrar={() => setLista(null)}
+        />
+      )}
 
       <section className="rounded-xl bg-white p-4 shadow-sm">
         <h2 className="mb-2 text-lg font-semibold text-gray-900">

@@ -1,6 +1,8 @@
 import {
+  Body,
   Controller,
   Get,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -13,7 +15,7 @@ import { Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { ContabilidadService } from './contabilidad.service';
-import { DetalleDto } from './dto';
+import { DetalleDto, MesDePagoDto } from './dto';
 
 const MAX_BYTES_LIBROS = 20 * 1024 * 1024;
 
@@ -34,6 +36,12 @@ export class ContabilidadController {
   @Get('detalle')
   detalle(@CurrentUser() user: User, @Query() q: DetalleDto) {
     return this.service.detalle(user.company_id, q.tipo, q.clave);
+  }
+
+  /** Cuándo se le paga a un proveedor (doc 29 §3.2). */
+  @Patch('pagos')
+  mesDePago(@CurrentUser() user: User, @Body() dto: MesDePagoDto) {
+    return this.service.mesDePago(user.company_id, dto.clave, dto.mes);
   }
 
   @Post('libros')

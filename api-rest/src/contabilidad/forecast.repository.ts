@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { CuentasDeHoy } from './cuentas';
 import type {
   FilaDelForecast,
   LibrosDelForecast,
@@ -43,11 +44,13 @@ export class ForecastRepository {
   async reglas(companyId: number): Promise<{
     parametros: ReglasDelForecast;
     automatico: boolean;
+    pagos: Record<string, string>;
+    cuentas: CuentasDeHoy | null;
     calculado_en: string | null;
   } | null> {
     const { data, error } = await this.supabase.client
       .from('contabilidad_forecast')
-      .select('parametros, automatico, calculado_en')
+      .select('parametros, automatico, pagos, cuentas, calculado_en')
       .eq('company_id', companyId)
       .maybeSingle();
     if (error) throw this.falla('leer las reglas', error);
@@ -132,13 +135,31 @@ export class ForecastRepository {
     }
   }
 
-  async guardar(companyId: number, filas: FilaDelForecast[]): Promise<string> {
+  async guardar(
+    companyId: number,
+    filas: FilaDelForecast[],
+    cuentas: CuentasDeHoy,
+  ): Promise<string> {
     const { data, error } = await this.supabase.client.rpc(
       'contabilidad_guardar_forecast',
-      { p_company: companyId, p_filas: filas },
+      { p_company: companyId, p_filas: filas, p_cuentas: cuentas },
     );
     if (error) throw this.falla('guardar', error);
     return data as string;
+  }
+
+  /** Falso si ese proveedor ya no está en la lista. */
+  async mesDePago(
+    companyId: number,
+    clave: string,
+    mes: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_mes_de_pago',
+      { p_company: companyId, p_clave: clave, p_mes: mes },
+    );
+    if (error) throw this.falla('cambiar el mes de pago', error);
+    return data as boolean;
   }
 
   private falla(que: string, error: { message: string }): Error {
