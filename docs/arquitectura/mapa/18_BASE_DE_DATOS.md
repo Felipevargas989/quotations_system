@@ -837,7 +837,7 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Ojo con el orden del motor:** la caja lee estas columnas siempre, con la entrada prendida o apagada: se aplica antes de subir el motor.
 
-**Estado.** Escrita y aplicada en el laboratorio el 28-12-2026. En producción, no.
+**Estado.** Aplicada en el laboratorio y en producción el 28-12-2026.
 
 ### Migración 282 · `quotations.exclusividad` (26-12-2026)
 
