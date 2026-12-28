@@ -51,15 +51,17 @@ returns jsonb language sql stable set search_path = '' as $$
         ) q
         where n is not null
         group by n) x), '[]'::jsonb),
-    -- Lo que se le debe a cada proveedor según los libros.
+    -- Lo que se le debe a cada proveedor según los libros. Un ajuste sin
+    -- proveedor (una nota de crédito suelta) no es una deuda por pagar.
     'deudas', coalesce((
       select jsonb_agg(x) from (
-        select coalesce(a.contraparte_rut, a.contraparte, a.glosa) as clave,
+        select a.contraparte_rut as clave,
           max(coalesce(a.contraparte, a.glosa)) as nombre, sum(l.haber - l.debe) as monto
         from public.contabilidad_lineas l
         join public.contabilidad_asientos a on a.id = l.asiento_id
         where l.company_id = p_company and l.codigo = '2.04.01.01'
-        group by coalesce(a.contraparte_rut, a.contraparte, a.glosa)
+          and a.contraparte_rut is not null
+        group by a.contraparte_rut
         having sum(l.haber - l.debe) >= 1000) x), '[]'::jsonb));
 $$;
 
