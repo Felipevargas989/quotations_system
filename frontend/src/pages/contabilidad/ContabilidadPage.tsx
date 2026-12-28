@@ -33,6 +33,7 @@ const fechaYHora = (iso: string) =>
   new Date(iso).toLocaleString("es-CL", {
     dateStyle: "short",
     timeStyle: "short",
+    hourCycle: "h23",
     timeZone: "America/Santiago",
   });
 const diasDesde = (iso: string) =>
