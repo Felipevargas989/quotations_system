@@ -112,7 +112,12 @@ export interface EstadoDeLaCaja {
    *  tener: el cierre es ciego. */
   cuenta_pulseras?: boolean;
   /** Doc 26 §7.5: lo que entró de Aloha con la caja cerrada. */
-  esperando?: { cuantos: number; efectivo: number; tarjetas: number };
+  esperando?: {
+    cuantos: number;
+    efectivo: number;
+    tarjetas: number;
+    transferencias?: number;
+  };
   /** Pagos que Aloha avisó hoy y todavía no se pudieron leer. */
   sin_leer?: number;
 }
