@@ -50,6 +50,7 @@ const OportunidadesPage = lazy(
 const FacturacionPage = lazy(
   () => import("./pages/facturacion/FacturacionPage"),
 );
+const CajaPage = lazy(() => import("./pages/facturacion/CajaPage"));
 const CompetidorPage = lazy(
   () => import("./pages/oportunidades/CompetidorPage"),
 );
@@ -447,6 +448,14 @@ function App() {
                 element={
                   <PermissionGuard section="boletas" derecho="facturacion">
                     <FacturacionPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="caja"
+                element={
+                  <PermissionGuard section="caja" derecho="facturacion">
+                    <CajaPage />
                   </PermissionGuard>
                 }
               />

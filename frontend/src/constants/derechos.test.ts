@@ -49,6 +49,8 @@ describe("tieneDerecho", () => {
       // Las boletas de recepción (doc 19 §9.4): el módulo propio
       // `facturacion`, 04-11-2026.
       boletas: "facturacion",
+      // Caja de recepción, su propia pantalla (doc 29 §7), 28-12-2026.
+      caja: "facturacion",
       // La lista de Facturación y las notas (doc 19 §9.5), 05-11-2026.
       facturacion: "facturacion",
     });

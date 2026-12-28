@@ -45,7 +45,9 @@ export default function GraficoDeCaja({
   const barras = (fuerte: string, claro: string) =>
     viene.map((v) => (v ? claro : fuerte));
   return (
-    <div className="h-72">
+    // `contain`: el gráfico toma el ancho del marco y nunca lo estira, ni al
+    // achicar la ventana.
+    <div className="h-72 [contain:inline-size]">
       <Chart
         type="bar"
         aria-label="Lo que entró, lo que salió y el saldo del banco por mes"

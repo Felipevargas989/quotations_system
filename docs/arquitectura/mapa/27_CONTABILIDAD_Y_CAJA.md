@@ -30,3 +30,10 @@ Estado: verificado contra el código el 28-12-2026 (rama `feature/contabilidad-y
 - **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
 - La carga borra y vuelve a escribir los asientos del origen `clay`, los movimientos sin asiento y la proyección completa. Lo de origen `eventia` no se toca.
 - No es el Dashboard financiero (mapa 13): ese cuenta eventos y cuotas de Eventia; este, los libros.
+
+## El menú (28-12-2026)
+
+La pantalla se llama «Contabilidad» y vive en el grupo Finanzas del menú, con
+Facturación (`/facturacion`) y Caja de recepción (`/caja`, `CajaPage`, sección
+`caja`). Regla y agrupación completas: doc 29 §7. **Si agregas** una pantalla
+al menú, ponle su `grupo` en `Sidebar.tsx` y súmala a `Sidebar.test.tsx`.

@@ -22,7 +22,7 @@ import { enMillones, estadoDelMes, rotuloDeMes, suma } from "./mesesYMontos";
 
 const PESTANAS = [
   { id: "resultado", nombre: "Resultado" },
-  { id: "caja", nombre: "Caja" },
+  { id: "caja", nombre: "Flujo de caja" },
   { id: "balance", nombre: "Balance" },
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
@@ -404,9 +404,7 @@ export default function ContabilidadPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">
-          Contabilidad y caja
-        </h1>
+        <h1 className="text-2xl font-bold text-gray-900">Contabilidad</h1>
         {hay && <BotonDeCarga />}
       </div>
       {isError && (

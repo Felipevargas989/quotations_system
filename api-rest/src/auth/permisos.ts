@@ -428,7 +428,7 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
   {
     clave: 'contabilidad',
     area: 'administracion',
-    nombre: 'Contabilidad y caja',
+    nombre: 'Contabilidad',
     detalle:
       'Ver el resultado, la caja y el balance de la empresa, mes a mes, con lo que viene, y cargar los libros.',
     fabrica: [A],

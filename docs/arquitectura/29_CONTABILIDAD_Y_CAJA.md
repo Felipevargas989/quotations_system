@@ -37,3 +37,26 @@ El capital de la empresa, los bienes (la política de la casa manda todo a gasto
 2. Lectura automática de Clay (falta su llave en el motor).
 3. Cerrar el mes con un botón, guardando el forecast para comparar.
 4. Banco directo (Fintoc u otra), conciliación y asientos en Eventia, y salida de Clay.
+
+## 7. El menú agrupado y Finanzas (28-12-2026)
+
+Felipe: *"me genera un poquito de ruido que finanzas y contabilidad y caja
+estén distintos… quizás finanza un módulo más grande"*, y sobre la maqueta:
+*"sí, me parece más ordenado así"*. El menú pasa de 17 entradas a 5:
+
+| Entrada | Adentro |
+|---|---|
+| Dashboard | — |
+| Calendario | — |
+| Ventas | Requerimientos, Cotizaciones, Consultas, Comunicaciones, Clientes, Oportunidades, Marketing |
+| Operación | Post-Venta, Catálogo, Proveedores, Inventario, Personal, Encuestas de Satisfacción |
+| Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras) y Contabilidad (`/contabilidad`) |
+
+- Se abre un grupo a la vez y parte abierto el de la pantalla en que se está.
+- Un grupo con una sola pantalla para ese cargo no se dibuja: va directo.
+- Con «Ventas» cerrado, el número de chats por atender sale en el grupo.
+- Los permisos por cargo no cambian. La sección `caja` pide cualquiera de los
+  cuatro de la caja o «Pulseras»; `boletas` (Facturación), los demás.
+- Las direcciones de antes siguen iguales; solo `/caja` es nueva.
+- Los colores de Contabilidad son los del Dashboard: azul lo que entra, gris
+  lo que sale, morado el saldo; cabecera de tabla clara.

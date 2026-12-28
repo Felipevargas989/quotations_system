@@ -13,8 +13,6 @@ import PantallaDeCabanas from "./PantallaDeCabanas";
 import { juntar, porHacer } from "./pendientesDeCabana";
 import { LLAVE_COBROS } from "./cobros";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
-import CajaDeRecepcion from "./CajaDeRecepcion";
-import Pulseras from "./Pulseras";
 import { usePorFacturar } from "./consultas";
 import FacturaNueva from "./FacturaNueva";
 import LetreroDelAmbiente from "./LetreroDelAmbiente";
@@ -87,15 +85,7 @@ import { toast } from "../../components/toast/Toast";
 // Recibidos, oculto por ahora (`RecibidosDelMes` se queda). Lo vendido fue
 // un botón en Todo y salió el mismo día (Felipe: *"sacarlo"*; `LoVendido`
 // y su motor se quedan, sin entrada).
-type Pestana = PestanaDeOrigen | "caja" | "pulseras";
-const ORIGENES: readonly Pestana[] = [
-  "eventos",
-  "cabanas",
-  "recepcion",
-  "todo",
-];
-const esOrigen = (p: Pestana | null): p is PestanaDeOrigen =>
-  !!p && ORIGENES.includes(p);
+// 28-12-2026 (doc 29 §7): Caja y Pulseras salen a su pantalla, CajaPage.
 
 /** El documento que se está armando, y el que la nota modifica si llegó
  *  desde la lista. */
@@ -109,24 +99,12 @@ const numeroSi = (id: string | null) => (id == null ? null : Number(id));
 
 export default function FacturacionPage() {
   const queryClient = useQueryClient();
-  const { permisos, userRole, userName, user } = useAuth();
+  const { permisos, userRole, user } = useAuth();
   const conDocumentos = permisos.includes("facturacion_documentos");
   const conEventos = permisos.includes("facturacion_eventos");
   const conAjustes = permisos.includes("facturacion_ajustes");
-  // §9.43: la caja de recepción (operarla) y sus cierres (revisarlos).
-  const conCaja = permisos.includes("caja_recepcion");
+  // Quien revisa los cierres configura quién cobra cada canal (doc 26 §7).
   const conCierres = permisos.includes("caja_revision");
-  // §9.55: anotar ingresos y retiros (de fábrica, operaciones y el
-  // administrador); con él también se ve la caja abierta.
-  const conMovimientos = permisos.includes("caja_movimientos");
-  // §9.56: anotar gastos (de fábrica recepción, operaciones y el
-  // administrador); con él también se ve la caja abierta.
-  const conGastos = permisos.includes("caja_gastos");
-  // «Lo vendido», su propia pestaña (Felipe, 09-11: «solo lo vea
-  // operaciones y administración»); desde el 16-11 es «Pulseras» (doc 19
-  // §9.49) y «Lo vendido» sigue en la suya, al lado (Felipe, 16-11: «lo
-  // total vendido sácalo a otra pestaña»). Las dos con la misma clave.
-  const conVendido = permisos.includes("facturacion_vendido");
   // §9.45: aprobar y emitir lo que pide recepción.
   const conSolicitudes = permisos.includes("facturacion_solicitudes");
   // Recepción manda solicitudes en vez de emitir.
@@ -206,7 +184,7 @@ export default function FacturacionPage() {
     (x) => x.total,
     (x) => x.created_at,
   );
-  const pestanas: PestanaDeLaBarra<Pestana>[] = [
+  const pestanas: PestanaDeLaBarra<PestanaDeOrigen>[] = [
     ...(conEventos || conDocumentos
       ? [{ key: "eventos" as const, label: "Eventos", pendientes }]
       : []),
@@ -230,14 +208,8 @@ export default function FacturacionPage() {
       : []),
     ...(conDocumentos ? [{ key: "todo" as const, label: "Todo" }] : []),
   ];
-  const aparte: PestanaDeLaBarra<Pestana>[] = [
-    ...(conCaja || conCierres || conMovimientos || conGastos
-      ? [{ key: "caja" as const, label: "Caja" }]
-      : []),
-    ...(conVendido ? [{ key: "pulseras" as const, label: "Pulseras" }] : []),
-  ];
-  const [elegida, setElegida] = useState<Pestana | null>(null);
-  const pestana = elegida ?? pestanas[0]?.key ?? aparte[0]?.key ?? null;
+  const [elegida, setElegida] = useState<PestanaDeOrigen | null>(null);
+  const pestana = elegida ?? pestanas[0]?.key ?? null;
   // La ventana que pregunta qué se emite, y la pantalla del que se eligió.
   const [eligiendo, setEligiendo] = useState(false);
   const [abierto, setAbierto] = useState<Abierto | null>(null);
@@ -274,7 +246,7 @@ export default function FacturacionPage() {
   // (Felipe, 08-11: «el sistema me borra los filtros de fecha»).
   // §9.68 (09-12): los tipos marcados vuelven al abrir, por usuario; y
   // §9.70, cada pestaña de origen los suyos.
-  const origen: PestanaDeOrigen = esOrigen(pestana) ? pestana : "todo";
+  const origen: PestanaDeOrigen = pestana ?? "todo";
   const [filtros, ponerFiltros] = useState<Filtros>(() =>
     filtrosDeHoy(
       tiposGuardados(user?.id, origen),
@@ -298,10 +270,9 @@ export default function FacturacionPage() {
     setElegida("cabanas");
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
-  const irA = (p: Pestana) => {
+  const irA = (p: PestanaDeOrigen) => {
     setElegida(p);
-    if (esOrigen(p))
-      ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(user?.id, p) }));
+    ponerFiltros((f) => ({ ...f, tipos: tiposGuardados(user?.id, p) }));
   };
   // Si la sesión llega después de abrir, se traen sus tipos.
   const usuario = user?.id;
@@ -328,8 +299,6 @@ export default function FacturacionPage() {
   const emitido = (id: number | null) => {
     refrescar();
     setRecien(id);
-    // Se queda en su origen; desde Caja o Pulseras, a Todo.
-    if (conDocumentos && !esOrigen(pestana)) setElegida("todo");
     setAbierto(null);
   };
 
@@ -390,7 +359,7 @@ export default function FacturacionPage() {
     // botón de BelIA no tape las acciones de la última fila.
     <div className="space-y-4 p-4 pb-24 sm:p-6 sm:pb-24">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-gray-900">Finanzas</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Facturación</h1>
         {/* «Facturar seleccionados» (§9.31) vive en el bloque «Por
             facturar» de Eventos (§9.71). */}
         {tipos.length > 0 && (
@@ -414,11 +383,10 @@ export default function FacturacionPage() {
           onCerrar={() => setEligiendo(false)}
         />
       )}
-      {(pestanas.length > 0 || aparte.length > 0) && (
+      {pestanas.length > 0 && (
         <>
           <PestanasDeFacturacion
             pestanas={pestanas}
-            aparte={aparte}
             valor={pestana}
             onCambio={irA}
           />
@@ -511,7 +479,7 @@ export default function FacturacionPage() {
               onIr={irA}
             />
           )}
-          {esOrigen(pestana) && conDocumentos && (
+          {pestana && conDocumentos && (
             <Bloque titulo={pestana === "todo" ? null : "Emitidos"}>
               <ListaDeDocumentos
                 conAjustes={conAjustes}
@@ -529,19 +497,6 @@ export default function FacturacionPage() {
               />
             </Bloque>
           )}
-          {pestana === "caja" && (
-            // §9.55: la caja abierta es la primera fila de la lista y se
-            // opera en su panel; los cierres, solo para quien revisa.
-            <CajaDeRecepcion
-              nombre={userName}
-              puedeAbrirYCerrar={conCaja}
-              puedeRevisar={conCierres}
-              puedeAnotar={conMovimientos}
-              puedeGastar={conGastos}
-              puedeVerPulseras={conVendido}
-            />
-          )}
-          {pestana === "pulseras" && <Pulseras />}
         </>
       )}
     </div>
