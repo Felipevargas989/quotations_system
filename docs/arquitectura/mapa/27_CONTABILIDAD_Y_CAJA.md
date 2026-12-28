@@ -1,0 +1,32 @@
+# Mapa 27 · Contabilidad y caja
+
+Estado: verificado contra el código el 28-12-2026 (rama `feature/contabilidad-y-caja`, en el laboratorio). Manda el doc 29.
+
+## 1. Piezas
+
+| Pieza | Qué hace |
+|---|---|
+| `frontend/src/pages/contabilidad/ContabilidadPage.tsx` | La pantalla: período, tarjetas, gráfico y pestañas Resultado, Caja y Balance |
+| `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → cuenta → nombres, con la columna del color de su estado |
+| `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
+| `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
+| `api-rest/src/contabilidad/contabilidad.repository.ts` | Llama las funciones de la base |
+
+## 2. Endpoints (administrador, permiso y módulo `contabilidad`)
+
+| Puerta | Quién | Qué hace |
+|---|---|---|
+| `GET /contabilidad/panel` | permiso `contabilidad` | Las tres tablas, un valor por mes |
+| `GET /contabilidad/detalle` | permiso `contabilidad` | Los nombres de una cuenta o de una línea de caja (`tipo`, `clave`) |
+| `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
+
+## 3. Tablas (migración 286)
+
+`contabilidad_cuentas`, `contabilidad_asientos`, `contabilidad_lineas`, `contabilidad_movimientos_banco` (lo del banco sin asiento), `contabilidad_proyeccion` y `contabilidad_cargas`. Funciones: `contabilidad_caja_detalle`, `contabilidad_panel`, `contabilidad_detalle` y `contabilidad_cargar`. Cerradas a la llave pública.
+
+## 4. Zonas de riesgo
+
+- **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
+- **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
+- La carga borra y vuelve a escribir los asientos del origen `clay`, los movimientos sin asiento y la proyección completa. Lo de origen `eventia` no se toca.
+- No es el Dashboard financiero (mapa 13): ese cuenta eventos y cuotas de Eventia; este, los libros.

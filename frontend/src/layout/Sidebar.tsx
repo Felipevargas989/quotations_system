@@ -19,6 +19,7 @@ import {
   Lock,
   Radar,
   FileSpreadsheet,
+  Landmark,
 } from "lucide-react";
 import {
   canAccessSection,
@@ -89,6 +90,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       icon: FileSpreadsheet,
       section: "boletas",
       precargar: () => import("../pages/facturacion/FacturacionPage.tsx"),
+    },
+    {
+      // El resultado, la caja y el balance (doc 29): módulo propio.
+      name: "Contabilidad y caja",
+      href: "/contabilidad",
+      icon: Landmark,
+      section: "contabilidad",
+      precargar: () => import("../pages/contabilidad/ContabilidadPage.tsx"),
     },
     {
       name: "Requerimientos",

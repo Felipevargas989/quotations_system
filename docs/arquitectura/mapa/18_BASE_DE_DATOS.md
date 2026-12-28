@@ -846,3 +846,11 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 **Por qué.** Las licitaciones con precio adjudicado cuyos servicios cambian después (doc 27).
 
 **Estado.** En las dos bases desde el 17-12-2026, antes del motor.
+
+### 286 · Contabilidad y caja (28-12-2026)
+
+**Qué hace.** Seis tablas `contabilidad_*` (cuentas, asientos, líneas, movimientos del banco sin asiento, proyección y cargas), cuatro funciones y el módulo propio `contabilidad` para la empresa 1.
+
+**Por qué.** El resultado, la caja y el balance dentro de Eventia, con las mismas cuentas de Clay (doc 29).
+
+**Estado.** Solo en el laboratorio desde el 27-12-2026. En producción, antes del motor.
