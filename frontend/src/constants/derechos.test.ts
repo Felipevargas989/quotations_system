@@ -35,9 +35,10 @@ describe("tieneDerecho", () => {
     expect(tieneDerecho({ derechos: ["personal"] }, "marketing")).toBe(false);
   });
 
-  it("las secciones con candado son las diez que corresponden", () => {
+  it("las secciones con candado son las que corresponden", () => {
     expect(SECTION_DERECHO).toEqual({
       conversaciones: "conversaciones",
+      contabilidad: "contabilidad",
       payments: "post_venta",
       logistics: "logistica",
       calendar: "calendario",
@@ -48,6 +49,8 @@ describe("tieneDerecho", () => {
       // Las boletas de recepción (doc 19 §9.4): el módulo propio
       // `facturacion`, 04-11-2026.
       boletas: "facturacion",
+      // Caja de recepción, su propia pantalla (doc 29 §7), 28-12-2026.
+      caja: "facturacion",
       // La lista de Facturación y las notas (doc 19 §9.5), 05-11-2026.
       facturacion: "facturacion",
     });

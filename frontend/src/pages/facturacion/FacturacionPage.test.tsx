@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import CajaPage from "./CajaPage";
 import FacturacionPage from "./FacturacionPage";
 
 // LA SECCIÓN «FACTURACIÓN» (doc 19 §9.21, 06-11). Arriba «Nuevo documento»
@@ -173,8 +174,8 @@ const abrir = () =>
     </QueryClientProvider>,
   );
 
-// §9.71 y §9.72: las pestañas (sin el número ámbar): los orígenes y, después
-// de la línea, Caja y Pulseras.
+// §9.71: las pestañas (sin el número ámbar): los orígenes. Caja y Pulseras,
+// en su pantalla (doc 29 §7).
 const pestanas = () =>
   screen
     .queryAllByRole("tab")
@@ -202,32 +203,27 @@ describe("la sección Facturación", () => {
     expect(screen.getByText("desde 2026-10-01")).toBeInTheDocument();
   });
 
-  it("§9.72: «Pulseras» es pestaña, con su permiso (facturacion_vendido), y «Lo vendido» salió", () => {
+  it("§9.72: «Pulseras» va con su permiso (facturacion_vendido), en la caja, y «Lo vendido» salió", () => {
     rol = "administrador";
     permisos = ["facturacion_documentos", "facturacion_vendido"];
     abrir();
-    expect(pestanas()).toEqual([
-      "Eventos",
-      "Cabañas",
-      "Recepción",
-      "Todo",
-      "Pulseras",
-    ]);
-    fireEvent.click(screen.getByRole("tab", { name: "Pulseras" }));
-    expect(screen.getByText("Las pulseras")).toBeInTheDocument();
+    expect(pestanas()).toEqual(["Eventos", "Cabañas", "Recepción", "Todo"]);
     fireEvent.click(screen.getByRole("tab", { name: /^Todo/ }));
     expect(screen.getByText("lista de documentos")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ver lo vendido" })).toBeNull();
     expect(screen.queryByText("La tabla de lo vendido")).toBeNull();
+    // Con solo Pulseras, la pantalla de la caja va directo, sin pestañas.
     cleanup();
-    permisos = ["facturacion_documentos"];
-    abrir();
-    expect(screen.queryByRole("tab", { name: "Pulseras" })).toBeNull();
+    permisos = ["facturacion_vendido"];
+    render(<CajaPage />);
+    expect(pestanas()).toEqual([]);
+    expect(screen.getByText("Las pulseras")).toBeInTheDocument();
+    expect(screen.queryByText("La caja de recepción")).toBeNull();
   });
 
-  it("recepción: Cabañas en tres bloques (doc 26 §7.1) y la caja en «Más…»; «Nuevo DTE» con la boleta y la factura", async () => {
+  it("recepción: Cabañas en tres bloques (doc 26 §7.1); «Nuevo DTE» con la boleta y la factura", async () => {
     abrir();
-    expect(pestanas()).toEqual(["Cabañas", "Recepción", "Caja"]);
+    expect(pestanas()).toEqual(["Cabañas", "Recepción"]);
     expect(
       screen.getByText("Los tres bloques, solicita, con 0 solicitudes"),
     ).toBeInTheDocument();
@@ -253,13 +249,7 @@ describe("la sección Facturación", () => {
   it("operaciones: un solo nivel por origen, con lo pendiente arriba y lo emitido abajo (§9.71)", async () => {
     rol = "operaciones";
     abrir();
-    expect(pestanas()).toEqual([
-      "Eventos",
-      "Cabañas",
-      "Recepción",
-      "Todo",
-      "Caja",
-    ]);
+    expect(pestanas()).toEqual(["Eventos", "Cabañas", "Recepción", "Todo"]);
     // Ya no son pestañas.
     for (const fuera of ["Documentos", "Solicitudes", "Por facturar (1)"])
       expect(screen.queryByRole("tab", { name: fuera })).toBeNull();
@@ -305,21 +295,13 @@ describe("la sección Facturación", () => {
     expect(screen.getByText("la factura nueva")).toBeInTheDocument();
   });
 
-  it("el administrador: Caja aparte, sin Tarifario (se fue a Mi empresa) ni Recibidos (oculto), y «Nuevo documento» pregunta qué documento (§9.22, §9.72)", () => {
+  it("el administrador: sin Caja, sin Tarifario (se fue a Mi empresa) ni Recibidos (oculto), y «Nuevo documento» pregunta qué documento (§9.22, §9.72)", () => {
     rol = "administrador";
     abrir();
-    expect(pestanas()).toEqual([
-      "Eventos",
-      "Cabañas",
-      "Recepción",
-      "Todo",
-      "Caja",
-    ]);
-    for (const fuera of ["Tarifario", "Recibidos", "Lo vendido", "Más…"])
+    expect(pestanas()).toEqual(["Eventos", "Cabañas", "Recepción", "Todo"]);
+    for (const fuera of ["Tarifario", "Recibidos", "Caja", "Pulseras"])
       expect(screen.queryByRole("tab", { name: fuera })).toBeNull();
     expect(screen.queryByText("el tarifario")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Caja" }));
-    expect(screen.getByText("La caja de recepción")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Nuevo DTE" }));
     for (const t of [
       "Factura electrónica",
@@ -333,7 +315,17 @@ describe("la sección Facturación", () => {
     expect(screen.getByText("Nueva boleta electrónica")).toBeInTheDocument();
     expect(pestanas()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Documentos" }));
+    expect(screen.getByText("lista de documentos")).toBeInTheDocument();
+  });
+
+  it("Caja de recepción: la caja y las pulseras en su propia pantalla (doc 29 §7)", () => {
+    rol = "administrador";
+    permisos = ["caja_revision", "facturacion_vendido"];
+    render(<CajaPage />);
+    expect(pestanas()).toEqual(["Caja", "Pulseras"]);
     expect(screen.getByText("La caja de recepción")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Pulseras" }));
+    expect(screen.getByText("Las pulseras")).toBeInTheDocument();
   });
 
   it("cada bloque con el permiso de antes: «Por facturar» con «Facturar eventos» y lo emitido con «Documentos» (§9.23)", () => {

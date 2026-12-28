@@ -5220,3 +5220,10 @@ cambió y las partes ya no lo suman, cuenta entera.
 `lineasDelCierre.ts` (puro), `ListaDelCierre`, `QuePaso`, `ComoSePago` y
 `CambiosDelCierre`. Pruebas: `caja-validar.spec.ts`,
 `CierresDeCaja.test.tsx` y `ValidarElCierre.test.tsx`.
+
+### 9.91 La caja, en su propia pantalla (28-12-2026; sin migración)
+
+Caja y Pulseras salen de Facturación a «Caja de recepción» (`/caja`,
+`CajaPage`), dentro del grupo Finanzas del menú (doc 29 §7). `/facturacion`
+queda con Eventos, Cabañas, Recepción y Todo, y se titula «Facturación». Las
+piezas, el motor y los permisos son los mismos.

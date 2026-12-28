@@ -50,6 +50,7 @@ const OportunidadesPage = lazy(
 const FacturacionPage = lazy(
   () => import("./pages/facturacion/FacturacionPage"),
 );
+const CajaPage = lazy(() => import("./pages/facturacion/CajaPage"));
 const CompetidorPage = lazy(
   () => import("./pages/oportunidades/CompetidorPage"),
 );
@@ -73,6 +74,9 @@ const ClientsPage = lazy(importClients);
 const ClientDetailPage = lazy(() => import("./pages/ClientDetailPage"));
 // Ficha del negocio (04-08): la página propia de cada cotización.
 const NegocioPage = lazy(() => import("./pages/quotations/NegocioPage"));
+const ContabilidadPage = lazy(
+  () => import("./pages/contabilidad/ContabilidadPage"),
+);
 const ConversacionesPage = lazy(
   () => import("./pages/conversaciones/ConversacionesPage"),
 );
@@ -276,6 +280,19 @@ function App() {
                 }
               />
 
+              {/* El resultado, la caja y el balance (doc 29). */}
+              <Route
+                path="contabilidad"
+                element={
+                  <PermissionGuard
+                    section="contabilidad"
+                    derecho="contabilidad"
+                  >
+                    <ContabilidadPage />
+                  </PermissionGuard>
+                }
+              />
+
               {/* La bandeja de Messenger e Instagram (doc 28). */}
               <Route
                 path="conversaciones"
@@ -431,6 +448,14 @@ function App() {
                 element={
                   <PermissionGuard section="boletas" derecho="facturacion">
                     <FacturacionPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="caja"
+                element={
+                  <PermissionGuard section="caja" derecho="facturacion">
+                    <CajaPage />
                   </PermissionGuard>
                 }
               />

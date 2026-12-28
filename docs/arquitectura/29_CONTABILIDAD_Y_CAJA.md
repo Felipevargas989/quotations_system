@@ -1,0 +1,103 @@
+# 29 · Contabilidad y caja
+
+28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026.
+
+## 1. Qué es
+
+Una sección propia, solo del administrador, con el resultado, la caja y el balance de la empresa mes a mes, y lo que viene al lado de lo real. Felipe: *"la idea es que traigamos este dashboard, poder ver el estado de resultado acá, el flujo de caja, ver las proyecciones… que se hagan automáticamente. Y luego nos desconectamos de Clay"*; y el 27-12: *"hay que sacar el balance completo, activo, pasivo, patrimonio, y dentro del patrimonio sacar bien el estado de resultados"*.
+
+## 2. Decisiones
+
+1. **Mismas cuentas que Clay.** En 2026 se trabaja y se reclasifica en Clay; al migrar no se hace un plan nuevo.
+2. **Una sola línea de tiempo.** Un mes cerrado es lo real; el mes en curso, lo real más lo que falta; los de adelante, el forecast. La proyección guardada de un mes cerrado deja de contar.
+3. **El forecast es solo lo cerrado**: eventos aceptados y cabañas reservadas. Restaurante y laguna no se proyectan. Sin presupuesto anual contra el cual comparar.
+4. **Resultado sin IVA, caja con IVA.** Un evento se factura el día que se hace y se cobra 30 días después, descontando lo abonado.
+5. **El balance no se proyecta.** Llega hasta el mes en curso, con el resultado del año dentro del patrimonio.
+6. **Módulo propio** (`contabilidad`): las otras empresas de Eventia no lo ven.
+
+## 3. Cómo se calcula
+
+- Las tablas guardan asientos y líneas (`contabilidad_asientos`, `contabilidad_lineas`), con su origen: `clay` hoy, `eventia` mañana. Cargar los libros de Clay reemplaza solo los de Clay.
+- La base suma por mes (`contabilidad_panel`) y el motor arma las tablas (`api-rest/src/contabilidad/panel.ts`, función pura con sus pruebas).
+- **Caja**: cada asiento que toca un banco. El pago de una factura toma la línea de lo que se compró o vendió en ella; el IVA de una venta sigue a su venta.
+- **Bancos del balance**: lo que había al 1 de enero (`saldo_inicial`, porque Clay parte de cero) más los asientos más los movimientos sin asiento. Lo que salió sin respaldo se muestra en el activo como «Cargos del banco sin respaldo», así los bancos dicen lo que hay de verdad.
+- **Apertura**: la plata que había al partir el año va al patrimonio («Lo que había al partir el año»).
+
+### 3.1 El forecast que se calcula solo (28-12-2026, migración 287)
+
+Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:30), al cargar los libros y al abrir la pantalla si pasó más de una hora. Si falla, queda el anterior con su fecha. La cuenta está en `api-rest/src/contabilidad/forecast.ts`, función pura con sus pruebas.
+
+| Qué | De dónde sale |
+|---|---|
+| Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización |
+| Cobro de eventos | El saldo, 30 días después del último día; lo vencido, dentro de 15 días |
+| Cabañas | El saldo de las reservas confirmadas en Aloha, en pesos |
+| Costo directo | Un porcentaje de la venta por cuenta; el mobiliario sube con 120 personas o más |
+| Personal de eventos | Lo mayor entre los turnos asignados y un porcentaje de la venta |
+| Sueldos | Los contratos, cada uno hasta su último mes; se pagan el mes siguiente |
+| Gastos generales | El promedio de los meses cerrados; arriendo y contador, monto fijo |
+| Deuda con proveedores | Lo que dicen los libros, por nombre, dentro de 15 días |
+| IVA | El del mes, pagado el siguiente; lo que sobra se arrastra |
+
+- Las reglas viven en `contabilidad_forecast.parametros`, por empresa. **Traen sueldos: no van en el repositorio.** Sin reglas, o con `automatico` apagado, vale la proyección guardada.
+- En el mes en curso va solo lo que falta para llegar a lo esperado. Desde el 26 no se proyectan más pagos de ese mes.
+- Las compras decididas (sábanas, loza, sillas) van en `puntuales`. Sin eso, la inversión es cero.
+- **Límite:** un abono recibido después de la última carga baja el saldo por cobrar y todavía no está en la caja. Con libros de más de 7 días la pantalla lo avisa.
+
+### 3.2 Por cobrar y por pagar (28-12-2026, migración 287)
+
+Felipe: *"las cuentas por cobrar y por pagar deberían estar acá"* y *"mientras traigamos los datos desde Clay, luego hacemos lo otro"* (Fintoc y facturacion.cl). Dos tarjetas que abren su lista; no cambian con el período.
+
+- **Por cobrar**: los eventos ya hechos con saldo, desde Eventia, porque Clay solo conoce lo facturado. Vence 30 días después del último día. Cada evento lleva a su ficha de Post-Venta.
+- **Por pagar**: la deuda de cada proveedor según los libros, con el mes en que se le paga. Al cambiarlo se mueve la caja en el acto; «Sin fecha» la saca de la caja. Lo elegido (`contabilidad_forecast.pagos`) se respeta en los cálculos que siguen; un mes que ya pasó vuelve a 15 días.
+- **Provisiones** (`parametros.provisiones`): lo que se debe sin factura, como el arriendo, se muestra aparte.
+- Las listas son la foto del último cálculo (`contabilidad_forecast.cuentas`).
+
+### 3.3 El período (28-12-2026)
+
+Felipe: *"no me convence el botón que diga solo 2026 porque debería decir este año… el todo forecast 2026 me parece muy malo como filtro"*, y sobre la maqueta: *"sí, prográmalo"*. Referentes mirados: Fathom y Float (lo real y lo proyectado en la misma tabla, con mes, trimestre o año aparte), Clay y QuickBooks.
+
+- **El período y el forecast son cosas distintas.** Lo que viene no es un filtro: se reconoce por su color y va a la derecha de la línea del mes en curso.
+- **Un solo control** con flechas: Este mes, Este trimestre, Este año, Próximos 6 meses, 6 atrás y 5 adelante (con este se abre), o los meses que se elijan. Los nombres siguen el calendario. La flecha salta un período del mismo largo, y se apaga si para ese lado no hay meses.
+- **Ver por** mes, trimestre o año cambia las columnas y el gráfico, no el período. Un trimestre o un año a medias muestra sus meses («Abr a may 27»), nunca pasa por completo.
+- **Un saldo no se suma.** En la caja, el Total de «Saldo al partir» es el de la apertura y el de «Saldo en el banco», el del cierre; antes se sumaban los saldos de todos los meses. El balance muestra siempre el cierre.
+- Cada tarjeta separa lo cerrado de lo que va del mes en curso en adelante. «Saldo más bajo» sigue mirando mes a mes aunque se vea por año.
+- La cuenta está en `frontend/src/pages/contabilidad/periodos.ts`, con sus pruebas.
+
+## 4. Lo que el balance todavía no trae
+
+El capital de la empresa, los bienes (la política de la casa manda todo a gasto), la deuda del convenio con Tesorería y las otras cuentas abiertas de 2025. La pantalla avisa las cuentas con el signo al revés y cualquier mes que no cuadre.
+
+## 5. La carga
+
+`POST /contabilidad/libros` recibe un archivo con las cuentas, los asientos, los movimientos sin asiento y la proyección. Entra todo o nada: un asiento descuadrado bota la carga. Es la misma puerta que usará la conexión con Clay.
+
+## 6. Lo que sigue
+
+1. ~~Forecast calculado cada día desde Eventia y Aloha~~: hecho, §3.1.
+2. Lectura automática de Clay (falta su llave en el motor).
+3. Cerrar el mes con un botón, guardando el forecast para comparar.
+4. Banco directo (Fintoc u otra), conciliación y asientos en Eventia, y salida de Clay.
+
+## 7. El menú agrupado y Finanzas (28-12-2026)
+
+Felipe: *"me genera un poquito de ruido que finanzas y contabilidad y caja
+estén distintos… quizás finanza un módulo más grande"*, y sobre la maqueta:
+*"sí, me parece más ordenado así"*. El menú pasa de 17 entradas a 5:
+
+| Entrada | Adentro |
+|---|---|
+| Dashboard | — |
+| Calendario | — |
+| Ventas | Requerimientos, Cotizaciones, Consultas, Comunicaciones, Clientes, Oportunidades, Marketing |
+| Operación | Post-Venta, Catálogo, Proveedores, Inventario, Personal, Encuestas de Satisfacción |
+| Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras) y Contabilidad (`/contabilidad`) |
+
+- Se abre un grupo a la vez y parte abierto el de la pantalla en que se está.
+- Un grupo con una sola pantalla para ese cargo no se dibuja: va directo.
+- Con «Ventas» cerrado, el número de chats por atender sale en el grupo.
+- Los permisos por cargo no cambian. La sección `caja` pide cualquiera de los
+  cuatro de la caja o «Pulseras»; `boletas` (Facturación), los demás.
+- Las direcciones de antes siguen iguales; solo `/caja` es nueva.
+- Los colores de Contabilidad son los del Dashboard: azul lo que entra, gris
+  lo que sale, morado el saldo; cabecera de tabla clara.

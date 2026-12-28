@@ -29,6 +29,7 @@ export default function SelectorDeFiltro<T extends string>({
   onElegir,
   aviso,
   haciaLaIzquierda = false,
+  grande = false,
 }: {
   /** Qué filtra: «Estado», «A cargo», «Canal». */
   readonly titulo: string;
@@ -41,6 +42,8 @@ export default function SelectorDeFiltro<T extends string>({
   readonly aviso?: { readonly cantidad: number; readonly texto: string };
   /** El último de la fila: su lista se abre sin salirse por la derecha. */
   readonly haciaLaIzquierda?: boolean;
+  /** Para una fila con espacio: más alto y con letra más grande. */
+  readonly grande?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
   const id = useId();
@@ -99,14 +102,14 @@ export default function SelectorDeFiltro<T extends string>({
         title={aviso?.texto}
         onClick={() => (abierto ? cerrar() : abrir())}
         onKeyDown={alTeclear}
-        className={`block w-full rounded-lg border px-1.5 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+        className={`block w-full rounded-lg border text-left ${grande ? "h-14 min-w-32 px-3 py-1.5" : "px-1.5 py-1"} focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
           filtra
             ? "border-blue-400 bg-blue-50"
             : "border-gray-300 bg-white hover:bg-gray-50"
         }`}
       >
         <span
-          className={`flex h-4 items-center gap-0.5 text-[11px] ${filtra ? "text-blue-700" : "text-gray-500"}`}
+          className={`flex h-4 items-center gap-0.5 ${grande ? "text-xs" : "text-[11px]"} ${filtra ? "text-blue-700" : "text-gray-500"}`}
         >
           {titulo}
           {aviso && (
@@ -120,7 +123,7 @@ export default function SelectorDeFiltro<T extends string>({
           />
         </span>
         <span
-          className={`block truncate text-xs font-medium leading-4 max-[359px]:text-[11px] max-[359px]:tracking-tight ${filtra ? "text-blue-700" : "text-gray-900"}`}
+          className={`block truncate font-medium ${grande ? "text-base leading-6" : "text-xs leading-4 max-[359px]:text-[11px] max-[359px]:tracking-tight"} ${filtra ? "text-blue-700" : "text-gray-900"}`}
         >
           {elegida?.nombre}
         </span>

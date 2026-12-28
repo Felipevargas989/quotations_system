@@ -6,6 +6,7 @@ import { AsistenteController } from 'src/asistente/asistente.controller';
 import { ClientsController } from 'src/clients/clients.controller';
 import { ConsultasController } from 'src/consultas/consultas.controller';
 import { EventTypesController } from 'src/consultas/event-types.controller';
+import { ContabilidadController } from 'src/contabilidad/contabilidad.controller';
 import { ConversacionesController } from 'src/conversaciones/conversaciones.controller';
 import { CustomerSatisfactionSurveyController } from 'src/customer_satisfaction_survey/controller';
 import { BoletasController } from 'src/facturacion/boletas/boletas.controller';
@@ -186,6 +187,13 @@ const ESPERADO: Array<{
     nombre: 'Bela',
     cls: AsistenteController,
     derecho: 'asistente',
+    abiertas: 0,
+  },
+  {
+    // Los libros y la caja (doc 29, migración 286): módulo propio.
+    nombre: 'Contabilidad',
+    cls: ContabilidadController,
+    derecho: 'contabilidad',
     abiertas: 0,
   },
   {

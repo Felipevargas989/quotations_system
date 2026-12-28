@@ -77,7 +77,9 @@ export type Derecho =
   // las credenciales y los folios son de Valle del Sol.
   | 'facturacion'
   // La bandeja de los canales de afuera (migración 256, doc 28).
-  | 'conversaciones';
+  | 'conversaciones'
+  // Los libros, la caja y lo que viene (migración 286, doc 29).
+  | 'contabilidad';
 
 /** Lo que el motor calcula una vez y viaja en la sesión y en el perfil. */
 export type Derechos = {
@@ -171,6 +173,7 @@ export const PLAN_MINIMO: Record<Derecho, Plan | null> = {
   asistente: 'cotiza',
   facturacion: null,
   conversaciones: null,
+  contabilidad: null,
 };
 
 /** Cómo se llama cada derecho cuando hay que explicárselo a una persona. */
@@ -197,6 +200,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   asistente: 'Bela, la asistente de Eventia',
   facturacion: 'La facturación electrónica',
   conversaciones: 'El módulo Comunicaciones',
+  contabilidad: 'El módulo Contabilidad',
 };
 
 /** Lo que el motor trata como empresa para calcular derechos. */
