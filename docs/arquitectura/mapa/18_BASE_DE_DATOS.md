@@ -848,6 +848,16 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
 
+### Migración 288 · Los pagos de Aloha que entran solos (28-12-2026)
+
+**Qué hace.** En `pagos_de_aloha`: `pagado_el` (el día del pago según Aloha), `entrada` (cómo entró a la caja; solo suma `en_caja`), `motivo` (por qué espera decisión) y `anulacion` (anulado en Aloha con su caja cerrada), y un índice de lo que falta decidir. Reversa: `288_pagos_de_aloha_solos_reversa.sql`.
+
+**Por qué.** Doc 26 §7.5: los pagos de cabañas entran solos a la caja.
+
+**Ojo con el orden del motor:** la caja lee estas columnas siempre, con la entrada prendida o apagada: se aplica antes de subir el motor.
+
+**Estado.** Escrita y aplicada en el laboratorio el 28-12-2026. En producción, no.
+
 ### Migración 282 · `quotations.exclusividad` (26-12-2026)
 
 **Qué hace.** Una columna sí o no, apagada de fábrica: el recinto es solo de ese evento. No cambia el total.

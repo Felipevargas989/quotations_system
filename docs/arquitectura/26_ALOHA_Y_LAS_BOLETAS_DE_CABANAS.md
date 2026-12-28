@@ -1,5 +1,10 @@
 # 26 · Aloha y las boletas de las cabañas
 
+> **Estado (28-12-2026):** §7.5, los pagos de cabañas entran solos desde
+> Aloha a la caja. Rama `caja-pagos-de-aloha`, migración 288, en el
+> laboratorio con datos de ejemplo. En producción, apagado: falta el OK de
+> Felipe, la 288 y la variable `ALOHA_PAGOS_DESDE`.
+>
 > **Estado (17-12-2026):** §7.4, «Cabañas» es una sola pantalla para
 > recepción y para quien emite. Rama `cabanas-una-pantalla`, en el
 > laboratorio; sin migración.
@@ -430,7 +435,9 @@ prográmalo"*.
 **Medido el 16-12-2026:** la API externa de Aloha **no trae los pagos** ni
 el canal de la reserva. `pagos_de_aloha` quedó vacía y la caja no contó
 ninguna cabaña (seis pagos con tarjeta por $569.000 desde el 06-12). Lo
-reemplaza el §7.
+reemplaza el §7. **Desde el 28-12-2026 el §7.5 retoma la idea** por el
+conector, que sí trae los pagos; C4 no vuelve: débito o crédito lo marca
+recepción.
 
 ## 7. «Registrar pago»: recepción cobra la cabaña en Eventia (Felipe, 16-12-2026)
 
@@ -445,7 +452,7 @@ viene… dependiendo de la OTA se cobra o no se cobra"*. Con la segunda:
 | P2 | La ventana: de dónde viene la reserva, el monto (lo que falta) y con qué pagó. **Exige la caja abierta** y el pago entra a ese turno. |
 | P3 | **Quién cobra cada canal** es una lista editable (`cobro_por_canal`), para quien revisa los cierres: nosotros, el canal, o tarjeta virtual. Dicho por Felipe: **Expedia la cobramos nosotros**. Sin definir, la ventana lo avisa y se cobra normal. |
 | P4 | Lo pagado en Aloha **antes del día de llegada** (`pagado_antes`) no se cobra de nuevo ni entra a la caja. |
-| P5 | La caja cuenta **solo** lo registrado en Eventia (`origen = 'eventia'`): si algún día Aloha manda los pagos, no se suman dos veces. |
+| P5 | La caja cuenta **solo** lo registrado en Eventia (`origen = 'eventia'`): si algún día Aloha manda los pagos, no se suman dos veces. **Cambia con el §7.5:** cuenta también lo de Aloha con `entrada = 'en_caja'`, y lo ya registrado a mano no suma otra vez. |
 | P6 | Quitar un pago: con su caja abierta, recepción; cerrada, solo con «Revisar cierres». No se borra: queda quién y cuándo. |
 | P7 | Al cerrar la caja se avisa qué cabañas con check-in no tienen cobro, sin montos y sin frenar el cierre. |
 | P8 | La boleta parte con el medio del pago registrado. |
@@ -653,3 +660,82 @@ cambia el botón:
 `CobrosDeCabanas`), `CabanasPorBoletear`, `TablaDeCabanas`,
 `EmisionDeCabanas` (botones, ventana y avisos) y `pendientesDeCabana.ts`
 (junta la reserva con su solicitud). Pruebas: `PantallaDeCabanas.test.tsx`.
+
+### 7.5 Los pagos entran solos desde Aloha (Felipe, 28-12-2026; migración 288)
+
+Felipe: *"si registran el pago en Aloha, en cabaña debería solamente
+solicitar la boleta… y elegir, en caso que sea tarjeta, si es débito o
+crédito… Se trae todo automático menos si es tarjeta"*. Y, con la propuesta:
+*"Sí, constrúyelo"* (primero en el laboratorio). Aloha confirmó ese día que
+no separa débito de crédito y que su API no va a traer los pagos.
+
+| En Aloha | En la caja |
+|---|---|
+| Efectivo (`cash`) | Entra solo |
+| Tarjeta (`card`) | Entra solo; recepción marca débito o crédito |
+| Transferencia, pago web, canal, otra moneda | No pasa por la caja, como antes |
+| Abono de una reserva futura | Entra solo, aunque llegue después de los 14 días que se ven |
+
+**De dónde sale.** El aviso (`booking.payment_registered`) dice que hubo un
+pago y cuál (`data.transaction_id`); el conector (`get_bookings`) dice cuánto
+y con qué. Cada pago leído deja una sola fila en `pagos_de_aloha`, con
+`origen = 'aloha'` y su `entrada`:
+
+| `entrada` | Qué es | ¿Suma? |
+|---|---|---|
+| `en_caja` | Entró a su turno | Sí |
+| `sin_caja` | Llegó sin caja abierta; entra a la próxima que se abra | Al abrir |
+| `ya_registrado` | Recepción ya lo había anotado a mano | No |
+| `por_revisar` | Lo decide quien revisa (`motivo`) | No, hasta decidir |
+| `reemplaza` | El mismo pago, anulado y vuelto a escribir | No: suma el primero |
+| `descartado` · `fuera` | Se decidió que no · no pasa por la caja | No |
+
+**Las reglas** (`facturacion/aloha/entrada-automatica.ts`, puro):
+
+1. **Una caja cerrada no cambia sola.** Lo que llega tarde o se anula tarde
+   queda en ese cierre, en «Falta decidir», con «Sumarlo a este cierre · No es
+   de esta caja» o «Quitarlo del cierre · Dejarlo». Mientras falte, no se
+   aprueba (sí se deja observada). Si la decisión cambia la suma de un cierre
+   aprobado, vuelve a revisión (doc 19 §9.89).
+2. **El turno** es el que estaba abierto al recibir el aviso. Con fecha de una
+   caja ya cerrada, queda por decidir en esa.
+3. **Ningún peso dos veces.** Lo cobrado a mano en el mesón (efectivo y
+   tarjeta, sin transferencia ni lo comprado aparte) cubre lo que llega de
+   Aloha hasta su monto, aunque se haya partido distinto: 222.000 + 30.000 en
+   Aloha y 252.000 en Eventia son lo mismo. Si no calza y la reserva queda
+   pagada de más, espera con el motivo `doble`.
+4. **Si recepción igual lo anota a mano**, y ese monto ya entró hoy, 409: «ya
+   entró solo desde Aloha». Al quitar un pago a mano, el de Aloha que cubría
+   toma su lugar.
+5. **Anulado y vuelto a escribir** (VDSQ-001046): con la caja abierta sale uno
+   y entra el otro; con la caja cerrada, si es el mismo día, monto y medio, no
+   cambia nada. La marca de débito o crédito se mantiene.
+6. **Lo que se paga antes del día de llegada** ya está en `pagado_antes`: se
+   muestra, y no se resta otra vez de lo que falta.
+
+**Si Aloha no contesta**, el aviso queda guardado y se reintenta al abrir
+«Cabañas» o la caja, al cerrarla (espera a lo más 8 segundos) y cada cinco
+minutos, por 30 días. La pantalla dice «Hay N pagos de Aloha que todavía no se
+pueden leer» y se puede seguir cobrando a mano.
+
+**En pantalla.** «Débito · Crédito» en «Movimientos de tu turno» y en la
+ventana de la cabaña (`DebitoOCredito`); pedir la boleta con uno de los dos
+marca las tarjetas de esa reserva. Lo de Aloha no se quita en Eventia: se anula
+en Aloha. Al abrir la caja se avisa el efectivo que entró con la caja cerrada,
+para no sumarlo al sencillo. Al cerrar, las tarjetas sin marcar, sin frenar. En
+los cierres, «Por decidir» en la lista y `PagosPorDecidir` arriba del detalle.
+
+**Para prenderla:** la migración 288 **antes** de subir el motor, el conector
+conectado (§7) y `ALOHA_PAGOS_DESDE` con fecha y hora (`2027-01-02T08:00:00-03:00`),
+mejor con la caja cerrada. Lo recibido antes de esa hora no entra nunca. Sin la
+variable, todo sigue como antes.
+
+**No cubre todavía:** las devoluciones de verdad (`out` sin aviso de
+anulación), los pagos en otra moneda y, si la reserva no se puede releer el día
+antes de llegar, `pagado_antes` puede quedar atrasado.
+
+**Dónde vive:** `aloha.service.ts` (`alPagar`), `conector/mcp.ts` (cada pago con
+su `id` y su día), `entrada-automatica.{ts,service.ts,repository.ts}`,
+`CajaService` y `ValidacionDelCierreService.decidirPago`. Pruebas:
+`entrada-automatica.spec.ts`, `entrada-automatica-servicio.spec.ts`,
+`caja-validar.spec.ts` y `PagosDeAloha.test.tsx`.
