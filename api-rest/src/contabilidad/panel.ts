@@ -322,20 +322,22 @@ export function armarPanel(d: DatosDelPanel): Panel {
         };
       });
   const agrupar = (filas: (Fila & { grupo: string })[]): Grupo[] =>
-    [...new Set(filas.map((f) => f.grupo))].map((g) => {
-      const suyas = filas.filter((f) => f.grupo === g);
-      return {
-        clave: g,
-        nombre: GRUPOS_DEL_BALANCE[g] ?? g,
-        filas: suyas
-          .filter((f) => conAlgo(f.valores))
-          .map(({ clave, nombre, valores }) => ({ clave, nombre, valores })),
-        valores: sumar(
-          suyas.map((f) => f.valores),
-          nb,
-        ),
-      };
-    });
+    [...new Set(filas.map((f) => f.grupo))]
+      .map((g) => {
+        const suyas = filas.filter((f) => f.grupo === g);
+        return {
+          clave: g,
+          nombre: GRUPOS_DEL_BALANCE[g] ?? g,
+          filas: suyas
+            .filter((f) => conAlgo(f.valores))
+            .map(({ clave, nombre, valores }) => ({ clave, nombre, valores })),
+          valores: sumar(
+            suyas.map((f) => f.valores),
+            nb,
+          ),
+        };
+      })
+      .filter((g) => g.filas.length);
   const activo = agrupar(filasDe('activo'));
   // La plata que salió del banco y nadie ha respaldado: falta su asiento.
   const porAclarar = hastaHoy(

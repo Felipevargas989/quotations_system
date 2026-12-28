@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { estadoDelMes, porNombre, rotuloDeMes } from "./mesesYMontos";
+import {
+  enMillones,
+  estadoDelMes,
+  porNombre,
+  rotuloDeMes,
+} from "./mesesYMontos";
 
 const linea = (nombre: string, mes: string, monto: number) => ({
   nombre,
@@ -14,6 +19,12 @@ describe("los meses y montos de Contabilidad", () => {
     expect(estadoDelMes("2026-11", "2026-12")).toBe("real");
     expect(estadoDelMes("2026-12", "2026-12")).toBe("en curso");
     expect(estadoDelMes("2027-01", "2026-12")).toBe("forecast");
+  });
+
+  it("el signo menos va antes del peso", () => {
+    expect(enMillones(-470_800_000)).toBe("-$470,8 M");
+    expect(enMillones(2_549_496)).toBe("$2,5 M");
+    expect(enMillones(-10)).toBe("$0,0 M");
   });
 
   it("junta por nombre y, en el balance, acumula con su signo", () => {

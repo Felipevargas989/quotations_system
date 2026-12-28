@@ -177,7 +177,9 @@ export default function TablaPorMes({
   const esCuenta = (clave: string) => tipo !== "balance" || /^\d/.test(clave);
 
   return (
-    <div className="overflow-x-auto">
+    // Con muchos meses se desliza la tabla, no la página: `contain` evita que
+    // su ancho estire el marco.
+    <div className="overflow-x-auto [contain:inline-size]">
       <table
         aria-label={nombreDeLaTabla}
         className="w-full border-separate border-spacing-0 text-xs text-slate-800"
