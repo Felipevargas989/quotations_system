@@ -25,8 +25,9 @@ ChartJS.register(
   Tooltip,
 );
 
-// Cómo se ha movido la caja: lo que entró (verde), lo que salió (naranjo) y
-// el saldo del banco a fin de mes (azul). Lo que viene, en claro y punteado.
+// Cómo se ha movido la caja: lo que entró (azul), lo que salió (gris) y el
+// saldo del banco a fin de mes (morado): los colores de los gráficos del
+// Dashboard. Lo que viene, en claro y punteado.
 export default function GraficoDeCaja({
   meses,
   mesEnCurso,
@@ -55,8 +56,8 @@ export default function GraficoDeCaja({
               type: "line" as const,
               label: "Saldo en el banco a fin de mes",
               data: [...saldo],
-              borderColor: "#2563eb",
-              backgroundColor: "#2563eb",
+              borderColor: "rgb(147, 51, 234)",
+              backgroundColor: "rgb(147, 51, 234)",
               borderWidth: 2.5,
               pointRadius: 3,
               segment: {
@@ -67,14 +68,20 @@ export default function GraficoDeCaja({
               type: "bar" as const,
               label: "Entró",
               data: [...entro],
-              backgroundColor: barras("#16a34a", "#86efac"),
+              backgroundColor: barras(
+                "rgb(59, 130, 246)",
+                "rgba(59, 130, 246, 0.4)",
+              ),
               borderRadius: 3,
             },
             {
               type: "bar" as const,
               label: "Salió",
               data: salio.map((x) => -x),
-              backgroundColor: barras("#ea580c", "#fdba74"),
+              backgroundColor: barras(
+                "rgb(148, 163, 184)",
+                "rgba(148, 163, 184, 0.45)",
+              ),
               borderRadius: 3,
             },
           ],

@@ -18,23 +18,24 @@ import {
 
 // LA TABLA DE CONTABILIDAD: un grupo se abre en sus cuentas y una cuenta en
 // sus nombres. Todas las columnas tienen el mismo ancho en las tres pestañas,
-// y el color de la columna dice si el mes es real, en curso o forecast.
+// y la etiqueta del mes dice si es real, en curso o forecast.
 
 export type FilaDeTabla =
   | { tipo: "grupo"; grupo: Grupo }
   | { tipo: "titulo"; nombre: string }
   | { tipo: "total"; nombre: string; valores: number[]; fuerte?: boolean };
 
-const CABECERA: Record<EstadoDelMes, string> = {
-  real: "",
-  "en curso": "bg-amber-700",
-  forecast: "bg-violet-700",
+const ETIQUETA: Record<EstadoDelMes, string> = {
+  real: "text-gray-500",
+  "en curso": "rounded-full bg-amber-100 px-1.5 text-amber-800",
+  forecast: "rounded-full bg-purple-100 px-1.5 text-purple-800",
 };
 const CELDA: Record<EstadoDelMes, string> = {
   real: "",
-  "en curso": "bg-amber-50",
-  forecast: "bg-violet-50",
+  "en curso": "",
+  forecast: "bg-purple-50/50",
 };
+const TOTAL = "bg-blue-50";
 const PRIMERA = "sticky left-0 z-10 text-left whitespace-nowrap pr-4";
 
 type Comun = {
@@ -57,7 +58,7 @@ function Celdas({
   const vistos = indices.map((i) => valores[i] ?? 0);
   const total = suma(vistos);
   const celda = (n: number) =>
-    `px-2 py-1.5 text-right tabular-nums whitespace-nowrap ${n < 0 ? "text-red-700" : ""}`;
+    `px-2 py-1.5 text-right tabular-nums whitespace-nowrap ${n < 0 ? "text-red-600" : ""}`;
   return (
     <>
       {indices.map((i, k) => (
@@ -100,7 +101,7 @@ function Nombres({
   if (!data) {
     return (
       <tr>
-        <td colSpan={ancho} className="py-2 pl-12 text-left text-slate-600">
+        <td colSpan={ancho} className="py-2 pl-12 text-left text-gray-600">
           {isLoading && "Cargando el detalle…"}
           {isError && "No se pudo cargar el detalle. Cierra y abre la cuenta."}
         </td>
@@ -114,7 +115,7 @@ function Nombres({
   if (!nombres.length) {
     return (
       <tr>
-        <td colSpan={ancho} className="py-2 pl-12 text-left text-slate-600">
+        <td colSpan={ancho} className="py-2 pl-12 text-left text-gray-600">
           Sin movimientos en estos meses.
         </td>
       </tr>
@@ -123,7 +124,7 @@ function Nombres({
   return (
     <>
       {nombres.map((n) => (
-        <tr key={n.nombre} className="border-b border-slate-100 text-slate-600">
+        <tr key={n.nombre} className="border-b border-gray-100 text-gray-600">
           <td
             className={`${PRIMERA} max-w-[20rem] truncate bg-white py-1 pl-12`}
             title={n.nombre}
@@ -140,14 +141,11 @@ function Nombres({
 export default function TablaPorMes({
   tipo,
   filas,
-  color,
   nombreDeLaTabla,
   ...comun
 }: Comun & {
   readonly tipo: TipoDeDetalle;
   readonly filas: readonly FilaDeTabla[];
-  /** El color de la cabecera y el de las filas de total. */
-  readonly color: { readonly cabecera: string; readonly total: string };
   readonly nombreDeLaTabla: string;
 }) {
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
@@ -182,12 +180,12 @@ export default function TablaPorMes({
     <div className="overflow-x-auto [contain:inline-size]">
       <table
         aria-label={nombreDeLaTabla}
-        className="w-full border-separate border-spacing-0 text-xs text-slate-800"
+        className="w-full border-separate border-spacing-0 text-xs text-gray-800"
       >
-        <thead className={`text-white ${color.cabecera}`}>
+        <thead className="bg-gray-50 text-gray-700">
           <tr>
             <th
-              className={`${PRIMERA} rounded-tl-lg py-2 pl-3 ${color.cabecera}`}
+              className={`${PRIMERA} border-b-2 border-gray-300 bg-gray-50 py-2 pl-3`}
             >
               Pesos
             </th>
@@ -196,23 +194,29 @@ export default function TablaPorMes({
               return (
                 <th
                   key={i}
-                  className={`whitespace-nowrap px-2 py-1.5 text-right ${CABECERA[estado]}`}
+                  className={
+                    "whitespace-nowrap border-b-2 border-gray-300 px-2 py-1.5 text-right"
+                  }
                 >
                   {rotuloDeMes(meses[i])}
                   <span className="block text-[11px] font-medium">
-                    {estado === "real"
-                      ? "Real"
-                      : estado === "en curso"
-                        ? "En curso"
-                        : "Forecast"}
+                    <span className={ETIQUETA[estado]}>
+                      {estado === "real"
+                        ? "Real"
+                        : estado === "en curso"
+                          ? "En curso"
+                          : "Forecast"}
+                    </span>
                   </span>
                 </th>
               );
             })}
             {conTotal && (
               <>
-                <th className="px-2 text-right">Total</th>
-                <th className="whitespace-nowrap px-2 text-right">
+                <th className="border-b-2 border-gray-300 px-2 text-right">
+                  Total
+                </th>
+                <th className="whitespace-nowrap border-b-2 border-gray-300 px-2 text-right">
                   Promedio mes
                 </th>
               </>
@@ -235,7 +239,7 @@ export default function TablaPorMes({
               );
             }
             if (f.tipo === "total") {
-              const fondo = f.fuerte ? color.total : "bg-slate-100";
+              const fondo = f.fuerte ? TOTAL : "bg-gray-50";
               return (
                 <tr key={`total-${f.nombre}`} className={`font-bold ${fondo}`}>
                   <td className={`${PRIMERA} py-1.5 pl-3 ${fondo}`}>
