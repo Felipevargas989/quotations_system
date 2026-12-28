@@ -9,12 +9,28 @@ export type TipoDeDetalle = "resultado" | "caja" | "balance";
 export type Fila = { clave: string; nombre: string; valores: number[] };
 export type Grupo = Fila & { esTotal?: boolean; filas: Fila[] };
 
+/** Lo por cobrar y lo por pagar al calcular el forecast (doc 29 §3.2). */
+export type CuentasDeHoy = {
+  porCobrar: {
+    id: string;
+    numero: number;
+    cliente: string;
+    monto: number;
+    vence: string;
+    factura: "pendiente" | "parcial" | "facturado" | null;
+  }[];
+  /** `mes` vacío: sin fecha, no entra a la caja. */
+  porPagar: { clave: string; nombre: string; monto: number; mes: string }[];
+  provisiones: { nombre: string; monto: number }[];
+};
+
 export type PanelDeContabilidad = {
   meses: string[];
   mesEnCurso: string | null;
   carga: { origen: string; asientos: number; hechaEn: string } | null;
   /** Cuándo se calculó el forecast; nulo si viene en el archivo. */
   forecastEn?: string | null;
+  cuentas?: CuentasDeHoy | null;
   resultado: Grupo[];
   caja: {
     grupos: Grupo[];
@@ -51,6 +67,13 @@ export const getDetalleDeContabilidad = (
     tipo,
     clave,
   });
+
+/** Cuándo se le paga a un proveedor; `mes` vacío lo deja sin fecha. */
+export const cambiarMesDePago = (pago: {
+  clave: string;
+  mes: string;
+}): Promise<{ ok: true }> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/pagos`, "PATCH", pago);
 
 export const cargarLibros = async (
   archivo: File,

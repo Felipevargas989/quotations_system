@@ -3,6 +3,7 @@ import {
   ContabilidadRepository,
   type TipoDeDetalle,
 } from './contabilidad.repository';
+import type { CuentasDeHoy } from './cuentas';
 import { ForecastService } from './forecast.service';
 import { armarPanel, type Panel } from './panel';
 
@@ -20,13 +21,23 @@ export class ContabilidadService {
   /** Con el forecast al día: si pasó más de una hora, se calcula de nuevo. */
   async panel(
     companyId: number,
-  ): Promise<Panel & { forecastEn: string | null }> {
-    const forecastEn = await this.forecast.alDia(companyId);
-    return { ...armarPanel(await this.repo.panel(companyId)), forecastEn };
+  ): Promise<
+    Panel & { forecastEn: string | null; cuentas: CuentasDeHoy | null }
+  > {
+    const { en: forecastEn, cuentas } = await this.forecast.alDia(companyId);
+    return {
+      ...armarPanel(await this.repo.panel(companyId)),
+      forecastEn,
+      cuentas,
+    };
   }
 
   detalle(companyId: number, tipo: TipoDeDetalle, clave: string) {
     return this.repo.detalle(companyId, tipo, clave);
+  }
+
+  mesDePago(companyId: number, clave: string, mes: string) {
+    return this.forecast.mesDePago(companyId, clave, mes);
   }
 
   /** Reemplaza los libros que vienen de Clay. Lo escrito en Eventia no se

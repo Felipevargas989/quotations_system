@@ -1,3 +1,4 @@
+import { cuentasDeHoy } from '../cuentas';
 import {
   calcularForecast,
   sumarDias,
@@ -7,6 +8,7 @@ import {
 } from '../forecast';
 
 const evento = (mas: Partial<EventoCerrado> = {}): EventoCerrado => ({
+  id: 'e1',
   numero: 1,
   cliente: 'Club',
   fecha: '2027-01-10',
@@ -51,6 +53,7 @@ const entrada = (): EntradaDelForecast => ({
   },
   eventos: [],
   cabanas: [],
+  pagos: {},
   turnos: [],
 });
 
@@ -219,5 +222,53 @@ describe('calcularForecast', () => {
     e.reglas.arriendoEnCaja = 1;
     expect(sumas(e, 'Inversión')).toEqual({ '2027-03': -500_000 });
     expect(Object.keys(sumas(e, 'Arriendo')).sort().pop()).toBe('2027-11');
+  });
+
+  it('la deuda se paga el mes elegido, y sin fecha no entra a la caja', () => {
+    const e = entrada();
+    e.libros.deudas = ['a', 'b', 'c', 'd'].map((clave) => ({
+      clave,
+      nombre: clave,
+      monto: 1000,
+    }));
+    // «c» eligió un mes que ya pasó: vuelve a los 15 días.
+    e.pagos = { a: '2027-03', b: '', c: '2026-11' };
+    expect(sumas(e, 'Deuda actual con proveedores')).toEqual({
+      '2026-12': -2000,
+      '2027-03': -1000,
+    });
+    expect(cuentasDeHoy(e, '2026-01-01').porPagar.map((p) => p.mes)).toEqual([
+      '2027-03',
+      '',
+      '2026-12',
+      '2026-12',
+    ]);
+  });
+
+  it('por cobrar son los eventos hechos, con su factura y su vencimiento', () => {
+    const e = entrada();
+    const hecho = { fecha: '2026-11-20', hasta: '2026-11-21' };
+    e.eventos = [
+      evento({ ...hecho, numero: 1, porFacturar: 0, porCobrar: 400 }),
+      evento({ ...hecho, numero: 2, porFacturar: 5000, porCobrar: 5000 }),
+      evento({ ...hecho, numero: 3, porFacturar: 5000, porCobrar: 9000 }),
+      evento({ ...hecho, numero: 4, fecha: '2026-01-01', porCobrar: 100 }),
+      evento({ numero: 5 }),
+      evento({ ...hecho, numero: 6, porCobrar: 0 }),
+    ];
+    e.reglas.provisiones = [{ cuenta: 'prov', nombre: 'Arriendo' }];
+    e.libros.meses = [
+      { codigo: 'prov', mes: '2026-10', saldo: -700 },
+      { codigo: 'prov', mes: '2026-11', saldo: 200 },
+    ];
+    const c = cuentasDeHoy(e, '2026-09-01');
+    expect(c.porCobrar.map((x) => [x.numero, x.factura])).toEqual([
+      [3, 'parcial'],
+      [2, 'pendiente'],
+      [1, 'facturado'],
+      [4, null],
+    ]);
+    expect(c.porCobrar[0].vence).toBe('2026-12-21');
+    expect(c.provisiones).toEqual([{ nombre: 'Arriendo', monto: 500 }]);
   });
 });
