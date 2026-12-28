@@ -349,7 +349,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               ? item.name
               : undefined
         }
-        className={`relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+        className={`relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium ${
           chico ? "lg:justify-center lg:px-0 lg:py-2" : ""
         } ${
           esActual(item)

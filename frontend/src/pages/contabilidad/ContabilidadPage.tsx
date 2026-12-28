@@ -130,7 +130,13 @@ function Tarjeta({
       >
         {enMillones(valor)}
       </p>
-      <p className="text-xs text-gray-600">{detalle}</p>
+      <p className="text-xs text-gray-600">
+        {/* Si no cabe en un renglón, se corta en el punto y no en la cifra. */}
+        {detalle
+          .split(" · ")
+          .map((parte) => parte.replace(/ /g, "\u00a0"))
+          .join(" · ")}
+      </p>
     </>
   );
   if (!onAbrir)
@@ -140,7 +146,7 @@ function Tarjeta({
       type="button"
       aria-expanded={abierta}
       onClick={onAbrir}
-      className={`rounded-lg bg-white p-4 text-left shadow hover:bg-gray-50 ${abierta ? "ring-2 ring-blue-500" : ""}`}
+      className={`flex flex-col items-start rounded-lg bg-white p-4 text-left shadow hover:bg-gray-50 ${abierta ? "ring-2 ring-blue-500" : ""}`}
     >
       {contenido}
     </button>
