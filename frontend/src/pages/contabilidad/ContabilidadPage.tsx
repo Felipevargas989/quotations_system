@@ -27,6 +27,17 @@ const PESTANAS = [
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
 
+/** Desde aquí se avisa que los libros están atrasados. */
+const DIAS_DE_LIBROS = 7;
+const fechaYHora = (iso: string) =>
+  new Date(iso).toLocaleString("es-CL", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Santiago",
+  });
+const diasDesde = (iso: string) =>
+  Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+
 const EXPLICA: Record<Pestana, string> = {
   resultado:
     "Lo vendido y lo gastado, sin IVA. El forecast usa solo lo cerrado. Abre un grupo para ver sus cuentas, y una cuenta para ver sus nombres.",
@@ -150,7 +161,8 @@ function BotonDeCarga({ principal }: { readonly principal?: boolean }) {
 }
 
 function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
-  const { meses, mesEnCurso, caja, balance, resultado, carga } = panel;
+  const { meses, mesEnCurso, caja, balance, resultado, carga, forecastEn } =
+    panel;
   const ultimo = meses[meses.length - 1];
   const anio = (mesEnCurso ?? ultimo).slice(0, 4);
   // Parte en la segunda mitad del año: lo que se está viviendo y lo que viene.
@@ -381,12 +393,15 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
         {carga && (
           <p className="mt-3 text-xs text-gray-600">
             Libros de {carga.origen === "clay" ? "Clay" : "Eventia"} al{" "}
-            {new Date(carga.hechaEn).toLocaleString("es-CL", {
-              dateStyle: "short",
-              timeStyle: "short",
-              timeZone: "America/Santiago",
-            })}
-            : {carga.asientos.toLocaleString("es-CL")} asientos.
+            {fechaYHora(carga.hechaEn)}:{" "}
+            {carga.asientos.toLocaleString("es-CL")} asientos.
+            {forecastEn && ` Forecast calculado el ${fechaYHora(forecastEn)}.`}
+          </p>
+        )}
+        {carga && diasDesde(carga.hechaEn) > DIAS_DE_LIBROS && (
+          <p className="mt-1 text-xs font-medium text-amber-700">
+            Los libros tienen {diasDesde(carga.hechaEn)} días. Lo cobrado y lo
+            pagado después no está en la caja: carga los libros de nuevo.
           </p>
         )}
       </section>

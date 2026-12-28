@@ -146,6 +146,11 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     RetomarPdfsAlEncender,
     CopiasEnElEventoRepository,
   ],
-  exports: [OrdenesDeCompraService, FacturasDelEventoService],
+  exports: [
+    OrdenesDeCompraService,
+    FacturasDelEventoService,
+    // Lo que falta por facturar, para el forecast (doc 29 §3.1).
+    PorFacturarService,
+  ],
 })
 export class FacturacionModule {}
