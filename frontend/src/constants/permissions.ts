@@ -47,7 +47,9 @@ export type Section =
   | "facturacion"
   // La bandeja de Messenger e Instagram (doc 28, 21-12-2026): de fábrica,
   // recepción, vendedores y el administrador. Módulo propio.
-  | "conversaciones";
+  | "conversaciones"
+  // El resultado, la caja y el balance (doc 29): módulo propio.
+  | "contabilidad";
 
 // Define which roles can access which sections. Desde los permisos por
 // cargo (doc 22, 05-11-2026) solo deciden las secciones sin permiso (Mi
@@ -122,6 +124,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "boletas",
     "facturacion",
     "conversaciones",
+    "contabilidad",
   ],
 };
 
@@ -173,6 +176,8 @@ export type Permiso =
   | "dashboard"
   // El Dashboard operativo, su propia pestaña (30-11-2026, mapa 13 §9).
   | "dashboard_operativo"
+  // Contabilidad y caja (doc 29, 28-12-2026).
+  | "contabilidad"
   | "catalogo"
   // Productos, nombres y precios del Catálogo (doc 22 §10, 01-12-2026).
   | "catalogo_productos"
@@ -229,6 +234,7 @@ export const SECTION_PERMISO: Partial<
   customer_satisfaction_survey: "encuestas",
   oportunidades: "oportunidades",
   conversaciones: "conversaciones",
+  contabilidad: "contabilidad",
 };
 
 const DE_TODOS: Permiso[] = [
@@ -296,6 +302,7 @@ export const PERMISOS_DE_FABRICA: Record<UserRole, Permiso[]> = {
     "facturacion_solicitudes",
     "dashboard",
     "dashboard_operativo",
+    "contabilidad",
     "catalogo",
     "catalogo_productos",
     "personal",
@@ -414,7 +421,8 @@ export type Derecho =
   // Valle del Sol.
   | "facturacion"
   // La bandeja de los canales de afuera (doc 28, migración 256).
-  | "conversaciones";
+  | "conversaciones"
+  | "contabilidad";
 
 export const SECTION_DERECHO: Partial<Record<Section, Derecho>> = {
   payments: "post_venta",
@@ -427,6 +435,7 @@ export const SECTION_DERECHO: Partial<Record<Section, Derecho>> = {
   boletas: "facturacion",
   facturacion: "facturacion",
   conversaciones: "conversaciones",
+  contabilidad: "contabilidad",
 };
 
 export type EmpresaConDerechos =
@@ -476,6 +485,7 @@ export const PLAN_MINIMO: Record<
   asistente: "cotiza",
   facturacion: null,
   conversaciones: null,
+  contabilidad: null,
 };
 
 export const NOMBRE_DEL_PLAN = {
@@ -507,6 +517,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   asistente: "Bela, la asistente de Eventia",
   facturacion: "La facturación electrónica",
   conversaciones: "El módulo Comunicaciones",
+  contabilidad: "El módulo Contabilidad y caja",
 };
 
 // Las rutas. Igual que ROLE_PERMISSIONS: desde el doc 22 solo decide en
@@ -542,4 +553,5 @@ export const SECTION_ROLES: Record<Section, UserRole[]> = {
   boletas: ["recepcion", "operaciones", "administrador"],
   facturacion: ROLE_GROUPS.OPERATIONS_AND_UP,
   conversaciones: ["recepcion", "vendedor", "administrador"],
+  contabilidad: ROLE_GROUPS.ADMIN_ONLY,
 };
