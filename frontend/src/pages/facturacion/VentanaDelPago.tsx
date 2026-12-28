@@ -266,7 +266,7 @@ export default function VentanaDelPago({
             type="button"
             disabled={ocupado || !canal || c.registrado > (c.aparte ?? 0)}
             onClick={() => sinCobro(`${nombre}: ya estaba pagada`)}
-            title="Pagó antes por web o transferencia, o la cobró el canal: no entra a la caja."
+            title="Ya la había pagado, o la cobró el canal: no suma otra vez en la caja."
             className={`${BLANCO} mr-auto`}
           >
             Ya estaba pagada
