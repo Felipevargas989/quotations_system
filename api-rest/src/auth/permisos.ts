@@ -62,6 +62,8 @@ export type Permiso =
   | 'dashboard'
   // El Dashboard operativo, su propia pestaña (30-11-2026, mapa 13 §9).
   | 'dashboard_operativo'
+  // Contabilidad y caja (doc 29, 28-12-2026).
+  | 'contabilidad'
   | 'catalogo'
   // Productos, nombres y precios del Catálogo (doc 22 §10, 01-12-2026).
   | 'catalogo_productos'
@@ -422,6 +424,17 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
       'Ver lo que falta para los próximos eventos: gente por conseguir, proveedores por coordinar y otros pendientes.',
     fabrica: [A],
     derecho: null,
+  },
+  {
+    clave: 'contabilidad',
+    area: 'administracion',
+    nombre: 'Contabilidad',
+    detalle:
+      'Ver el resultado, la caja y el balance de la empresa, mes a mes, con lo que viene, y cargar los libros.',
+    fabrica: [A],
+    derecho: 'contabilidad',
+    // Trae los sueldos por nombre. Felipe, 28-12-2026: «Solo yo».
+    reservado: true,
   },
   // Felipe, 01-12-2026 (doc 22 §10): «la idea es que precios y nombres los
   // pueda cambiar solo yo... Camila las recetas» y «mi cuenta debería ser

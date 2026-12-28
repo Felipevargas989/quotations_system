@@ -176,6 +176,8 @@ describe('PermisosService', () => {
       // «Ya está facturado» (doc 19 §9.65, 02-12): también solo de él.
       expect(deFelipe).toContain('facturacion_ya_facturado');
       expect(deCamila).not.toContain('facturacion_ya_facturado');
+      expect(deFelipe).toContain('contabilidad');
+      expect(deCamila).not.toContain('contabilidad');
       // Las recetas y los costos siguen siendo de la administradora, y
       // facturar eventos también.
       expect(deCamila).toContain('catalogo');
@@ -186,6 +188,7 @@ describe('PermisosService', () => {
         'belia_ensenar',
         'catalogo_productos',
         'facturacion_ya_facturado',
+        'contabilidad',
       ];
       expect(deCamila).toEqual(deFelipe.filter((p) => !reservados.includes(p)));
     });

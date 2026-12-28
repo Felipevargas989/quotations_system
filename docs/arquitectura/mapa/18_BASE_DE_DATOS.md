@@ -846,3 +846,19 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 **Por qué.** Las licitaciones con precio adjudicado cuyos servicios cambian después (doc 27).
 
 **Estado.** En las dos bases desde el 17-12-2026, antes del motor.
+
+### 286 · Contabilidad y caja (28-12-2026)
+
+**Qué hace.** Seis tablas `contabilidad_*` (cuentas, asientos, líneas, movimientos del banco sin asiento, proyección y cargas), cuatro funciones y el módulo propio `contabilidad` para la empresa 1.
+
+**Por qué.** El resultado, la caja y el balance dentro de Eventia, con las mismas cuentas de Clay (doc 29).
+
+**Estado.** En las dos bases desde el 28-12-2026.
+
+### 287 · El forecast se calcula solo (28-12-2026)
+
+**Qué hace.** La tabla `contabilidad_forecast` (reglas por empresa, el mes elegido para cada pago y lo por cobrar y por pagar) y tres funciones: leer de los libros lo que el cálculo necesita, reemplazar la proyección de una vez y cambiar el mes de un pago.
+
+**Por qué.** El forecast sale cada día de lo cerrado, no de una foto (doc 29 §3.1).
+
+**Estado.** En las dos bases desde el 28-12-2026. Las reglas se cargan a mano.

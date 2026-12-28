@@ -1,0 +1,48 @@
+# Mapa 27 · Contabilidad y caja
+
+Estado: verificado contra el código el 28-12-2026 (en producción desde ese día). Manda el doc 29.
+
+## 1. Piezas
+
+| Pieza | Qué hace |
+|---|---|
+| `frontend/src/pages/contabilidad/ContabilidadPage.tsx` | La pantalla: período, tarjetas, gráfico y pestañas Resultado, Caja y Balance |
+| `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → cuenta → nombres, con la columna del color de su estado |
+| `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
+| `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
+| `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
+| `api-rest/src/contabilidad/cuentas.ts` y `PorCobrarYPorPagar.tsx` | Lo por cobrar y lo por pagar, por nombre (doc 29 §3.2) |
+| `api-rest/src/contabilidad/forecast.service.ts` | Junta eventos, saldos, cabañas, turnos y libros, y guarda la proyección; `forecast-cron.service.ts`, cada día a las 05:30 |
+| `api-rest/src/contabilidad/contabilidad.repository.ts` | Llama las funciones de la base |
+
+## 2. Endpoints (administrador, permiso y módulo `contabilidad`)
+
+| Puerta | Quién | Qué hace |
+|---|---|---|
+| `GET /contabilidad/panel` | permiso `contabilidad` | Las tres tablas, un valor por mes |
+| `GET /contabilidad/detalle` | permiso `contabilidad` | Los nombres de una cuenta o de una línea de caja (`tipo`, `clave`) |
+| `PATCH /contabilidad/pagos` | permiso `contabilidad` | El mes en que se paga a un proveedor (`clave`, `mes`; vacío, sin fecha) |
+| `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
+
+## 3. Tablas (migración 286)
+
+`contabilidad_cuentas`, `contabilidad_asientos`, `contabilidad_lineas`, `contabilidad_movimientos_banco` (lo del banco sin asiento), `contabilidad_proyeccion` y `contabilidad_cargas`. Funciones: `contabilidad_caja_detalle`, `contabilidad_panel`, `contabilidad_detalle` y `contabilidad_cargar`. Cerradas a la llave pública.
+
+Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se calculó), `contabilidad_para_el_forecast`, `contabilidad_guardar_forecast` y `contabilidad_mes_de_pago`.
+
+## 4. Zonas de riesgo
+
+- **Si tocas** `PorFacturarService`, `SaldosDeEventosService` o `ReservasDeAlohaRepository.candidatas`, **se afecta** el forecast, **porque** sale de ahí.
+- **Si cambias** la glosa «cot. N» de los asientos de venta, **se afecta** la venta proyectada, **porque** así se sabe qué evento ya está en los libros.
+
+- **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
+- **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
+- La carga borra y vuelve a escribir los asientos del origen `clay`, los movimientos sin asiento y la proyección completa. Lo de origen `eventia` no se toca.
+- No es el Dashboard financiero (mapa 13): ese cuenta eventos y cuotas de Eventia; este, los libros.
+
+## El menú (28-12-2026)
+
+La pantalla se llama «Contabilidad» y vive en el grupo Finanzas del menú, con
+Facturación (`/facturacion`) y Caja de recepción (`/caja`, `CajaPage`, sección
+`caja`). Regla y agrupación completas: doc 29 §7. **Si agregas** una pantalla
+al menú, ponle su `grupo` en `Sidebar.tsx` y súmala a `Sidebar.test.tsx`.
