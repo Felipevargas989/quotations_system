@@ -410,6 +410,20 @@ describe('registrar y quitar', () => {
     ).rejects.toThrow('más de lo que falta');
   });
 
+  it('el mismo monto que ya entró solo desde Aloha no se anota dos veces (§7.5)', async () => {
+    const deAloha = pago({
+      monto: 50000,
+      origen: 'aloha',
+      registrado_en: new Date().toISOString(),
+    });
+    const { servicio, cobros } = armar(reserva(), [deAloha]);
+    await expect(
+      servicio.registrar(user, 'r1', { ...dto, monto: 50000 }),
+    ).rejects.toThrow('ya entró solo desde Aloha');
+    await servicio.registrar(user, 'r1', { ...dto, monto: 80000 });
+    expect(cobros.registrar).toHaveBeenCalledTimes(1);
+  });
+
   it('quitar de una caja cerrada: solo quien revisa los cierres', async () => {
     const viejo = [pago({ turno_de_caja_id: 39 })];
     const { servicio, cobros, permisos, caja } = armar(reserva(), viejo);

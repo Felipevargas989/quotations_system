@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -201,6 +202,13 @@ export class CorregirPagoDeCabanaDto {
   @ValidateNested({ each: true })
   @Type(() => ParteDelPagoDto)
   partes: ParteDelPagoDto[];
+}
+
+/** Doc 26 §7.5: si un pago de Aloha que llegó tarde (o que anularon tarde)
+ *  suma en este cierre. */
+export class DecidirPagoDeAlohaDto {
+  @IsBoolean({ message: 'Falta decir si suma' })
+  suma: boolean;
 }
 
 export class RevisarCierreDto {

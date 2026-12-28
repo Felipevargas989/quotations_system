@@ -6,6 +6,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
 } from '@nestjs/common';
@@ -17,7 +18,12 @@ import { Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { DEL_TARIFARIO } from '../cargos-del-tarifario';
-import { QuienCobraDto, RegistrarPagoDto, SinCobroDto } from './cobros.dto';
+import {
+  MarcarTarjetaDto,
+  QuienCobraDto,
+  RegistrarPagoDto,
+  SinCobroDto,
+} from './cobros.dto';
 import { CobrosService } from './cobros.service';
 
 // EL COBRO DE LAS CABAÑAS (doc 26 §7). Registrar es de quien vende con el
@@ -78,6 +84,18 @@ export class CobrosController {
     @CurrentUser() user: User,
   ) {
     return this.cobros.quitar(user, pagoId);
+  }
+
+  /** §7.5: débito o crédito de un pago que entró solo desde Aloha. */
+  @Permiso('boletas')
+  @Patch('pagos/:pagoId/tarjeta')
+  @Roles(...DEL_TARIFARIO)
+  marcarTarjeta(
+    @Param('pagoId', ParseIntPipe) pagoId: number,
+    @Body() dto: MarcarTarjetaDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.cobros.marcarTarjeta(user, pagoId, dto.medio);
   }
 
   @Permiso('caja_revision')

@@ -9,6 +9,8 @@ import { BoleteadoDeAlohaRepository } from './aloha/boleteado.repository';
 import { CobrosController } from './aloha/cobros.controller';
 import { CobrosRepository } from './aloha/cobros.repository';
 import { CobrosService } from './aloha/cobros.service';
+import { EntradaAutomaticaRepository } from './aloha/entrada-automatica.repository';
+import { EntradaAutomaticaService } from './aloha/entrada-automatica.service';
 import { FacturasAprobadasController } from './aprobadas/facturas-aprobadas.controller';
 import { FacturasAprobadasRepository } from './aprobadas/facturas-aprobadas.repository';
 import { FacturasAprobadasService } from './aprobadas/facturas-aprobadas.service';
@@ -107,6 +109,9 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     BoleteadoDeAlohaRepository,
     CobrosService,
     CobrosRepository,
+    // Los pagos de Aloha entran solos a la caja (doc 26 §7.5).
+    EntradaAutomaticaService,
+    EntradaAutomaticaRepository,
     CajaService,
     EntradasDelTurnoService,
     CorreccionesDeMedioService,

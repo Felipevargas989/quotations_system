@@ -48,6 +48,11 @@ export class AlohaService {
    *  se espera: Aloha quiere su respuesta antes de 10 segundos. */
   alMoverse?: (empresa: number, reserva: string) => Promise<void>;
 
+  /** Doc 26 §7.5: con la entrada automática prendida, los pagos los lee
+   *  Facturación por el conector (la API no los trae). Sin ella, lo de
+   *  siempre. Tampoco se espera. */
+  alPagar?: (empresa: number) => Promise<unknown>;
+
   constructor(
     private readonly config: ConfigService,
     private readonly repo: AlohaRepository,
@@ -124,7 +129,10 @@ export class AlohaService {
     if (!nuevo) return { estado: 'repetido' };
     this.logger.info(`aviso de Aloha guardado (firma ${firma})`);
     if (firma === 'valida') await this.ponerAlDia(empresa, texto);
-    if (firma === 'valida') await this.revertirPago(empresa, texto);
+    if (firma === 'valida' && !this.alPagar)
+      await this.revertirPago(empresa, texto);
+    if (firma === 'valida' && esDePago(tipoDelEvento(texto)))
+      void this.alPagar?.(empresa);
     const reserva = firma === 'valida' ? reservaDelAviso(texto) : null;
     if (reserva) void this.alMoverse?.(empresa, reserva);
     return { estado: 'guardado', firma };
@@ -155,7 +163,7 @@ export class AlohaService {
     texto: string,
     reserva: Awaited<ReturnType<AlohaClient['reserva']>>,
   ): Promise<void> {
-    if (!this.pagos || tipoDelEvento(texto) !== 'booking.payment_registered')
+    if (!this.pagos || this.alPagar || tipoDelEvento(texto) !== PAGO_REGISTRADO)
       return;
     const transaccion = transaccionDelAviso(texto);
     if (!transaccion) return;
@@ -181,8 +189,7 @@ export class AlohaService {
 
   /** Doc 26 §6: un pago revertido deja de contar en la caja. */
   private async revertirPago(empresa: number, texto: string): Promise<void> {
-    if (!this.pagos || tipoDelEvento(texto) !== 'booking.payment_reverted')
-      return;
+    if (!this.pagos || tipoDelEvento(texto) !== PAGO_ANULADO) return;
     const transaccion = transaccionDelAviso(texto);
     if (!transaccion) return;
     try {
@@ -194,6 +201,11 @@ export class AlohaService {
     }
   }
 }
+
+export const PAGO_REGISTRADO = 'booking.payment_registered';
+export const PAGO_ANULADO = 'booking.payment_reverted';
+const esDePago = (evento: string | null) =>
+  evento === PAGO_REGISTRADO || evento === PAGO_ANULADO;
 
 /** El secreto tal como se pegó en Railway, sin lo que suele colarse al
  *  pegar: espacios, saltos de línea o comillas alrededor. */

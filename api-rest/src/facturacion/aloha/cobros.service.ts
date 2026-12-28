@@ -36,6 +36,7 @@ import {
 import type { RegistrarPagoDto } from './cobros.dto';
 import { CobrosRepository } from './cobros.repository';
 import { conceptosDelPago, sumaAparte } from './conceptos';
+import { EntradaAutomaticaService } from './entrada-automatica.service';
 import {
   cabanaCorta,
   desdeDePorBoletear,
@@ -78,6 +79,8 @@ export class CobrosService {
     @Optional() private readonly boleteado?: BoleteadoDeAlohaRepository,
     // Doc 26 §7.3: los precios de los extras.
     @Optional() private readonly boletas?: BoletasRepository,
+    // Doc 26 §7.5: los pagos que entran solos desde Aloha.
+    @Optional() private readonly entrada?: EntradaAutomaticaService,
   ) {
     this.logger.setContext(CobrosService.name);
   }
@@ -139,6 +142,8 @@ export class CobrosService {
         usa_aloha: false,
         caja_abierta: false,
         hoy: hoyEnChile(),
+        automatica: false,
+        sin_leer: 0,
         canales: [],
         reservas: [],
         proximas: [],
@@ -146,17 +151,19 @@ export class CobrosService {
     const hoy = hoyEnChile();
     const hasta = masDias(hoy, DIAS_PROXIMOS);
     await this.traerLlegadas(companyId, hoy);
+    // Lo que falte por entrar de Aloha, antes de decir qué falta cobrar.
+    const sinLeer = (await this.entrada?.ponerAlDia(companyId)) ?? 0;
     const leer = async () =>
       (await this.reservas.candidatas(companyId, desdeDePorBoletear())).filter(
         (r) => leTocaCobro(r, hoy) || esProxima(r, hoy, hasta),
       );
     let reservas = await leer();
     // Las que aún no dicen de dónde vienen se le preguntan a Aloha.
-    const sinLeer = reservas.filter(
+    const sinCanal = reservas.filter(
       (r) => !r.canal_fuente || r.canal_fuente === 'correo',
     );
-    if (sinLeer.length) {
-      await this.conector.completar(companyId, sinLeer);
+    if (sinCanal.length) {
+      await this.conector.completar(companyId, sinCanal);
       reservas = await leer();
     }
     const [pagos, reglas, turno] = await Promise.all([
@@ -170,6 +177,10 @@ export class CobrosService {
     return {
       usa_aloha: true,
       caja_abierta: !!turno,
+      // §7.5: si los pagos entran solos, y cuántos avisó Aloha hoy que
+      // todavía no se pudieron leer.
+      automatica: this.entrada?.activa(companyId) ?? false,
+      sin_leer: sinLeer,
       hoy,
       canales: this.losCanales(reglas, reservas),
       reservas: await this.conSuDocumento(
@@ -285,6 +296,20 @@ export class CobrosService {
       throw new BadRequestException(
         `Es más de lo que falta (${clp(antes.falta ?? 0)}).`,
       );
+    // §7.5: la costumbre de anotarlo en los dos lados. Con otro monto no se
+    // sabe; con el mismo, es el mismo pago.
+    const yaEntro = pagaLaReserva
+      ? antes.pagos.find(
+          (p) =>
+            p.origen === 'aloha' &&
+            p.monto === deLaReserva &&
+            hoyEnChile(new Date(p.registrado_en)) === hoyEnChile(),
+        )
+      : undefined;
+    if (yaEntro)
+      throw new ConflictException(
+        `Ese pago de ${clp(yaEntro.monto)} ya entró solo desde Aloha. Si es otro, anótalo en Aloha y también entra solo.`,
+      );
     const turno = await this.caja.turnoAbierto(companyId);
     if (!turno)
       throw new ConflictException(
@@ -359,6 +384,8 @@ export class CobrosService {
     }
     await this.cobros.quitar(companyId, pagoId, nombreDe(user));
     this.logger.info(`pago de cabaña ${pagoId} quitado`);
+    // §7.5: si Aloha tenía ese mismo pago, el suyo toma el lugar.
+    await this.entrada?.reacomodar(companyId, pago.reserva_id);
     // Doc 19 §9.89: si ese cierre estaba aprobado, vuelve a revisión.
     const cierre =
       deCerrada && pago.turno_de_caja_id != null
@@ -369,6 +396,13 @@ export class CobrosService {
     if (sumaAparte(pago.conceptos) >= pago.monto)
       return this.fila(companyId, pago.reserva_id);
     return this.volverAPendiente(user, pago.reserva_id);
+  }
+
+  /** §7.5: débito o crédito, lo único que Aloha no dice. */
+  async marcarTarjeta(user: User, pagoId: number, medio: 'debito' | 'credito') {
+    if (!this.entrada) throw new NotFoundException('Ese pago ya no está');
+    const reserva = await this.entrada.marcarTarjeta(user, pagoId, medio);
+    return this.fila(user.company_id, reserva);
   }
 
   async quienCobra(user: User, canal: string, quien: QuienCobra | null) {
