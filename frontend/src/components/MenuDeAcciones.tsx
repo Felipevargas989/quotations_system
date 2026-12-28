@@ -19,10 +19,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 // 25-12-2026: si el botón queda en la mitad izquierda de la pantalla, el menú
 // parte desde su izquierda; en el celular se salía por el borde.
 //
-// 28-12-2026: `grande`, para el período de Contabilidad.
+// 28-12-2026: `grande`, para el período de Contabilidad; `aTodoElAncho` y el
+// tono «plano», para la cuenta al pie del menú lateral.
 
 /** El color del botón con nombre. */
 const TONO = {
+  plano: "border-transparent text-gray-700 hover:bg-gray-200/70",
   blanco: "border-gray-200 text-gray-700 hover:bg-gray-50",
   gris: "border-transparent bg-gray-100 text-gray-700 hover:bg-gray-200",
   morado: "border-transparent bg-violet-700 text-white hover:bg-violet-800",
@@ -53,6 +55,7 @@ export default function MenuDeAcciones({
   pie,
   desactivado = false,
   grande = false,
+  aTodoElAncho = false,
 }: {
   readonly acciones: readonly AccionDelMenu[];
   readonly etiqueta?: string;
@@ -67,6 +70,7 @@ export default function MenuDeAcciones({
   readonly desactivado?: boolean;
   /** `boton` con el alto de los filtros grandes. */
   readonly grande?: boolean;
+  readonly aTodoElAncho?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [desdeLaIzquierda, setDesdeLaIzquierda] = useState(false);
@@ -103,7 +107,7 @@ export default function MenuDeAcciones({
         aria-label={etiqueta}
         className={
           boton
-            ? `flex items-center gap-1.5 px-2 sm:px-3 ${grande ? "h-14 bg-white" : "py-1.5"} text-sm font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${TONO[tono]}`
+            ? `flex items-center gap-1.5 px-2 sm:px-3 ${grande ? "h-14 bg-white" : "py-1.5"} text-sm font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${aTodoElAncho ? "w-full" : ""} ${TONO[tono]}`
             : "p-1.5 text-gray-500 rounded-lg hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
         }
       >

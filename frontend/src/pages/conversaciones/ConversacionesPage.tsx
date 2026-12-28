@@ -318,7 +318,7 @@ export default function ConversacionesPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_18rem] bg-white rounded-xl border border-gray-200 overflow-hidden h-[calc(100vh-14rem)] min-h-[26rem]">
+      <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_18rem] bg-white rounded-xl border border-gray-200 overflow-hidden h-[calc(100vh-13.5rem)] lg:h-[calc(100vh-10rem)] min-h-[26rem]">
         <section
           className={`flex-col min-h-0 lg:border-r border-gray-200 ${actual ? "hidden lg:flex" : "flex"}`}
           aria-label="Bandeja"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -20,13 +20,10 @@ import {
   Lock,
   Radar,
   FileSpreadsheet,
-  Landmark,
   Banknote,
   Calculator,
-  ChevronDown,
-  ChevronRight,
-  Handshake,
-  ClipboardCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import {
   canAccessSection,
@@ -38,18 +35,30 @@ import {
 } from "../constants/permissions";
 import { useAuth } from "../contexts/AuthContext";
 import { getPorAtender } from "../services/conversaciones.service";
+import TuCuenta from "./TuCuenta";
 
-// EL MENÚ AGRUPADO (28-12-2026, doc 29 §7). Felipe: *"no sé bien cómo
-// ordenar los módulos para que no sea una lista tan larga"*. Dashboard y
-// Calendario, sueltos; lo demás, en tres grupos que se abren de a uno, y
-// parte abierto el de la pantalla en que se está. Un grupo con una sola
-// pantalla a la vista (por el cargo) no se dibuja: va la pantalla directo.
+// EL MENÚ FIJO CON TÍTULOS (28-12-2026, doc 29 §7). Felipe, sobre las listas
+// que se abrían: *"lo encuentro como un poquito tosco… me gusta este que usa
+// Aloha"*. En el computador queda siempre a la vista: títulos de sección y
+// todas las pantallas a un clic. Si no alcanza el alto se desliza la lista; el
+// logo y la cuenta quedan fijos. Se achica a puros íconos y recuerda cómo
+// quedó. En el celular se abre con las tres rayas, encima de la pantalla.
 type Grupo = "Ventas" | "Operación" | "Finanzas";
-const ICONO_DEL_GRUPO = {
-  Ventas: Handshake,
-  Operación: ClipboardCheck,
-  Finanzas: Landmark,
+
+const LLAVE = "eventia.menu.chico";
+/** Con poco ancho parte achicado, salvo que ya se haya elegido. */
+const parteChico = () => {
+  try {
+    const guardado = localStorage.getItem(LLAVE);
+    if (guardado) return guardado === "si";
+  } catch {
+    // Sin memoria del navegador, por el ancho.
+  }
+  return window.innerWidth < 1280;
 };
+const CADA_MINUTO = 60_000;
+const esComputador = () =>
+  window.matchMedia?.("(min-width: 1024px)").matches ?? false;
 
 interface SidebarProps {
   readonly isOpen: boolean;
@@ -71,16 +80,27 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     return canAccessSection(userRole, section as any, permisos);
   };
 
-  // Los chats por atender (doc 28 §15 y §88). Se pregunta al abrir el
-  // menú, no todo el tiempo.
+  const [chico, setChico] = useState(parteChico);
+  const cambiarTamano = () => {
+    setChico(!chico);
+    try {
+      localStorage.setItem(LLAVE, chico ? "no" : "si");
+    } catch {
+      // Sin memoria del navegador, dura hasta recargar.
+    }
+  };
+
+  // Los chats por atender (doc 28 §15 y §88). En el computador el menú está
+  // siempre a la vista: se pregunta cada minuto, con la pestaña en uso.
   const { data: chats } = useQuery({
     queryKey: ["conversaciones", "por-atender"],
     queryFn: getPorAtender,
     enabled:
-      isOpen &&
+      (isOpen || esComputador()) &&
       canAccess("conversaciones") &&
       tieneDerecho(company, "conversaciones"),
     staleTime: 15_000,
+    refetchInterval: CADA_MINUTO,
     retry: false,
   });
 
@@ -223,7 +243,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       precargar: () => import("../pages/personas/PersonasPage.tsx"),
     },
     {
-      name: "Encuestas de Satisfacción",
+      name: "Encuestas",
       href: "/customer-satisfaction-survey",
       icon: MessageCircle,
       section: "customer_satisfaction_survey",
@@ -236,7 +256,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       // justo debajo de Dashboard (Felipe, 06-11). La ve todo el que ve
       // boletas (recepción hacia arriba); adentro, cada cargo ve lo suyo.
       // §9.79 (Felipe, 09-12-2026): el módulo se llama «Finanzas»; desde el
-      // 28-12-2026 Finanzas es el grupo, y esta entrada, Facturación.
+      // 28-12-2026 Finanzas es la sección, y esta entrada, Facturación.
       name: "Facturación",
       href: "/facturacion",
       icon: FileSpreadsheet,
@@ -274,36 +294,34 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const grupoDe = (item: Item): Grupo | undefined =>
     "grupo" in item ? item.grupo : undefined;
 
-  // Los renglones del menú, en el orden de la lista.
-  const renglones: { grupo?: Grupo; items: Item[] }[] = [];
+  // Las secciones, en el orden de la lista. Lo sin grupo va arriba.
+  const secciones: { grupo?: Grupo; items: Item[] }[] = [];
   for (const item of visibles) {
     const grupo = grupoDe(item);
-    const suyo = grupo && renglones.find((r) => r.grupo === grupo);
-    if (suyo) suyo.items.push(item);
-    else renglones.push({ grupo, items: [item] });
+    const suya = secciones.find((r) => r.grupo === grupo);
+    if (suya) suya.items.push(item);
+    else secciones.push({ grupo, items: [item] });
   }
-  for (const r of renglones) if (r.items.length === 1) r.grupo = undefined;
 
-  // Sin elegir (undefined), el de la pantalla en que se está; al cerrar el
-  // menú se olvida lo elegido.
-  const [elegido, setElegido] = useState<Grupo | null | undefined>();
+  // La pantalla en que se está, a la vista aunque quede al fondo de la lista.
+  const lista = useRef<HTMLElement>(null);
+  const hayMenu = visibles.length > 0;
   useEffect(() => {
-    if (!isOpen) setElegido(undefined);
-  }, [isOpen]);
-  const actual = visibles.find(esActual);
-  const grupoAbierto =
-    elegido === undefined ? actual && grupoDe(actual) : elegido;
+    lista.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [pathname, isOpen, hayMenu]);
 
   const porAtender = Boolean(chats?.por_atender) && (
     <span
       aria-label={`${String(chats?.por_atender)} por atender`}
-      className="min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-amber-100 text-amber-800"
+      className={`min-w-5 px-1.5 text-center text-xs font-bold rounded-full bg-amber-100 text-amber-800 ${chico ? "lg:absolute lg:-right-0.5 lg:-top-0.5 lg:min-w-4 lg:px-1 lg:text-[10px]" : ""}`}
     >
       {chats?.por_atender}
     </span>
   );
 
-  const enlace = (item: Item, dentro: boolean) => {
+  const enlace = (item: Item) => {
     const Icon = item.icon;
     // FUERA DEL PLAN (paso 3.2, 14-09-2026): el ítem se muestra CON CANDADO
     // en vez de esconderse. Ver lo que uno se está perdiendo es lo que hace
@@ -324,21 +342,34 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         onMouseEnter={precargar}
         onFocus={precargar}
         aria-current={esActual(item) ? "page" : undefined}
-        title={conCandado ? "No está incluido en tu plan" : undefined}
-        className={`flex items-center space-x-3 py-2 pr-3 rounded-lg text-sm font-medium transition-colors duration-200 ${
-          dentro ? "pl-11" : "pl-3"
-        } ${
+        title={
           conCandado
-            ? "text-gray-400 hover:bg-gray-50"
-            : esActual(item)
-              ? "bg-blue-50 text-blue-700"
-              : "text-gray-700 hover:text-gray-900 hover:bg-gray-100"
+            ? `${item.name}: no está incluido en tu plan`
+            : chico
+              ? item.name
+              : undefined
+        }
+        className={`relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+          chico ? "lg:justify-center lg:px-0 lg:py-2" : ""
+        } ${
+          esActual(item)
+            ? "bg-white text-blue-700 shadow-sm ring-1 ring-gray-200"
+            : conCandado
+              ? "text-gray-500 hover:bg-gray-200/70"
+              : "text-gray-800 hover:bg-gray-200/70 hover:text-gray-900"
         }`}
       >
-        {!dentro && <Icon size={20} />}
-        <span className="flex-1">{item.name}</span>
+        <Icon size={18} className="shrink-0" />
+        <span className={`flex-1 truncate ${chico ? "lg:sr-only" : ""}`}>
+          {item.name}
+        </span>
         {item.section === "conversaciones" && porAtender}
-        {conCandado && <Lock size={14} className="text-gray-400" />}
+        {conCandado && (
+          <Lock
+            size={14}
+            className={`shrink-0 text-gray-500 ${chico ? "lg:hidden" : ""}`}
+          />
+        )}
       </Link>
     );
   };
@@ -348,95 +379,95 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Overlay */}
       {isOpen && (
         <button
-          className="fixed inset-0 bg-black bg-opacity-50 z-40"
+          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
           onClick={onClose}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               onClose();
             }
           }}
-          aria-label="Close sidebar"
+          aria-label="Cerrar el menú"
         />
       )}
 
-      {/* Sidebar */}
-      <div
-        className={`
-        fixed top-0 left-0 z-50 w-64 bg-white shadow-lg h-screen overflow-y-auto
-        transform transition-transform duration-300 ease-in-out
-        ${isOpen ? "translate-x-0" : "-translate-x-full"}
-      `}
+      <aside
+        aria-label="Menú"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-gray-200 bg-gray-100 transition-transform duration-300 ease-in-out lg:visible lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:self-start lg:transition-none ${
+          chico ? "lg:w-16" : "lg:w-60"
+        } ${isOpen ? "translate-x-0" : "invisible -translate-x-full"}`}
       >
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-8">
-            <div className="flex items-center space-x-2">
-              {/* 28-07 (pedido de Felipe): el MISMO logo de la landing
-                  nueva, para coherencia visual en todo el producto. */}
-              <svg
-                width="34"
-                height="34"
-                viewBox="0 0 64 64"
-                fill="none"
-                aria-label="Eventia"
-              >
-                <path d="M8 11 H41 L32 21 H8 Z" fill="#1597E5" />
-                <path d="M8 25 H35 L26 35 H8 Z" fill="#1597E5" />
-                <path
-                  d="M11 41 L22 53 L49 24"
-                  stroke="#0B1F33"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="text-xl font-extrabold tracking-tight text-gray-900">
-                Eventia
-              </span>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-md hover:bg-gray-100"
+        <div
+          className={`flex items-center gap-2 px-4 pb-3 pt-4 ${chico ? "lg:justify-center lg:px-0" : ""}`}
+        >
+          <span
+            className={`flex flex-1 items-center gap-2 ${chico ? "lg:hidden" : ""}`}
+          >
+            {/* 28-07 (pedido de Felipe): el MISMO logo de la landing
+                nueva, para coherencia visual en todo el producto. */}
+            <svg
+              width="30"
+              height="30"
+              viewBox="0 0 64 64"
+              fill="none"
+              aria-label="Eventia"
             >
-              <X size={20} />
-            </button>
-          </div>
-
-          <nav className="space-y-2">
-            {renglones.map((r) => {
-              if (!r.grupo) return enlace(r.items[0], false);
-              const { grupo, items } = r;
-              const abierto = grupoAbierto === grupo;
-              const Icon = ICONO_DEL_GRUPO[grupo];
-              return (
-                <div key={grupo}>
-                  <button
-                    type="button"
-                    aria-expanded={abierto}
-                    onClick={() => setElegido(abierto ? null : grupo)}
-                    className="flex w-full items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-                  >
-                    <Icon size={20} />
-                    <span className="flex-1 text-left">{grupo}</span>
-                    {!abierto &&
-                      items.some((x) => x.section === "conversaciones") &&
-                      porAtender}
-                    {abierto ? (
-                      <ChevronDown size={16} />
-                    ) : (
-                      <ChevronRight size={16} />
-                    )}
-                  </button>
-                  {abierto && (
-                    <div className="mt-1 space-y-1">
-                      {items.map((x) => enlace(x, true))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+              <path d="M8 11 H41 L32 21 H8 Z" fill="#1597E5" />
+              <path d="M8 25 H35 L26 35 H8 Z" fill="#1597E5" />
+              <path
+                d="M11 41 L22 53 L49 24"
+                stroke="#0B1F33"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="text-xl font-extrabold tracking-tight text-gray-900">
+              Eventia
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar el menú"
+            className="rounded-md p-2 hover:bg-gray-200 lg:hidden"
+          >
+            <X size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={cambiarTamano}
+            aria-label={chico ? "Agrandar el menú" : "Achicar el menú"}
+            title={chico ? "Agrandar el menú" : "Achicar el menú"}
+            className="hidden rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 lg:block"
+          >
+            {chico ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
         </div>
-      </div>
+
+        <nav
+          ref={lista}
+          aria-label="Pantallas"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-0.5"
+        >
+          {secciones.map(({ grupo, items }) => (
+            <div key={grupo ?? "inicio"} role="group" aria-label={grupo}>
+              {grupo && (
+                <p
+                  className={`px-3 pb-1 pt-4 text-xs text-gray-600 ${chico ? "lg:hidden" : ""}`}
+                >
+                  {grupo}
+                </p>
+              )}
+              {grupo && chico && (
+                <hr className="mx-2 my-2 hidden border-gray-300 lg:block" />
+              )}
+              <div className="space-y-0.5">{items.map(enlace)}</div>
+            </div>
+          ))}
+        </nav>
+
+        <TuCuenta chico={chico} alNavegar={onClose} />
+      </aside>
     </>
   );
 }

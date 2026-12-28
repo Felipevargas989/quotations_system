@@ -1082,7 +1082,7 @@ export default function SemanaTab({
           // encima a la vista. El alto calza con la pantalla bajo la cabecera
           // y la barra de semana (medido en el lab a 1440×850: la grilla parte
           // a 301 px); nunca menos de 20rem en una pantalla chica.
-          altoMaximo="max-h-[max(20rem,calc(100vh-21rem))]"
+          altoMaximo="max-h-[max(20rem,calc(100vh-21rem))] lg:max-h-[max(20rem,calc(100vh-17rem))]"
           // Sobre blanco y con el mes una sola vez.
           calendario
           resaltarDia={hoyEnChile()}

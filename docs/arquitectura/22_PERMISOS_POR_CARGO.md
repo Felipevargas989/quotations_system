@@ -127,7 +127,7 @@ viven fuera del repo, en `Eventia_Desarrollo/atlas_pendiente/permisos_por_cargo/
 | Administración | Personal (`personal`) | Menú → Personal | – | – | – | ✓ | `personal` |
 | Administración | Marketing (`marketing`) | Menú → Marketing | – | – | – | ✓ | `marketing` |
 | Administración | Oportunidades (`oportunidades`) | Menú → Oportunidades | – | – | – | ✓ | `oportunidades` |
-| Administración | Encuestas (`encuestas`) | Menú → Encuestas de Satisfacción | – | – | – | ✓ | `encuestas` |
+| Administración | Encuestas (`encuestas`) | Menú → Encuestas | – | – | – | ✓ | `encuestas` |
 | Administración | Mi empresa (`mi_empresa`) | Menú de usuario → Mi empresa: marca, correos, formulario web, plan | 🔒– | 🔒– | 🔒– | 🔒✓ | — |
 | Administración | Gestión de usuarios y permisos (`usuarios`) | Mi empresa → Usuarios | 🔒– | 🔒– | 🔒– | 🔒✓ | — |
 
