@@ -27,11 +27,6 @@ const PESTANAS = [
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
 
-const COLOR = {
-  resultado: { cabecera: "bg-blue-900", total: "bg-blue-50" },
-  caja: { cabecera: "bg-green-800", total: "bg-green-50" },
-  balance: { cabecera: "bg-teal-800", total: "bg-teal-50" },
-};
 const EXPLICA: Record<Pestana, string> = {
   resultado:
     "Lo vendido y lo gastado, sin IVA. El forecast usa solo lo cerrado. Abre un grupo para ver sus cuentas, y una cuenta para ver sus nombres.",
@@ -88,24 +83,23 @@ function Tarjeta({
   titulo,
   valor,
   detalle,
-  borde,
+  color,
 }: {
   readonly titulo: string;
   readonly valor: number;
   readonly detalle: string;
-  readonly borde: string;
+  /** El color de la cifra; en contra, siempre rojo. */
+  readonly color: string;
 }) {
   return (
-    <div
-      className={`rounded-xl border-t-4 bg-white px-4 py-3 shadow-sm ${borde}`}
-    >
-      <p className="text-sm text-slate-700">{titulo}</p>
+    <div className="rounded-lg bg-white p-4 shadow">
+      <p className="text-sm text-gray-700">{titulo}</p>
       <p
-        className={`whitespace-nowrap text-2xl font-bold ${valor < 0 ? "text-red-700" : "text-slate-900"}`}
+        className={`whitespace-nowrap text-2xl font-bold ${valor < 0 ? "text-red-600" : color}`}
       >
         {enMillones(valor)}
       </p>
-      <p className="text-xs text-slate-600">{detalle}</p>
+      <p className="text-xs text-gray-600">{detalle}</p>
     </div>
   );
 }
@@ -145,7 +139,7 @@ function BotonDeCarga({ principal }: { readonly principal?: boolean }) {
         className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-60 ${
           principal
             ? "bg-blue-600 text-white hover:bg-blue-700"
-            : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
         }`}
       >
         <Upload size={16} />
@@ -243,6 +237,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           opciones={opciones.filter((o) => o.valor <= hasta)}
           valor={desde}
           sinFiltrar={desde}
+          grande
           onElegir={setDesde}
         />
         <SelectorDeFiltro
@@ -250,6 +245,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           opciones={opciones.filter((o) => o.valor >= desde)}
           valor={hasta}
           sinFiltrar={hasta}
+          grande
           onElegir={setHasta}
         />
         {rangos.map((r) => (
@@ -261,10 +257,10 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
               setDesde(r.a);
               setHasta(r.b);
             }}
-            className={`whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium ${
+            className={`h-14 whitespace-nowrap rounded-lg border px-5 text-base font-medium ${
               desde === r.a && hasta === r.b
                 ? "border-blue-600 bg-blue-600 text-white"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
             }`}
           >
             {r.nombre}
@@ -277,42 +273,42 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           titulo="Ventas"
           valor={de("ingresos")}
           detalle="Sin IVA"
-          borde="border-green-600"
+          color="text-green-600"
         />
         <Tarjeta
           titulo="EBITDA"
           valor={de("ebitda")}
           detalle="Lo que deja operar"
-          borde="border-blue-600"
+          color="text-blue-600"
         />
         <Tarjeta
           titulo="Resultado final"
           valor={de("final")}
           detalle="Con inversión y subsidios"
-          borde="border-violet-600"
+          color="text-purple-600"
         />
         <Tarjeta
           titulo="Entró a la caja"
           valor={suma(recorta(entro))}
           detalle="Con IVA"
-          borde="border-green-600"
+          color="text-blue-600"
         />
         <Tarjeta
           titulo="Salió de la caja"
-          valor={suma(recorta(salio))}
+          valor={-suma(recorta(salio))}
           detalle="Con IVA"
-          borde="border-orange-600"
+          color="text-gray-700"
         />
         <Tarjeta
           titulo="Saldo más bajo"
           valor={caja.saldo[bajo]}
           detalle={`A fines de ${rotuloDeMes(meses[bajo])}`}
-          borde="border-amber-500"
+          color="text-indigo-600"
         />
       </div>
 
       <section className="rounded-xl bg-white p-4 shadow-sm">
-        <h2 className="mb-2 text-lg font-semibold text-slate-900">
+        <h2 className="mb-2 text-lg font-semibold text-gray-900">
           Cómo se ha movido la caja
         </h2>
         <GraficoDeCaja
@@ -327,7 +323,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
       <section className="rounded-xl bg-white p-4 shadow-sm">
         <div
           role="tablist"
-          className="mb-2 flex gap-6 border-b border-slate-200"
+          className="mb-2 flex gap-6 border-b border-gray-200"
         >
           {PESTANAS.map((p) => (
             <button
@@ -338,15 +334,15 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
               onClick={() => setPestana(p.id)}
               className={`-mb-px border-b-2 pb-2 text-base font-semibold ${
                 pestana === p.id
-                  ? "border-blue-600 text-slate-900"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
+                  ? "border-blue-600 text-gray-900"
+                  : "border-transparent text-gray-600 hover:text-gray-900"
               }`}
             >
               {p.nombre}
             </button>
           ))}
         </div>
-        <p className="mb-3 text-sm text-slate-600">{EXPLICA[pestana]}</p>
+        <p className="mb-3 text-sm text-gray-600">{EXPLICA[pestana]}</p>
         {pestana === "balance" && (descuadre >= 0 || alReves.length > 0) && (
           <div className="mb-3 flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
@@ -364,7 +360,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           </div>
         )}
         {pestana === "balance" && !delBalance.length ? (
-          <p className="py-6 text-sm text-slate-600">
+          <p className="py-6 text-sm text-gray-600">
             El balance no se proyecta. Elige un mes hasta{" "}
             {rotuloDeMes(meses[hastaHoy - 1])}.
           </p>
@@ -377,14 +373,13 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
             meses={meses}
             mesEnCurso={mesEnCurso}
             conTotal={pestana !== "balance"}
-            color={COLOR[pestana]}
             nombreDeLaTabla={
               PESTANAS.find((p) => p.id === pestana)?.nombre ?? ""
             }
           />
         )}
         {carga && (
-          <p className="mt-3 text-xs text-slate-600">
+          <p className="mt-3 text-xs text-gray-600">
             Libros de {carga.origen === "clay" ? "Clay" : "Eventia"} al{" "}
             {new Date(carga.hechaEn).toLocaleString("es-CL", {
               dateStyle: "short",
@@ -409,13 +404,13 @@ export default function ContabilidadPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">
+        <h1 className="text-2xl font-bold text-gray-900">
           Contabilidad y caja
         </h1>
         {hay && <BotonDeCarga />}
       </div>
       {isError && (
-        <div className="rounded-xl bg-white p-6 text-slate-700 shadow-sm">
+        <div className="rounded-xl bg-white p-6 text-gray-700 shadow-sm">
           <p className="mb-3">No se pudo cargar la contabilidad.</p>
           <button
             type="button"
@@ -427,7 +422,7 @@ export default function ContabilidadPage() {
         </div>
       )}
       {data && !hay && (
-        <div className="rounded-xl bg-white p-6 text-slate-700 shadow-sm">
+        <div className="rounded-xl bg-white p-6 text-gray-700 shadow-sm">
           <p className="mb-3">
             Todavía no hay libros. Carga el archivo con las cuentas y los
             asientos para ver el resultado, la caja y el balance.
