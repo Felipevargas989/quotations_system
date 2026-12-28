@@ -19,7 +19,7 @@ Acompaña al evento de punta a punta, desde que llega la solicitud hasta la encu
 | `/company-configuration` | `CompanyConfiguration` | `frontend/src/pages/configuration/companyConfiguration/CompanyConfiguration.tsx` | Nombre, subtítulo (`tagline`), logo, colores y datos de cobro (`bank_details`). **Es lo que viste los correos**, pero la pantalla es del mapa 15 | `administrador` (`SECTION_ROLES.company_configuration`) |
 | Sin pantalla en esta app: Eventia Móvil | `src/lib/push.ts` | En la carpeta hermana `eventia-movil`, **fuera de este repositorio** | Pide permiso de notificaciones, registra el teléfono y manda un push de prueba (mapa 16) | Con sesión |
 
-Se llega a Configuración desde el menú de usuario de `frontend/src/layout/Layout.tsx` (`canAccess("configuration")`).
+Se llega a Configuración desde la cuenta al pie del menú, `frontend/src/layout/TuCuenta.tsx` (`puede("configuration")`).
 
 Los botones de los correos llevan a pantallas de otros mapas: `/requests` (mapa 11), `/customer-satisfaction-survey/answers` y `/customer-satisfaction-survey/:companyId/:quotationId` (mapa 14), y `/portal/:token` (mapa 03).
 

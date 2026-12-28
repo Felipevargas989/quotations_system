@@ -6,7 +6,7 @@
 
 Es la última conversación con el cliente, cuando el evento ya pasó. Cuando operaciones o administración marca un evento como **realizado** en Post-Venta, el motor le manda **un solo correo** al mandante con un enlace a una página pública. Ahí el cliente contesta 5 preguntas: tres de escala del 1 al 5 (organización, atención del personal y comida), una de sí o no ("¿nos recomendarías?") y una de texto libre, que es opcional.
 
-Cada cotización acepta **una sola respuesta**. Cuando llega, los administradores de la empresa reciben un aviso interno con lo que contestó el cliente. El administrador revisa las respuestas una por una en el menú "Encuestas de Satisfacción" (pestañas Plantilla y Respuestas). La ficha 360 del cliente muestra un promedio de satisfacción, y el portal del cliente muestra "Encuesta pendiente" o "Encuesta respondida".
+Cada cotización acepta **una sola respuesta**. Cuando llega, los administradores de la empresa reciben un aviso interno con lo que contestó el cliente. El administrador revisa las respuestas una por una en el menú "Encuestas" (pestañas Plantilla y Respuestas). La ficha 360 del cliente muestra un promedio de satisfacción, y el portal del cliente muestra "Encuesta pendiente" o "Encuesta respondida".
 
 La "plantilla" no se edita: las 5 preguntas están escritas en el código (`CUSTOMER_SATISFACTION_SURVEY_QUESTIONS`) y se copian a la empresa cuando se crea por el camino de suscripción.
 
@@ -116,7 +116,7 @@ Endpoints de otros módulos de los que depende la encuesta:
 
 ### Flujo 3: el administrador revisa las respuestas
 
-1. En el menú, "Encuestas de Satisfacción" (`Sidebar`, ícono `MessageCircle`, precarga `index.tsx`) lleva a `/customer-satisfaction-survey`, que redirige a `/template`.
+1. En el menú, "Encuestas" (`Sidebar`, ícono `MessageCircle`, precarga `index.tsx`) lleva a `/customer-satisfaction-survey`, que redirige a `/template`.
 2. `TemplateView`: `useQuery(["surveys", "template", company.id])` → `getTemplate(company.id)` → lista de preguntas.
 3. `AnswersView`: `useQuery(["surveys", "answers", company.id])` → `Promise.all([findAllAnswersFromCompany(), getTemplate(company.id)])`.
    - `GET /customer-satisfaction-survey/answers` → `repository.findAllAnswersFromCompany(companyId)`.

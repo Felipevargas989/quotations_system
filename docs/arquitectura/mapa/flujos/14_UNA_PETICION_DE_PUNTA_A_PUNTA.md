@@ -65,7 +65,7 @@ Para ir rápido, el motor recuerda pases y fichas hasta una hora, y la app muest
    - si `!loading && !user`, hace `navigate("/login")`;
    - muestra el letrero "LABORATORIO" cuando `VITE_SUPABASE_URL` apunta a la base de pruebas (`ES_LABORATORIO`; 28-07: "Felipe entró al lab sin querer");
    - si `company.is_premium === false`, muestra el aviso de prueba gratuita.
-2. **Menú:** `Sidebar` y el menú de usuario de `Layout` usan `canAccessSection(userRole, section)`. Sin `userRole` devuelven false: "si la consulta del rol falla, el menú se queda vacío en vez de mentir" (12-08).
+2. **Menú:** `Sidebar` y `TuCuenta` usan `canAccessSection(userRole, section)`. Sin `userRole` devuelven false: "si la consulta del rol falla, el menú se queda vacío en vez de mentir" (12-08).
 3. **Rutas:** cada ruta interna va dentro de `PermissionGuard allowedRoles={SECTION_ROLES.x}` (`frontend/src/components/PermissionGuard.tsx`).
    - `loading || roleLoading`: muestra `PageSkeleton`. Antes mostraba un falso "Permisos Insuficientes" (bug del 21-07-2026).
    - Sin `user`: "Acceso Denegado", con botón a `/login`.
@@ -273,7 +273,7 @@ Archivo `api-rest/src/auth/roles.guard.ts`, método `RolesGuard.canActivate`. El
 ### Paso 14. Cerrar sesión
 
 1. **Quién:** la persona, desde el menú de usuario.
-   - `Layout.handleSignOut` llama `AuthContext.signOut`.
+   - `TuCuenta` (`salir`) llama `AuthContext.signOut`.
    - `signOut` llama `supabase.auth.signOut()`; en auth-js 2.71.1 el alcance por defecto es `global`.
    - Luego `queryClient.clear()`, "para que otra cuenta en el mismo navegador parta limpia", y `navigate("/login")`.
 2. **Lo que no se borra:**
