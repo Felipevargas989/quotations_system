@@ -1,6 +1,6 @@
 # 29 · Contabilidad y caja
 
-28-12-2026. Rama `feature/contabilidad-y-caja`, migraciones 286 y 287. En el laboratorio.
+28-12-2026. Rama `feature/contabilidad-y-caja`, migraciones 286 y 287. En producción desde el 28-12-2026.
 
 ## 1. Qué es
 
