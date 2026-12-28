@@ -3,6 +3,7 @@ import {
   ContabilidadRepository,
   type TipoDeDetalle,
 } from './contabilidad.repository';
+import { ForecastService } from './forecast.service';
 import { armarPanel, type Panel } from './panel';
 
 /** El archivo que arma la lectura de Clay: el plan, los asientos, los
@@ -11,10 +12,17 @@ type ArchivoDeLibros = { cuentas?: unknown; asientos?: unknown };
 
 @Injectable()
 export class ContabilidadService {
-  constructor(private readonly repo: ContabilidadRepository) {}
+  constructor(
+    private readonly repo: ContabilidadRepository,
+    private readonly forecast: ForecastService,
+  ) {}
 
-  async panel(companyId: number): Promise<Panel> {
-    return armarPanel(await this.repo.panel(companyId));
+  /** Con el forecast al día: si pasó más de una hora, se calcula de nuevo. */
+  async panel(
+    companyId: number,
+  ): Promise<Panel & { forecastEn: string | null }> {
+    const forecastEn = await this.forecast.alDia(companyId);
+    return { ...armarPanel(await this.repo.panel(companyId)), forecastEn };
   }
 
   detalle(companyId: number, tipo: TipoDeDetalle, clave: string) {
@@ -39,6 +47,9 @@ export class ContabilidadService {
     if (!datos.asientos.length) {
       throw new BadRequestException('El archivo no trae asientos.');
     }
-    return { asientos: await this.repo.cargar(companyId, 'clay', datos) };
+    const asientos = await this.repo.cargar(companyId, 'clay', datos);
+    // La carga trae su propia proyección: la calculada la reemplaza.
+    await this.forecast.alDia(companyId, true);
+    return { asientos };
   }
 }

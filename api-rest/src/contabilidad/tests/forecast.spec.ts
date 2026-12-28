@@ -1,0 +1,223 @@
+import {
+  calcularForecast,
+  sumarDias,
+  sumarMeses,
+  type EntradaDelForecast,
+  type EventoCerrado,
+} from '../forecast';
+
+const evento = (mas: Partial<EventoCerrado> = {}): EventoCerrado => ({
+  numero: 1,
+  cliente: 'Club',
+  fecha: '2027-01-10',
+  hasta: '2027-01-10',
+  total: 1_190_000,
+  personas: 50,
+  porFacturar: 1_190_000,
+  porCobrar: 1_190_000,
+  ...mas,
+});
+const cuenta = (codigo: string, grupo: string) => ({
+  codigo,
+  nombre: codigo,
+  clase: 'resultado' as const,
+  grupo,
+  esBanco: false,
+  saldoInicial: 0,
+});
+
+// Libros cargados el 10 de diciembre; nada cerrado hacia adelante.
+const entrada = (): EntradaDelForecast => ({
+  hoy: '2026-12-10',
+  reglas: {
+    costos: {},
+    personal: { cuenta: 'staff', tasa: 0.1 },
+    contratos: [],
+    previred: 0.2,
+    anticipos: { normal: 0 },
+    fijos: {},
+    mismoMesDelAnioAnterior: [],
+    noSeProyectan: [],
+    arriendoEnCaja: 0,
+    convenioTgr: 0,
+  },
+  libros: {
+    dia: '2026-12-10',
+    cuentas: [],
+    meses: [],
+    caja: [],
+    ventasPorCotizacion: [],
+    deudas: [],
+  },
+  eventos: [],
+  cabanas: [],
+  turnos: [],
+});
+
+const sumas = (e: EntradaDelForecast, clave: string) => {
+  const t: Record<string, number> = {};
+  for (const f of calcularForecast(e))
+    if (f.clave === clave) t[f.mes] = (t[f.mes] ?? 0) + f.monto;
+  return t;
+};
+
+describe('calcularForecast', () => {
+  it('suma días y meses al cambiar de año', () => {
+    expect(sumarDias('2026-12-10', 30)).toBe('2027-01-09');
+    expect(sumarMeses('2026-12', 2)).toBe('2027-02');
+    expect(sumarMeses('2027-01', -12)).toBe('2026-01');
+  });
+
+  it('vende sin IVA el mes del evento y cobra 30 días después de su último día', () => {
+    const e = entrada();
+    e.eventos = [evento({ fecha: '2027-01-28', hasta: '2027-02-03' })];
+    expect(sumas(e, '4.01.01.01')).toEqual({ '2027-01': 1_000_000 });
+    expect(sumas(e, 'Eventos cobrados')).toEqual({ '2027-03': 1_190_000 });
+  });
+
+  it('lo vencido se espera dentro de 15 días', () => {
+    const e = entrada();
+    e.hoy = '2026-12-20';
+    e.eventos = [
+      evento({ fecha: '2026-10-01', hasta: '2026-10-01', porFacturar: 0 }),
+    ];
+    expect(sumas(e, 'Eventos cobrados')).toEqual({ '2027-01': 1_190_000 });
+    expect(sumas(e, '4.01.01.01')).toEqual({});
+  });
+
+  it('no repite la venta que los libros ya traen', () => {
+    const e = entrada();
+    e.eventos = [
+      evento({ numero: 7, fecha: '2026-12-05', hasta: '2026-12-05' }),
+    ];
+    e.libros.ventasPorCotizacion = [{ numero: 7, neto: 600_000 }];
+    expect(sumas(e, '4.01.01.01')).toEqual({ '2026-12': 400_000 });
+  });
+
+  it('las cabañas ponen solo su saldo', () => {
+    const e = entrada();
+    e.cabanas = [
+      {
+        llegada: '2027-01-02',
+        salida: '2027-01-04',
+        total: 238_000,
+        saldo: 119_000,
+      },
+    ];
+    expect(sumas(e, '4.01.01.02')).toEqual({ '2027-01': 100_000 });
+    expect(sumas(e, 'Cabañas por transferencia y agencias')).toEqual({
+      '2027-01': 119_000,
+    });
+  });
+
+  it('el costo sale de la venta completa, y el mobiliario sube con la gente', () => {
+    const e = entrada();
+    e.reglas.costos = { carne: { eventos: 0.1 } };
+    e.reglas.mobiliario = {
+      cuenta: 'sillas',
+      desde: 120,
+      grande: 0.09,
+      chico: 0.01,
+    };
+    e.eventos = [
+      evento({ porFacturar: 0 }),
+      evento({ numero: 2, personas: 200, porFacturar: 0 }),
+    ];
+    expect(sumas(e, 'carne')).toEqual({ '2027-01': -200_000 });
+    expect(sumas(e, 'sillas')).toEqual({ '2027-01': -100_000 });
+    expect(sumas(e, 'Proveedores: costo directo')).toEqual({
+      '2027-01': -357_000,
+    });
+  });
+
+  it('cuenta el costo desde la última carga aunque el evento ya pasó', () => {
+    const e = entrada();
+    e.hoy = '2027-01-15';
+    e.reglas.costos = { carne: { eventos: 0.1 } };
+    e.eventos = [evento()];
+    expect(sumas(e, 'carne')).toEqual({ '2027-01': -100_000 });
+  });
+
+  it('el personal de eventos es lo mayor entre los turnos y la regla', () => {
+    const e = entrada();
+    e.eventos = [evento()];
+    e.turnos = [{ dia: '2027-01-10', monto: 30_000 }];
+    expect(sumas(e, 'staff')).toEqual({ '2027-01': -100_000 });
+    e.turnos = [{ dia: '2027-01-10', monto: 250_000 }];
+    expect(sumas(e, 'Personal de eventos')).toEqual({ '2027-01': -250_000 });
+  });
+
+  it('un contrato para en su último mes y un bono no descuenta el sueldo', () => {
+    const e = entrada();
+    e.reglas.contratos = [
+      { cuenta: 'planta', nombre: 'Uno', monto: 500_000, hasta: '2027-01' },
+    ];
+    e.libros.meses = [{ codigo: 'planta', mes: '2026-12', saldo: 50_000 }];
+    expect(sumas(e, 'planta')).toEqual({
+      '2026-12': -500_000,
+      '2027-01': -500_000,
+    });
+    e.libros.meses = [{ codigo: 'planta', mes: '2026-12', saldo: 500_000 }];
+    expect(sumas(e, 'planta')).toEqual({ '2027-01': -500_000 });
+  });
+
+  it('los gastos se promedian y en el mes en curso va solo lo que falta', () => {
+    const e = entrada();
+    e.libros.cuentas = [cuenta('luz', 'administracion')];
+    e.libros.meses = [
+      { codigo: 'luz', mes: '2026-10', saldo: 100 },
+      { codigo: 'luz', mes: '2026-11', saldo: 300 },
+      { codigo: 'luz', mes: '2026-12', saldo: 50 },
+    ];
+    const luz = sumas(e, 'luz');
+    expect(luz['2026-12']).toBe(-150);
+    expect(luz['2027-01']).toBe(-200);
+  });
+
+  it('desde el 26 no queda pago del mes por hacer', () => {
+    const e = entrada();
+    e.reglas.arriendoEnCaja = 1000;
+    expect(sumas(e, 'Arriendo')['2026-12']).toBe(-1000);
+    e.hoy = '2026-12-28';
+    expect(sumas(e, 'Arriendo')['2026-12']).toBeUndefined();
+    expect(sumas(e, 'Arriendo')['2027-01']).toBe(-1000);
+  });
+
+  it('el IVA se paga el mes siguiente y lo que sobra se arrastra', () => {
+    const e = entrada();
+    e.reglas.costos = { carne: { eventos: 1 } };
+    e.eventos = [
+      // Enero: compra y no factura, quedan 190.000 a favor.
+      evento({ porFacturar: 0, porCobrar: 0 }),
+      // Febrero: factura 380.000 de IVA y compra con 190.000.
+      evento({
+        fecha: '2027-02-10',
+        hasta: '2027-02-10',
+        porFacturar: 2_380_000,
+        porCobrar: 0,
+      }),
+      // Marzo: factura 190.000 y no compra (total 0).
+      evento({ fecha: '2027-03-10', hasta: '2027-03-10', total: 0 }),
+    ];
+    expect(sumas(e, 'Impuestos y convenio TGR')).toEqual({
+      '2027-04': -190_000,
+    });
+  });
+
+  it('suma las compras decididas y mira a lo más doce meses', () => {
+    const e = entrada();
+    e.eventos = [evento({ fecha: '2028-06-01', hasta: '2028-06-01' })];
+    e.reglas.puntuales = [
+      {
+        tipo: 'caja',
+        mes: '2027-03',
+        clave: 'Inversión',
+        detalle: 'Sillas',
+        monto: -500_000,
+      },
+    ];
+    e.reglas.arriendoEnCaja = 1;
+    expect(sumas(e, 'Inversión')).toEqual({ '2027-03': -500_000 });
+    expect(Object.keys(sumas(e, 'Arriendo')).sort().pop()).toBe('2027-11');
+  });
+});

@@ -168,15 +168,15 @@ export const mesesEntre = (primero: string, ultimo: string): string[] => {
   }
 };
 
-/** El mes de una fecha con hora, en Chile. */
-export const mesEnChile = (iso: string): string =>
+/** El día y el mes de una fecha con hora, en Chile. */
+export const diaEnChile = (iso: string): string =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Santiago',
     year: 'numeric',
     month: '2-digit',
-  })
-    .format(new Date(iso))
-    .slice(0, 7);
+    day: '2-digit',
+  }).format(new Date(iso));
+export const mesEnChile = (iso: string): string => diaEnChile(iso).slice(0, 7);
 
 export function armarPanel(d: DatosDelPanel): Panel {
   const reales = [...d.meses, ...d.caja].map((x) => x.mes).sort();

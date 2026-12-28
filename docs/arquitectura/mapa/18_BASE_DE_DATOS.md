@@ -873,3 +873,11 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 **Por qué.** El resultado, la caja y el balance dentro de Eventia, con las mismas cuentas de Clay (doc 29).
 
 **Estado.** Solo en el laboratorio desde el 27-12-2026. En producción, antes del motor.
+
+### 287 · El forecast se calcula solo (28-12-2026)
+
+**Qué hace.** La tabla `contabilidad_forecast` (reglas por empresa) y dos funciones: leer de los libros lo que el cálculo necesita y reemplazar la proyección de una vez.
+
+**Por qué.** El forecast sale cada día de lo cerrado, no de una foto (doc 29 §3.1).
+
+**Estado.** Solo en el laboratorio desde el 28-12-2026. En producción, después de la 286 y antes del motor; las reglas se cargan a mano.

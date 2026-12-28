@@ -13,6 +13,8 @@ export type PanelDeContabilidad = {
   meses: string[];
   mesEnCurso: string | null;
   carga: { origen: string; asientos: number; hechaEn: string } | null;
+  /** Cuándo se calculó el forecast; nulo si viene en el archivo. */
+  forecastEn?: string | null;
   resultado: Grupo[];
   caja: {
     grupos: Grupo[];

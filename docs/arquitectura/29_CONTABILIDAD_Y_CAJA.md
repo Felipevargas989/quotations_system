@@ -1,6 +1,6 @@
 # 29 · Contabilidad y caja
 
-28-12-2026. Rama `feature/contabilidad-y-caja`, migración 286. En el laboratorio.
+28-12-2026. Rama `feature/contabilidad-y-caja`, migraciones 286 y 287. En el laboratorio.
 
 ## 1. Qué es
 
@@ -23,6 +23,27 @@ Una sección propia, solo del administrador, con el resultado, la caja y el bala
 - **Bancos del balance**: lo que había al 1 de enero (`saldo_inicial`, porque Clay parte de cero) más los asientos más los movimientos sin asiento. Lo que salió sin respaldo se muestra en el activo como «Cargos del banco sin respaldo», así los bancos dicen lo que hay de verdad.
 - **Apertura**: la plata que había al partir el año va al patrimonio («Lo que había al partir el año»).
 
+### 3.1 El forecast que se calcula solo (28-12-2026, migración 287)
+
+Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:30), al cargar los libros y al abrir la pantalla si pasó más de una hora. Si falla, queda el anterior con su fecha. La cuenta está en `api-rest/src/contabilidad/forecast.ts`, función pura con sus pruebas.
+
+| Qué | De dónde sale |
+|---|---|
+| Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización |
+| Cobro de eventos | El saldo, 30 días después del último día; lo vencido, dentro de 15 días |
+| Cabañas | El saldo de las reservas confirmadas en Aloha, en pesos |
+| Costo directo | Un porcentaje de la venta por cuenta; el mobiliario sube con 120 personas o más |
+| Personal de eventos | Lo mayor entre los turnos asignados y un porcentaje de la venta |
+| Sueldos | Los contratos, cada uno hasta su último mes; se pagan el mes siguiente |
+| Gastos generales | El promedio de los meses cerrados; arriendo y contador, monto fijo |
+| Deuda con proveedores | Lo que dicen los libros, por nombre, dentro de 15 días |
+| IVA | El del mes, pagado el siguiente; lo que sobra se arrastra |
+
+- Las reglas viven en `contabilidad_forecast.parametros`, por empresa. **Traen sueldos: no van en el repositorio.** Sin reglas, o con `automatico` apagado, vale la proyección guardada.
+- En el mes en curso va solo lo que falta para llegar a lo esperado. Desde el 26 no se proyectan más pagos de ese mes.
+- Las compras decididas (sábanas, loza, sillas) van en `puntuales`. Sin eso, la inversión es cero.
+- **Límite:** un abono recibido después de la última carga baja el saldo por cobrar y todavía no está en la caja. Con libros de más de 7 días la pantalla lo avisa.
+
 ## 4. Lo que el balance todavía no trae
 
 El capital de la empresa, los bienes (la política de la casa manda todo a gasto), la deuda del convenio con Tesorería y las otras cuentas abiertas de 2025. La pantalla avisa las cuentas con el signo al revés y cualquier mes que no cuadre.
@@ -33,7 +54,7 @@ El capital de la empresa, los bienes (la política de la casa manda todo a gasto
 
 ## 6. Lo que sigue
 
-1. Forecast calculado cada día desde Eventia y Aloha; hoy es una foto que viene en el archivo.
+1. ~~Forecast calculado cada día desde Eventia y Aloha~~: hecho, §3.1.
 2. Lectura automática de Clay (falta su llave en el motor).
 3. Cerrar el mes con un botón, guardando el forecast para comparar.
 4. Banco directo (Fintoc u otra), conciliación y asientos en Eventia, y salida de Clay.

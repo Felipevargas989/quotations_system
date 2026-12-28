@@ -10,6 +10,8 @@ Estado: verificado contra el código el 28-12-2026 (rama `feature/contabilidad-y
 | `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → cuenta → nombres, con la columna del color de su estado |
 | `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
+| `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
+| `api-rest/src/contabilidad/forecast.service.ts` | Junta eventos, saldos, cabañas, turnos y libros, y guarda la proyección; `forecast-cron.service.ts`, cada día a las 05:30 |
 | `api-rest/src/contabilidad/contabilidad.repository.ts` | Llama las funciones de la base |
 
 ## 2. Endpoints (administrador, permiso y módulo `contabilidad`)
@@ -24,7 +26,12 @@ Estado: verificado contra el código el 28-12-2026 (rama `feature/contabilidad-y
 
 `contabilidad_cuentas`, `contabilidad_asientos`, `contabilidad_lineas`, `contabilidad_movimientos_banco` (lo del banco sin asiento), `contabilidad_proyeccion` y `contabilidad_cargas`. Funciones: `contabilidad_caja_detalle`, `contabilidad_panel`, `contabilidad_detalle` y `contabilidad_cargar`. Cerradas a la llave pública.
 
+Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se calculó), `contabilidad_para_el_forecast` y `contabilidad_guardar_forecast`.
+
 ## 4. Zonas de riesgo
+
+- **Si tocas** `PorFacturarService`, `SaldosDeEventosService` o `ReservasDeAlohaRepository.candidatas`, **se afecta** el forecast, **porque** sale de ahí.
+- **Si cambias** la glosa «cot. N» de los asientos de venta, **se afecta** la venta proyectada, **porque** así se sabe qué evento ya está en los libros.
 
 - **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
 - **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
