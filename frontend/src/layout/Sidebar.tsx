@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -22,8 +22,8 @@ import {
   FileSpreadsheet,
   Banknote,
   Calculator,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import {
   canAccessSection,
@@ -36,26 +36,17 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { getPorAtender } from "../services/conversaciones.service";
 import TuCuenta from "./TuCuenta";
+import { useMenuQueSeRepliega } from "./useMenuQueSeRepliega";
 
 // EL MENÚ FIJO CON TÍTULOS (28-12-2026, doc 29 §7). Felipe, sobre las listas
 // que se abrían: *"lo encuentro como un poquito tosco… me gusta este que usa
 // Aloha"*. En el computador queda siempre a la vista: títulos de sección y
 // todas las pantallas a un clic. Si no alcanza el alto se desliza la lista; el
-// logo y la cuenta quedan fijos. Se achica a puros íconos y recuerda cómo
-// quedó. En el celular se abre con las tres rayas, encima de la pantalla.
+// logo y la cuenta quedan fijos. Parte replegado a puros íconos y se abre al
+// acercar el mouse; las filas miden lo mismo en los dos tamaños, para que nada
+// se corra bajo el puntero. En el celular se abre con las tres rayas, encima de la pantalla.
 type Grupo = "Ventas" | "Operación" | "Finanzas";
 
-const LLAVE = "eventia.menu.chico";
-/** Con poco ancho parte achicado, salvo que ya se haya elegido. */
-const parteChico = () => {
-  try {
-    const guardado = localStorage.getItem(LLAVE);
-    if (guardado) return guardado === "si";
-  } catch {
-    // Sin memoria del navegador, por el ancho.
-  }
-  return window.innerWidth < 1280;
-};
 const CADA_MINUTO = 60_000;
 const esComputador = () =>
   window.matchMedia?.("(min-width: 1024px)").matches ?? false;
@@ -80,14 +71,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     return canAccessSection(userRole, section as any, permisos);
   };
 
-  const [chico, setChico] = useState(parteChico);
-  const cambiarTamano = () => {
-    setChico(!chico);
-    try {
-      localStorage.setItem(LLAVE, chico ? "no" : "si");
-    } catch {
-      // Sin memoria del navegador, dura hasta recargar.
-    }
+  const menu = useMenuQueSeRepliega();
+  const { chico, encima, fijo } = menu;
+  const alElegir = () => {
+    onClose();
+    menu.replegar();
   };
 
   // Los chats por atender (doc 28 §15 y §88). En el computador el menú está
@@ -338,20 +326,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       <Link
         key={item.name}
         to={item.href}
-        onClick={onClose}
+        onClick={alElegir}
         onMouseEnter={precargar}
         onFocus={precargar}
         aria-current={esActual(item) ? "page" : undefined}
         title={
-          conCandado
-            ? `${item.name}: no está incluido en tu plan`
-            : chico
-              ? item.name
-              : undefined
+          conCandado ? `${item.name}: no está incluido en tu plan` : undefined
         }
-        className={`relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium ${
-          chico ? "lg:justify-center lg:px-0 lg:py-2" : ""
-        } ${
+        className={`relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium lg:h-8 lg:px-3.5 ${
           esActual(item)
             ? "bg-white text-blue-700 shadow-sm ring-1 ring-gray-200"
             : conCandado
@@ -390,84 +372,99 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         />
       )}
 
-      <aside
-        aria-label="Menú"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-gray-200 bg-gray-100 transition-transform duration-300 ease-in-out lg:visible lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shrink-0 lg:translate-x-0 lg:self-start lg:transition-none ${
-          chico ? "lg:w-16" : "lg:w-60"
-        } ${isOpen ? "translate-x-0" : "invisible -translate-x-full"}`}
+      {/* El lugar que ocupa el menú en el computador: abierto con el mouse
+          no crece, así la pantalla no se mueve. */}
+      <div
+        className={`lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shrink-0 lg:self-start ${fijo ? "lg:w-60" : "lg:w-16"}`}
       >
-        <div
-          className={`flex items-center gap-2 px-4 pb-3 pt-4 ${chico ? "lg:justify-center lg:px-0" : ""}`}
+        <aside
+          ref={menu.caja}
+          aria-label="Menú"
+          onPointerEnter={menu.alEntrar}
+          onPointerLeave={menu.alSalir}
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-gray-200 bg-gray-100 transition-transform duration-300 ease-in-out lg:visible lg:absolute lg:translate-x-0 lg:transition-[width] lg:duration-150 ${
+            chico ? "lg:w-16" : "lg:w-60"
+          } ${encima ? "lg:shadow-xl" : ""} ${isOpen ? "translate-x-0" : "invisible -translate-x-full"}`}
         >
-          <span
-            className={`flex flex-1 items-center gap-2 ${chico ? "lg:hidden" : ""}`}
-          >
-            {/* 28-07 (pedido de Felipe): el MISMO logo de la landing
+          <div className="relative flex h-16 shrink-0 items-center gap-2 px-4">
+            <span className="flex flex-1 items-center gap-2">
+              {/* 28-07 (pedido de Felipe): el MISMO logo de la landing
                 nueva, para coherencia visual en todo el producto. */}
-            <svg
-              width="30"
-              height="30"
-              viewBox="0 0 64 64"
-              fill="none"
-              aria-label="Eventia"
-            >
-              <path d="M8 11 H41 L32 21 H8 Z" fill="#1597E5" />
-              <path d="M8 25 H35 L26 35 H8 Z" fill="#1597E5" />
-              <path
-                d="M11 41 L22 53 L49 24"
-                stroke="#0B1F33"
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="text-xl font-extrabold tracking-tight text-gray-900">
-              Eventia
+              <svg
+                width="30"
+                height="30"
+                viewBox="0 0 64 64"
+                fill="none"
+                aria-label="Eventia"
+              >
+                <path d="M8 11 H41 L32 21 H8 Z" fill="#1597E5" />
+                <path d="M8 25 H35 L26 35 H8 Z" fill="#1597E5" />
+                <path
+                  d="M11 41 L22 53 L49 24"
+                  stroke="#0B1F33"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span
+                className={`text-xl font-extrabold tracking-tight text-gray-900 ${chico ? "lg:hidden" : ""}`}
+              >
+                Eventia
+              </span>
             </span>
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar el menú"
-            className="rounded-md p-2 hover:bg-gray-200 lg:hidden"
-          >
-            <X size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={cambiarTamano}
-            aria-label={chico ? "Agrandar el menú" : "Achicar el menú"}
-            title={chico ? "Agrandar el menú" : "Achicar el menú"}
-            className="hidden rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 lg:block"
-          >
-            {chico ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar el menú"
+              className="rounded-md p-2 hover:bg-gray-200 lg:hidden"
+            >
+              <X size={20} />
+            </button>
+            <button
+              type="button"
+              onClick={menu.cambiarFijo}
+              aria-pressed={fijo}
+              aria-label="Dejar el menú fijo"
+              title={fijo ? "Que se repliegue solo" : "Dejar el menú fijo"}
+              className={`hidden rounded-md p-2 text-gray-600 hover:bg-gray-200 hover:text-gray-900 ${chico ? "" : "lg:block"}`}
+            >
+              {fijo ? <PinOff size={18} /> : <Pin size={18} />}
+            </button>
+            {/* Sin mouse (tableta o teclado), se abre desde el logo. */}
+            {chico && (
+              <button
+                type="button"
+                onClick={menu.abrir}
+                aria-label="Abrir el menú completo"
+                className="absolute inset-y-2 left-2 hidden w-12 rounded-lg hover:bg-gray-200/70 lg:block"
+              />
+            )}
+          </div>
 
-        <nav
-          ref={lista}
-          aria-label="Pantallas"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-0.5"
-        >
-          {secciones.map(({ grupo, items }) => (
-            <div key={grupo ?? "inicio"} role="group" aria-label={grupo}>
-              {grupo && (
-                <p
-                  className={`px-3 pb-1 pt-4 text-xs text-gray-600 ${chico ? "lg:hidden" : ""}`}
-                >
-                  {grupo}
-                </p>
-              )}
-              {grupo && chico && (
-                <hr className="mx-2 my-2 hidden border-gray-300 lg:block" />
-              )}
-              <div className="space-y-0.5">{items.map(enlace)}</div>
-            </div>
-          ))}
-        </nav>
+          <nav
+            ref={lista}
+            aria-label="Pantallas"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-0.5"
+          >
+            {secciones.map(({ grupo, items }) => (
+              <div key={grupo ?? "inicio"} role="group" aria-label={grupo}>
+                {grupo && (
+                  <p className="relative px-3 pb-1 pt-4 text-xs text-gray-600">
+                    <span className={chico ? "lg:invisible" : ""}>{grupo}</span>
+                    {chico && (
+                      <span className="absolute inset-x-2 top-5 hidden border-t border-gray-300 lg:block" />
+                    )}
+                  </p>
+                )}
+                <div className="space-y-0.5">{items.map(enlace)}</div>
+              </div>
+            ))}
+          </nav>
 
-        <TuCuenta chico={chico} alNavegar={onClose} />
-      </aside>
+          <TuCuenta chico={chico} alNavegar={alElegir} />
+        </aside>
+      </div>
     </>
   );
 }
