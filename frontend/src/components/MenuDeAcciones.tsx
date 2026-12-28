@@ -102,7 +102,7 @@ export default function MenuDeAcciones({
         aria-label={etiqueta}
         className={
           boton
-            ? `flex items-center gap-1.5 px-2 sm:px-3 ${grande ? "h-14" : "py-1.5"} text-sm font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${TONO[tono]}`
+            ? `flex items-center gap-1.5 px-2 sm:px-3 ${grande ? "h-14 bg-white" : "py-1.5"} text-sm font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${TONO[tono]}`
             : "p-1.5 text-gray-500 rounded-lg hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
         }
       >
