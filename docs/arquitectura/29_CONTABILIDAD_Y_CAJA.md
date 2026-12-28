@@ -58,7 +58,7 @@ Felipe: *"las cuentas por cobrar y por pagar deberían estar acá"* y *"mientras
 Felipe: *"no me convence el botón que diga solo 2026 porque debería decir este año… el todo forecast 2026 me parece muy malo como filtro"*, y sobre la maqueta: *"sí, prográmalo"*. Referentes mirados: Fathom y Float (lo real y lo proyectado en la misma tabla, con mes, trimestre o año aparte), Clay y QuickBooks.
 
 - **El período y el forecast son cosas distintas.** Lo que viene no es un filtro: se reconoce por su color y va a la derecha de la línea del mes en curso.
-- **Un solo control** con flechas: Este mes, Este trimestre, Este año, Próximos 6 meses, 6 meses atrás y 5 adelante (con este se abre), o los meses que se elijan. Los nombres siguen el calendario. La flecha salta un período del mismo largo, y se apaga si para ese lado no hay meses.
+- **Un solo control** con flechas: Este mes, Este trimestre, Este año, Próximos 6 meses, 6 atrás y 5 adelante (con este se abre), o los meses que se elijan. Los nombres siguen el calendario. La flecha salta un período del mismo largo, y se apaga si para ese lado no hay meses.
 - **Ver por** mes, trimestre o año cambia las columnas y el gráfico, no el período. Un trimestre o un año a medias muestra sus meses («Abr a may 27»), nunca pasa por completo.
 - **Un saldo no se suma.** En la caja, el Total de «Saldo al partir» es el de la apertura y el de «Saldo en el banco», el del cierre; antes se sumaban los saldos de todos los meses. El balance muestra siempre el cierre.
 - Cada tarjeta separa lo cerrado de lo que va del mes en curso en adelante. «Saldo más bajo» sigue mirando mes a mes aunque se vea por año.

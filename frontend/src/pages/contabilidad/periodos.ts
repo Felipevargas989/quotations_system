@@ -56,7 +56,7 @@ export const periodosDeSiempre = (
   { nombre: "Este trimestre", ...delTrimestre(hoy) },
   { nombre: "Este año", ...delAnio(hoy) },
   { nombre: "Próximos 6 meses", desde: hoy, hasta: sumarMeses(hoy, 5) },
-  { nombre: "6 meses atrás y 5 adelante", ...alrededorDe(hoy) },
+  { nombre: "6 atrás y 5 adelante", ...alrededorDe(hoy) },
 ];
 
 export const lugaresDe = (meses: readonly string[], p: Periodo): number[] =>
