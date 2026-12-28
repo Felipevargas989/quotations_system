@@ -407,7 +407,7 @@ prográmalo"*.
 | # | Decisión |
 |---|---|
 | C1 | La caja de recepción **suma sola** los pagos de cabañas registrados en Aloha **mientras está abierta**. |
-| C2 | Cuentan solo los de mesón: método `card` (tarjeta) y `cash` (efectivo). `bank_transfer` (la transferencia, la recibe la oficina) y `aloha` (el pago web) no pasan por la caja. |
+| C2 | Cuentan solo los de mesón: método `card` (tarjeta) y `cash` (efectivo). `bank_transfer` (la transferencia, la recibe la oficina) y `aloha` (el pago web) no pasan por la caja. Desde el 28-12-2026 la transferencia sí entra (§7.5). |
 | C3 | Cada pago va al turno abierto **al llegar el aviso**. Sin caja abierta, queda guardado sin turno y no cuenta en ninguna. |
 | C4 | Aloha anota «tarjeta» sin decir débito o crédito: las tarjetas llenan **primero el crédito declarado** que Eventia no explica y el resto va a débito. El total siempre calza. |
 | C5 | La boleta de la cabaña (la que sale de una solicitud con `aloha_reserva_id`) **ya no cuenta plata**: su plata va por el pago. Sigue en «Lo vendido» por ítem y en la lista de documentos con la nota «cabaña: la plata va por el pago de Aloha». |
@@ -673,8 +673,16 @@ no separa débito de crédito y que su API no va a traer los pagos.
 |---|---|
 | Efectivo (`cash`) | Entra solo |
 | Tarjeta (`card`) | Entra solo; recepción marca débito o crédito |
-| Transferencia, pago web, canal, otra moneda | No pasa por la caja, como antes |
+| Transferencia (`bank_transfer`) | Entra sola, sin marcar nada |
+| Pago web, canal, otra moneda | No pasa por la caja, como antes |
 | Abono de una reserva futura | Entra solo, aunque llegue después de los 14 días que se ven |
+
+**La transferencia** partió afuera y entró ese mismo día (Felipe: *"¿por qué
+transferencia no entra? Si finalmente igual estamos informando"* y *"Sí,
+agrégalas"*). La regla C2 del §6 suponía que la recibía la oficina. Medido en
+Aloha: las últimas 7 miradas las anotó recepción, y el 27-12 informó al cerrar
+$403.400, justo los dos abonos de ese día. Que cuadre dice que se anotó e
+informó lo mismo; que la plata llegó se ve en el banco.
 
 **De dónde sale.** El aviso (`booking.payment_registered`) dice que hubo un
 pago y cuál (`data.transaction_id`); el conector (`get_bookings`) dice cuánto
@@ -699,11 +707,11 @@ y con qué. Cada pago leído deja una sola fila en `pagos_de_aloha`, con
    aprobado, vuelve a revisión (doc 19 §9.89).
 2. **El turno** es el que estaba abierto al recibir el aviso. Con fecha de una
    caja ya cerrada, queda por decidir en esa.
-3. **Ningún peso dos veces.** Lo cobrado a mano en el mesón (efectivo y
-   tarjeta, sin transferencia ni lo comprado aparte) cubre lo que llega de
-   Aloha hasta su monto, aunque se haya partido distinto: 222.000 + 30.000 en
-   Aloha y 252.000 en Eventia son lo mismo. Si no calza y la reserva queda
-   pagada de más, espera con el motivo `doble`.
+3. **Ningún peso dos veces.** Lo cobrado a mano (sin lo comprado aparte)
+   cubre lo que llega de Aloha hasta su monto: efectivo y tarjeta juntos, la
+   transferencia solo a otra transferencia. Vale aunque se haya partido
+   distinto: 222.000 + 30.000 en Aloha y 252.000 en Eventia son lo mismo. Si
+   no calza y la reserva queda pagada de más, espera con el motivo `doble`.
 4. **Si recepción igual lo anota a mano**, y ese monto ya entró hoy, 409: «ya
    entró solo desde Aloha». Al quitar un pago a mano, el de Aloha que cubría
    toma su lugar.
@@ -711,7 +719,9 @@ y con qué. Cada pago leído deja una sola fila en `pagos_de_aloha`, con
    y entra el otro; con la caja cerrada, si es el mismo día, monto y medio, no
    cambia nada. La marca de débito o crédito se mantiene.
 6. **Lo que se paga antes del día de llegada** ya está en `pagado_antes`: se
-   muestra, y no se resta otra vez de lo que falta.
+   muestra, y no se resta otra vez de lo que falta. Al revés, la transferencia
+   que ya suma por la caja no se agrega a `pagado_antes` cuando el conector
+   lee la reserva (`transferenciaEnLaCaja`).
 
 **Si Aloha no contesta**, el aviso queda guardado y se reintenta al abrir
 «Cabañas» o la caja, al cerrarla (espera a lo más 8 segundos) y cada cinco
