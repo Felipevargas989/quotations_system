@@ -97,9 +97,12 @@ títulos de sección y las 18 pantallas a un clic:
 - **En el computador** (1.024 px o más) va fijo a la izquierda y ya no hay barra
   de arriba. Si no alcanza el alto, *"podís scrollear hacia abajo"*: se desliza
   la lista; el logo y la cuenta quedan fijos.
-- **Se achica a puros íconos** con el botón de al lado del logo, y cada
-  navegador recuerda cómo quedó (`eventia.menu.chico`). Con menos de 1.280 px
-  parte achicado.
+- **Se repliega solo** (`useMenuQueSeRepliega.ts`): *"siento que perdimos un
+  poquito de espacio… ¿se podrá replegar solo?"*. Parte como una franja de
+  íconos (64 px); al acercar el mouse se abre ENCIMA de la pantalla, sin
+  moverla, y se cierra al alejarlo o al elegir. Con la chinche queda fijo y
+  cada navegador lo recuerda (`eventia.menu.fijo`). En una tableta se abre
+  tocando el logo.
 - **En el celular** se abre con las tres rayas, encima de la pantalla.
 - **Tu cuenta** (`frontend/src/layout/TuCuenta.tsx`: Mi cuenta, Mi empresa,
   Cerrar sesión) va al pie del menú.

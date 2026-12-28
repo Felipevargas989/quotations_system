@@ -50,7 +50,7 @@ export default function TuCuenta({
 
   return (
     <div
-      className="border-t border-gray-200 p-2"
+      className="border-t border-gray-200 p-2 lg:pl-1"
       title={user.email}
       onMouseEnter={precargar}
     >
