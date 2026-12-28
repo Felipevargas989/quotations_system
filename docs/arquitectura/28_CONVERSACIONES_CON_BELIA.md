@@ -2757,3 +2757,19 @@ arrienda de una»*.
   pedía justo esa noche.
 
 El sábado salió en los PR #619, #621 y #622; el viernes, en la rama `viernes-suelto`, sin migración.
+
+## 96. El recordatorio con su valor, y a quien corresponde (27-12-2026)
+
+De 21 recordatorios de cabaña del 27-12, 6 fueron a quien solo saludó o preguntaba por otra cosa: el
+saludo de Bela («¿alojar en cabaña, venir por el día o hacer un evento?») contaba como hablar de cabaña.
+
+| En qué quedó (§51 y §85) | Recordatorio |
+|---|---|
+| Sus fechas, y Aloha dice que sigue libre | «La cabaña para 4 personas del 9 al 11 de enero sigue libre: $260.000 las dos noches, con desayuno. ¿Se la dejamos lista?» |
+| Cabaña, sin una fecha con cupo | «¿Siguen buscando cabaña? Cuéntennos qué días les acomodan y cuántos son…» |
+| Solo saludó o preguntó por otra cosa | «¿Les podemos ayudar con algo más de su consulta?» |
+
+- **El valor es el total de solo desayuno que da Aloha en ese momento.** Si no viene, sale el segundo.
+- La pregunta que ofrece la cabaña junto a venir por el día no cuenta (`hablaDeCabana`, en `que-toca.ts`).
+
+Rama `recordatorio-con-valor`, sin migración.

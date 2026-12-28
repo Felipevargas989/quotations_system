@@ -100,7 +100,12 @@ export const queToca = (
 };
 
 export const RECUERDA_LA_CABANA =
-  'Hola, ¿siguen interesados en la cabaña? Si prefieren otra fecha o tienen alguna duda, escríbannos por aquí y lo vemos.';
+  'Hola 💛 ¿Siguen buscando cabaña? Cuéntennos qué días les acomodan y cuántos son, y les decimos qué nos queda libre.';
+
+/** Preguntar «¿alojar en cabaña, venir por el día o hacer un evento?» no es
+ *  hablar de cabaña: el cliente todavía no dice qué busca (§96). */
+const hablaDeCabana = (texto: string | null) =>
+  /cabaña/i.test((texto ?? '').replace(/¿[^?]*por el d[ií]a[^?]*\?/gi, ''));
 
 /** «del 15 al 18 de enero», «del 30 de enero al 2 de febrero». */
 const deTalATal = (llegada: string, salida: string) => {
@@ -114,13 +119,23 @@ const deTalATal = (llegada: string, salida: string) => {
   return `del ${dia(llegada, !mismoMes)} al ${dia(salida, true)}`;
 };
 
-/** Con sus fechas: solo después de mirar en Aloha que sigue libre (§85). */
+const CUANTAS = ['', '', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete'];
+
+/** Con sus fechas y el total que da Aloha en ese momento, solo si sigue libre
+ *  (§85 y §96). */
 export const recuerdaQueSigueLibre = (
   cabana: string,
   llegada: string,
   salida: string,
-): string =>
-  `Hola, la ${cabana.toLowerCase()} ${deTalATal(llegada, salida)} sigue libre. ¿Se la dejamos lista?`;
+  total: number,
+): string => {
+  const noches = Math.round(
+    (Date.parse(salida) - Date.parse(llegada)) / (24 * HORA),
+  );
+  const porCuantas =
+    noches === 1 ? 'la noche' : `las ${CUANTAS[noches] ?? noches} noches`;
+  return `Hola 💛 La ${cabana.toLowerCase()} ${deTalATal(llegada, salida)} sigue libre: $${total.toLocaleString('es-CL')} ${porCuantas}, con desayuno. ¿Se la dejamos lista?`;
+};
 
 /** Lo que se le escribe, o null si lo último nuestro no le pedía nada. Son
  *  textos fijos: no gastan IA ni pueden inventar un valor. */
@@ -149,7 +164,7 @@ export const recordatorio = (
     )
   )
     return null;
-  return nuestros.slice(-3).some((m) => /cabaña/i.test(m.texto ?? ''))
+  return nuestros.slice(-3).some((m) => hablaDeCabana(m.texto))
     ? RECUERDA_LA_CABANA
     : 'Hola, ¿les podemos ayudar con algo más de su consulta? Escríbannos por aquí y lo vemos.';
 };
