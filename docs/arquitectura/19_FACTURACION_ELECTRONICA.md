@@ -5206,6 +5206,9 @@ por producto, y la boleta de una cabaña repetía su pago.
 5. **Lo que no tiene medio** va en una fila aparte, para elegirlo.
 6. **Lo corregido**, con quién y cuándo, en «Ver los cambios», plegado. Las
    pulseras salen solo si no calzan. Con la caja abierta nada se toca.
+7. **Los pagos de Aloha que cambian con la caja cerrada** (28-12-2026, doc 26
+   §7.5, migración 288) van arriba, en «Falta decidir». Sin decidirlos no se
+   aprueba.
 
 **La venta dividida** se guarda en `turnos_de_caja.ventas_divididas`, no en la
 boleta, que dice un solo medio: el de la parte más grande. Manda la última de
