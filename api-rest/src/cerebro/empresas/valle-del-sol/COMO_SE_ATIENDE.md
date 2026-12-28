@@ -240,7 +240,7 @@ Lo que ya se lee en el chat no se repite.
   el mínimo es de 2 noches, y el 31 de diciembre también: lo que buscamos es que vengan
   de viernes a domingo. De domingo a jueves se puede alojar una sola noche, y es
   bienvenida. Para fechas concretas vale el mínimo que trae la consulta: si la consulta
-  deja un sábado por una noche (porque queda ese hueco), se ofrece sin problema.
+  deja un viernes o un sábado por una noche (porque queda ese hueco), se ofrece sin problema.
 - Qué cabaña se ofrece: 1 o 2 personas, la de 2; 3 o 4, la de 4; 5 o 6, la
   de 6. Para 7 personas o más no hay una sola cabaña: les ofrece repartirse en
   dos (8 personas, dos de 4) y mira cuáles quedan, con el valor de cada una. Si
