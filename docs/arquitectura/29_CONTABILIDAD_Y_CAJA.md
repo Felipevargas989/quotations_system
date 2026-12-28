@@ -1,6 +1,6 @@
 # 29 · Contabilidad y caja
 
-28-12-2026. Rama `feature/contabilidad-y-caja`, migraciones 286 y 287. En producción desde el 28-12-2026.
+28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026.
 
 ## 1. Qué es
 
@@ -46,12 +46,23 @@ Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:
 
 ### 3.2 Por cobrar y por pagar (28-12-2026, migración 287)
 
-Felipe: *"las cuentas por cobrar y por pagar deberían estar acá"* y *"mientras traigamos los datos desde Clay, luego hacemos lo otro"* (Fintoc y facturacion.cl). Dos tarjetas que abren su lista; no cambian con «Desde» y «Hasta».
+Felipe: *"las cuentas por cobrar y por pagar deberían estar acá"* y *"mientras traigamos los datos desde Clay, luego hacemos lo otro"* (Fintoc y facturacion.cl). Dos tarjetas que abren su lista; no cambian con el período.
 
 - **Por cobrar**: los eventos ya hechos con saldo, desde Eventia, porque Clay solo conoce lo facturado. Vence 30 días después del último día. Cada evento lleva a su ficha de Post-Venta.
 - **Por pagar**: la deuda de cada proveedor según los libros, con el mes en que se le paga. Al cambiarlo se mueve la caja en el acto; «Sin fecha» la saca de la caja. Lo elegido (`contabilidad_forecast.pagos`) se respeta en los cálculos que siguen; un mes que ya pasó vuelve a 15 días.
 - **Provisiones** (`parametros.provisiones`): lo que se debe sin factura, como el arriendo, se muestra aparte.
 - Las listas son la foto del último cálculo (`contabilidad_forecast.cuentas`).
+
+### 3.3 El período (28-12-2026)
+
+Felipe: *"no me convence el botón que diga solo 2026 porque debería decir este año… el todo forecast 2026 me parece muy malo como filtro"*, y sobre la maqueta: *"sí, prográmalo"*. Referentes mirados: Fathom y Float (lo real y lo proyectado en la misma tabla, con mes, trimestre o año aparte), Clay y QuickBooks.
+
+- **El período y el forecast son cosas distintas.** Lo que viene no es un filtro: se reconoce por su color y va a la derecha de la línea del mes en curso.
+- **Un solo control** con flechas: Este mes, Este trimestre, Este año, Próximos 6 meses, 6 atrás y 5 adelante (con este se abre), o los meses que se elijan. Los nombres siguen el calendario. La flecha salta un período del mismo largo, y se apaga si para ese lado no hay meses.
+- **Ver por** mes, trimestre o año cambia las columnas y el gráfico, no el período. Un trimestre o un año a medias muestra sus meses («Abr a may 27»), nunca pasa por completo.
+- **Un saldo no se suma.** En la caja, el Total de «Saldo al partir» es el de la apertura y el de «Saldo en el banco», el del cierre; antes se sumaban los saldos de todos los meses. El balance muestra siempre el cierre.
+- Cada tarjeta separa lo cerrado de lo que va del mes en curso en adelante. «Saldo más bajo» sigue mirando mes a mes aunque se vea por año.
+- La cuenta está en `frontend/src/pages/contabilidad/periodos.ts`, con sus pruebas.
 
 ## 4. Lo que el balance todavía no trae
 

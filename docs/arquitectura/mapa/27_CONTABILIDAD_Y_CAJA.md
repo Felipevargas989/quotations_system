@@ -9,6 +9,7 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `frontend/src/pages/contabilidad/ContabilidadPage.tsx` | La pantalla: período, tarjetas, gráfico y pestañas Resultado, Caja y Balance |
 | `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → cuenta → nombres, con la columna del color de su estado |
 | `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
+| `frontend/src/pages/contabilidad/periodos.ts` y `SelectorDePeriodo.tsx` | Qué período se mira, sus flechas y cómo se juntan los meses en trimestres o años (con pruebas; doc 29 §3.3) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
 | `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
 | `api-rest/src/contabilidad/cuentas.ts` y `PorCobrarYPorPagar.tsx` | Lo por cobrar y lo por pagar, por nombre (doc 29 §3.2) |
