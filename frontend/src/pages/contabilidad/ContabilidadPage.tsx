@@ -211,7 +211,11 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
   const salio = meses.map((_, i) =>
     suma(lineas.map((l) => Math.min(l.valores[i], 0))),
   );
-  const bajo = elegidos.reduce((a, b) =>
+  // El más bajo de lo que viene; lo pasado, solo si es lo único elegido.
+  const porVenir = elegidos.filter(
+    (i) => !mesEnCurso || meses[i] >= mesEnCurso,
+  );
+  const bajo = (porVenir.length ? porVenir : elegidos).reduce((a, b) =>
     caja.saldo[b] < caja.saldo[a] ? b : a,
   );
 
