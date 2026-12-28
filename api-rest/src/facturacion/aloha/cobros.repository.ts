@@ -5,7 +5,7 @@ import type { PagoRegistrado } from './cobro';
 import type { ConceptoCobrado } from './conceptos';
 
 const COLUMNAS =
-  'id, reserva_id, monto, medio, registrado_en, registrado_por_nombre, turno_de_caja_id, conceptos';
+  'id, reserva_id, monto, medio, registrado_en, registrado_por_nombre, turno_de_caja_id, conceptos, origen, entrada, motivo';
 
 export interface PagoNuevo {
   company_id: number;
@@ -33,7 +33,9 @@ export class CobrosRepository {
     return this.supabase.client;
   }
 
-  /** Sin los quitados. */
+  /** Lo que pagó el huésped, sin lo quitado: lo que registró recepción y lo
+   *  que entró solo desde Aloha (§7.5), sume o no todavía en una caja. Lo
+   *  que ya estaba registrado a mano no viene dos veces. */
   async pagos(
     companyId: number,
     reservas: string[],
@@ -43,7 +45,9 @@ export class CobrosRepository {
       .from('pagos_de_aloha')
       .select(COLUMNAS)
       .eq('company_id', companyId)
-      .eq('origen', 'eventia')
+      .or(
+        'origen.eq.eventia,entrada.in.(en_caja,sin_caja,por_revisar,descartado)',
+      )
       .is('revertido_en', null)
       .in('reserva_id', reservas)
       .order('registrado_en', { ascending: true });

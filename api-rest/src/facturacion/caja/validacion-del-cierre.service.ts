@@ -3,8 +3,10 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { User } from 'src/users/entities/user.entity';
+import { EntradaAutomaticaService } from '../aloha/entrada-automatica.service';
 import { textoLimpio } from '../archivo/texto';
 import type {
   CorregirPagoDeCabanaDto,
@@ -36,6 +38,8 @@ export class ValidacionDelCierreService {
     private readonly repo: CajaRepository,
     private readonly caja: CajaService,
     private readonly medios: CorreccionesDeMedioService,
+    // Doc 26 §7.5: los pagos de Aloha que llegaron con la caja cerrada.
+    @Optional() private readonly entrada?: EntradaAutomaticaService,
   ) {}
 
   /** Lo validado en un medio; sin monto, vuelve a lo informado. */
@@ -112,6 +116,17 @@ export class ValidacionDelCierreService {
     return this.caja.cierre(user, id);
   }
 
+  /** Doc 26 §7.5: un pago de Aloha que llegó, o se anuló, con la caja ya
+   *  cerrada. Si cambia lo que suma, lo aprobado vuelve a revisión. */
+  async decidirPago(user: User, id: number, pagoId: number, suma: boolean) {
+    const turno = await this.cerradaO409(user.company_id, id);
+    if (!this.entrada)
+      throw new NotFoundException('Ese pago ya se había decidido');
+    if (await this.entrada.decidir(user, id, pagoId, suma))
+      await volverARevisar(this.repo, user, turno);
+    return this.caja.cierre(user, id);
+  }
+
   /** Aprobar, aprobar con diferencia o dejar observada. Sin resultado (la
    *  pantalla de antes) lo dice la diferencia. */
   async revisar(user: User, id: number, dto: RevisarCierreDto) {
@@ -120,7 +135,11 @@ export class ValidacionDelCierreService {
       id,
       'Solo se revisa una caja cerrada',
     );
-    const { cuadre } = await this.caja.cierre(user, id);
+    const { cuadre, por_decidir } = await this.caja.cierre(user, id);
+    if (dto.resultado !== 'observada' && por_decidir?.length)
+      throw new ConflictException(
+        'Falta decidir los pagos de Aloha que llegaron después del cierre',
+      );
     // Por medio, no por el total: débito y crédito se pueden compensar.
     const cuadra = cuadre.lineas.every((l) => l.diferencia === 0);
     const nota = textoLimpio(dto.nota) || null;

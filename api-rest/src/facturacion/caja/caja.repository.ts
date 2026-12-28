@@ -108,6 +108,8 @@ export interface PagoDeAlohaDelTurno {
   metodo: string;
   medio: PagoParaCuadrar['medio'];
   registrado_en: string;
+  /** Doc 26 §7.5: «aloha», entró solo. */
+  origen?: 'aloha' | 'eventia';
   /** Qué se cobró (doc 26 §7.3). */
   conceptos?: ConceptoCobrado[] | null;
   /** §9.89: dividido en varios medios; nulo, entero con `medio`. */
@@ -141,6 +143,11 @@ const enTrozos = <T>(xs: T[]) =>
   Array.from({ length: Math.ceil(xs.length / TROZO) }, (_, i) =>
     xs.slice(i * TROZO, (i + 1) * TROZO),
   );
+
+/** Los pagos de cabañas que suman en la caja (doc 26 §7 y §7.5): lo que una
+ *  persona registró en Eventia y, de lo que llega de Aloha, solo lo que
+ *  entró a ese turno. */
+const CUENTAN = 'origen.eq.eventia,entrada.eq.en_caja';
 
 const MOVIMIENTO =
   'id, turno_id, tipo, monto, motivo, creado_por_nombre, created_at, medio, despues_del_cierre, pago_grupo, cambios, anulado_en, anulado_por_nombre';
@@ -463,13 +470,11 @@ export class CajaRepository {
     const { data, error } = await this.db
       .from('pagos_de_aloha')
       .select(
-        'id, reserva_id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en, conceptos, partes, cambios',
+        'id, reserva_id, turno_de_caja_id, codigo, huesped, cabana, monto, metodo, medio, registrado_en, conceptos, partes, cambios, origen',
       )
       .eq('company_id', companyId)
       .in('turno_de_caja_id', turnoIds)
-      // Doc 26 §7: cuenta lo que una persona registró en Eventia; un pago
-      // que algún día llegue en un aviso de Aloha no se suma otra vez.
-      .eq('origen', 'eventia')
+      .or(CUENTAN)
       .not('medio', 'is', null)
       .is('revertido_en', null)
       .order('registrado_en', { ascending: true });
@@ -577,7 +582,7 @@ export class CajaRepository {
       .update(cambio)
       .eq('company_id', companyId)
       .eq('turno_de_caja_id', turnoId)
-      .eq('origen', 'eventia')
+      .or(CUENTAN)
       .eq('id', id)
       .is('revertido_en', null)
       .select('id');

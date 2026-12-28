@@ -19,6 +19,7 @@ import {
   CerrarCajaDto,
   CorregirMedioDto,
   CorregirPagoDeCabanaDto,
+  DecidirPagoDeAlohaDto,
   GastoDeCajaDto,
   IngresoDeCajaDto,
   LoVendidoQueryDto,
@@ -255,6 +256,20 @@ export class CajaController {
     @CurrentUser() user: User,
   ) {
     return this.validacion.corregirPago(user, id, pagoId, dto);
+  }
+
+  /** Doc 26 §7.5: un pago de Aloha que llegó, o se anuló, con esta caja ya
+   *  cerrada: si suma o no. */
+  @Permiso('caja_revision')
+  @Post('cierres/:id/pagos-de-cabanas/:pagoId/decidir')
+  @Roles(...ADMIN_ONLY)
+  decidirPago(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('pagoId', ParseIntPipe) pagoId: number,
+    @Body() dto: DecidirPagoDeAlohaDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.validacion.decidirPago(user, id, pagoId, dto.suma);
   }
 
   /** §9.89: aprobar, aprobar con diferencia o dejar observada. */

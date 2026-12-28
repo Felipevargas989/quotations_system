@@ -119,4 +119,19 @@ describe('lo registrado en el turno, uno por uno (§9.87)', () => {
     expect(detalle({ ...pago, conceptos })).toBe('Tinaja');
     expect(detalle(pago)).toBe('VDSQ-000992');
   });
+
+  it('la tarjeta que entró de Aloha se marca; un abono dice «al check-in» (doc 26 §7.5)', () => {
+    const una = (p: Partial<PagoDeAlohaDelTurno>) =>
+      entradasDelTurno([{ ...pago, ...p }], [], () => 'al_check_in')[0];
+    const deAloha = { origen: 'aloha' as const, medio: 'tarjeta' as const };
+    expect(una(deAloha)).toMatchObject({
+      tarjeta_de: 1,
+      documento: 'al_check_in',
+    });
+    expect(una({ ...deAloha, medio: 'efectivo' }).tarjeta_de).toBeUndefined();
+    expect(una({}).tarjeta_de).toBeUndefined();
+    const nada = { por_pedir: 0, pide_monto: false, en_camino: false };
+    expect(estadoDeLaCabana({ ...nada, boleteado: 0 })).toBe('al_check_in');
+    expect(estadoDeLaCabana({ ...nada, boleteado: 1 })).toBe('emitida');
+  });
 });

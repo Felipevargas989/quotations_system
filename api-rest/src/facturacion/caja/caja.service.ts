@@ -16,6 +16,8 @@ import { hoyEnChile } from '../../oportunidades/analisis/comun';
 import { textoLimpio } from '../archivo/texto';
 // Import de verdad (no `import type`): Nest inyecta por la clase, y con
 // `import type` la pieza opcional llega vacía sin avisar.
+import type { PagoPorDecidir } from '../aloha/entrada-automatica.repository';
+import { EntradaAutomaticaService } from '../aloha/entrada-automatica.service';
 import { PulserasService } from '../pulseras/pulseras.service';
 import { SolicitudesRepository } from '../solicitudes/solicitudes.repository';
 import { compararApertura, turnoAnteriorEn } from './apertura';
@@ -123,6 +125,8 @@ export class CajaService {
     @Optional() private readonly pulseras?: PulserasService,
     // §9.87: lo registrado en el turno, uno por uno.
     @Optional() private readonly entradas?: EntradasDelTurnoService,
+    // Doc 26 §7.5: los pagos de cabañas que entran solos desde Aloha.
+    @Optional() private readonly aloha?: EntradaAutomaticaService,
   ) {
     this.logger.setContext(CajaService.name);
   }
@@ -162,8 +166,13 @@ export class CajaService {
    *  cuánto sencillo, sus movimientos y lo que registró, uno por uno
    *  (§9.87). Sin sumas ni lo esperado (cierre ciego). */
   async estado(user: User) {
+    const sinLeer = (await this.aloha?.ponerAlDia(user.company_id)) ?? 0;
     const turno = await this.repo.turnoAbierto(user.company_id);
-    if (!turno) return { abierta: null };
+    if (!turno) {
+      // Lo cobrado con la caja cerrada: para que no lo cuenten como sencillo.
+      const esperando = await this.aloha?.esperando(user.company_id);
+      return { abierta: null, ...(esperando ? { esperando } : {}) };
+    }
     const [movimientos, cuentaPulseras, entradas] = await Promise.all([
       this.repo.movimientos(user.company_id, [turno.id]),
       this.pideLasPulseras(user.company_id),
@@ -172,6 +181,7 @@ export class CajaService {
     return {
       // §9.49: solo si se cuentan, nunca cuántas debería tener (ciego).
       cuenta_pulseras: cuentaPulseras,
+      ...(sinLeer ? { sin_leer: sinLeer } : {}),
       abierta: {
         id: turno.id,
         abierta_por_nombre: turno.abierta_por_nombre,
@@ -217,9 +227,18 @@ export class CajaService {
     };
   }
 
+  /** Doc 26 §7.5: los pagos de Aloha que esperan decisión en esos cierres. */
+  private porDecidir(companyId: number, ids: number[]) {
+    return (
+      this.aloha?.porDecidir(companyId, ids) ??
+      Promise.resolve<PagoPorDecidir[]>([])
+    );
+  }
+
   async abrir(user: User, dto: AbrirCajaDto) {
+    let turno: TurnoDeCaja;
     try {
-      await this.repo.abrir({
+      turno = await this.repo.abrir({
         company_id: user.company_id,
         abierta_por: user.id ?? null,
         abierta_por_nombre: nombreDelPerfil(user),
@@ -231,6 +250,7 @@ export class CajaService {
       throw error;
     }
     this.logger.info(`caja de recepción abierta (empresa ${user.company_id})`);
+    await this.aloha?.alAbrir(user.company_id, turno.id);
     return this.estado(user);
   }
 
@@ -280,6 +300,7 @@ export class CajaService {
     const cuentaPulseras = await this.pideLasPulseras(user.company_id);
     if (cuentaPulseras && dto.pulseras == null)
       throw new BadRequestException('Falta cuántas pulseras te quedan');
+    await this.aloha?.antesDeCerrar(user.company_id);
     const cerrado = await this.repo.cerrar(user.company_id, turno.id, {
       ...(cuentaPulseras ? { pulseras_contadas: dto.pulseras ?? null } : {}),
       cerrada_por: user.id ?? null,
@@ -533,10 +554,11 @@ export class CajaService {
       (t) => idsVisibles.has(t.id) || enLaVentana(t),
     );
     const ids = aCuadrar.map((t) => t.id);
-    const [documentos, movimientos, pagos] = await Promise.all([
+    const [documentos, movimientos, pagos, porDecidir] = await Promise.all([
       this.delTurno(companyId, ids),
       this.repo.movimientos(companyId, ids),
       this.repo.pagosDeAloha(companyId, ids),
+      this.porDecidir(companyId, ids),
     ]);
     // §9.58: lo que cada turno abrió de más sobre el cierre anterior se le
     // anota a ESE cierre: su «falta» de efectivo no fue plata perdida.
@@ -569,6 +591,9 @@ export class CajaService {
             vendido: c.vendido,
             declarado: c.declarado,
             diferencia: c.diferencia,
+            // Doc 26 §7.5: pagos de Aloha que esperan decisión.
+            por_decidir: porDecidir.filter((p) => p.turno_de_caja_id === t.id)
+              .length,
             diferencias: c.lineas
               .filter((l) => l.diferencia != null && l.diferencia !== 0)
               .map((l) => ({ medio: l.medio, diferencia: l.diferencia })),
@@ -600,6 +625,7 @@ export class CajaService {
       pulseras,
       apertura,
       pagos,
+      porDecidir,
     ] = await Promise.all([
       this.delTurno(companyId, [id]),
       this.repo.movimientos(companyId, [id]),
@@ -608,6 +634,7 @@ export class CajaService {
       this.pulserasDelCierre(companyId, id),
       this.aperturaDe(companyId, turno),
       this.repo.pagosDeAloha(companyId, [id]),
+      this.porDecidir(companyId, [id]),
     ]);
     const c = cuadrar(turno, documentos, movimientos, pagos);
     return {
@@ -634,6 +661,19 @@ export class CajaService {
         conceptos: p.conceptos ?? null,
         partes: p.partes ?? null,
         cambios: p.cambios ?? [],
+      })),
+      // Doc 26 §7.5: los de Aloha que llegaron, o se anularon, con esta caja
+      // ya cerrada. No cambian nada hasta que quien revisa decida.
+      por_decidir: porDecidir.map((p) => ({
+        id: p.id,
+        codigo: p.codigo,
+        huesped: p.huesped,
+        cabana: p.cabana,
+        monto: p.monto,
+        medio: p.medio,
+        registrado_en: p.registrado_en,
+        pagado_el: p.pagado_el,
+        porque: p.anulacion === 'pendiente' ? ('anulado' as const) : p.motivo,
       })),
       // §9.89: cada validación y cada decisión, para el historial.
       validaciones: turno.validaciones ?? [],
