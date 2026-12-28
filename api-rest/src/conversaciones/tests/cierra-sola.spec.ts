@@ -144,6 +144,15 @@ describe('lo que se le escribe', () => {
       ),
     ).not.toBeNull();
   });
+  it.each([
+    'Hola 💛 ¿Qué te gustaría saber: alojar en cabaña, venir por el día o hacer un evento?',
+    'Desde mañana atendemos normal. ¿Querían venir por el día o alojar en cabaña?',
+  ])('ofrecerle la cabaña entre otras cosas no es que la busque', (t) => {
+    expect(recordatorio([nuestro(t)], [])).toContain('algo más de su consulta');
+    expect(
+      recordatorio([nuestro(t), nuestro('¿Para qué fecha la cabaña?')], []),
+    ).toContain('¿Siguen buscando cabaña?');
+  });
   it('si no le preguntamos nada, no se le escribe', () => {
     expect(recordatorio([nuestro('Estamos en Quillón.')], [])).toBeNull();
   });
@@ -153,7 +162,13 @@ describe('«sigue libre» (§85)', () => {
   const ESTADIA = { llegada: '2099-01-15', salida: '2099-01-18', personas: 4 };
   const LIBRE = {
     cabanas: [
-      { cabana: 'Cabaña para 4 personas', opciones: [{ total: 390000 }] },
+      {
+        cabana: 'Cabaña para 4 personas',
+        opciones: [
+          { tarifa: 'Cabaña con desayuno y almuerzo', total: 520800 },
+          { tarifa: 'Cabaña con desayuno', total: 390000 },
+        ],
+      },
     ],
   };
   const texto = (estadia: object | null, ver: () => unknown) =>
@@ -163,13 +178,16 @@ describe('«sigue libre» (§85)', () => {
       mockPinoLogger() as never,
     ).texto(1, 7);
 
-  it('con la suya libre, la nombra con sus fechas', async () => {
+  it('con la suya libre, la nombra con sus fechas y su valor', async () => {
     expect(await texto(ESTADIA, () => LIBRE)).toBe(
-      'Hola, la cabaña para 4 personas del 15 al 18 de enero sigue libre. ¿Se la dejamos lista?',
+      'Hola 💛 La cabaña para 4 personas del 15 al 18 de enero sigue libre: $390.000 las tres noches, con desayuno. ¿Se la dejamos lista?',
     );
     expect(
-      recuerdaQueSigueLibre('Cabaña', '2027-01-30', '2027-02-02'),
-    ).toContain('del 30 de enero al 2 de febrero');
+      recuerdaQueSigueLibre('Cabaña', '2027-01-30', '2027-01-31', 78000),
+    ).toContain('$78.000 la noche,');
+    expect(
+      recuerdaQueSigueLibre('Cabaña', '2027-01-30', '2027-02-08', 702000),
+    ).toContain('del 30 de enero al 8 de febrero sigue libre: $702.000 las 9');
   });
 
   it.each<[string, object | null, () => unknown]>([
@@ -185,6 +203,15 @@ describe('«sigue libre» (§85)', () => {
       'no se puede vender',
       ESTADIA,
       () => ({ cabanas: [{ cabana: 'x', opciones: [{ no_se_vende: 'x' }] }] }),
+    ],
+    [
+      'no trae el valor con solo desayuno',
+      ESTADIA,
+      () => ({
+        cabanas: [
+          { cabana: 'x', opciones: [{ tarifa: 'con almuerzo', total: 9 }] },
+        ],
+      }),
     ],
     [
       'Aloha no responde',

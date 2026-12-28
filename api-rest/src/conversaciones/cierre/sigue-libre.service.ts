@@ -35,10 +35,15 @@ export class SigueLibreService {
       );
       // Con aviso no es la suya: es más grande, no queda o no trae valor.
       if (!('cabanas' in r) || r.aviso) return null;
-      const suya = r.cabanas.find((c) => c.opciones.some((o) => o.total));
-      return suya
-        ? recuerdaQueSigueLibre(suya.cabana, e.llegada, e.salida)
-        : null;
+      for (const { cabana, opciones } of r.cabanas) {
+        // El valor que se dice es el de solo desayuno.
+        const total = opciones.find(
+          (o) => o.total && !/almuerzo/i.test(o.tarifa),
+        )?.total;
+        if (total)
+          return recuerdaQueSigueLibre(cabana, e.llegada, e.salida, total);
+      }
+      return null;
     } catch (error) {
       this.logger.warn(
         `sin mirar si sigue libre, chat ${chatId}: ${mensajeDe(error)}`,
