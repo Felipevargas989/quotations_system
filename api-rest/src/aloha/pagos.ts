@@ -9,14 +9,15 @@ import { monedaDe } from './reservas.repository';
  * Cada aviso `booking.payment_registered` trae el `transaction_id` del
  * pago; la reserva leída en la API trae sus pagos con monto y método.
  *
- * Qué cuenta en la caja (medido en Aloha el 05-12): `card` y `cash` son de
- * mesón; `bank_transfer` (la transferencia de la reserva, la recibe la
- * oficina) y `aloha` (el pago web) no pasan por la caja.
+ * Qué cuenta en la caja: `card`, `cash` y, desde el 28-12-2026 (§7.5),
+ * `bank_transfer`: la transferencia la anota recepción y la informa al
+ * cerrar. `aloha` (el pago web) y `channel` (lo que cobró el canal) no pasan
+ * por la caja.
  */
 
-/** Lo que cuenta en la caja: efectivo o tarjeta (Aloha no distingue
- *  débito de crédito); nulo = no pasa por la caja de recepción. */
-export type MedioDeAloha = 'efectivo' | 'tarjeta';
+/** Lo que cuenta en la caja: efectivo, transferencia o tarjeta (Aloha no
+ *  distingue débito de crédito); nulo = no pasa por la caja de recepción. */
+export type MedioDeAloha = 'efectivo' | 'tarjeta' | 'transferencia';
 
 export interface PagoDeAloha {
   pago_id: string;
@@ -29,6 +30,7 @@ export interface PagoDeAloha {
 export const medioDelMetodo = (metodo: string): MedioDeAloha | null => {
   const m = metodo.trim().toLowerCase();
   if (['cash', 'efectivo'].includes(m)) return 'efectivo';
+  if (['bank_transfer', 'transferencia'].includes(m)) return 'transferencia';
   if (
     [
       'card',

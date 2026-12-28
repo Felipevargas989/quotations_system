@@ -106,9 +106,16 @@ export const reservasDe = (contenido: unknown): ReservaDelConector[] => {
   });
 };
 
-/** Lo que no pasó por el mesón, en la moneda dada: transferencia, pago web
+/** ¿Este pago ya suma por la caja? (doc 26 §7.5) */
+export type EnLaCaja = (reservaId: string, pago: PagoDelConector) => boolean;
+
+/** Lo que no pasó por la caja, en la moneda dada: transferencia, pago web
  *  de Aloha o lo que cobró el canal. */
-export const pagadoFuera = (r: ReservaDelConector, moneda: string) =>
+export const pagadoFuera = (
+  r: ReservaDelConector,
+  moneda: string,
+  enLaCaja: EnLaCaja = () => false,
+) =>
   Math.max(
     0,
     Math.round(
@@ -116,7 +123,8 @@ export const pagadoFuera = (r: ReservaDelConector, moneda: string) =>
         .filter(
           (p) =>
             p.moneda === moneda &&
-            ['bank_transfer', 'aloha', 'channel'].includes(p.metodo),
+            ['bank_transfer', 'aloha', 'channel'].includes(p.metodo) &&
+            !enLaCaja(r.id, p),
         )
         .reduce((s, p) => s + (p.entra ? p.monto : -p.monto), 0),
     ),

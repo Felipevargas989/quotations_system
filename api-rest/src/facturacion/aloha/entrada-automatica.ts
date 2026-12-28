@@ -25,7 +25,7 @@ export type Entrada =
   | 'reemplaza'
   /** Quien revisa dijo que no sumaba. */
   | 'descartado'
-  /** Transferencia, pago web, canal u otra moneda: no pasa por la caja. */
+  /** Pago web, canal u otra moneda: no pasa por la caja. */
   | 'fuera';
 
 export type MotivoPorRevisar =
@@ -87,23 +87,36 @@ const ms = (iso: string) => Date.parse(iso);
 const dia = (iso: string) => hoyEnChile(new Date(iso));
 const vivo = (p: PagoGuardado) => !p.revertido_en;
 
-/** Lo que recepción cobró a mano en el mesón (efectivo y tarjeta), sin lo
- *  comprado aparte, que no está en Aloha. */
-const enElMeson = (p: PagoGuardado) => {
+/** El efectivo y la tarjeta van juntos (recepción pudo partirlos distinto en
+ *  Aloha y en Eventia); la transferencia, aparte: no se confunde con ellos. */
+type Grupo = 'meson' | 'transferencia';
+const grupoDe = (medio: PagoGuardado['medio']): Grupo =>
+  medio === 'transferencia' ? 'transferencia' : 'meson';
+
+/** Lo que recepción cobró a mano en ese grupo, sin lo comprado aparte, que
+ *  no está en Aloha y se descuenta primero del mesón. */
+const cobradoAMano = (p: PagoGuardado, grupo: Grupo) => {
   const aparte = (p.conceptos ?? [])
     .filter((c) => c.aparte)
     .reduce((s, c) => s + c.cantidad * c.precio, 0);
-  const suma = (p.partes ?? [{ medio: p.medio, monto: p.monto }])
-    .filter((x) => x.medio && x.medio !== 'transferencia')
-    .reduce((s, x) => s + x.monto, 0);
-  return Math.max(0, suma - aparte);
+  const suma = (g: Grupo) =>
+    (p.partes ?? [{ medio: p.medio, monto: p.monto }])
+      .filter((x) => x.medio && grupoDe(x.medio) === g)
+      .reduce((s, x) => s + x.monto, 0);
+  const meson = suma('meson') - aparte;
+  return Math.max(
+    0,
+    grupo === 'meson' ? meson : suma(grupo) + Math.min(0, meson),
+  );
 };
 
-/** Lo registrado a mano que todavía no se reconoció en un pago de Aloha. */
+/** Lo registrado a mano, en ese grupo, que todavía no se reconoció en un
+ *  pago de Aloha. */
 export const sinReconocer = (
   suyos: PagoGuardado[],
   recibidoEn: string,
   desde: string,
+  grupo: Grupo,
 ): number =>
   suyos
     .filter(
@@ -113,9 +126,12 @@ export const sinReconocer = (
         (ms(p.registrado_en) >= ms(desde) ||
           ms(p.registrado_en) >= ms(recibidoEn) - RATO),
     )
-    .reduce((s, p) => s + enElMeson(p), 0) -
+    .reduce((s, p) => s + cobradoAMano(p, grupo), 0) -
   suyos
-    .filter((p) => vivo(p) && p.entrada === 'ya_registrado')
+    .filter(
+      (p) =>
+        vivo(p) && p.entrada === 'ya_registrado' && grupoDe(p.medio) === grupo,
+    )
     .reduce((s, p) => s + p.monto, 0);
 
 /** El turno que estaba abierto en ese momento o, si no había, el siguiente. */
@@ -210,8 +226,9 @@ export const ubicar = (
   if (suyos.some((x) => x.anulacion === 'pendiente' && esReemplazo(x, p)))
     return sin('reemplaza');
   const lugar = caja(p, turnos);
-  const aMano = sinReconocer(suyos, p.registrado_en, desde);
-  if (aMano >= p.monto)
+  const pendiente = (g: Grupo) =>
+    Math.max(0, sinReconocer(suyos, p.registrado_en, desde, g));
+  if (pendiente(grupoDe(medio)) >= p.monto)
     return { ...lugar, medio, entrada: 'ya_registrado', motivo: null };
   // Pagada de más: el mismo pago escrito dos veces. Lo ya tardío conserva
   // su motivo, que dice más.
@@ -219,7 +236,8 @@ export const ubicar = (
     !!reserva &&
     reserva.moneda === 'CLP' &&
     reserva.total > 1 &&
-    reserva.pagado + Math.max(0, aMano) > reserva.total + 1;
+    reserva.pagado + pendiente('meson') + pendiente('transferencia') >
+      reserva.total + 1;
   if (deMas && lugar.entrada !== 'por_revisar')
     return {
       medio,
@@ -365,3 +383,26 @@ export const yaEnLoDeAntes = (
   r: { llegada: string | null },
   p: { origen?: string | null; registrado_en: string },
 ) => p.origen === 'aloha' && !!r.llegada && dia(p.registrado_en) < r.llegada;
+
+/**
+ * Al leer la reserva, las transferencias se dan por pagadas antes de llegar.
+ * La que ya suma por la caja no: se restaría dos veces de lo que falta. Sin
+ * fila todavía (el aviso viene en camino), decide su día.
+ */
+export const transferenciaEnLaCaja = (
+  r: { llegada: string | null },
+  pago: Pick<PagoDelConector, 'metodo' | 'dia'>,
+  fila: Pick<PagoGuardado, 'entrada' | 'origen' | 'registrado_en'> | undefined,
+  desde: string,
+): boolean => {
+  if (medioDelMetodo(pago.metodo) !== 'transferencia') return false;
+  if (fila)
+    return (
+      fila.entrada !== null &&
+      fila.entrada !== 'fuera' &&
+      !yaEnLoDeAntes(r, fila)
+    );
+  return (
+    !!r.llegada && !!pago.dia && pago.dia >= r.llegada && pago.dia > dia(desde)
+  );
+};

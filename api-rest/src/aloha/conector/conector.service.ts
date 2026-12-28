@@ -20,6 +20,7 @@ import {
   pagadoFuera,
   SinPermiso,
   TOPE_POR_LECTURA,
+  type EnLaCaja,
   type Escritura,
   type Lectura,
   type Llamar,
@@ -333,7 +334,10 @@ export class ConectorDeAlohaService {
   async completar(
     companyId: number,
     reservas: { reserva_id: string; moneda: string }[],
-    { aunqueSeaReciente = false } = {},
+    {
+      aunqueSeaReciente = false,
+      enLaCaja,
+    }: { aunqueSeaReciente?: boolean; enLaCaja?: EnLaCaja } = {},
   ): Promise<void> {
     const ahora = Date.now();
     const van = reservas
@@ -356,7 +360,7 @@ export class ConectorDeAlohaService {
         )) ?? [];
       for (const l of leidas) {
         const suya = van.find((r) => r.reserva_id === l.id);
-        if (suya) await this.anotar(companyId, l, suya.moneda);
+        if (suya) await this.anotar(companyId, l, suya.moneda, enLaCaja);
       }
     } catch (e) {
       this.logger.warn(`el conector de Aloha no respondió: ${porque(e)}`);
@@ -367,13 +371,14 @@ export class ConectorDeAlohaService {
     companyId: number,
     l: ReservaDelConector,
     moneda: string,
+    enLaCaja?: EnLaCaja,
   ) {
     const canal = canalDeLaNota(l.nota) ?? l.canal;
     await this.reservas.completar(
       companyId,
       l.id,
       esCanal(canal) ? canal : null,
-      pagadoFuera(l, moneda),
+      pagadoFuera(l, moneda, enLaCaja),
     );
   }
 }

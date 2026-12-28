@@ -163,7 +163,9 @@ export class CobrosService {
       (r) => !r.canal_fuente || r.canal_fuente === 'correo',
     );
     if (sinCanal.length) {
-      await this.conector.completar(companyId, sinCanal);
+      await this.conector.completar(companyId, sinCanal, {
+        enLaCaja: await this.entrada?.enLaCaja(companyId, sinCanal),
+      });
       reservas = await leer();
     }
     const [pagos, reglas, turno] = await Promise.all([
