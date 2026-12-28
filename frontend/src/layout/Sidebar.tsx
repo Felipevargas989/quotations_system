@@ -445,7 +445,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           <nav
             ref={lista}
             aria-label="Pantallas"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-0.5"
+            className={`min-h-0 flex-1 scroll-py-3 overflow-y-auto overscroll-contain px-2 pb-3 pt-0.5 ${chico ? "lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden" : ""}`}
           >
             {secciones.map(({ grupo, items }) => (
               <div key={grupo ?? "inicio"} role="group" aria-label={grupo}>
