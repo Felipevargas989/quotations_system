@@ -79,23 +79,32 @@ El capital de la empresa, los bienes (la política de la casa manda todo a gasto
 3. Cerrar el mes con un botón, guardando el forecast para comparar.
 4. Banco directo (Fintoc u otra), conciliación y asientos en Eventia, y salida de Clay.
 
-## 7. El menú agrupado y Finanzas (28-12-2026)
+## 7. El menú fijo y Finanzas (28-12-2026)
 
 Felipe: *"me genera un poquito de ruido que finanzas y contabilidad y caja
-estén distintos… quizás finanza un módulo más grande"*, y sobre la maqueta:
-*"sí, me parece más ordenado así"*. El menú pasa de 17 entradas a 5:
+estén distintos… quizás finanza un módulo más grande"*. Primero fueron grupos
+que se abrían de a uno; el mismo día, al usarlo: *"lo encuentro como un poquito
+tosco… me gusta este que usa Aloha"*. Quedó un menú siempre a la vista, con
+títulos de sección y las 18 pantallas a un clic:
 
-| Entrada | Adentro |
+| Sección | Pantallas |
 |---|---|
-| Dashboard | — |
-| Calendario | — |
+| (sin título) | Dashboard, Calendario |
 | Ventas | Requerimientos, Cotizaciones, Consultas, Comunicaciones, Clientes, Oportunidades, Marketing |
-| Operación | Post-Venta, Catálogo, Proveedores, Inventario, Personal, Encuestas de Satisfacción |
+| Operación | Post-Venta, Catálogo, Proveedores, Inventario, Personal, Encuestas |
 | Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras) y Contabilidad (`/contabilidad`) |
 
-- Se abre un grupo a la vez y parte abierto el de la pantalla en que se está.
-- Un grupo con una sola pantalla para ese cargo no se dibuja: va directo.
-- Con «Ventas» cerrado, el número de chats por atender sale en el grupo.
+- **En el computador** (1.024 px o más) va fijo a la izquierda y ya no hay barra
+  de arriba. Si no alcanza el alto, *"podís scrollear hacia abajo"*: se desliza
+  la lista; el logo y la cuenta quedan fijos.
+- **Se achica a puros íconos** con el botón de al lado del logo, y cada
+  navegador recuerda cómo quedó (`eventia.menu.chico`). Con menos de 1.280 px
+  parte achicado.
+- **En el celular** se abre con las tres rayas, encima de la pantalla.
+- **Tu cuenta** (`frontend/src/layout/TuCuenta.tsx`: Mi cuenta, Mi empresa,
+  Cerrar sesión) va al pie del menú.
+- El número de chats por atender va en Comunicaciones y se pregunta cada minuto.
+- Una sección sin pantallas para ese cargo no se dibuja.
 - Los permisos por cargo no cambian. La sección `caja` pide cualquiera de los
   cuatro de la caja o «Pulseras»; `boletas` (Facturación), los demás.
 - Las direcciones de antes siguen iguales; solo `/caja` es nueva.

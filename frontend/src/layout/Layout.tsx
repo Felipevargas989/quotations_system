@@ -1,19 +1,13 @@
 import { useEffect, useState } from "react";
-import { Outlet, Link, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import {
-  LogOut,
-  User,
-  ChevronDown,
-  Cog,
-  Building,
   Calendar,
   AlertCircle,
   Sparkles,
   MessageCircle,
   Menu,
 } from "lucide-react";
-import { canAccessSection } from "../constants/permissions";
 import Sidebar from "./Sidebar";
 import PageSkeleton from "../components/PageSkeleton";
 import BeliaVentanilla from "../components/belia/BeliaVentanilla";
@@ -26,8 +20,7 @@ const ES_LABORATORIO = String(import.meta.env.VITE_SUPABASE_URL || "").includes(
 );
 
 export default function Layout() {
-  const { userName, user, userRole, permisos, signOut, loading, company } =
-    useAuth();
+  const { user, loading, company } = useAuth();
 
   // Cuántos días le quedan de prueba (paso 3.2, 14-09-2026). El día del
   // vencimiento cuenta como cero: esa mañana el reloj la bloquea.
@@ -37,7 +30,6 @@ export default function Layout() {
     return Math.max(0, Math.ceil(faltan / (24 * 60 * 60 * 1000)));
   })();
   const navigate = useNavigate();
-  const [showUserMenu, setShowUserMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -45,26 +37,6 @@ export default function Layout() {
       navigate("/login");
     }
   }, [user, navigate, loading]);
-
-  const canAccess = (section: string): boolean => {
-    // Mientras el rol viene en camino NO se muestra nada (12-08). El
-    // "mostrar todo por defecto" de antes le hacía ver a recepción, por
-    // un parpadeo, Dashboard / Post-Venta / Catálogo / Logística; un
-    // clic en esa ventana la dejaba en "Permisos Insuficientes". Y si la
-    // consulta del rol falla, el menú se queda vacío en vez de mentir.
-    if (!userRole) return false;
-    return canAccessSection(userRole, section as any, permisos);
-  };
-
-  const handleSignOut = async () => {
-    try {
-      await signOut();
-      navigate("/login");
-    } catch (error) {
-      console.error("Error during sign out:", error);
-      navigate("/login");
-    }
-  };
 
   const handleUpgradeClick = () => {
     navigate("/plans");
@@ -87,112 +59,31 @@ export default function Layout() {
 
   return (
     <>
-      {ES_LABORATORIO && (
-        <div className="bg-amber-400 text-amber-950 text-center text-xs font-bold py-1 tracking-wide">
-          🧪 LABORATORIO — copia de prueba: lo que hagas aquí NO afecta el
-          sistema real
-        </div>
-      )}
-
       <div className="min-h-screen bg-gray-50 flex">
         {/* Sidebar */}
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        {/* Main content area */}
-        <div className="flex-1 flex flex-col">
-          {/* Top Navigation */}
-          <nav className="bg-white shadow-sm border-b">
-            <div className="px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-between h-16">
-                {/* Hamburger menu button */}
-                <button
-                  onClick={() => setSidebarOpen(true)}
-                  className="flex items-center justify-center p-2 rounded-md text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-                >
-                  <Menu size={24} />
-                </button>
-
-                {/* User menu */}
-                <div className="flex items-center">
-                  <div className="relative">
-                    <button
-                      onClick={() => setShowUserMenu(!showUserMenu)}
-                      className="flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-                    >
-                      <User size={16} />
-                      <span
-                        className="hidden sm:block text-left leading-tight"
-                        title={user.email}
-                      >
-                        <span className="block text-sm font-medium">
-                          {userName || user.email}
-                        </span>
-                        {userRole && (
-                          <span className="block text-[11px] text-gray-400 capitalize">
-                            {userRole}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronDown size={14} />
-                    </button>
-
-                    {showUserMenu && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border">
-                        <div className="px-4 py-2 text-sm text-gray-500 border-b">
-                          {user.email}
-                          {userRole && (
-                            <div className="text-xs text-blue-600 font-medium mt-1">
-                              Rol: {userRole}
-                            </div>
-                          )}
-                        </div>
-                        {canAccess("configuration") && (
-                          <Link
-                            to="/configuration"
-                            onMouseEnter={() => {
-                              import(
-                                "../pages/configuration/ConfigurationPage"
-                              ).catch(() => {});
-                            }}
-                            onClick={() => setShowUserMenu(false)}
-                            className="flex items-center space-x-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                          >
-                            <Cog size={16} />
-                            <span>Mi cuenta</span>
-                          </Link>
-                        )}
-                        {canAccess("company_configuration") && (
-                          <Link
-                            to="/company-configuration"
-                            onMouseEnter={() => {
-                              import(
-                                "../pages/configuration/MiEmpresa.tsx"
-                              ).catch(() => {});
-                            }}
-                            onClick={() => setShowUserMenu(false)}
-                            className="flex items-center space-x-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                          >
-                            <Building size={16} />
-                            <span>Mi empresa</span>
-                          </Link>
-                        )}
-                        <button
-                          onClick={() => {
-                            setShowUserMenu(false);
-                            handleSignOut();
-                          }}
-                          className="flex items-center space-x-2 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                        >
-                          <LogOut size={16} />
-                          <span>Cerrar Sesión</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+        {/* `min-w-0`: una tabla ancha se desliza adentro, no empuja el menú. */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {ES_LABORATORIO && (
+            <div className="bg-amber-400 text-amber-950 text-center text-xs font-bold py-1 tracking-wide">
+              🧪 LABORATORIO — copia de prueba: lo que hagas aquí NO afecta el
+              sistema real
             </div>
-          </nav>
+          )}
+
+          {/* En el celular, las tres rayas; en el computador el menú está fijo
+              y esta barra no existe (28-12-2026, doc 29 §7). */}
+          <div className="flex h-14 items-center border-b bg-white px-4 shadow-sm lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Abrir el menú"
+              className="-ml-2 rounded-md p-2 text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+            >
+              <Menu size={24} />
+            </button>
+          </div>
 
           {/* Free Trial Banner */}
           {/* SE LE ACABÓ LA PRUEBA Y NO CONTRATÓ (paso 3.2, 14-09-2026).

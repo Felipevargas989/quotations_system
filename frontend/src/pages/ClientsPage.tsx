@@ -783,7 +783,7 @@ export default function ClientsPage() {
         </div>
 
         {/* La lista se queda con el alto que sobra de la pantalla. */}
-        <div className="overflow-x-auto overflow-y-auto min-h-[16rem] max-h-[calc(100vh-17rem)]">
+        <div className="overflow-x-auto overflow-y-auto min-h-[16rem] max-h-[calc(100vh-17rem)] lg:max-h-[calc(100vh-13rem)]">
           {/* COLUMNAS QUIETAS (Felipe, 09-09: "hoy bailan según qué
               busco"): anchos fijos por columna; lo largo se corta con
               «…» y muestra el texto completo al pasar el mouse. */}
