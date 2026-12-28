@@ -93,8 +93,9 @@ export default function MenuDeAcciones({
         type="button"
         disabled={desactivado}
         onClick={(e) => {
-          const { right } = e.currentTarget.getBoundingClientRect();
-          setDesdeLaIzquierda(right < window.innerWidth / 2);
+          // El grande es ancho: manda dónde parte, no dónde termina.
+          const { left, right } = e.currentTarget.getBoundingClientRect();
+          setDesdeLaIzquierda((grande ? left : right) < window.innerWidth / 2);
           setAbierto((v) => !v);
         }}
         aria-haspopup={acciones.length > 0 ? "menu" : "dialog"}
