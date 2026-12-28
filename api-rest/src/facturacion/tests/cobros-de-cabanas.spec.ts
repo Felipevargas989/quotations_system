@@ -238,6 +238,10 @@ describe('de dónde viene', () => {
     expect(r.canal).toBe('airbnb');
     expect(pagadoFuera(r, 'CLP')).toBe(115000);
     expect(pagadoFuera(r, 'USD')).toBe(0);
+    // §7.5: la transferencia que ya suma por la caja no se cuenta aquí.
+    expect(
+      pagadoFuera(r, 'CLP', (id, x) => id === 'r1' && x.monto === 20000),
+    ).toBe(95000);
   });
 
   it('el permiso se guarda cifrado', () => {

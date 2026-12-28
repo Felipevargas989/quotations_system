@@ -109,6 +109,25 @@ export class EntradaAutomaticaRepository {
     return ((data ?? []) as PagoPorDecidir[]).map(comoPago);
   }
 
+  /** Las transferencias que Aloha tiene de esas reservas. */
+  async transferencias(
+    companyId: number,
+    reservaIds: string[],
+  ): Promise<PagoPorDecidir[]> {
+    const filas: PagoPorDecidir[] = [];
+    for (let i = 0; i < reservaIds.length; i += TROZO) {
+      const { data, error } = await this.tabla
+        .select(COLUMNAS)
+        .eq('company_id', companyId)
+        .eq('origen', 'aloha')
+        .eq('medio', 'transferencia')
+        .in('reserva_id', reservaIds.slice(i, i + TROZO));
+      if (error) throw error;
+      filas.push(...((data ?? []) as PagoPorDecidir[]).map(comoPago));
+    }
+    return filas;
+  }
+
   /** Falso si ya estaba (dos avisos a la vez). */
   async guardar(companyId: number, p: PagoDeAlohaNuevo): Promise<boolean> {
     const { data, error } = await this.tabla

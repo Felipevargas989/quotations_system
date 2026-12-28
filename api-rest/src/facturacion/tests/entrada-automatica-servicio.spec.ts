@@ -56,6 +56,13 @@ const armar = (desde: string | undefined = hace(600)) => {
     deLaReserva: jest.fn((_c: number, r: string) =>
       Promise.resolve(base.filas.filter((f) => f.reserva_id === r)),
     ),
+    transferencias: jest.fn((_c: number, ids: string[]) =>
+      Promise.resolve(
+        base.filas.filter(
+          (f) => ids.includes(f.reserva_id) && f.medio === 'transferencia',
+        ),
+      ),
+    ),
     uno: jest.fn((_c: number, id: number) =>
       Promise.resolve(base.filas.find((f) => f.id === id && viva(f)) ?? null),
     ),
@@ -234,18 +241,43 @@ describe('los pagos de Aloha entran solos', () => {
   it('con la caja cerrada espera, lo dice, y entra al abrir', async () => {
     const { s, base } = armar();
     base.turno = null;
-    base.avisos = [aviso('a', 5), aviso('b', 4)];
-    base.enAloha[R1] = [enAloha('a', 50000, 'cash'), enAloha('b', 70000)];
+    base.avisos = [aviso('a', 5), aviso('b', 4), aviso('c', 3)];
+    base.enAloha[R1] = [
+      enAloha('a', 50000, 'cash'),
+      enAloha('b', 70000),
+      enAloha('c', 90000, 'bank_transfer'),
+    ];
     await s.ponerAlDia(1, true);
     expect(await s.esperando(1)).toEqual({
-      cuantos: 2,
+      cuantos: 3,
       efectivo: 50000,
       tarjetas: 70000,
+      transferencias: 90000,
     });
     await s.alAbrir(1, 51);
     expect(base.filas.every((f) => f.turno_de_caja_id === 51)).toBe(true);
     expect(base.filas.every((f) => f.entrada === 'en_caja')).toBe(true);
     expect(await s.esperando(1)).toBeNull();
+  });
+});
+
+describe('la transferencia que ya suma por la caja', () => {
+  it('no se da también por pagada antes, y apagada no cambia nada', async () => {
+    const { s, base } = armar();
+    base.avisos = [aviso('a', 5)];
+    base.enAloha[R1] = [enAloha('a', 90000, 'bank_transfer')];
+    await s.ponerAlDia(1, true);
+    expect(base.filas[0]).toMatchObject({
+      entrada: 'en_caja',
+      medio: 'transferencia',
+    });
+    const reservas = [{ reserva_id: R1, llegada: '2020-01-01' }];
+    const pago = { id: 'a', metodo: 'bank_transfer', dia: '2020-01-02' };
+    const enLaCaja = await s.enLaCaja(1, reservas);
+    expect(enLaCaja?.(R1, pago as never)).toBe(true);
+    expect(enLaCaja?.(R1, { ...pago, id: 'otro' } as never)).toBe(false);
+    expect(enLaCaja?.('otra', pago as never)).toBe(false);
+    expect(await armar('').s.enLaCaja(1, reservas)).toBeUndefined();
   });
 });
 

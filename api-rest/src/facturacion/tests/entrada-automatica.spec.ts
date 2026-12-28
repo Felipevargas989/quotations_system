@@ -3,6 +3,7 @@ import { filasDeCobro, type PagoRegistrado } from '../aloha/cobro';
 import {
   anular,
   reacomodar,
+  transferenciaEnLaCaja,
   ubicar,
   yaEnLoDeAntes,
   type PagoGuardado,
@@ -76,7 +77,7 @@ const llega = (
   );
 
 describe('dónde cae el pago que llega', () => {
-  it('con la caja abierta entra: el efectivo solo y la tarjeta sin marcar', () => {
+  it('con la caja abierta entra: el efectivo y la transferencia solos, la tarjeta sin marcar', () => {
     expect(llega()).toEqual({
       entrada: 'en_caja',
       turno_de_caja_id: 48,
@@ -87,11 +88,16 @@ describe('dónde cae el pago que llega', () => {
       entrada: 'en_caja',
       medio: 'efectivo',
     });
+    expect(llega({ metodo: 'bank_transfer' })).toEqual({
+      entrada: 'en_caja',
+      turno_de_caja_id: 48,
+      motivo: null,
+      medio: 'transferencia',
+    });
   });
 
-  it('transferencia, web, canal, dólares y devoluciones quedan fuera', () => {
+  it('web, canal, dólares y devoluciones quedan fuera', () => {
     for (const p of [
-      { metodo: 'bank_transfer' },
       { metodo: 'aloha' },
       { metodo: 'channel' },
       { moneda: 'USD' },
@@ -148,6 +154,44 @@ describe('ningún peso cuenta dos veces', () => {
         total: 500000,
       }).entrada,
     ).toBe('en_caja');
+  });
+
+  it('la transferencia a mano cubre la de Aloha, y no el efectivo del mismo día', () => {
+    // Los $546.000 del 26-12: a mano en Eventia y también en Aloha.
+    const RESERVA_728 = { total: 728000, pagado: 728000, moneda: 'CLP' };
+    const mano = aMano({ monto: 146000, medio: 'transferencia' });
+    const efectivo = llega({ monto: 50000, metodo: 'cash' }, [mano], TURNOS, {
+      ...RESERVA_728,
+      pagado: 232000,
+    });
+    expect(efectivo.entrada).toBe('en_caja');
+    const suyos = [
+      mano,
+      fila({ monto: 50000, metodo: 'cash', medio: 'efectivo' }),
+    ];
+    expect(
+      llega({ monto: 146000, metodo: 'bank_transfer' }, suyos, TURNOS, {
+        ...RESERVA_728,
+        pagado: 378000,
+      }).entrada,
+    ).toBe('ya_registrado');
+  });
+
+  it('a mano en partes: cada una cubre lo suyo, y lo aparte sale primero del mesón', () => {
+    const mano = aMano({
+      monto: 130000,
+      medio: 'efectivo',
+      partes: [
+        { medio: 'efectivo', monto: 30000 },
+        { medio: 'transferencia', monto: 100000 },
+      ],
+      conceptos: [{ cantidad: 1, precio: 30000, aparte: true }],
+    });
+    const grande = { ...RESERVA, total: 900000 };
+    const cae = (monto: number, metodo: string) =>
+      llega({ monto, metodo }, [mano], TURNOS, grande).entrada;
+    expect(cae(100000, 'bank_transfer')).toBe('ya_registrado');
+    expect(cae(30000, 'cash')).toBe('en_caja');
   });
 
   it('pagada de más: espera a que alguien diga', () => {
@@ -343,5 +387,33 @@ describe('lo que falta cobrar', () => {
     expect(
       conLoRegistrado({ ...reserva, pagado: 80000 }, [abono, saldo]).pagado,
     ).toBe(200000);
+  });
+
+  it('la transferencia del día suma por la caja: no va también en lo de antes', () => {
+    const r = { llegada: '2026-12-27' };
+    const de = (
+      dia: string,
+      f?: Partial<PagoGuardado>,
+      metodo = 'bank_transfer',
+    ) =>
+      transferenciaEnLaCaja(
+        r,
+        { metodo, dia },
+        f && fila({ medio: 'transferencia', ...f }),
+        DESDE,
+      );
+    const hoy = { registrado_en: '2026-12-27T15:00:00Z' };
+    // Hecha ayer y anotada al llegar: suma por la caja.
+    expect(de('2026-12-26', hoy)).toBe(true);
+    expect(de('2026-12-27', { ...hoy, entrada: 'ya_registrado' })).toBe(true);
+    // El abono de antes de llegar ya está en lo de antes.
+    expect(de('2026-12-26', { registrado_en: '2026-12-26T15:00:00Z' })).toBe(
+      false,
+    );
+    expect(de('2026-12-27', { ...hoy, entrada: 'fuera' })).toBe(false);
+    // Con el aviso en camino decide el día.
+    expect(de('2026-12-27')).toBe(true);
+    expect(de('2026-12-26')).toBe(false);
+    expect(de('2026-12-27', undefined, 'aloha')).toBe(false);
   });
 });

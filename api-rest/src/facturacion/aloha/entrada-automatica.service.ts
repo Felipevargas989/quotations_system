@@ -17,6 +17,7 @@ import { ConectorDeAlohaService } from 'src/aloha/conector/conector.service';
 import {
   leerReservas,
   TOPE_POR_LECTURA,
+  type EnLaCaja,
   type PagoDelConector,
 } from 'src/aloha/conector/mcp';
 import { transaccionDelAviso } from 'src/aloha/pagos';
@@ -27,6 +28,7 @@ import { CajaRepository } from '../caja/caja.repository';
 import {
   anular,
   reacomodar,
+  transferenciaEnLaCaja,
   ubicar,
   type CambioDeFila,
   type TurnoParaUbicar,
@@ -363,6 +365,31 @@ export class EntradaAutomaticaService implements OnModuleInit {
     await this.aplicar(companyId, reacomodar(suyos, losTurnos, reserva, desde));
   }
 
+  /** Para leer esas reservas sin contar dos veces la transferencia que ya
+   *  suma por la caja. Nada si está apagada. */
+  async enLaCaja(
+    companyId: number,
+    reservas: { reserva_id: string; llegada: string | null }[],
+  ): Promise<EnLaCaja | undefined> {
+    const desde = this.desde;
+    if (!desde || !this.activa(companyId)) return undefined;
+    const filas = new Map(
+      (
+        await this.repo.transferencias(
+          companyId,
+          reservas.map((r) => r.reserva_id),
+        )
+      ).map((p) => [p.pago_id, p]),
+    );
+    const suyas = new Map(reservas.map((r) => [r.reserva_id, r]));
+    return (reservaId, pago) => {
+      const r = suyas.get(reservaId);
+      return (
+        !!r && transferenciaEnLaCaja(r, pago, filas.get(pago.id ?? ''), desde)
+      );
+    };
+  }
+
   /** Lo que entró con la caja cerrada, para decirlo antes de abrir. */
   async esperando(companyId: number) {
     if (!this.activa(companyId)) return null;
@@ -375,7 +402,14 @@ export class EntradaAutomaticaService implements OnModuleInit {
       ? {
           cuantos: pagos.length,
           efectivo: suma(pagos.filter((p) => p.medio === 'efectivo')),
-          tarjetas: suma(pagos.filter((p) => p.medio !== 'efectivo')),
+          tarjetas: suma(
+            pagos.filter(
+              (p) => p.medio !== 'efectivo' && p.medio !== 'transferencia',
+            ),
+          ),
+          transferencias: suma(
+            pagos.filter((p) => p.medio === 'transferencia'),
+          ),
         }
       : null;
   }
