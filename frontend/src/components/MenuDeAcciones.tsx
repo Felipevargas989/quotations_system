@@ -18,6 +18,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 //
 // 25-12-2026: si el botón queda en la mitad izquierda de la pantalla, el menú
 // parte desde su izquierda; en el celular se salía por el borde.
+//
+// 28-12-2026: `grande`, para el período de Contabilidad.
 
 /** El color del botón con nombre. */
 const TONO = {
@@ -50,6 +52,7 @@ export default function MenuDeAcciones({
   abre = "abajo",
   pie,
   desactivado = false,
+  grande = false,
 }: {
   readonly acciones: readonly AccionDelMenu[];
   readonly etiqueta?: string;
@@ -62,6 +65,8 @@ export default function MenuDeAcciones({
   /** Algo más bajo las acciones; recibe cómo cerrar el menú. */
   readonly pie?: (cerrar: () => void) => ReactNode;
   readonly desactivado?: boolean;
+  /** `boton` con el alto de los filtros grandes. */
+  readonly grande?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [desdeLaIzquierda, setDesdeLaIzquierda] = useState(false);
@@ -97,7 +102,7 @@ export default function MenuDeAcciones({
         aria-label={etiqueta}
         className={
           boton
-            ? `flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-sm font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${TONO[tono]}`
+            ? `flex items-center gap-1.5 px-2 sm:px-3 ${grande ? "h-14" : "py-1.5"} text-sm font-medium rounded-lg border whitespace-nowrap disabled:opacity-50 ${TONO[tono]}`
             : "p-1.5 text-gray-500 rounded-lg hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
         }
       >

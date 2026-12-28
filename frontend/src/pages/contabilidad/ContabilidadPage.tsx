@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Upload } from "lucide-react";
 import PageSkeleton from "../../components/PageSkeleton";
-import SelectorDeFiltro from "../../components/selects/SelectorDeFiltro";
 import { toast } from "../../components/toast/Toast";
 import {
   cargarLibros,
@@ -13,8 +12,16 @@ import {
 import { humanizeApiError } from "../../utils/apiErrors";
 import GraficoDeCaja from "./GraficoDeCaja";
 import PorCobrarYPorPagar, { type ListaAbierta } from "./PorCobrarYPorPagar";
+import SelectorDePeriodo from "./SelectorDePeriodo";
 import TablaPorMes, { type FilaDeTabla } from "./TablaPorMes";
-import { enMillones, estadoDelMes, rotuloDeMes, suma } from "./mesesYMontos";
+import { enMillones, rotuloDeMes, suma } from "./mesesYMontos";
+import {
+  alrededorDe,
+  armarColumnas,
+  lugaresDe,
+  type Periodo,
+  type VerPor,
+} from "./periodos";
 
 // CONTABILIDAD Y CAJA (doc 29, 28-12-2026; maqueta v4). Una sola línea de
 // tiempo: lo real, el mes en curso y el forecast, uno al lado del otro. El
@@ -94,6 +101,7 @@ const filasDe = (p: PanelDeContabilidad, pestana: Pestana): FilaDeTabla[] => {
 
 function Tarjeta({
   titulo,
+  nota,
   valor,
   detalle,
   color,
@@ -101,6 +109,8 @@ function Tarjeta({
   onAbrir,
 }: {
   readonly titulo: string;
+  /** Qué trae la cifra, en gris al lado del título. */
+  readonly nota?: string;
   readonly valor: number;
   readonly detalle: string;
   /** El color de la cifra; en contra, siempre rojo. */
@@ -111,7 +121,10 @@ function Tarjeta({
 }) {
   const contenido = (
     <>
-      <p className="text-sm text-gray-700">{titulo}</p>
+      <p className="text-sm text-gray-700">
+        {titulo}
+        {nota && <span className="text-xs text-gray-500"> {nota}</span>}
+      </p>
       <p
         className={`whitespace-nowrap text-2xl font-bold ${valor < 0 ? "text-red-600" : color}`}
       >
@@ -182,27 +195,22 @@ function BotonDeCarga({ principal }: { readonly principal?: boolean }) {
 function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
   const { meses, mesEnCurso, caja, balance, resultado, carga } = panel;
   const { forecastEn, cuentas } = panel;
-  const ultimo = meses[meses.length - 1];
-  const anio = (mesEnCurso ?? ultimo).slice(0, 4);
-  // Parte en la segunda mitad del año: lo que se está viviendo y lo que viene.
-  const [desde, setDesde] = useState(
-    meses.includes(`${anio}-07`) ? `${anio}-07` : meses[0],
-  );
-  const [hasta, setHasta] = useState(ultimo);
+  const hoy = mesEnCurso ?? meses[meses.length - 1];
+  const [periodo, setPeriodo] = useState<Periodo>(() => alrededorDe(hoy));
+  const [verPor, setVerPor] = useState<VerPor>("mes");
   const [pestana, setPestana] = useState<Pestana>("resultado");
   const [lista, setLista] = useState<ListaAbierta>(null);
   const alternar = (cual: ListaAbierta) =>
     setLista((ya) => (ya === cual ? null : cual));
 
-  const elegidos = useMemo(
-    () => meses.flatMap((m, i) => (m >= desde && m <= hasta ? [i] : [])),
-    [meses, desde, hasta],
-  );
+  const elegidos = useMemo(() => lugaresDe(meses, periodo), [meses, periodo]);
   const hastaHoy = balance.totalActivo.length;
   const delBalance = elegidos.filter((i) => i < hastaHoy);
   const recorta = (v: readonly number[]) => elegidos.map((i) => v[i]);
+  const columnasDe = (lugares: readonly number[]) =>
+    armarColumnas(lugares, meses, mesEnCurso, verPor);
   const de = (clave: string) =>
-    suma(recorta(resultado.find((g) => g.clave === clave)?.valores ?? []));
+    resultado.find((g) => g.clave === clave)?.valores ?? meses.map(() => 0);
 
   const lineas = caja.grupos.flatMap((g) => g.filas);
   const entro = meses.map((_, i) =>
@@ -219,19 +227,18 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
     caja.saldo[b] < caja.saldo[a] ? b : a,
   );
 
-  const futuros = meses.filter(
-    (m) => estadoDelMes(m, mesEnCurso) === "forecast",
-  );
-  const rangos = [
-    { nombre: "Todo", a: meses[0], b: ultimo },
-    ...(meses.includes(`${anio}-01`) && meses.includes(`${anio}-12`)
-      ? [{ nombre: `Solo ${anio}`, a: `${anio}-01`, b: `${anio}-12` }]
-      : []),
-    ...(futuros.length
-      ? [{ nombre: "Solo forecast", a: futuros[0], b: ultimo }]
-      : []),
-  ];
-  const opciones = meses.map((m) => ({ valor: m, nombre: rotuloDeMes(m) }));
+  // Cuánto de la cifra ya pasó y cuánto es del mes en curso en adelante.
+  const cerrados = elegidos.filter((i) => !porVenir.includes(i));
+  const reparte = (v: readonly number[]) => {
+    if (!porVenir.length) return "Todo cerrado";
+    if (!cerrados.length)
+      return meses[elegidos[0]] === mesEnCurso
+        ? "Mes en curso y forecast"
+        : "Todo forecast";
+    const de = (lugares: number[]) =>
+      enMillones(suma(lugares.map((i) => v[i])));
+    return `Cerrado ${de(cerrados)} · Desde ${rotuloDeMes(meses[porVenir[0]]).slice(0, 3).toLowerCase()} ${de(porVenir)}`;
+  };
 
   const descuadre = balance.totalActivo.findIndex(
     (x, i) =>
@@ -243,25 +250,28 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
     .filter((f) => f.valores[hastaHoy - 1] < 0)
     .map((f) => f.nombre);
 
+  const unidad = verPor === "anio" ? "año" : verPor;
   const filas = filasDe(panel, pestana);
   const conSaldos: FilaDeTabla[] =
     pestana === "caja"
       ? [
           {
             tipo: "total",
-            nombre: "Saldo al partir el mes",
+            nombre: `Saldo al partir el ${unidad}`,
             valores: caja.inicial,
+            medida: "abre",
           },
           ...filas,
           {
             tipo: "total",
-            nombre: "Lo que quedó del mes",
+            nombre: `Lo que quedó del ${unidad}`,
             valores: caja.flujo,
           },
           {
             tipo: "total",
-            nombre: "Saldo en el banco a fin de mes",
+            nombre: `Saldo en el banco a fin de ${unidad}`,
             valores: caja.saldo,
+            medida: "cierra",
             fuerte: true,
           },
         ]
@@ -269,74 +279,51 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <SelectorDeFiltro
-          titulo="Desde"
-          opciones={opciones.filter((o) => o.valor <= hasta)}
-          valor={desde}
-          sinFiltrar={desde}
-          grande
-          onElegir={setDesde}
-        />
-        <SelectorDeFiltro
-          titulo="Hasta"
-          opciones={opciones.filter((o) => o.valor >= desde)}
-          valor={hasta}
-          sinFiltrar={hasta}
-          grande
-          onElegir={setHasta}
-        />
-        {rangos.map((r) => (
-          <button
-            key={r.nombre}
-            type="button"
-            aria-pressed={desde === r.a && hasta === r.b}
-            onClick={() => {
-              setDesde(r.a);
-              setHasta(r.b);
-            }}
-            className={`h-14 whitespace-nowrap rounded-lg border px-5 text-base font-medium ${
-              desde === r.a && hasta === r.b
-                ? "border-blue-600 bg-blue-600 text-white"
-                : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            {r.nombre}
-          </button>
-        ))}
-      </div>
+      <SelectorDePeriodo
+        meses={meses}
+        hoy={hoy}
+        periodo={periodo}
+        onPeriodo={setPeriodo}
+        verPor={verPor}
+        onVerPor={setVerPor}
+      />
 
       <div
         className={`grid grid-cols-2 gap-3 ${cuentas ? "lg:grid-cols-4" : "lg:grid-cols-3 xl:grid-cols-6"}`}
       >
         <Tarjeta
           titulo="Ventas"
-          valor={de("ingresos")}
-          detalle="Sin IVA"
+          nota="sin IVA"
+          valor={suma(recorta(de("ingresos")))}
+          detalle={reparte(de("ingresos"))}
           color="text-green-600"
         />
         <Tarjeta
           titulo="EBITDA"
-          valor={de("ebitda")}
-          detalle="Lo que deja operar"
+          nota="lo que deja operar"
+          valor={suma(recorta(de("ebitda")))}
+          detalle={reparte(de("ebitda"))}
           color="text-blue-600"
         />
         <Tarjeta
           titulo="Resultado final"
-          valor={de("final")}
-          detalle="Con inversión y subsidios"
+          nota="con inversión"
+          valor={suma(recorta(de("final")))}
+          detalle={reparte(de("final"))}
           color="text-purple-600"
         />
         <Tarjeta
           titulo="Entró a la caja"
+          nota="con IVA"
           valor={suma(recorta(entro))}
-          detalle="Con IVA"
+          detalle={reparte(entro)}
           color="text-blue-600"
         />
         <Tarjeta
           titulo="Salió de la caja"
+          nota="con IVA"
           valor={-suma(recorta(salio))}
-          detalle="Con IVA"
+          detalle={reparte(salio.map((x) => -x))}
           color="text-gray-700"
         />
         <Tarjeta
@@ -382,11 +369,10 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           Cómo se ha movido la caja
         </h2>
         <GraficoDeCaja
-          meses={elegidos.map((i) => meses[i])}
-          mesEnCurso={mesEnCurso}
-          entro={recorta(entro)}
-          salio={recorta(salio)}
-          saldo={recorta(caja.saldo)}
+          columnas={columnasDe(elegidos)}
+          entro={entro}
+          salio={salio}
+          saldo={caja.saldo}
         />
       </section>
 
@@ -431,7 +417,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
         )}
         {pestana === "balance" && !delBalance.length ? (
           <p className="py-6 text-sm text-gray-600">
-            El balance no se proyecta. Elige un mes hasta{" "}
+            El balance no se proyecta. Elige un período hasta{" "}
             {rotuloDeMes(meses[hastaHoy - 1])}.
           </p>
         ) : (
@@ -439,9 +425,8 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
             key={pestana}
             tipo={pestana}
             filas={conSaldos}
-            indices={pestana === "balance" ? delBalance : elegidos}
+            columnas={columnasDe(pestana === "balance" ? delBalance : elegidos)}
             meses={meses}
-            mesEnCurso={mesEnCurso}
             conTotal={pestana !== "balance"}
             nombreDeLaTabla={
               PESTANAS.find((p) => p.id === pestana)?.nombre ?? ""

@@ -7,14 +7,8 @@ import {
   type Grupo,
   type TipoDeDetalle,
 } from "../../services/contabilidad.service";
-import {
-  estadoDelMes,
-  miles,
-  porNombre,
-  rotuloDeMes,
-  suma,
-  type EstadoDelMes,
-} from "./mesesYMontos";
+import { miles, porNombre, type EstadoDelMes } from "./mesesYMontos";
+import { valorDe, type Columna, type Medida } from "./periodos";
 
 // LA TABLA DE CONTABILIDAD: un grupo se abre en sus cuentas y una cuenta en
 // sus nombres. Todas las columnas tienen el mismo ancho en las tres pestañas,
@@ -23,7 +17,13 @@ import {
 export type FilaDeTabla =
   | { tipo: "grupo"; grupo: Grupo }
   | { tipo: "titulo"; nombre: string }
-  | { tipo: "total"; nombre: string; valores: number[]; fuerte?: boolean };
+  | {
+      tipo: "total";
+      nombre: string;
+      valores: number[];
+      fuerte?: boolean;
+      medida?: Medida;
+    };
 
 const ETIQUETA: Record<EstadoDelMes, string> = {
   real: "text-gray-500",
@@ -32,50 +32,57 @@ const ETIQUETA: Record<EstadoDelMes, string> = {
 };
 const CELDA: Record<EstadoDelMes, string> = {
   real: "",
-  "en curso": "",
+  // La línea de hoy: a la izquierda lo cerrado, a la derecha lo que viene.
+  "en curso": "border-l-2 border-l-blue-500",
   forecast: "bg-purple-50/50",
 };
 const TOTAL = "bg-blue-50";
 const PRIMERA = "sticky left-0 z-10 text-left whitespace-nowrap pr-4";
 
 type Comun = {
-  /** Los lugares de los meses que se muestran. */
-  readonly indices: readonly number[];
-  readonly meses: readonly string[];
-  readonly mesEnCurso: string | null;
+  readonly columnas: readonly Columna[];
   /** El balance es una foto: no se suma ni se promedia. */
   readonly conTotal: boolean;
 };
 
 function Celdas({
   valores,
-  indices,
-  meses,
-  mesEnCurso,
+  columnas,
   conTotal,
+  medida = conTotal ? "suma" : "cierra",
   fondo = false,
-}: Comun & { readonly valores: readonly number[]; readonly fondo?: boolean }) {
-  const vistos = indices.map((i) => valores[i] ?? 0);
-  const total = suma(vistos);
+}: Comun & {
+  readonly valores: readonly number[];
+  /** Un saldo no se suma: vale el de la apertura o el del cierre. */
+  readonly medida?: Medida;
+  readonly fondo?: boolean;
+}) {
+  const indices = columnas.flatMap((c) => c.indices);
+  const total = valorDe(valores, indices, medida);
   const celda = (n: number) =>
     `px-2 py-1.5 text-right tabular-nums whitespace-nowrap ${n < 0 ? "text-red-600" : ""}`;
   return (
     <>
-      {indices.map((i, k) => (
-        <td
-          key={i}
-          className={`${celda(vistos[k])} ${fondo ? "" : CELDA[estadoDelMes(meses[i], mesEnCurso)]}`}
-        >
-          {miles(vistos[k])}
-        </td>
-      ))}
+      {columnas.map((c) => {
+        const valor = valorDe(valores, c.indices, medida);
+        return (
+          <td
+            key={c.indices[0]}
+            className={`${celda(valor)} ${fondo && c.estado === "forecast" ? "" : CELDA[c.estado]}`}
+          >
+            {miles(valor)}
+          </td>
+        );
+      })}
       {conTotal && (
         <>
           <td className={`${celda(total)} border-l border-blue-200`}>
             {miles(total)}
           </td>
           <td className={celda(total)}>
-            {miles(total / Math.max(indices.length, 1))}
+            {medida === "suma"
+              ? miles(total / Math.max(indices.length, 1))
+              : ""}
           </td>
         </>
       )}
@@ -87,17 +94,19 @@ function Nombres({
   tipo,
   fila,
   signo,
+  meses,
   ...comun
 }: Comun & {
   readonly tipo: TipoDeDetalle;
   readonly fila: Fila;
   readonly signo: 1 | -1;
+  readonly meses: readonly string[];
 }) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["contabilidad", "detalle", tipo, fila.clave],
     queryFn: () => getDetalleDeContabilidad(tipo, fila.clave),
   });
-  const ancho = comun.indices.length + (comun.conTotal ? 3 : 1);
+  const ancho = comun.columnas.length + (comun.conTotal ? 3 : 1);
   if (!data) {
     return (
       <tr>
@@ -108,10 +117,14 @@ function Nombres({
       </tr>
     );
   }
-  const nombres = porNombre(data, comun.meses, {
+  const nombres = porNombre(data, meses, {
     acumulado: tipo === "balance",
     signo,
-  }).filter((n) => comun.indices.some((i) => Math.round(n.valores[i]) !== 0));
+  }).filter((n) =>
+    comun.columnas.some((c) =>
+      c.indices.some((i) => Math.round(n.valores[i]) !== 0),
+    ),
+  );
   if (!nombres.length) {
     return (
       <tr>
@@ -142,8 +155,11 @@ export default function TablaPorMes({
   tipo,
   filas,
   nombreDeLaTabla,
+  meses,
   ...comun
 }: Comun & {
+  /** Todos los del panel, en el orden de los valores. */
+  readonly meses: readonly string[];
   readonly tipo: TipoDeDetalle;
   readonly filas: readonly FilaDeTabla[];
   readonly nombreDeLaTabla: string;
@@ -155,7 +171,7 @@ export default function TablaPorMes({
       if (!nuevo.delete(clave)) nuevo.add(clave);
       return nuevo;
     });
-  const { indices, meses, mesEnCurso, conTotal } = comun;
+  const { columnas, conTotal } = comun;
   // En el balance, un pasivo o un patrimonio es haber menos debe.
   let signo: 1 | -1 = 1;
 
@@ -189,28 +205,23 @@ export default function TablaPorMes({
             >
               Pesos
             </th>
-            {indices.map((i) => {
-              const estado = estadoDelMes(meses[i], mesEnCurso);
-              return (
-                <th
-                  key={i}
-                  className={
-                    "whitespace-nowrap border-b-2 border-gray-300 px-2 py-1.5 text-right"
-                  }
-                >
-                  {rotuloDeMes(meses[i])}
-                  <span className="block text-[11px] font-medium">
-                    <span className={ETIQUETA[estado]}>
-                      {estado === "real"
-                        ? "Real"
-                        : estado === "en curso"
-                          ? "En curso"
-                          : "Forecast"}
-                    </span>
+            {columnas.map((c) => (
+              <th
+                key={c.indices[0]}
+                className={`whitespace-nowrap border-b-2 border-gray-300 px-2 py-1.5 text-right ${c.estado === "en curso" ? CELDA[c.estado] : ""}`}
+              >
+                {c.nombre}
+                <span className="block text-[11px] font-medium">
+                  <span className={ETIQUETA[c.estado]}>
+                    {c.estado === "real"
+                      ? "Real"
+                      : c.estado === "en curso"
+                        ? "En curso"
+                        : "Forecast"}
                   </span>
-                </th>
-              );
-            })}
+                </span>
+              </th>
+            ))}
             {conTotal && (
               <>
                 <th className="border-b-2 border-gray-300 px-2 text-right">
@@ -230,7 +241,7 @@ export default function TablaPorMes({
               return (
                 <tr key={`titulo-${f.nombre}`}>
                   <td
-                    colSpan={indices.length + (conTotal ? 3 : 1)}
+                    colSpan={columnas.length + (conTotal ? 3 : 1)}
                     className="pl-3 pt-4 pb-1 text-left text-sm font-bold"
                   >
                     {f.nombre}
@@ -245,7 +256,12 @@ export default function TablaPorMes({
                   <td className={`${PRIMERA} py-1.5 pl-3 ${fondo}`}>
                     {f.nombre}
                   </td>
-                  <Celdas {...comun} valores={f.valores} fondo />
+                  <Celdas
+                    {...comun}
+                    valores={f.valores}
+                    medida={f.medida}
+                    fondo
+                  />
                 </tr>
               );
             }
@@ -279,6 +295,7 @@ export default function TablaPorMes({
                             <Nombres
                               key={`${clave}-nombres`}
                               {...comun}
+                              meses={meses}
                               tipo={tipo}
                               fila={c}
                               signo={suSigno}
