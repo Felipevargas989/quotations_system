@@ -49,7 +49,10 @@ export type Section =
   // recepción, vendedores y el administrador. Módulo propio.
   | "conversaciones"
   // El resultado, la caja y el balance (doc 29): módulo propio.
-  | "contabilidad";
+  | "contabilidad"
+  // Caja de recepción: la caja y las pulseras, su propia pantalla dentro de
+  // Finanzas (28-12-2026, doc 29 §7). Con el módulo propio `facturacion`.
+  | "caja";
 
 // Define which roles can access which sections. Desde los permisos por
 // cargo (doc 22, 05-11-2026) solo deciden las secciones sin permiso (Mi
@@ -79,6 +82,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "calendar",
     "configuration",
     "boletas",
+    "caja",
     "conversaciones",
   ],
   vendedor: [
@@ -99,6 +103,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "calendar",
     "logistics",
     "boletas",
+    "caja",
     "facturacion",
   ],
   administrador: [
@@ -122,6 +127,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Section[]> = {
     "customer_satisfaction_survey",
     "oportunidades",
     "boletas",
+    "caja",
     "facturacion",
     "conversaciones",
     "contabilidad",
@@ -199,12 +205,17 @@ export const PERMISOS_DE_FACTURACION: readonly Permiso[] = [
   "facturacion_documentos",
   "facturacion_notas",
   "facturacion_ajustes",
+  "facturacion_solicitudes",
+];
+
+/** Los de Caja de recepción: cualquiera de los de la caja, o Pulseras
+ *  (`facturacion_vendido`). Adentro, cada pestaña pide el suyo (CajaPage). */
+export const PERMISOS_DE_CAJA: readonly Permiso[] = [
   "caja_recepcion",
   "caja_revision",
   "caja_movimientos",
   "caja_gastos",
   "facturacion_vendido",
-  "facturacion_solicitudes",
 ];
 
 /** Cada sección con su permiso; con una lista, basta cualquiera. */
@@ -228,6 +239,7 @@ export const SECTION_PERMISO: Partial<
   logistics: "proveedores",
   // Facturación: entra quien tenga cualquiera de sus permisos (§9.23).
   boletas: PERMISOS_DE_FACTURACION,
+  caja: PERMISOS_DE_CAJA,
   facturacion: "facturacion_documentos",
   people: "personal",
   marketing: "marketing",
@@ -433,6 +445,7 @@ export const SECTION_DERECHO: Partial<Record<Section, Derecho>> = {
   marketing: "marketing",
   oportunidades: "oportunidades",
   boletas: "facturacion",
+  caja: "facturacion",
   facturacion: "facturacion",
   conversaciones: "conversaciones",
   contabilidad: "contabilidad",
@@ -517,7 +530,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   asistente: "Bela, la asistente de Eventia",
   facturacion: "La facturación electrónica",
   conversaciones: "El módulo Comunicaciones",
-  contabilidad: "El módulo Contabilidad y caja",
+  contabilidad: "El módulo Contabilidad",
 };
 
 // Las rutas. Igual que ROLE_PERMISSIONS: desde el doc 22 solo decide en
@@ -551,6 +564,7 @@ export const SECTION_ROLES: Record<Section, UserRole[]> = {
   oportunidades: ROLE_GROUPS.ADMIN_ONLY,
   // Facturación: sin el vendedor desde el 07-11 (doc 19 §9.23).
   boletas: ["recepcion", "operaciones", "administrador"],
+  caja: ["recepcion", "operaciones", "administrador"],
   facturacion: ROLE_GROUPS.OPERATIONS_AND_UP,
   conversaciones: ["recepcion", "vendedor", "administrador"],
   contabilidad: ROLE_GROUPS.ADMIN_ONLY,

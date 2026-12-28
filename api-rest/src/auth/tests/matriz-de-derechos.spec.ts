@@ -191,7 +191,7 @@ const ESPERADO: Array<{
   },
   {
     // Los libros y la caja (doc 29, migración 286): módulo propio.
-    nombre: 'Contabilidad y caja',
+    nombre: 'Contabilidad',
     cls: ContabilidadController,
     derecho: 'contabilidad',
     abiertas: 0,

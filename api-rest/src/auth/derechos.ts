@@ -200,7 +200,7 @@ export const NOMBRE_DEL_DERECHO: Record<Derecho, string> = {
   asistente: 'Bela, la asistente de Eventia',
   facturacion: 'La facturación electrónica',
   conversaciones: 'El módulo Comunicaciones',
-  contabilidad: 'El módulo Contabilidad y caja',
+  contabilidad: 'El módulo Contabilidad',
 };
 
 /** Lo que el motor trata como empresa para calcular derechos. */

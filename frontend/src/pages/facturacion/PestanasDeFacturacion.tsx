@@ -2,9 +2,8 @@
  * LAS PESTAÑAS DE FACTURACIÓN, UN SOLO NIVEL (doc 19 §9.71, 09-12-2026;
  * Felipe: *"no me convence como está quedando, muchas pestañas"*). Los
  * orígenes (Eventos, Cabañas, Recepción y Todo) con lo pendiente de cada
- * uno en ámbar, y después de una línea las que no son de un origen: Caja y
- * Pulseras (§9.72, Felipe: *"sé que caja pulseras es importante"*; salió
- * «Más…»).
+ * uno en ámbar. Caja y Pulseras viven desde el 28-12-2026 en su propia
+ * pantalla, Caja de recepción (doc 29 §7), con esta misma barra.
  */
 
 export interface PestanaDeLaBarra<K extends string> {
@@ -16,13 +15,10 @@ export interface PestanaDeLaBarra<K extends string> {
 
 export default function PestanasDeFacturacion<K extends string>({
   pestanas,
-  aparte,
   valor,
   onCambio,
 }: {
   readonly pestanas: readonly PestanaDeLaBarra<K>[];
-  /** Después de la línea: Caja y Pulseras. */
-  readonly aparte: readonly PestanaDeLaBarra<K>[];
   readonly valor: K | null;
   readonly onCambio: (k: K) => void;
 }) {
@@ -52,10 +48,6 @@ export default function PestanasDeFacturacion<K extends string>({
       className="flex flex-wrap items-end gap-x-5 border-b border-gray-200"
     >
       {pestanas.map(pestana)}
-      {pestanas.length > 0 && aparte.length > 0 && (
-        <span aria-hidden="true" className="mb-2 h-4 w-px bg-gray-300" />
-      )}
-      {aparte.map(pestana)}
     </div>
   );
 }
