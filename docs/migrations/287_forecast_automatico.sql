@@ -60,7 +60,7 @@ returns jsonb language sql stable set search_path = '' as $$
         from public.contabilidad_lineas l
         join public.contabilidad_asientos a on a.id = l.asiento_id
         where l.company_id = p_company and l.codigo = '2.04.01.01'
-          and a.contraparte_rut is not null
+          and a.contraparte_rut <> ''
         group by a.contraparte_rut
         having sum(l.haber - l.debe) >= 1000) x), '[]'::jsonb));
 $$;
