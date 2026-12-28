@@ -30,9 +30,15 @@ export interface ConceptoPedido {
 export interface PagoDeCabana {
   id: number;
   monto: number;
-  medio: MedioDePago;
+  /** «tarjeta»: entró solo desde Aloha y falta decir débito o crédito. */
+  medio: MedioDePago | "tarjeta";
   registrado_en: string;
   registrado_por_nombre: string | null;
+  // Doc 26 §7.5, opcionales: el motor de antes no los manda.
+  /** «aloha»: entró solo. */
+  origen?: "aloha" | "eventia";
+  /** «por_revisar»: no suma hasta que quien revisa decida. */
+  entrada?: string | null;
   /** Los extras; lo demás es alojamiento. */
   conceptos?: ConceptoCobrado[] | null;
 }
@@ -94,6 +100,10 @@ export interface CobrosDeHoy {
   reservas: CobroDeCabana[];
   /** Las que llegan en los próximos 14 días: solo para mirar. */
   proximas?: CobroDeCabana[];
+  /** Doc 26 §7.5: los pagos entran solos desde Aloha. */
+  automatica?: boolean;
+  /** Los que Aloha avisó hoy y todavía no se pudieron leer. */
+  sin_leer?: number;
 }
 
 const deLaReserva = (id: string) =>
@@ -141,6 +151,15 @@ export const volverAPendiente = async (
 
 export const quitarPago = async (pagoId: number): Promise<CobroDeCabana> =>
   (await apiRequest(`${base}/pagos/${pagoId}`, "DELETE")) as CobroDeCabana;
+
+/** Doc 26 §7.5: débito o crédito, lo único que Aloha no dice. */
+export const marcarTarjeta = async (
+  pagoId: number,
+  medio: "debito" | "credito",
+): Promise<CobroDeCabana | null> =>
+  (await apiRequest(`${base}/pagos/${pagoId}/tarjeta`, "PATCH", {
+    medio,
+  })) as CobroDeCabana | null;
 
 export const ponerQuienCobra = async (
   canal: string,

@@ -14,7 +14,9 @@ import CajaCerrada from "./CajaCerrada";
 import CierresDeCaja from "./CierresDeCaja";
 import ListaDelTurno from "./ListaDelTurno";
 import PanelDeLaCajaAbierta from "./PanelDeLaCajaAbierta";
+import PagosSinLeer from "./PagosSinLeer";
 import { Seccion } from "./PiezasDelDocumento";
+import { clp } from "./solicitudes";
 
 // LA PESTAÑA CAJA (doc 19 §9.43; desde el §9.55, la caja abierta es una
 // fila). Felipe, 16-11: *"recepción igual debe pinchar la caja abierta para
@@ -86,6 +88,7 @@ export default function CajaDeRecepcion({
     refetchOnMount: "always",
   });
   const abierta = caja.data?.abierta ?? null;
+  const sinLeer = caja.data?.sin_leer ?? 0;
   const [sencillo, setSencillo] = useState<number | undefined>(undefined);
   const [cerradaEn, setCerradaEn] = useState<string | null>(null);
   const [panel, setPanel] = useState(false);
@@ -134,6 +137,13 @@ export default function CajaDeRecepcion({
           {abrir.isPending ? "Abriendo…" : "Abrir caja"}
         </button>
         <span className="text-xs text-gray-500">Abre {nombre ?? "—"}</span>
+        {!!caja.data?.esperando?.efectivo && (
+          <p className="w-full rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Con la caja cerrada entraron{" "}
+            <strong>{clp(caja.data.esperando.efectivo)} en efectivo</strong> de
+            Aloha. No los sumes al sencillo: entran solos al abrir.
+          </p>
+        )}
       </div>
     ) : null;
 
@@ -155,6 +165,7 @@ export default function CajaDeRecepcion({
               />
             </Seccion>
             <Seccion titulo="Movimientos de tu turno">
+              {sinLeer > 0 && <PagosSinLeer cuantos={sinLeer} />}
               <ListaDelTurno abierta={abierta} />
             </Seccion>
           </>
