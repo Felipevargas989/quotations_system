@@ -59,7 +59,7 @@ const pago = (p: Partial<PagoDeAlohaDelTurno>) =>
   }) as PagoDeAlohaDelTurno;
 
 /** Una base de mentira que guarda, para ver el cuadre moverse. */
-const armar = (inicial: Partial<TurnoDeCaja> = {}) => {
+const armar = (inicial: Partial<TurnoDeCaja> = {}, aloha?: object) => {
   const base = {
     turno: { ...TURNO, ...inicial } as TurnoDeCaja,
     pagos: [
@@ -142,6 +142,9 @@ const armar = (inicial: Partial<TurnoDeCaja> = {}) => {
     {} as never,
     {} as never,
     solicitudes as never,
+    undefined,
+    undefined,
+    aloha as never,
   );
   const medios = new CorreccionesDeMedioService(
     repo,
@@ -155,7 +158,7 @@ const armar = (inicial: Partial<TurnoDeCaja> = {}) => {
     caja,
     medios,
     movimientos: new MovimientosDelCierreService(repo, caja),
-    s: new ValidacionDelCierreService(repo, caja, medios),
+    s: new ValidacionDelCierreService(repo, caja, medios, aloha as never),
   };
 };
 
@@ -460,7 +463,56 @@ describe('aprobar (§9.89)', () => {
   });
 });
 
-it.each(['validar', 'corregirPago', 'revisar'])(
+describe('un pago de Aloha que cambió con la caja cerrada (doc 26 §7.5)', () => {
+  const conUnoAnulado = () => {
+    let espera = [
+      {
+        id: 3,
+        turno_de_caja_id: 47,
+        monto: 252000,
+        medio: 'debito',
+        anulacion: 'pendiente',
+        motivo: null,
+      },
+    ];
+    return {
+      porDecidir: jest.fn(() => Promise.resolve(espera)),
+      decidir: jest.fn((_u: User, _c: number, _p: number, suma: boolean) => {
+        espera = [];
+        return Promise.resolve(!suma);
+      }),
+    };
+  };
+  const REVISADA = {
+    revisado_en: '2026-12-27T12:00:00Z',
+    resultado: 'aprobada' as const,
+  };
+
+  it('no cambia el cierre solo, y no se aprueba sin decidirlo', async () => {
+    const { s, caja } = armar({}, conUnoAnulado());
+    const c = await caja.cierre(CAMILA, 47);
+    expect(c.por_decidir).toEqual([
+      expect.objectContaining({ id: 3, porque: 'anulado' }),
+    ]);
+    expect(diferencias(c).debito).toBe(40000 - 262000);
+    await expect(
+      s.revisar(CAMILA, 47, { resultado: 'con_diferencia', nota: 'x' }),
+    ).rejects.toThrow('Falta decidir los pagos de Aloha');
+    await s.revisar(CAMILA, 47, { resultado: 'observada', nota: 'x' });
+  });
+
+  it('decidido: si cambió la suma, lo aprobado vuelve a revisión', async () => {
+    const quitado = armar(REVISADA, conUnoAnulado());
+    const c = await quitado.s.decidirPago(CAMILA, 47, 3, false);
+    expect(c.por_decidir).toEqual([]);
+    expect(c.estado).toBe('por_revisar');
+    const dejado = armar(REVISADA, conUnoAnulado());
+    await dejado.s.decidirPago(CAMILA, 47, 3, true);
+    expect(dejado.r.cambiarTurno).not.toHaveBeenCalled();
+  });
+});
+
+it.each(['validar', 'corregirPago', 'decidirPago', 'revisar'])(
   'la puerta «%s» pide «Revisar cierres de caja»',
   (metodo) => {
     const h = (CajaController.prototype as unknown as Record<string, object>)[

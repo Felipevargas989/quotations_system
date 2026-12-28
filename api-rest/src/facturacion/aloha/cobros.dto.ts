@@ -93,6 +93,12 @@ export class SinCobroDto {
   canal: string;
 }
 
+/** Doc 26 §7.5: Aloha solo dice «tarjeta». */
+export class MarcarTarjetaDto {
+  @IsIn(['debito', 'credito'], { message: 'Elige débito o crédito' })
+  medio: 'debito' | 'credito';
+}
+
 export class QuienCobraDto {
   @IsOptional()
   @IsIn([...QUIEN_COBRA])

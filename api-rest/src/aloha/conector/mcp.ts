@@ -26,11 +26,23 @@ export type Llamar<H extends string = Lectura> = (
 ) => Promise<unknown>;
 export const TOPE_POR_LECTURA = 25;
 
+/** Un pago de la reserva. El anulado sigue viniendo como si nada: quién se
+ *  anuló lo dice solo el aviso (medido el 28-12-2026, doc 26 §7.5). */
+export interface PagoDelConector {
+  id: string | null;
+  monto: number;
+  moneda: string;
+  metodo: string;
+  entra: boolean;
+  /** El día del pago, «2026-12-26»; Aloha no da la hora. */
+  dia: string | null;
+}
+
 export interface ReservaDelConector {
   id: string;
   canal: string | null;
   nota: string | null;
-  pagos: { monto: number; moneda: string; metodo: string; entra: boolean }[];
+  pagos: PagoDelConector[];
 }
 
 /** La respuesta, venga como JSON o como flujo de eventos. */
@@ -60,6 +72,9 @@ const texto = (v: unknown): string | null =>
   typeof v === 'string' && v ? v : null;
 const valor = (v: unknown) => texto(registro(v).value) ?? texto(v);
 
+const diaDe = (v: unknown) =>
+  /^\d{4}-\d{2}-\d{2}/.exec(texto(v) ?? '')?.[0] ?? null;
+
 /** Las reservas de `get_bookings` (forma medida el 16-12-2026). */
 export const reservasDe = (contenido: unknown): ReservaDelConector[] => {
   const items = registro(contenido).items;
@@ -78,10 +93,12 @@ export const reservasDe = (contenido: unknown): ReservaDelConector[] => {
           const p = registro(y);
           const monto = registro(p.amount);
           return {
+            id: texto(p.id),
             monto: Number(monto.amount ?? 0) || 0,
             moneda: texto(monto.currency) ?? 'CLP',
             metodo: valor(p.method) ?? '',
             entra: valor(p.direction) !== 'out',
+            dia: diaDe(p.paid_at),
           };
         }),
       },
@@ -89,9 +106,16 @@ export const reservasDe = (contenido: unknown): ReservaDelConector[] => {
   });
 };
 
-/** Lo que no pasó por el mesón, en la moneda dada: transferencia, pago web
+/** ¿Este pago ya suma por la caja? (doc 26 §7.5) */
+export type EnLaCaja = (reservaId: string, pago: PagoDelConector) => boolean;
+
+/** Lo que no pasó por la caja, en la moneda dada: transferencia, pago web
  *  de Aloha o lo que cobró el canal. */
-export const pagadoFuera = (r: ReservaDelConector, moneda: string) =>
+export const pagadoFuera = (
+  r: ReservaDelConector,
+  moneda: string,
+  enLaCaja: EnLaCaja = () => false,
+) =>
   Math.max(
     0,
     Math.round(
@@ -99,7 +123,8 @@ export const pagadoFuera = (r: ReservaDelConector, moneda: string) =>
         .filter(
           (p) =>
             p.moneda === moneda &&
-            ['bank_transfer', 'aloha', 'channel'].includes(p.metodo),
+            ['bank_transfer', 'aloha', 'channel'].includes(p.metodo) &&
+            !enLaCaja(r.id, p),
         )
         .reduce((s, p) => s + (p.entra ? p.monto : -p.monto), 0),
     ),

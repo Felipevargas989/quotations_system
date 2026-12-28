@@ -74,13 +74,20 @@ export const seEmite = ({ r, s }: PendienteDeCabana) =>
       !r.en_camino &&
       (r.por_boletear > 0 || !!r.pide_monto);
 
+/** Con qué pagó, si fue uno solo. «Tarjeta» no sirve para la boleta: hay
+ *  que elegir débito o crédito (§7.5). */
+export const medioCobrado = (c: CobroDeCabana): MedioDePago | null => {
+  const [medio, ...otros] = new Set(c.pagos.map((p) => p.medio));
+  return !medio || otros.length > 0 || medio === "tarjeta" ? null : medio;
+};
+
 /** La de «Check-in hoy»: pagada en recepción se emite sin esperar el
  *  check-in (§7.2), así que puede no estar en la otra lista. */
 export const delCobro = (
   c: CobroDeCabana,
   solicitudes: readonly Solicitud[],
 ): PendienteDeCabana => {
-  const medios = new Set(c.pagos.map((p) => p.medio));
+  const medio = medioCobrado(c);
   const d = c.documento;
   return {
     id: c.reserva_id,
@@ -112,7 +119,7 @@ export const delCobro = (
       atrasada: false,
       revisar: false,
       canal_nombre: c.canal_nombre,
-      medio_cobrado: medios.size === 1 ? c.pagos[0].medio : null,
+      medio_cobrado: medio,
     },
   };
 };

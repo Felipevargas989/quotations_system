@@ -66,6 +66,16 @@ function Diferencia({ valor }: { readonly valor: number | null | undefined }) {
 /** El estado en una palabra; el resultado de la revisión, en el title. */
 function Estado({ c }: { readonly c: CierreEnLaLista }) {
   if (c.estado === "abierta") return <span className={AZUL}>Abierta</span>;
+  // Doc 26 §7.5: también si ya estaba aprobada.
+  if (c.por_decidir)
+    return (
+      <span
+        className={AMBAR}
+        title="Un pago cambió en Aloha con la caja ya cerrada"
+      >
+        Por decidir
+      </span>
+    );
   if (c.estado === "por_revisar")
     return <span className={AMBAR}>Por revisar</span>;
   // §9.89: revisada, pero sigue por resolver.

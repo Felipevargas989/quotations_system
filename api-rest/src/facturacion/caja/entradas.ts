@@ -18,7 +18,9 @@ export type EstadoDelDocumento =
   | 'solicitada'
   | 'emitida'
   | 'rechazada'
-  | 'por_confirmar';
+  | 'por_confirmar'
+  /** Doc 26 §7.5: un abono de una reserva que aún no llega. */
+  | 'al_check_in';
 
 export interface EntradaDelTurno {
   id: string;
@@ -30,6 +32,9 @@ export interface EntradaDelTurno {
   creado_en: string;
   documento: EstadoDelDocumento;
   folio: number | null;
+  /** Doc 26 §7.5: el pago de Aloha al que falta decirle débito o crédito
+   *  (o que ya se le dijo y se puede corregir). */
+  tarjeta_de?: number;
 }
 
 const DEL_DOCUMENTO: Record<string, EstadoDelDocumento> = {
@@ -44,13 +49,15 @@ export const estadoDeLaCabana = (
   d: Pick<
     ReturnType<typeof documentoDeLaReserva>,
     'por_pedir' | 'pide_monto' | 'en_camino'
-  >,
+  > & { boleteado?: number },
 ): EstadoDelDocumento =>
   d.en_camino
     ? 'solicitada'
     : d.por_pedir > 0 || d.pide_monto
       ? 'sin_pedir'
-      : 'emitida';
+      : d.boleteado === 0
+        ? 'al_check_in'
+        : 'emitida';
 
 export const entradasDelTurno = (
   pagos: PagoDeAlohaDelTurno[],
@@ -70,6 +77,11 @@ export const entradasDelTurno = (
         creado_en: p.registrado_en,
         documento: deLaCabana(p),
         folio: null,
+        ...(p.origen === 'aloha' &&
+        !p.partes &&
+        ['tarjeta', 'debito', 'credito'].includes(p.medio)
+          ? { tarjeta_de: p.id }
+          : {}),
       }),
     ),
     ...documentos

@@ -25,6 +25,7 @@ import { BoleteadoDeAlohaRepository } from './boleteado.repository';
 import { medioCobrado } from './cobro';
 import { CobrosRepository } from './cobros.repository';
 import { conceptosSinDocumento } from './conceptos';
+import { EntradaAutomaticaService } from './entrada-automatica.service';
 import {
   cabanaCorta,
   conLoDeFuera,
@@ -66,6 +67,8 @@ export class BoletasDeAlohaService {
     private readonly logger: PinoLogger,
     // Doc 26 §7: con qué pagó, si recepción ya lo registró.
     @Optional() private readonly cobros?: CobrosRepository,
+    // Doc 26 §7.5: el débito o crédito elegido marca la tarjeta de Aloha.
+    @Optional() private readonly entrada?: EntradaAutomaticaService,
   ) {
     this.logger.setContext(BoletasDeAlohaService.name);
   }
@@ -185,6 +188,11 @@ export class BoletasDeAlohaService {
       monto,
       conceptosSinDocumento(pagos, reservaId, b.ultimo),
       b.monto,
+    );
+    await this.entrada?.marcarLasDeLaReserva(
+      companyId,
+      reservaId,
+      dto.medio_de_pago,
     );
     if (dto.tipo === 'factura')
       return this.facturar(user, reserva, monto, dto, lineas);

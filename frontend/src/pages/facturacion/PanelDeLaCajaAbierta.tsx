@@ -103,6 +103,10 @@ export default function PanelDeLaCajaAbierta({
             pulserasSegunSistema={
               puedeRevisar ? (pulseras.data?.deberian_quedar ?? null) : null
             }
+            tarjetasSinMarcar={
+              (abierta.entradas ?? []).filter((e) => e.medio === "tarjeta")
+                .length
+            }
             onCerrada={onCerrada}
           />
         )}

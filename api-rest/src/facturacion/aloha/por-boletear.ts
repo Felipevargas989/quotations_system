@@ -4,6 +4,7 @@ import type { LineaDeDetalle, Receptor } from '../archivo/tipos';
 import type { DtePedido } from '../facturas/borrador';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
 import { sumaAparte, sumaDe, type ConceptoCobrado } from './conceptos';
+import { yaEnLoDeAntes } from './entrada-automatica';
 
 /** Cuánto atrás se miran las reservas: una que salió hace más de dos
  *  meses ya no se boletea desde aquí. */
@@ -147,6 +148,7 @@ interface PagoParaElDocumento {
   monto: number;
   registrado_en: string;
   conceptos?: ConceptoCobrado[] | null;
+  origen?: 'aloha' | 'eventia';
 }
 
 /**
@@ -172,7 +174,10 @@ export const conLoRegistrado = (
   r: ReservaDeAloha,
   pagos: PagoParaElDocumento[],
 ): ReservaDeAloha => {
-  const suyos = pagos.filter((p) => p.reserva_id === r.reserva_id);
+  // §7.5: lo que entró solo antes de la llegada ya está en `pagado_antes`.
+  const suyos = pagos.filter(
+    (p) => p.reserva_id === r.reserva_id && !yaEnLoDeAntes(r, p),
+  );
   const registrado = suyos.reduce((s, p) => s + p.monto, 0);
   if (registrado <= 0) return r;
   const aparte = suyos.reduce((s, p) => s + sumaAparte(p.conceptos), 0);
@@ -398,7 +403,7 @@ export const documentoDeLaReserva = (
   const otra = enOtraMoneda(r);
   const leToca =
     motivoDeLaFila(r, hoy) !== null ||
-    pagos.some((p) => p.reserva_id === r.reserva_id);
+    pagos.some((p) => p.reserva_id === r.reserva_id && !yaEnLoDeAntes(r, p));
   return {
     por_pedir: leToca && !otra ? porBoletearDe(r.pagado, b.monto) : 0,
     pide_monto: leToca && otra && faltaEnOtraMoneda(r, b),

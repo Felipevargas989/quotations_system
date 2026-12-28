@@ -88,6 +88,7 @@ export default function CerrarLaCaja({
   ciego = true,
   esperado,
   pulserasSegunSistema,
+  tarjetasSinMarcar = 0,
   onCerrada,
 }: {
   /** Quien cierra: el perfil de la sesión. */
@@ -100,6 +101,8 @@ export default function CerrarLaCaja({
   readonly esperado?: Partial<Record<MedioDePago, number>> | null;
   /** Las pulseras que debería haber, si se tiene el dato. */
   readonly pulserasSegunSistema?: number | null;
+  /** Doc 26 §7.5: pagos de Aloha sin débito ni crédito. No frenan. */
+  readonly tarjetasSinMarcar?: number;
   readonly onCerrada: (cerradaEn: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -296,6 +299,14 @@ export default function CerrarLaCaja({
         />
       </label>
       <AvisoDeCobros />
+      {tarjetasSinMarcar > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {tarjetasSinMarcar === 1
+            ? "Hay un pago con tarjeta sin marcar."
+            : `Hay ${tarjetasSinMarcar} pagos con tarjeta sin marcar.`}{" "}
+          Elige débito o crédito en los movimientos del turno antes de cerrar.
+        </p>
+      )}
       {confirmando ? (
         <div className="flex justify-end">
           <ConfirmInline

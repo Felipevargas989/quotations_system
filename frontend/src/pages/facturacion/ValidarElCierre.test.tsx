@@ -146,6 +146,7 @@ const enLaLista = (
   declarado: 345950,
   diferencia: -546000,
   diferencias: [],
+  por_decidir: 0,
 });
 const abrir = (lista = [enLaLista("por_revisar", null)]) => {
   c.getCierres.mockResolvedValue(lista);

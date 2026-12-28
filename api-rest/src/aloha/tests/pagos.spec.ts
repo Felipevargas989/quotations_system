@@ -11,8 +11,9 @@ describe('el medio de la caja según el método de Aloha', () => {
   it.each([
     ['card', 'tarjeta'],
     ['CASH', 'efectivo'],
-    ['bank_transfer', null],
+    ['bank_transfer', 'transferencia'],
     ['aloha', null],
+    ['channel', null],
   ])('%s → %s', (metodo, medio) => {
     expect(medioDelMetodo(metodo)).toBe(medio);
   });

@@ -22,6 +22,8 @@ import CajaDeRecepcion from "./CajaDeRecepcion";
 
 // El aviso de las cabañas sin cobro se prueba en VentanaDelPago.test.
 vi.mock("./AvisoDeCobros", () => ({ default: () => null }));
+// Débito o crédito se prueba en PagosDeAloha.test.
+vi.mock("./DebitoOCredito", () => ({ default: () => null }));
 vi.mock("../../services/caja.service", () => ({
   getCaja: vi.fn(),
   abrirCaja: vi.fn(),

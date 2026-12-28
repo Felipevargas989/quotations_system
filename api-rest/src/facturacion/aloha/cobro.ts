@@ -2,6 +2,11 @@ import { nombreDelCanal, type QuienCobra } from 'src/aloha/canales';
 import type { ReservaDeAloha } from 'src/aloha/reservas.repository';
 import type { MedioDePago } from '../facturas/pago-de-la-factura';
 import { sumaAparte, type ConceptoCobrado } from './conceptos';
+import {
+  yaEnLoDeAntes,
+  type Entrada,
+  type MotivoPorRevisar,
+} from './entrada-automatica';
 import { enOtraMoneda } from './por-boletear';
 
 /**
@@ -21,12 +26,17 @@ export interface PagoRegistrado {
   id: number;
   reserva_id: string;
   monto: number;
-  medio: MedioDePago;
+  /** «Tarjeta»: entró solo desde Aloha y falta decir débito o crédito. */
+  medio: MedioDePago | 'tarjeta';
   registrado_en: string;
   registrado_por_nombre: string | null;
   turno_de_caja_id: number | null;
   /** Qué se cobró además del alojamiento (§7.3). */
   conceptos?: ConceptoCobrado[] | null;
+  /** §7.5: «aloha», entró solo; sin él, lo registró una persona. */
+  origen?: 'aloha' | 'eventia';
+  entrada?: Entrada | null;
+  motivo?: MotivoPorRevisar | null;
 }
 
 export type EstadoDelCobro =
@@ -57,7 +67,7 @@ export interface FilaDeCobro {
   moneda: string;
   /** El total en su moneda, si no son pesos: va redondeado. */
   pagado_antes: number;
-  /** Todo lo que entró a la caja. */
+  /** Lo pagado en recepción, sin lo que ya va en `pagado_antes`. */
   registrado: number;
   /** De eso, lo comprado en recepción (§7.3): no paga la reserva. */
   aparte: number;
@@ -129,7 +139,9 @@ export const filaDeCobro = (
   reglas: ReadonlyMap<string, QuienCobra>,
 ): FilaDeCobro => {
   const suyos = pagos.filter((p) => p.reserva_id === r.reserva_id);
-  const registrado = suyos.reduce((s, p) => s + p.monto, 0);
+  const registrado = suyos
+    .filter((p) => !yaEnLoDeAntes(r, p))
+    .reduce((s, p) => s + p.monto, 0);
   const aparte = suyos.reduce((s, p) => s + sumaAparte(p.conceptos), 0);
   const quien = r.canal ? (reglas.get(r.canal) ?? null) : null;
   return {
@@ -158,6 +170,9 @@ export const filaDeCobro = (
       registrado_por_nombre: p.registrado_por_nombre,
       turno_de_caja_id: p.turno_de_caja_id,
       conceptos: p.conceptos ?? null,
+      origen: p.origen ?? 'eventia',
+      entrada: p.entrada ?? null,
+      motivo: p.motivo ?? null,
     })),
   };
 };
@@ -208,7 +223,11 @@ export const proximosCheckIn = (
 
 /** El medio de los pagos registrados, si fue uno solo: la boleta parte con
  *  él y no se elige dos veces. */
-export const medioCobrado = (pagos: Pick<PagoRegistrado, 'medio'>[]) => {
+export const medioCobrado = (
+  pagos: Pick<PagoRegistrado, 'medio'>[],
+): MedioDePago | null => {
   const medios = new Set(pagos.map((p) => p.medio));
-  return medios.size === 1 ? [...medios][0] : null;
+  const [unico] = medios;
+  // «Tarjeta» no sirve para la boleta: hay que elegir débito o crédito.
+  return medios.size === 1 && unico !== 'tarjeta' ? unico : null;
 };

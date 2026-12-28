@@ -49,9 +49,12 @@ export const MEDIOS_DE_PAGO = [
 ] as const;
 export type MedioDePago = (typeof MEDIOS_DE_PAGO)[number]["value"];
 
-/** «Débito»: el nombre del medio de pago; sin medio, nada. */
+/** «Débito»: el nombre del medio de pago; sin medio, nada. «Tarjeta» es la
+ *  de Aloha sin marcar como débito o crédito (doc 26 §7.5). */
 export const nombreDelMedio = (medio: string | null | undefined) =>
-  MEDIOS_DE_PAGO.find((m) => m.value === medio)?.label ?? null;
+  medio === "tarjeta"
+    ? "Tarjeta"
+    : (MEDIOS_DE_PAGO.find((m) => m.value === medio)?.label ?? null);
 
 export const nombreDeReferencia = (codigo: string): string =>
   REFERENCIAS_QUE_PIDE.find((r) => r.codigo === codigo)?.nombre ?? codigo;

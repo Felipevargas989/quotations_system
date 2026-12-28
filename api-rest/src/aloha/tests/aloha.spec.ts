@@ -283,6 +283,29 @@ describe('recibir un aviso', () => {
     if (veces) expect(servicio.alMoverse).toHaveBeenCalledWith(1, id);
   });
 
+  it.each([
+    ['booking.payment_registered', SECRETO, 1],
+    ['booking.payment_reverted', SECRETO, 1],
+    ['booking.checked_in', SECRETO, 0],
+    ['booking.payment_registered', 'otro', 0],
+  ])(
+    'doc 26 §7.5: %s le toca a la caja, si viene bien firmado',
+    async (type, secreto, veces) => {
+      const { servicio } = armar({
+        ALOHA_EMPRESA: '1',
+        ALOHA_WEBHOOK_SECRET: SECRETO,
+      });
+      servicio.alPagar = jest.fn().mockResolvedValue(0);
+      const cuerpo = Buffer.from(JSON.stringify({ type }));
+      const ts = ahora();
+      await servicio.recibir(cuerpo, {
+        'x-webhook-timestamp': ts,
+        'x-webhook-signature': firmar(ts, cuerpo, secreto),
+      });
+      expect(servicio.alPagar).toHaveBeenCalledTimes(veces);
+    },
+  );
+
   it('sin secreto guarda el aviso como sin_secreto', async () => {
     const { servicio, guardados } = armar({ ALOHA_EMPRESA: '1' });
     const r = await servicio.recibir(CUERPO, {});

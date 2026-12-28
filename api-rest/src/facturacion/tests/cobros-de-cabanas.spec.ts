@@ -238,6 +238,10 @@ describe('de dónde viene', () => {
     expect(r.canal).toBe('airbnb');
     expect(pagadoFuera(r, 'CLP')).toBe(115000);
     expect(pagadoFuera(r, 'USD')).toBe(0);
+    // §7.5: la transferencia que ya suma por la caja no se cuenta aquí.
+    expect(
+      pagadoFuera(r, 'CLP', (id, x) => id === 'r1' && x.monto === 20000),
+    ).toBe(95000);
   });
 
   it('el permiso se guarda cifrado', () => {
@@ -408,6 +412,20 @@ describe('registrar y quitar', () => {
         conceptos,
       }),
     ).rejects.toThrow('más de lo que falta');
+  });
+
+  it('el mismo monto que ya entró solo desde Aloha no se anota dos veces (§7.5)', async () => {
+    const deAloha = pago({
+      monto: 50000,
+      origen: 'aloha',
+      registrado_en: new Date().toISOString(),
+    });
+    const { servicio, cobros } = armar(reserva(), [deAloha]);
+    await expect(
+      servicio.registrar(user, 'r1', { ...dto, monto: 50000 }),
+    ).rejects.toThrow('ya entró solo desde Aloha');
+    await servicio.registrar(user, 'r1', { ...dto, monto: 80000 });
+    expect(cobros.registrar).toHaveBeenCalledTimes(1);
   });
 
   it('quitar de una caja cerrada: solo quien revisa los cierres', async () => {
