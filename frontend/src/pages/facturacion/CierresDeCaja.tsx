@@ -14,6 +14,7 @@ import ChipDeApertura from "./ChipDeApertura";
 import ChipDePulseras from "./ChipDePulseras";
 import { hora } from "./horaDelCierre";
 import ListaDelCierre from "./ListaDelCierre";
+import PagosPorDecidir from "./PagosPorDecidir";
 import { Seccion } from "./PiezasDelDocumento";
 
 // LOS CIERRES DE LA CAJA DE RECEPCIÓN, PARA REVISARLOS (doc 19 §9.43,
@@ -101,6 +102,7 @@ function Detalle({
               {c.comentario}
             </p>
           )}
+          <PagosPorDecidir cierre={c} onCambio={alDia} />
           <ListaDelCierre cierre={c} onCambio={alDia} />
           {!!c.pulseras?.diferencia && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700">

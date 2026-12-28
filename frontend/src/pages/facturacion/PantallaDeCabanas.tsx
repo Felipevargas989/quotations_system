@@ -23,6 +23,7 @@ import {
   seEmite,
   type PendienteDeCabana,
 } from "./pendientesDeCabana";
+import PagosSinLeer from "./PagosSinLeer";
 import QuienCobraCadaCanal from "./QuienCobraCadaCanal";
 import { clp, horaDe } from "./solicitudes";
 import { FilaDeCabana, TablaDeCabanas } from "./TablaDeCabanas";
@@ -238,8 +239,10 @@ export default function PantallaDeCabanas({
   const conAloha = q.data?.usa_aloha !== false;
   // Quien emite y no usa Aloha no tiene nada que mirar acá.
   if (!conAloha && !solicita && !hay) return null;
+  const sinLeer = q.data?.sin_leer ?? 0;
   return (
     <div className="space-y-4">
+      {sinLeer > 0 && <PagosSinLeer cuantos={sinLeer} />}
       {conAloha && (
         <Bloque
           tono="verde"

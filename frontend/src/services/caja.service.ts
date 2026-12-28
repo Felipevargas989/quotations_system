@@ -98,8 +98,12 @@ export interface EntradaDelTurno {
     | "solicitada"
     | "emitida"
     | "rechazada"
-    | "por_confirmar";
+    | "por_confirmar"
+    /** Doc 26 §7.5: un abono de una reserva que aún no llega. */
+    | "al_check_in";
   folio: number | null;
+  /** Doc 26 §7.5: el pago de Aloha que se marca débito o crédito. */
+  tarjeta_de?: number;
 }
 
 export interface EstadoDeLaCaja {
@@ -107,6 +111,10 @@ export interface EstadoDeLaCaja {
   /** §9.49: si el cierre pide contar las pulseras. Nunca cuántas debería
    *  tener: el cierre es ciego. */
   cuenta_pulseras?: boolean;
+  /** Doc 26 §7.5: lo que entró de Aloha con la caja cerrada. */
+  esperando?: { cuantos: number; efectivo: number; tarjetas: number };
+  /** Pagos que Aloha avisó hoy y todavía no se pudieron leer. */
+  sin_leer?: number;
 }
 
 /** §9.53: la apertura contra el cierre anterior de la misma caja. Nula en
@@ -169,6 +177,8 @@ export interface CierreEnLaLista {
   declarado: number | null;
   diferencia: number | null;
   diferencias: { medio: MedioDePago; diferencia: number }[];
+  /** Doc 26 §7.5: cuántos pagos de Aloha esperan decisión. */
+  por_decidir?: number;
 }
 
 export interface LineaDelCuadre {
@@ -209,11 +219,27 @@ export interface PagoDeAlohaDelCierre {
   }[];
 }
 
+/** Doc 26 §7.5: un pago de Aloha que llegó, o se anuló, con la caja ya
+ *  cerrada. */
+export interface PagoPorDecidir {
+  id: number;
+  codigo: string | null;
+  huesped: string | null;
+  cabana: string | null;
+  monto: number;
+  medio: MedioDePago | "tarjeta" | null;
+  registrado_en: string;
+  /** El día del pago según Aloha. */
+  pagado_el: string | null;
+  porque: "anulado" | "otro_dia" | "doble" | "caja_aprobada" | "manual_quitado";
+}
+
 export interface CierreDeCaja
   extends Omit<
     CierreEnLaLista,
-    "vendido" | "declarado" | "diferencia" | "diferencias"
+    "vendido" | "declarado" | "diferencia" | "diferencias" | "por_decidir"
   > {
+  por_decidir?: PagoPorDecidir[];
   comentario: string | null;
   nota_revision: string | null;
   /** §9.89: cada validación y cada decisión, de la más vieja a la última. */
@@ -504,6 +530,18 @@ export const corregirPagoDeCabana = async (
     `${base}/cierres/${id}/pagos-de-cabanas/${pagoId}`,
     "PATCH",
     { partes },
+  )) as CierreDeCaja;
+
+/** Doc 26 §7.5: si ese pago de Aloha cuenta en este cierre. */
+export const decidirPagoDeAloha = async (
+  id: number,
+  pagoId: number,
+  suma: boolean,
+): Promise<CierreDeCaja> =>
+  (await apiRequest(
+    `${base}/cierres/${id}/pagos-de-cabanas/${pagoId}/decidir`,
+    "POST",
+    { suma },
   )) as CierreDeCaja;
 
 /** «Lo vendido» (sprint 3): lo del tarifario del período, por ítem. */

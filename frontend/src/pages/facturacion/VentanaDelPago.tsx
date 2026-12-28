@@ -24,6 +24,7 @@ import { RECEPTOR_VACIO } from "../postventa/facturacion/datosDeLaFactura";
 import CamposDelDocumento from "./CamposDelDocumento";
 import { useCobrosAlDia } from "./cobros";
 import ComproAqui from "./ComproAqui";
+import DebitoOCredito, { BotonesDeTarjeta } from "./DebitoOCredito";
 import {
   correoDe,
   estadoDelDocumento,
@@ -43,7 +44,8 @@ import {
   type LoPendiente,
 } from "./extrasDelPago";
 import PendienteEnAloha from "./PendienteEnAloha";
-import { clp } from "./solicitudes";
+import { medioCobrado } from "./pendientesDeCabana";
+import { clp, horaDe } from "./solicitudes";
 
 // «REGISTRAR PAGO» (doc 26 §7; Felipe, 16-12-2026: *"debe ser registrar
 // pago… un modal que se abra. Y en ese modal identificar desde qué OTA
@@ -62,11 +64,14 @@ import { clp } from "./solicitudes";
 // DOS PARTES (§7.3, 17-12-2026): lo pendiente en Aloha, que solo se nombra, y
 // lo que compró aquí, que se suma aparte. También compra quien ya pagó todo.
 
-const hora = (iso: string) =>
-  new Date(iso).toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const diaMes = (iso: string) =>
+  new Date(iso)
+    .toLocaleDateString("es-CL", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    })
+    .slice(0, 5);
 
 const boton = "rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50";
 const AZUL = `${boton} bg-blue-600 text-white hover:bg-blue-700`;
@@ -94,9 +99,7 @@ export default function VentanaDelPago({
   );
   // El de lo ya cobrado, si fue uno solo.
   const [medio, setMedio] = useState<MedioDePago | null>(() =>
-    c.falta === 0 && new Set(c.pagos.map((p) => p.medio)).size === 1
-      ? c.pagos[0].medio
-      : null,
+    c.falta === 0 ? medioCobrado(c) : null,
   );
   const [doc, setDoc] = useState<DatosDelDocumento>({
     tipo: "boleta",
@@ -295,7 +298,18 @@ export default function VentanaDelPago({
       </>
     );
 
-  const pagoCon = (
+  // §7.5: pagó con tarjeta en Aloha; falta decir cuál.
+  const soloTarjeta =
+    resuelta &&
+    !cobrando &&
+    c.pagos.length > 0 &&
+    c.pagos.every((p) => p.medio === "tarjeta");
+  const pagoCon = soloTarjeta ? (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-gray-700">¿Débito o crédito?</span>
+      <BotonesDeTarjeta valor={medio ?? "tarjeta"} onElegir={setMedio} />
+    </div>
+  ) : (
     <div>
       <p className="mb-1 text-xs text-gray-500">Pagó con</p>
       <SelectWithSearch
@@ -384,13 +398,24 @@ export default function VentanaDelPago({
                     </span>
                   )}
                   <span className="block truncate text-xs text-gray-500">
-                    {hora(p.registrado_en)}
-                    {p.registrado_por_nombre
-                      ? ` · ${p.registrado_por_nombre}`
-                      : ""}
+                    {p.origen === "aloha"
+                      ? `${diaMes(p.registrado_en)} ${horaDe(p.registrado_en)} · Entró solo desde Aloha`
+                      : `${horaDe(p.registrado_en)}${p.registrado_por_nombre ? ` · ${p.registrado_por_nombre}` : ""}`}
                   </span>
+                  {p.entrada === "por_revisar" && (
+                    <span className="block text-xs text-amber-700">
+                      No suma en la caja hasta que lo revisen
+                    </span>
+                  )}
                 </span>
-                {quitando === p.id ? (
+                {/* Lo de Aloha se anula en Aloha; aquí solo se dice cuál
+                    tarjeta fue, si no se pregunta más abajo. */}
+                {p.origen === "aloha" ? (
+                  p.medio !== "efectivo" &&
+                  !(soloTarjeta && pideDoc) && (
+                    <DebitoOCredito pagoId={p.id} medio={p.medio} />
+                  )
+                ) : quitando === p.id ? (
                   <ConfirmInline
                     question="¿Quitar?"
                     yesLabel="Sí, quitar"

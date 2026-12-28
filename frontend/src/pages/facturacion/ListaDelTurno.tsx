@@ -1,5 +1,6 @@
 import { nombreDelMedio } from "../../constants/facturacion";
 import type { CajaAbierta, EntradaDelTurno } from "../../services/caja.service";
+import DebitoOCredito from "./DebitoOCredito";
 import { clp, horaDe } from "./solicitudes";
 import { movimientosDe, TIPO } from "./tipoDeMovimiento";
 
@@ -26,6 +27,11 @@ const DOCUMENTO: Record<
   por_confirmar: {
     texto: "Por confirmar",
     clase: "bg-amber-100 text-amber-800",
+  },
+  // Un abono: la boleta sale cuando llegue (doc 26 §7.5).
+  al_check_in: {
+    texto: "Al check-in",
+    clase: "bg-emerald-50 text-emerald-800",
   },
 };
 
@@ -57,7 +63,12 @@ export default function ListaDelTurno({
       en: e.creado_en,
       chip: pastilla(CLASE[e.clase].clase, CLASE[e.clase].chip),
       titulo: e.titulo,
-      detalle: [e.detalle, nombreDelMedio(e.medio)].filter(Boolean).join(" · "),
+      detalle: [e.detalle, e.tarjeta_de ? null : nombreDelMedio(e.medio)]
+        .filter(Boolean)
+        .join(" · "),
+      tarjeta: e.tarjeta_de && (
+        <DebitoOCredito pagoId={e.tarjeta_de} medio={e.medio} />
+      ),
       monto: clp(e.monto),
       claseMonto: "text-gray-900",
       documento: pastilla(
@@ -72,6 +83,7 @@ export default function ListaDelTurno({
       chip: pastilla(TIPO[m.tipo].claseChip, TIPO[m.tipo].chip),
       titulo: m.motivo,
       detalle: nombreDelMedio(m.medio ?? "efectivo") ?? "",
+      tarjeta: null,
       monto: `${TIPO[m.tipo].signo}${clp(m.monto)}`,
       claseMonto: TIPO[m.tipo].claseMonto,
       documento: null,
@@ -134,6 +146,9 @@ export default function ListaDelTurno({
                       <span className="block truncate text-xs text-gray-500">
                         {f.detalle}
                       </span>
+                    )}
+                    {f.tarjeta && (
+                      <span className="mt-1 block">{f.tarjeta}</span>
                     )}
                   </td>
                   <td

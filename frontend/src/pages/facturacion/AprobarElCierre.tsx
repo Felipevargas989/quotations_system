@@ -53,6 +53,8 @@ export default function AprobarElCierre({
   });
   // Por medio, no por el total: débito y crédito se pueden compensar.
   const cuadra = c.cuadre.lineas.every((l) => l.diferencia === 0);
+  // Doc 26 §7.5: con un pago de Aloha por decidir, solo queda observarla.
+  const falta = (c.por_decidir ?? []).length > 0;
   const decidido = c.estado === "revisada" && !otraVez;
   // Un cierre revisado antes del §9.89 no trae su historial.
   const historial = c.revisiones?.length
@@ -110,7 +112,11 @@ export default function AprobarElCierre({
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            {cuadra ? (
+            {falta ? (
+              <span className="text-sm text-amber-800">
+                Primero decide los pagos de Aloha, arriba.
+              </span>
+            ) : cuadra ? (
               <button
                 type="button"
                 disabled={revisar.isPending}
