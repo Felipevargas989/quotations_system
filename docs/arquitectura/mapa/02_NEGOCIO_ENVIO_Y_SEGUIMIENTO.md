@@ -26,6 +26,7 @@ Lo usan vendedores, operaciones y administración. Recepción trabaja los requer
 
 Piezas del módulo que no son ruta:
 - `HiloSeguimiento` y `AdjuntosComerciales` (`frontend/src/pages/quotations/SeguimientoPanel.tsx`), montadas también en `/post-venta/:id`.
+- `ChatsDeLaCotizacion` (29-12-2026, doc 28 §98): los chats de Comunicaciones con el cliente, arriba de los archivos en `AdjuntosComerciales`, que ahora se titula «Conversaciones y respaldos».
 - `QuotationViewer` (`frontend/src/components/QuotationViewer.tsx`), el modal del PDF.
 - `MotivoPerdida` y `EventoCajitas` (`frontend/src/components/`).
 - `filtrosTablero.ts`: memoria de filtros por usuario en `sessionStorage` (la búsqueda, «Requieren», las rechazadas y los tipos de cliente).

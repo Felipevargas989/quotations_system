@@ -48,6 +48,9 @@ import { ReservasDelChatService } from './reservas/reservas-del-chat.service';
 import { ReservasDelChatRepository } from './reservas/reservas.repository';
 import { RespuestasGuardadas } from './respuestas-guardadas.service';
 import { SalidaDelChat } from './salida.service';
+import { ChatsDeLaCotizacionController } from './seguimiento/chats-de-la-cotizacion.controller';
+import { ChatsDeLaCotizacionRepository } from './seguimiento/chats-de-la-cotizacion.repository';
+import { ChatsDeLaCotizacionService } from './seguimiento/chats-de-la-cotizacion.service';
 import { LoQueContestoService } from './seguimiento/lo-que-contesto.service';
 import { RevisarSeguimientosController } from './seguimiento/revisar-seguimientos.controller';
 import { RevisarSeguimientosService } from './seguimiento/revisar-seguimientos.service';
@@ -74,7 +77,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     StorageModule,
   ],
   // Van primero: `conversaciones/meta`, `/ensayo`, `/ensenar`, `/avisos`, `/nuevo`, `/seguimiento`,
-  // `/seguimientos` y `/correo`
+  // `/seguimientos`, `/de-la-cotizacion` y `/correo`
   // no deben caer en `:id`.
   controllers: [
     MetaController,
@@ -84,6 +87,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     NuevoChatController,
     SeguimientoPorWhatsappController,
     RevisarSeguimientosController,
+    ChatsDeLaCotizacionController,
     CorreoController,
     LateCheckoutController,
     CorreoParaLaRutinaController,
@@ -113,6 +117,9 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     SeguimientoPorWhatsappRepository,
     // «Generar seguimientos»: revisar y enviar (doc 28 §91).
     RevisarSeguimientosService,
+    // Sus chats, dentro de la cotización (doc 28 §98).
+    ChatsDeLaCotizacionService,
+    ChatsDeLaCotizacionRepository,
     HiloAlChat,
     // La respuesta que sugiere BelIA (doc 28 §18).
     SugerenciasService,

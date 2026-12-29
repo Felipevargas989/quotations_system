@@ -17,6 +17,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | «Nuevo chat» y los botones de arriba (§63) | `frontend/src/pages/conversaciones/NuevoChat.tsx`; `api-rest/src/conversaciones/nuevo-chat/` |
 | El seguimiento de una cotización por WhatsApp (§90) | `frontend/src/components/{BotonDeWhatsapp,SeguimientoPorWhatsapp}.tsx`, `services/seguimientoPorWhatsapp.service.ts` y `hooks/useSeguimientoConIA.ts`; `api-rest/src/conversaciones/seguimiento/` (`reglas.ts` decide a cuál le toca) |
 | «Revisar seguimientos» (§91) | `frontend/src/components/{RevisarSeguimientos,BotonDeSeguimiento}.tsx`, `components/seguimientos/`, `services/revisarSeguimientos.service.ts` y `hooks/useSeguimientoConIA.ts`; `api-rest/src/conversaciones/seguimiento/{reglas,revisar-seguimientos.service,revisar-seguimientos.controller}.ts`, `correo/hilo-al-chat.service.ts` y `quotations/envio-belia/seguimiento-con-belia.service.ts` (`escribir`, `enviarRevisado`) |
+| Los chats dentro de la cotización (§98) | `frontend/src/pages/quotations/{ChatsDeLaCotizacion,ResumenDelChat,VincularChat}.tsx` y `services/chatsDeLaCotizacion.service.ts`; `api-rest/src/conversaciones/seguimiento/chats-de-la-cotizacion.{controller,service,repository}.ts` |
 | Enseñar a BelIA (§43) | `frontend/src/pages/conversaciones/EnsenarABelia.tsx` y la caja de `Sugerencia.tsx`; `api-rest/src/conversaciones/ensenar/`. Guarda en `cerebro_lecciones` (mapa 25). Solo lista lo que dura; lo de un cliente o de un día nace visto (§84) |
 | Los canales y cómo se atiende cada uno | `frontend/src/pages/conversaciones/Canales.tsx`, `ConfigurarCanal.tsx`, `QuienAtiende.tsx`, `Responsable.tsx`; `api-rest/src/conversaciones/configurar-canal.ts`, `sola/quien-atiende.ts` |
 | Escribir, posponer y las respuestas guardadas | `frontend/src/pages/conversaciones/CajaDeRespuesta.tsx`, `Posponer.tsx`, `Respuestas.tsx`, `Adjuntar.tsx` (el clip, §87), `PdfAdjunto.tsx`, `borradores.ts`; `api-rest/src/conversaciones/respuestas-guardadas.service.ts` (el PDF y cuáles usa BelIA, §41) |
@@ -82,6 +83,9 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 | `POST /conversaciones/seguimientos/:id/escribir` | igual, y el tipo de cliente del cargo | Bela busca el hilo y escribe el correo; no toca ningún buzón (§91) |
 | `POST /conversaciones/seguimientos/:id/correo` | igual, y el tipo de cliente del cargo | Manda el correo revisado en su hilo, lo anota y abre su chat (§91) |
 | `POST /conversaciones/seguimientos/:id/whatsapp` | igual, y el tipo de cliente del cargo | Manda el WhatsApp si de verdad le toca (§91) |
+| `GET /conversaciones/de-la-cotizacion/:id` | permiso `conversaciones`, y el tipo de cliente del cargo | Los chats del cliente de una cotización, en los canales que ve (§98) |
+| `GET /conversaciones/de-la-cotizacion/:id/buscar` | igual | Busca un chat por nombre, correo, asunto o teléfono (§98) |
+| `POST /conversaciones/de-la-cotizacion/:id/vincular` | igual | Une el chat al cliente, si no es de otro (§98) |
 | `POST /conversaciones/seguimiento/revisar` | permiso `conversaciones` | Los que WhatsApp aceptó y no entregó vuelven a pedir contacto (§90) |
 | `GET /conversaciones/seguimiento/:id` | permiso `conversaciones`, y el tipo de cliente del cargo | Cómo saldría: desde qué número, a quién, el texto y si ya se le escribió (§90) |
 | `POST /conversaciones/seguimiento/:id` | permiso `conversaciones`, y el tipo de cliente del cargo | Lo manda, lo anota en la bitácora y deja el chat a Bela si ella atiende ese número (§90) |
