@@ -2793,7 +2793,8 @@ busquemos la forma que una vez este asignado recepción siga recepción»*. Camb
 - **De día vuelve a Bela** solo con «Que siga Bela».
 - Sigue en «Por atender» hasta que una persona conteste, también de noche: nada se pierde.
 - **No hay un reloj que lo traspase:** lo dicen la hora y `espera_equipo_en` (`atiendeBelia` para
-  contestar, `loLlevaBelia` para mostrar). El motivo son las notas de Bela al pasarlo (`conMotivo`).
+  contestar, `loLlevaBelia` para mostrar). El motivo es la última nota de Bela al pasarlo (`conMotivo`):
+  ya trae lo que seguía pendiente.
 - Abrir el chat ya no borra `vuelve_a`.
 
 Rama `un-responsable-por-chat`, sin migración.

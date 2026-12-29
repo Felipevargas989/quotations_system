@@ -218,11 +218,11 @@ export class AvisosService {
       .porQueEsperan(empresa, esperan)
       .catch((error: unknown) => {
         this.logger.warn(`bandeja sin motivos: ${mensajeDe(error)}`);
-        return new Map<number, string[]>();
+        return new Map<number, string>();
       });
     return lista.map((c) => ({
       ...c,
-      pendiente: porQue.get(c.id)?.join(' · ') ?? null,
+      pendiente: porQue.get(c.id) ?? null,
     }));
   }
 
