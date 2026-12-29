@@ -1,4 +1,8 @@
-import { repartirEvento, type ServiciosDelEvento } from './lineas-de-evento';
+import {
+  diasConComida,
+  repartirEvento,
+  type ServiciosDelEvento,
+} from './lineas-de-evento';
 import { mesesEntre, type Cuenta } from './panel';
 
 // EL FORECAST (doc 29 §3.1), sin base de datos. Entra lo cerrado (eventos
@@ -32,6 +36,8 @@ export type EventoCerrado = {
   porCobrar: number;
   /** Los de su cotización: dicen a qué línea va lo por facturar. */
   servicios?: ServiciosDelEvento | null;
+  /** Lo que cuestan sus insumos según las recetas, neto. */
+  compras?: number;
 };
 
 export type CabanaReservada = {
@@ -41,10 +47,15 @@ export type CabanaReservada = {
   saldo: number;
 };
 
+export type Turno = { cargo: string; personas: number; monto: number };
+
 /** Las reglas de la empresa (`contabilidad_forecast.parametros`). */
 export type ReglasDelForecast = {
   /** Qué parte de la venta neta cuesta cada cuenta. */
   costos: Record<string, { eventos?: number; cabanas?: number }>;
+  /** Las cuentas de `costos` que en un evento salen de sus recetas; su
+   *  porcentaje dice cómo se reparte la compra entre ellas. */
+  porReceta?: string[];
   /** Arriendo de mobiliario: sube cuando el evento es grande. */
   mobiliario?: {
     cuenta: string;
@@ -57,6 +68,13 @@ export type ReglasDelForecast = {
     cuenta: string;
     tasa: number;
     porCliente?: { contiene: string; tasa: number }[];
+    /** La gente de un día con comida. Reemplaza a las tasas. */
+    cuadrilla?: {
+      /** Por cada cliente que come ese día. */
+      porCliente: Turno[];
+      /** Una sola vez al día: la cocina es una. */
+      porDia: Turno[];
+    };
   };
   contratos: {
     cuenta: string;
@@ -70,6 +88,8 @@ export type ReglasDelForecast = {
   /** Cuentas con un monto fijo al mes. */
   fijos: Record<string, { monto: number; detalle: string }>;
   mismoMesDelAnioAnterior: string[];
+  /** Costos que se proyectan parejos, con el promedio del año. */
+  parejos?: string[];
   noSeProyectan: string[];
   arriendoEnCaja: number;
   convenioTgr: number;
@@ -113,9 +133,10 @@ const IVA_COMPRAS = '1.08.02.01';
 export const DIAS_DE_COBRO = 30;
 /** Lo vencido y lo atrasado se espera dentro de 15 días. */
 const DIAS_DE_ESPERA = 15;
-/** Meses que se muestran después del que está en curso, y el tope. */
+/** Meses que se muestran después del que está en curso, y el tope. Siempre
+ *  se llega a un diciembre: en diciembre, al del año que viene. */
 const MESES_ADELANTE = 5;
-const TOPE_DE_MESES = 11;
+const TOPE_DE_MESES = 12;
 /** Desde este día, lo que falta pagar del mes se ve como deuda. */
 const DIA_DE_CIERRE = 26;
 const PROMEDIADOS = [
@@ -175,7 +196,8 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
       filas.push({ tipo, mes, clave, detalle, monto: Math.round(monto) });
   };
 
-  // ── Hasta dónde se mira: seis meses, o hasta cobrar el último evento.
+  // ── Hasta dónde se mira: hasta diciembre, seis meses, o hasta cobrar el
+  // último evento, lo que llegue más lejos.
   const cobros = e.eventos
     .filter((v) => v.porCobrar > 0)
     .map((v) => ({
@@ -184,6 +206,7 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     }));
   const ultimo = [
     sumarMeses(base, MESES_ADELANTE),
+    `${sumarMeses(base, 1).slice(0, 4)}-12`,
     ...cobros.map((c) => c.mes),
   ].reduce(mayor);
   const tope = sumarMeses(base, TOPE_DE_MESES);
@@ -252,6 +275,9 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
   // ── Costo directo de lo que los libros todavía no traen.
   const porHacer = e.eventos.filter((v) => v.fecha >= libros.dia);
   const venta = new Map<string, number>();
+  /** La venta de los eventos sin recetas: esa sí va por porcentaje. */
+  const ventaSinReceta = new Map<string, number>();
+  const recetas = new Map<string, number>();
   const alojamiento = new Map<string, number>();
   const mobiliario = new Map<string, number>();
   const personal = new Map<string, number>();
@@ -261,6 +287,8 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     const mes = mayor(base, mesDe(v.fecha));
     const neto = v.total / (1 + IVA);
     sumar(venta, mes, neto);
+    if (v.compras) sumar(recetas, mes, v.compras);
+    else sumar(ventaSinReceta, mes, neto);
     if (r.mobiliario)
       sumar(
         mobiliario,
@@ -273,7 +301,25 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     const suya = r.personal.porCliente?.find((p) =>
       v.cliente.toLowerCase().includes(p.contiene.toLowerCase()),
     );
-    sumar(personal, mes, neto * (suya?.tasa ?? r.personal.tasa));
+    if (!r.personal.cuadrilla)
+      sumar(personal, mes, neto * (suya?.tasa ?? r.personal.tasa));
+  }
+  if (r.personal.cuadrilla) {
+    const { porCliente, porDia } = r.personal.cuadrilla;
+    const cuesta = (t: Turno[]) =>
+      t.reduce((s, x) => s + x.personas * x.monto, 0);
+    // El día en que un grupo sale y otro del mismo cliente entra es uno solo.
+    const comen = new Map<string, Set<string>>();
+    for (const v of porHacer)
+      for (const dia of diasConComida(v.fecha, v.hasta, v.servicios))
+        comen.set(dia, (comen.get(dia) ?? new Set()).add(v.cliente));
+    for (const [dia, clientes] of comen)
+      if (dia >= libros.dia)
+        sumar(
+          personal,
+          mayor(base, mesDe(dia)),
+          cuesta(porDia) + clientes.size * cuesta(porCliente),
+        );
   }
   for (const c of cabanas)
     if (c.llegada >= libros.dia)
@@ -284,7 +330,19 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     poner('resultado', mes, cuenta, detalle, -x);
     sumar(costo, mes, x);
   };
+  const porReceta = new Set(r.porReceta);
+  const pesoDe = (cuenta: string) => r.costos[cuenta]?.eventos ?? 0;
+  const pesos = [...porReceta].reduce((s, c) => s + pesoDe(c), 0);
   for (const [cuenta, t] of Object.entries(r.costos)) {
+    const conReceta = porReceta.has(cuenta) && pesos > 0;
+    if (conReceta)
+      for (const [mes, x] of recetas)
+        gastar(
+          mes,
+          cuenta,
+          'Compras según las recetas de cada evento',
+          (x * pesoDe(cuenta)) / pesos,
+        );
     const detalle = `Regla: ${[
       t.eventos ? `${porCiento(t.eventos)} de eventos` : '',
       t.cabanas ? `${porCiento(t.cabanas)} de cabañas` : '',
@@ -296,7 +354,8 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
         mes,
         cuenta,
         detalle,
-        (venta.get(mes) ?? 0) * (t.eventos ?? 0) +
+        ((conReceta ? ventaSinReceta : venta).get(mes) ?? 0) *
+          (t.eventos ?? 0) +
           (alojamiento.get(mes) ?? 0) * (t.cabanas ?? 0),
       );
   }
@@ -322,7 +381,9 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     const detalle =
       asignados >= segunRegla
         ? 'Turnos ya asignados'
-        : 'Regla: parte de la venta de los eventos';
+        : r.personal.cuadrilla
+          ? 'Regla: la gente de cada día con comida'
+          : 'Regla: parte de la venta de los eventos';
     poner('resultado', mes, r.personal.cuenta, detalle, -x);
     poner('caja', mes, 'Personal de eventos', detalle, -x);
   }
@@ -381,7 +442,18 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     );
   for (const [cuenta, f] of Object.entries(r.fijos))
     mensual(cuenta, `Regla: ${f.detalle}`, () => -f.monto);
+  const parejo = (cuenta: string) => {
+    const x = promedio((m) => real(cuenta, m));
+    mensual(
+      cuenta,
+      'Regla: promedio de los meses cerrados',
+      () => x,
+      directos.has(cuenta),
+    );
+  };
+  for (const cuenta of r.parejos ?? []) parejo(cuenta);
   const conRegla = new Set([
+    ...(r.parejos ?? []),
     ...Object.keys(r.costos),
     ...Object.keys(r.fijos),
     ...r.mismoMesDelAnioAnterior,
@@ -391,9 +463,7 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
   ]);
   for (const c of libros.cuentas) {
     if (c.clase !== 'resultado' || !PROMEDIADOS.includes(c.grupo)) continue;
-    if (conRegla.has(c.codigo)) continue;
-    const x = promedio((m) => real(c.codigo, m));
-    mensual(c.codigo, 'Regla: promedio de los meses cerrados', () => x);
+    if (!conRegla.has(c.codigo)) parejo(c.codigo);
   }
 
   // ── Caja: lo que se paga cada mes.
