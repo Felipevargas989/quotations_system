@@ -1,3 +1,4 @@
+import { comprasPorEvento } from '../compras-de-eventos';
 import { cuentasDeHoy } from '../cuentas';
 import {
   calcularForecast,
@@ -6,7 +7,7 @@ import {
   type EntradaDelForecast,
   type EventoCerrado,
 } from '../forecast';
-import { repartirEvento } from '../lineas-de-evento';
+import { diasConComida, repartirEvento } from '../lineas-de-evento';
 
 const evento = (mas: Partial<EventoCerrado> = {}): EventoCerrado => ({
   id: 'e1',
@@ -258,7 +259,83 @@ describe('calcularForecast', () => {
     });
   });
 
-  it('suma las compras decididas y mira a lo más doce meses', () => {
+  it('las compras salen de las recetas, y sin receta, del porcentaje', () => {
+    const e = entrada();
+    e.reglas.costos = {
+      carne: { eventos: 0.15 },
+      verdura: { eventos: 0.05 },
+      aseo: { eventos: 0.01 },
+    };
+    e.reglas.porReceta = ['carne', 'verdura'];
+    e.eventos = [evento({ compras: 400_000 }), evento({ numero: 2 })];
+    expect(sumas(e, 'carne')).toEqual({ '2027-01': -450_000 });
+    expect(sumas(e, 'verdura')).toEqual({ '2027-01': -150_000 });
+    expect(sumas(e, 'aseo')).toEqual({ '2027-01': -20_000 });
+  });
+
+  it('suma los insumos de la receta por persona, con su merma', () => {
+    const compras = comprasPorEvento(
+      [
+        {
+          service_type: 'variable',
+          service_id: 9,
+          item_kind: 'insumo',
+          supply_id: 1,
+          qty_per_person: '200',
+          unit: 'gr',
+        },
+      ],
+      [{ id: 1, price: '8000', waste_pct: '20' }],
+      { variable: [], fixed: [] },
+    );
+    const items = [{ codigo: '9', nombre: 'Asado' }];
+    expect(compras({ variable_services: [{ people: 5, items }] }, 10)).toBe(
+      10_000,
+    );
+    expect(compras(null, 10)).toBe(0);
+  });
+
+  it('la cuadrilla va por día con comida: la cocina una vez, los garzones por cliente', () => {
+    const e = entrada();
+    e.reglas.personal.cuadrilla = {
+      porCliente: [{ cargo: 'Garzón', personas: 2, monto: 30 }],
+      porDia: [{ cargo: 'Cocina', personas: 1, monto: 40 }],
+    };
+    const caja = (day: number, nombre = 'Almuerzo') => ({
+      day,
+      items: [{ nombre, precio: 1 }],
+    });
+    const servicios = {
+      variable_services: [caja(1), caja(1), caja(2), caja(3, 'Alojamiento')],
+    };
+    const dias = { fecha: '2027-01-30', hasta: '2027-02-01', servicios };
+    expect(diasConComida(dias.fecha, dias.hasta, servicios)).toEqual([
+      '2027-01-30',
+      '2027-01-31',
+    ]);
+    e.eventos = [
+      evento(dias),
+      // Mismo cliente: el 31 sale un grupo y entra otro.
+      evento({ ...dias, numero: 2, fecha: '2027-01-31' }),
+      evento({ ...dias, numero: 3, cliente: 'Otro', hasta: '2027-01-30' }),
+    ];
+    // 30: 40 + 2 clientes × 60. 31: 40 + 60. 1 de febrero: 40 + 60.
+    expect(sumas(e, 'staff')).toEqual({ '2027-01': -260, '2027-02': -100 });
+  });
+
+  it('un costo parejo va todos los meses y también sale de la caja', () => {
+    const e = entrada();
+    e.reglas.parejos = ['gas'];
+    e.libros.cuentas = [cuenta('gas', 'costo_directo')];
+    e.libros.meses = [
+      { codigo: 'gas', mes: '2026-10', saldo: 100 },
+      { codigo: 'gas', mes: '2026-11', saldo: 300 },
+    ];
+    expect(sumas(e, 'gas')['2027-12']).toBe(-200);
+    expect(sumas(e, 'Proveedores: costo directo')['2027-12']).toBe(-238);
+  });
+
+  it('suma las compras decididas y llega hasta el diciembre que viene', () => {
     const e = entrada();
     e.eventos = [evento({ fecha: '2028-06-01', hasta: '2028-06-01' })];
     e.reglas.puntuales = [
@@ -272,7 +349,7 @@ describe('calcularForecast', () => {
     ];
     e.reglas.arriendoEnCaja = 1;
     expect(sumas(e, 'Inversión')).toEqual({ '2027-03': -500_000 });
-    expect(Object.keys(sumas(e, 'Arriendo')).sort().pop()).toBe('2027-11');
+    expect(Object.keys(sumas(e, 'Arriendo')).sort().pop()).toBe('2027-12');
   });
 
   it('la deuda se paga el mes elegido, y sin fecha no entra a la caja', () => {

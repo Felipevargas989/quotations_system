@@ -36,6 +36,7 @@ Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se
 
 ## 4. Zonas de riesgo
 
+- **Si tocas** `logistics/utils/consolidacion.ts` o las recetas, **se afecta** el costo de los eventos del forecast (`contabilidad/compras-de-eventos.ts`), **porque** usa la misma cuenta de Compras.
 - **Si tocas** `PorFacturarService`, `SaldosDeEventosService` o `ReservasDeAlohaRepository.candidatas`, **se afecta** el forecast, **porque** sale de ahí.
 - **Si cambias** la glosa «cot. N» de los asientos de venta, **se afecta** la venta proyectada, **porque** así se sabe qué evento ya está en los libros.
 
