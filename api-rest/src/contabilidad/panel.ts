@@ -3,6 +3,8 @@
 // línea de tiempo: los meses cerrados son lo real; el mes en curso, lo real
 // más lo que falta; los de adelante, lo proyectado.
 
+import { enLineas } from './lineas';
+
 export type Clase = 'activo' | 'pasivo' | 'patrimonio' | 'resultado';
 
 export type Cuenta = {
@@ -27,7 +29,18 @@ export type DatosDelPanel = {
   carga: { origen: string; asientos: number; hechaEn: string } | null;
 };
 
-export type Fila = { clave: string; nombre: string; valores: number[] };
+export type Fila = {
+  clave: string;
+  nombre: string;
+  valores: number[];
+  /** Una línea del negocio trae sus cuentas adentro (`lineas.ts`). */
+  filas?: Fila[];
+  /** Se abre por cabaña o por cargo, en vez de por nombre. */
+  por?: 'cabana' | 'cargo';
+  /** Ya no se abre más. */
+  cerrada?: boolean;
+  nota?: string;
+};
 export type Grupo = Fila & { esTotal?: boolean; filas: Fila[] };
 
 export type Panel = {
@@ -247,7 +260,10 @@ export function armarPanel(d: DatosDelPanel): Panel {
       }));
     resultado.push({
       ...s,
-      filas: filas.filter((f) => conAlgo(f.valores)),
+      filas: enLineas(
+        s.clave,
+        filas.filter((f) => conAlgo(f.valores)),
+      ),
       valores: sumar(
         filas.map((f) => f.valores),
         n,
@@ -433,10 +449,15 @@ export function armarPanel(d: DatosDelPanel): Panel {
   }
 
   const redondo = (v: number[]) => v.map((x) => Math.round(x) || 0);
+  const filaLimpia = (f: Fila): Fila => ({
+    ...f,
+    valores: redondo(f.valores),
+    ...(f.filas ? { filas: f.filas.map(filaLimpia) } : {}),
+  });
   const limpio = (g: Grupo): Grupo => ({
     ...g,
     valores: redondo(g.valores),
-    filas: g.filas.map((f) => ({ ...f, valores: redondo(f.valores) })),
+    filas: g.filas.map(filaLimpia),
   });
   const totalDe = (g: Grupo[]) =>
     redondo(

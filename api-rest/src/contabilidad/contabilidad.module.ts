@@ -8,6 +8,8 @@ import { ContabilidadService } from './contabilidad.service';
 import { ForecastCronService } from './forecast-cron.service';
 import { ForecastRepository } from './forecast.repository';
 import { ForecastService } from './forecast.service';
+import { RepartoRepository } from './reparto.repository';
+import { RepartoService } from './reparto.service';
 
 @Module({
   // El forecast (doc 29 §3.1): lo por facturar, el saldo de cada evento y
@@ -20,6 +22,8 @@ import { ForecastService } from './forecast.service';
     ForecastService,
     ForecastRepository,
     ForecastCronService,
+    RepartoService,
+    RepartoRepository,
   ],
 })
 export class ContabilidadModule {}

@@ -36,7 +36,7 @@ export class ContabilidadController {
 
   @Get('detalle')
   detalle(@CurrentUser() user: User, @Query() q: DetalleDto) {
-    return this.service.detalle(user.company_id, q.tipo, q.clave);
+    return this.service.detalle(user.company_id, q);
   }
 
   /** Cuándo se le paga a un proveedor (doc 29 §3.2). */

@@ -45,6 +45,9 @@ export const suma = (v: readonly number[]): number =>
   v.reduce((s, x) => s + x, 0);
 
 const CUANTOS_NOMBRES = 25;
+/** Lo que no se pudo asignar va al final, pese lo que pese. */
+const AL_FINAL = ["Sin cargo", "Por asignar", "Sin cabaña", "Sin número"];
+const alFinal = (nombre: string) => AL_FINAL.indexOf(nombre);
 
 /** El detalle por nombre, los más grandes primero y el resto en «Otros». Con
  *  `acumulado` (el balance) cada mes muestra lo que quedaba a su cierre. */
@@ -71,7 +74,11 @@ export function porNombre(
     acumulado
       ? Math.abs(v[v.length - 1] ?? 0)
       : v.reduce((s, x) => s + Math.abs(x), 0);
-  filas.sort((a, b) => peso(b.valores) - peso(a.valores));
+  filas.sort(
+    (a, b) =>
+      alFinal(a.nombre) - alFinal(b.nombre) ||
+      peso(b.valores) - peso(a.valores),
+  );
   if (filas.length <= CUANTOS_NOMBRES) return filas;
   const resto = filas.slice(CUANTOS_NOMBRES);
   return [
@@ -81,4 +88,30 @@ export function porNombre(
       valores: meses.map((_, i) => suma(resto.map((f) => f.valores[i]))),
     },
   ];
+}
+
+/** El hospedaje: cada tipo de cabaña con las suyas adentro, por su número. */
+export function porGrupo(
+  lineas: readonly LineaDelDetalle[],
+  meses: readonly string[],
+): {
+  nombre: string;
+  valores: number[];
+  filas: ReturnType<typeof porNombre>;
+}[] {
+  const grupos = [...new Set(lineas.map((l) => l.dentro ?? l.nombre))];
+  const enOrden = (a: { nombre: string }, b: { nombre: string }) =>
+    alFinal(a.nombre) - alFinal(b.nombre) ||
+    a.nombre.localeCompare(b.nombre, "es", { numeric: true });
+  return grupos
+    .map((nombre) => {
+      const suyas = lineas.filter((l) => (l.dentro ?? l.nombre) === nombre);
+      const filas = porNombre(suyas, meses);
+      return {
+        nombre,
+        valores: meses.map((_, i) => suma(filas.map((f) => f.valores[i]))),
+        filas: suyas.some((l) => l.dentro) ? filas.sort(enOrden) : [],
+      };
+    })
+    .sort(enOrden);
 }

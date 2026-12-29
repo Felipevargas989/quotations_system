@@ -1,6 +1,6 @@
 # 29 · Contabilidad y caja
 
-28-12-2026. Rama `feature/contabilidad-y-caja`, migraciones 286 y 287. En producción desde el 28-12-2026.
+28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026. Las líneas del negocio (§3.4), rama `feature/resultado-por-lineas`: en el laboratorio.
 
 ## 1. Qué es
 
@@ -63,6 +63,23 @@ Felipe: *"no me convence el botón que diga solo 2026 porque debería decir este
 - **Un saldo no se suma.** En la caja, el Total de «Saldo al partir» es el de la apertura y el de «Saldo en el banco», el del cierre; antes se sumaban los saldos de todos los meses. El balance muestra siempre el cierre.
 - Cada tarjeta separa lo cerrado de lo que va del mes en curso en adelante. «Saldo más bajo» sigue mirando mes a mes aunque se vea por año.
 - La cuenta está en `frontend/src/pages/contabilidad/periodos.ts`, con sus pruebas.
+
+### 3.4 Las líneas del negocio (28-12-2026, sin migración)
+
+Felipe: *"yo tengo 3 líneas… la línea de eventos debería darme tanto, y si yo abro esa línea debería decir tantos de cabaña, tantos de alimentación"*; *"el restaurante son 2 aristas, el de acá y el de La Laguna"*; *"ver cuánto genera cada cabaña"*; *"remuneración debería tener planta y staff… por cargo cuánto estoy gastando"*. Aprobó la maqueta.
+
+| Línea | Al abrirla |
+|---|---|
+| Hospedaje | Cabañas para 2, 4 y 6, y adentro cada cabaña por su número |
+| Restaurante | Restaurante del complejo y Restaurante Laguna; no se abren más |
+| Eventos | Alimentación, cabañas, salones y otros, intermediaciones y lo sin separar; cada una, por cliente |
+| Planta | Una fila por área (sus cinco cuentas); adentro, por persona |
+| Staff | Una fila por cargo |
+
+- **Es solo la vista** (`api-rest/src/contabilidad/lineas.ts`): las cuentas y sus códigos siguen siendo los de Clay. Una cuenta que no está en ninguna línea sale suelta: nada se pierde. Costo directo y lo demás quedan como estaban.
+- **Los libros mandan en el total del mes; las reservas y los turnos solo lo reparten** (`reparto.ts`, función pura con sus pruebas). Por eso cada línea cuadra siempre con lo que tiene adentro.
+- **Por cabaña:** el hospedaje del mes se reparte según el valor de las reservas que llegaron ese mes, leídas de Aloha (`GET /bookings?from&to`) al abrir la línea. No se guardan en la base: meterlas en `reservas_de_aloha` las mostraría en «Por boletear». Quedan en memoria 12 horas un mes cerrado y 10 minutos los demás. Una reserva en dólares pesa sus noches al valor promedio de su tipo. No cuentan las canceladas, las no presentadas ni las sin confirmar.
+- **Por cargo:** cada pago del staff se reconoce por el RUT y, si no hay, por el nombre; con nombre repetido u otro RUT no se adivina y queda «Sin cargo». El cargo es el de sus turnos (quien hizo dos se reparte por lo ganado en cada uno) o el habitual de su ficha. Lo proyectado sale «Por asignar».
 
 ## 4. Lo que el balance todavía no trae
 

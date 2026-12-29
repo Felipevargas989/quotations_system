@@ -1,11 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import {
-  ContabilidadRepository,
-  type TipoDeDetalle,
-} from './contabilidad.repository';
+import { ContabilidadRepository } from './contabilidad.repository';
 import type { CuentasDeHoy } from './cuentas';
+import type { DetalleDto } from './dto';
 import { ForecastService } from './forecast.service';
 import { armarPanel, type Panel } from './panel';
+import { RepartoService } from './reparto.service';
 
 /** El archivo que arma la lectura de Clay: el plan, los asientos, los
  *  movimientos del banco sin asiento y lo que viene. */
@@ -16,6 +15,7 @@ export class ContabilidadService {
   constructor(
     private readonly repo: ContabilidadRepository,
     private readonly forecast: ForecastService,
+    private readonly reparto: RepartoService,
   ) {}
 
   /** Con el forecast al día: si pasó más de una hora, se calcula de nuevo. */
@@ -32,8 +32,10 @@ export class ContabilidadService {
     };
   }
 
-  detalle(companyId: number, tipo: TipoDeDetalle, clave: string) {
-    return this.repo.detalle(companyId, tipo, clave);
+  detalle(companyId: number, { tipo, clave, por }: DetalleDto) {
+    return por && tipo === 'resultado'
+      ? this.reparto.de(companyId, por, clave)
+      : this.repo.detalle(companyId, tipo, clave);
   }
 
   mesDePago(companyId: number, clave: string, mes: string) {

@@ -73,6 +73,31 @@ describe('el panel de contabilidad', () => {
     expect(seccion('final')).toEqual([60, 40, 0]);
   });
 
+  it('los ingresos salen por línea y suman lo mismo que la sección', () => {
+    const d = datos();
+    d.cuentas = d.cuentas.map((c) =>
+      c.codigo === 'ventas'
+        ? { ...c, codigo: '4.01.01.08', nombre: 'Eventos: alimentación' }
+        : c,
+    );
+    d.meses = d.meses.map((m) =>
+      m.codigo === 'ventas' ? { ...m, codigo: '4.01.01.08' } : m,
+    );
+    d.proyeccion = [];
+    const [ingresos] = armarPanel(d).resultado;
+    expect(ingresos.valores).toEqual([100, 10]);
+    expect(ingresos.filas).toEqual([
+      {
+        clave: 'eventos',
+        nombre: 'Eventos',
+        valores: [100, 10],
+        filas: [
+          { clave: '4.01.01.08', nombre: 'Alimentación', valores: [100, 10] },
+        ],
+      },
+    ]);
+  });
+
   it('la caja parte de lo que había y ninguna línea se pierde', () => {
     expect(p.caja.inicial).toEqual([50, 164, 174]);
     expect(p.caja.flujo).toEqual([114, 10, 70]);
