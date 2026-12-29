@@ -32,13 +32,16 @@ Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:
 | Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización; va a su línea según los servicios (§3.5) |
 | Cobro de eventos | El saldo, 30 días después del último día; lo vencido, dentro de 15 días |
 | Cabañas | El saldo de las reservas confirmadas en Aloha, en pesos |
-| Costo directo | Un porcentaje de la venta por cuenta; el mobiliario sube con 120 personas o más |
-| Personal de eventos | Lo mayor entre los turnos asignados y un porcentaje de la venta |
+| Compras de comida y bebida | Lo que piden las recetas de cada evento, con la misma cuenta de Compras (`compras-de-eventos.ts`), repartido en las cuentas de `porReceta`. Un evento sin recetas va por porcentaje |
+| Resto del costo directo | Un porcentaje de la venta por cuenta; el mobiliario sube con 120 personas o más. Gas y jardín, parejos (`parejos`) |
+| Personal de eventos | Lo mayor entre los turnos asignados y la cuadrilla: por día con comida, 2 garzones por cliente más cocinera y desconche una vez. Sin `cuadrilla`, un porcentaje de la venta |
 | Sueldos | Los contratos, cada uno hasta su último mes; se pagan el mes siguiente |
 | Gastos generales | El promedio de los meses cerrados; arriendo y contador, monto fijo |
 | Deuda con proveedores | Lo que dicen los libros, por nombre, dentro de 15 días |
 | IVA | El del mes, pagado el siguiente; lo que sobra se arrastra |
 
+- **Hasta dónde llega** (29-12-2026): siempre a un diciembre; en diciembre, al del año que viene.
+- **Los supuestos de 2027** los dio Felipe el 29-12-2026: *"2 garzones en promedio para cada evento… un desconche y una cocinera"*, *"las compras están en evento"*, *"el resto de gastos parejos"* y *"las inversiones no hay que proyectar nada"*. El arriendo, la luz, internet y el teléfono se mantienen; el contador baja cuando se sepa cuánto.
 - Las reglas viven en `contabilidad_forecast.parametros`, por empresa. **Traen sueldos: no van en el repositorio.** Sin reglas, o con `automatico` apagado, vale la proyección guardada.
 - En el mes en curso va solo lo que falta para llegar a lo esperado. Desde el 26 no se proyectan más pagos de ese mes.
 - Las compras decididas (sábanas, loza, sillas) van en `puntuales`. Sin eso, la inversión es cero.
