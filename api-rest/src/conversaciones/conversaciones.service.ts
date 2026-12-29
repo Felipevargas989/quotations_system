@@ -248,7 +248,10 @@ export class ConversacionesService {
       this.repo.cuantas(user.company_id, ids, deBelia),
     ]);
     return {
-      conversaciones: conLaMarca(canales, lista),
+      conversaciones: await this.avisos.conMotivo(
+        user.company_id,
+        conLaMarca(canales, lista),
+      ),
       para_el_equipo: esperan,
       de_belia: suyos,
       canales,
@@ -285,11 +288,15 @@ export class ConversacionesService {
     if (reserva) void this.pagos.mirar(user.company_id, id);
     void this.nombres.alAbrir(canal, conversacion);
     void this.automaticas.alAbrir(canal, conversacion);
-    const deBelia = atiendeBelia(canal, conversacion);
+    const [c] = await this.avisos.conMotivo(
+      user.company_id,
+      conLaMarca([canal], [conversacion]),
+    );
     // Si el motor se reinició a medio turno, lo retoma.
-    if (deBelia) void this.sola.turno(user.company_id, id);
+    if (atiendeBelia(canal, conversacion))
+      void this.sola.turno(user.company_id, id);
     return {
-      conversacion,
+      conversacion: c,
       mensajes: mensajes.map((m) => ({
         ...m,
         adjuntos: m.adjuntos.map(paraLaPantalla),
@@ -302,7 +309,7 @@ export class ConversacionesService {
       },
       cotizacion,
       escribe: this.quienEscribe(conversacion, user),
-      atiende_belia: deBelia,
+      atiende_belia: c.atiende_belia,
       se_puede_dejar: puedeDejarselo(canal, user.role),
     };
   }
@@ -434,12 +441,8 @@ export class ConversacionesService {
   }
 
   async leida(id: number, user: User) {
-    const { conversacion } = await this.exigir(id, user);
-    await this.repo.cambiar(id, user.company_id, {
-      sin_leer: 0,
-      // Visto lo que BelIA dejó pendiente, deja de marcarse.
-      ...(conversacion.estado === 'persona' ? {} : { vuelve_a: null }),
-    });
+    await this.exigir(id, user);
+    await this.repo.cambiar(id, user.company_id, { sin_leer: 0 });
     return { ok: true };
   }
 

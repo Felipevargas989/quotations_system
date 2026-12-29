@@ -4,6 +4,7 @@ import { AtiendeSolaService } from '../sola/atiende-sola.service';
 import { EnsayoService } from '../sola/ensayo.service';
 import {
   atiendeBelia,
+  loLlevaBelia,
   puedeDejarselo,
   puedeRetomar,
 } from '../sola/quien-atiende';
@@ -52,6 +53,23 @@ class SinEspera extends AtiendeSolaService {
     return Promise.resolve();
   }
 }
+
+/** Solo el reloj: lo demás corre de verdad. En verano Chile es UTC-3. */
+const sonLas = (hora: string) =>
+  jest.useFakeTimers({
+    now: new Date(`2027-01-05T${hora}:00-03:00`),
+    doNotFake: [
+      'nextTick',
+      'setImmediate',
+      'clearImmediate',
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'queueMicrotask',
+    ],
+  });
+afterEach(() => jest.useRealTimers());
 
 const armar = (
   o: {
@@ -289,6 +307,38 @@ describe('cuándo se lo deja a una persona', () => {
 describe('retoma sola lo que pasó (§33)', () => {
   const PASO = { accion: 'pasar', nota: 'Falta un valor', puede_seguir: true };
 
+  beforeEach(() => sonLas('22:40'));
+
+  it('de día no: el chat ya es de Recepción (§97)', async () => {
+    sonLas('11:00');
+    const x = armar({ estado: 'nueva', canal: { belia: 'sola' } });
+    x.sugerencias.para.mockResolvedValueOnce({
+      estado: 'lista',
+      sugerencia: { ...SUGERENCIA, ...PASO },
+    });
+    await x.servicio.alLlegar(1, 7);
+    x.escribe();
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+    expect(x.chat).toMatchObject({ estado: 'persona', vuelve_a: 'nueva' });
+  });
+
+  it('lo que siguió de noche lo entrega a las 9:00, y a la noche lo retoma', async () => {
+    sonLas('09:00');
+    const x = armar({ estado: 'nueva', canal: { belia: 'sola' } });
+    Object.assign(x.chat, {
+      vuelve_a: 'nueva',
+      espera_equipo_en: '2027-01-05T01:40:00Z',
+      asignada_a: 'r',
+    });
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).not.toHaveBeenCalled();
+    expect(x.chat).toMatchObject({ estado: 'persona', vuelve_a: 'nueva' });
+    sonLas('19:00');
+    await x.servicio.alLlegar(1, 7);
+    expect(x.enviar).toHaveBeenCalledTimes(1);
+  });
+
   it('el cliente vuelve a escribir y ella sigue, con lo pendiente a la vista', async () => {
     const x = armar({ estado: 'nueva', canal: { belia: 'sola' } });
     x.sugerencias.para.mockResolvedValueOnce({
@@ -355,11 +405,43 @@ describe('al llegar un mensaje (§83)', () => {
     expect(x.encargado.asignar).toHaveBeenCalledWith(1, expect.anything(), 7);
   });
 
-  it('aunque lo tenga Recepción, Bela sigue con lo demás', async () => {
+  it('de noche, aunque lo tenga Recepción, Bela sigue con lo demás', async () => {
+    sonLas('22:40');
     const x = armar({ estado: 'persona' });
     Object.assign(x.chat, { vuelve_a: 'belia', asignada_a: 'r' });
     await x.servicio.alLlegar(1, 7);
     expect(x.enviar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('un solo responsable por chat (§97)', () => {
+  const canal = { activo: true, belia: 'sola', cuando: 'siempre' } as never;
+  const a = (hora: string) => new Date(`2027-01-05T${hora}:00-03:00`);
+  const pasado = (o = {}) =>
+    ({
+      estado: 'persona',
+      vuelve_a: 'nueva',
+      espera_equipo_en: '2027-01-05T01:40:00Z',
+      ultimo_sentido: 'sale',
+      ...o,
+    }) as never;
+
+  it.each([
+    ['recién pasado, de noche', pasado(), '22:40', true],
+    ['recién pasado, de día', pasado(), '11:00', false],
+    ['lo siguió de noche', pasado({ estado: 'nueva' }), '08:59', true],
+    ['llegaron las 9:00', pasado({ estado: 'nueva' }), '09:00', false],
+    ['un reclamo, de noche', pasado({ vuelve_a: null }), '22:40', false],
+    ['no pudo contestar', pasado({ ultimo_sentido: 'entra' }), '22:40', false],
+    ['ya contestó alguien', pasado({ espera_equipo_en: null }), '22:40', false],
+    [
+      'nada pendiente, de día',
+      pasado({ estado: 'nueva', espera_equipo_en: null }),
+      '11:00',
+      true,
+    ],
+  ])('%s', (_que, chat, hora, si) => {
+    expect(loLlevaBelia(canal, chat, a(hora))).toBe(si);
   });
 });
 

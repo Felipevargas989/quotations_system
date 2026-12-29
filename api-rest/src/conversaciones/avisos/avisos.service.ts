@@ -205,6 +205,27 @@ export class AvisosService {
     return this.ver(user);
   }
 
+  /** Cada chat que espera a una persona, con lo que tiene que resolver (§97).
+   *  Si falla, la bandeja sale igual, sin el motivo. */
+  async conMotivo<T extends { id: number; espera_equipo_en: string | null }>(
+    empresa: number,
+    lista: T[],
+  ): Promise<(T & { pendiente: string | null })[]> {
+    const esperan = lista.flatMap(({ id, espera_equipo_en }) =>
+      espera_equipo_en ? [{ id, espera_equipo_en }] : [],
+    );
+    const porQue = await this.repo
+      .porQueEsperan(empresa, esperan)
+      .catch((error: unknown) => {
+        this.logger.warn(`bandeja sin motivos: ${mensajeDe(error)}`);
+        return new Map<number, string>();
+      });
+    return lista.map((c) => ({
+      ...c,
+      pendiente: porQue.get(c.id) ?? null,
+    }));
+  }
+
   // ---- Los textos ----
 
   /** Todos, como saldrían ahora. No manda nada. */

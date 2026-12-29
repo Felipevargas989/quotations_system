@@ -32,7 +32,12 @@ import {
   SugerenciasService,
 } from '../sugerencias/sugerencias.service';
 import { AQuienPasa } from './a-quien-pasa';
-import { atiendeBelia, horaEnChile, puedeRetomar } from './quien-atiende';
+import {
+  atiendeBelia,
+  esDeNoche,
+  horaEnChile,
+  puedeRetomar,
+} from './quien-atiende';
 
 /** Desde esta hora ya no se reserva para llegar el mismo día. */
 export const HORA_TOPE_MISMO_DIA = 19;
@@ -119,8 +124,8 @@ export class AtiendeSolaService {
     return new Promise((listo) => setTimeout(listo, ms));
   }
 
-  /** Escribió el cliente: si BelIA lo había pasado y nadie lo tomó, lo
-   *  retoma como estaba antes (§33). Nunca lanza. */
+  /** Escribió el cliente: si BelIA lo había pasado, nadie lo tomó y es de
+   *  noche, lo retoma como estaba antes (§33 y §97). Nunca lanza. */
   async alLlegar(empresa: number, chatId: number): Promise<void> {
     try {
       const esta = await this.donde(empresa, chatId);
@@ -133,14 +138,24 @@ export class AtiendeSolaService {
 
   private async recibir(empresa: number, canal: Canal, chat: Conversacion) {
     const mensajes = await this.chats.mensajes(chat.id, empresa);
-    const retoma = !!chat.vuelve_a && puedeRetomar(chat, mensajes);
+    const deNoche = esDeNoche(new Date());
+    const retoma = deNoche && !!chat.vuelve_a && puedeRetomar(chat, mensajes);
+    // De día, lo que ella siguió de noche ya es de la persona.
+    const entrega =
+      !deNoche &&
+      !!chat.espera_equipo_en &&
+      (chat.estado === 'nueva' || chat.estado === 'belia');
     // Escribió mientras le contestaban: la base lo dio por contestado (§83).
     const espera = loQueEspera(mensajes);
     const callado = chat.ultimo_sentido === 'sale' && !!espera;
-    if (retoma || callado)
+    if (retoma || entrega || callado)
       await this.chats.cambiar(chat.id, empresa, {
         // `vuelve_a` queda: lo pendiente de Recepción sigue sin verse.
         ...(retoma && { estado: chat.vuelve_a! }),
+        ...(entrega && {
+          estado: 'persona' as const,
+          vuelve_a: chat.vuelve_a ?? (chat.estado as 'nueva' | 'belia'),
+        }),
         ...(callado && {
           ultimo_sentido: 'entra' as const,
           ultimo_mensaje: espera.texto ?? chat.ultimo_mensaje,
@@ -400,7 +415,7 @@ export class AtiendeSolaService {
   }
 
   /** El chat queda para una persona, sin leer y arriba. Con `retoma`, BelIA
-   *  sigue si el cliente vuelve a escribir antes que el equipo. */
+   *  sigue de noche si el cliente vuelve a escribir antes que el equipo. */
   private async pasar(
     empresa: number,
     chat: Conversacion,
@@ -481,7 +496,8 @@ export class AtiendeSolaService {
     if (suyo || chat.estado === 'cerrada') return true;
     await this.chats.cambiar(chatId, empresa, {
       // Si ya le contestó una persona, este aviso no se lo devuelve a BelIA.
-      vuelve_a: puedeRetomar(chat, antes) ? chat.vuelve_a : null,
+      ...(chat.estado === 'persona' &&
+        !puedeRetomar(chat, antes) && { vuelve_a: null }),
       // Lo que escribió el cliente sigue esperando a una persona.
       ...(chat.ultimo_sentido === 'entra' && {
         espera_equipo_en: chat.espera_equipo_en ?? new Date().toISOString(),

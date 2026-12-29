@@ -64,6 +64,12 @@ describe("quién atiende el chat", () => {
     );
   });
 
+  it("de noche, lo que pasa a Recepción en la mañana también se toma", async () => {
+    await abrir({ asignada_a: "recep", asignada_nombre: "Recepción" }, true);
+    elegir("Lo tomo yo");
+    await waitFor(() => expect(asignar).toHaveBeenCalledWith(7, "yo"));
+  });
+
   it("se le devuelve a Bela", async () => {
     await abrir({ asignada_a: "yo" }, false);
     elegir("Que siga Bela");

@@ -2501,7 +2501,7 @@ Al cliente se le dice «recepción te confirma por aquí»; a una empresa, «un 
 
 - Piezas: `sola/a-quien-pasa.ts`; se llama desde `pasar`, `alLlegar` y el plazo cumplido.
 - El escalamiento a Camila o a Felipe es a mano, con «Quién atiende» (§50).
-- **Que esté a cargo de Recepción no frena a Bela:** sigue con lo demás si el cliente escribe y
+- **Que esté a cargo de Recepción no frena a Bela** (desde el §97, solo de noche): sigue con lo demás si el cliente escribe y
   nadie ha contestado. La frena que alguien lo tome, se lo asignen o conteste (borra `vuelve_a`).
 - **Si promete, pasa.** Si anota algo que no supo y su texto promete una respuesta
   (`prometeRespuesta`), el motor pasa el chat aunque ella haya dicho «responder».
@@ -2773,3 +2773,28 @@ saludo de Bela («¿alojar en cabaña, venir por el día o hacer un evento?») c
 - La pregunta que ofrece la cabaña junto a venir por el día no cuenta (`hablaDeCabana`, en `que-toca.ts`).
 
 Rama `recordatorio-con-valor`, sin migración.
+
+## 97. Un solo responsable por chat (28-12-2026)
+
+Un cliente preguntó de noche por los peces de la laguna. Bela lo pasó a Recepción y siguió vendiéndole
+la cabaña: el chat decía «Para Recepción» y arriba «Responde Bela». Felipe: *«no se entiende eso…
+busquemos la forma que una vez este asignado recepción siga recepción»*. Cambia el §33 y el §83.
+
+| Un chat que Bela pasó | Quién responde | Qué se ve |
+|---|---|---|
+| De 9:00 a 19:00 | Solo Recepción | «Recepción» y «Pendiente: …» |
+| De noche | Solo Bela | «Bela» y «A las 9:00 pasa a Recepción: …» |
+| A las 9:00 | Pasa a Recepción | «Recepción» y «Pendiente: …» |
+
+- **Lo que solo ve una persona** (reclamo, pago, cambio, empresa; `puede_seguir: false`) es de Recepción
+  al tiro, también de noche. Igual si Bela no pudo contestar.
+- **Si nadie contestó en el día,** esa noche Bela vuelve a atender si el cliente escribe. Si alguien
+  contestó, lo tomó o se lo asignaron, sigue siendo de esa persona.
+- **De día vuelve a Bela** solo con «Que siga Bela».
+- Sigue en «Por atender» hasta que una persona conteste, también de noche: nada se pierde.
+- **No hay un reloj que lo traspase:** lo dicen la hora y `espera_equipo_en` (`atiendeBelia` para
+  contestar, `loLlevaBelia` para mostrar). El motivo es la última nota de Bela al pasarlo (`conMotivo`):
+  ya trae lo que seguía pendiente.
+- Abrir el chat ya no borra `vuelve_a`.
+
+Rama `un-responsable-por-chat`, sin migración.

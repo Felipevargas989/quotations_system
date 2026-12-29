@@ -51,6 +51,12 @@ export default function QuienAtiende({
         ? "Sin asignar"
         : (c.asignada_nombre ?? "Alguien");
 
+  const responde = esMio
+    ? "Respondes tú"
+    : libre
+      ? nombre
+      : `Responde ${nombre}`;
+
   const pasarA = (persona: string | null) => () =>
     cambiar.mutate(() => asignar(c.id, persona));
   const acciones: AccionDelMenu[] = [];
@@ -69,7 +75,8 @@ export default function QuienAtiende({
       actual: esMio,
       alElegir: () =>
         cambiar.mutate(() =>
-          belia || !estoy
+          // Si ya es de alguien, «tomarlo» tiene que cambiarlo de manos.
+          (belia && !c.asignada_a) || !estoy
             ? quienAtiende(c.id, "persona")
             : asignar(c.id, user?.id ?? null),
         ),
@@ -100,9 +107,7 @@ export default function QuienAtiende({
         <>
           <Icono className={ICONO} />
           {/* En el celular lo dicen el color y el ícono. */}
-          <span className="hidden sm:inline max-w-36 truncate">
-            {belia ? "Responde Bela" : nombre}
-          </span>
+          <span className="hidden sm:inline max-w-44 truncate">{responde}</span>
           <ChevronDown className="w-3.5 h-3.5 shrink-0" />
         </>
       }

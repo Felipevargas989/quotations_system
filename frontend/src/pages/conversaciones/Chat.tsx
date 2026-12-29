@@ -33,6 +33,7 @@ import type { AQuien } from "./NuevoChat";
 import DeDonde from "./DeDonde";
 import Posponer from "./Posponer";
 import QuienAtiende from "./QuienAtiende";
+import { LoPendiente } from "./Responsable";
 import Cotizacion from "./Cotizacion";
 import Reserva from "./Reserva";
 import Tickets from "./Tickets";
@@ -433,6 +434,7 @@ export default function Chat({
           />
         )}
       </header>
+      {!cerrada && <LoPendiente c={conversacion} enElChat />}
       <div
         ref={lista}
         onScroll={({ currentTarget: c }) => {
