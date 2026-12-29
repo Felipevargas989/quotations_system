@@ -43,3 +43,24 @@ it("sin motivo anotado, de día no agrega nada", () => {
   ver({ atiende_belia: false, pendiente: null });
   expect(screen.queryByText(/Pendiente/)).toBeNull();
 });
+
+it("si es de Bela y no contestó, lo dice: nunca «Sin asignar»", () => {
+  ver({
+    atiende_belia: true,
+    espera_equipo_en: null,
+    asignada_nombre: null,
+    pendiente: null,
+  });
+  expect(screen.getByText("Bela no contestó")).toBeTruthy();
+  expect(screen.queryByText("Sin asignar")).toBeNull();
+});
+
+it("sin nadie a cargo y donde Bela no atiende, «Sin asignar»", () => {
+  ver({
+    atiende_belia: false,
+    espera_equipo_en: null,
+    asignada_nombre: null,
+    pendiente: null,
+  });
+  expect(screen.getByText("Sin asignar")).toBeTruthy();
+});

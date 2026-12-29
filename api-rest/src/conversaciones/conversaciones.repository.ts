@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { BUCKET_PRIVADO } from 'src/storage/storage.service';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import { enOrden } from './en-orden';
+import { loQueQueda } from './lo-que-queda';
 import {
   resumenDe,
   type Adjunto,
@@ -540,8 +541,10 @@ export class ConversacionesRepository {
     return true;
   }
 
-  /** El cliente lo borró: aquí también se borra lo que decía. Devuelve las
-   *  copias de sus archivos, para sacarlas del depósito. */
+  private trasBorrar = async (id: number, companyId: number) =>
+    this.cambiar(id, companyId, loQueQueda(await this.mensajes(id, companyId)));
+
+  /** El cliente lo borró: aquí también. Devuelve las copias de sus archivos. */
   async borrar(canal: Canal, m: MensajeQueLlega): Promise<string[]> {
     const { data, error } = await this.supabase.client
       .from('conversaciones')
@@ -566,11 +569,8 @@ export class ConversacionesRepository {
       .eq('id_externo', m.id)
       .select('enviado_en');
     if (e2) throw e2;
-    // Si era el último, tampoco queda en la línea de la bandeja.
     if (borrados?.[0]?.enviado_en === conversacion.ultimo_mensaje_en)
-      await this.cambiar(conversacion.id, canal.company_id, {
-        ultimo_mensaje: 'Mensaje borrado',
-      });
+      await this.trasBorrar(conversacion.id, canal.company_id);
     return ((antes as { adjuntos: Adjunto[] } | null)?.adjuntos ?? []).flatMap(
       (a) => a.ruta ?? [],
     );

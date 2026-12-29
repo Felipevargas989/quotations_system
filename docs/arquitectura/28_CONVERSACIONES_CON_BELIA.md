@@ -2820,3 +2820,21 @@ respaldos», en la ficha de la cotización y en Post-Venta: arriba los chats, ab
 - En producción no salen los ensayos de Bela. Solo se lee: abrir la ficha no marca el chat como leído.
 
 Rama `chats-en-la-cotizacion`, sin migración.
+
+## 99. «Sin asignar» en un chat de Bela (29-12-2026)
+
+Un cliente mandó un solo mensaje por Instagram y lo borró. La lista decía «Sin asignar» y el chat,
+«Responde Bela». Felipe: *«me dice sin asignar, pero está asignado a Bela»*. Al borrarlo, el chat seguía
+como si el cliente esperara: a los 5 minutos entró a «Por atender» (§88), y ahí la lista no miraba a Bela.
+
+| Caso | Qué se ve en la lista |
+|---|---|
+| Borró lo único que escribió | Nada: no hay a quién contestar ni cuenta en «Por atender» |
+| Borró el último, y antes hay otros | Lo último que sigue escrito, de quien sea (`lo-que-queda.ts`) |
+| Le toca a Bela y lleva más de 5 minutos callada | «Bela no contestó» |
+| Le toca a una persona y nadie lo tomó | «Sin asignar» |
+
+La barra de la lista tiene su propio ancho: la flotante de Mac tapaba la fecha y el responsable.
+Los chats borrados antes de este cambio quedan como estaban; se cierran a mano.
+
+Rama `bela-no-dice-sin-asignar`, sin migración.
