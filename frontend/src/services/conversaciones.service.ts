@@ -87,6 +87,11 @@ export interface Conversacion {
   asignada_nombre: string | null;
   /** Tiene que atenderlo una persona (solo viene en la bandeja). */
   espera_equipo?: boolean;
+  /** Desde cuándo espera a una persona, y qué le quedó por resolver. */
+  espera_equipo_en?: string | null;
+  pendiente?: string | null;
+  /** Ahora lo lleva Bela: de noche, también lo que pasó (doc 28 §97). */
+  atiende_belia?: boolean;
   etiquetas?: Etiqueta[];
   created_at: string;
 }

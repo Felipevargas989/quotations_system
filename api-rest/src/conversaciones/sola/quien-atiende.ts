@@ -21,18 +21,24 @@ export const horaEnChile = (ahora: Date) =>
     }),
   );
 
-const esDeNoche = (ahora: Date) => {
+export const esDeNoche = (ahora: Date) => {
   const hora = horaEnChile(ahora);
   return hora < ABRE || hora >= CIERRA;
 };
 
-/** Verdadero si ahora contesta BelIA sola en este chat. */
+type DeQuien = Pick<Canal, 'activo' | 'belia' | 'cuando'>;
+type Pendiente = Partial<Pick<Conversacion, 'espera_equipo_en' | 'vuelve_a'>>;
+
+/** Verdadero si ahora contesta BelIA sola en este chat. Un chat tiene un solo
+ *  responsable (§97): lo que espera a una persona es de ella de día, y de
+ *  noche lo sigue BelIA. */
 export const atiendeBelia = (
-  canal: Pick<Canal, 'activo' | 'belia' | 'cuando'>,
-  chat: Pick<Conversacion, 'estado'>,
+  canal: DeQuien,
+  chat: Pick<Conversacion, 'estado'> & Pendiente,
   ahora = new Date(),
 ): boolean => {
   if (!canal.activo || canal.belia === 'apagada') return false;
+  if (chat.espera_equipo_en && !esDeNoche(ahora)) return false;
   if (chat.estado === 'belia') return true;
   return (
     chat.estado === 'nueva' &&
@@ -41,9 +47,24 @@ export const atiendeBelia = (
   );
 };
 
-/** BelIA pasó el chat porque le faltaba un dato y el cliente volvió a
- *  escribir (§33). Que esté a cargo de Recepción no la detiene: se lo dejó
- *  ella (§83). Si alguien lo tomó, `vuelve_a` se borra; si ya contestó, aunque
+/** De quién se ve el chat (§97). Lo que BelIA pasó de noche sigue siendo suyo
+ *  hasta las 9:00, aunque no le quede nada que contestar. Si no pudo
+ *  contestar, ya es de la persona. */
+export const loLlevaBelia = (
+  canal: DeQuien,
+  chat: Pick<Conversacion, 'estado' | 'ultimo_sentido'> & Pendiente,
+  ahora = new Date(),
+): boolean =>
+  atiendeBelia(canal, chat, ahora) ||
+  (chat.estado === 'persona' &&
+    !!chat.vuelve_a &&
+    !!chat.espera_equipo_en &&
+    chat.ultimo_sentido === 'sale' &&
+    esDeNoche(ahora) &&
+    atiendeBelia(canal, { estado: chat.vuelve_a }, ahora));
+
+/** BelIA pasó el chat porque le faltaba un dato y nadie lo ha tomado (§33):
+ *  de noche lo retoma si el cliente escribe (§97). Si alguien lo tomó, `vuelve_a` se borra; si ya contestó, aunque
  *  sea desde el teléfono, sigue siendo suyo. */
 export const puedeRetomar = (
   chat: Pick<Conversacion, 'estado' | 'vuelve_a'>,

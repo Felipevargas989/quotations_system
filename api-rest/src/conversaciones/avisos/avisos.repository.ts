@@ -221,39 +221,53 @@ export class AvisosRepository {
       canales_de_conversacion: { tipo: string };
     }[];
     if (!filas.length) return [];
-    const { data: notas, error: e2 } = await this.db
+    const porQue = await this.porQueEsperan(companyId, filas);
+    return filas.map((f) => ({
+      id: f.id,
+      nombre: f.contacto_nombre?.trim() || 'Sin nombre',
+      canal: f.canales_de_conversacion.tipo,
+      desde: f.espera_equipo_en,
+      que: porQue.get(f.id)?.at(-1) ?? f.ultimo_mensaje ?? 'ver el chat',
+    }));
+  }
+
+  /** Lo que quedó anotado al pasar cada chat, de lo más viejo a lo último. */
+  async porQueEsperan(
+    companyId: number,
+    chats: { id: number; espera_equipo_en: string }[],
+  ): Promise<Map<number, string[]>> {
+    const porQue = new Map<number, string[]>();
+    if (!chats.length) return porQue;
+    const { data, error } = await this.db
       .from('notas_de_conversacion')
       .select('conversacion_id, texto, created_at')
       .eq('company_id', companyId)
       .is('autor_id', null)
       .in(
         'conversacion_id',
-        filas.map((f) => f.id),
+        chats.map((c) => c.id),
       )
       .order('id', { ascending: false })
       .limit(200);
-    if (e2) throw e2;
-    return filas.map((f) => {
+    if (error) throw error;
+    const notas = (
+      (data ?? []) as {
+        conversacion_id: number;
+        texto: string;
+        created_at: string;
+      }[]
+    ).reverse();
+    for (const c of chats) {
       // La nota va justo antes de pasarlo: una más vieja es de otra vez.
-      const nota = (
-        (notas ?? []) as {
-          conversacion_id: number;
-          texto: string;
-          created_at: string;
-        }[]
-      ).find(
-        (n) =>
-          n.conversacion_id === f.id &&
-          Date.parse(n.created_at) > Date.parse(f.espera_equipo_en) - 120_000,
-      );
-      return {
-        id: f.id,
-        nombre: f.contacto_nombre?.trim() || 'Sin nombre',
-        canal: f.canales_de_conversacion.tipo,
-        desde: f.espera_equipo_en,
-        que: nota?.texto ?? f.ultimo_mensaje ?? 'ver el chat',
-      };
-    });
+      const desde = Date.parse(c.espera_equipo_en) - 120_000;
+      const suyas = notas
+        .filter(
+          (n) => n.conversacion_id === c.id && Date.parse(n.created_at) > desde,
+        )
+        .map((n) => n.texto);
+      if (suyas.length) porQue.set(c.id, [...new Set(suyas)]);
+    }
+    return porQue;
   }
 
   /** Los aceptados de hoy en adelante, y los que siguen en curso. */
