@@ -1,4 +1,10 @@
-import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import type { TipoDeDetalle } from './contabilidad.repository';
 
 export class DetalleDto {
@@ -8,6 +14,11 @@ export class DetalleDto {
   @IsString()
   @MaxLength(120)
   clave: string;
+
+  /** Solo del resultado: el hospedaje por cabaña, el staff por cargo. */
+  @IsOptional()
+  @IsIn(['cabana', 'cargo'])
+  por?: 'cabana' | 'cargo';
 }
 
 export class MesDePagoDto {
