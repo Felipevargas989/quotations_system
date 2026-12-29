@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
@@ -7,11 +7,11 @@ import {
   type Grupo,
   type TipoDeDetalle,
 } from "../../services/contabilidad.service";
-import { miles, porNombre, type EstadoDelMes } from "./mesesYMontos";
+import { miles, porGrupo, porNombre, type EstadoDelMes } from "./mesesYMontos";
 import { valorDe, type Columna, type Medida } from "./periodos";
 
-// LA TABLA DE CONTABILIDAD: un grupo se abre en sus cuentas y una cuenta en
-// sus nombres. Todas las columnas tienen el mismo ancho en las tres pestañas,
+// LA TABLA DE CONTABILIDAD: un grupo se abre en sus líneas o cuentas, y una
+// cuenta en sus nombres, sus cabañas o sus cargos (doc 29 §3.4). Todas las columnas tienen el mismo ancho en las tres pestañas,
 // y la etiqueta del mes dice si es real, en curso o forecast.
 
 export type FilaDeTabla =
@@ -90,63 +90,99 @@ function Celdas({
   );
 }
 
+type Boton = (clave: string, nombre: string, abierto: boolean) => ReactNode;
+
+/** Cuánto entra cada nivel: la línea, su cuenta y lo de adentro. */
+const SANGRIA = ["pl-3", "pl-7", "pl-12", "pl-[4.25rem]", "pl-24"];
+
 function Nombres({
   tipo,
   fila,
+  ruta,
+  nivel,
   signo,
   meses,
+  abiertos,
+  boton,
   ...comun
 }: Comun & {
   readonly tipo: TipoDeDetalle;
   readonly fila: Fila;
+  readonly ruta: string;
+  readonly nivel: number;
   readonly signo: 1 | -1;
   readonly meses: readonly string[];
+  readonly abiertos: ReadonlySet<string>;
+  readonly boton: Boton;
 }) {
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["contabilidad", "detalle", tipo, fila.clave],
-    queryFn: () => getDetalleDeContabilidad(tipo, fila.clave),
+    queryKey: ["contabilidad", "detalle", tipo, fila.clave, fila.por],
+    queryFn: () => getDetalleDeContabilidad(tipo, fila.clave, fila.por),
   });
   const ancho = comun.columnas.length + (comun.conTotal ? 3 : 1);
-  if (!data) {
-    return (
-      <tr>
-        <td colSpan={ancho} className="py-2 pl-12 text-left text-gray-600">
-          {isLoading && "Cargando el detalle…"}
-          {isError && "No se pudo cargar el detalle. Cierra y abre la cuenta."}
-        </td>
-      </tr>
+  const aviso = (texto: ReactNode) => (
+    <tr>
+      <td
+        colSpan={ancho}
+        className={`py-2 text-left text-gray-600 ${SANGRIA[nivel]}`}
+      >
+        {texto}
+      </td>
+    </tr>
+  );
+  if (!data)
+    return aviso(
+      isLoading
+        ? "Cargando el detalle…"
+        : isError && "No se pudo cargar el detalle. Cierra y abre la cuenta.",
     );
-  }
-  const nombres = porNombre(data, meses, {
-    acumulado: tipo === "balance",
-    signo,
-  }).filter((n) =>
+  const seVe = (n: { valores: number[] }) =>
     comun.columnas.some((c) =>
       c.indices.some((i) => Math.round(n.valores[i]) !== 0),
-    ),
-  );
-  if (!nombres.length) {
-    return (
-      <tr>
-        <td colSpan={ancho} className="py-2 pl-12 text-left text-gray-600">
-          Sin movimientos en estos meses.
-        </td>
-      </tr>
     );
-  }
+  const nombres = (
+    data.some((l) => l.dentro)
+      ? porGrupo(data, meses)
+      : porNombre(data, meses, { acumulado: tipo === "balance", signo }).map(
+          (n) => ({ ...n, filas: [] }),
+        )
+  ).filter(seVe);
+  if (!nombres.length) return aviso("Sin movimientos en estos meses.");
+  const renglon = (
+    clave: string,
+    n: { nombre: string; valores: number[] },
+    hondo: number,
+    contenido: ReactNode = n.nombre,
+  ) => (
+    <tr key={clave} className="border-b border-gray-100 text-gray-600">
+      <td
+        className={`${PRIMERA} max-w-[20rem] truncate bg-white py-1 ${SANGRIA[hondo]}`}
+        title={n.nombre}
+      >
+        {contenido}
+      </td>
+      <Celdas {...comun} valores={n.valores} />
+    </tr>
+  );
   return (
     <>
-      {nombres.map((n) => (
-        <tr key={n.nombre} className="border-b border-gray-100 text-gray-600">
-          <td
-            className={`${PRIMERA} max-w-[20rem] truncate bg-white py-1 pl-12`}
-            title={n.nombre}
-          >
-            {n.nombre}
-          </td>
-          <Celdas {...comun} valores={n.valores} />
-        </tr>
-      ))}
+      {nombres.flatMap((n) => {
+        const clave = `${ruta}/${n.nombre}`;
+        const abierto = abiertos.has(clave);
+        return [
+          renglon(
+            clave,
+            n,
+            nivel,
+            n.filas.length ? boton(clave, n.nombre, abierto) : n.nombre,
+          ),
+          ...(abierto
+            ? n.filas
+                .filter(seVe)
+                .map((h) => renglon(`${clave}/${h.nombre}`, h, nivel + 1))
+            : []),
+        ];
+      })}
     </>
   );
 }
@@ -175,7 +211,7 @@ export default function TablaPorMes({
   // En el balance, un pasivo o un patrimonio es haber menos debe.
   let signo: 1 | -1 = 1;
 
-  const boton = (clave: string, nombre: string, abierto: boolean) => (
+  const boton: Boton = (clave, nombre, abierto) => (
     <button
       type="button"
       onClick={() => alternar(clave)}
@@ -188,7 +224,50 @@ export default function TablaPorMes({
   );
   // Lo que arma el motor (la apertura, el resultado) no es una cuenta: no
   // tiene nombres adentro.
-  const esCuenta = (clave: string) => tipo !== "balance" || /^\d/.test(clave);
+  const seAbre = (f: Fila) =>
+    !f.cerrada && (tipo !== "balance" || /^\d/.test(f.clave));
+
+  // Una línea del negocio se abre en sus cuentas, y una cuenta en su detalle.
+  const deFila = (
+    f: Fila,
+    padre: string,
+    nivel: number,
+    suSigno: 1 | -1,
+  ): ReactNode[] => {
+    const ruta = `${padre}/${f.clave}`;
+    const abierto = abiertos.has(ruta);
+    return [
+      <tr key={ruta} className={f.filas || f.por ? "font-medium" : ""}>
+        <td className={`${PRIMERA} bg-white py-1.5 ${SANGRIA[nivel]}`}>
+          {seAbre(f) ? boton(ruta, f.nombre, abierto) : f.nombre}
+          {f.nota && (
+            <span className="ml-2 rounded-full bg-amber-100 px-1.5 text-[11px] font-medium text-amber-800">
+              {f.nota}
+            </span>
+          )}
+        </td>
+        <Celdas {...comun} valores={f.valores} />
+      </tr>,
+      ...(!abierto
+        ? []
+        : f.filas
+          ? f.filas.flatMap((h) => deFila(h, ruta, nivel + 1, suSigno))
+          : [
+              <Nombres
+                key={`${ruta}-nombres`}
+                {...comun}
+                meses={meses}
+                tipo={tipo}
+                fila={f}
+                ruta={ruta}
+                nivel={nivel + 1}
+                signo={suSigno}
+                abiertos={abiertos}
+                boton={boton}
+              />,
+            ]),
+    ];
+  };
 
   return (
     // Con muchos meses se desliza la tabla, no la página: `contain` evita que
@@ -278,32 +357,7 @@ export default function TablaPorMes({
                 <Celdas {...comun} valores={g.valores} />
               </tr>,
               ...(abierto
-                ? g.filas.flatMap((c) => {
-                    const clave = `${g.clave}/${c.clave}`;
-                    const verNombres = abiertos.has(clave);
-                    return [
-                      <tr key={clave}>
-                        <td className={`${PRIMERA} bg-white py-1.5 pl-7`}>
-                          {esCuenta(c.clave)
-                            ? boton(clave, c.nombre, verNombres)
-                            : c.nombre}
-                        </td>
-                        <Celdas {...comun} valores={c.valores} />
-                      </tr>,
-                      ...(verNombres
-                        ? [
-                            <Nombres
-                              key={`${clave}-nombres`}
-                              {...comun}
-                              meses={meses}
-                              tipo={tipo}
-                              fila={c}
-                              signo={suSigno}
-                            />,
-                          ]
-                        : []),
-                    ];
-                  })
+                ? g.filas.flatMap((c) => deFila(c, g.clave, 1, suSigno))
                 : []),
             ];
           })}

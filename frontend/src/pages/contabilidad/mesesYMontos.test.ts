@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   enMillones,
   estadoDelMes,
+  porGrupo,
   porNombre,
   rotuloDeMes,
 } from "./mesesYMontos";
@@ -52,5 +53,45 @@ describe("los meses y montos de Contabilidad", () => {
     expect(filas).toHaveLength(26);
     expect(filas[25].nombre).toBe("Otros 5");
     expect(filas.reduce((s, f) => s + f.valores[0], 0)).toBe(465);
+  });
+
+  it("las cabañas van dentro de su tipo, por número, y lo sin asignar al final", () => {
+    const de = (dentro: string | undefined, nombre: string, monto: number) => ({
+      ...linea(nombre, "2026-12", monto),
+      dentro,
+    });
+    const grupos = porGrupo(
+      [
+        de(undefined, "Sin cabaña", 9),
+        de("Cabañas para 6", "Cabaña 10", 50),
+        de("Cabañas para 6", "Cabaña 9", 1),
+        de("Cabañas para 6", "Sin número", 99),
+        de("Cabañas para 2", "Cabaña 4", 2),
+      ],
+      ["2026-12"],
+    );
+    expect(
+      grupos.map((g) => [g.nombre, g.valores[0], g.filas.map((f) => f.nombre)]),
+    ).toEqual([
+      ["Cabañas para 2", 2, ["Cabaña 4"]],
+      ["Cabañas para 6", 150, ["Cabaña 9", "Cabaña 10", "Sin número"]],
+      ["Sin cabaña", 9, []],
+    ]);
+  });
+
+  it("lo que no tiene cargo va al final aunque pese más", () => {
+    const filas = porNombre(
+      [
+        linea("Sin cargo", "2026-01", -900),
+        linea("Garzón", "2026-01", -10),
+        linea("Cocina", "2026-01", -20),
+      ],
+      ["2026-01"],
+    );
+    expect(filas.map((f) => f.nombre)).toEqual([
+      "Cocina",
+      "Garzón",
+      "Sin cargo",
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { repartirEvento, type ServiciosDelEvento } from './lineas-de-evento';
 import { mesesEntre, type Cuenta } from './panel';
 
 // EL FORECAST (doc 29 §3.1), sin base de datos. Entra lo cerrado (eventos
@@ -29,6 +30,8 @@ export type EventoCerrado = {
   porFacturar: number;
   /** Lo que falta por cobrar, con IVA. */
   porCobrar: number;
+  /** Los de su cotización: dicen a qué línea va lo por facturar. */
+  servicios?: ServiciosDelEvento | null;
 };
 
 export type CabanaReservada = {
@@ -103,7 +106,6 @@ export type EntradaDelForecast = {
 };
 
 const IVA = 0.19;
-const CTA_EVENTOS = '4.01.01.01';
 const CTA_HOSPEDAJE = '4.01.01.02';
 const IVA_VENTAS = '2.06.02.01';
 const IVA_COMPRAS = '1.08.02.01';
@@ -221,12 +223,11 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
     if (bruto < 1000) continue;
     const mes = mayor(base, mesDe(v.fecha));
     const nombre = `${v.numero} · ${v.cliente}`;
-    poner('resultado', mes, CTA_EVENTOS, nombre, bruto / (1 + IVA));
+    const neto = bruto / (1 + IVA);
+    for (const [cuenta, x] of repartirEvento(neto, v.personas, v.servicios))
+      poner('resultado', mes, cuenta, nombre, x);
     // Lo ya hecho sin factura se factura en los próximos días.
-    conIva(
-      mayor(base, mesDe(v.fecha < hoy ? pronto : v.fecha)),
-      bruto / (1 + IVA),
-    );
+    conIva(mayor(base, mesDe(v.fecha < hoy ? pronto : v.fecha)), neto);
   }
   for (const c of cobros)
     poner(

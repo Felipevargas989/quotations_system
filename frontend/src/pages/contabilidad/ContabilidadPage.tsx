@@ -49,7 +49,7 @@ const diasDesde = (iso: string) =>
 
 const EXPLICA: Record<Pestana, string> = {
   resultado:
-    "Lo vendido y lo gastado, sin IVA. El forecast usa solo lo cerrado. Abre un grupo para ver sus cuentas, y una cuenta para ver sus nombres.",
+    "Lo vendido y lo gastado, sin IVA. El forecast usa solo lo cerrado. El hospedaje se reparte por cabaña según las reservas de Aloha, y el staff, según el cargo de cada persona.",
   caja: "La plata del banco, con IVA. Cada evento se cobra 30 días después de hacerse, descontando lo ya abonado.",
   balance:
     "Lo que hay y lo que se debe al cierre de cada mes. El resultado del año va dentro del patrimonio.",

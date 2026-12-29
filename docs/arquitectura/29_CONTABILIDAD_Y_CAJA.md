@@ -1,6 +1,6 @@
 # 29 · Contabilidad y caja
 
-28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026.
+28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026. Las líneas del negocio (§3.4) y los eventos por facturar en su línea (§3.5), rama `feature/resultado-por-lineas`: en producción desde el 29-12-2026.
 
 ## 1. Qué es
 
@@ -29,7 +29,7 @@ Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:
 
 | Qué | De dónde sale |
 |---|---|
-| Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización |
+| Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización; va a su línea según los servicios (§3.5) |
 | Cobro de eventos | El saldo, 30 días después del último día; lo vencido, dentro de 15 días |
 | Cabañas | El saldo de las reservas confirmadas en Aloha, en pesos |
 | Costo directo | Un porcentaje de la venta por cuenta; el mobiliario sube con 120 personas o más |
@@ -63,6 +63,39 @@ Felipe: *"no me convence el botón que diga solo 2026 porque debería decir este
 - **Un saldo no se suma.** En la caja, el Total de «Saldo al partir» es el de la apertura y el de «Saldo en el banco», el del cierre; antes se sumaban los saldos de todos los meses. El balance muestra siempre el cierre.
 - Cada tarjeta separa lo cerrado de lo que va del mes en curso en adelante. «Saldo más bajo» sigue mirando mes a mes aunque se vea por año.
 - La cuenta está en `frontend/src/pages/contabilidad/periodos.ts`, con sus pruebas.
+
+### 3.4 Las líneas del negocio (28-12-2026, sin migración)
+
+Felipe: *"yo tengo 3 líneas… la línea de eventos debería darme tanto, y si yo abro esa línea debería decir tantos de cabaña, tantos de alimentación"*; *"el restaurante son 2 aristas, el de acá y el de La Laguna"*; *"ver cuánto genera cada cabaña"*; *"remuneración debería tener planta y staff… por cargo cuánto estoy gastando"*. Aprobó la maqueta.
+
+| Línea | Al abrirla |
+|---|---|
+| Hospedaje | Cabañas para 2, 4 y 6, y adentro cada cabaña por su número |
+| Restaurante | Restaurante del complejo y Restaurante Laguna; no se abren más |
+| Eventos | Alimentación, cabañas, salones y otros, intermediaciones y lo sin separar; cada una, por cliente |
+| Planta | Una fila por área (sus cinco cuentas); adentro, por persona |
+| Staff | Una fila por cargo |
+
+- **Es solo la vista** (`api-rest/src/contabilidad/lineas.ts`): las cuentas y sus códigos siguen siendo los de Clay. Una cuenta que no está en ninguna línea sale suelta: nada se pierde. Costo directo y lo demás quedan como estaban.
+- **Los libros mandan en el total del mes; las reservas y los turnos solo lo reparten** (`reparto.ts`, función pura con sus pruebas). Por eso cada línea cuadra siempre con lo que tiene adentro.
+- **Por cabaña:** el hospedaje del mes se reparte según el valor de las reservas que llegaron ese mes, leídas de Aloha (`GET /bookings?from&to`) al abrir la línea. No se guardan en la base: meterlas en `reservas_de_aloha` las mostraría en «Por boletear». Quedan en memoria 12 horas un mes cerrado y 10 minutos los demás. Una reserva en dólares pesa sus noches al valor promedio de su tipo. No cuentan las canceladas, las no presentadas ni las sin confirmar.
+- **El número de cabaña vale desde diciembre de 2026.** Las reservas anteriores se cargaron juntas a Aloha el 26-10 y el 02-12, y quedaron en la primera libre: medido el 28-12, la 1 ganaba siempre y de la 8 y la 14 casi no había. De ellas se muestra solo el tipo («Sin número»).
+- **Por cargo:** cada pago del staff se reconoce por el RUT y, si no hay, por el nombre; con nombre repetido u otro RUT no se adivina y queda «Sin cargo». El cargo es el de sus turnos (quien hizo dos se reparte por lo ganado en cada uno) o el habitual de su ficha. Lo proyectado sale «Por asignar».
+
+### 3.5 Los eventos por facturar, en su línea (29-12-2026, sin migración)
+
+Felipe: *"Repartir eventos"*, y sobre la tabla del reparto: *"Sí, aplícalo"*. Lo que falta facturar de un evento se reparte en proporción a los servicios de su cotización (`api-rest/src/contabilidad/lineas-de-evento.ts`, función pura con sus pruebas). El descuento o el monto cerrado se reparte parejo, y las partes siempre suman la venta.
+
+| Línea | Qué entra |
+|---|---|
+| Alimentación | Los servicios por persona que no son de las otras líneas |
+| Cabañas | El alojamiento |
+| Salones y otros | Salones, exclusividad, tinajas, ticket diario, tours y audiovisual con operador |
+| Intermediaciones | Los servicios fijos que hace otro: producción, músicos, masajes, escenario, pantalla, fotos, decoración, juegos y transporte |
+
+- **Lo ya facturado se reparte en Clay**, con un asiento por mes y la misma regla. Las facturas nuevas entran a «Sin separar» hasta que se anote el suyo.
+- El catálogo no dice quién hace un servicio fijo: los que hace otro están en una lista de códigos (`LOS_HACE_OTRO`). Uno que no esté ahí cae en «Salones y otros».
+- Una cotización sin servicios con precio queda en «Sin separar».
 
 ## 4. Lo que el balance todavía no trae
 
