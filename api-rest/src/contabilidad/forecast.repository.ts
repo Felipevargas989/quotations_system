@@ -7,8 +7,11 @@ import type {
   LibrosDelForecast,
   ReglasDelForecast,
 } from './forecast';
+import type { ServiciosDelEvento } from './lineas-de-evento';
 
 const PAGINA = 1000;
+/** Los ids viajan en la dirección: de a pocos. */
+const IDS_POR_LECTURA = 100;
 
 export type EventoAceptado = {
   id: string;
@@ -107,6 +110,28 @@ export class ForecastRepository {
       }
       if (tanda.length < PAGINA) return filas;
     }
+  }
+
+  /** Los servicios de esas cotizaciones, por id. */
+  async servicios(
+    companyId: number,
+    ids: string[],
+  ): Promise<Map<string, ServiciosDelEvento | null>> {
+    const salida = new Map<string, ServiciosDelEvento | null>();
+    for (let i = 0; i < ids.length; i += IDS_POR_LECTURA) {
+      const { data, error } = await this.supabase.client
+        .from('quotations')
+        .select('id, items')
+        .eq('company_id', companyId)
+        .in('id', ids.slice(i, i + IDS_POR_LECTURA));
+      if (error) throw this.falla('leer los servicios', error);
+      for (const q of data as {
+        id: string;
+        items: ServiciosDelEvento | null;
+      }[])
+        salida.set(q.id, q.items);
+    }
+    return salida;
   }
 
   /** Los turnos de eventos por pagar, desde un día. */

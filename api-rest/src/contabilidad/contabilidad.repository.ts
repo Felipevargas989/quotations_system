@@ -7,6 +7,8 @@ export type TipoDeDetalle = 'resultado' | 'caja' | 'balance';
 
 export type LineaDelDetalle = {
   nombre: string;
+  /** El tipo de cabaña, cuando la línea va dentro de otra. */
+  dentro?: string;
   mes: string;
   monto: number;
   proyectado: boolean;

@@ -76,8 +76,14 @@ export class ForecastService {
         this.reservas.candidatas(companyId, dia),
         this.porFacturar.porFacturar(companyId),
       ]);
-      const saldos = await this.saldos.de(companyId, aceptados);
       const queda = new Map(lista.eventos.map((e) => [e.id, e.queda]));
+      const [saldos, servicios] = await Promise.all([
+        this.saldos.de(companyId, aceptados),
+        this.repo.servicios(
+          companyId,
+          aceptados.map((e) => e.id).filter((id) => (queda.get(id) ?? 0) > 0),
+        ),
+      ]);
       const entrada: EntradaDelForecast = {
         hoy,
         reglas: parametros,
@@ -87,6 +93,7 @@ export class ForecastService {
           ...e,
           porFacturar: queda.get(e.id) ?? 0,
           porCobrar: Math.max(0, saldos.get(e.id)?.saldo ?? 0),
+          servicios: servicios.get(e.id),
         })),
         cabanas: reservas.flatMap((r) =>
           // En otra moneda, los montos no son pesos (doc 26 §4.3).

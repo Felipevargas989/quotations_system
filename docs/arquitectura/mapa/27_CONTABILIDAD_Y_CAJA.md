@@ -1,19 +1,22 @@
 # Mapa 27 · Contabilidad y caja
 
-Estado: verificado contra el código el 28-12-2026 (en producción desde ese día). Manda el doc 29.
+Estado: verificado contra el código el 29-12-2026 (en producción desde el 28-12-2026). Manda el doc 29.
 
 ## 1. Piezas
 
 | Pieza | Qué hace |
 |---|---|
 | `frontend/src/pages/contabilidad/ContabilidadPage.tsx` | La pantalla: período, tarjetas, gráfico y pestañas Resultado, Caja y Balance |
-| `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → cuenta → nombres, con la columna del color de su estado |
+| `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → línea → cuenta → nombres (o cabañas, o cargos), con la columna del color de su estado |
 | `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
 | `frontend/src/pages/contabilidad/periodos.ts` y `SelectorDePeriodo.tsx` | Qué período se mira, sus flechas y cómo se juntan los meses en trimestres o años (con pruebas; doc 29 §3.3) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
 | `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
 | `api-rest/src/contabilidad/cuentas.ts` y `PorCobrarYPorPagar.tsx` | Lo por cobrar y lo por pagar, por nombre (doc 29 §3.2) |
 | `api-rest/src/contabilidad/forecast.service.ts` | Junta eventos, saldos, cabañas, turnos y libros, y guarda la proyección; `forecast-cron.service.ts`, cada día a las 05:30 |
+| `api-rest/src/contabilidad/lineas.ts` | Qué cuentas van en cada línea del negocio (doc 29 §3.4) |
+| `api-rest/src/contabilidad/lineas-de-evento.ts` | A qué línea va lo por facturar de un evento, según los servicios de su cotización (doc 29 §3.5) |
+| `api-rest/src/contabilidad/reparto.ts`, `reparto.service.ts` y `reparto.repository.ts` | El hospedaje por cabaña (reservas de Aloha) y el staff por cargo (personas y turnos) |
 | `api-rest/src/contabilidad/contabilidad.repository.ts` | Llama las funciones de la base |
 
 ## 2. Endpoints (administrador, permiso y módulo `contabilidad`)
@@ -21,7 +24,7 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | Puerta | Quién | Qué hace |
 |---|---|---|
 | `GET /contabilidad/panel` | permiso `contabilidad` | Las tres tablas, un valor por mes |
-| `GET /contabilidad/detalle` | permiso `contabilidad` | Los nombres de una cuenta o de una línea de caja (`tipo`, `clave`) |
+| `GET /contabilidad/detalle` | permiso `contabilidad` | Los nombres de una cuenta o de una línea de caja (`tipo`, `clave`); con `por` (`cabana` o `cargo`), el reparto del doc 29 §3.4 |
 | `PATCH /contabilidad/pagos` | permiso `contabilidad` | El mes en que se paga a un proveedor (`clave`, `mes`; vacío, sin fecha) |
 | `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
 
@@ -36,6 +39,9 @@ Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se
 - **Si tocas** `PorFacturarService`, `SaldosDeEventosService` o `ReservasDeAlohaRepository.candidatas`, **se afecta** el forecast, **porque** sale de ahí.
 - **Si cambias** la glosa «cot. N» de los asientos de venta, **se afecta** la venta proyectada, **porque** así se sabe qué evento ya está en los libros.
 
+- **Si agregas** al catálogo un servicio fijo que hace otro, **se afecta** la línea Intermediaciones, **porque** su código va en `LOS_HACE_OTRO` (`lineas-de-evento.ts`); si no, cae en «Salones y otros».
+- **Si agregas** una cuenta de ingresos o de personal en Clay, **se afecta** el resultado, **porque** sale suelta hasta que la pongas en `lineas.ts`.
+- **Si tocas** `AlohaClient.llegadas` o `filaDeLaReserva`, **se afecta** el hospedaje por cabaña, **porque** sale de ahí.
 - **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
 - **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
 - La carga borra y vuelve a escribir los asientos del origen `clay`, los movimientos sin asiento y la proyección completa. Lo de origen `eventia` no se toca.

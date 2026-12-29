@@ -6,7 +6,18 @@ import { api, apiRequest } from "./api";
 
 export type TipoDeDetalle = "resultado" | "caja" | "balance";
 
-export type Fila = { clave: string; nombre: string; valores: number[] };
+export type Fila = {
+  clave: string;
+  nombre: string;
+  valores: number[];
+  /** Una línea del negocio trae sus cuentas adentro (doc 29 §3.4). */
+  filas?: Fila[];
+  /** Se abre por cabaña o por cargo, en vez de por nombre. */
+  por?: "cabana" | "cargo";
+  /** Ya no se abre más. */
+  cerrada?: boolean;
+  nota?: string;
+};
 export type Grupo = Fila & { esTotal?: boolean; filas: Fila[] };
 
 /** Lo por cobrar y lo por pagar al calcular el forecast (doc 29 §3.2). */
@@ -51,6 +62,8 @@ export type PanelDeContabilidad = {
 
 export type LineaDelDetalle = {
   nombre: string;
+  /** El tipo de cabaña, cuando la línea va dentro de otra. */
+  dentro?: string;
   mes: string;
   monto: number;
   proyectado: boolean;
@@ -62,10 +75,12 @@ export const getPanelDeContabilidad = (): Promise<PanelDeContabilidad> =>
 export const getDetalleDeContabilidad = (
   tipo: TipoDeDetalle,
   clave: string,
+  por?: Fila["por"],
 ): Promise<LineaDelDetalle[]> =>
   apiRequest(`${API_ROUTES.CONTABILIDAD}/detalle`, "GET", undefined, {
     tipo,
     clave,
+    ...(por ? { por } : {}),
   });
 
 /** Cuándo se le paga a un proveedor; `mes` vacío lo deja sin fecha. */
