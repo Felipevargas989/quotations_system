@@ -24,7 +24,6 @@ import {
   Phone,
   Tag,
   Trash2,
-  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -34,6 +33,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import ConfirmInline from "../../components/ConfirmInline";
 import BotonDeSeguimiento from "../../components/BotonDeSeguimiento";
 import Personaje from "../../components/Personaje";
+import ChatsDeLaCotizacion from "./ChatsDeLaCotizacion";
 import { compromisoVigente } from "./compromisoVigente";
 import { useApariencias } from "../../hooks/useApariencias";
 import { useChoquesDeFecha } from "../../hooks/useChoquesDeFecha";
@@ -956,12 +956,14 @@ export function AdjuntosComerciales({
       }`}
     >
       <h3 className="text-sm font-bold text-gray-700 flex items-center gap-1.5 px-4 pt-3">
-        <Upload size={15} /> Respaldos comerciales
+        <MessageSquare size={15} /> Conversaciones y respaldos
       </h3>
       <p className="text-xs text-gray-500 px-4 pb-2">
-        Pantallazos de WhatsApp, correos — la evidencia del último estado.
+        Los chats con el cliente y la evidencia que se suba.
       </p>
 
+      <ChatsDeLaCotizacion quotationId={quotationId} />
+      <h4 className="px-4 text-xs font-semibold text-gray-600">Archivos</h4>
       <div className="flex-1 overflow-y-auto max-h-[420px] px-4 divide-y divide-gray-100">
         {(() => {
           if (docsQuery.isPending)
@@ -969,7 +971,7 @@ export function AdjuntosComerciales({
           if (comerciales.length === 0)
             return (
               <p className="py-2 text-sm text-gray-500">
-                Sin respaldos todavía.
+                Sin archivos. Arrastra un pantallazo aquí.
               </p>
             );
           return comerciales.map((d) => (

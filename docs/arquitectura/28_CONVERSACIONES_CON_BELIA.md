@@ -2798,3 +2798,24 @@ busquemos la forma que una vez este asignado recepción siga recepción»*. Camb
 - Abrir el chat ya no borra `vuelve_a`.
 
 Rama `un-responsable-por-chat`, sin migración.
+
+## 98. Los chats, dentro de la cotización (29-12-2026)
+
+En «Respaldos comerciales» se subían pantallazos de chats que ya están en Comunicaciones. Felipe:
+*«¿cómo podemos vincular las conversaciones del módulo?»*. El cuadro pasa a llamarse «Conversaciones y
+respaldos», en la ficha de la cotización y en Post-Venta: arriba los chats, abajo los archivos de siempre.
+
+| Qué chats salen | Cómo se reconocen |
+|---|---|
+| Los del cliente | `client_id` del chat |
+| WhatsApp | El teléfono del contacto; si no tiene, el del cliente |
+| Correo | El correo del contacto y el del cliente |
+| Donde se pidió | `cotizaciones_de_conversacion` |
+
+- **El chat es del cliente, no de la cotización:** sale en todas las suyas, y el cuadro lo dice.
+- **Cada persona ve los canales que ya ve** en Comunicaciones (§14). Sin ese permiso, solo los archivos.
+- **«Vincular un chat»** lo busca por nombre, correo o teléfono y lo une al cliente. Uno que ya es de
+  otro cliente se muestra con su nombre y no se cambia aquí: se cambia en Comunicaciones.
+- En producción no salen los ensayos de Bela. Solo se lee: abrir la ficha no marca el chat como leído.
+
+Rama `chats-en-la-cotizacion`, sin migración.
