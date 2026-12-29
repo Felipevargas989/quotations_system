@@ -29,7 +29,7 @@ Felipe: *"ya vamos con el forecast automático"*. Se calcula cada madrugada (05:
 
 | Qué | De dónde sale |
 |---|---|
-| Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización |
+| Venta de eventos | Lo por facturar de cada evento cerrado, menos lo que los libros ya traen de esa cotización; va a su línea según los servicios (§3.5) |
 | Cobro de eventos | El saldo, 30 días después del último día; lo vencido, dentro de 15 días |
 | Cabañas | El saldo de las reservas confirmadas en Aloha, en pesos |
 | Costo directo | Un porcentaje de la venta por cuenta; el mobiliario sube con 120 personas o más |
@@ -81,6 +81,21 @@ Felipe: *"yo tengo 3 líneas… la línea de eventos debería darme tanto, y si 
 - **Por cabaña:** el hospedaje del mes se reparte según el valor de las reservas que llegaron ese mes, leídas de Aloha (`GET /bookings?from&to`) al abrir la línea. No se guardan en la base: meterlas en `reservas_de_aloha` las mostraría en «Por boletear». Quedan en memoria 12 horas un mes cerrado y 10 minutos los demás. Una reserva en dólares pesa sus noches al valor promedio de su tipo. No cuentan las canceladas, las no presentadas ni las sin confirmar.
 - **El número de cabaña vale desde diciembre de 2026.** Las reservas anteriores se cargaron juntas a Aloha el 26-10 y el 02-12, y quedaron en la primera libre: medido el 28-12, la 1 ganaba siempre y de la 8 y la 14 casi no había. De ellas se muestra solo el tipo («Sin número»).
 - **Por cargo:** cada pago del staff se reconoce por el RUT y, si no hay, por el nombre; con nombre repetido u otro RUT no se adivina y queda «Sin cargo». El cargo es el de sus turnos (quien hizo dos se reparte por lo ganado en cada uno) o el habitual de su ficha. Lo proyectado sale «Por asignar».
+
+### 3.5 Los eventos por facturar, en su línea (29-12-2026, sin migración)
+
+Felipe: *"Repartir eventos"*, y sobre la tabla del reparto: *"Sí, aplícalo"*. Lo que falta facturar de un evento se reparte en proporción a los servicios de su cotización (`api-rest/src/contabilidad/lineas-de-evento.ts`, función pura con sus pruebas). El descuento o el monto cerrado se reparte parejo, y las partes siempre suman la venta.
+
+| Línea | Qué entra |
+|---|---|
+| Alimentación | Los servicios por persona que no son de las otras líneas |
+| Cabañas | El alojamiento |
+| Salones y otros | Salones, exclusividad, tinajas, ticket diario, tours y audiovisual con operador |
+| Intermediaciones | Los servicios fijos que hace otro: producción, músicos, masajes, escenario, pantalla, fotos, decoración, juegos y transporte |
+
+- **Lo ya facturado se reparte en Clay**, con un asiento por mes y la misma regla. Las facturas nuevas entran a «Sin separar» hasta que se anote el suyo.
+- El catálogo no dice quién hace un servicio fijo: los que hace otro están en una lista de códigos (`LOS_HACE_OTRO`). Uno que no esté ahí cae en «Salones y otros».
+- Una cotización sin servicios con precio queda en «Sin separar».
 
 ## 4. Lo que el balance todavía no trae
 
