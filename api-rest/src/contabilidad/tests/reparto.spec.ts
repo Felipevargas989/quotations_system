@@ -84,6 +84,16 @@ describe('el hospedaje por cabaña', () => {
     ]);
   });
 
+  it('antes de diciembre de 2026 el número no es de fiar: queda el tipo', () => {
+    const r = porCabana(
+      [linea('2026-11', 50)],
+      [reserva({ llegada: '2026-11-30' })],
+    );
+    expect(r).toMatchObject([
+      { nombre: 'Sin número', dentro: 'Cabañas para 4', monto: 50 },
+    ]);
+  });
+
   it('un mes sin reservas se muestra sin cabaña', () => {
     expect(porCabana([linea('2026-03', 50)], [])).toEqual([
       { nombre: 'Sin cabaña', mes: '2026-03', monto: 50, proyectado: false },

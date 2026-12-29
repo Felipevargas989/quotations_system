@@ -15,6 +15,10 @@ export type ReservaParaRepartir = {
   moneda: string;
 };
 
+/** Las reservas de antes se cargaron juntas a Aloha, que las puso en la
+ *  primera cabaña libre: su tipo es cierto, su número no. */
+const NUMERO_DESDE = '2026-12-01';
+
 const VALE = ['confirmed', 'checked_in', 'checked_out'];
 
 const sumarEn = <K>(m: Map<K, number>, k: K, v: number) =>
@@ -47,10 +51,12 @@ export function porCabana(
     if (!peso) continue;
     const cabe = /para\s+(\d+)/i.exec(r.cabana ?? '')?.[1];
     const dentro = cabe ? `Cabañas para ${cabe}` : 'Otras cabañas';
-    const nombre = r.numero ? `Cabaña ${r.numero}` : 'Sin número';
+    const llegada = r.llegada as string;
+    const nombre =
+      r.numero && llegada >= NUMERO_DESDE ? `Cabaña ${r.numero}` : 'Sin número';
     const clave = `${dentro}/${nombre}`;
     cabanas.set(clave, { nombre, dentro });
-    const mes = (r.llegada as string).slice(0, 7);
+    const mes = llegada.slice(0, 7);
     const delMes = pesos.get(mes) ?? new Map<string, number>();
     sumarEn(delMes, clave, peso);
     pesos.set(mes, delMes);
