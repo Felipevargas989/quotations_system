@@ -87,8 +87,15 @@ describe('esperaAlEquipo', () => {
 
 it('los de Bela son los que contesta sola ahora', () => {
   expect(filtroDeBelia([SOLA, SUGIERE, NOCHE], AL_MEDIODIA)).toBe(
+    'and(estado.eq.nueva,espera_equipo_en.is.null,canal_id.in.(1)),' +
+      'and(estado.eq.belia,espera_equipo_en.is.null,canal_id.in.(1,2,3))',
+  );
+  // De noche también lleva lo que pasó y nadie ha tomado (§97).
+  expect(filtroDeBelia([SOLA], new Date('2026-12-24T23:00:00Z'))).toBe(
     'and(estado.eq.nueva,canal_id.in.(1)),' +
-      'and(estado.eq.belia,canal_id.in.(1,2,3))',
+      'and(estado.eq.persona,vuelve_a.eq.nueva,espera_equipo_en.not.is.null,ultimo_sentido.eq.sale,canal_id.in.(1)),' +
+      'and(estado.eq.belia,canal_id.in.(1)),' +
+      'and(estado.eq.persona,vuelve_a.eq.belia,espera_equipo_en.not.is.null,ultimo_sentido.eq.sale,canal_id.in.(1))',
   );
   // Sin ninguno, la lista va vacía: no todos.
   expect(filtroDeBelia([{ ...SOLA, belia: 'apagada' }])).toBe('id.eq.0');

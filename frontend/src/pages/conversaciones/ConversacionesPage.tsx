@@ -16,7 +16,6 @@ import {
   Search,
   Settings2,
   Sparkles,
-  UserRound,
 } from "lucide-react";
 import MenuDeAcciones from "../../components/MenuDeAcciones";
 import Modal from "../../components/Modal";
@@ -45,6 +44,7 @@ import DeDonde from "./DeDonde";
 import Etiquetas from "./Etiquetas";
 import Ficha from "./Ficha";
 import NuevoChat, { type AQuien } from "./NuevoChat";
+import { ChipDelResponsable, LoPendiente } from "./Responsable";
 import { adelantarChat } from "./alInstante";
 import { leerBorrador } from "./borradores";
 import {
@@ -161,14 +161,7 @@ function Fila({
         {canal && <DeDonde canal={canal} />}
         <span className="flex-1" />
         {c.espera_equipo ? (
-          <span className="flex shrink-0 animate-vibrar-cada-tanto items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800 motion-reduce:animate-none">
-            <UserRound aria-hidden="true" className="h-3 w-3 shrink-0" />
-            <span className="max-w-24 truncate">
-              {c.asignada_nombre
-                ? `Para ${c.asignada_nombre.trim().split(/\s+/)[0]}`
-                : "Sin asignar"}
-            </span>
-          </span>
+          <ChipDelResponsable c={c} />
         ) : c.asignada_nombre ? (
           <span
             title={`A cargo: ${c.asignada_nombre}`}
@@ -178,6 +171,7 @@ function Fila({
           </span>
         ) : null}
       </span>
+      <LoPendiente c={c} />
       <Etiquetas etiquetas={c.etiquetas} />
       {espera && c.pospuesta_hasta && (
         <span

@@ -34,6 +34,8 @@ export const SIN_CORREO = {
 /** Ningún teléfono recibe los avisos del equipo. */
 export const SIN_AVISOS = {
   esElEquipo: () => Promise.resolve(false),
+  conMotivo: (_e: number, lista: object[]) =>
+    Promise.resolve(lista.map((c) => ({ ...c, pendiente: null }))),
   noLlego: () => Promise.resolve(),
 } as never;
 

@@ -257,6 +257,7 @@ export class LectorDeCorreo implements OnModuleInit {
     );
     await this.chats.cambiar(chat, canal.company_id, {
       estado: 'persona',
+      vuelve_a: null,
       espera_equipo_en: new Date().toISOString(),
       sin_leer: 1,
     });
