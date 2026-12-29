@@ -11,10 +11,15 @@ const primerNombre = (c: Conversacion) =>
 const pasaEnLaManana = (c: Conversacion) =>
   Boolean(c.atiende_belia && c.espera_equipo_en);
 
+/** Es de Bela y lleva más de 5 minutos sin contestar (§88 y §99). */
+const belaNoContesto = (c: Conversacion) =>
+  Boolean(c.atiende_belia && !c.espera_equipo_en);
+
 /** Quién responde el chat ahora: un solo nombre (doc 28 §97). */
 export function ChipDelResponsable({ c }: { readonly c: Conversacion }) {
   const deBela = pasaEnLaManana(c);
-  const Icono = deBela ? Sparkles : UserRound;
+  const callada = belaNoContesto(c);
+  const Icono = deBela || callada ? Sparkles : UserRound;
   return (
     <span
       className={`flex shrink-0 items-center gap-1 rounded-full border px-1.5 text-[11px] font-medium ${
@@ -24,8 +29,12 @@ export function ChipDelResponsable({ c }: { readonly c: Conversacion }) {
       }`}
     >
       <Icono aria-hidden="true" className="h-3 w-3 shrink-0" />
-      <span className="max-w-24 truncate">
-        {deBela ? "Bela" : (primerNombre(c) ?? "Sin asignar")}
+      <span className="max-w-28 truncate">
+        {deBela
+          ? "Bela"
+          : callada
+            ? "Bela no contestó"
+            : (primerNombre(c) ?? "Sin asignar")}
       </span>
     </span>
   );

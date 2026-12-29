@@ -419,9 +419,11 @@ export default function ConversacionesPage() {
               />
             </div>
           </div>
+          {/* Con su propio ancho: la barra flotante de Mac tapaba la fecha y
+              el responsable. */}
           <div
             aria-busy={isPlaceholderData}
-            className={`flex-1 min-h-0 overflow-y-auto ${isPlaceholderData ? "opacity-50" : ""}`}
+            className={`flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-300 hover:[&::-webkit-scrollbar-thumb]:bg-gray-400 ${isPlaceholderData ? "opacity-50" : ""}`}
           >
             {visibles.map((c) => (
               <Fila
