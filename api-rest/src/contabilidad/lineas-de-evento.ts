@@ -11,7 +11,11 @@ type Servicio = NonNullable<MoneySnapshot['fixed_services']>[number] & {
 export type ServiciosDelEvento = {
   fixed_services?: Servicio[] | null;
   variable_services?:
-    | { people?: number | null; items?: Servicio[] | null }[]
+    | {
+        people?: number | null;
+        day?: number | string | null;
+        items?: Servicio[] | null;
+      }[]
     | null;
 };
 
@@ -37,6 +41,29 @@ const cuentaDelVariable = (nombre: string) =>
     : /^(ticket diario|tour |piscina|tinaja|entrada)/i.test(nombre)
       ? SALONES_Y_OTROS
       : ALIMENTACION;
+
+/** Los días del evento en que se sirve algo de comer. La caja sin día es del
+ *  primero, como en el cotizador. */
+export function diasConComida(
+  fecha: string,
+  hasta: string,
+  servicios?: ServiciosDelEvento | null,
+): string[] {
+  const dias = new Set<string>();
+  for (const caja of servicios?.variable_services ?? []) {
+    const come = caja.items?.some(
+      (s) => cuentaDelVariable((s.nombre ?? '').trim()) === ALIMENTACION,
+    );
+    if (!come) continue;
+    const [a, m, d] = fecha.split('-').map(Number);
+    const corrido = Math.max(1, Number(caja.day) || 1) - 1;
+    const dia = new Date(Date.UTC(a, m - 1, d + corrido))
+      .toISOString()
+      .slice(0, 10);
+    dias.add(dia < hasta ? dia : hasta);
+  }
+  return [...dias].sort();
+}
 
 /** Pesos enteros por cuenta; siempre suman el monto que se reparte. */
 export function repartirEvento(

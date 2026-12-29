@@ -3,8 +3,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { ReservasDeAlohaRepository } from 'src/aloha/reservas.repository';
 import { PorFacturarService } from 'src/facturacion/facturas/por-facturar.service';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
+import { LogisticsService } from 'src/logistics/logistics.service';
 import { hoyEnChile } from 'src/oportunidades/analisis/comun';
 import { SaldosDeEventosService } from 'src/payments/saldos-de-eventos.service';
+import { comprasPorEvento } from './compras-de-eventos';
 import { ContabilidadRepository } from './contabilidad.repository';
 import { cuentasDeHoy, type CuentasDeHoy } from './cuentas';
 import {
@@ -35,6 +37,7 @@ export class ForecastService {
     private readonly porFacturar: PorFacturarService,
     private readonly saldos: SaldosDeEventosService,
     private readonly reservas: ReservasDeAlohaRepository,
+    private readonly logistica: LogisticsService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(ForecastService.name);
@@ -69,21 +72,36 @@ export class ForecastService {
       const hoy = hoyEnChile();
       // Desde ahí los libros no traen nada: eso lo pone el forecast.
       const dia = diaEnChile(panel.carga.hechaEn);
-      const [libros, aceptados, turnos, reservas, lista] = await Promise.all([
+      const [
+        libros,
+        aceptados,
+        turnos,
+        reservas,
+        lista,
+        recetas,
+        insumos,
+        nombres,
+      ] = await Promise.all([
         this.repo.deLosLibros(companyId),
         this.repo.eventos(companyId, sumarDias(hoy, -DIAS_DE_EVENTOS)),
         this.repo.turnos(companyId, dia),
         this.reservas.candidatas(companyId, dia),
         this.porFacturar.porFacturar(companyId),
+        this.logistica.findAllRecipeItems(companyId),
+        this.logistica.findAllSupplies(companyId),
+        this.logistica.catalogServiceNames(companyId),
       ]);
       const queda = new Map(lista.eventos.map((e) => [e.id, e.queda]));
       const [saldos, servicios] = await Promise.all([
         this.saldos.de(companyId, aceptados),
         this.repo.servicios(
           companyId,
-          aceptados.map((e) => e.id).filter((id) => (queda.get(id) ?? 0) > 0),
+          aceptados
+            .filter((e) => (queda.get(e.id) ?? 0) > 0 || e.hasta >= dia)
+            .map((e) => e.id),
         ),
       ]);
+      const compras = comprasPorEvento(recetas, insumos, nombres);
       const entrada: EntradaDelForecast = {
         hoy,
         reglas: parametros,
@@ -94,6 +112,7 @@ export class ForecastService {
           porFacturar: queda.get(e.id) ?? 0,
           porCobrar: Math.max(0, saldos.get(e.id)?.saldo ?? 0),
           servicios: servicios.get(e.id),
+          compras: compras(servicios.get(e.id), e.personas),
         })),
         cabanas: reservas.flatMap((r) =>
           // En otra moneda, los montos no son pesos (doc 26 §4.3).
