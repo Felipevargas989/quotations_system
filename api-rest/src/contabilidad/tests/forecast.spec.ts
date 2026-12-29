@@ -6,6 +6,7 @@ import {
   type EntradaDelForecast,
   type EventoCerrado,
 } from '../forecast';
+import { repartirEvento } from '../lineas-de-evento';
 
 const evento = (mas: Partial<EventoCerrado> = {}): EventoCerrado => ({
   id: 'e1',
@@ -95,6 +96,56 @@ describe('calcularForecast', () => {
     ];
     e.libros.ventasPorCotizacion = [{ numero: 7, neto: 600_000 }];
     expect(sumas(e, '4.01.01.01')).toEqual({ '2026-12': 400_000 });
+  });
+
+  it('lo por facturar va a su línea según los servicios, y suma lo mismo', () => {
+    const e = entrada();
+    e.eventos = [
+      evento({
+        porFacturar: 595_000,
+        personas: 10,
+        servicios: {
+          variable_services: [
+            {
+              people: 20,
+              items: [
+                { nombre: 'Almuerzo', precio: 30_000 },
+                { nombre: 'Alojamiento temporada alta', precio: 10_000 },
+              ],
+            },
+            // Sin personas: las del evento.
+            { items: [{ nombre: 'Ticket Diario', precio: 5_000 }] },
+          ],
+          fixed_services: [
+            { codigo: '40', nombre: 'Salón', precio: 50_000 },
+            { codigo: '157', nombre: 'Navidad', precio: 100_000 },
+          ],
+        },
+      }),
+    ];
+    const ventas = calcularForecast(e).filter((f) =>
+      f.clave.startsWith('4.01.01.'),
+    );
+    expect(ventas.map((f) => [f.clave, f.monto])).toEqual([
+      ['4.01.01.08', 300_000],
+      ['4.01.01.09', 100_000],
+      ['4.01.01.11', 50_000],
+      ['4.01.01.10', 50_000],
+    ]);
+  });
+
+  it('el peso del redondeo va a la línea más grande', () => {
+    const partes = repartirEvento(100, 1, {
+      fixed_services: [
+        { codigo: '40', precio: 1 },
+        { codigo: '157', precio: 1 },
+      ],
+      variable_services: [{ items: [{ nombre: 'Once', precio: 1 }] }],
+    });
+    expect([...partes.values()]).toEqual([34, 33, 33]);
+    expect(repartirEvento(100, 1, { fixed_services: [] })).toEqual(
+      new Map([['4.01.01.01', 100]]),
+    );
   });
 
   it('las cabañas ponen solo su saldo', () => {

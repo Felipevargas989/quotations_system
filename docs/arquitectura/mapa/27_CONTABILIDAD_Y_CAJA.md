@@ -15,6 +15,7 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `api-rest/src/contabilidad/cuentas.ts` y `PorCobrarYPorPagar.tsx` | Lo por cobrar y lo por pagar, por nombre (doc 29 §3.2) |
 | `api-rest/src/contabilidad/forecast.service.ts` | Junta eventos, saldos, cabañas, turnos y libros, y guarda la proyección; `forecast-cron.service.ts`, cada día a las 05:30 |
 | `api-rest/src/contabilidad/lineas.ts` | Qué cuentas van en cada línea del negocio (doc 29 §3.4) |
+| `api-rest/src/contabilidad/lineas-de-evento.ts` | A qué línea va lo por facturar de un evento, según los servicios de su cotización (doc 29 §3.5) |
 | `api-rest/src/contabilidad/reparto.ts`, `reparto.service.ts` y `reparto.repository.ts` | El hospedaje por cabaña (reservas de Aloha) y el staff por cargo (personas y turnos) |
 | `api-rest/src/contabilidad/contabilidad.repository.ts` | Llama las funciones de la base |
 
@@ -38,6 +39,7 @@ Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se
 - **Si tocas** `PorFacturarService`, `SaldosDeEventosService` o `ReservasDeAlohaRepository.candidatas`, **se afecta** el forecast, **porque** sale de ahí.
 - **Si cambias** la glosa «cot. N» de los asientos de venta, **se afecta** la venta proyectada, **porque** así se sabe qué evento ya está en los libros.
 
+- **Si agregas** al catálogo un servicio fijo que hace otro, **se afecta** la línea Intermediaciones, **porque** su código va en `LOS_HACE_OTRO` (`lineas-de-evento.ts`); si no, cae en «Salones y otros».
 - **Si agregas** una cuenta de ingresos o de personal en Clay, **se afecta** el resultado, **porque** sale suelta hasta que la pongas en `lineas.ts`.
 - **Si tocas** `AlohaClient.llegadas` o `filaDeLaReserva`, **se afecta** el hospedaje por cabaña, **porque** sale de ahí.
 - **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
