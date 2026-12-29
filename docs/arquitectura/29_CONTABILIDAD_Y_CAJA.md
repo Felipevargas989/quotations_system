@@ -1,6 +1,6 @@
 # 29 · Contabilidad y caja
 
-28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026. Las líneas del negocio (§3.4), rama `feature/resultado-por-lineas`: en el laboratorio.
+28-12-2026. Ramas `feature/contabilidad-y-caja` y `feature/contabilidad-periodo` (§3.3), migraciones 286 y 287. En producción desde el 28-12-2026. Las líneas del negocio (§3.4) y los eventos por facturar en su línea (§3.5), rama `feature/resultado-por-lineas`: en producción desde el 29-12-2026.
 
 ## 1. Qué es
 

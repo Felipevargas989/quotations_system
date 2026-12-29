@@ -1,6 +1,6 @@
 # Mapa 27 · Contabilidad y caja
 
-Estado: verificado contra el código el 28-12-2026 (en producción desde ese día). Manda el doc 29.
+Estado: verificado contra el código el 29-12-2026 (en producción desde el 28-12-2026). Manda el doc 29.
 
 ## 1. Piezas
 
