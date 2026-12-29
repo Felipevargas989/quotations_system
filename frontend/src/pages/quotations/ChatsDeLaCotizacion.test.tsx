@@ -73,6 +73,11 @@ it("muestra el chat, lo último que se dijo y cómo abrirlo", async () => {
     "href",
     "/conversaciones?chat=7",
   );
+  // En otra pestaña: la cotización queda abierta.
+  expect(screen.getByRole("link", { name: "Abrir chat" })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
   expect(screen.getByText(/salen en ambas/)).toBeInTheDocument();
 });
 

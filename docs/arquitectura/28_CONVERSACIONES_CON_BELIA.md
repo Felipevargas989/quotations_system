@@ -2816,6 +2816,7 @@ respaldos», en la ficha de la cotización y en Post-Venta: arriba los chats, ab
 - **Cada persona ve los canales que ya ve** en Comunicaciones (§14). Sin ese permiso, solo los archivos.
 - **«Vincular un chat»** lo busca por nombre, correo o teléfono y lo une al cliente. Uno que ya es de
   otro cliente se muestra con su nombre y no se cambia aquí: se cambia en Comunicaciones.
+- **«Abrir chat» abre otra pestaña:** la cotización queda donde estaba (Felipe, 29-12).
 - En producción no salen los ensayos de Bela. Solo se lee: abrir la ficha no marca el chat como leído.
 
 Rama `chats-en-la-cotizacion`, sin migración.

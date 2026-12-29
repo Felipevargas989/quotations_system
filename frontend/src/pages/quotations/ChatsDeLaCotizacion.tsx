@@ -63,6 +63,8 @@ export default function ChatsDeLaCotizacion({
             <ResumenDelChat c={c} />
             <Link
               to={rutaDelChat(c.id)}
+              target="_blank"
+              rel="noreferrer"
               className="mt-1 inline-block text-sm font-semibold text-blue-600 hover:underline"
             >
               Abrir chat
