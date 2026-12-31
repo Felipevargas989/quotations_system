@@ -63,6 +63,7 @@ import {
   loQueEspera,
   loQueHayQueRevisar,
   montosDe,
+  preciosQueYaDio,
   PREPARAR_RESERVA,
   prepararCotizacion,
   prometeRespuesta,
@@ -331,7 +332,11 @@ export class SugerenciasService {
         ...loQueHayQueRevisar(
           texto,
           sabe,
-          [...precios, ...montoDeLoNuestro(escrito.monto_visto, archivos)],
+          [
+            ...precios,
+            ...montoDeLoNuestro(escrito.monto_visto, archivos),
+            ...preciosQueYaDio(mensajes),
+          ],
           [
             ...(suya?.enlaces ?? []),
             ...tipo.flatMap((t) => enlacesDe(t.texto)),

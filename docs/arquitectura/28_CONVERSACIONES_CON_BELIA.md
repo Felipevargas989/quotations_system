@@ -2838,3 +2838,21 @@ La barra de la lista tiene su propio ancho: la flotante de Mac tapaba la fecha y
 Los chats borrados antes de este cambio quedan como estaban; se cierran a mano.
 
 Rama `bela-no-dice-sin-asignar`, sin migración.
+
+## 100. Bela puede repetir el precio que ya dio (31-12-2026)
+
+Bela dio una cabaña en $130.000. La clienta preguntó otra cosa, Bela repitió el valor sin consultar
+Aloha de nuevo y el control la frenó: «no está entre los precios aprobados». Del 26 al 31-12 pasó 5
+veces, siempre con el precio correcto y dado ese mismo día. Felipe: *«Sí, corrígelo»*.
+
+| El precio que escribe | Qué pasa |
+|---|---|
+| Está en sus reglas, o Aloha lo entregó recién | Sale, como antes |
+| Lo dio Bela en ese chat hace menos de 24 horas (`preciosQueYaDio`) | Sale |
+| Lo dio una persona, lo escribió el cliente o tiene más de un día | Lo ve una persona |
+| No lo ha dado nadie | Lo ve una persona |
+
+- La regla de Bela no cambia: consulta Aloha aunque el valor ya se haya dicho.
+- **Lo que el control no ve:** si cambian las fechas y ella repite el valor anterior sin consultar.
+
+Rama `bela-repite-su-precio`, sin migración.
