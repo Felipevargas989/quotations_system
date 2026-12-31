@@ -2,8 +2,9 @@
 
 > **Estado (28-12-2026):** §7.5, los pagos de cabañas entran solos desde
 > Aloha a la caja. Rama `caja-pagos-de-aloha`, migración 288 en
-> las dos bases, PR #628. En producción cuenta desde las 21:00 de ese día,
-> con la caja cerrada (`ALOHA_PAGOS_DESDE`; Felipe: *"Sí, a producción"*).
+> las dos bases, PR #628. En producción cuenta desde las 14:05 de ese día,
+> con la caja abierta (`ALOHA_PAGOS_DESDE`; Felipe: *"Ya, préndelo nomás"*).
+> Lo que Aloha avisó antes de esa hora no entró solo.
 >
 > **Estado (17-12-2026):** §7.4, «Cabañas» es una sola pantalla para
 > recepción y para quien emite. Rama `cabanas-una-pantalla`, en producción
