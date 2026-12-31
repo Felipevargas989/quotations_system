@@ -537,6 +537,8 @@ describe('la reserva sola', () => {
   });
 
   it('si su respuesta vuelve a fallar, es la misma espera: no avisa otra vez', async () => {
+    // De día, lo que espera a una persona no lo contesta ella (§97).
+    sonLas('23:00');
     const x = armar();
     x.enviar.mockResolvedValue(false);
     const desde = '2026-12-24T22:58:08Z';

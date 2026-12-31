@@ -434,8 +434,28 @@ const esUnaCuentaClara = (
     );
   });
 
+const HORAS_QUE_VALE_LO_DICHO = 24;
+
+/** Los precios que Bela ya le dio en este chat hace menos de un día: los puede
+ *  repetir. Los que dio una persona no cuentan: los ve una persona (§100). */
+export const preciosQueYaDio = (
+  mensajes: Mensaje[],
+  ahora = new Date(),
+): number[] => {
+  const desde = ahora.getTime() - HORAS_QUE_VALE_LO_DICHO * 3_600_000;
+  return mensajes
+    .filter(
+      (m) =>
+        m.autor === 'belia' &&
+        seDijo(m) &&
+        new Date(m.enviado_en).getTime() >= desde,
+    )
+    .flatMap((m) => montosDe(m.texto ?? ''));
+};
+
 /** La red del motor: un monto o un enlace que no está escrito en lo que
- *  sabe, ni lo entregó Aloha recién, no se manda sin mirarlo. */
+ *  sabe, ni lo entregó Aloha recién, ni lo dio ella hace poco, no se manda sin
+ *  mirarlo. */
 export const loQueHayQueRevisar = (
   texto: string,
   sabe: string,
