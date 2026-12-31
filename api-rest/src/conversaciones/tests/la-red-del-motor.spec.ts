@@ -1,6 +1,8 @@
 import { cerebroPara } from 'src/cerebro/cerebro';
+import type { Mensaje } from '../conversaciones.repository';
 import {
   loQueHayQueRevisar,
+  preciosQueYaDio,
   prometeRespuesta,
 } from '../sugerencias/lo-que-sugiere';
 
@@ -59,6 +61,42 @@ describe('la cuenta con un precio ya dicho en el chat (§83)', () => {
     expect(
       loQueHayQueRevisar('Para los 2, $26.000.', sabe, [], [], [13_000]),
     ).toHaveLength(1);
+  });
+});
+
+describe('repetir un precio que ella ya dio (§100)', () => {
+  const sabe = cerebroPara(1, 'atender');
+  const ahora = new Date('2026-12-31T16:07:00Z');
+  const dijo = (cambios: Partial<Mensaje> = {}) =>
+    ({
+      autor: 'belia',
+      sentido: 'sale',
+      estado: 'enviado',
+      texto: 'Son $130.000 con desayuno, o $173.600 con almuerzo.',
+      enviado_en: '2026-12-31T15:56:00Z',
+      ...cambios,
+    }) as Mensaje;
+  const revisar = (texto: string, m: Mensaje) =>
+    loQueHayQueRevisar(texto, sabe, preciosQueYaDio([m], ahora));
+
+  it('pasa sin consultar Aloha otra vez', () => {
+    expect(
+      revisar('Pagarías todo: $130.000, o $173.600 con almuerzo.', dijo()),
+    ).toEqual([]);
+  });
+
+  it('un precio que no dio se sigue frenando', () => {
+    expect(revisar('La de 4 a $95.000.', dijo())).toHaveLength(1);
+  });
+
+  it.each<[string, Partial<Mensaje>]>([
+    ['lo dio una persona', { autor: 'persona' }],
+    ['lo escribió el cliente', { autor: 'cliente', sentido: 'entra' }],
+    ['salió desde el teléfono', { autor: 'afuera' }],
+    ['no se entregó', { estado: 'fallo' }],
+    ['fue hace más de un día', { enviado_en: '2026-12-30T16:06:00Z' }],
+  ])('no vale si %s', (_, cambios) => {
+    expect(revisar('Son $130.000.', dijo(cambios))).toHaveLength(1);
   });
 });
 
