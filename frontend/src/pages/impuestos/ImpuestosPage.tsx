@@ -216,7 +216,7 @@ function ElMes({
         />
       </div>
       <Avisos mes={mes} meses={meses} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <section className="rounded-xl bg-white p-4 shadow-sm">
           <h2 className="mb-2 text-base font-semibold text-gray-900">
             De dónde sale
