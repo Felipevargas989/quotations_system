@@ -166,5 +166,7 @@ export const API_ROUTES = {
   CONTABILIDAD: "/contabilidad",
   // El banco y sus cruces (doc 29 §8).
   BANCO: "/banco",
+  // El F29 de cada mes (doc 29 §9).
+  IMPUESTOS: "/impuestos",
   EVENT_TYPES: "/event-types",
 };

@@ -10,6 +10,20 @@ export const conSigno = (n: number): string => (n > 0 ? "+" : "") + pesos(n);
 export const diaYMes = (iso: string): string =>
   `${iso.slice(8, 10)}-${iso.slice(5, 7)}`;
 
+/** «2026-12» y cuántos meses correrse. */
+export const moverMes = (mes: string, n: number): string => {
+  const [a, m] = mes.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
+};
+
+/** «2026-12» → «diciembre de 2026». */
+export const nombreDelMes = (mes: string): string =>
+  new Intl.DateTimeFormat("es-CL", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${mes}-15T12:00:00Z`));
+
 const CLASES: Record<string, string> = {
   sin_factura: "Gasto sin factura",
   persona: "Pago a una persona",

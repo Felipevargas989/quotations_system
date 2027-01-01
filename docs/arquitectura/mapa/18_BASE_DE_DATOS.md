@@ -848,6 +848,10 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
 
+### Migración 290 · Los impuestos del mes (01-01-2027, solo laboratorio)
+
+**Qué hace.** La tabla `impuestos_meses`: por empresa y mes, el resumen del registro del SII, los anticipos, los honorarios, la UTM, lo presentado y lo pagado. Cerrada a la llave pública. Reversa: `290_impuestos_del_mes_reversa.sql`. Doc 29 §9.
+
 ### Migración 289 · El banco y sus cruces (01-01-2027, solo laboratorio)
 
 **Qué hace.** `banco_cuentas` (saldos, sin número de cuenta), `banco_movimientos` y `banco_cruces` (con qué se cruzó cada uno; deshacer no borra), y cinco funciones: lo pendiente, lo por pagar, lo cruzado del mes, cruzar y cargar. Usa `documentos_recibidos` (193). Cerradas a la llave pública. Reversa: `289_banco_y_cruces_reversa.sql`. Doc 29 §8.

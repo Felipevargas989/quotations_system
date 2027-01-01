@@ -121,14 +121,14 @@ Felipe: *"me genera un poquito de ruido que finanzas y contabilidad y caja
 estén distintos… quizás finanza un módulo más grande"*. Primero fueron grupos
 que se abrían de a uno; el mismo día, al usarlo: *"lo encuentro como un poquito
 tosco… me gusta este que usa Aloha"*. Quedó un menú siempre a la vista, con
-títulos de sección y las 20 pantallas a un clic:
+títulos de sección y las 21 pantallas a un clic:
 
 | Sección | Pantallas |
 |---|---|
 | (sin título) | Dashboard, Calendario |
 | Ventas | Requerimientos, Cotizaciones, Consultas, Comunicaciones, Clientes, Oportunidades, Marketing |
 | Operación | Post-Venta, Catálogo, Proveedores, Inventario, Personal, Encuestas |
-| Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras), Banco (`/banco`), Facturas recibidas (`/facturas-recibidas`) y Contabilidad (`/contabilidad`) |
+| Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras), Banco (`/banco`), Facturas recibidas (`/facturas-recibidas`), Impuestos (`/impuestos`) y Contabilidad (`/contabilidad`) |
 
 - **En el computador** (1.024 px o más) va fijo a la izquierda y ya no hay barra
   de arriba. Si no alcanza el alto, *"podís scrollear hacia abajo"*: se desliza
@@ -156,7 +156,7 @@ Rama `feature/banco-y-facturas-recibidas`. En el laboratorio; **no está en prod
 
 ### 8.1 Dónde va cada cosa
 
-**Si es otro trabajo, va en el menú; si es otra vista de lo mismo, es una pestaña.** Por eso Banco y Facturas recibidas son pantallas y no pestañas de Contabilidad. Impuestos (el F29) entrará como la sexta línea de Finanzas cuando exista; no se dibuja vacía.
+**Si es otro trabajo, va en el menú; si es otra vista de lo mismo, es una pestaña.** Por eso Banco y Facturas recibidas son pantallas y no pestañas de Contabilidad. Impuestos (§9) es otra línea por lo mismo.
 
 ### 8.2 Con qué calza un pago
 
@@ -199,3 +199,44 @@ Felipe: *"conexiones debería estar en la configuración de la empresa, esas con
 ### 8.6 La carga
 
 `POST /banco/cargar` recibe un archivo con los bancos, los movimientos, las facturas y los cruces ya hechos. Entra todo o nada, repetirlo no duplica y no toca lo cruzado en Eventia. Es la puerta que usará la conexión directa. Una factura pagada en Clay por otro medio entra con un cruce sin movimiento (`otro`).
+
+## 9. Impuestos: el F29 de cada mes (01-01-2027, migración 290)
+
+Misma rama; en el laboratorio, **no está en producción**. Felipe: *"Ojo que el F29 es importante"* y *"Sí, sigue con el F29"*. Eventia lo calcula; lo presenta el contador. No presenta ni paga.
+
+### 9.1 El cálculo
+
+`api-rest/src/impuestos/calculo.ts`, función pura con pruebas. Entre paréntesis, los códigos del formulario.
+
+| Línea | Cómo sale |
+|---|---|
+| IVA de las ventas (538) | Facturas, boletas y notas de débito, menos notas de crédito |
+| IVA de las compras | Lo mismo, del registro de compras: solo lo que da derecho a crédito |
+| Saldo a favor anterior (504) | El 77 del mes anterior, en UTM con dos decimales: se divide por la UTM del mes y se multiplica por la del siguiente |
+| Anticipo (556, 543, 598) | IVA retenido al comprar carne y harina (impuestos 17, 18 y 19 de la factura). Baja el IVA; lo que sobra pasa al mes siguiente, reajustado igual |
+| PPM (563, 62) | Débito ÷ 0,19 más lo exento, por la tasa del último F29 presentado (0,125%) |
+| Honorarios (151) | Retención de las boletas recibidas |
+| Sueldos (48) | No está en el SII: lo escribe una persona |
+
+Cada mes parte de lo presentado el mes anterior; si no se tiene ese detalle, de lo calculado.
+
+### 9.2 La pantalla (`/impuestos`)
+
+El total, el vencimiento (día 20; si cae en fin de semana, el lunes), cada línea con sus documentos y el mes a mes contra lo presentado. Avisa las compras sin aceptar y cuando un F29 se presentó **sin el saldo a favor** que venía: muestra cuánto cambiaría el mes abierto si se corrige.
+
+### 9.3 La comprobación contra 2026
+
+Con los nueve F29 que traen detalle: débito, PPM y saldos dan al peso, salvo esto:
+
+| Mes | Diferencia | Por qué |
+|---|---|---|
+| Febrero | $8.795 | Se presentó sin PPM |
+| Abril | $21.688 | Se pagó el 25-05, atrasado: el cálculo no trae multas ni intereses |
+| Agosto y noviembre | $31.245 y $11.477 de crédito | Calza con una nota de crédito que no se restó; no cambia lo pagado |
+| **Octubre** | **$7.191.119 de crédito** | Partió con saldo cero. Septiembre y octubre se pagaron el mismo día (23-11). Falta ver el F29 de septiembre en el SII |
+
+### 9.4 La carga y lo que falta
+
+- `POST /impuestos/cargar`: un archivo con los meses; reemplaza lo leído y conserva lo escrito a mano. Se revisa campo por campo.
+- Falta: leer el registro del SII solo, sacar el impuesto de los sueldos del archivo de remuneraciones, comparar lo emitido en Eventia con el registro y cruzar el pago del banco.
+- Los feriados no corren el vencimiento.

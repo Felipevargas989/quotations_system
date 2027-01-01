@@ -24,6 +24,7 @@ import {
   Calculator,
   Landmark,
   ReceiptText,
+  Percent,
   Pin,
   PinOff,
 } from "lucide-react";
@@ -279,6 +280,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       section: "contabilidad",
       grupo: "Finanzas" as Grupo,
       precargar: () => import("../pages/banco/FacturasRecibidasPage.tsx"),
+    },
+    {
+      // El F29 de cada mes (doc 29 §9).
+      name: "Impuestos",
+      href: "/impuestos",
+      icon: Percent,
+      section: "contabilidad",
+      grupo: "Finanzas" as Grupo,
+      precargar: () => import("../pages/impuestos/ImpuestosPage.tsx"),
     },
     {
       // El resultado, la caja y el balance (doc 29): módulo propio.

@@ -1,23 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { getCruzados, LLAVE_DEL_BANCO } from "../../services/banco.service";
 import { hoyEnChile } from "../../utils/dates";
-import { conSigno, diaYMes, textoDelCruce } from "./textos";
+import SelectorDeMes from "./SelectorDeMes";
+import { conSigno, diaYMes, nombreDelMes, textoDelCruce } from "./textos";
 
 // LO YA CRUZADO, mes a mes (doc 29 §8.3). Deshacer no borra: el movimiento
 // vuelve a «Por revisar» y queda escrito quién lo hizo.
-
-const mover = (mes: string, n: number) => {
-  const [a, m] = mes.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
-};
-const nombre = (mes: string) =>
-  new Intl.DateTimeFormat("es-CL", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${mes}-15T12:00:00Z`));
 
 export default function Cruzados({
   banco,
@@ -41,27 +30,7 @@ export default function Cruzados({
   return (
     <section className="rounded-xl bg-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Mes anterior"
-            onClick={() => setMes((x) => mover(x, -1))}
-            className="rounded-lg p-1 text-gray-600 hover:bg-gray-100"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <span className="min-w-[9rem] text-center text-sm font-semibold text-gray-900">
-            {nombre(mes)}
-          </span>
-          <button
-            type="button"
-            aria-label="Mes siguiente"
-            onClick={() => setMes((x) => mover(x, 1))}
-            className="rounded-lg p-1 text-gray-600 hover:bg-gray-100"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
+        <SelectorDeMes mes={mes} onCambio={setMes} />
         {data && (
           <p className="text-sm text-gray-600">{filas.length} cruzados</p>
         )}
@@ -74,7 +43,7 @@ export default function Cruzados({
         </p>
       ) : filas.length === 0 ? (
         <p className="py-6 text-sm text-gray-600">
-          No hay movimientos cruzados en {nombre(mes)}.
+          No hay movimientos cruzados en {nombreDelMes(mes)}.
         </p>
       ) : (
         <div className="overflow-x-auto">

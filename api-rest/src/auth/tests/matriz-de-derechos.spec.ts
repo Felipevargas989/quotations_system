@@ -14,6 +14,7 @@ import { BoletasController } from 'src/facturacion/boletas/boletas.controller';
 import { FacturasController } from 'src/facturacion/facturas/facturas.controller';
 import { NotasController } from 'src/facturacion/notas/notas.controller';
 import { OrdenesDeCompraController } from 'src/facturacion/ordenes-de-compra/ordenes-de-compra.controller';
+import { ImpuestosController } from 'src/impuestos/impuestos.controller';
 import { LogisticsController } from 'src/logistics/logistics.controller';
 import { MarketingController } from 'src/marketing/marketing.controller';
 import { MovilController } from 'src/movil/movil.controller';
@@ -201,6 +202,13 @@ const ESPERADO: Array<{
     // El banco y sus cruces (doc 29 §8, migración 289): mismo módulo.
     nombre: 'Banco',
     cls: BancoController,
+    derecho: 'contabilidad',
+    abiertas: 0,
+  },
+  {
+    // El F29 de cada mes (doc 29 §9, migración 290): mismo módulo.
+    nombre: 'Impuestos',
+    cls: ImpuestosController,
     derecho: 'contabilidad',
     abiertas: 0,
   },

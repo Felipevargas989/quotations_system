@@ -8,6 +8,11 @@ import {
   getBanco,
   LLAVE_DEL_BANCO,
 } from "../../services/banco.service";
+import {
+  cargarImpuestos,
+  getImpuestos,
+  LLAVE_DE_IMPUESTOS,
+} from "../../services/impuestos.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import { formatMomento } from "../../utils/dates";
 import { fechaCorta } from "../../utils/ordenesDeCompra";
@@ -42,9 +47,52 @@ function Conexion({
   );
 }
 
+function PorArchivo() {
+  return (
+    <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+      Por archivo
+    </span>
+  );
+}
+
+function CargarArchivo({
+  nombre,
+  ocupado,
+  onArchivo,
+}: {
+  readonly nombre: string;
+  readonly ocupado: boolean;
+  readonly onArchivo: (archivo: File) => void;
+}) {
+  const archivo = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={archivo}
+        type="file"
+        accept=".json,application/json"
+        aria-label={nombre}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onArchivo(f);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        disabled={ocupado}
+        onClick={() => archivo.current?.click()}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+      >
+        {ocupado ? "Cargando…" : "Cargar un archivo"}
+      </button>
+    </>
+  );
+}
+
 function Bancos() {
   const queryClient = useQueryClient();
-  const archivo = useRef<HTMLInputElement>(null);
   const { data } = useQuery({ queryKey: LLAVE_DEL_BANCO, queryFn: getBanco });
   const cargar = useMutation({
     mutationFn: cargarBanco,
@@ -64,11 +112,7 @@ function Bancos() {
     <Conexion
       titulo="Bancos"
       detalle="Los movimientos y el saldo de cada cuenta."
-      estado={
-        <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-          Por archivo
-        </span>
-      }
+      estado={<PorArchivo />}
     >
       {cuentas.length > 0 && (
         <ul className="divide-y divide-gray-100 text-sm">
@@ -83,37 +127,60 @@ function Bancos() {
           ))}
         </ul>
       )}
-      <input
-        ref={archivo}
-        type="file"
-        accept=".json,application/json"
-        aria-label="Archivo del banco"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) cargar.mutate(f);
-          e.target.value = "";
-        }}
+      <CargarArchivo
+        nombre="Archivo del banco"
+        ocupado={cargar.isPending}
+        onArchivo={cargar.mutate}
       />
-      <button
-        type="button"
-        disabled={cargar.isPending}
-        onClick={() => archivo.current?.click()}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-      >
-        {cargar.isPending ? "Cargando…" : "Cargar un archivo"}
-      </button>
+    </Conexion>
+  );
+}
+
+/** El registro de compras y ventas: de ahí sale el F29 (doc 29 §9). */
+function Sii() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: LLAVE_DE_IMPUESTOS,
+    queryFn: getImpuestos,
+  });
+  const cargar = useMutation({
+    mutationFn: cargarImpuestos,
+    onSuccess: (r) => {
+      toast.success(
+        r.meses === 1 ? "Cargado: 1 mes." : `Cargado: ${r.meses} meses.`,
+      );
+      return queryClient.invalidateQueries({ queryKey: LLAVE_DE_IMPUESTOS });
+    },
+    onError: (e) =>
+      toast.error(humanizeApiError(e, "No se pudo cargar el archivo.")),
+  });
+  const ultimo = data?.[data.length - 1]?.registroAl;
+  return (
+    <Conexion
+      titulo="SII"
+      detalle="Las compras y ventas registradas de cada mes, para calcular los impuestos."
+      estado={<PorArchivo />}
+    >
+      {ultimo && (
+        <p className="text-sm text-gray-600">Hasta el {fechaCorta(ultimo)}</p>
+      )}
+      <CargarArchivo
+        nombre="Archivo del SII"
+        ocupado={cargar.isPending}
+        onArchivo={cargar.mutate}
+      />
     </Conexion>
   );
 }
 
 export default function Conexiones() {
   const { company, permisos } = useAuth();
-  const conBanco =
+  const conFinanzas =
     permisos.includes("contabilidad") && tieneDerecho(company, "contabilidad");
   return (
     <div className="space-y-4">
-      {conBanco && <Bancos />}
+      {conFinanzas && <Bancos />}
+      {conFinanzas && <Sii />}
       <Conexion
         titulo="facturacion.cl"
         detalle="Emite nuestras facturas y boletas, y trae del SII las que nos hacen los proveedores."

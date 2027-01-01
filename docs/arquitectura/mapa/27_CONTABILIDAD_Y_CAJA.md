@@ -21,6 +21,8 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `api-rest/src/banco/` (`propuesta.ts`, `banco.service.ts`, `banco.repository.ts`) | El banco y sus cruces (doc 29 §8); `propuesta.ts`, sin base, con pruebas. En el laboratorio |
 | `frontend/src/pages/banco/` (`BancoPage`, `CruzarMovimiento`, `Cruzados`, `FacturasRecibidasPage`, `textos.ts`) | Las pantallas Banco y Facturas recibidas |
 | `frontend/src/pages/configuration/Conexiones.tsx` | Mi empresa → Conexiones: bancos por archivo, facturacion.cl y folios |
+| `api-rest/src/impuestos/` (`calculo.ts`, `archivo.ts`) | El F29 de cada mes (doc 29 §9); el cálculo, sin base y con pruebas. En el laboratorio |
+| `frontend/src/pages/impuestos/` (`ImpuestosPage`, `DeDondeSale`, `lineas.ts`) | La pantalla Impuestos |
 
 ## 2. Endpoints (administrador, permiso y módulo `contabilidad`)
 
@@ -37,6 +39,9 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `DELETE /banco/cruces/:grupo` | permiso `contabilidad` | Deshace un cruce, sin borrarlo |
 | `PATCH /banco/movimientos/:id` | permiso `contabilidad` | Lo deja esperando su factura |
 | `POST /banco/cargar` | permiso `contabilidad` | Carga movimientos, facturas y cruces de un archivo |
+| `GET /impuestos` | permiso `contabilidad` | Los meses calculados, con sus documentos y lo presentado |
+| `PATCH /impuestos/sueldos` | permiso `contabilidad` | Escribe el impuesto de los sueldos de un mes |
+| `POST /impuestos/cargar` | permiso `contabilidad` | Carga los meses del registro del SII |
 
 ## 3. Tablas (migración 286)
 
@@ -46,7 +51,11 @@ Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se
 
 Migración 289 (solo laboratorio): `banco_cuentas`, `banco_movimientos` y `banco_cruces`; funciones `banco_pendientes`, `banco_por_pagar`, `banco_cruzados`, `banco_cruzar` y `banco_cargar`. Las facturas son las de `documentos_recibidos` (193).
 
+Migración 290 (solo laboratorio): `impuestos_meses`, lo que se necesita para calcular cada F29. El resultado no se guarda.
+
 ## 4. Zonas de riesgo
+
+- **Si tocas** `calculo.ts` de impuestos, **se afecta** cada mes siguiente, **porque** el saldo a favor se arrastra.
 
 - **Si tocas** `documentos_recibidos` o `RecibidosService`, **se afecta** lo por pagar y los cruces del banco, **porque** son las mismas facturas.
 

@@ -25,6 +25,7 @@ import { CustomerSatisfactionSurveyModule } from './customer_satisfaction_survey
 import { EmailModule } from './email/email.module';
 import { FacturacionModule } from './facturacion/facturacion.module';
 import { HealthController } from './health/health.controller';
+import { ImpuestosModule } from './impuestos/impuestos.module';
 import { LogisticsModule } from './logistics/logistics.module';
 import { MarketingModule } from './marketing/marketing.module';
 import { MovilModule } from './movil/movil.module';
@@ -114,6 +115,7 @@ import { UsoDeIaModule } from './uso-de-ia/uso-de-ia.module';
     AlohaModule,
     ContabilidadModule,
     BancoModule,
+    ImpuestosModule,
     ConversacionesModule,
   ],
   controllers: [HealthController],

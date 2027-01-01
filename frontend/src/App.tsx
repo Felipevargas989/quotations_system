@@ -78,6 +78,7 @@ const BancoPage = lazy(() => import("./pages/banco/BancoPage"));
 const FacturasRecibidasPage = lazy(
   () => import("./pages/banco/FacturasRecibidasPage"),
 );
+const ImpuestosPage = lazy(() => import("./pages/impuestos/ImpuestosPage"));
 const ContabilidadPage = lazy(
   () => import("./pages/contabilidad/ContabilidadPage"),
 );
@@ -317,6 +318,19 @@ function App() {
                     derecho="contabilidad"
                   >
                     <FacturasRecibidasPage />
+                  </PermissionGuard>
+                }
+              />
+
+              {/* El F29 de cada mes (doc 29 §9). */}
+              <Route
+                path="impuestos"
+                element={
+                  <PermissionGuard
+                    section="contabilidad"
+                    derecho="contabilidad"
+                  >
+                    <ImpuestosPage />
                   </PermissionGuard>
                 }
               />
