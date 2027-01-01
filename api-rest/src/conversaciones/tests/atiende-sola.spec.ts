@@ -16,6 +16,7 @@ import { SIN_COTIZACION, SIN_GUARDADAS } from './piezas';
  */
 const LISTA = {
   id: 3,
+  mensaje_id: 50,
   estado: 'preparada',
   cabana: 'Cabaña para 2 Personas',
   tarifa: 'Cabaña con desayuno',
@@ -510,6 +511,62 @@ describe('la reserva sola', () => {
     expect(x.pagos.crearLink).toHaveBeenCalledWith(yo, 7, 3, true);
     expect(dicho(x.enviar)).toContain('$78.000');
     expect(dicho(x.enviar)).toContain('https://pago-simulado.invalid/3');
+  });
+
+  const PASA = {
+    accion: 'pasar',
+    nota: 'Ver si puede traer su perro.',
+    puede_seguir: true,
+  };
+
+  it('reserva aunque además pase el chat, y queda la nota (§101)', async () => {
+    const x = armar({ sugerencia: PASA, guardadas: [LISTA, HECHA] });
+    await x.servicio.turno(1, 7);
+    expect(x.reservas.reservar).toHaveBeenCalledTimes(1);
+    expect(dicho(x.enviar)).toContain('https://pago-simulado.invalid/3');
+    expect(x.chat).toMatchObject({ estado: 'persona', vuelve_a: 'belia' });
+    expect(x.notas()).toEqual([
+      'Ya la reservé y le mandé el link. Ver si puede traer su perro.',
+    ]);
+  });
+
+  it('pasarlo no reserva sin el interruptor ni a una empresa', async () => {
+    for (const o of [
+      { sugerencia: PASA, canal: { reserva_sola: false } },
+      { sugerencia: { ...PASA, es_empresa: true } },
+    ]) {
+      const x = armar({ ...o, guardadas: [LISTA] });
+      await x.servicio.turno(1, 7);
+      expect(x.reservas.reservar).not.toHaveBeenCalled();
+      expect(x.chat.estado).toBe('persona');
+    }
+  });
+
+  it.each(['responder', 'pasar'])(
+    'una que quedó de antes no se reserva al %s',
+    async (accion) => {
+      const x = armar({ sugerencia: { accion }, guardadas: [LISTA] });
+      const nuestra = { id: 55, sentido: 'sale', estado: 'enviado' };
+      const mensajes = x.chats.mensajes.getMockImplementation()!;
+      x.chats.mensajes.mockImplementation(async () => [
+        nuestra,
+        ...(await mensajes()),
+      ]);
+      await x.servicio.turno(1, 7);
+      expect(x.reservas.reservar).not.toHaveBeenCalled();
+      expect(dicho(x.enviar)).toBe(SUGERENCIA.texto);
+    },
+  );
+
+  it('si el cliente alcanza a escribir otra cosa, igual se reserva', async () => {
+    // Quedó lista con el 50 y contesta al 51, sin nada nuestro entremedio.
+    const x = armar({
+      ultimo: 51,
+      sugerencia: { ...PASA, mensaje_id: 51 },
+      guardadas: [LISTA, HECHA],
+    });
+    await x.servicio.turno(1, 7);
+    expect(x.reservas.reservar).toHaveBeenCalledTimes(1);
   });
 
   it('si no resulta, no dice que quedó y lo ve una persona', async () => {

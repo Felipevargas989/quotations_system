@@ -41,6 +41,8 @@ export interface DatosDeReserva {
 /** Una reserva preparada en un chat (migración 262). */
 export interface ReservaDelChat extends DatosDeReserva {
   id: number;
+  /** Lo que escribió el cliente cuando quedó lista. */
+  mensaje_id: number;
   estado: EstadoDeReserva;
   vence_en: string | null;
   resuelta_por_nombre: string | null;
@@ -67,7 +69,7 @@ const LIBERADA_MS = 7 * 86_400_000;
 
 const TABLA = 'reservas_de_conversacion';
 const COLUMNAS =
-  'id, estado, unidad_id, cabana, tarifa_id, tarifa, llegada, salida, personas, total, nombre, apellido, telefono, correo, vence_en, resuelta_por_nombre, resuelta_en, aloha_reserva_id, link_pago, link_monto, link_pedido_en, pagado';
+  'id, mensaje_id, estado, unidad_id, cabana, tarifa_id, tarifa, llegada, salida, personas, total, nombre, apellido, telefono, correo, vence_en, resuelta_por_nombre, resuelta_en, aloha_reserva_id, link_pago, link_monto, link_pedido_en, pagado';
 
 @Injectable()
 export class ReservasDelChatRepository {

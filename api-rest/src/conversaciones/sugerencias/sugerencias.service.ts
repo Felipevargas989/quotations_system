@@ -546,7 +546,7 @@ export class SugerenciasService {
                         cabana: lista.datos.cabana,
                         tarifa: lista.datos.tarifa,
                         total: lista.datos.total,
-                        ojo: 'Todavía no está reservada: la confirma recepción.',
+                        ojo: 'Todavía no está reservada. Contesta («responder») que por aquí le mandamos el link para pagar.',
                       }
                     : lista,
                 ),

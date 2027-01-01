@@ -22,6 +22,7 @@ import {
 } from '../reservas/pago-de-la-reserva.service';
 import { ReservasDelChatService } from '../reservas/reservas-del-chat.service';
 import type { Quien, ReservaDelChat } from '../reservas/reservas.repository';
+import { esAutomatica } from '../respuestas-automaticas';
 import { RespuestasGuardadas } from '../respuestas-guardadas.service';
 import type { Documento } from '../salida.service';
 import { esSimulado } from '../simulado';
@@ -271,14 +272,19 @@ export class AtiendeSolaService {
     let porQue: string | null = null;
     // Lo que ya se ve en la tarjeta de la reserva no se repite en una nota.
     let porAprobar = false;
-    if (s.accion === 'responder') {
+    let nota = s.nota;
+    // Con los datos completos se reserva aunque además pase el chat (§101).
+    if (!s.es_empresa) {
       const lista = await this.pagos.guardada(empresa, chat.id);
-      if (lista?.estado === 'preparada' && !canal.reserva_sola)
-        porAprobar = true;
-      else if (lista?.estado === 'preparada') {
+      if (lista?.estado !== 'preparada') {
+        // Nada por reservar.
+      } else if (!canal.reserva_sola) porAprobar = true;
+      else if (await this.recienPedida(empresa, chat.id, lista)) {
         const hecha = await this.reservarYCobrar(empresa, canal, chat, lista);
-        if ('texto' in hecha) texto = hecha.texto;
-        else porQue = hecha.problema;
+        if ('texto' in hecha) {
+          texto = hecha.texto;
+          nota = `Ya la reservé y le mandé el link. ${s.nota ?? ''}`.trim();
+        } else porQue = hecha.problema;
       }
     }
 
@@ -302,11 +308,17 @@ export class AtiendeSolaService {
       texto,
       texto === s.texto ? s.id : undefined,
     );
-    // Al pasar, la nota con el resumen ya la dejó `alResponder`.
+    // Al pasar, la nota con el resumen ya la dejó `alResponder`, salvo que
+    // haya salido el aviso de la reserva en vez de su texto.
     if (porQue || porAprobar)
-      await this.pasar(empresa, chat, porQue ?? undefined);
+      await this.pasar(empresa, chat, porQue ?? undefined, s.puede_seguir);
     else if (s.accion === 'pasar')
-      await this.pasar(empresa, chat, undefined, s.puede_seguir);
+      await this.pasar(
+        empresa,
+        chat,
+        texto === s.texto ? undefined : (nota ?? undefined),
+        s.puede_seguir,
+      );
     // Se despidió: en un par de horas se cierra solo (§51).
     else if (s.se_despide && !chat.vuelve_a)
       await this.chats.cambiar(chat.id, empresa, {
@@ -315,6 +327,25 @@ export class AtiendeSolaService {
     // Contestó otra cosa, y lo que dejó al equipo sigue pendiente.
     else if (chat.vuelve_a)
       await this.chats.cambiar(chat.id, empresa, { sin_leer: 1 });
+  }
+
+  /** Quedó lista con lo que el cliente acaba de escribir. Una de antes ya la
+   *  tiene una persona: un «gracias» o un «mejor no» no la reserva (§101). */
+  private async recienPedida(
+    empresa: number,
+    chatId: number,
+    lista: ReservaDelChat,
+  ): Promise<boolean> {
+    const nuestra = (await this.chats.mensajes(chatId, empresa))
+      .filter(
+        (m) =>
+          m.sentido === 'sale' &&
+          m.estado !== 'fallo' &&
+          m.estado !== 'borrado' &&
+          !esAutomatica(m),
+      )
+      .at(-1);
+    return !nuestra || lista.mensaje_id > nuestra.id;
   }
 
   /** Da el paso que le toque a la cotización del chat: crearla o mandarla.
