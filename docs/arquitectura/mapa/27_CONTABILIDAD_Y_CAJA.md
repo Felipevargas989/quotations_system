@@ -51,6 +51,8 @@ Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se
 
 Migración 289 (solo laboratorio): `banco_cuentas`, `banco_movimientos` y `banco_cruces`; funciones `banco_pendientes`, `banco_por_pagar`, `banco_cruzados`, `banco_cruzar` y `banco_cargar`. Las facturas son las de `documentos_recibidos` (193).
 
+Lo que se cruza solo (doc 29 §8.7): `banco/automatico.ts` decide (función pura) y `BancoService.cargar` lo corre al terminar cada carga. Migración 291 (solo laboratorio): `banco_lo_propio` y `banco_cruzar_solos`.
+
 Migración 290 (solo laboratorio): `impuestos_meses`, lo que se necesita para calcular cada F29. El resultado no se guarda.
 
 ## 4. Zonas de riesgo

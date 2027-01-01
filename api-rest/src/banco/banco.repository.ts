@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { CruceSolo, YaCruzado } from './automatico';
 import type { FacturaPorPagar, MovimientoPendiente } from './propuesta';
 
 export type CuentaDeBanco = {
@@ -74,6 +75,24 @@ export class BancoRepository {
       p_clase: cruce.clase,
       p_detalle: cruce.detalle,
       p_usuario: cruce.usuario,
+    });
+  }
+
+  /** Lo que hay que saber de la empresa para cruzar solo (migración 291). */
+  loPropio(companyId: number) {
+    return this.funcion<{
+      rut: string | null;
+      nombre: string;
+      historia: YaCruzado[];
+      deshechos: number[];
+    }>('banco_lo_propio', { p_company: companyId });
+  }
+
+  /** Devuelve cuántos cruzó. */
+  cruzarSolos(companyId: number, cruces: CruceSolo[]) {
+    return this.funcion<number>('banco_cruzar_solos', {
+      p_company: companyId,
+      p_cruces: cruces,
     });
   }
 

@@ -8,6 +8,9 @@ import { conSigno, diaYMes, nombreDelMes, textoDelCruce } from "./textos";
 // LO YA CRUZADO, mes a mes (doc 29 §8.3). Deshacer no borra: el movimiento
 // vuelve a «Por revisar» y queda escrito quién lo hizo.
 
+/** Así firma el motor lo que cruza solo. */
+const AUTOMATICO = "Automático";
+
 export default function Cruzados({
   banco,
   ultimo,
@@ -27,12 +30,17 @@ export default function Cruzados({
   });
   const filas = (data ?? []).filter((f) => !banco || f.banco === banco);
 
+  const solos = filas.filter((f) => f.hecho_por === AUTOMATICO).length;
+
   return (
     <section className="rounded-xl bg-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <SelectorDeMes mes={mes} onCambio={setMes} />
         {data && (
-          <p className="text-sm text-gray-600">{filas.length} cruzados</p>
+          <p className="text-sm text-gray-600">
+            {filas.length} cruzados ·{" "}
+            <b className="text-green-700">{solos} solos</b>
+          </p>
         )}
       </div>
       {isPending ? (
@@ -82,9 +90,22 @@ export default function Cruzados({
                       </span>
                     ))}
                     {f.cruces.length > 3 && `y ${f.cruces.length - 3} más`}
+                    {/* Por qué se cruzó solo: sin esto no se puede revisar. */}
+                    {f.hecho_por === AUTOMATICO &&
+                      f.cruces[0]?.clase === "factura" && (
+                        <span className="block text-xs text-gray-600">
+                          {f.cruces[0].detalle}
+                        </span>
+                      )}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-gray-700">
-                    {f.hecho_por ?? "Clay"}
+                    {f.hecho_por === AUTOMATICO ? (
+                      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+                        Solo
+                      </span>
+                    ) : (
+                      (f.hecho_por ?? "Clay")
+                    )}
                   </td>
                   <td className="px-2 py-2 text-right">
                     <button

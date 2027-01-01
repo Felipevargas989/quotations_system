@@ -42,17 +42,28 @@ export const DIFERENCIA_CHICA = 20;
 const MAX_PARA_COMBINAR = 12;
 const UN_DIA = 86_400_000;
 
-const dias = (desde: string, hasta: string) =>
+export const dias = (desde: string, hasta: string) =>
   Math.round((Date.parse(hasta) - Date.parse(desde)) / UN_DIA);
 
+const RUT = /\b(\d{1,2}\.?\d{3}\.?\d{3})-([\dkK])(?![\dkK])/;
+
+/** El RUT que dio el banco, o el que viene escrito en la glosa. */
+export function rutDe(
+  m: Pick<MovimientoPendiente, 'contraparte_rut' | 'glosa'>,
+) {
+  if (m.contraparte_rut) return m.contraparte_rut;
+  const r = RUT.exec(m.glosa);
+  return r ? `${r[1].replace(/\./g, '')}-${r[2].toUpperCase()}` : null;
+}
+
 /** La factura puede llegar hasta 30 días después del pago. */
-const aTiempo = (f: FacturaPorPagar, pago: string, maxAntes: number) => {
+export const aTiempo = (f: FacturaPorPagar, pago: string, maxAntes: number) => {
   const d = dias(f.fecha, pago);
   return d >= -30 && d <= maxAntes;
 };
 
 /** Las combinaciones de dos o más facturas que suman justo (corta en dos). */
-function queSuman(facturas: FacturaPorPagar[], monto: number) {
+export function queSuman(facturas: FacturaPorPagar[], monto: number) {
   const halladas: FacturaPorPagar[][] = [];
   const buscar = (i: number, resta: number, van: FacturaPorPagar[]) => {
     if (halladas.length > 1) return;
@@ -77,10 +88,9 @@ export function proponer(
   const cerca = (f: FacturaPorPagar) =>
     Math.abs(f.saldo - m.falta) <= DIFERENCIA_CHICA;
 
-  const suyas = m.contraparte_rut
-    ? porPagar.filter(
-        (f) => f.rut === m.contraparte_rut && aTiempo(f, m.fecha, 180),
-      )
+  const rut = rutDe(m);
+  const suyas = rut
+    ? porPagar.filter((f) => f.rut === rut && aTiempo(f, m.fecha, 180))
     : [];
   const iguales = suyas.filter((f) => f.saldo === m.falta);
   if (iguales.length === 1)
@@ -101,7 +111,7 @@ export function proponer(
     return {
       facturas: porMonto,
       por:
-        f.rut === m.contraparte_rut
+        f.rut === rut
           ? `Mismo proveedor, con $${resta} de diferencia.`
           : `${resta ? `Casi el mismo monto ($${resta} de diferencia)` : 'Mismo monto'} y es la única. El banco no confirma el proveedor: revísalo.`,
     };

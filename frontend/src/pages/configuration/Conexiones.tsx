@@ -98,8 +98,8 @@ function Bancos() {
     mutationFn: cargarBanco,
     onSuccess: (r) => {
       toast.success(
-        r.movimientos || r.facturas
-          ? `Cargado: ${r.movimientos} movimientos y ${r.facturas} facturas nuevas.`
+        r.movimientos || r.facturas || r.solos
+          ? `Cargado: ${r.movimientos} movimientos y ${r.facturas} facturas nuevas. ${r.solos} se cruzaron solos.`
           : "El archivo no trae nada nuevo.",
       );
       return queryClient.invalidateQueries({ queryKey: LLAVE_DEL_BANCO });

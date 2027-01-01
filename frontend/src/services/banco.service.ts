@@ -92,7 +92,13 @@ export const dejarEnEspera = (
 
 export const cargarBanco = async (
   archivo: File,
-): Promise<{ movimientos: number; facturas: number; cruces: number }> => {
+): Promise<{
+  movimientos: number;
+  facturas: number;
+  cruces: number;
+  /** Los que se cruzaron solos. */
+  solos: number;
+}> => {
   const form = new FormData();
   form.append("file", archivo);
   const { data } = await api.request({

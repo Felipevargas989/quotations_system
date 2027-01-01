@@ -3,7 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 import type { User } from 'src/users/entities/user.entity';
+import { aprender, cruzarSolos } from './automatico';
 import { BancoRepository } from './banco.repository';
 import type { CruzarDto } from './dto';
 import { proponer } from './propuesta';
@@ -12,7 +14,12 @@ type Carga = { origen?: unknown; cuentas?: unknown; movimientos?: unknown };
 
 @Injectable()
 export class BancoService {
-  constructor(private readonly repo: BancoRepository) {}
+  constructor(
+    private readonly repo: BancoRepository,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(BancoService.name);
+  }
 
   /** Los saldos y lo que falta cruzar, con su propuesta. */
   async porRevisar(companyId: number) {
@@ -78,6 +85,32 @@ export class BancoService {
         'El archivo no trae los bancos y sus movimientos.',
       );
     const origen = datos.origen === 'cartola' ? 'cartola' : 'clay';
-    return this.repo.cargar(companyId, origen, datos);
+    const cargado = await this.repo.cargar(companyId, origen, datos);
+    return { ...cargado, solos: await this.cruzarSolos(companyId) };
+  }
+
+  /**
+   * Lo que no deja duda se cruza al llegar (doc 29 §8.7). Si falla, lo cargado
+   * ya quedó: todo sigue en «Por revisar».
+   */
+  private async cruzarSolos(companyId: number): Promise<number> {
+    try {
+      const [pendientes, porPagar, propio] = await Promise.all([
+        this.repo.pendientes(companyId),
+        this.repo.porPagar(companyId),
+        this.repo.loPropio(companyId),
+      ]);
+      const cruces = cruzarSolos(pendientes, porPagar, {
+        rut: propio.rut,
+        nombre: propio.nombre,
+        vistos: aprender(propio.historia),
+        deshechos: new Set(propio.deshechos),
+      });
+      if (!cruces.length) return 0;
+      return await this.repo.cruzarSolos(companyId, cruces);
+    } catch (error) {
+      this.logger.error({ error, companyId }, 'Banco: no se pudo cruzar solo');
+      return 0;
+    }
   }
 }

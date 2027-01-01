@@ -167,7 +167,7 @@ Rama `feature/banco-y-facturas-recibidas`. En el laboratorio; **no está en prod
 3. Sin RUT que lo confirme: la única factura por ese monto ($20 de diferencia o menos). La pantalla lo dice: hay que revisarla.
 4. Mismo RUT y una sola factura, por otro monto: queda a medias.
 
-Por ahora **nada se cruza solo**: la persona confirma cada propuesta.
+Lo que no deja duda se cruza solo (§8.7); el resto lo confirma la persona.
 
 ### 8.3 Banco (`/banco`)
 
@@ -199,6 +199,26 @@ Felipe: *"conexiones debería estar en la configuración de la empresa, esas con
 ### 8.6 La carga
 
 `POST /banco/cargar` recibe un archivo con los bancos, los movimientos, las facturas y los cruces ya hechos. Entra todo o nada, repetirlo no duplica y no toca lo cruzado en Eventia. Es la puerta que usará la conexión directa. Una factura pagada en Clay por otro medio entra con un cruce sin movimiento (`otro`).
+
+### 8.7 Lo que se cruza solo (01-01-2027, migración 291)
+
+Felipe: *"no te puedo estar diciendo cada movimiento concílialo, crúzalo"*. Corre al terminar cada carga. Reglas en `api-rest/src/banco/automatico.ts` (función pura): son las 1, 2, 4, 5, 8 y 12 del protocolo de conciliación. Cada una exige **un solo candidato** y que ningún otro movimiento pueda ser el dueño de lo mismo.
+
+| Movimiento | Con qué |
+|---|---|
+| Pago con RUT | Su factura por el mismo saldo; varias suyas que suman justo; o una con $20 o menos de diferencia |
+| Compra con tarjeta | La única factura por ese monto, si el comercio se llama igual o ya se cruzó antes con ese proveedor |
+| Compra por Mercado Libre o Mercado Pago | La única factura y el único cargo por ese monto |
+| Abono de Getnet o Transbank | Ventas con tarjeta |
+| Previred, Meta, Canva, Netflix, OpenAI | Gasto sin factura, con su nombre |
+| De un banco propio al otro | El uno con el otro: mismo monto, a 2 días o menos |
+
+- **El RUT también se lee de la glosa** («Transf.Internet a 76.000.000-1»). Las propuestas lo usan igual.
+- **Aprende**: desde la segunda vez que un cobro se cruza con un proveedor, lo reconoce aunque facture con otra razón social. De una persona no aprende: un reembolso no la hace proveedor.
+- **Lo que alguien deshace no se vuelve a cruzar solo.** Tampoco lo que está «en espera» ni lo cruzado a medias.
+- En **Cruzados** queda con el chip «Solo» y el motivo. Se deshace como cualquier otro.
+- **Medido** repitiendo 2026 día a día contra lo hecho en Clay: 1.315 de 3.750 movimientos se cruzan solos y 1.309 quedan igual que en Clay. De los pagos con factura, resuelve 718 de 1.101. Ojo: parte de Clay se cruzó con estas mismas reglas.
+- **Falta**: pagos a personas contra la nómina (regla 6), honorarios (9), y depósitos contra facturas emitidas, pagos de Eventia y Aloha (3, 7, 10 y 11). Necesitan los datos reales de producción.
 
 ## 9. Impuestos: el F29 de cada mes (01-01-2027, migración 290)
 
