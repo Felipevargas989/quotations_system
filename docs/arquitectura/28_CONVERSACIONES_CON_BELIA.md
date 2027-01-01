@@ -2856,3 +2856,25 @@ veces, siempre con el precio correcto y dado ese mismo día. Felipe: *«Sí, cor
 - **Lo que el control no ve:** si cambian las fechas y ella repite el valor anterior sin consultar.
 
 Rama `bela-repite-su-precio`, sin migración.
+
+## 101. La reserva sale sola aunque Bela pase el chat (1-1-2027)
+
+Una clienta pidió una cabaña de $364.000 el 31-12 y mandó sus datos a las 14:25. Bela, con «Reservar cabañas
+con cobro» prendido, la dejó para que la aprobara Recepción; a las 18:41 la cabaña ya se había vendido por
+una plataforma. Pasó también con las del 29-12 y del 1-1. Felipe: *«¿por qué la tenemos que aprobar
+nosotros? ¿No la apruebas tú mismo?»* y *«Sí, corrígelo»*.
+
+**La causa:** sus reglas le pedían decir «recepción te confirma», y otra, pasar el chat cada vez que promete
+que alguien va a confirmar (§83). La reserva salía sola solo si contestaba sin pasarlo.
+
+| Caso | Qué pasa ahora |
+|---|---|
+| Datos completos y cabaña libre | Reserva y manda el link, también si además pasa el chat |
+| Además pidió algo que ve una persona | Reserva, pasa el chat y deja en la nota lo que falta |
+| La reserva quedó lista antes de nuestro último mensaje (`recienPedida`) | No la toma: un «gracias» o un «mejor no» no reserva |
+| Es una empresa, el interruptor está apagado, llega hoy y ya son las 19:00, o Aloha falla | La ve una persona |
+
+- Sus reglas ya no dicen que la aprueba recepción: contesta y el link sale con el aviso fijo (§26).
+- Por correo no cambia: lo que pasa a una persona queda como borrador (§78).
+
+Rama `bela-reserva-al-tiro`, sin migración.

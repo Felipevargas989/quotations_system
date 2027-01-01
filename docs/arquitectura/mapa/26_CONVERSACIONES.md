@@ -164,6 +164,7 @@ La bandeja de los canales de afuera: los mensajes de Messenger e Instagram entra
 - **La noche suelta del fin de semana** (doc 28 §95): el viernes o el sábado se venden por una noche solo si la otra tiene menos libres de esa cabaña (`nocheSuelta` en `aloha/estadias.service.ts`). El 31 de diciembre, nunca.
 - **El valor por noche y «sigue libre»** (doc 28 §85, migración 284): `por_noche` viene de Aloha solo si todas las noches valen igual; nadie lo divide. El recordatorio nombra la cabaña, con su total de solo desayuno (§96), solo si `SigueLibreService` la ve libre en ese momento; con cualquier duda, el texto de siempre.
 - **Repetir un precio** (doc 28 §100, `preciosQueYaDio` en `sugerencias/lo-que-sugiere.ts`): el control de montos deja pasar lo que Bela ya dio en ese chat hace menos de 24 horas. Lo que dio una persona, no.
+- **Cuándo Bela reserva sola** (doc 28 §101, `contestar` y `recienPedida` en `sola/atiende-sola.service.ts`): con los datos completos y el interruptor prendido, aunque además pase el chat. Una que quedó lista antes de nuestro último mensaje, no.
 - El canal `prueba` no sale a ninguna parte: es para ensayar en el laboratorio y se crea a mano en la base.
 
 ## 7. Lo que falta

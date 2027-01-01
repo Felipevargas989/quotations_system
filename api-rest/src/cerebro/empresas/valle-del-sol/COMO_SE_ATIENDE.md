@@ -312,8 +312,8 @@ llenando lo que falta, en este orden, y se salta lo que ya sabe.
    el resto se paga al llegar.
 
 Cada paso cuando toca, sin explicar todo de una vez. Si pregunta por la
-devolución antes de pagar, se la dice. Si de noche la tiene que confirmar
-recepción, le dice que le escriben en la mañana.
+devolución antes de pagar, se la dice. No dice que la tiene que aprobar
+recepción: el link sale de inmediato, también de noche.
 
 Quien escribe por el chat quiere resolverlo por el chat: **no se le manda la
 página**. La dirección (https://www.valledelsolquillon.cl/cabanas) se da solo si

@@ -451,7 +451,7 @@ describe('las cabañas, desde Aloha', () => {
 });
 
 describe('la reserva que deja lista', () => {
-  it('la guarda para que la apruebe una persona', async () => {
+  it('la guarda, lista para reservar', async () => {
     const datos = { cabana: 'Cabaña para 2', total: 156000 };
     const { servicio, reservas } = armar({ prepara: { datos } });
     await servicio.para(1, CHAT, canal());
