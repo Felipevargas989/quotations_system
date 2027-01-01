@@ -164,5 +164,7 @@ export const API_ROUTES = {
   CONVERSACIONES: "/conversaciones",
   // El resultado, la caja y el balance (doc 29).
   CONTABILIDAD: "/contabilidad",
+  // El banco y sus cruces (doc 29 §8).
+  BANCO: "/banco",
   EVENT_TYPES: "/event-types",
 };

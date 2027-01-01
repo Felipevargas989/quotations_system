@@ -848,6 +848,10 @@ producción desde la tarde del 04-11 (Felipe: «a producción»), antes del moto
 
 **Estado.** Escrita el 30-11-2026 (rama `feature/dashboard-operativo`). Va antes del motor.
 
+### Migración 289 · El banco y sus cruces (01-01-2027, solo laboratorio)
+
+**Qué hace.** `banco_cuentas` (saldos, sin número de cuenta), `banco_movimientos` y `banco_cruces` (con qué se cruzó cada uno; deshacer no borra), y cinco funciones: lo pendiente, lo por pagar, lo cruzado del mes, cruzar y cargar. Usa `documentos_recibidos` (193). Cerradas a la llave pública. Reversa: `289_banco_y_cruces_reversa.sql`. Doc 29 §8.
+
 ### Migración 288 · Los pagos de Aloha que entran solos (28-12-2026)
 
 **Qué hace.** En `pagos_de_aloha`: `pagado_el` (el día del pago según Aloha), `entrada` (cómo entró a la caja; solo suma `en_caja`), `motivo` (por qué espera decisión) y `anulacion` (anulado en Aloha con su caja cerrada), y un índice de lo que falta decidir. Reversa: `288_pagos_de_aloha_solos_reversa.sql`.

@@ -121,14 +121,14 @@ Felipe: *"me genera un poquito de ruido que finanzas y contabilidad y caja
 estén distintos… quizás finanza un módulo más grande"*. Primero fueron grupos
 que se abrían de a uno; el mismo día, al usarlo: *"lo encuentro como un poquito
 tosco… me gusta este que usa Aloha"*. Quedó un menú siempre a la vista, con
-títulos de sección y las 18 pantallas a un clic:
+títulos de sección y las 20 pantallas a un clic:
 
 | Sección | Pantallas |
 |---|---|
 | (sin título) | Dashboard, Calendario |
 | Ventas | Requerimientos, Cotizaciones, Consultas, Comunicaciones, Clientes, Oportunidades, Marketing |
 | Operación | Post-Venta, Catálogo, Proveedores, Inventario, Personal, Encuestas |
-| Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras) y Contabilidad (`/contabilidad`) |
+| Finanzas | Facturación (`/facturacion`), Caja de recepción (`/caja`: Caja y Pulseras), Banco (`/banco`), Facturas recibidas (`/facturas-recibidas`) y Contabilidad (`/contabilidad`) |
 
 - **En el computador** (1.024 px o más) va fijo a la izquierda y ya no hay barra
   de arriba. Si no alcanza el alto, *"podís scrollear hacia abajo"*: se desliza
@@ -149,3 +149,53 @@ títulos de sección y las 18 pantallas a un clic:
 - Las direcciones de antes siguen iguales; solo `/caja` es nueva.
 - Los colores de Contabilidad son los del Dashboard: azul lo que entra, gris
   lo que sale, morado el saldo; cabecera de tabla clara.
+
+## 8. El banco y las facturas recibidas (01-01-2027, migración 289)
+
+Rama `feature/banco-y-facturas-recibidas`. En el laboratorio; **no está en producción**. Felipe: *"todo lo que vamos a sacar… cómo va a quedar con el descreme de Clay"*, y sobre la maqueta: *"veamos cómo queda esto en laboratorio"*. Es la etapa 1 del plan para salir de Clay y parte de la 2. Mientras tanto manda Clay.
+
+### 8.1 Dónde va cada cosa
+
+**Si es otro trabajo, va en el menú; si es otra vista de lo mismo, es una pestaña.** Por eso Banco y Facturas recibidas son pantallas y no pestañas de Contabilidad. Impuestos (el F29) entrará como la sexta línea de Finanzas cuando exista; no se dibuja vacía.
+
+### 8.2 Con qué calza un pago
+
+`api-rest/src/banco/propuesta.ts`, función pura con sus pruebas. Propone solo si hay **un** candidato; con dos, calla.
+
+1. Mismo RUT y mismo saldo.
+2. Mismo RUT y varias facturas que suman justo.
+3. Sin RUT que lo confirme: la única factura por ese monto ($20 de diferencia o menos). La pantalla lo dice: hay que revisarla.
+4. Mismo RUT y una sola factura, por otro monto: queda a medias.
+
+Por ahora **nada se cruza solo**: la persona confirma cada propuesta.
+
+### 8.3 Banco (`/banco`)
+
+- **Por revisar**: a la izquierda lo que falta cruzar, primero lo que trae propuesta; a la derecha, con qué se cruza: una factura, gasto sin factura, pago a una persona, retiro, abono de un cliente, traspaso o diferencia. «Falta que llegue la factura» lo deja al final de la lista.
+- **Cruzados**: mes a mes, quién lo hizo y «Deshacer». Nada se borra: el cruce deshecho queda con quién y cuándo.
+- Un pago puede ir a varias facturas y una factura recibir varios pagos. Una diferencia de $20 o menos se cierra sola.
+- Cruza la base (`banco_cruzar`), de a uno por empresa: dos personas no pagan la misma factura a la vez.
+- **Registra lo que ya pasó; no paga.** Todavía no escribe asientos: la contabilidad sigue saliendo de Clay.
+
+### 8.4 Facturas recibidas (`/facturas-recibidas`)
+
+- **Por pagar**: la deuda de cada proveedor por factura, con su antigüedad desde la emisión. Baja al cruzar el pago.
+- **Todas**: el libro de compras del mes (`RecibidosDelMes`, doc 19 §9.28), que estaba oculto.
+- **Límite:** una nota de crédito no rebaja sola su factura. Y el «Por pagar» de Contabilidad (§3.2) sigue saliendo de los libros de Clay: los dos pueden diferir mientras haya facturas sin anotar.
+
+### 8.5 Mi empresa, ordenada
+
+Felipe: *"conexiones debería estar en la configuración de la empresa, esas configuraciones debemos ordenar también"*. Las siete pestañas en fila pasan a una lista con títulos. Los `?tab=` de antes sirven igual.
+
+| Título | Qué tiene |
+|---|---|
+| La empresa | Marca y datos, Plan |
+| El equipo | Usuarios y permisos, Guía de la casa |
+| Los clientes | Formulario web, Correos |
+| Finanzas | Tarifario, Conexiones |
+
+**Conexiones** junta los bancos (hoy por archivo), facturacion.cl y los folios. Ninguna clave se escribe ni se muestra ahí.
+
+### 8.6 La carga
+
+`POST /banco/cargar` recibe un archivo con los bancos, los movimientos, las facturas y los cruces ya hechos. Entra todo o nada, repetirlo no duplica y no toca lo cruzado en Eventia. Es la puerta que usará la conexión directa. Una factura pagada en Clay por otro medio entra con un cruce sin movimiento (`otro`).

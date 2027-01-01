@@ -18,6 +18,9 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `api-rest/src/contabilidad/lineas-de-evento.ts` | A qué línea va lo por facturar de un evento, según los servicios de su cotización (doc 29 §3.5) |
 | `api-rest/src/contabilidad/reparto.ts`, `reparto.service.ts` y `reparto.repository.ts` | El hospedaje por cabaña (reservas de Aloha) y el staff por cargo (personas y turnos) |
 | `api-rest/src/contabilidad/contabilidad.repository.ts` | Llama las funciones de la base |
+| `api-rest/src/banco/` (`propuesta.ts`, `banco.service.ts`, `banco.repository.ts`) | El banco y sus cruces (doc 29 §8); `propuesta.ts`, sin base, con pruebas. En el laboratorio |
+| `frontend/src/pages/banco/` (`BancoPage`, `CruzarMovimiento`, `Cruzados`, `FacturasRecibidasPage`, `textos.ts`) | Las pantallas Banco y Facturas recibidas |
+| `frontend/src/pages/configuration/Conexiones.tsx` | Mi empresa → Conexiones: bancos por archivo, facturacion.cl y folios |
 
 ## 2. Endpoints (administrador, permiso y módulo `contabilidad`)
 
@@ -27,6 +30,13 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `GET /contabilidad/detalle` | permiso `contabilidad` | Los nombres de una cuenta o de una línea de caja (`tipo`, `clave`); con `por` (`cabana` o `cargo`), el reparto del doc 29 §3.4 |
 | `PATCH /contabilidad/pagos` | permiso `contabilidad` | El mes en que se paga a un proveedor (`clave`, `mes`; vacío, sin fecha) |
 | `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
+| `GET /banco` | permiso `contabilidad` | Los saldos y lo que falta cruzar, con su propuesta |
+| `GET /banco/por-pagar` | permiso `contabilidad` | Las facturas recibidas con saldo |
+| `GET /banco/cruzados` | permiso `contabilidad` | Lo cruzado de un mes (`mes`) |
+| `POST /banco/cruces` | permiso `contabilidad` | Cruza un movimiento (`movimiento`, `clase`, `facturas`, `detalle`) |
+| `DELETE /banco/cruces/:grupo` | permiso `contabilidad` | Deshace un cruce, sin borrarlo |
+| `PATCH /banco/movimientos/:id` | permiso `contabilidad` | Lo deja esperando su factura |
+| `POST /banco/cargar` | permiso `contabilidad` | Carga movimientos, facturas y cruces de un archivo |
 
 ## 3. Tablas (migración 286)
 
@@ -34,7 +44,11 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 
 Migración 287: `contabilidad_forecast` (las reglas de cada empresa y cuándo se calculó), `contabilidad_para_el_forecast`, `contabilidad_guardar_forecast` y `contabilidad_mes_de_pago`.
 
+Migración 289 (solo laboratorio): `banco_cuentas`, `banco_movimientos` y `banco_cruces`; funciones `banco_pendientes`, `banco_por_pagar`, `banco_cruzados`, `banco_cruzar` y `banco_cargar`. Las facturas son las de `documentos_recibidos` (193).
+
 ## 4. Zonas de riesgo
+
+- **Si tocas** `documentos_recibidos` o `RecibidosService`, **se afecta** lo por pagar y los cruces del banco, **porque** son las mismas facturas.
 
 - **Si tocas** `logistics/utils/consolidacion.ts` o las recetas, **se afecta** el costo de los eventos del forecast (`contabilidad/compras-de-eventos.ts`), **porque** usa la misma cuenta de Compras.
 - **Si tocas** `PorFacturarService`, `SaldosDeEventosService` o `ReservasDeAlohaRepository.candidatas`, **se afecta** el forecast, **porque** sale de ahí.

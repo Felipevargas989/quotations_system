@@ -14,6 +14,7 @@ import { DerechosModule } from './auth/derechos.module';
 import { PermisosModule } from './auth/permisos.module';
 import { RolesGuard } from './auth/roles.guard';
 import { BackupModule } from './backup/backup.module';
+import { BancoModule } from './banco/banco.module';
 import { PanelInvalidationInterceptor } from './cache/panel-invalidation.interceptor';
 import { ClientsModule } from './clients/clients.module';
 import { TipoDelEventoGuard } from './clients/tipo-del-evento.guard';
@@ -112,6 +113,7 @@ import { UsoDeIaModule } from './uso-de-ia/uso-de-ia.module';
     // Los avisos de Aloha, el sistema de las cabañas (doc 26).
     AlohaModule,
     ContabilidadModule,
+    BancoModule,
     ConversacionesModule,
   ],
   controllers: [HealthController],

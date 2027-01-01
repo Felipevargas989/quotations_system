@@ -75,15 +75,17 @@ afterEach(() => {
 });
 
 describe("el menú fijo", () => {
-  it("el administrador ve las 18 pantallas sin abrir nada", () => {
+  it("el administrador ve las 20 pantallas sin abrir nada", () => {
     abrir();
-    expect(enlaces()).toHaveLength(18);
+    expect(enlaces()).toHaveLength(20);
     expect(enlaces().slice(0, 2)).toEqual(["Dashboard", "Calendario"]);
     expect(seccion("Ventas")).toHaveLength(7);
     expect(seccion("Operación")).toHaveLength(6);
     expect(seccion("Finanzas")).toEqual([
       "Facturación",
       "Caja de recepción",
+      "Banco",
+      "Facturas recibidas",
       "Contabilidad",
     ]);
   });

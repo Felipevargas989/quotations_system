@@ -22,6 +22,8 @@ import {
   FileSpreadsheet,
   Banknote,
   Calculator,
+  Landmark,
+  ReceiptText,
   Pin,
   PinOff,
 } from "lucide-react";
@@ -260,6 +262,23 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       section: "caja",
       grupo: "Finanzas" as Grupo,
       precargar: () => import("../pages/facturacion/CajaPage.tsx"),
+    },
+    {
+      // Cada movimiento del banco con su documento (doc 29 §8).
+      name: "Banco",
+      href: "/banco",
+      icon: Landmark,
+      section: "contabilidad",
+      grupo: "Finanzas" as Grupo,
+      precargar: () => import("../pages/banco/BancoPage.tsx"),
+    },
+    {
+      name: "Facturas recibidas",
+      href: "/facturas-recibidas",
+      icon: ReceiptText,
+      section: "contabilidad",
+      grupo: "Finanzas" as Grupo,
+      precargar: () => import("../pages/banco/FacturasRecibidasPage.tsx"),
     },
     {
       // El resultado, la caja y el balance (doc 29): módulo propio.

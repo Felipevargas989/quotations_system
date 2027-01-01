@@ -3,6 +3,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import 'reflect-metadata';
 import { AnalyticsController } from 'src/analytics/analytics.controller';
 import { AsistenteController } from 'src/asistente/asistente.controller';
+import { BancoController } from 'src/banco/banco.controller';
 import { ClientsController } from 'src/clients/clients.controller';
 import { ConsultasController } from 'src/consultas/consultas.controller';
 import { EventTypesController } from 'src/consultas/event-types.controller';
@@ -193,6 +194,13 @@ const ESPERADO: Array<{
     // Los libros y la caja (doc 29, migración 286): módulo propio.
     nombre: 'Contabilidad',
     cls: ContabilidadController,
+    derecho: 'contabilidad',
+    abiertas: 0,
+  },
+  {
+    // El banco y sus cruces (doc 29 §8, migración 289): mismo módulo.
+    nombre: 'Banco',
+    cls: BancoController,
     derecho: 'contabilidad',
     abiertas: 0,
   },

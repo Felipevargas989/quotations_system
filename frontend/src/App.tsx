@@ -74,6 +74,10 @@ const ClientsPage = lazy(importClients);
 const ClientDetailPage = lazy(() => import("./pages/ClientDetailPage"));
 // Ficha del negocio (04-08): la página propia de cada cotización.
 const NegocioPage = lazy(() => import("./pages/quotations/NegocioPage"));
+const BancoPage = lazy(() => import("./pages/banco/BancoPage"));
+const FacturasRecibidasPage = lazy(
+  () => import("./pages/banco/FacturasRecibidasPage"),
+);
 const ContabilidadPage = lazy(
   () => import("./pages/contabilidad/ContabilidadPage"),
 );
@@ -289,6 +293,30 @@ function App() {
                     derecho="contabilidad"
                   >
                     <ContabilidadPage />
+                  </PermissionGuard>
+                }
+              />
+
+              {/* El banco y lo que nos facturan (doc 29 §8). */}
+              <Route
+                path="banco"
+                element={
+                  <PermissionGuard
+                    section="contabilidad"
+                    derecho="contabilidad"
+                  >
+                    <BancoPage />
+                  </PermissionGuard>
+                }
+              />
+              <Route
+                path="facturas-recibidas"
+                element={
+                  <PermissionGuard
+                    section="contabilidad"
+                    derecho="contabilidad"
+                  >
+                    <FacturasRecibidasPage />
                   </PermissionGuard>
                 }
               />
