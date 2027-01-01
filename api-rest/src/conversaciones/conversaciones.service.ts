@@ -44,7 +44,6 @@ import {
   explicarErrorDeMeta,
   MetaClient,
 } from './meta/meta.client';
-import { recibosDelAviso } from './meta/recibos';
 import {
   fallosDeWhatsapp,
   telefonoDelChat,
@@ -100,7 +99,7 @@ export class ConversacionesService {
     this.logger.setContext(ConversacionesService.name);
     this.nombres = new NombreDelContacto(repo, meta, salida);
     this.automaticas = new RespuestasAutomaticas(repo, meta, salida);
-    this.recibos = new Recibos(repo, logger);
+    this.recibos = new Recibos(repo, logger, avisos);
     this.sola.conectar(
       async (canal, chat, texto, pdf) =>
         (await this.salida.salir(canal, chat, texto, null, pdf)) === null,
@@ -150,7 +149,7 @@ export class ConversacionesService {
     for (const mensaje of this.anuncios.poner(cuerpo, mensajesDelAviso(cuerpo)))
       await this.guardarLoQueLlega(mensaje);
     for (const fallo of fallosDeWhatsapp(cuerpo)) await this.noLlego(fallo);
-    void this.recibos.anotar(recibosDelAviso(cuerpo));
+    void this.recibos.alLlegar(cuerpo);
     return 'recibido';
   }
 
@@ -187,6 +186,7 @@ export class ConversacionesService {
     if (m.editado && (await this.repo.corregir(canal, m))) return;
 
     if (await this.automaticas.esDeNadie(canal, m)) return;
+    if (await this.recibos.completar(canal, m)) return;
     const r = await this.repo.recibir(canal, m);
     // Alguien del equipo contestó desde el teléfono.
     if (r.nuevo && m.sentido === 'sale')

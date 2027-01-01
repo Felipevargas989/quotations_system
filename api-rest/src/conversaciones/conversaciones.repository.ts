@@ -20,6 +20,7 @@ import type {
   Mensaje,
   Nota,
   RespuestaGuardada,
+  YaSalio,
 } from './tipos';
 
 export * from './tipos';
@@ -602,13 +603,10 @@ export class ConversacionesRepository {
   }
 
   /** Lo que salió de este chat, por aquí o por fuera. */
-  async loQueSalio(
-    id: number,
-    companyId: number,
-  ): Promise<{ id_externo: string | null; texto: string | null }[]> {
+  async loQueSalio(id: number, companyId: number): Promise<YaSalio[]> {
     const { data, error } = await this.supabase.client
       .from('mensajes_de_conversacion')
-      .select('id_externo, texto')
+      .select('id, id_externo, texto')
       .eq('conversacion_id', id)
       .eq('company_id', companyId)
       .eq('sentido', 'sale')

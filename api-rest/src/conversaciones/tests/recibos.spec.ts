@@ -81,7 +81,12 @@ describe('anotarlos', () => {
     estaba.forEach((e) => anotarRecibo.mockResolvedValueOnce(e));
     const warn = jest.fn();
     const canalDe = jest.fn().mockResolvedValue({ id: 1, activo: true });
-    const recibos = new Recibos({ canalDe, anotarRecibo }, { warn }, 0);
+    const recibos = new Recibos(
+      { canalDe, anotarRecibo } as never,
+      { warn },
+      { esElEquipo: jest.fn() },
+      0,
+    );
     return { recibos, anotarRecibo, canalDe, warn };
   };
   const [r] = recibosDelAviso(page({ read: { watermark: 1 } }));
