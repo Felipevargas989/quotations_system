@@ -56,6 +56,9 @@ export function rutDe(
   return r ? `${r[1].replace(/\./g, '')}-${r[2].toUpperCase()}` : null;
 }
 
+/** Los RUT de las personas van bajo los 50 millones. */
+export const esEmpresa = (rut: string) => parseInt(rut, 10) >= 50_000_000;
+
 /** La factura puede llegar hasta 30 días después del pago. */
 export const aTiempo = (f: FacturaPorPagar, pago: string, maxAntes: number) => {
   const d = dias(f.fecha, pago);
@@ -104,7 +107,12 @@ export function proponer(
     };
   if (combinadas.length > 1) return null;
 
-  const porMonto = porPagar.filter((f) => cerca(f) && aTiempo(f, m.fecha, 60));
+  // A una persona con nombre y RUT no se le ofrece la factura de otro.
+  const esOtro = (f: FacturaPorPagar) =>
+    rut !== null && !esEmpresa(rut) && f.rut !== rut;
+  const porMonto = porPagar.filter(
+    (f) => cerca(f) && aTiempo(f, m.fecha, 60) && !esOtro(f),
+  );
   if (porMonto.length === 1) {
     const [f] = porMonto;
     const resta = Math.abs(f.saldo - m.falta);

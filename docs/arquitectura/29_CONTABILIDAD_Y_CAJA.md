@@ -218,7 +218,9 @@ Felipe: *"no te puedo estar diciendo cada movimiento concílialo, crúzalo"*. Co
 - **Lo que alguien deshace no se vuelve a cruzar solo.** Tampoco lo que está «en espera» ni lo cruzado a medias.
 - En **Cruzados** queda con el chip «Solo» y el motivo. Se deshace como cualquier otro.
 - **Medido** repitiendo 2026 día a día contra lo hecho en Clay: 1.315 de 3.750 movimientos se cruzan solos y 1.309 quedan igual que en Clay. De los pagos con factura, resuelve 718 de 1.101. Ojo: parte de Clay se cruzó con estas mismas reglas.
-- **Falta**: pagos a personas contra la nómina (regla 6), honorarios (9), y depósitos contra facturas emitidas, pagos de Eventia y Aloha (3, 7, 10 y 11). Necesitan los datos reales de producción.
+- **Medido** en el laboratorio con diciembre de 2026 cargado de una vez, sin los cruces de Clay: 129 de 580 solos, y los 129 iguales a Clay. De los 451 que quedan, 228 son pagos a personas y 90 depósitos de clientes.
+- **A una persona con RUT no se le propone la factura de otro** aunque el monto calce.
+- **Falta**: pagos a personas contra la nómina (regla 6), honorarios (9), y depósitos contra facturas emitidas, pagos de Eventia y Aloha (3, 7, 10 y 11). Necesitan los datos reales de producción. Tampoco conoce aún las facturas bloqueadas del protocolo.
 
 ## 9. Impuestos: el F29 de cada mes (01-01-2027, migración 290)
 

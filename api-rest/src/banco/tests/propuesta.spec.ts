@@ -44,6 +44,16 @@ describe('con qué calza un pago', () => {
       proponer(pago(), [factura(1, 100_000), factura(2, 100_000)]),
     ).toBeNull();
   });
+  it('a una persona no le ofrece la factura de otro', () => {
+    const a = pago({
+      glosa: 'Transf.Internet a 16.000.000-5',
+      contraparte_rut: null,
+    });
+    expect(proponer(a, [factura(1, 100_000)])).toBeNull();
+    expect(
+      ids(proponer(a, [factura(1, 100_000, { rut: '16000000-5' })])),
+    ).toEqual([1]);
+  });
   it('varias facturas que suman justo', () => {
     const f = [factura(1, 60_000), factura(2, 40_000), factura(3, 7_000)];
     expect(ids(proponer(pago(), f))).toEqual([1, 2]);

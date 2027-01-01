@@ -7,6 +7,7 @@ import {
   aTiempo,
   dias,
   DIFERENCIA_CHICA,
+  esEmpresa,
   queSuman,
   rutDe,
   type FacturaPorPagar,
@@ -72,9 +73,7 @@ const comercio = (glosa: string) =>
     .replace(/[^a-z]+/g, ' ')
     .trim();
 
-/** Una persona que paga por otros (un reembolso) no es ese proveedor. */
-const esEmpresa = (rut: string) => parseInt(rut, 10) >= 50_000_000;
-
+/** De una persona no se aprende: un reembolso no la hace proveedor. */
 const quien = (m: Pick<MovimientoPendiente, 'contraparte_rut' | 'glosa'>) => {
   const r = rutDe(m);
   if (r) return esEmpresa(r) ? r : null;
