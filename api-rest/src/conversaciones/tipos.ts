@@ -165,3 +165,10 @@ export interface Mensaje {
   entregado_en?: string | null;
   leido_en?: string | null;
 }
+
+/** Lo mínimo de un mensaje que salió, para saber si ya está. */
+export type YaSalio = {
+  id: number;
+  id_externo: string | null;
+  texto: string | null;
+};

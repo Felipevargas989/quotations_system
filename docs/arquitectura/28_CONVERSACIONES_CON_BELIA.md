@@ -2878,3 +2878,28 @@ que alguien va a confirmar (§83). La reserva salía sola solo si contestaba sin
 - Por correo no cambia: lo que pasa a una persona queda como borrador (§78).
 
 Rama `bela-reserva-al-tiro`, sin migración.
+
+## 102. Lo que se contesta por WhatsApp en la bandeja de Meta (1-1-2027)
+
+Dos respuestas escritas en Business Suite no aparecían en el chat, y Bela sugería lo contrario de lo que
+ya se había dicho. Felipe: *«que por favor lo que se escribe por Meta se vea»*.
+
+| Dónde se contesta | Qué llega a Eventia |
+|---|---|
+| Teléfono del número o un dispositivo vinculado | El texto (`smb_message_echoes`) |
+| Messenger e Instagram, en la bandeja de Meta | El texto |
+| **WhatsApp, en la bandeja de Meta** | Solo que salió un mensaje, a quién y a qué hora |
+
+**El texto no se puede traer:** en la documentación de Meta, el eco de WhatsApp cubre solo la app del
+teléfono y sus dispositivos. No hay otra vía documentada. Corrige el §10.1, que lo daba por hecho.
+
+- **Queda una marca** (`contestado-desde-meta.ts`): «Se contestó desde la bandeja de Meta…», firmada
+  «Fuera de Eventia». El chat pasa a una persona, deja de esperar al equipo y Bela se calla.
+- **De dónde sale:** el aviso `sent` de un mensaje que Eventia no conoce, 3 segundos después.
+- **No se marca** una plantilla, un saludo automático, un aviso al equipo, algo nuestro que se cortó, ni a
+  quien no tiene chat. También marca lo que se contesta en Aloha por el 5424.
+- Si era del teléfono y el texto llega después, reemplaza la marca.
+- **Por confirmar** con una respuesta real en producción: la hora y el orden de los avisos del 1-1 calzan,
+  pero su contenido no queda registrado.
+
+Rama `feature/contestado-desde-meta`, sin migración.

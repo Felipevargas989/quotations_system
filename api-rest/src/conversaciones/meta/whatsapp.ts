@@ -178,3 +178,34 @@ export const fallosDeWhatsapp = (cuerpo: unknown): FalloDeWhatsapp[] => {
       }),
   );
 };
+
+export type SalidaDeWhatsapp = {
+  cuenta: string;
+  contacto: string;
+  id: string;
+  enviadoEn: string;
+};
+
+/** Una plantilla la manda un sistema o una campaña: nadie contestó. */
+const ES_PLANTILLA = /^(marketing|utility|authentication)/;
+
+/** Cada mensaje que sale del número, lo mande quien lo mande. Meta avisa a
+ *  quién y cuándo, pero no lo que dice (doc 28 §102). */
+export const salidasDeWhatsapp = (cuerpo: unknown): SalidaDeWhatsapp[] => {
+  const aviso = obj(cuerpo);
+  if (aviso.object !== 'whatsapp_business_account') return [];
+  return valores(aviso).flatMap(({ cuenta, valor }) =>
+    lista(valor.statuses)
+      .map(obj)
+      .flatMap((s) => {
+        const mid = id(s.id);
+        const contacto = telefono(s.recipient_id) ?? id(s.recipient_user_id);
+        const segundos = Number(s.timestamp);
+        if (s.status !== 'sent' || !mid || !contacto || !(segundos > 0))
+          return [];
+        if (ES_PLANTILLA.test(id(obj(s.pricing).category) ?? '')) return [];
+        const enviadoEn = new Date(segundos * 1000).toISOString();
+        return [{ cuenta, contacto, id: mid, enviadoEn }];
+      }),
+  );
+};
