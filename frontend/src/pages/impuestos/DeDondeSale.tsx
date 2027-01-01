@@ -38,12 +38,12 @@ function ImpuestoDeLosSueldos({ mes }: { readonly mes: MesDeImpuestos }) {
       <input
         inputMode="numeric"
         aria-label="Impuesto de los sueldos"
-        placeholder="0 si no hubo"
+        placeholder="Monto"
         value={valor}
         onChange={(e) =>
           setValor(e.target.value.replace(/\D/g, "").slice(0, 9))
         }
-        className="w-32 rounded-lg border border-gray-300 px-2 py-1 text-sm"
+        className="w-24 rounded-lg border border-gray-300 px-2 py-1 text-sm"
       />
       <button
         type="submit"
@@ -81,7 +81,7 @@ export default function DeDondeSale({ mes }: { readonly mes: MesDeImpuestos }) {
                     {l.nombre}
                   </button>
                 ) : (
-                  <span className="pl-5 font-medium text-gray-900">
+                  <span className="block pl-5 font-medium text-gray-900">
                     {l.nombre}
                   </span>
                 )}
