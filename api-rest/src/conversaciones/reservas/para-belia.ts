@@ -58,7 +58,7 @@ export const reservaParaBelia = (
 
   if (r.estado === 'preparada')
     return lista(
-      'Lista para que recepción la apruebe. Todavía no está reservada.',
+      'Con sus datos listos, todavía sin reservar. Si la sigue queriendo, usa preparar_reserva de nuevo.',
       {},
       [],
       [],
