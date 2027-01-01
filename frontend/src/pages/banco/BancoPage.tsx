@@ -105,10 +105,10 @@ export default function BancoPage() {
       type="button"
       aria-pressed={actual?.id === m.id}
       onClick={() => setElegido(m.id)}
-      className={`grid w-full grid-cols-[3rem_1fr_auto] gap-2 border-l-4 px-2 py-2.5 text-left text-sm ${
+      className={`grid w-full grid-cols-[3rem_1fr_auto] gap-2 px-2 py-2.5 text-left text-sm ${
         actual?.id === m.id
-          ? "border-blue-600 bg-blue-50"
-          : "border-transparent hover:bg-gray-50"
+          ? "bg-blue-50 shadow-[inset_4px_0_0_#2563eb]"
+          : "hover:bg-gray-50"
       }`}
     >
       <span className="text-gray-600">{diaYMes(m.fecha)}</span>
@@ -161,7 +161,7 @@ export default function BancoPage() {
         <p className="text-sm text-gray-600">
           Cada movimiento con su documento.
           {cuentas[0] &&
-            ` Leído el ${formatMomento(cuentas[0].leido_en, "diaMes")}.`}
+            ` Leído el ${formatMomento(cuentas[0].leido_en, "diaMes")}`}
         </p>
       </div>
 
