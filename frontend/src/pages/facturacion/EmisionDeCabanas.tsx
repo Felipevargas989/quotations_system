@@ -13,6 +13,7 @@ import { useCobrosAlDia } from "./cobros";
 import EmisionDeSeleccionadas from "./EmisionDeSeleccionadas";
 import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import type { MotivoDeNoEmitir } from "./motivosDeNoEmitir";
+import NoEmitirVarias from "./NoEmitirVarias";
 import {
   emitirPendiente,
   enSuMoneda,
@@ -142,6 +143,35 @@ export function NoEmitirLaCabana({
         onNo={onListo}
       />
     </FilaDeLaPregunta>
+  );
+}
+
+/** Lo mismo con todas las marcadas (doc 19 §9.92). La de otra moneda pide
+ *  sus pesos en la fila: aquí no va. */
+export function NoEmitirLasCabanas({
+  elegidas,
+  onListas,
+}: {
+  readonly elegidas: readonly PendienteDeCabana[];
+  readonly onListas: (ids: readonly string[]) => void;
+}) {
+  const alDia = useCabanasAlDia();
+  const van = elegidas.filter((p) => p.s || !p.r?.pide_monto);
+  return (
+    <NoEmitirVarias
+      filas={van.map((p) => ({ id: p.id, nombre: nombreDelPendiente(p) }))}
+      {...(van.some((p) => !p.s) && {
+        motivos: ["Ya está facturado"] as const,
+      })}
+      una={async (id, motivo) => {
+        const s = van.find((p) => p.id === id)?.s;
+        await (s ? rechazarSolicitud(s.id, motivo) : marcarYaBoleteada(id));
+      }}
+      onListas={(ids) => {
+        onListas(ids);
+        alDia();
+      }}
+    />
   );
 }
 

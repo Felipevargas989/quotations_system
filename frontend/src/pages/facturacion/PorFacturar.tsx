@@ -21,6 +21,7 @@ import { LLAVE_POR_FACTURAR, usePorFacturar } from "./consultas";
 import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import { aprobadasDe, porClave } from "./revisables";
 import CajaDePendientes from "./CajaDePendientes";
+import NoEmitirVarias from "./NoEmitirVarias";
 import {
   BotonNoEmitir,
   CELDA,
@@ -288,25 +289,48 @@ export default function PorFacturar({
           // OC va por dentro; mientras dura, el botón espera con su ruedita
           // en vez de un aviso aparte. El mismo botón que Cabañas y
           // Recepción.
-          <button
-            type="button"
-            onClick={() => setRevision(elegidos)}
-            disabled={elegidos.length === 0 || leyendo > 0}
-            title={
-              leyendo > 0
-                ? "Preparando las órdenes de compra…"
-                : elegidos.length === 0
-                  ? "Marca los eventos que vas a emitir"
-                  : undefined
-            }
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {leyendo > 0 && (
-              <Loader2 size={15} aria-hidden="true" className="animate-spin" />
+          <>
+            {puedeSacar && (
+              <NoEmitirVarias
+                filas={elegidos.map((e) => ({
+                  id: e.id,
+                  nombre: `#${e.numero}`,
+                }))}
+                motivos={["Ya está facturado"]}
+                una={(id) => marcarFacturadoFuera(id)}
+                onListas={(ids) => {
+                  ids.forEach((id) => marcar(id, false));
+                  recargar();
+                  void queryClient.invalidateQueries({
+                    queryKey: LLAVE_NOTAS_DE_VENTA,
+                  });
+                }}
+              />
             )}
-            Emitir seleccionadas
-            {elegidos.length > 0 ? ` (${elegidos.length})` : ""}
-          </button>
+            <button
+              type="button"
+              onClick={() => setRevision(elegidos)}
+              disabled={elegidos.length === 0 || leyendo > 0}
+              title={
+                leyendo > 0
+                  ? "Preparando las órdenes de compra…"
+                  : elegidos.length === 0
+                    ? "Marca los eventos que vas a emitir"
+                    : undefined
+              }
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {leyendo > 0 && (
+                <Loader2
+                  size={15}
+                  aria-hidden="true"
+                  className="animate-spin"
+                />
+              )}
+              Emitir seleccionadas
+              {elegidos.length > 0 ? ` (${elegidos.length})` : ""}
+            </button>
+          </>
         }
         vacio={
           eventos.length === 0
