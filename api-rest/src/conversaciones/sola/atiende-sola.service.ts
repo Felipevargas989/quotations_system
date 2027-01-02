@@ -39,6 +39,8 @@ import {
   horaEnChile,
   puedeRetomar,
 } from './quien-atiende';
+import { SigueLaPersona } from './sigue-la-persona.service';
+import { volvioTrasElSilencio } from './tras-el-silencio';
 
 /** Desde esta hora ya no se reserva para llegar el mismo día. */
 export const HORA_TOPE_MISMO_DIA = 19;
@@ -79,6 +81,7 @@ export class AtiendeSolaService {
     private readonly aQuien: AQuienPasa,
     private readonly logger: PinoLogger,
     private readonly lates: LateCheckoutService,
+    private readonly sigue: SigueLaPersona,
   ) {
     this.logger.setContext(AtiendeSolaService.name);
   }
@@ -130,11 +133,65 @@ export class AtiendeSolaService {
   async alLlegar(empresa: number, chatId: number): Promise<void> {
     try {
       const esta = await this.donde(empresa, chatId);
-      if (esta) await this.recibir(empresa, esta.canal, esta.chat);
+      if (esta) {
+        await this.trasElSilencio(empresa, esta.canal, esta.chat);
+        await this.recibir(empresa, esta.canal, esta.chat);
+      }
     } catch (error) {
       this.logger.warn(`sin retomar el chat ${chatId}: ${mensajeDe(error)}`);
     }
     return this.turno(empresa, chatId);
+  }
+
+  /** Lo llevaba una persona y el cliente vuelve tras 24 horas: lo retoma Bela,
+   *  salvo que haya un reclamo o algo pendiente (§103). Deja `chat` al día. */
+  private async trasElSilencio(
+    empresa: number,
+    canal: Canal,
+    chat: Conversacion,
+  ): Promise<void> {
+    const mensajes = await this.chats.mensajes(chat.id, empresa);
+    if (!volvioTrasElSilencio(canal, chat, mensajes)) return;
+    const porQue = await this.sigue.porQue(empresa, chat.id, mensajes);
+    // Leerlo toma segundos: alguien pudo contestarle o tomarlo entremedio.
+    const ahora = (await this.donde(empresa, chat.id))?.chat;
+    if (
+      !ahora ||
+      ahora.estado !== chat.estado ||
+      ahora.asignada_a !== chat.asignada_a ||
+      !volvioTrasElSilencio(
+        canal,
+        ahora,
+        await this.chats.mensajes(chat.id, empresa),
+      )
+    ) {
+      if (ahora) Object.assign(chat, ahora);
+      return;
+    }
+    const cambios = porQue
+      ? {
+          estado: 'persona' as const,
+          vuelve_a: null,
+          // En «Por atender», y no se vuelve a revisar con cada mensaje.
+          espera_equipo_en: new Date().toISOString(),
+        }
+      : {
+          estado: 'nueva' as const,
+          vuelve_a: null,
+          asignada_a: null,
+          asignada_nombre: null,
+        };
+    if (porQue || chat.estado === 'persona')
+      await this.chats.anotar(
+        chat.id,
+        empresa,
+        porQue
+          ? `Volvió a escribir y sigue con una persona: ${porQue}.`
+          : `Volvió a escribir después de un día y lo retoma Bela.${chat.asignada_nombre ? ` Lo llevaba ${chat.asignada_nombre}.` : ''}`,
+        { id: null, nombre: 'Bela' },
+      );
+    await this.chats.cambiar(chat.id, empresa, cambios);
+    Object.assign(chat, cambios);
   }
 
   private async recibir(empresa: number, canal: Canal, chat: Conversacion) {
