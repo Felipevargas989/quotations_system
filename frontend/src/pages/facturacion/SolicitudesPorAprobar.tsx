@@ -16,6 +16,7 @@ import ChipDeSolicitud from "./ChipDeSolicitud";
 import { LLAVE_SOLICITUDES, clp, nombreDelTipo } from "./solicitudes";
 import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import CajaDePendientes from "./CajaDePendientes";
+import NoEmitirVarias from "./NoEmitirVarias";
 import {
   BotonNoEmitir,
   CELDA,
@@ -403,7 +404,18 @@ export default function SolicitudesPorAprobar({
         onBuscar={setBuscar}
         placeholder="Buscar por cliente, RUT, correo, quién la pidió o lo vendido"
         accion={
-          <div className="flex items-center gap-2">
+          <>
+            <NoEmitirVarias
+              filas={elegidas.map((s) => ({
+                id: String(s.id),
+                nombre: s.para ?? `${nombreDelTipo(s.tipo)} ${clp(s.total)}`,
+              }))}
+              una={(id, motivo) => rechazarSolicitud(Number(id), motivo)}
+              onListas={(ids) => {
+                ids.forEach((id) => marcar(Number(id), false));
+                refrescar();
+              }}
+            />
             <button
               type="button"
               onClick={() => setEnTanda(elegidas)}
@@ -418,7 +430,7 @@ export default function SolicitudesPorAprobar({
               Emitir seleccionadas
               {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
             </button>
-          </div>
+          </>
         }
         vacio={
           enEspera.length === 0

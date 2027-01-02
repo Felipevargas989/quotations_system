@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "../../components/toast/Toast";
 import PorFacturar from "./PorFacturar";
 
 // «POR FACTURAR» (doc 19 §9.21): los eventos con algo por emitir. Lo
@@ -368,6 +369,43 @@ describe("Por facturar", () => {
     await waitFor(() =>
       expect(marcarFacturadoFuera).toHaveBeenCalledWith("ev-473"),
     );
+  });
+
+  it("§9.92: marcadas varias, «No emitir» las saca todas con una sola pregunta; la que falla queda marcada", async () => {
+    eventos = [EVENTO, { ...EVENTO, id: "ev-474", numero: 474 }];
+    marcarFacturadoFuera.mockImplementation((id: string) =>
+      id === "ev-474"
+        ? Promise.reject(new Error("no"))
+        : Promise.resolve({ ok: true }),
+    );
+    abrir();
+    expect(screen.queryByRole("button", { name: /No emitir \(/ })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todos" }));
+    fireEvent.click(screen.getByRole("button", { name: "No emitir (2)" }));
+    expect(
+      screen.getByText("¿Sacar 2 de la lista porque ya se facturaron?"),
+    ).toBeInTheDocument();
+    expect(marcarFacturadoFuera).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
+    await screen.findByRole("button", { name: "No emitir (1)" });
+    expect(marcarFacturadoFuera.mock.calls.map((c) => c[0])).toEqual([
+      "ev-473",
+      "ev-474",
+    ]);
+    expect(
+      screen.getByRole("checkbox", { name: "Marcar el #474" }),
+    ).toBeChecked();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/#474/));
+    marcarFacturadoFuera.mockResolvedValue({ ok: true });
+  });
+
+  it("§9.92: sin el permiso, tampoco con varias marcadas", () => {
+    eventos = [EVENTO];
+    permisos = ["facturacion_eventos"];
+    abrir();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todos" }));
+    expect(screen.queryByRole("button", { name: /No emitir/ })).toBeNull();
+    permisos = ["facturacion_eventos", "facturacion_ya_facturado"];
   });
 
   it("sin el permiso reservado del súper administrador, «No emitir» no aparece (§9.65)", () => {

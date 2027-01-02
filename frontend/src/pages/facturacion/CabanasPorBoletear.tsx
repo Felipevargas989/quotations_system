@@ -11,6 +11,7 @@ import {
   AvisosDeLaCabana,
   BotonesDeEmitir,
   NoEmitirLaCabana,
+  NoEmitirLasCabanas,
   VentanaDeEmision,
 } from "./EmisionDeCabanas";
 import {
@@ -198,18 +199,26 @@ export default function CabanasPorBoletear({
           ) : null
         }
         accion={
-          <button
-            type="button"
-            onClick={() => setEnVentana(elegidas)}
-            disabled={elegidas.length === 0}
-            title={
-              elegidas.length === 0 ? "Marca primero las cabañas" : undefined
-            }
-            className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {solicita ? "Solicitar" : "Emitir"} seleccionadas
-            {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
-          </button>
+          <>
+            {!solicita && (
+              <NoEmitirLasCabanas
+                elegidas={elegidas}
+                onListas={(ids) => marcar(ids, false)}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => setEnVentana(elegidas)}
+              disabled={elegidas.length === 0}
+              title={
+                elegidas.length === 0 ? "Marca primero las cabañas" : undefined
+              }
+              className="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {solicita ? "Solicitar" : "Emitir"} seleccionadas
+              {elegidas.length > 0 ? ` (${elegidas.length})` : ""}
+            </button>
+          </>
         }
         vacio={
           filas.length === 0

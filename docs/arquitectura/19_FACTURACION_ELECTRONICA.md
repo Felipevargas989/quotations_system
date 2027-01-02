@@ -5201,3 +5201,22 @@ Caja y Pulseras salen de Facturación a «Caja de recepción» (`/caja`,
 `CajaPage`), dentro del grupo Finanzas del menú (doc 29 §7). `/facturacion`
 queda con Eventos, Cabañas, Recepción y Todo, y se titula «Facturación». Las
 piezas, el motor y los permisos son los mismos.
+
+### 9.92 «No emitir» de todo lo marcado (1-1-2027; solo pantalla, sin migración)
+
+Felipe: *"si selecciono 4 y pongo las 4 no emitir, ¿no se puede?"*. Las
+casillas solo servían para emitir.
+
+1. En Eventos, Cabañas y Recepción, con algo marcado aparece «No emitir (4)»
+   al lado de «Emitir seleccionadas (4)».
+2. Pregunta una sola vez, bajo el buscador, con los motivos de la fila
+   (§9.82). Si entre las cabañas hay una sin solicitud, solo «Ya está
+   facturado».
+3. Guarda de a una, con la misma acción de su fila. Si una falla, las demás
+   salen igual; la que falló queda marcada y el aviso dice cuál.
+4. Los permisos no cambian: en Eventos lo ve quien tiene
+   `facturacion_ya_facturado`; en Cabañas, recepción no lo ve.
+5. La cabaña en otra moneda no entra, porque pide sus pesos: va por su fila.
+
+**Dónde vive:** `NoEmitirVarias.tsx`, `NoEmitirLasCabanas`
+(`EmisionDeCabanas.tsx`) y `PreguntaDeNoEmitir` con `cuantas`.

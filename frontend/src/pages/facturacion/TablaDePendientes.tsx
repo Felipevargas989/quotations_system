@@ -137,17 +137,52 @@ export function BotonNoEmitir({
   );
 }
 
+// Con varios motivos se está rechazando una solicitud de recepción, y cada
+// motivo termina distinto: la confirmación dice qué pasa (Felipe, 18-12-2026:
+// «¿cómo debería funcionar?»).
+const CONFIRMACION_DE_RECHAZO: Record<
+  MotivoDeNoEmitir,
+  { readonly pregunta: string; readonly si: string }
+> = {
+  "Ya está facturado": {
+    pregunta: "¿Sacar de la lista? Queda como nota de venta.",
+    si: "Sí, sacar",
+  },
+  "Está repetida": {
+    pregunta: "¿Rechazar? Recepción verá que estaba repetida.",
+    si: "Sí, rechazar",
+  },
+  "Tiene un error": {
+    pregunta: "¿Devolver a recepción para que la corrija?",
+    si: "Sí, devolver",
+  },
+};
+
+/** Lo mismo, de todo lo marcado (§9.92). */
+const CONFIRMACION_DE_VARIAS: Record<MotivoDeNoEmitir, (n: number) => string> =
+  {
+    "Ya está facturado": (n) =>
+      `¿Sacar ${n} de la lista? Quedan como notas de venta.`,
+    "Está repetida": (n) =>
+      `¿Rechazar ${n}? Recepción verá que estaban repetidas.`,
+    "Tiene un error": (n) => `¿Devolver ${n} a recepción para que las corrija?`,
+  };
+
 /**
- * La pregunta, en una línea bajo la fila: el porqué de la lista corta y
- * «¿No emitir?» con Sí · No. Con un solo motivo posible, ya va elegido.
+ * La pregunta, en una línea bajo la fila. Con un solo motivo, una sola
+ * pregunta: «¿Sacar de la lista porque ya está facturado?» Sí, sacar · No.
+ * Con varios (una solicitud de recepción): «¿Por qué no se emite?», el
+ * motivo y la confirmación de lo que pasa con ese motivo.
  */
 export function PreguntaDeNoEmitir({
   motivos = MOTIVOS_DE_NO_EMITIR,
+  cuantas = 1,
   ocupado = false,
   onSi,
   onNo,
 }: {
   readonly motivos?: readonly MotivoDeNoEmitir[];
+  readonly cuantas?: number;
   readonly ocupado?: boolean;
   readonly onSi: (motivo: MotivoDeNoEmitir) => void;
   readonly onNo: () => void;
@@ -155,9 +190,32 @@ export function PreguntaDeNoEmitir({
   const [motivo, setMotivo] = useState<MotivoDeNoEmitir | null>(
     motivos.length === 1 ? motivos[0] : null,
   );
+  // Con un solo motivo, una sola pregunta (Felipe, 18-12-2026: «no
+  // entiendo estas preguntas», cuando salían «¿Por qué?» y «¿No emitir?»
+  // juntas y el único motivo parecía un botón).
+  if (motivos.length === 1) {
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+        <ConfirmInline
+          question={
+            cuantas > 1
+              ? `¿Sacar ${cuantas} de la lista porque ya se facturaron?`
+              : `¿Sacar de la lista porque ${motivos[0].toLowerCase()}?`
+          }
+          yesLabel="Sí, sacar"
+          tono="normal"
+          busy={ocupado}
+          onYes={() => onSi(motivos[0])}
+          onNo={onNo}
+        />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-      <span className="font-medium text-gray-700">¿Por qué?</span>
+      <span className="font-medium text-gray-700">
+        {cuantas > 1 ? "¿Por qué no se emiten?" : "¿Por qué no se emite?"}
+      </span>
       <span
         role="radiogroup"
         aria-label="Por qué no se emite"
@@ -182,8 +240,12 @@ export function PreguntaDeNoEmitir({
       </span>
       {motivo ? (
         <ConfirmInline
-          question="¿No emitir?"
-          yesLabel="Sí, no emitir"
+          question={
+            cuantas > 1
+              ? CONFIRMACION_DE_VARIAS[motivo](cuantas)
+              : CONFIRMACION_DE_RECHAZO[motivo].pregunta
+          }
+          yesLabel={CONFIRMACION_DE_RECHAZO[motivo].si}
           tono="normal"
           busy={ocupado}
           onYes={() => onSi(motivo)}
