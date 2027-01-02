@@ -25,6 +25,9 @@ import MisPagos from "./MisPagos";
 // Cambios de Felipe (12-12): sin el evento, con los montos a la vista, sin
 // marca de agua y solo con el primer nombre.
 //
+// Confirmar es firme (Felipe, 02-01-2027, §27.3): lo confirmado no se cambia
+// desde acá, y el motor tampoco lo acepta. «Cambiar» quedó solo en «No puedes ir».
+//
 // Dos pestañas (Felipe, 13-12, §27.1): «Mis turnos», con el calendario del mes
 // arriba de la lista, y «Mis pagos», que se abre con una clave.
 
@@ -63,7 +66,7 @@ function Tarjeta({
   readonly ocupado: boolean;
   /** Ya respondió todos: no se cambia desde acá. */
   readonly cerrado: boolean;
-  /** «pendiente» = «Cambiar»: desconfirma y vuelve a mostrar las dos. */
+  /** «pendiente» = «Cambiar» un «no puedo»: vuelve a mostrar las dos. */
   readonly onResponder: (r: EstadoDelTurno) => void;
 }) {
   const [seguro, setSeguro] = useState(false);
@@ -150,7 +153,7 @@ function Tarjeta({
             )}
             {t.estado === "si" ? "Confirmado" : "No puedes ir"}
           </span>
-          {!cerrado && (
+          {t.estado === "no" && !cerrado && (
             <button
               type="button"
               disabled={ocupado}
@@ -161,6 +164,11 @@ function Tarjeta({
             </button>
           )}
         </div>
+      )}
+      {t.estado === "si" && (
+        <p className="mt-1 text-sm text-gray-600">
+          ¿Tienes un problema? Habla con quien te citó.
+        </p>
       )}
     </li>
   );
@@ -352,6 +360,11 @@ export default function MisTurnosPage() {
                 : pendientes.length === 1
                   ? "Te falta 1 por responder"
                   : `Te faltan ${pendientes.length} por responder`}
+              {porConfirmar.length > 0 && (
+                <span className="block font-normal text-gray-600">
+                  Lo que confirmes ya no se puede cambiar.
+                </span>
+              )}
             </p>
           )}
 

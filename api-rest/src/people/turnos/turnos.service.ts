@@ -32,6 +32,8 @@ import { type EnlaceDeTurnos, TurnosRepository } from './turnos.repository';
 const NO_VALE =
   'Este link ya no está disponible. Escríbenos y te mandamos uno nuevo.';
 const MAXIMO_DE_DIAS = 62;
+const YA_CONFIRMADO =
+  'Ese turno ya quedó confirmado. Si tienes un problema, habla con quien te citó.';
 /** Lo que mira la ficha hacia adelante. */
 const DIAS_DE_LA_FICHA = 60;
 
@@ -436,6 +438,10 @@ export class TurnosService {
         throw new ConflictException(
           'Uno de tus turnos cambió recién. Revísalo antes de responder.',
         );
+      // Confirmar es firme (§27.3): desde el link nadie se echa atrás. Lo
+      // reabre el equipo, o un cambio de día, horario o monto.
+      if (f.estado === 'si' && r.respuesta !== 'si')
+        throw new ConflictException(YA_CONFIRMADO);
       if (r.respuesta === 'si' && !Number(f.j.amount))
         throw new BadRequestException(
           'Ese turno todavía no tiene monto: te avisamos cuando esté.',
@@ -455,7 +461,7 @@ export class TurnosService {
       const status = respuesta === 'si' ? 'confirmado' : 'por_confirmar';
       if (f.j.status !== status)
         await this.people.updateStaff(f.j.id, { status }, e.company_id);
-      // «Cambiar»: queda sin respuesta, como si no hubiera contestado.
+      // «Cambiar» un «no puedo»: queda sin respuesta, para contestar de nuevo.
       if (respuesta === 'pendiente') {
         await this.repo.borrarRespuesta(e.company_id, f.j.id);
         continue;
