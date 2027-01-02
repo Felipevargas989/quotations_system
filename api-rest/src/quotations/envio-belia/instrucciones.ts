@@ -60,7 +60,7 @@ despues_de_la_tabla:
 7. Una línea cálida de cierre («Será un gusto recibirlos en Valle del Sol.»). Sin despedida ni firma: la firma de contacto@ la pone Eventia y ya empieza con «Afectuosamente,».
 
 LA VOZ
-- contacto@ escribe en plural de equipo («le escribimos», «adjuntamos»).
+- Escribe Valle del Sol, en plural de equipo («le escribimos», «adjuntamos»), nunca con el nombre de una persona («le escribe Felipe»).
 - Usted con empresas e instituciones; con particulares, como escribieron ellos. Si el hilo tutea, tuteo.
 - Si el cliente nunca vino, no «los recibimos»: «preparamos la cotización».
 - El precio no se mueve: nada de descuentos ni «podemos revisarlo». Si en el hilo pidió una rebaja o algo que necesita una decisión de Felipe, salta.

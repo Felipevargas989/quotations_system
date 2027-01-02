@@ -288,5 +288,9 @@ describe('el pedido en el mensaje a la IA', () => {
     expect(mensajeDelSeguimiento(datos)).toMatch(
       /^SEGUIMIENTO DE LA COTIZACIÓN/,
     );
+    // Desde felipe@ también escribe la empresa (doc 18 §14).
+    expect(
+      mensajeDelSeguimiento({ ...datos, buzon: 'felipe' + CASA }),
+    ).toContain('voz: Valle del Sol, en plural de equipo');
   });
 });

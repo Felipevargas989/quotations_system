@@ -115,7 +115,7 @@ export function mensajeDelSeguimiento(d: DatosDelSeguimiento): string {
     texto(d.comentarioInterno) || '(vacío)',
     '',
     'DÓNDE QUEDA EL BORRADOR',
-    `- Buzón: ${d.buzon} (voz: ${d.buzon.startsWith('felipe@') ? 'Felipe, en primera persona' : 'plural de equipo'}).`,
+    `- Buzón: ${d.buzon} (voz: Valle del Sol, en plural de equipo; nunca el nombre de una persona).`,
     `- Va ${DONDE[d.modo]}.`,
   );
 

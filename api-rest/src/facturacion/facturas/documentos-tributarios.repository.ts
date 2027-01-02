@@ -371,7 +371,7 @@ export class DocumentosTributariosRepository {
     const { data, error } = await this.supabase.client
       .from('quotations')
       .select(
-        'id, quotation_number, quotation_status, event_type, event_date, total_amount, contact_name, contacto:client_contacts(name), cliente:clients(name, contact_person, razones:razones_sociales(rut))',
+        'id, quotation_number, quotation_status, event_type, event_date, event_end_date, total_amount, contact_name, contacto:client_contacts(name), cliente:clients(name, contact_person, razones:razones_sociales(rut))',
       )
       .eq('company_id', companyId)
       .in('quotation_status', ['aceptada', 'realizada'])
@@ -386,6 +386,7 @@ export class DocumentosTributariosRepository {
         quotation_status: string;
         event_type: string | null;
         event_date: string | null;
+        event_end_date?: string | null;
         total_amount: number | string | null;
         contact_name?: string | null;
         contacto?: { name?: string | null } | null;
@@ -401,6 +402,8 @@ export class DocumentosTributariosRepository {
       estado: q.quotation_status,
       tipoDeEvento: q.event_type,
       fecha: q.event_date ? q.event_date.slice(0, 10) : null,
+      // §9.95: el último día, si dura más de uno.
+      fin: q.event_end_date?.slice(0, 10) ?? null,
       total: Math.round(Number(q.total_amount ?? 0)),
       cliente: q.cliente?.name?.trim() || null,
       // El de la cotización, o el de la ficha (como el correo tipo).

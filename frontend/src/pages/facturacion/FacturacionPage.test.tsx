@@ -85,7 +85,14 @@ vi.mock("./BoletaNueva", () => ({
 vi.mock("./consultas", () => ({
   usePorFacturar: (activa: boolean) => ({
     data: activa
-      ? { ambiente: "simulado", desde: "2026-08-08", eventos: [{ id: "a" }] }
+      ? {
+          ambiente: "simulado",
+          desde: "2026-08-08",
+          eventos: [
+            { id: "a", fecha: "2026-10-01", queda: 100 },
+            { id: "b", fecha: "2099-03-04", queda: 900 },
+          ],
+        }
       : undefined,
   }),
 }));
@@ -255,6 +262,11 @@ describe("la sección Facturación", () => {
       expect(screen.queryByRole("tab", { name: fuera })).toBeNull();
     // Eventos: «Por facturar» arriba, plegado (§9.74), y los emitidos abajo.
     expect(screen.queryByText("los eventos por facturar")).toBeNull();
+    // §9.95: el que viene va aparte y no cuenta como pendiente.
+    expect(
+      screen.getByRole("button", { name: /Próximos eventos: 1/ }),
+    ).toHaveTextContent("$900");
+    expect(screen.queryByRole("button", { name: /Eventos de hoy/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Por facturar: 1/ }));
     expect(screen.getByText("los eventos por facturar")).toBeInTheDocument();
     expect(screen.getByText("lista de documentos")).toBeInTheDocument();

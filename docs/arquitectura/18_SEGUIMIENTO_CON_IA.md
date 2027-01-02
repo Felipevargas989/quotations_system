@@ -112,8 +112,8 @@ motor, `REGLAS_DE_CORREO.md` (desde el 04-11-2026, `api-rest/src/cerebro/empresa
   «últimos cupos». Todo valor, con IVA.
 - Si el evento está a menos de 30 días, recordar con tacto que la fecha se
   reserva con el abono.
-- Voz: en contacto@, plural de equipo; en felipe@, Felipe en primera
-  persona.
+- Voz: siempre Valle del Sol, en plural de equipo, desde cualquier buzón.
+  Nadie se presenta con su nombre (§14).
 - La IA no escribe la firma (la agrega el motor, §10) y va sin RUT, datos bancarios,
   enlaces ni claves del portal.
 
@@ -382,3 +382,20 @@ depende de la fecha del evento"*.
 - Lo que contesta el cliente mueve la fecha: doc 28 §92.
 
 Rama `primer-seguimiento-7-dias`, sin migración.
+
+## 14. Escribe la empresa, no una persona (02-01-2027)
+
+Felipe: «no quiero personalizarlo con mi nombre (…) una empresa respondiendo
+a la gente». Cuando el hilo estaba en felipe@, la IA escribía como Felipe, en
+primera persona. Desde ahora:
+
+- Desde cualquier buzón, también felipe@, la voz es la de Valle del Sol, en
+  plural de equipo («le escribimos»). Nunca «le escribe Felipe».
+- Vale para los seguimientos, el correo a pedido, las cotizaciones enviadas y
+  los chats. La regla está en `COMO_SE_ESCRIBE.md`, en las instrucciones de
+  cada correo, en `seguimiento/contexto.ts` y en `lo-que-sugiere.ts`.
+- El botón de WhatsApp de la cotización dice «te escribimos de…».
+- Las plantillas de WhatsApp ya hablaban así.
+- No cambia de qué buzón sale ni la firma de cada buzón.
+
+Sin migración.
