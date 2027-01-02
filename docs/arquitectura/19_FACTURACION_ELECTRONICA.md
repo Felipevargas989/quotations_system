@@ -5291,8 +5291,10 @@ el motor la frenaba.
 2. No se aplica si la OC dice que sus precios ya incluyen el IVA. La compra
    exenta se lee con su monto en el total.
 3. A Bela se le dice que el total es siempre lo que se paga, con IVA.
-4. Lo ya leído no se vuelve a leer solo: se quita el PDF de Documentos del
-   evento y se sube de nuevo. Ese día, de 23 OC cargadas, la única mal leída
-   era esa.
+4. La que ya estaba guardada así se corrige sola al abrir su factura, sin
+   quitar el PDF (Felipe, el mismo día: *"¿por qué voy a quitar el PDF?"*):
+   si no trae neto ni IVA y sus líneas sin IVA suman justo el total, ese
+   total es el neto. Ese día, de 23 OC cargadas, la única así era esa.
 
-**Dónde vive:** `conSuIva` en `ordenes-de-compra/leer-orden-de-compra.ts`.
+**Dónde vive:** `conSuIva` y `montosDeLaQueGuardoElNeto` en
+`ordenes-de-compra/leer-orden-de-compra.ts`.
