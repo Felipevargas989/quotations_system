@@ -27,6 +27,9 @@ import { FacturasAnterioresController } from './facturas-anteriores/facturas-ant
 import { FacturasAnterioresRepository } from './facturas-anteriores/facturas-anteriores.repository';
 import { FacturasAnterioresService } from './facturas-anteriores/facturas-anteriores.service';
 import { ValidacionDelCierreService } from './caja/validacion-del-cierre.service';
+import { CuentaDelClienteController } from './cuenta-del-cliente/cuenta-del-cliente.controller';
+import { CuentaDelClienteRepository } from './cuenta-del-cliente/cuenta-del-cliente.repository';
+import { CuentaDelClienteService } from './cuenta-del-cliente/cuenta-del-cliente.service';
 import { FacturasTraidasController } from './facturas-traidas/facturas-traidas.controller';
 import { FacturasTraidasRepository } from './facturas-traidas/facturas-traidas.repository';
 import { FacturasTraidasService } from './facturas-traidas/facturas-traidas.service';
@@ -85,6 +88,8 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     BoletasController,
     NotasController,
     PorFacturarController,
+    // La cuenta del cliente, en su ficha (doc 19 §9.97).
+    CuentaDelClienteController,
     FacturaSinEventoController,
     NominaSiiController,
     FacturasAnterioresController,
@@ -105,6 +110,8 @@ import { SolicitudesService } from './solicitudes/solicitudes.service';
     NotasDeVentaController,
   ],
   providers: [
+    CuentaDelClienteService,
+    CuentaDelClienteRepository,
     BoletasDeAlohaService,
     BoleteadoDeAlohaRepository,
     CobrosService,

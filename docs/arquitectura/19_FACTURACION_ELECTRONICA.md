@@ -5298,3 +5298,40 @@ el motor la frenaba.
 
 **Dónde vive:** `conSuIva` y `montosDeLaQueGuardoElNeto` en
 `ordenes-de-compra/leer-orden-de-compra.ts`.
+
+### 9.97 La cuenta del cliente, en su ficha (2-1-2027, sin migración)
+
+Felipe: *"en el perfil del cliente yo debería poder ver en alguna parte si
+tiene deuda o no tiene deuda (…) las facturas pendientes"*. Aprobó la maqueta
+antes de construir.
+
+La tarjeta va arriba de «Cotizaciones» (en el teléfono, primera): lo que debe,
+separado en con y sin factura; cada pendiente por vencimiento (seis a la vista
+y «Ver N más»); y plegado, lo pagado, lo anulado con su nota y las facturas a
+sus RUT que no son de un evento.
+
+Una factura no guarda si está pagada: lo pagado vive en las cuotas de su
+evento. Se cruza evento por evento:
+
+1. **Lo que debe** es el saldo de sus cuotas impagas, lo mismo que «Saldo
+   pendiente» de la ficha. Las dos cifras no se pueden contradecir.
+2. **Con factura** = lo facturado (la cadena de §9.5: lo anulado no cuenta)
+   menos lo pagado, sin pasar de lo que debe. El resto es **sin factura**, o
+   «Facturada fuera» si el evento está marcado así (§9.24).
+3. **Cuál factura está pendiente:** lo pagado cubre primero la factura de su
+   mismo monto y después la más vieja. Es una deducción: el pago no dice a
+   qué factura va.
+4. «Sin factura» es solo lo que además se debe. Un evento pagado por
+   adelantado y sin facturar está en «Por facturar», no acá.
+5. Las facturas sin evento (una cabaña) no suman a la deuda: Eventia no sabe
+   si están pagadas.
+
+Las facturas anteriores a Eventia (18-08-2026) no aparecen mientras no se
+traigan (§9.36). Sin facturación conectada, la tarjeta muestra la deuda sin
+hablar de facturas. Medido ese día contra producción, solo leyendo: 205
+eventos, $234.328.000 por cobrar, igual a la suma de las cuotas en todos los
+clientes.
+
+**Dónde vive:** `facturacion/cuenta-del-cliente/` (`cuenta.ts`, puro, con la
+regla), `GET /clients/:clientId/cuenta` y
+`components/clientes/CuentaDelCliente.tsx`. En el laboratorio.

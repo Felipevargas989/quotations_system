@@ -43,6 +43,7 @@ import {
   phoneProblem,
 } from "../utils/phone";
 import { ClientFormData } from "../types/clients.types";
+import CuentaDelCliente from "../components/clientes/CuentaDelCliente";
 import DatosDeFacturacion from "../components/clientes/DatosDeFacturacion";
 import FichaDeConvenio from "../components/clientes/FichaDeConvenio";
 
@@ -985,157 +986,162 @@ export default function ClientDetailPage() {
           />
         </div>
 
-        {/* Historial de cotizaciones */}
-        <div className="bg-white rounded-lg shadow lg:col-span-2">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Cotizaciones
-            </h2>
-          </div>
-          {quotations.length === 0 ? (
-            <p className="p-6 text-sm text-gray-500">
-              Este cliente aún no tiene cotizaciones.
-            </p>
-          ) : (
-            <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 sticky top-0">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      N°
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Evento
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Fecha
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Solicitante
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Monto
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Estado
-                    </th>
-                    {/* Acciones: ver · editar · duplicar */}
-                    <th className="w-24" aria-label="Acciones" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {quotations.map((q) => {
-                    const saldo = pendingByQuotation.get(q.id) || 0;
-                    const people =
-                      (q.people_count || 0) + (q.children_count || 0);
-                    return (
-                      <tr
-                        key={q.id}
-                        onClick={() => openViewer(q.id)}
-                        title="Ver resumen de la cotización"
-                        className="hover:bg-gray-50 cursor-pointer"
-                      >
-                        <td className="px-4 py-3 text-sm font-semibold text-blue-600">
-                          {/* El N° lleva a la ficha de la cotización
+        {/* En el teléfono, la cuenta y las cotizaciones van primero. */}
+        <div className="order-first min-w-0 space-y-6 lg:order-none lg:col-span-2">
+          <CuentaDelCliente clientId={client.id} />
+
+          {/* Historial de cotizaciones */}
+          <div className="bg-white rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-900">
+                Cotizaciones
+              </h2>
+            </div>
+            {quotations.length === 0 ? (
+              <p className="p-6 text-sm text-gray-500">
+                Este cliente aún no tiene cotizaciones.
+              </p>
+            ) : (
+              <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50 sticky top-0">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        N°
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Evento
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Fecha
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Solicitante
+                      </th>
+                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Monto
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Estado
+                      </th>
+                      {/* Acciones: ver · editar · duplicar */}
+                      <th className="w-24" aria-label="Acciones" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {quotations.map((q) => {
+                      const saldo = pendingByQuotation.get(q.id) || 0;
+                      const people =
+                        (q.people_count || 0) + (q.children_count || 0);
+                      return (
+                        <tr
+                          key={q.id}
+                          onClick={() => openViewer(q.id)}
+                          title="Ver resumen de la cotización"
+                          className="hover:bg-gray-50 cursor-pointer"
+                        >
+                          <td className="px-4 py-3 text-sm font-semibold text-blue-600">
+                            {/* El N° lleva a la ficha de la cotización
                               (Felipe, 14-10-2026: "en el cliente si pincho
                               el #601 me debería llevar de vuelta"). El resto
                               de la fila sigue abriendo el resumen, y el
                               lápiz, el cotizador. */}
-                          <Link
-                            to={`/negocio/${q.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="hover:text-blue-800 hover:underline"
-                            title="Abrir la ficha de la cotización"
-                          >
-                            #{q.quotation_number}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-900">
-                          {q.event_type || "—"}
-                          {people > 0 && (
-                            <span className="text-xs text-gray-400 ml-1">
-                              · {people} pers.
+                            <Link
+                              to={`/negocio/${q.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="hover:text-blue-800 hover:underline"
+                              title="Abrir la ficha de la cotización"
+                            >
+                              #{q.quotation_number}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-900">
+                            {q.event_type || "—"}
+                            {people > 0 && (
+                              <span className="text-xs text-gray-400 ml-1">
+                                · {people} pers.
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
+                            {formatFechaEvento(q.event_date)}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-600">
+                            {q.contact_name || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-right whitespace-nowrap">
+                            <span className="font-medium text-gray-900">
+                              {clp(Number(q.total_amount || 0))}
                             </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
-                          {formatFechaEvento(q.event_date)}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-600">
-                          {q.contact_name || "—"}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right whitespace-nowrap">
-                          <span className="font-medium text-gray-900">
-                            {clp(Number(q.total_amount || 0))}
-                          </span>
-                          {saldo > 0 && (
+                            {saldo > 0 && (
+                              <span
+                                className="block text-xs text-red-600 font-semibold"
+                                title="Cuotas pendientes o vencidas"
+                              >
+                                debe {clp(saldo)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
                             <span
-                              className="block text-xs text-red-600 font-semibold"
-                              title="Cuotas pendientes o vencidas"
+                              className={`inline-block whitespace-nowrap px-2 py-1 text-xs font-semibold rounded-full ${chipEstado(q.quotation_status)}`}
                             >
-                              debe {clp(saldo)}
+                              {etiquetaEstado(q.quotation_status)}
                             </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-block whitespace-nowrap px-2 py-1 text-xs font-semibold rounded-full ${chipEstado(q.quotation_status)}`}
+                          </td>
+                          <td
+                            className="px-2 py-3"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {etiquetaEstado(q.quotation_status)}
-                          </span>
-                        </td>
-                        <td
-                          className="px-2 py-3"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex items-center justify-center gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => openViewer(q.id)}
-                              className="text-gray-400 hover:text-blue-600"
-                              title="Ver resumen"
-                            >
-                              <Eye size={15} />
-                            </button>
-                            {/* El ojo se queda para todos: mirar el
+                            <div className="flex items-center justify-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => openViewer(q.id)}
+                                className="text-gray-400 hover:text-blue-600"
+                                title="Ver resumen"
+                              >
+                                <Eye size={15} />
+                              </button>
+                              {/* El ojo se queda para todos: mirar el
                                 resumen es justo lo que recepción necesita
                                 para atender el teléfono. El lápiz y el
                                 duplicar llevan al cotizador. */}
-                            {puedeEditar && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    navigate(`/quotation-form/${q.id}`)
-                                  }
-                                  className="text-gray-400 hover:text-blue-600"
-                                  title="Editar cotización"
-                                >
-                                  <Pencil size={15} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    navigate("/quotation-form", {
-                                      state: { duplicateFrom: q.id },
-                                    })
-                                  }
-                                  className="text-gray-400 hover:text-blue-600"
-                                  title="Duplicar: nueva cotización a partir de esta (sin fecha, número nuevo)"
-                                >
-                                  <Copy size={15} />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                              {puedeEditar && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      navigate(`/quotation-form/${q.id}`)
+                                    }
+                                    className="text-gray-400 hover:text-blue-600"
+                                    title="Editar cotización"
+                                  >
+                                    <Pencil size={15} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      navigate("/quotation-form", {
+                                        state: { duplicateFrom: q.id },
+                                      })
+                                    }
+                                    className="text-gray-400 hover:text-blue-600"
+                                    title="Duplicar: nueva cotización a partir de esta (sin fecha, número nuevo)"
+                                  >
+                                    <Copy size={15} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
