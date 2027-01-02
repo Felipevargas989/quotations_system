@@ -2926,6 +2926,7 @@ alguna pelea o algún reclamo»*.
 - **Lo lee `SigueLaPersona`** con Sonnet: las notas del equipo y los últimos 40 mensajes. Contesta pregunta
   por pregunta y decide el código (`elCaso`). Con Haiku y una sola etiqueta, en el ensayo tomó un reclamo
   abierto. **Un reclamo solo se cierra si el cliente dijo que quedó conforme,** no porque le respondimos.
+  El chat va con una línea que marca dónde volvió: sin ella contaba la pregunta nueva como algo pendiente.
 - **Vale también para el que se cerró solo y se reabre,** si lo último se lo dijo una persona.
 - **Si lo retoma Bela,** queda sin encargado y con una nota que dice quién lo llevaba. Si sigue con la
   persona, entra a «Por atender» con la nota del porqué y no se revisa de nuevo con cada mensaje.
