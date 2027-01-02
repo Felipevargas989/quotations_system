@@ -167,7 +167,7 @@ export default function BalanceDe8Columnas({
                       type="button"
                       title={`${f.codigo} ${f.nombre}`}
                       onClick={() => onCuenta(f.codigo)}
-                      className="text-blue-700 hover:underline"
+                      className="block w-full truncate text-left text-blue-700 hover:underline"
                     >
                       <span className="tabular-nums">{f.codigo}</span>{" "}
                       {f.nombre}
