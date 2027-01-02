@@ -373,6 +373,22 @@ describe("Por facturar", () => {
     );
   });
 
+  it("§9.95: cada bloque muestra solo sus eventos", () => {
+    eventos = [
+      EVENTO,
+      { ...EVENTO, id: "j", numero: 873, fecha: "2099-03-04" },
+    ];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PorFacturar bloque="proximos" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("#873")).toBeInTheDocument();
+    expect(screen.queryByText("#473")).toBeNull();
+  });
+
   it("§9.92: marcadas varias, «No emitir» las saca todas con una sola pregunta; la que falla queda marcada", async () => {
     eventos = [EVENTO, { ...EVENTO, id: "ev-474", numero: 474 }];
     marcarFacturadoFuera.mockImplementation((id: string) =>

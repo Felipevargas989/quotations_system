@@ -13,8 +13,34 @@ import { clp } from "./solicitudes";
 
 export const PRIMEROS = 3;
 
+// §9.95: los mismos colores que los bloques de Cabañas.
+const TONOS = {
+  verde: {
+    caja: "border-emerald-200 bg-emerald-50",
+    texto: "text-emerald-900",
+    flecha: "text-emerald-700",
+    linea: "border-emerald-200",
+    boton: "border-emerald-300 text-emerald-900",
+  },
+  ambar: {
+    caja: "border-amber-200 bg-amber-50",
+    texto: "text-amber-900",
+    flecha: "text-amber-700",
+    linea: "border-amber-200",
+    boton: "border-amber-300 text-amber-900",
+  },
+  azul: {
+    caja: "border-blue-200 bg-blue-50",
+    texto: "text-blue-900",
+    flecha: "text-blue-700",
+    linea: "border-blue-200",
+    boton: "border-blue-300 text-blue-900",
+  },
+} as const;
+
 export default function FranjaDePendientes({
   que,
+  tono = "ambar",
   cuantos,
   monto,
   atrasados,
@@ -23,6 +49,7 @@ export default function FranjaDePendientes({
 }: {
   /** «Por facturar», «Por boletear», «Por aprobar». */
   readonly que: string;
+  readonly tono?: keyof typeof TONOS;
   readonly cuantos: number;
   readonly monto: number;
   readonly atrasados: number;
@@ -40,11 +67,9 @@ export default function FranjaDePendientes({
     setTodos(true);
   }, [abrir]);
   if (cuantos === 0) return null;
+  const t = TONOS[tono];
   return (
-    <section
-      aria-label={que}
-      className="rounded-xl border border-amber-200 bg-amber-50"
-    >
+    <section aria-label={que} className={`rounded-xl border ${t.caja}`}>
       <button
         type="button"
         aria-expanded={abierta}
@@ -55,15 +80,15 @@ export default function FranjaDePendientes({
         className="flex w-full items-center gap-3 px-4 py-2.5 text-left"
       >
         {abierta ? (
-          <ChevronDown size={16} className="shrink-0 text-amber-700" />
+          <ChevronDown size={16} className={`shrink-0 ${t.flecha}`} />
         ) : (
-          <ChevronRight size={16} className="shrink-0 text-amber-700" />
+          <ChevronRight size={16} className={`shrink-0 ${t.flecha}`} />
         )}
-        <span className="whitespace-nowrap text-sm font-semibold text-amber-900">
+        <span className={`whitespace-nowrap text-sm font-semibold ${t.texto}`}>
           {que}: {cuantos}
         </span>
         {monto > 0 && (
-          <span className="whitespace-nowrap text-sm text-amber-900">
+          <span className={`whitespace-nowrap text-sm ${t.texto}`}>
             {clp(monto)}
           </span>
         )}
@@ -72,14 +97,18 @@ export default function FranjaDePendientes({
             {atrasados} con más de {DIAS_DE_ALERTA} días
           </span>
         )}
-        <span className="ml-auto whitespace-nowrap rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900">
+        <span
+          className={`ml-auto whitespace-nowrap rounded-lg border bg-white px-3 py-1 text-xs font-semibold ${t.boton}`}
+        >
           {abierta ? "Ocultar" : "Ver"}
         </span>
       </button>
       {abierta && (
         // `contain` deja que la tabla ancha se desplace adentro sin estirar
         // la página (la tabla de «Por facturar» pide 68rem).
-        <div className="space-y-2 border-t border-amber-200 bg-white px-4 py-3 [contain:inline-size]">
+        <div
+          className={`space-y-2 rounded-b-xl border-t bg-white px-4 py-3 [contain:inline-size] ${t.linea}`}
+        >
           {children(todos ? null : PRIMEROS)}
           {!todos && cuantos > PRIMEROS && (
             <button

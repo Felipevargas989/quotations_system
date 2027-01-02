@@ -5258,3 +5258,27 @@ hacer nada, y cada motivo dice qué pasa al pasar el mouse.
 Eventos y las cabañas sin solicitud tienen un solo motivo y ya eran dos clics
 («No emitir» y «Sí, sacar»): siguen igual. Si se marcó por error «Ya está
 facturado», vuelve con «✓ Emitir» desde «Emitidos» (§9.84).
+
+### 9.95 Los eventos, en los mismos tres bloques que las cabañas (1-1-2027, sin migración)
+
+Felipe: *"en eventos por facturar debería salirme solo lo que ya está
+realizado… me sale hasta el evento de Joker"* y *"parecido como la de las
+cabañas, la misma lógica"*. Ese día la lista tenía 15 eventos terminados y 25
+por venir, 15 de ellos de Joker, hasta junio.
+
+| Bloque | Qué trae |
+|---|---|
+| **Eventos de hoy** (verde) | Los que ocurren hoy, también las estadías en curso |
+| **Por facturar** (ámbar) | Los que ya terminaron, y los que vienen si tienen OC o ya se les aprobó o emitió una parte |
+| **Próximos eventos** (azul) | Los demás. Se marcan y se emiten igual, si el cliente pide la factura antes |
+
+1. Se dibujan solo los bloques con eventos, plegados como antes (§9.74).
+2. El número de la pestaña «Eventos» y el de «Todo» suman los de hoy y lo por
+   facturar. Los próximos no cuentan.
+3. Una estadía termina su último día (`event_end_date`, que el motor manda
+   como `fin`); los días de atraso también se cuentan desde ahí.
+4. La excepción de la OC sale de los datos: hasta ese día, 6 eventos tuvieron
+   factura antes de su fecha, 3 de ellos con OC.
+
+**Dónde vive:** `bloquesDeEventos.ts` (puro, con la regla), `PorFacturar` con
+`bloque`, `FranjaDePendientes` con `tono` y `eventosDesde` en el motor.
