@@ -5301,3 +5301,24 @@ por venir, 15 de ellos de Joker, hasta junio.
 
 **Dónde vive:** `bloquesDeEventos.ts` (puro, con la regla), `PorFacturar` con
 `bloque`, `FranjaDePendientes` con `tono` y `eventosDesde` en el motor.
+
+### 9.96 La OC que trae solo el neto (2-1-2027, sin migración)
+
+Felipe: *"¿por qué no me deja facturar Eventia? Me dice que la factura máxima
+es de 12 millones"*. Era la OC 3800039856 de FEPASA (#411): imprime «Valor
+total Sin Iva 12.713.866» y nada más. Bela la guardó con ese monto como
+**total**, y el total de la OC es su tope al facturar (E1, con IVA). Las
+líneas sí se leyeron como netas, así que la factura salía por $15.129.501 y
+el motor la frenaba.
+
+1. Si la OC trae el neto, sin IVA, y sin total o con el mismo neto como total,
+   se le suma el IVA (`montosDesdeElNeto`, la misma cuenta de la factura) y se
+   guardan los tres montos.
+2. No se aplica si la OC dice que sus precios ya incluyen el IVA. La compra
+   exenta se lee con su monto en el total.
+3. A Bela se le dice que el total es siempre lo que se paga, con IVA.
+4. Lo ya leído no se vuelve a leer solo: se quita el PDF de Documentos del
+   evento y se sube de nuevo. Ese día, de 23 OC cargadas, la única mal leída
+   era esa.
+
+**Dónde vive:** `conSuIva` en `ordenes-de-compra/leer-orden-de-compra.ts`.
