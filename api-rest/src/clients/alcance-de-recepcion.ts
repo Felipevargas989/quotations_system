@@ -1,5 +1,10 @@
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import {
+  conLaEstrellaApagada,
+  laEscondeLaEstrella,
+  type ParaLaEstrella,
+} from 'src/auth/estrella';
+import {
   permisosDelCargo,
   sinPermiso,
   tiposQueTrabaja,
@@ -55,8 +60,7 @@ const LEEN_LA_LISTA_ENTERA: readonly Permiso[] = [
 
 /** Lo justo de una cotización para decidir: si es requerimiento y el tipo
  *  de su cliente. */
-export type CotizacionParaElAlcance = {
-  request_type?: string | null;
+export type CotizacionParaElAlcance = ParaLaEstrella & {
   clients?: { client_type?: string | null } | null;
 };
 
@@ -89,6 +93,19 @@ export const textoDeNoLoTrabaja = (tipo: string | null | undefined): string =>
 export const noLoTrabaja = (
   tipo: string | null | undefined,
 ): ForbiddenException => sinPermiso(textoDeNoLoTrabaja(tipo));
+
+/** El 403 de una cotización con estrella (doc 22 §16). */
+export const TEXTO_DE_LA_ESTRELLA =
+  'Tu cargo no trabaja las cotizaciones con estrella: se prende en Permisos por cargo.';
+
+/** El 403 que corresponde: por la estrella o por el tipo de cliente. */
+const noLaVe = (
+  tipos: TiposQueTrabaja,
+  q: (ParaLaEstrella & { client_type?: string | null }) | null,
+): ForbiddenException =>
+  q && laEscondeLaEstrella(tipos, q)
+    ? sinPermiso(TEXTO_DE_LA_ESTRELLA)
+    : noLoTrabaja(q?.client_type);
 
 /** Los estados que recepción no da: aceptar es el plan de pagos (de
  *  operaciones), y anular y realizado tampoco son de ella (doc 21 §2). */
@@ -156,6 +173,32 @@ export const sinMontosDelResumen = <
   };
 };
 
+/** El resumen de un cliente sin las cotizaciones que la estrella apagada le
+ *  esconde, ni lo que falta pagar de ellas (doc 22 §16). */
+export const sinLasDeEstrella = <
+  R extends {
+    quotations?: Array<ParaLaEstrella & { id: string }>;
+    pendingPayments?: Array<{ quotation_id: string }>;
+  } | null,
+>(
+  resumen: R,
+  tipos: TiposQueTrabaja,
+): R => {
+  if (!resumen || !tipos?.estrella) return resumen;
+  const tapadas = new Set(
+    (resumen.quotations ?? [])
+      .filter((q) => laEscondeLaEstrella(tipos, q))
+      .map((q) => q.id),
+  );
+  return {
+    ...resumen,
+    quotations: (resumen.quotations ?? []).filter((q) => !tapadas.has(q.id)),
+    pendingPayments: (resumen.pendingPayments ?? []).filter(
+      (p) => !tapadas.has(p.quotation_id),
+    ),
+  };
+};
+
 /** Lo que un cargo ve de una cotización de un tipo que no trabaja: lo del
  *  calendario, donde se sigue viendo qué hay cada día (03-10-2026), sin
  *  plata. Una lista cerrada: un campo que se agregue mañana a la cotización
@@ -209,7 +252,7 @@ export const paraLaAgenda = (cotizacion: object): CotizacionDeAgenda => {
  *  cargo trabaja el tipo de su cliente. */
 const laVe = (tipos: TiposQueTrabaja, q: CotizacionParaElAlcance): boolean =>
   q.request_type === 'requerimiento' ||
-  trabajaElTipo(tipos, q.clients?.client_type);
+  trabajaElTipo(tipos, q.clients?.client_type, q);
 
 @Injectable()
 export class AlcanceDeRecepcion {
@@ -246,9 +289,24 @@ export class AlcanceDeRecepcion {
     olvidarTiposDeCliente(empresa);
   }
 
-  /** Los tipos que trabaja el cargo de la sesión (doc 22 §9); null si los
-   *  trabaja todos. Sin la pieza de los permisos, lo de fábrica. */
+  /** Lo que el cargo no ve de las cotizaciones: los tipos de cliente que no
+   *  trabaja (doc 22 §9) y, con la estrella apagada, las de alto valor (§16);
+   *  null si las ve todas. */
   async tiposDelCargo(
+    s: Pick<Sesion, 'role' | 'company_id'>,
+  ): Promise<TiposQueTrabaja> {
+    const [tipos, estrella] = await Promise.all([
+      this.soloLosTipos(s),
+      this.permisos?.estrellaApagada(s.company_id, s.role) ?? null,
+    ]);
+    return conLaEstrellaApagada(tipos, estrella);
+  }
+
+  /** Solo los tipos de cliente, sin la estrella: lo de un evento en
+   *  Post-Venta, Compras, Personal y los números del Dashboard, que tienen
+   *  sus propios interruptores. Sin la pieza de los permisos, lo de
+   *  fábrica. */
+  async soloLosTipos(
     s: Pick<Sesion, 'role' | 'company_id'>,
   ): Promise<TiposQueTrabaja> {
     if (this.permisos) return this.permisos.tiposDelCargo(s.company_id, s.role);
@@ -264,7 +322,7 @@ export class AlcanceDeRecepcion {
   async nombresDeSusTipos(
     s: Pick<Sesion, 'role' | 'company_id'>,
   ): Promise<string[] | null> {
-    const tipos = await this.tiposDelCargo(s);
+    const tipos = await this.soloLosTipos(s);
     if (!tipos) return null;
     return (await this.tiposDe(s.company_id))
       .filter((t) => trabajaElTipo(tipos, t.name))
@@ -275,15 +333,17 @@ export class AlcanceDeRecepcion {
   async trabaja(
     s: Pick<Sesion, 'role' | 'company_id'>,
     tipo: string | null | undefined,
+    // La cotización, para mirar también su estrella.
+    q?: ParaLaEstrella,
   ): Promise<boolean> {
-    return trabajaElTipo(await this.tiposDelCargo(s), tipo);
+    return trabajaElTipo(await this.tiposDelCargo(s), tipo, q);
   }
 
   /** ¿Ve completa esta cotización? Los requerimientos, siempre; las
    *  cotizaciones, si trabaja el tipo de su cliente. */
   async ve(s: Sesion, q: CotizacionParaElAlcance): Promise<boolean> {
     if (q.request_type === 'requerimiento') return true;
-    return this.trabaja(s, q.clients?.client_type);
+    return this.trabaja(s, q.clients?.client_type, q);
   }
 
   /** ¿Ve los montos de un cliente de este tipo? Si lo trabaja. */
@@ -314,6 +374,13 @@ export class AlcanceDeRecepcion {
     if (vista === 'calendario') {
       if (!prendidos.includes('calendario')) throw sinPermiso();
       return this.paraElCalendario(s, filas);
+    }
+    // La planificación del personal: también los eventos con estrella, o
+    // faltaría gente ese día (doc 22 §16).
+    if (vista === 'personal') {
+      if (!prendidos.includes('personal')) throw sinPermiso();
+      const tipos = await this.soloLosTipos(s);
+      return tipos ? filas.filter((q) => laVe(tipos, q)) : filas;
     }
     if (LEEN_LA_LISTA_ENTERA.some((p) => prendidos.includes(p))) {
       return this.filtrar(s, filas);
@@ -357,17 +424,14 @@ export class AlcanceDeRecepcion {
       quotationId,
     );
     if (!q) return false;
-    return laVe(tipos, {
-      request_type: q.request_type,
-      clients: { client_type: q.client_type },
-    });
+    return laVe(tipos, { ...q, clients: { client_type: q.client_type } });
   }
 
   /** Para Post-Venta (doc 22 §9, tanda 2; `TipoDelEventoGuard`): si no la
    *  ve —una cotización de un tipo que su cargo no trabaja, o de otra
    *  empresa—, 403. Los requerimientos, siempre. */
   async exigirQueLaVea(s: Sesion, quotationId: string): Promise<void> {
-    const tipos = await this.tiposDelCargo(s);
+    const tipos = await this.soloLosTipos(s);
     if (!tipos) return;
     const q = await this.repositorio.clienteDeLaCotizacion(
       s.company_id,
@@ -390,7 +454,7 @@ export class AlcanceDeRecepcion {
     tabla: TablaDelEvento,
     id: string,
   ): Promise<void> {
-    if (!(await this.tiposDelCargo(s))) return;
+    if (!(await this.soloLosTipos(s))) return;
     const quotationId = await this.repositorio.cotizacionDeLaFila(tabla, id);
     if (quotationId) await this.exigirQueLaVea(s, quotationId);
   }
@@ -408,7 +472,7 @@ export class AlcanceDeRecepcion {
     deQue: (fila: T) => string | null | undefined,
     sinCotizacion: 'sale' | 'queda' = 'sale',
   ): Promise<T[]> {
-    const tipos = await this.tiposDelCargo(s);
+    const tipos = await this.soloLosTipos(s);
     if (!tipos || filas.length === 0) return filas;
     const ids = [...new Set(filas.map(deQue).filter((x): x is string => !!x))];
     const cotizaciones = await this.repositorio.clientesDeLasCotizaciones(
@@ -453,8 +517,27 @@ export class AlcanceDeRecepcion {
       s.company_id,
       quotationId,
     );
-    if (!q || !trabajaElTipo(tipos, q.client_type)) {
-      throw noLoTrabaja(q?.client_type);
+    if (!q || !trabajaElTipo(tipos, q.client_type, q)) {
+      throw noLaVe(tipos, q);
+    }
+  }
+
+  /** Para cambiarla o borrarla. Una ya vendida la sigue trabajando quien
+   *  tiene Post-Venta, pero cancelarla no: `cierra` dice que el cambio es
+   *  de estado o un borrado (doc 22 §16). */
+  async exigirQueLaCambie(
+    s: Sesion,
+    q: CotizacionParaElAlcance,
+    cierra: boolean,
+  ): Promise<void> {
+    const tipos = await this.tiposDelCargo(s);
+    const conTodo =
+      cierra && tipos?.estrella
+        ? { ...tipos, estrella: { ...tipos.estrella, veLasVendidas: false } }
+        : tipos;
+    const tipo = q.clients?.client_type;
+    if (!trabajaElTipo(conTodo, tipo, q)) {
+      throw noLaVe(conTodo, { ...q, client_type: tipo });
     }
   }
 

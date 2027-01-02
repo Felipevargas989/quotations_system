@@ -121,7 +121,7 @@ export const pagosDelEvento: Herramienta = {
     }
     // Con un tipo de cliente apagado (doc 22 §9, tanda 2), la plata de sus
     // eventos no se ve; la de los demás va completa, con la marca.
-    const trabaja = loTrabaja(await tiposPara(ctx), q.clients?.client_type);
+    const trabaja = loTrabaja(await tiposPara(ctx), q.clients?.client_type, q);
     if (trabaja === false) {
       throw new ErrorDeHerramienta(textoDeNoLoTrabaja(q.clients?.client_type));
     }

@@ -54,8 +54,8 @@ export const proponerEnvioDeCotizaciones: Herramienta = {
       ctx.usuario,
       (q) =>
         laVeElCargo(tipos, {
+          ...q,
           request_type: RequestType.COTIZACION,
-          clients: q.clients,
         }),
       numeros,
     );
@@ -141,8 +141,8 @@ export const proponerEnvioDeSeguimientos: Herramienta = {
       ctx.usuario,
       (q) =>
         laVeElCargo(tipos, {
+          ...q,
           request_type: RequestType.COTIZACION,
-          clients: q.clients,
         }),
       numeros,
       'seguimiento',
@@ -241,7 +241,7 @@ export const proponerEnvioDeRespuesta: Herramienta = {
       );
     }
     // Solo a clientes de los tipos que su cargo trabaja (doc 22 §9).
-    if (loTrabaja(await tiposPara(ctx), q.clients?.client_type) === false) {
+    if (loTrabaja(await tiposPara(ctx), q.clients?.client_type, q) === false) {
       throw new ErrorDeHerramienta(textoDeNoLoTrabaja(q.clients?.client_type));
     }
     const r = await ctx.envios.proponerRespuesta(

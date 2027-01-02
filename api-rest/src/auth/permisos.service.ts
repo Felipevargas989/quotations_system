@@ -7,6 +7,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   CINCO_MINUTOS_MS,
   HORA_MS,
+  cacheAltoValor,
   cacheDueno,
   cachePermisos,
   cacheTiposDeCliente,
@@ -16,6 +17,7 @@ import {
 import { SupabaseService } from 'src/supabase/supabase.service';
 import { UserRole } from 'src/users/entities/user.entity';
 import { assertDerecho, tieneDerecho, type Derecho } from './derechos';
+import { type EstrellaApagada } from './estrella';
 import {
   CARGOS,
   CATALOGO_DE_PERMISOS,
@@ -233,6 +235,38 @@ export class PermisosService {
       return null;
     }
     return tiposQueTrabaja(cargo, await this.tiposDe(companyId), filas);
+  }
+
+  /** «Cotizaciones con estrella» de un cargo (doc 22 §16): null si las ve
+   *  todas, porque está prendido o la empresa no puso el monto. */
+  async estrellaApagada(
+    companyId: number,
+    cargo: string | null | undefined,
+  ): Promise<EstrellaApagada | null> {
+    if (!cargo) return null;
+    const prendidos = await this.delCargo(companyId, cargo);
+    if (prendidos.includes('cotizaciones_estrella')) return null;
+    const desde = await this.altoValorDesde(companyId);
+    return desde > 0
+      ? { desde, veLasVendidas: prendidos.includes('postventa') }
+      : null;
+  }
+
+  private async altoValorDesde(companyId: number): Promise<number> {
+    const ya = cacheAltoValor.get(String(companyId));
+    if (ya) return ya.desde;
+    const { data, error } = await this.supabase.client
+      .from('companies')
+      .select('high_value_threshold')
+      .eq('id', companyId)
+      .maybeSingle();
+    if (error) throw error;
+    const desde = Number(
+      (data as { high_value_threshold?: number | null } | null)
+        ?.high_value_threshold ?? 0,
+    );
+    cacheAltoValor.set(String(companyId), { desde }, CINCO_MINUTOS_MS);
+    return desde;
   }
 
   /** Para el perfil (la app): los nombres de los tipos que trabaja el

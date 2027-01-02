@@ -1,7 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
-import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
+import {
+  AlcanceDeRecepcion,
+  noLoTrabaja,
+} from 'src/clients/alcance-de-recepcion';
 import { ClientsService } from 'src/clients/clients.service';
 import { ConsultasService } from 'src/consultas/consultas.service';
 import { EmailService } from 'src/email/email.service';
@@ -34,6 +37,7 @@ describe('QuotationsService', () => {
   let loggerMock: jest.Mocked<PinoLogger>;
   let alcanceMock: {
     trabaja: jest.Mock;
+    exigirQueLaCambie: jest.Mock;
     exigirElTipoDelCliente: jest.Mock;
   };
 
@@ -118,6 +122,17 @@ describe('QuotationsService', () => {
     // Lo de fábrica (doc 22 §9): recepción trabaja los particulares y los
     // demás cargos, todos.
     alcanceMock = {
+      // Como la de verdad: el tipo decide (la estrella se prueba en
+      // `alcance-de-recepcion.spec.ts`).
+      exigirQueLaCambie: jest.fn(
+        async (
+          s: { role?: string },
+          q: { clients?: { client_type?: string | null } | null },
+        ) => {
+          const tipo = q.clients?.client_type;
+          if (!(await alcanceMock.trabaja(s, tipo))) throw noLoTrabaja(tipo);
+        },
+      ),
       trabaja: jest.fn((s: { role?: string }, tipo?: string | null) =>
         Promise.resolve(
           s.role !== UserRole.RECEPCION || tipo === 'Particulares',
@@ -376,6 +391,37 @@ describe('QuotationsService', () => {
       });
 
       // Doc 22 §9: lo del tipo vale para cada cargo, con sus interruptores.
+      it('cancelar una se revisa como cierre; cambiar las personas, no', async () => {
+        quotationsRepositoryMock.findOne.mockResolvedValue({
+          data: {
+            company_id: 1,
+            request_type: 'cotizacion',
+            quotation_status: 'enviada',
+            clients: { client_type: 'Particulares' },
+          },
+          error: null,
+        } as never);
+        alcanceMock.exigirQueLaCambie.mockRejectedValue(
+          new ForbiddenException('con estrella'),
+        );
+        for (const [cambio, cierra] of [
+          [{ quotation_status: 'rechazada' }, true],
+          [{ people_count: 20 }, false],
+        ] as const) {
+          await expect(
+            service.update('q1', cambio as never, 1, 'operaciones'),
+          ).rejects.toThrow('con estrella');
+          expect(alcanceMock.exigirQueLaCambie).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.anything(),
+            cierra,
+          );
+        }
+        await expect(service.remove('q1', 1, 'operaciones')).rejects.toThrow(
+          'con estrella',
+        );
+      });
+
       it('un vendedor con «Empresas» apagado no edita ni borra una de empresa', async () => {
         alcanceMock.trabaja.mockImplementation((_s, tipo?: string | null) =>
           Promise.resolve(tipo !== 'Empresas'),

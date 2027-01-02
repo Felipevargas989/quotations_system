@@ -224,17 +224,21 @@ export class CotizacionesDelChatService {
   // ---- Lo que ve el equipo ----
 
   /** Si esa persona ve y mueve las cotizaciones de ese tipo de cliente. */
-  private async laVe(user: User, tipo: string): Promise<boolean> {
+  private async laVe(user: User, c: CotizacionDelChat): Promise<boolean> {
     return (
       (user.permisos ?? permisosDelCargo(user.role)).includes('cotizaciones') &&
-      (await this.alcance.trabaja(user, tipo))
+      (await this.alcance.trabaja(
+        user,
+        c.tipo_cliente,
+        c.cotizacion ?? undefined,
+      ))
     );
   }
 
   async delChat(user: User, chatId: number) {
     const c = await this.repo.delChat(user.company_id, chatId);
     if (!c) return null;
-    const ve = await this.laVe(user, c.tipo_cliente);
+    const ve = await this.laVe(user, c);
     const q = c.cotizacion;
     return {
       ...c,
@@ -254,7 +258,7 @@ export class CotizacionesDelChatService {
     const c = await this.repo.delChat(user.company_id, chatId);
     if (c?.id !== id)
       throw new ConflictException('Esa cotización ya no está en este chat.');
-    if (!(await this.laVe(user, c.tipo_cliente)))
+    if (!(await this.laVe(user, c)))
       throw new BadRequestException(
         'Tu cargo no trabaja las cotizaciones de este cliente.',
       );

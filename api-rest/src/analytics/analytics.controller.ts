@@ -41,7 +41,7 @@ export class AnalyticsController {
       // NO lleva candado: la misma respuesta sirve a los dos niveles y el
       // servicio entrega solo los bloques que corresponden.
       tieneDerecho(user.derechos, 'dashboard_2'),
-      await this.alcance.tiposDelCargo(user),
+      await this.alcance.soloLosTipos(user),
     );
   }
 
@@ -59,7 +59,7 @@ export class AnalyticsController {
     return this.analyticsService.getCompleteStats(
       user.company_id,
       getCompleteStatsDto,
-      await this.alcance.tiposDelCargo(user),
+      await this.alcance.soloLosTipos(user),
     );
   }
 }

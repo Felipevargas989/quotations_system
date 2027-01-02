@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { olvidarAltoValor } from 'src/cache/memoria';
 import { CompaniesRepository } from './companies.repository';
 import { condicionesLimpias } from './condiciones-de-la-reserva';
 import { UpdateCompanyDto } from './dto/update-company.dto';
@@ -29,13 +30,20 @@ export class CompaniesService {
     }
   }
 
+  /** El monto de la estrella rige al instante (doc 22 §16). */
+  private async guardar(id: Company['id'], cambio: UpdateCompanyDto) {
+    const guardada = await this.companiesRepository.update(id, cambio);
+    olvidarAltoValor(Number(id));
+    return guardada;
+  }
+
   async update(id: Company['id'], updateCompanyDto: UpdateCompanyDto) {
     this.logger.info(
       `update company with id ${id} and updateCompanyDto ${JSON.stringify(updateCompanyDto)}`,
     );
     try {
       if (updateCompanyDto.condiciones_reserva === undefined) {
-        return await this.companiesRepository.update(id, updateCompanyDto);
+        return await this.guardar(id, updateCompanyDto);
       }
       // Las condiciones de la reserva (migración 252). Al escribirlas por
       // primera vez, lo ya aceptado queda marcado: ese cliente aceptó sin
@@ -49,7 +57,7 @@ export class CompaniesService {
           await this.companiesRepository.marcarAceptadasSinCondiciones(id);
         }
       }
-      return await this.companiesRepository.update(id, {
+      return await this.guardar(id, {
         ...updateCompanyDto,
         condiciones_reserva: nuevas,
       });

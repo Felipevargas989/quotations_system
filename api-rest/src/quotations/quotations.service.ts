@@ -1132,6 +1132,7 @@ export class QuotationsService {
       quotation_status?: string | null;
       discount_percentage?: number | null;
       discount_amount?: number | null;
+      total_amount?: number | null;
       clients?: { client_type?: string | null } | null;
     },
     cambio: UpdateQuotationDto,
@@ -1149,10 +1150,14 @@ export class QuotationsService {
     const tipo = quotation.clients?.client_type;
     // Sin la pieza (algunas pruebas), lo de fábrica sin interruptores:
     // recepción no trabaja ningún tipo y los demás cargos, todos.
-    const loTrabaja = this.alcance
-      ? await this.alcance.trabaja(sesion, tipo)
-      : !recepcion;
-    if (!loTrabaja) throw noLoTrabaja(tipo);
+    if (this.alcance) {
+      await this.alcance.exigirQueLaCambie(
+        sesion,
+        quotation,
+        cambio.quotation_status !== undefined &&
+          cambio.quotation_status !== quotation.quotation_status,
+      );
+    } else if (recepcion) throw noLoTrabaja(tipo);
     if (recepcion) {
       if (quotation.quotation_status === QuotationStatus.ACEPTADA) {
         throw new ForbiddenException(
@@ -1791,13 +1796,13 @@ export class QuotationsService {
       this.alcance &&
       quotation &&
       quotation.company_id === companyId &&
-      quotation.request_type !== RequestType.REQUERIMIENTO &&
-      !(await this.alcance.trabaja(
-        { role, company_id: companyId },
-        quotation.clients?.client_type,
-      ))
+      quotation.request_type !== RequestType.REQUERIMIENTO
     ) {
-      throw noLoTrabaja(quotation.clients?.client_type);
+      await this.alcance.exigirQueLaCambie(
+        { role, company_id: companyId },
+        quotation,
+        true,
+      );
     }
     if (
       quotation &&

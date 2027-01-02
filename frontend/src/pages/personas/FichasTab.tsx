@@ -126,6 +126,7 @@ export const eventosQueryOptions = {
       "event_date",
       "desc",
       SEIS_MESES_ATRAS,
+      "personal",
     )) as { data?: unknown[] };
     return ((r?.data ?? r ?? []) as Record<string, unknown>[]).map((q) => ({
       id: String(q.id),

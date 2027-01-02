@@ -598,7 +598,9 @@ export class AsistenteService {
     // enoja: su cargo no lo trabaja.
     const tipos = await tiposPara({ usuario, alcance: this.alcance });
     const suyas = tipos
-      ? pendientes.filter((p) => trabajaElTipo(tipos, p.q.clients?.client_type))
+      ? pendientes.filter((p) =>
+          trabajaElTipo(tipos, p.q.clients?.client_type, p.q),
+        )
       : pendientes;
     const conTope = [...new Set(choques.map((c) => c.quotation_id))];
     const topesSuyos = tipos
