@@ -252,10 +252,11 @@ export const verCotizacion: Herramienta = {
     const tipoTrabajado = loTrabaja(
       await tiposPara(ctx),
       q.clients?.client_type,
+      q,
     );
     if (tipoTrabajado === false && !esRequerimiento) {
       throw new ErrorDeHerramienta(
-        `La N° ${q.quotation_number} es de un tipo de cliente que el cargo de esta persona no trabaja (Permisos por cargo): no la puede ver, igual que en la pantalla. No des ningún dato de ella.`,
+        `La N° ${q.quotation_number} es de un tipo de cliente o de un monto que el cargo de esta persona no trabaja (Permisos por cargo): no la puede ver, igual que en la pantalla. No des ningún dato de ella.`,
       );
     }
     const conMarca = tipoTrabajado !== null;

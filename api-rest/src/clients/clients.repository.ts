@@ -10,6 +10,14 @@ import type { TablaDelEvento } from './del-evento.decorator';
 import { Client } from './entities/client.entity';
 import { CreateClient, UpdateClient } from './interfaces/clients.interfaces';
 
+/** De una cotización, lo que decide quién la ve (doc 22 §9 y §16). */
+export type ClienteDeLaCotizacion = {
+  request_type: string;
+  client_type: string | null;
+  quotation_status?: string | null;
+  total_amount?: number | string | null;
+};
+
 @Injectable()
 export class ClientsRepository {
   constructor(
@@ -153,10 +161,12 @@ export class ClientsRepository {
   async clienteDeLaCotizacion(
     companyId: number,
     quotationId: string,
-  ): Promise<{ request_type: string; client_type: string | null } | null> {
+  ): Promise<ClienteDeLaCotizacion | null> {
     const { data, error } = await this.supabase.client
       .from('quotations')
-      .select('request_type, clients ( client_type )')
+      .select(
+        'request_type, quotation_status, total_amount, clients ( client_type )',
+      )
       .eq('company_id', companyId)
       .eq('id', quotationId)
       .maybeSingle();
@@ -164,10 +174,14 @@ export class ClientsRepository {
     if (!data) return null;
     const fila = data as unknown as {
       request_type: string;
+      quotation_status: string;
+      total_amount: number | string | null;
       clients: { client_type: string | null } | null;
     };
     return {
       request_type: fila.request_type,
+      quotation_status: fila.quotation_status,
+      total_amount: fila.total_amount,
       client_type: fila.clients?.client_type ?? null,
     };
   }
@@ -179,13 +193,8 @@ export class ClientsRepository {
   async clientesDeLasCotizaciones(
     companyId: number,
     ids: readonly string[],
-  ): Promise<
-    Map<string, { request_type: string; client_type: string | null }>
-  > {
-    const mapa = new Map<
-      string,
-      { request_type: string; client_type: string | null }
-    >();
+  ): Promise<Map<string, ClienteDeLaCotizacion>> {
+    const mapa = new Map<string, ClienteDeLaCotizacion>();
     for (let i = 0; i < ids.length; i += 100) {
       const { data, error } = await this.supabase.client
         .from('quotations')

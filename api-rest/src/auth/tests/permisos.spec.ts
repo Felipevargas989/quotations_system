@@ -18,6 +18,7 @@ describe('Permisos por cargo: la cuenta', () => {
     expect(permisosDelCargo(UserRole.RECEPCION)).toEqual([
       'requerimientos',
       'cotizaciones',
+      'cotizaciones_estrella',
       'consultas',
       'conversaciones',
       'conversaciones_reservar',
@@ -35,6 +36,7 @@ describe('Permisos por cargo: la cuenta', () => {
     expect(permisosDelCargo(UserRole.VENDEDOR)).toEqual([
       'requerimientos',
       'cotizaciones',
+      'cotizaciones_estrella',
       'consultas',
       'conversaciones',
       'conversaciones_reservar',
@@ -46,6 +48,7 @@ describe('Permisos por cargo: la cuenta', () => {
     expect(permisosDelCargo(UserRole.OPERACIONES)).toEqual([
       'requerimientos',
       'cotizaciones',
+      'cotizaciones_estrella',
       'consultas',
       'clientes',
       'belia',

@@ -808,3 +808,26 @@ catálogo · Administración · Tipos de cliente.
   toda Eventia, en Administración.
 - **Qué deja hacer cada uno** sale al pasar el cursor por su nombre: es el `detalle` del
   catálogo, obligatorio. Al cambiar lo que abre un permiso se cambia su frase.
+
+## 16. Cotizaciones con estrella (02-01-2027)
+
+Felipe, después de que Recepción rechazara una cotización de $24.580.000: *«si yo le
+prendo que recepción puede ver estrella, lo va a poder cancelar. Si yo la apago, no la va
+a poder cancelar»* y *«ocupemos el mismo monto que ya tenemos»*.
+
+- **Un interruptor por cargo**, `cotizaciones_estrella`, en Ventas. De fábrica, prendido
+  para los cuatro: nada cambia hasta que se apague. Sin migración.
+- **El monto es el de Mi empresa** (`companies.high_value_threshold`, el de la estrella
+  del tablero). Vacío o 0: no hay estrellas y el interruptor no esconde nada. Guardar Mi
+  empresa olvida `cacheAltoValor` al instante.
+- **Apagado**: no aparecen en Cotizaciones, la ficha del cliente, el seguimiento, el chat
+  ni BelIA, y el motor responde 403 al editarlas, cancelarlas, rechazarlas, borrarlas o
+  mandarlas. Se suma a los tipos de cliente (§9): hacen falta las dos llaves.
+- **Lo que sigue igual**: los requerimientos; el Calendario, como agenda sin plata;
+  Personal (`GET /quotations?vista=personal`), Compras y Post-Venta, que son el evento y
+  tienen su propio interruptor; y los números del Dashboard. Con Post-Venta, una ya vendida
+  se sigue trabajando, pero no se cancela.
+- **En el código**: `TiposQueTrabaja.estrella`, `laEscondeLaEstrella` y
+  `conLaEstrellaApagada` (`auth/permisos.ts`), `PermisosService.estrellaApagada` y, en
+  `AlcanceDeRecepcion`, `tiposDelCargo` (con la estrella), `soloLosTipos` (sin ella) y
+  `exigirQueLaCambie`.

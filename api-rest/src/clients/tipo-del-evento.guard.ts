@@ -60,7 +60,7 @@ export class TipoDelEventoGuard implements CanActivate {
     // Sin sesión no hay cargo que revisar: AuthGuard ya respondió.
     if (!user?.company_id) return true;
     const sesion = { role: user.role, company_id: user.company_id };
-    if (!(await this.alcance.tiposDelCargo(sesion))) return true;
+    if (!(await this.alcance.soloLosTipos(sesion))) return true;
     if ('tabla' in donde) {
       const id = texto(request.params?.[donde.param]);
       if (id) await this.alcance.exigirQueLaVeaLaFila(sesion, donde.tabla, id);

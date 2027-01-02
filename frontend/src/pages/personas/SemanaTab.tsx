@@ -250,6 +250,8 @@ export default function SemanaTab({
         [QuotationStatus.ACEPTADA, QuotationStatus.REALIZADA],
         "event_date",
         "desc",
+        undefined,
+        "personal",
       )) as { data?: unknown[] };
       // Se guarda TODO lo que ya viene en la misma respuesta (15-08):
       // el resumen del día lo necesita y antes se botaba.

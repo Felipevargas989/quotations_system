@@ -21,8 +21,9 @@ export const getQuotations = async (
   eventDateFrom?: string,
   /** «calendario»: recepción ve todos los eventos, los que no son de
    *  particulares sin plata (doc 21). Sin ella, su lista es la del
-   *  tablero. */
-  vista?: "calendario",
+   *  tablero. «personal»: los eventos de la planificación, también los de
+   *  alto valor (doc 22 §16). */
+  vista?: "calendario" | "personal",
 ) => {
   let requestTypeParam = "";
   if (requirementType !== undefined) {
