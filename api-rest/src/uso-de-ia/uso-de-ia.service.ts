@@ -22,6 +22,8 @@ export type FuncionDeIa =
   | 'correos_por_resolver'
   // Qué contestó el cliente sobre su cotización (doc 28 §92).
   | 'respuesta_de_cotizacion'
+  // Si un chat de una persona lo puede retomar Bela (doc 28 §103).
+  | 'retomar_chat'
   // La respuesta sugerida a un cliente (doc 28 §18). Tiene su propio cupo.
   | 'atender_cliente';
 

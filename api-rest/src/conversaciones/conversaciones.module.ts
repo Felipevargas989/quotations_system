@@ -61,6 +61,7 @@ import { AQuienPasa } from './sola/a-quien-pasa';
 import { AtiendeSolaService } from './sola/atiende-sola.service';
 import { EnsayoController } from './sola/ensayo.controller';
 import { EnsayoService } from './sola/ensayo.service';
+import { SigueLaPersona } from './sola/sigue-la-persona.service';
 import { SugerenciasRepository } from './sugerencias/sugerencias.repository';
 import { SugerenciasService } from './sugerencias/sugerencias.service';
 
@@ -138,6 +139,7 @@ import { SugerenciasService } from './sugerencias/sugerencias.service';
     HayLugarService,
     // Contesta, reserva y cotiza sola (doc 28 §26 y §31).
     AtiendeSolaService,
+    SigueLaPersona,
     AQuienPasa,
     EnsayoService,
     // Recuerda una vez y cierra lo que quedó quieto (doc 28 §51).
