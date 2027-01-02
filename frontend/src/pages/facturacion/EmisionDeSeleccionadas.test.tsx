@@ -76,12 +76,11 @@ const abrir = (solicita = false, onCambio = vi.fn(), filas = FILAS) =>
     />,
   );
 
-const aTodas = (medio: string) => {
+const aLasQueFaltan = (medio: string) => {
   fireEvent.click(
-    within(screen.getByRole("group", { name: "Medio para todas" })).getByRole(
-      "button",
-      { name: /Aplicar a todas/ },
-    ),
+    within(
+      screen.getByRole("group", { name: "Medio para las que faltan" }),
+    ).getByRole("button", { name: /Elegir medio/ }),
   );
   fireEvent.click(
     screen.getByRole("button", { name: new RegExp(`^${medio}`) }),
@@ -94,13 +93,13 @@ afterEach(() => {
 });
 
 describe("«Emitir seleccionadas»", () => {
-  it("sin medio, ninguna está lista; con «aplicar a todas», la sin correo queda en ámbar y fuera de la cuenta", () => {
+  it("sin medio, ninguna está lista; con «medio para las que faltan», la sin correo queda en ámbar y fuera de la cuenta", () => {
     abrir();
     expect(
       screen.getByText("¿Emitir 0 documentos por $0?"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sí, emitir/ })).toBeDisabled();
-    aTodas("Débito");
+    aLasQueFaltan("Débito");
     expect(
       screen.getByText("¿Emitir 2 boletas por $140.000?"),
     ).toBeInTheDocument();
@@ -122,7 +121,7 @@ describe("«Emitir seleccionadas»", () => {
       .mockResolvedValueOnce({ como: "emitida", folio: 102 });
     const onCambio = vi.fn();
     abrir(false, onCambio);
-    aTodas("Efectivo");
+    aLasQueFaltan("Efectivo");
     fireEvent.click(
       screen.getByRole("button", { name: "Sí, emitir 2 boletas" }),
     );
@@ -142,7 +141,7 @@ describe("«Emitir seleccionadas»", () => {
       new Error("Esta reserva no tiene nada por boletear"),
     );
     abrir();
-    aTodas("Efectivo");
+    aLasQueFaltan("Efectivo");
     fireEvent.change(screen.getByLabelText("Correo de Cabaña 5"), {
       target: { value: "dos@correo.cl" },
     });
@@ -161,7 +160,7 @@ describe("«Emitir seleccionadas»", () => {
   it("recepción solicita: «Sí, solicitar» y cada una queda «Solicitada»", async () => {
     emitirUna.mockResolvedValue({ como: "solicitada" });
     abrir(true);
-    aTodas("Transferencia");
+    aLasQueFaltan("Transferencia");
     fireEvent.click(
       screen.getByRole("button", { name: "Sí, solicitar 2 boletas" }),
     );
@@ -172,7 +171,7 @@ describe("«Emitir seleccionadas»", () => {
   it("§9.80: una fila pasa a factura ahí mismo y no sale hasta tener el RUT", async () => {
     emitirUna.mockResolvedValue({ como: "emitida", folio: 400 });
     abrir();
-    aTodas("Débito");
+    aLasQueFaltan("Débito");
     fireEvent.click(
       within(
         screen.getByRole("group", { name: "Documento de Cabaña 3" }),
@@ -217,11 +216,65 @@ describe("«Emitir seleccionadas»", () => {
       screen.queryByRole("group", { name: "Documento de Cabaña 1" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("group", { name: "Medio para todas" }),
+      screen.queryByRole("group", { name: "Medio para las que faltan" }),
     ).toBeNull();
     expect(
       screen.getByRole("button", { name: "Sí, emitir 1 boleta" }),
     ).toBeEnabled();
+  });
+
+  const conMedio = (f: FilaParaEmitir, medio: "debito" | "credito") => ({
+    ...f,
+    inicial: { ...f.inicial, medio },
+  });
+
+  it("§9.94: cada venta sale con el medio que anotó recepción; si todas lo traen, no hay nada que llenar", async () => {
+    emitirUna.mockResolvedValue({ como: "emitida", folio: 1 });
+    abrir(false, vi.fn(), [
+      conMedio(FILAS[0], "debito"),
+      conMedio(FILAS[2], "credito"),
+    ]);
+    expect(
+      screen.queryByRole("group", { name: "Medio para las que faltan" }),
+    ).toBeNull();
+    expect(screen.getByTestId("por-medio")).toHaveTextContent(
+      "Débito (1): $80.000Crédito (1): $60.000",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sí, emitir 2 boletas" }),
+    );
+    await screen.findByText("Emitir seleccionadas: resultado");
+    expect(emitirUna.mock.calls.map((c) => c[1].medio)).toEqual([
+      "debito",
+      "credito",
+    ]);
+  });
+
+  it("§9.94: llenar las que faltan no toca la que ya trae medio ni la elegida a mano", () => {
+    abrir(false, vi.fn(), [
+      conMedio(FILAS[0], "credito"),
+      fila("2", "5", "dos@correo.cl", 150000),
+      FILAS[2],
+    ]);
+    const medio = (n: string) =>
+      screen.getByRole("group", { name: `Medio de Cabaña ${n}` });
+    const elegir = (n: string, m: string) => {
+      fireEvent.click(within(medio(n)).getAllByRole("button")[0]);
+      const opcion = screen
+        .getAllByRole("button", { name: new RegExp(`^${m}`) })
+        .find((b) => !b.hasAttribute("aria-haspopup"));
+      fireEvent.click(opcion!);
+    };
+    elegir("5", "Efectivo");
+    aLasQueFaltan("Débito");
+    expect(medio("3")).toHaveTextContent("Crédito");
+    expect(medio("5")).toHaveTextContent("Efectivo");
+    expect(medio("7")).toHaveTextContent("Débito");
+    expect(screen.queryByText(/Venía en/)).toBeNull();
+    elegir("3", "Débito");
+    expect(
+      within(medio("3")).getByText("Venía en Crédito"),
+    ).toBeInTheDocument();
   });
 
   it("§9.81: sin correo, la fila muestra el teléfono del huésped para pedírselo", () => {

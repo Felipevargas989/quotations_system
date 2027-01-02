@@ -24,13 +24,16 @@ import {
 // ser factura, sigue el mismo proceso, las mismas piezas gráficas"*). La
 // ventana muestra lo que va a salir, fila por fila: qué es, a quién, el
 // documento (boleta o factura, que se cambia ahí mismo), el monto, el medio
-// de pago (uno para todas y cambio por fila) y el correo. La factura pide el
+// de pago (el que trae cada una, §9.94) y el correo. La factura pide el
 // RUT, que llena el resto. La fila incompleta queda en ámbar y no sale hasta
 // completarla. Se emite de a una y se detiene en la primera que falla.
 // §9.81: también Eventos. Su fila trae el documento armado desde la OC y se
 // revisa bajo ella («Revisar»: el documento, «Corregir» y «Aprobar»); solo
 // sale la aprobada. Sin correo, la fila de una cabaña muestra el teléfono
 // del huésped que trae Aloha.
+// §9.94: cada fila sale con el medio que ya trae (el que anotó recepción o
+// el de Aloha). «Medio para las que faltan» solo llena las que no traen
+// ninguno; cambiar uno anotado se hace en su fila, y la fila lo dice.
 
 const OPCIONES = MEDIOS_DE_PAGO.map((m) => ({
   value: m.value,
@@ -158,12 +161,20 @@ export default function EmisionDeSeleccionadas({
       [id]: { ...x[id], receptor: { ...x[id].receptor, ...d } },
     }));
   const editables = filas.filter((f) => !f.fija);
-  const aTodas = (medio: MedioDePago | "") =>
+  // Las que no traen medio de su fuente, menos las elegidas a mano.
+  const [aMano, setAMano] = useState<ReadonlySet<string>>(new Set());
+  const sinMedio = editables.filter((f) => !f.inicial.medio);
+  const porLlenar = sinMedio.filter((f) => !aMano.has(f.id));
+  const aLasQueFaltan = (medio: MedioDePago | "") =>
     setDatos((x) => {
       const n = { ...x };
-      for (const f of editables) n[f.id] = { ...n[f.id], medio };
+      for (const f of porLlenar) n[f.id] = { ...n[f.id], medio };
       return n;
     });
+  const elegirMedio = (id: string, medio: MedioDePago | "") => {
+    cambiar(id, { medio });
+    setAMano((x) => new Set(x).add(id));
+  };
 
   // La fila fija se lee de lo que trae (en Eventos cambia al armar o
   // corregir el documento); la editable, de lo que se cambió acá.
@@ -173,6 +184,14 @@ export default function EmisionDeSeleccionadas({
   const pendientes = filas.filter((f) => !resultados[f.id]);
   const listas = pendientes.filter((f) => !falta(f));
   const total = listas.reduce((s, f) => s + montoDeLaFila(f, datosDe(f)), 0);
+  const porMedio = MEDIOS_DE_PAGO.map((m) => {
+    const van = listas.filter((f) => !f.fija && datosDe(f).medio === m.value);
+    return {
+      ...m,
+      n: van.length,
+      monto: van.reduce((s, f) => s + montoDeLaFila(f, datosDe(f)), 0),
+    };
+  }).filter((m) => m.n > 0);
   const verbo = solicita ? "Solicitar" : "Emitir";
   const que = cuantos(listas.map((f) => datosDe(f).tipo));
   const anchos = editables.length > 0 ? ANCHOS_CON_CAMPOS : ANCHOS_DE_LECTURA;
@@ -249,25 +268,44 @@ export default function EmisionDeSeleccionadas({
     >
       <div className="space-y-3">
         {!terminada && editables.length > 0 && (
-          <div
-            role="group"
-            aria-label="Medio para todas"
-            className="flex items-center gap-2"
-          >
-            <span className="whitespace-nowrap text-sm text-gray-700">
-              Medio de pago para todas
-            </span>
-            <div className="w-56">
-              <SelectWithSearch
-                options={OPCIONES}
-                value=""
-                onChange={(v) => aTodas((v ?? "") as MedioDePago | "")}
-                placeholder="Aplicar a todas"
-                tamano="sm"
-                sinLimpiar
-                mostrarConteo={false}
-              />
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            {porMedio.length > 0 && (
+              <p
+                data-testid="por-medio"
+                className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-700"
+              >
+                {porMedio.map((m) => (
+                  <span key={m.value} className="whitespace-nowrap">
+                    {m.label} ({m.n}): <strong>{clp(m.monto)}</strong>
+                  </span>
+                ))}
+              </p>
+            )}
+            {porLlenar.length > 0 && (
+              <div
+                role="group"
+                aria-label="Medio para las que faltan"
+                className="flex items-center gap-2"
+              >
+                <span className="whitespace-nowrap text-sm text-gray-700">
+                  Medio para las que faltan ({porLlenar.length})
+                </span>
+                <div className="w-44">
+                  <SelectWithSearch
+                    options={OPCIONES}
+                    value=""
+                    onChange={(v) =>
+                      aLasQueFaltan((v ?? "") as MedioDePago | "")
+                    }
+                    placeholder="Elegir medio"
+                    tamano="sm"
+                    sinLimpiar
+                    mostrarConteo={false}
+                    disabled={enviando}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
         {/* Sin desplazamiento: la tabla mide lo que mide la ventana. */}
@@ -447,9 +485,7 @@ export default function EmisionDeSeleccionadas({
                               options={OPCIONES}
                               value={d.medio}
                               onChange={(v) =>
-                                cambiar(f.id, {
-                                  medio: (v ?? "") as MedioDePago | "",
-                                })
+                                elegirMedio(f.id, (v ?? "") as MedioDePago | "")
                               }
                               placeholder="Elegir"
                               tamano="sm"
@@ -457,6 +493,11 @@ export default function EmisionDeSeleccionadas({
                               mostrarConteo={false}
                               disabled={bloqueada}
                             />
+                            {f.inicial.medio && d.medio !== f.inicial.medio && (
+                              <span className="mt-0.5 block truncate text-xs font-semibold text-amber-800">
+                                Venía en {medioDe(f.inicial.medio)}
+                              </span>
+                            )}
                           </div>
                         )}
                       </td>

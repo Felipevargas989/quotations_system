@@ -4660,8 +4660,8 @@ propuesta: *"Ok, construirlo en el laboratorio"*.
   recepción, «Solicitar seleccionadas (N)», que deja una solicitud por
   cabaña.
 - **La ventana** (`EmisionEnTanda`): «¿Emitir N boletas por $X?» con
-  cabaña, huésped, monto, medio de pago («Medio de pago para todas» y
-  cambio por fila) y correo editable (el de Aloha). La fila sin correo
+  cabaña, huésped, monto, medio de pago («Medio de pago para todas», que
+  desde §9.94 solo llena las que faltan, y cambio por fila) y correo editable (el de Aloha). La fila sin correo
   válido o sin medio queda en ámbar con lo que le falta y no entra en la
   cuenta ni sale hasta completarla.
 - **La emisión** (`tanda.ts`): de a una con el mismo `POST
@@ -4761,8 +4761,8 @@ comportamientos y la misma navegabilidad"*.
   revisión, «Armando el documento…» en vez de «BelIA está armando…».
 - **Una sola ventana para Cabañas y Recepción** (`EmisionDeSeleccionadas`,
   con la tanda común `tanda.ts`): qué es, a quién, el documento (boleta o
-  factura, se cambia ahí mismo), el monto, el medio de pago (uno para todas
-  y por fila) y el correo; la factura abre debajo de su fila el RUT que
+  factura, se cambia ahí mismo), el monto, el medio de pago (el que
+  trae cada una, §9.94) y el correo; la factura abre debajo de su fila el RUT que
   llena el resto (`CamposDelReceptor`). La fila incompleta va en ámbar; se
   emite de a una con la emisión de siempre de su fuente y se detiene en la
   primera que falla. De fábrica, la cabaña sale boleta.
@@ -5232,3 +5232,22 @@ hacer nada, y cada motivo dice qué pasa al pasar el mouse.
 Eventos y las cabañas sin solicitud tienen un solo motivo y ya eran dos clics
 («No emitir» y «Sí, sacar»): siguen igual. Si se marcó por error «Ya está
 facturado», vuelve con «✓ Emitir» desde «Emitidos» (§9.84).
+
+### 9.94 Cada venta se emite con su medio de pago (1-1-2027; solo pantalla, sin migración)
+
+El 01-01 se emitieron 60 boletas juntas y cinco ventas que recepción había
+anotado en crédito salieron en débito: «Medio de pago para todas» pisaba lo
+anotado sin avisar, y la caja dejó de cuadrar por medio. Felipe: *"algunas
+eran débito, otras eran crédito… ¿cómo lo hago para que cada una tenga el
+medio de pago que corresponde?"*.
+
+1. Cada fila abre y sale con el medio que trae (recepción o Aloha).
+2. «Medio para las que faltan (N)» reemplaza a «Medio de pago para todas».
+   Solo llena las que no traen medio ni se eligieron a mano; si todas lo
+   traen, no aparece.
+3. Arriba se ve cuánto sale por cada medio, para compararlo con el cierre
+   antes de emitir.
+4. El medio anotado se cambia solo en su fila, que queda diciendo «Venía en
+   Crédito».
+
+**Dónde vive:** `EmisionDeSeleccionadas.tsx` (Cabañas y Recepción).
