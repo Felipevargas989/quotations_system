@@ -19,6 +19,7 @@ describe("los meses y montos de Contabilidad", () => {
     expect(rotuloDeMes("2026-12")).toBe("Dic 26");
     expect(estadoDelMes("2026-11", "2026-12")).toBe("real");
     expect(estadoDelMes("2026-12", "2026-12")).toBe("en curso");
+    expect(estadoDelMes("2026-12", "2027-01", ["2026-12"])).toBe("por cerrar");
     expect(estadoDelMes("2027-01", "2026-12")).toBe("forecast");
   });
 

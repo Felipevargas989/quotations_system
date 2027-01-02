@@ -52,6 +52,7 @@ const entrada = (): EntradaDelForecast => ({
     caja: [],
     ventasPorCotizacion: [],
     deudas: [],
+    cerrados: [],
   },
   eventos: [],
   cabanas: [],
@@ -97,6 +98,25 @@ describe('calcularForecast', () => {
     ];
     e.libros.ventasPorCotizacion = [{ numero: 7, neto: 600_000 }];
     expect(sumas(e, '4.01.01.01')).toEqual({ '2026-12': 400_000 });
+  });
+
+  it('un evento sin facturar sigue en su mes hasta que ese mes se cierra', () => {
+    const e = entrada();
+    e.hoy = '2027-01-02';
+    e.libros.dia = '2027-01-02';
+    e.libros.meses = [{ codigo: 'x', mes: '2026-11', saldo: 1 }];
+    e.eventos = [evento({ fecha: '2026-12-11', hasta: '2026-12-11' })];
+    expect(sumas(e, '4.01.01.01')).toEqual({ '2026-12': 1_000_000 });
+    // Se cobra de aquí en adelante, aunque la venta sea de diciembre.
+    expect(sumas(e, 'Eventos cobrados')).toEqual({ '2027-01': 1_190_000 });
+    e.libros.cerrados = ['2026-12'];
+    expect(sumas(e, '4.01.01.01')).toEqual({ '2027-01': 1_000_000 });
+    e.libros.cerrados = ['2026-12', '2027-01'];
+    expect(sumas(e, '4.01.01.01')).toEqual({ '2027-02': 1_000_000 });
+    // Antes del primer mes de los libros no hay dónde ponerla.
+    e.libros.cerrados = [];
+    e.eventos = [evento({ fecha: '2026-10-11', hasta: '2026-10-11' })];
+    expect(sumas(e, '4.01.01.01')).toEqual({ '2027-01': 1_000_000 });
   });
 
   it('lo por facturar va a su línea según los servicios, y suma lo mismo', () => {

@@ -84,6 +84,16 @@ describe("ver por mes, trimestre o año", () => {
     ]);
   });
 
+  it("lo pasado con algo por cerrar queda por cerrar, no en curso", () => {
+    const meses = ["2026-10", "2026-11", "2026-12", "2027-01"];
+    const estados = (ver: "mes" | "trimestre") =>
+      armarColumnas([0, 1, 2, 3], meses, "2027-01", ver, ["2026-12"]).map(
+        (x) => x.estado,
+      );
+    expect(estados("mes")).toEqual(["real", "real", "por cerrar", "en curso"]);
+    expect(estados("trimestre")).toEqual(["por cerrar", "en curso"]);
+  });
+
   it("un año completo es su número; uno a medias, sus meses", () => {
     const todo = { desde: "2026-01", hasta: "2027-05" };
     expect(columnas(todo, "anio").map((x) => x.nombre)).toEqual([

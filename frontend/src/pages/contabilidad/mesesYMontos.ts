@@ -23,11 +23,14 @@ export const rotuloDeMes = (mes: string): string => {
   return `${MESES[Number(m) - 1]} ${a.slice(2)}`;
 };
 
-export type EstadoDelMes = "real" | "en curso" | "forecast";
+/** «por cerrar»: ya pasó y todavía suma ventas por facturar (doc 29 §3.8). */
+export type EstadoDelMes = "real" | "por cerrar" | "en curso" | "forecast";
 export const estadoDelMes = (
   mes: string,
   enCurso: string | null,
+  porCerrar: readonly string[] = [],
 ): EstadoDelMes => {
+  if (porCerrar.includes(mes)) return "por cerrar";
   if (!enCurso || mes < enCurso) return "real";
   return mes === enCurso ? "en curso" : "forecast";
 };

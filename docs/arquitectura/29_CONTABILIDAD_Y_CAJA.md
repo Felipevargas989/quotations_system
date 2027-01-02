@@ -9,7 +9,7 @@ Una sección propia, solo del administrador, con el resultado, la caja y el bala
 ## 2. Decisiones
 
 1. **Mismas cuentas que Clay.** En 2026 se trabaja y se reclasifica en Clay; al migrar no se hace un plan nuevo.
-2. **Una sola línea de tiempo.** Un mes cerrado es lo real; el mes en curso, lo real más lo que falta; los de adelante, el forecast. La proyección guardada de un mes cerrado deja de contar.
+2. **Una sola línea de tiempo.** Un mes cerrado es lo real; el mes en curso, lo real más lo que falta; los de adelante, el forecast. Un mes que ya pasó guarda del forecast solo la venta por facturar, hasta que se cierra (§3.8).
 3. **El forecast es solo lo cerrado**: eventos aceptados y cabañas reservadas. Restaurante y laguna no se proyectan. Sin presupuesto anual contra el cual comparar.
 4. **Resultado sin IVA, caja con IVA.** Un evento se factura el día que se hace y se cobra 30 días después, descontando lo abonado.
 5. **El balance no se proyecta.** Llega hasta el mes en curso, con el resultado del año dentro del patrimonio.
@@ -112,7 +112,7 @@ Felipe, al rechazar una pantalla de cierre inventada: *"lo que te pedí fue que 
 - **«Descargar»** baja a Excel el período entero, no la página.
 - **No está de Clay**: el selector tributario o financiero (solo se cargan los libros financieros), el mayor para análisis y los centros de costo.
 
-El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas (§3.7); Cierre y Apertura por mes; asiento de apertura 2027 y Plan de Cuentas.
+El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas (§3.7); Cierre y Apertura por mes (§3.8); asiento de apertura 2027 y Plan de Cuentas.
 
 ### 3.7 Balance de 8 Columnas (02-01-2027, migración 293)
 
@@ -122,6 +122,16 @@ El de Clay, en su pestaña: sumas (débito y crédito), saldos (deudor y acreedo
 - **«Con provisiones»**: prendido suma los asientos de devengo (hoy, las vacaciones), como el Resultado. Apagado, da lo mismo que Clay.
 - **El resultado del período** cierra la tabla: los cuatro pares terminan iguales. Si no, la pantalla avisa.
 - La cuenta está en `frontend/src/pages/contabilidad/balance8.ts`, función pura con sus pruebas.
+
+### 3.8 Cierre y Apertura por mes (02-01-2027, migración 294)
+
+El de Clay, en su pestaña: una tarjeta por mes con «Cerrar Marzo» o «Abrir Marzo», el año arriba a la derecha y abajo el «Historial de Cambios» (quién, qué hizo y hace cuánto). Se puede abrir y cerrar las veces que haga falta.
+
+- **En un mes cerrado nadie agrega, cambia ni borra un asiento.** Lo cuida la base (`contabilidad_respeta_el_cierre`), venga de Eventia o de Clay. Cerrar no cambia ningún asiento.
+- **La carga de Clay deja igual los meses cerrados** y sus movimientos del banco sin asiento. Lo que el archivo traía distinto no entra: la pestaña dice cuántos asientos y de qué mes. Para tomarlo, se abre el mes y se cargan los libros de nuevo.
+- **Los eventos sin facturar se quedan en su mes.** Antes, al cargar los libros en enero, la venta de diciembre por facturar pasaba a enero. Ahora sigue en diciembre, con la etiqueta «Por cerrar», hasta que diciembre se cierra; entonces pasa al primer mes abierto. Cambia solo la venta: la cobranza y el IVA siguen corriendo de hoy en adelante.
+- De un mes que ya pasó, el resto del forecast no cuenta: sus gastos son los de los libros. La regla está en `contabilidad_proyeccion_vigente`.
+- **Propio de Eventia:** un mes que todavía no empieza no se puede cerrar, porque borraría su forecast.
 
 ## 4. Lo que el balance todavía no trae
 
@@ -135,7 +145,7 @@ El capital de la empresa, los bienes (la política de la casa manda todo a gasto
 
 1. ~~Forecast calculado cada día desde Eventia y Aloha~~: hecho, §3.1.
 2. Lectura automática de Clay (falta su llave en el motor).
-3. Cerrar el mes con un botón, guardando el forecast para comparar.
+3. ~~Cerrar el mes con un botón~~: §3.8. Guardar el forecast para comparar, después.
 4. Banco directo (Fintoc u otra), conciliación y asientos en Eventia, y salida de Clay.
 
 ## 7. El menú fijo y Finanzas (28-12-2026)

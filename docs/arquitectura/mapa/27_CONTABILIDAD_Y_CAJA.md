@@ -12,6 +12,7 @@ Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-1
 | `frontend/src/pages/contabilidad/periodos.ts` y `SelectorDePeriodo.tsx` | Qué período se mira, sus flechas y cómo se juntan los meses en trimestres o años (con pruebas; doc 29 §3.3) |
 | `frontend/src/pages/contabilidad/LibroMayor.tsx`, `LibroDiario.tsx`, `PiezasDeLibro.tsx`, `libros.ts` y `useBusca.ts` | El Libro Mayor y el Libro Diario, el asiento abierto y el Excel (doc 29 §3.6; `libros.ts`, con pruebas) |
 | `frontend/src/pages/contabilidad/BalanceDe8Columnas.tsx` y `balance8.ts` | El Balance de 8 Columnas (doc 29 §3.7; `balance8.ts`, con pruebas) |
+| `frontend/src/pages/contabilidad/CierreContable.tsx`, `cierre.ts` y `api-rest/src/contabilidad/cierres.ts` | El Cierre y Apertura por mes (doc 29 §3.8; `cierre.ts`, con pruebas) |
 | `api-rest/src/contabilidad/libros.ts` | Limpia lo que se busca en los libros (con pruebas) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
 | `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
@@ -39,6 +40,8 @@ Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-1
 | `GET /contabilidad/diario` | permiso `contabilidad` | Los asientos en orden de fecha (`desde`, `hasta`, `busca`, `limite`, `salto`) |
 | `GET /contabilidad/balance8` | permiso `contabilidad` | Lo movido en cada cuenta (`desde`, `hasta`, `provisiones`: `si` o `no`) y el saldo de los bancos |
 | `GET /contabilidad/asientos/:id` | permiso `contabilidad` | Un asiento entero |
+| `GET /contabilidad/cierres` | permiso `contabilidad` | Los meses cerrados, el historial y lo que la última carga traía distinto en ellos |
+| `POST /contabilidad/cierres` | permiso `contabilidad` | Cierra o abre un mes (`mes`, `cerrar`) y calcula el forecast de nuevo |
 | `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
 | `GET /banco` | permiso `contabilidad` | Los saldos y lo que falta cruzar, con su propuesta |
 | `GET /banco/por-pagar` | permiso `contabilidad` | Las facturas recibidas con saldo |
@@ -67,6 +70,8 @@ Migración 292 (solo funciones): `contabilidad_mayor`, `contabilidad_diario`, `c
 
 Migración 293 (solo una función): `contabilidad_balance8`.
 
+Migración 294: `contabilidad_cierres` (el historial; vale la última fila de cada mes), la vista `contabilidad_meses_cerrados`, `contabilidad_cargas.distintos`, y las funciones `contabilidad_cerrar_mes`, `contabilidad_ver_cierres`, `contabilidad_proyeccion_vigente` y `contabilidad_respeta_el_cierre` (el candado, en `contabilidad_asientos` y `contabilidad_lineas`). Rehace `contabilidad_panel`, `contabilidad_detalle` y `contabilidad_cargar`.
+
 ## 4. Zonas de riesgo
 
 - **Si tocas** `calculo.ts` de impuestos, **se afecta** cada mes siguiente, **porque** el saldo a favor se arrastra.
@@ -83,7 +88,9 @@ Migración 293 (solo una función): `contabilidad_balance8`.
 - **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
 - **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
 - **Si tocas** `saldo_inicial` de un banco, **se afecta** el saldo del Libro Mayor además del Balance, **porque** los dos parten de ahí.
-- La carga borra y vuelve a escribir los asientos del origen `clay`, los movimientos sin asiento y la proyección completa. Lo de origen `eventia` no se toca.
+- **Si escribes** un asiento desde una función nueva, **se afecta** el cierre, **porque** la base lo rechaza (P0001) cuando el mes está cerrado: muestra ese mensaje.
+- **Si tocas** `contabilidad_proyeccion_vigente`, **se afectan** el Resultado y su detalle, **porque** los dos leen de ahí qué parte del forecast cuenta.
+- La carga borra y vuelve a escribir los asientos del origen `clay` y los movimientos sin asiento de los meses abiertos, y la proyección completa. Lo de origen `eventia` no se toca.
 - No es el Dashboard financiero (mapa 13): ese cuenta eventos y cuotas de Eventia; este, los libros.
 
 ## El menú (28-12-2026)

@@ -19,6 +19,7 @@ import type { User } from 'src/users/entities/user.entity';
 import { ContabilidadService } from './contabilidad.service';
 import {
   Balance8Dto,
+  CerrarMesDto,
   DetalleDto,
   LibroDiarioDto,
   LibroMayorDto,
@@ -74,6 +75,22 @@ export class ContabilidadController {
   @Get('asientos/:id')
   asiento(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.asiento(user.company_id, id);
+  }
+
+  /** Qué meses están cerrados y quién los cerró o abrió (doc 29 §3.8). */
+  @Get('cierres')
+  cierres(@CurrentUser() user: User) {
+    return this.service.cierres(user.company_id);
+  }
+
+  @Post('cierres')
+  cerrarMes(@CurrentUser() user: User, @Body() dto: CerrarMesDto) {
+    return this.service.cerrarMes(
+      user.company_id,
+      dto.mes,
+      dto.cerrar,
+      user.email,
+    );
   }
 
   /** Cuándo se le paga a un proveedor (doc 29 §3.2). */

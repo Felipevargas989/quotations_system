@@ -25,7 +25,11 @@ export type DatosDelPanel = {
   caja: ({ linea: string } & PorMes)[];
   /** Movimientos del banco que todavía no tienen asiento. */
   sinAsiento: ({ codigo: string } & PorMes)[];
+  /** Solo la que cuenta (`contabilidad_proyeccion_vigente`, doc 29 §3.8): de
+   *  un mes que ya pasó, la venta por facturar; de uno cerrado, nada. */
   proyeccion: ({ tipo: 'resultado' | 'caja'; clave: string } & PorMes)[];
+  /** Los meses cerrados, en orden. */
+  cerrados: string[];
   carga: { origen: string; asientos: number; hechaEn: string } | null;
 };
 
@@ -46,6 +50,8 @@ export type Grupo = Fila & { esTotal?: boolean; filas: Fila[] };
 export type Panel = {
   meses: string[];
   mesEnCurso: string | null;
+  /** Ya pasaron, siguen abiertos y suman ventas por facturar. */
+  porCerrar: string[];
   carga: DatosDelPanel['carga'];
   resultado: Grupo[];
   caja: {
@@ -199,10 +205,7 @@ export function armarPanel(d: DatosDelPanel): Panel {
       ? mesEnChile(d.carga.hechaEn)
       : reales[reales.length - 1]
     : null;
-  const proyeccion = d.proyeccion.filter(
-    // Un mes cerrado es lo real: su proyección ya no cuenta.
-    (p) => mesEnCurso !== null && p.mes >= mesEnCurso,
-  );
+  const proyeccion = mesEnCurso ? d.proyeccion : [];
   const todos = [
     ...reales,
     ...proyeccion.map((p) => p.mes),
@@ -469,6 +472,12 @@ export function armarPanel(d: DatosDelPanel): Panel {
   return {
     meses,
     mesEnCurso,
+    porCerrar: meses.filter(
+      (m) =>
+        mesEnCurso !== null &&
+        m < mesEnCurso &&
+        proyeccion.some((p) => p.mes === m && Number(p.monto)),
+    ),
     carga: d.carga,
     resultado: resultado.map(limpio),
     caja: {

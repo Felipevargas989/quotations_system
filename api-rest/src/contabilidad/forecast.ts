@@ -111,6 +111,8 @@ export type LibrosDelForecast = {
   /** Ventas sin factura ya anotadas, neto, por número de cotización. */
   ventasPorCotizacion: { numero: number; neto: number }[];
   deudas: { clave: string; nombre: string; monto: number }[];
+  /** Los meses cerrados: no reciben nada más. */
+  cerrados: string[];
 };
 
 export type EntradaDelForecast = {
@@ -163,6 +165,7 @@ export const sumarMeses = (mes: string, n: number): string => {
   return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
 };
 const mayor = (a: string, b: string) => (a > b ? a : b);
+const menor = (a: string, b: string) => (a < b ? a : b);
 const porCiento = (x: number) =>
   `${(x * 100).toLocaleString('es-CL', { maximumFractionDigits: 1 })} %`;
 
@@ -225,12 +228,12 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
   /** Lo que falta para llegar a lo esperado (ambos son gastos). */
   const falta = (esperado: number, yaVa: number) =>
     esperado < 0 ? Math.min(0, esperado - Math.min(0, yaVa)) : 0;
-  const cerrados = [
+  const pasados = [
     ...new Set([...libros.meses, ...libros.caja].map((x) => x.mes)),
   ].filter((m) => m < base && m >= sumarMeses(base, -12));
   const promedio = (valor: (mes: string) => number) =>
-    cerrados.length
-      ? cerrados.reduce((s, m) => s + valor(m), 0) / cerrados.length
+    pasados.length
+      ? pasados.reduce((s, m) => s + valor(m), 0) / pasados.length
       : 0;
 
   // ── Ventas: lo que falta por facturar y no está en los libros.
@@ -240,11 +243,19 @@ export function calcularForecast(e: EntradaDelForecast): FilaDelForecast[] {
   const ivaVentas = new Map<string, number>();
   const conIva = (mes: string, neto: number) =>
     ivaVentas.set(mes, (ivaVentas.get(mes) ?? 0) + neto * IVA);
+  // La venta es del mes del evento aunque ya haya pasado; con ese mes cerrado,
+  // del primero que siga abierto. Lo anterior a los libros va al mes en curso.
+  const primero = libros.meses.map((m) => m.mes).reduce(menor, base);
+  const mesDeVenta = (fecha: string) => {
+    let mes = mesDe(fecha) < primero ? base : mesDe(fecha);
+    while (libros.cerrados.includes(mes)) mes = sumarMeses(mes, 1);
+    return mes;
+  };
   for (const v of e.eventos) {
     const bruto = v.porFacturar - (anotado.get(v.numero) ?? 0);
     // Menos de mil pesos es redondeo.
     if (bruto < 1000) continue;
-    const mes = mayor(base, mesDe(v.fecha));
+    const mes = mesDeVenta(v.fecha);
     const nombre = `${v.numero} · ${v.cliente}`;
     const neto = bruto / (1 + IVA);
     for (const [cuenta, x] of repartirEvento(neto, v.personas, v.servicios))

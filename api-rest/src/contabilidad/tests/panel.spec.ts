@@ -44,10 +44,10 @@ const datos = (): DatosDelPanel => ({
   ],
   sinAsiento: [{ codigo: 'banco', mes: '2026-12', monto: -5 }],
   proyeccion: [
-    { tipo: 'resultado', clave: 'ventas', mes: '2026-12', monto: 999 },
     { tipo: 'resultado', clave: 'ventas', mes: '2027-01', monto: 30 },
     { tipo: 'caja', clave: 'Eventos cobrados', mes: '2027-02', monto: 70 },
   ],
+  cerrados: [],
   carga: { origen: 'clay', asientos: 3, hechaEn: '2027-01-10T12:00:00Z' },
 });
 
@@ -66,7 +66,23 @@ describe('el panel de contabilidad', () => {
     expect(p.meses).toEqual(['2026-12', '2027-01', '2027-02']);
   });
 
-  it('un mes cerrado es lo real; el mes en curso suma lo que falta', () => {
+  it('un mes que pasó y trae ventas por facturar queda por cerrar', () => {
+    expect(p.porCerrar).toEqual([]);
+    const d = datos();
+    d.proyeccion.push({
+      tipo: 'resultado',
+      clave: 'ventas',
+      mes: '2026-12',
+      monto: 7,
+    });
+    const q = armarPanel(d);
+    expect(q.porCerrar).toEqual(['2026-12']);
+    expect(q.resultado[0].valores).toEqual([107, 40, 0]);
+    // El balance sigue siendo solo lo anotado.
+    expect(q.balance.totalActivo).toEqual(p.balance.totalActivo);
+  });
+
+  it('lo pasado es lo real; el mes en curso suma lo que falta', () => {
     expect(p.mesEnCurso).toBe('2027-01');
     expect(seccion('ingresos')).toEqual([100, 40, 0]);
     expect(seccion('costo_directo')).toEqual([-40, 0, 0]);
@@ -125,6 +141,7 @@ describe('el panel de contabilidad', () => {
       caja: [],
       sinAsiento: [],
       proyeccion: [],
+      cerrados: [],
       carga: null,
     });
     expect(vacio.meses).toEqual([]);

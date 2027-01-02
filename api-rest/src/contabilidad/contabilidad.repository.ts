@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { Cierres } from './cierres';
 import type {
   AsientoCompleto,
   Balance8,
@@ -128,6 +129,35 @@ export class ContabilidadRepository {
     return data as AsientoCompleto | null;
   }
 
+  async cierres(companyId: number): Promise<Cierres> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_ver_cierres',
+      { p_company: companyId },
+    );
+    if (error) throw this.falla('leer los cierres', error);
+    return data as Cierres;
+  }
+
+  /** Falso si el mes ya estaba así. */
+  async cerrarMes(
+    companyId: number,
+    mes: string,
+    cerrar: boolean,
+    por: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_cerrar_mes',
+      {
+        p_company: companyId,
+        p_mes: `${mes}-01`,
+        p_cerrar: cerrar,
+        p_por: por,
+      },
+    );
+    if (error) throw this.falla(cerrar ? 'cerrar' : 'abrir', error);
+    return data as boolean;
+  }
+
   async cargar(
     companyId: number,
     origen: string,
@@ -141,8 +171,11 @@ export class ContabilidadRepository {
     return data as number;
   }
 
-  private falla(que: string, error: { message: string }): Error {
+  private falla(que: string, error: { message: string; code?: string }): Error {
     this.logger.error({ error }, `Contabilidad: no se pudo ${que}`);
+    // P0001 = una regla de la base (un mes cerrado, un asiento descuadrado):
+    // su mensaje es para la persona.
+    if (error.code === 'P0001') return new BadRequestException(error.message);
     return new Error(error.message);
   }
 }

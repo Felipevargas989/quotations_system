@@ -11,6 +11,7 @@ import {
 } from "../../services/contabilidad.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import BalanceDe8Columnas from "./BalanceDe8Columnas";
+import CierreContable from "./CierreContable";
 import GraficoDeCaja from "./GraficoDeCaja";
 import LibroDiario from "./LibroDiario";
 import LibroMayor from "./LibroMayor";
@@ -39,12 +40,13 @@ const PESTANAS = [
   { id: "balance8", nombre: "Balance 8 Columnas" },
   { id: "mayor", nombre: "Libro Mayor" },
   { id: "diario", nombre: "Libro Diario" },
+  { id: "cierre", nombre: "Cierre / Apertura" },
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
-/** Las que van por mes; los libros van movimiento a movimiento. */
-type PorMes = Exclude<Pestana, "balance8" | "mayor" | "diario">;
+/** Las que van en columnas, un mes al lado del otro. */
+type PorMes = "resultado" | "caja" | "balance";
 const vaPorMes = (p: Pestana): p is PorMes =>
-  !["balance8", "mayor", "diario"].includes(p);
+  ["resultado", "caja", "balance"].includes(p);
 
 /** Desde aquí se avisa que los libros están atrasados. */
 const DIAS_DE_LIBROS = 7;
@@ -70,6 +72,8 @@ const EXPLICA: Record<Pestana, string> = {
     "Los movimientos de una cuenta en el período elegido arriba. Toca el número para abrir el asiento. Un saldo en menos es lo que se debe o lo vendido.",
   diario:
     "Todos los asientos del período elegido arriba. Toca una cuenta para ir a su Libro Mayor.",
+  cierre:
+    "En un mes cerrado nadie agrega, cambia ni borra asientos, tampoco la carga de Clay. Los eventos sin facturar de un mes que pasó siguen en él hasta que lo cierras. Se puede abrir y cerrar las veces que quieras.",
 };
 
 const deGrupos = (grupos: readonly Grupo[]): FilaDeTabla[] =>
@@ -217,7 +221,7 @@ function BotonDeCarga({ principal }: { readonly principal?: boolean }) {
 
 function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
   const { meses, mesEnCurso, caja, balance, resultado, carga } = panel;
-  const { forecastEn, cuentas } = panel;
+  const { forecastEn, cuentas, porCerrar } = panel;
   const hoy = mesEnCurso ?? meses[meses.length - 1];
   const [periodo, setPeriodo] = useState<Periodo>(() => alrededorDe(hoy));
   const [verPor, setVerPor] = useState<VerPor>("mes");
@@ -239,7 +243,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
   const delBalance = elegidos.filter((i) => i < hastaHoy);
   const recorta = (v: readonly number[]) => elegidos.map((i) => v[i]);
   const columnasDe = (lugares: readonly number[]) =>
-    armarColumnas(lugares, meses, mesEnCurso, verPor);
+    armarColumnas(lugares, meses, mesEnCurso, verPor, porCerrar);
   const de = (clave: string) =>
     resultado.find((g) => g.clave === clave)?.valores ?? meses.map(() => 0);
 
@@ -258,17 +262,22 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
     caja.saldo[b] < caja.saldo[a] ? b : a,
   );
 
-  // Cuánto de la cifra ya pasó y cuánto es del mes en curso en adelante.
-  const cerrados = elegidos.filter((i) => !porVenir.includes(i));
+  // Cuánto de la cifra es definitivo y cuánto se puede mover: lo del primer
+  // mes por cerrar en adelante o, si no hay, lo del mes en curso.
+  const abierto = porCerrar[0] ?? mesEnCurso;
+  const movibles = elegidos.filter((i) => !abierto || meses[i] >= abierto);
+  const reales = elegidos.filter((i) => !movibles.includes(i));
   const reparte = (v: readonly number[]) => {
-    if (!porVenir.length) return "Todo cerrado";
-    if (!cerrados.length)
+    if (!movibles.length) return "Todo real";
+    if (!reales.length && meses[elegidos[0]] === porCerrar[0])
+      return porVenir.length ? "Por cerrar y forecast" : "Por cerrar";
+    if (!reales.length)
       return meses[elegidos[0]] === mesEnCurso
         ? "Mes en curso y forecast"
         : "Todo forecast";
     const de = (lugares: number[]) =>
       enMillones(suma(lugares.map((i) => v[i])));
-    return `Cerrado ${de(cerrados)} · Desde ${rotuloDeMes(meses[porVenir[0]]).slice(0, 3).toLowerCase()} ${de(porVenir)}`;
+    return `Real ${de(reales)} · Desde ${rotuloDeMes(meses[movibles[0]]).slice(0, 3).toLowerCase()} ${de(movibles)}`;
   };
 
   const descuadre = balance.totalActivo.findIndex(
@@ -464,6 +473,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
             onAsiento={setAsiento}
           />
         )}
+        {pestana === "cierre" && <CierreContable meses={meses} hoy={hoy} />}
         {asiento && (
           <VerAsiento
             id={asiento}

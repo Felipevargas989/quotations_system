@@ -99,6 +99,14 @@ export const nombreDelPeriodo = (p: Periodo, hoy: string): string => {
   return p.desde === sumarMeses(hoy, 1) ? "Próximo mes" : "Mes elegido";
 };
 
+/** Todo pasado, con algo por cerrar, sigue por cerrar. */
+const juntos = (suyos: readonly EstadoDelMes[]): EstadoDelMes => {
+  if (suyos.every((e) => e === suyos[0])) return suyos[0];
+  return suyos.some((e) => e === "en curso" || e === "forecast")
+    ? "en curso"
+    : "por cerrar";
+};
+
 /** Junta los meses elegidos en columnas. Un trimestre o un año a medias dice
  *  qué meses trae: nunca pasa por completo. */
 export const armarColumnas = (
@@ -106,6 +114,7 @@ export const armarColumnas = (
   meses: readonly string[],
   mesEnCurso: string | null,
   verPor: VerPor,
+  porCerrar: readonly string[] = [],
 ): Columna[] => {
   const grupos = new Map<string, number[]>();
   for (const i of indices) {
@@ -119,16 +128,17 @@ export const armarColumnas = (
   return [...grupos.values()].map((lugares) => {
     const desde = meses[lugares[0]];
     const hasta = meses[lugares[lugares.length - 1]];
-    const suyos = lugares.map((i) => estadoDelMes(meses[i], mesEnCurso));
+    const suyos = lugares.map((i) =>
+      estadoDelMes(meses[i], mesEnCurso, porCerrar),
+    );
     let nombre = rotuloDeRango(desde, hasta);
     if (verPor === "trimestre" && lugares.length === 3)
       nombre = rotuloDeTrimestre(desde);
     if (verPor === "anio" && lugares.length === 12) nombre = desde.slice(0, 4);
-    const parejo = suyos.every((e) => e === suyos[0]);
     return {
       indices: lugares,
       nombre,
-      estado: parejo ? suyos[0] : "en curso",
+      estado: juntos(suyos),
     };
   });
 };

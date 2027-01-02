@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -45,6 +46,16 @@ class MesesDto {
 
   @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)
   hasta: string;
+}
+
+export class CerrarMesDto {
+  /** «2026-12» */
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)
+  mes: string;
+
+  /** Falso lo abre de nuevo. */
+  @IsBoolean()
+  cerrar: boolean;
 }
 
 export class Balance8Dto extends MesesDto {

@@ -38,6 +38,8 @@ export type CuentasDeHoy = {
 export type PanelDeContabilidad = {
   meses: string[];
   mesEnCurso: string | null;
+  /** Ya pasaron, siguen abiertos y suman ventas por facturar (§3.8). */
+  porCerrar: string[];
   carga: { origen: string; asientos: number; hechaEn: string } | null;
   /** Cuándo se calculó el forecast; nulo si viene en el archivo. */
   forecastEn?: string | null;
@@ -191,3 +193,27 @@ export const getBalance8 = (pedido: {
   provisiones: "si" | "no";
 }): Promise<Balance8> =>
   apiRequest(`${API_ROUTES.CONTABILIDAD}/balance8`, "GET", undefined, pedido);
+
+/** Cierre y Apertura por mes (doc 29 §3.8). */
+export type Cierres = {
+  cerrados: string[];
+  /** Del último cambio al primero; `cerro` falso es que lo abrió. */
+  historial: {
+    id: number;
+    mes: string;
+    cerro: boolean;
+    por: string;
+    en: string;
+  }[];
+  /** Lo que la última carga traía distinto en un mes cerrado. */
+  distintos: { mes: string; cuantos: number }[];
+};
+
+export const getCierres = (): Promise<Cierres> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/cierres`, "GET");
+
+export const cerrarMes = (cambio: {
+  mes: string;
+  cerrar: boolean;
+}): Promise<Cierres> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/cierres`, "POST", cambio);

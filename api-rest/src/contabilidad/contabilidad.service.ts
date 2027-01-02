@@ -13,7 +13,7 @@ import type {
 } from './dto';
 import { ForecastService } from './forecast.service';
 import { limpiarBusqueda, type PedidoDeLibro } from './libros';
-import { armarPanel, type Panel } from './panel';
+import { armarPanel, mesEnChile, type Panel } from './panel';
 import { RepartoService } from './reparto.service';
 
 /** El archivo que arma la lectura de Clay: el plan, los asientos, los
@@ -86,6 +86,25 @@ export class ContabilidadService {
     const asiento = await this.repo.asiento(companyId, id);
     if (!asiento) throw new NotFoundException('Ese asiento ya no existe.');
     return asiento;
+  }
+
+  cierres(companyId: number) {
+    return this.repo.cierres(companyId);
+  }
+
+  /** Cierra o abre un mes. El forecast se calcula de nuevo: la venta por
+   *  facturar de un mes cerrado pasa al primero que siga abierto. */
+  async cerrarMes(
+    companyId: number,
+    mes: string,
+    cerrar: boolean,
+    por: string,
+  ) {
+    if (cerrar && mes > mesEnChile(new Date().toISOString()))
+      throw new BadRequestException('Ese mes todavía no empieza.');
+    if (await this.repo.cerrarMes(companyId, mes, cerrar, por))
+      await this.forecast.alDia(companyId, true);
+    return this.repo.cierres(companyId);
   }
 
   mesDePago(companyId: number, clave: string, mes: string) {

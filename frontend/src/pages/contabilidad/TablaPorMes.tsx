@@ -27,14 +27,22 @@ export type FilaDeTabla =
 
 const ETIQUETA: Record<EstadoDelMes, string> = {
   real: "text-gray-500",
-  "en curso": "rounded-full bg-amber-100 px-1.5 text-amber-800",
+  "por cerrar": "rounded-full bg-amber-100 px-1.5 text-amber-800",
+  "en curso": "rounded-full bg-blue-100 px-1.5 text-blue-800",
   forecast: "rounded-full bg-purple-100 px-1.5 text-purple-800",
 };
 const CELDA: Record<EstadoDelMes, string> = {
   real: "",
+  "por cerrar": "",
   // La línea de hoy: a la izquierda lo cerrado, a la derecha lo que viene.
   "en curso": "border-l-2 border-l-blue-500",
   forecast: "bg-purple-50/50",
+};
+const NOMBRE: Record<EstadoDelMes, string> = {
+  real: "Real",
+  "por cerrar": "Por cerrar",
+  "en curso": "En curso",
+  forecast: "Forecast",
 };
 const TOTAL = "bg-blue-50";
 const PRIMERA = "sticky left-0 z-10 text-left whitespace-nowrap pr-4";
@@ -291,13 +299,7 @@ export default function TablaPorMes({
               >
                 {c.nombre}
                 <span className="block text-[11px] font-medium">
-                  <span className={ETIQUETA[c.estado]}>
-                    {c.estado === "real"
-                      ? "Real"
-                      : c.estado === "en curso"
-                        ? "En curso"
-                        : "Forecast"}
-                  </span>
+                  <span className={ETIQUETA[c.estado]}>{NOMBRE[c.estado]}</span>
                 </span>
               </th>
             ))}
