@@ -20,6 +20,7 @@ import { matchesSearch } from "../../utils/searchMatch";
 import { LLAVE_POR_FACTURAR, usePorFacturar } from "./consultas";
 import { LLAVE_NOTAS_DE_VENTA } from "./llaveDeLasNotasDeVenta";
 import { aprobadasDe, porClave } from "./revisables";
+import { enBloques, type BloqueDeEventos } from "./bloquesDeEventos";
 import CajaDePendientes from "./CajaDePendientes";
 import NoEmitirVarias from "./NoEmitirVarias";
 import {
@@ -154,9 +155,12 @@ const coincide = (e: EventoPorFacturar, texto: string): boolean =>
   );
 
 export default function PorFacturar({
+  bloque,
   limite,
   marcar: devuelto = null,
 }: {
+  /** §9.95: solo los de ese bloque; sin él, todos. */
+  readonly bloque?: BloqueDeEventos;
   /** §9.74: dentro de la franja, lo más antiguo primero; con número, solo
    *  esos. */
   readonly limite?: number | null;
@@ -185,9 +189,12 @@ export default function PorFacturar({
   useEffect(() => {
     if (devuelto) setMarcados((m) => new Set(m).add(devuelto));
   }, [devuelto]);
-  const eventos = lista.data?.eventos ?? [];
   // §9.48: lo aprobado que espera, por lo que se revisa de cada evento.
   const aprobadas = lista.data?.aprobadas ?? [];
+  const todosLosEventos = lista.data?.eventos ?? [];
+  const eventos = bloque
+    ? enBloques(todosLosEventos, aprobadas)[bloque]
+    : todosLosEventos;
   const guardadas = porClave(aprobadas);
   const filtrados = eventos.filter((e) => coincide(e, buscar));
   const visibles =

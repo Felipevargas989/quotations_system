@@ -14,6 +14,7 @@ import { juntar, porHacer } from "./pendientesDeCabana";
 import { LLAVE_COBROS } from "./cobros";
 import { LLAVE_CABANAS, useCabanasPorBoletear } from "./cabanas";
 import { usePorFacturar } from "./consultas";
+import { enBloques, ultimoDia, type BloqueDeEventos } from "./bloquesDeEventos";
 import FacturaNueva from "./FacturaNueva";
 import LetreroDelAmbiente from "./LetreroDelAmbiente";
 import ListaDeDocumentos from "./ListaDeDocumentos";
@@ -97,6 +98,12 @@ interface Abierto {
 /** El id de la solicitud, como número (nulo si no hay). */
 const numeroSi = (id: string | null) => (id == null ? null : Number(id));
 
+const BLOQUES_DE_EVENTOS = [
+  { bloque: "hoy", que: "Eventos de hoy", tono: "verde" },
+  { bloque: "pendientes", que: "Por facturar", tono: "ambar" },
+  { bloque: "proximos", que: "Próximos eventos", tono: "azul" },
+] as const;
+
 export default function FacturacionPage() {
   const queryClient = useQueryClient();
   const { permisos, userRole, user } = useAuth();
@@ -141,7 +148,13 @@ export default function FacturacionPage() {
   // entra.
   const hoy = useEmitidasHoy();
   const porFacturar = usePorFacturar(conEventos);
-  const pendientes = conEventos ? (porFacturar.data?.eventos.length ?? 0) : 0;
+  // §9.95: los mismos tres bloques de Cabañas. Los próximos no cuentan como
+  // pendientes.
+  const eventosEn = enBloques(
+    conEventos ? (porFacturar.data?.eventos ?? []) : [],
+    porFacturar.data?.aprobadas,
+  );
+  const pendientes = eventosEn.hoy.length + eventosEn.pendientes.length;
   // Doc 26 §4: lo pagado en Aloha por boletear, con el permiso de boletas.
   const conBoletas = permisos.includes("boletas");
   const cabanas = useCabanasPorBoletear(conBoletas);
@@ -169,11 +182,8 @@ export default function FacturacionPage() {
       ).length
     : 0;
   // §9.74: lo que dice la línea de cada franja.
-  const franjaEventos = resumenDe(
-    conEventos ? (porFacturar.data?.eventos ?? []) : [],
-    (e) => e.queda,
-    (e) => e.fecha,
-  );
+  const franjaDe = (b: BloqueDeEventos) =>
+    resumenDe(eventosEn[b], (e) => e.queda, ultimoDia);
   const franjaDeSolicitudes = resumenDe(
     solicitudesDe("cabanas"),
     (x) => x.total,
@@ -236,7 +246,7 @@ export default function FacturacionPage() {
     setDevuelta((d) => ({ nota: n, vez: (d?.vez ?? 0) + 1 }));
     toast.success(
       n.origen === "eventos"
-        ? "Volvió a «Por facturar», marcada para emitir."
+        ? "Volvió a los eventos por emitir, marcada."
         : n.pestana === "cabanas"
           ? "Volvió a «Pendientes de boleta o factura», marcada para emitir."
           : "Volvió a «Por aprobar», marcada para emitir.",
@@ -394,16 +404,31 @@ export default function FacturacionPage() {
               siempre en lo emitido. La `key` la cierra al cambiar de
               pestaña. */}
           {pestana === "eventos" && conEventos && (
-            <FranjaDePendientes
-              key="eventos"
-              que="Por facturar"
-              {...franjaEventos}
-              abrir={abrirSi("eventos")}
-            >
-              {(limite) => (
-                <PorFacturar limite={limite} marcar={marcarSi("eventos")} />
-              )}
-            </FranjaDePendientes>
+            <>
+              {BLOQUES_DE_EVENTOS.map(({ bloque, que, tono }) => {
+                // §9.84: lo que volvió de una nota de venta abre solo su
+                // bloque.
+                const suya = marcarSi("eventos");
+                const esDeAqui = eventosEn[bloque].some((e) => e.id === suya);
+                return (
+                  <FranjaDePendientes
+                    key={bloque}
+                    que={que}
+                    tono={tono}
+                    {...franjaDe(bloque)}
+                    abrir={esDeAqui ? abrirSi("eventos") : 0}
+                  >
+                    {(limite) => (
+                      <PorFacturar
+                        bloque={bloque}
+                        limite={limite}
+                        marcar={esDeAqui ? suya : null}
+                      />
+                    )}
+                  </FranjaDePendientes>
+                );
+              })}
+            </>
           )}
           {/* Doc 26 §7.4: la misma pantalla para recepción y quien emite;
               lo solicitado, en la fila de su cabaña. */}
