@@ -105,6 +105,63 @@ describe('Lo que Bela propone de una OC', () => {
     ]);
   });
 
+  // §9.96: la OC 3800039856 de FEPASA (#411) imprime «Valor total Sin Iva
+  // 12.713.866» y nada más. Quedó como total, y Eventia no dejaba emitir la
+  // factura de $15.129.501.
+  describe('la OC que trae solo el neto', () => {
+    const FEPASA = {
+      ...LEIDA,
+      numero: '3800039856',
+      lineas: [
+        {
+          descripcion: 'Día Fepasa Bío Bío',
+          cantidad: 1,
+          precio_unitario: 12713866,
+        },
+      ],
+      precios_con_iva: false,
+      neto: 12713866,
+      iva: 0,
+    };
+
+    it.each([
+      ['el neto repetido como total', 12713866],
+      ['sin total', 0],
+    ])('%s: el total lleva su IVA', (_caso, total) => {
+      const leido = propuestaDeLaLectura({ ...FEPASA, total }, VALLE_DEL_SOL);
+      expect(leido?.propuesta).toMatchObject({
+        neto: 12713866,
+        iva: 2415635,
+        total: 15129501,
+      });
+      expect(leido?.propuesta.lineas).toHaveLength(1);
+      expect(leido?.avisos).toEqual([
+        'La OC trae solo el neto (12713866): con IVA son 15129501. Revísalo.',
+      ]);
+    });
+
+    it('si los precios ya incluyen el IVA, no se le suma otra vez', () => {
+      const leido = propuestaDeLaLectura(
+        { ...FEPASA, total: 12713866, precios_con_iva: true },
+        VALLE_DEL_SOL,
+      );
+      expect(leido?.propuesta.total).toBe(12713866);
+    });
+
+    it('la que trae neto, IVA y total queda tal cual', () => {
+      const leido = propuestaDeLaLectura(
+        { ...LEIDA, neto: 1046218, iva: 198781, total: 1244999 },
+        VALLE_DEL_SOL,
+      );
+      expect(leido?.propuesta).toMatchObject({
+        neto: 1046218,
+        iva: 198781,
+        total: 1244999,
+      });
+      expect(leido?.avisos).toEqual([]);
+    });
+  });
+
   it('lo que falta se pide, y un N° de más de 18 se avisa', () => {
     const leido = propuestaDeLaLectura(
       {
