@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  contraparteDelLibro,
   diarioEnExcel,
   fechaDelLibro,
   mayorEnExcel,
@@ -25,6 +26,15 @@ describe("los libros contables", () => {
     expect(fechaDelLibro("2026-12-30")).toBe("30-12-2026");
     expect(nombreDelTipo("match")).toBe("Pago");
     expect(nombreDelTipo("otro")).toBe("otro");
+  });
+
+  it("sin contraparte, no repite el título del asiento", () => {
+    expect(contraparteDelLibro(asiento)).toBe("Proveedor");
+    const titulo = "Depósito de efectivo de caja";
+    expect(contraparteDelLibro({ glosa: titulo, contraparte: titulo })).toBe(
+      "",
+    );
+    expect(contraparteDelLibro({ glosa: titulo, contraparte: null })).toBe("");
   });
 
   it("dice qué parte de la lista se ve", () => {

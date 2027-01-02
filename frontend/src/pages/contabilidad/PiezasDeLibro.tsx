@@ -7,6 +7,7 @@ import { getAsiento } from "../../services/contabilidad.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import {
   POR_PAGINA,
+  contraparteDelLibro,
   fechaDelLibro,
   montoDelLibro,
   nombreDelTipo,
@@ -196,7 +197,7 @@ export function VerAsiento({
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Dato nombre="Fecha">{fechaDelLibro(data.fecha)}</Dato>
             <Dato nombre="Documento">{data.glosa}</Dato>
-            <Dato nombre="Contraparte">{data.contraparte}</Dato>
+            <Dato nombre="Contraparte">{contraparteDelLibro(data)}</Dato>
             <Dato nombre="RUT">{rutDelLibro(data.rut)}</Dato>
           </dl>
           <div className="overflow-x-auto">

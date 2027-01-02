@@ -5,6 +5,7 @@ import { getCuentas, getLibroMayor } from "../../services/contabilidad.service";
 import {
   POR_PAGINA,
   TODO,
+  contraparteDelLibro,
   descargarExcel,
   fechaDelLibro,
   mayorEnExcel,
@@ -166,14 +167,17 @@ export default function LibroMayor({
                   <td className={`${CELDA} ${NUMERO} font-medium`}>
                     {saldoDelLibro(f.acumulado)}
                   </td>
-                  <td className={`${CELDA} max-w-xs truncate`} title={f.glosa}>
+                  <td
+                    className={`${CELDA} max-w-[16rem] truncate`}
+                    title={f.glosa}
+                  >
                     {f.glosa}
                   </td>
                   <td
-                    className={`${CELDA} max-w-xs truncate`}
-                    title={f.contraparte ?? ""}
+                    className={`${CELDA} max-w-[14rem] truncate`}
+                    title={contraparteDelLibro(f)}
                   >
-                    {f.contraparte}
+                    {contraparteDelLibro(f)}
                   </td>
                   <td className={CELDA}>{rutDelLibro(f.rut)}</td>
                   <td className={CELDA}>{nombreDelTipo(f.tipo)}</td>

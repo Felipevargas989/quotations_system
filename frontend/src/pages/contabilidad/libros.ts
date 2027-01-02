@@ -34,6 +34,13 @@ export const saldoDelLibro = (n: number): string =>
 export const rutDelLibro = (rut: string | null): string =>
   rut ? rutDesdeNumero(rut) : "";
 
+/** Un asiento sin contraparte trae ahí su propio título: no se repite. */
+export const contraparteDelLibro = (a: {
+  readonly glosa: string;
+  readonly contraparte: string | null;
+}): string =>
+  a.contraparte && !a.glosa.startsWith(a.contraparte) ? a.contraparte : "";
+
 /** «51 a 100 de 1.204». */
 export const queSeVe = (pagina: number, total: number): string => {
   const desde = pagina * POR_PAGINA + 1;
@@ -65,7 +72,7 @@ export const mayorEnExcel = (m: LibroMayor): Celda[][] => [
     f.haber,
     f.acumulado,
     f.glosa,
-    f.contraparte,
+    contraparteDelLibro(f),
     rutDelLibro(f.rut),
     nombreDelTipo(f.tipo),
   ]),
@@ -81,7 +88,7 @@ const lineasEnExcel = (a: AsientoCompleto): Celda[][] =>
     l.debe,
     l.haber,
     a.glosa,
-    a.contraparte,
+    contraparteDelLibro(a),
     rutDelLibro(a.rut),
     nombreDelTipo(a.tipo),
   ]);

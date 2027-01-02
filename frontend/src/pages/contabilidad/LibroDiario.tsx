@@ -4,6 +4,7 @@ import { getLibroDiario } from "../../services/contabilidad.service";
 import {
   POR_PAGINA,
   TODO,
+  contraparteDelLibro,
   descargarExcel,
   diarioEnExcel,
   fechaDelLibro,
@@ -99,8 +100,12 @@ export default function LibroDiario({
             </thead>
             <tbody>
               {data.asientos.map((a) => {
-                const info = [a.glosa, a.contraparte, rutDelLibro(a.rut)]
-                  .filter((x, i, todos) => x && todos.indexOf(x) === i)
+                const info = [
+                  a.glosa,
+                  contraparteDelLibro(a),
+                  rutDelLibro(a.rut),
+                ]
+                  .filter(Boolean)
                   .join(" · ");
                 return (
                   <Fragment key={a.asiento}>
