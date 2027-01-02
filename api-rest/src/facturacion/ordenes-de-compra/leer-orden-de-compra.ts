@@ -174,6 +174,29 @@ function conSuIva(
 }
 
 /**
+ * La OC leída antes de §9.96 con el neto guardado como total: no trae neto
+ * ni IVA, y sus líneas, que van sin IVA, suman justo ese total. Devuelve sus
+ * tres montos; null si la OC está bien. Una OC con su total de verdad no cae
+ * acá: sus líneas sin IVA suman menos que él.
+ */
+export function montosDeLaQueGuardoElNeto(oc: {
+  neto: number | null;
+  iva: number | null;
+  total: number;
+  lineas?: LineaDeLaOC[] | null;
+}): { neto: number; iva: number; total: number } | null {
+  if (oc.neto != null || oc.iva != null || !oc.lineas?.length) return null;
+  if (oc.lineas.some((l) => l.con_iva)) return null;
+  const suma = oc.lineas.reduce(
+    (s, l) => s + Math.round(l.cantidad * l.precio),
+    0,
+  );
+  if (Math.abs(suma - oc.total) > oc.lineas.length + 1) return null;
+  const { neto, iva, total } = montosDesdeElNeto(oc.total);
+  return { neto, iva, total };
+}
+
+/**
  * Lo que dijo la IA, con cuidado, y lo que hay que avisar. null si no es una
  * orden de compra o no trae ni el número.
  */
