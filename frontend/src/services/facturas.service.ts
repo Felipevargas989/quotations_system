@@ -352,6 +352,8 @@ export interface EventoPorFacturar {
   estado: string;
   tipoDeEvento: string | null;
   fecha: string | null;
+  /** §9.95: el último día, si dura más de uno. */
+  fin?: string | null;
   cliente: string | null;
   /** §9.31, para el buscador: el contacto de la cotización (o de la
    *  ficha) y los RUT de las razones sociales del cliente. */
