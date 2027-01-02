@@ -4,6 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import {
   AlcanceDeRecepcion,
   noLoTrabaja,
+  type CotizacionParaElAlcance,
 } from 'src/clients/alcance-de-recepcion';
 import { ClientsService } from 'src/clients/clients.service';
 import { ConsultasService } from 'src/consultas/consultas.service';
