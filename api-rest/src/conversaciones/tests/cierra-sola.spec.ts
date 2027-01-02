@@ -153,6 +153,65 @@ describe('lo que se le escribe', () => {
       recordatorio([nuestro(t), nuestro('¿Para qué fecha la cabaña?')], []),
     ).toContain('¿Siguen buscando cabaña?');
   });
+  const DIA = 'Por el día la entrada vale $10.000. ¿Para qué día vendrían?';
+  it.each([
+    [
+      'ya vio el valor: no le pide de nuevo los días',
+      ['Nos queda la cabaña de 4: $130.000 la noche. ¿Te acomoda?'],
+      '¿Les acomoda la cabaña',
+    ],
+    [
+      'le ofreció una fecha y no la contestó',
+      ['Queda la cabaña de 6: $182.000. ¿Te sirve alguna de esas fechas?'],
+      '¿Les acomoda la cabaña',
+    ],
+    [
+      'el valor se dijo un mensaje antes',
+      ['La cabaña de 4 vale $130.000.', '¿Te la dejamos 2 noches o 3?'],
+      '¿Les acomoda la cabaña',
+    ],
+    [
+      'solo falta la fecha',
+      ['Sí, hay cabañas para 4. ¿Para qué fechas la buscas?'],
+      'qué días les acomodan y les decimos',
+    ],
+    [
+      'solo falta cuántos son',
+      ['Del 8 al 10 nos quedan cabañas. ¿Cuántos serían?'],
+      'Cuéntennos cuántos serían',
+    ],
+    [
+      'faltan las dos',
+      ['¿Para qué fechas buscas la cabaña y cuántos serían?'],
+      'qué días les acomodan y cuántos son',
+    ],
+    [
+      'terminó preguntando por el día',
+      ['La cabaña de 4 vale $130.000. ¿Te sirve?', DIA],
+      'algo más de su consulta',
+    ],
+  ])('pide solo lo que falta: %s', (_que, textos, dice) => {
+    expect(
+      recordatorio(
+        textos.map((t) => nuestro(t)),
+        [],
+      ),
+    ).toContain(dice);
+  });
+  it('el saludo de Meta que nombra la cabaña no cuenta', () => {
+    expect(
+      recordatorio(
+        [
+          nuestro(
+            'La piscina va incluida con tu cabaña.',
+            'Respuesta automática de Meta',
+          ),
+          nuestro('¿Para qué día vendrían?'),
+        ],
+        [],
+      ),
+    ).toContain('algo más de su consulta');
+  });
   it('si no le preguntamos nada, no se le escribe', () => {
     expect(recordatorio([nuestro('Estamos en Quillón.')], [])).toBeNull();
   });
@@ -249,7 +308,7 @@ describe('el reloj', () => {
           sentido: 'sale',
           autor: 'belia',
           estado: 'enviado',
-          texto: libre ? '¿Les sirve la cabaña?' : '¿Cuándo?',
+          texto: libre ? 'La cabaña vale $9. ¿Les sirve?' : '¿Cuándo?',
         },
       ]),
     };

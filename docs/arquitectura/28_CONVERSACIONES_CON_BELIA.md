@@ -2935,3 +2935,25 @@ alguna pelea o algún reclamo»*.
 - Solo WhatsApp, Instagram y Messenger, donde Bela contesta sola. Por correo no cambia nada (§78).
 
 Rama `feature/bela-retoma-24h`, sin migración.
+
+## 104. Cuatro ajustes de Bela (2-1-2027)
+
+Salen de la revisión diaria de los chats. En cuatro días, 88 de 165 recordatorios pedían «qué días y
+cuántos son», muchas veces a quien ya lo había dicho.
+
+| Qué pasaba | Ahora |
+|---|---|
+| El recordatorio volvía a pedir lo ya contado | Pide solo lo que falta, según nuestra última pregunta; si ya vio el valor, no pide nada |
+| Le hablaba de cabaña a quien terminó preguntando por el día | Manda el último tema; el saludo de Meta no cuenta |
+| «Del viernes 1 al domingo 3 no queda», con el viernes libre | Ofrece primero la noche que sí queda de las dos |
+| «Paga una noche; el resto, al llegar» en una sola noche | «Paga el total», sin hablar de un resto |
+| Recepción contestaba «un ejecutivo la atiende» y el chat salía de los pendientes | Sigue en «Por atender» hasta que alguien conteste de verdad |
+
+- **La noche suelta** usa la regla del §95 (de esa cabaña quedan menos libres la otra noche) y solo si
+  las dos juntas no quedan. El 31 de diciembre no se suelta. Vive en `nochesQueQuedan` (`estadias.service.ts`).
+- **Prometer no es contestar** (`promete.ts`): mira si el texto de una persona dice que un ejecutivo o
+  recepción hará algo. Con una condición («cuando mandes el comprobante…») no cuenta: le toca al cliente.
+  Vale también para lo que se contesta desde el teléfono. El caso: el chat 1006, del 27-12-2026.
+- Los textos del recordatorio son fijos: no gastan IA (`que-toca.ts`).
+
+Rama `ajustes-de-bela`, sin migración.

@@ -52,6 +52,7 @@ import {
 import type { MotivoDeCierre } from './motivos';
 import { NombreDelContacto } from './nombre-del-contacto';
 import { conLaMarca, quePide } from './para-el-equipo';
+import { prometeQueOtroResponde } from './promete';
 import { Recibos } from './recibos';
 import { avisoDeReserva } from './reservas/avisos';
 import { PagoDeLaReservaService } from './reservas/pago-de-la-reserva.service';
@@ -189,7 +190,7 @@ export class ConversacionesService {
     if (await this.recibos.completar(canal, m)) return;
     const r = await this.repo.recibir(canal, m);
     // Alguien del equipo contestó desde el teléfono.
-    if (r.nuevo && m.sentido === 'sale')
+    if (r.nuevo && m.sentido === 'sale' && !prometeQueOtroResponde(m.texto))
       await this.repo.cambiar(r.conversacion_id, canal.company_id, {
         espera_equipo_en: null,
       });
