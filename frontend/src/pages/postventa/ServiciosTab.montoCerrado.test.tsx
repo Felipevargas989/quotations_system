@@ -68,7 +68,7 @@ const la883 = {
   },
 };
 
-const montar = () =>
+const montar = (quote: object = la883) =>
   render(
     <MemoryRouter>
       <QueryClientProvider
@@ -77,7 +77,7 @@ const montar = () =>
         }
       >
         <ServiciosTab
-          quote={la883 as never}
+          quote={quote as never}
           plata={{ abonado: 0, devuelto: 0, adicional: 0 } as never}
           onSaved={vi.fn()}
         />
@@ -127,3 +127,21 @@ describe.each(["administrador", "operaciones"])(
     });
   },
 );
+
+describe("Evento realizado (caso 169)", () => {
+  it("el resumen se puede bajar, pero sus tarjetas no se tocan", () => {
+    montar({ ...la883, quotation_status: "realizada" });
+    expect(screen.getByText("Evento congelado")).toBeInTheDocument();
+    expect(screen.getByTestId("columna-resumen")).toHaveClass(
+      "pointer-events-auto",
+      "[&>*]:pointer-events-none",
+    );
+  });
+
+  it("vivo, la columna queda como siempre", () => {
+    montar();
+    expect(screen.getByTestId("columna-resumen")).not.toHaveClass(
+      "pointer-events-auto",
+    );
+  });
+});

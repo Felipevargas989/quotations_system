@@ -1739,7 +1739,15 @@ export default function ServiciosTab({
           {/* Columna derecha pegajosa (04-08, orden calcado del cotizador):
           Resumen de la cotización → Descuento → Margen y costos →
           Comentarios + Guardar. Tarjetas hermanas, como en el cotizador. */}
-          <div className="lg:sticky lg:top-16 self-start space-y-6 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1">
+          <div
+            data-testid="columna-resumen"
+            // Congelado: la columna sigue bajando (02-01-2027, caso 169). El
+            // candado va en las tarjetas; puesto en la columna, la rueda no
+            // la movía y el total quedaba cortado.
+            className={`lg:sticky lg:top-16 self-start space-y-6 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto lg:pr-1 ${
+              congelado ? "pointer-events-auto [&>*]:pointer-events-none" : ""
+            }`}
+          >
             {/* Resumen de la cotización: panel único, estilo mockup v1 */}
             <div className="bg-white rounded-xl shadow overflow-hidden">
               <div className="bg-blue-900 px-4 py-2.5">
