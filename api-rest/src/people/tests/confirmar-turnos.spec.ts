@@ -208,31 +208,57 @@ describe('El link para confirmar turnos', () => {
     expect(matias?.turnos.map((t) => t.estado)).toEqual(['no', 'pendiente']);
   });
 
-  it('se arrepiente mientras le falte alguno; respondidos todos, se cierra', async () => {
-    const { responder, fila } = await preparado();
+  it('lo confirmado es firme: ni «no puedo» ni «Cambiar», falten otros o no', async () => {
+    const { responder, fila, tablas } = await preparado();
     await responder({ 1: 'si' });
-    await responder({ 1: 'no' });
-    expect(fila(1).status).toBe('por_confirmar');
-    await responder({ 1: 'si', 2: 'si' });
-    await expect(responder({ 1: 'no' })).rejects.toThrow('Ya respondiste');
+    for (const r of ['no', 'pendiente'] as const)
+      await expect(responder({ 1: r })).rejects.toThrow('ya quedó confirmado');
+    // Si va junto con otra respuesta, no se escribe ninguna.
+    await expect(responder({ 1: 'no', 2: 'si' })).rejects.toThrow(
+      'ya quedó confirmado',
+    );
+    expect(fila(2).status).toBe('por_confirmar');
+    await responder({ 2: 'si' });
+    await expect(responder({ 1: 'no' })).rejects.toThrow('ya quedó confirmado');
     // Apretar dos veces lo mismo no molesta.
     await expect(responder({ 1: 'si' })).resolves.toBeDefined();
     expect(fila(1).status).toBe('confirmado');
+    expect(tablas.respuestas_de_turnos.map((r) => r.respuesta)).toEqual([
+      'si',
+      'si',
+    ]);
   });
 
-  it('«Cambiar» desconfirma: queda pendiente y la lista no se cierra', async () => {
+  it('el «no puedo» sí se cambia mientras le falte alguno por responder', async () => {
     const { responder, fila } = await preparado();
-    await responder({ 1: 'si' });
+    await responder({ 1: 'no' });
     const v = await responder({ 1: 'pendiente' });
     expect(v.turnos.find((t) => t.turno === 1)?.estado).toBe('pendiente');
-    expect(fila(1).status).toBe('por_confirmar');
-    // Responde el otro: el que cambió sigue faltando.
-    await responder({ 2: 'si' });
+    await responder({ 1: 'no' });
     await responder({ 1: 'si' });
     expect(fila(1).status).toBe('confirmado');
-    await expect(responder({ 1: 'pendiente' })).rejects.toThrow(
-      'Ya respondiste',
-    );
+    // Respondidos todos, se cierra, como siempre.
+    await responder({ 2: 'no' });
+    await expect(responder({ 2: 'si' })).rejects.toThrow('Ya respondiste');
+  });
+
+  it('lo que confirmó el equipo tampoco se deshace desde el link', async () => {
+    const { responder, editar, fila } = await preparado();
+    await editar(1, { status: 'confirmado' });
+    await expect(responder({ 1: 'no' })).rejects.toThrow('ya quedó confirmado');
+    expect(fila(1).status).toBe('confirmado');
+  });
+
+  it('si el equipo la reabre o cambia el horario, se responde de nuevo', async () => {
+    const { responder, editar, fila, ver } = await preparado();
+    await responder({ 1: 'si', 2: 'si' });
+    await editar(1, { status: 'por_confirmar' });
+    expect((await ver()).turnos[0].estado).toBe('pendiente');
+    await responder({ 1: 'no' });
+    expect(fila(1).status).toBe('por_confirmar');
+    await editar(2, { starts_at: '08:00' });
+    await responder({ 2: 'no' });
+    expect((await ver()).turnos.map((t) => t.estado)).toEqual(['no', 'no']);
   });
 
   it('un código no responde por el turno de otra persona ni de otra empresa', async () => {
