@@ -1,3 +1,4 @@
+import { type ParaLaEstrella } from 'src/auth/estrella';
 import { trabajaElTipo } from 'src/auth/permisos';
 import { RECEPTION_AND_UP } from 'src/auth/roles.decorator';
 import { RequestType } from 'src/quotations/constants/constants';
@@ -46,12 +47,12 @@ export const FILAS_PARA_FILTRAR = 1000;
  *  cotizaciones, si trabaja el tipo de su cliente. */
 export const laVeElCargo = (
   tipos: Awaited<ReturnType<typeof tiposPara>>,
-  q: Pick<FilaDeLista, 'request_type'> & {
+  q: ParaLaEstrella & {
     clients?: { client_type?: string | null } | null;
   },
 ): boolean =>
   q.request_type === RequestType.REQUERIMIENTO ||
-  trabajaElTipo(tipos, q.clients?.client_type);
+  trabajaElTipo(tipos, q.clients?.client_type, q);
 
 const ORDENES = ['fecha_evento', 'numero', 'creada', 'total'] as const;
 
@@ -96,7 +97,7 @@ export const filasComoLasVePersona = async (
     filaComoLaVePersona(
       q,
       ctx.usuario.role,
-      loTrabaja(tipos, q.clients?.client_type),
+      loTrabaja(tipos, q.clients?.client_type, q),
     ),
   );
 };

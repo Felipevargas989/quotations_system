@@ -155,6 +155,8 @@ export type Permiso =
   | "conversaciones_canales"
   // Enseñarle a BelIA, reservado al súper administrador (doc 28 §43).
   | "belia_ensenar"
+  // Las de alto valor, con el monto de Mi empresa (doc 22 §16).
+  | "cotizaciones_estrella"
   | "clientes"
   | "belia"
   | "calendario"
@@ -252,6 +254,7 @@ export const SECTION_PERMISO: Partial<
 const DE_TODOS: Permiso[] = [
   "requerimientos",
   "cotizaciones",
+  "cotizaciones_estrella",
   "consultas",
   "belia",
   "calendario",

@@ -110,7 +110,7 @@ export const facturasDelEvento: Herramienta = {
       );
     }
     // Con un tipo de cliente apagado (doc 22 §9), lo de sus eventos no se ve.
-    const trabaja = loTrabaja(await tiposPara(ctx), q.clients?.client_type);
+    const trabaja = loTrabaja(await tiposPara(ctx), q.clients?.client_type, q);
     if (trabaja === false) {
       throw new ErrorDeHerramienta(textoDeNoLoTrabaja(q.clients?.client_type));
     }

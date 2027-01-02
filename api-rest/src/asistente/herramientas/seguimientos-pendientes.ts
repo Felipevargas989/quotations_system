@@ -161,7 +161,7 @@ export const seguimientosPendientes: Herramienta = {
     );
     const tipos = await tiposPara(ctx);
     const pendientes = tipos
-      ? todos.filter(({ q }) => trabajaElTipo(tipos, q.clients?.client_type))
+      ? todos.filter(({ q }) => trabajaElTipo(tipos, q.clients?.client_type, q))
       : todos;
     const limite = entero(entrada.limite, 1, 60) ?? 20;
     return {

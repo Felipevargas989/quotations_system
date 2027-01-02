@@ -1,4 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
+import { type EstrellaApagada } from 'src/auth/estrella';
 import {
   claveDeTipo,
   tiposQueTrabaja,
@@ -9,6 +10,7 @@ import { UserRole } from 'src/users/entities/user.entity';
 import {
   AlcanceDeRecepcion,
   revisarLoQueCotiza,
+  sinLasDeEstrella,
   sinMontosDelResumen,
 } from '../alcance-de-recepcion';
 import type { ClientsRepository } from '../clients.repository';
@@ -45,9 +47,13 @@ const armar = () => {
 };
 
 /** Con los interruptores de la empresa (lo que apartó de fábrica). */
-const conInterruptores = (filas: FilaDePermiso[]) => {
+const conInterruptores = (
+  filas: FilaDePermiso[],
+  estrella: EstrellaApagada | null = null,
+) => {
   const { repositorio } = armar();
   const permisos = {
+    estrellaApagada: jest.fn().mockResolvedValue(estrella),
     tiposDe: jest.fn().mockResolvedValue(TIPOS),
     tiposDelCargo: jest.fn((_empresa: number, cargo?: string | null) =>
       Promise.resolve(tiposQueTrabaja(cargo, TIPOS, filas)),
@@ -518,5 +524,99 @@ describe('AlcanceDeRecepcion: Post-Venta', () => {
     await expect(
       alcance.exigirQueLaVeaLaFila(operaciones, 'event_staff', 's1'),
     ).resolves.toBeUndefined();
+  });
+});
+
+// «COTIZACIONES CON ESTRELLA» (doc 22 §16; Felipe, 02-01-2027: «si yo le
+// prendo que recepción puede ver estrella, lo va a poder cancelar. Si yo la
+// apago, no la va a poder cancelar»).
+describe('Con la estrella apagada', () => {
+  const q = (total: number, estado = 'enviada', tipo = 'Particulares') => ({
+    ...cotizacion(tipo),
+    id: `${total}-${estado}`,
+    total_amount: total,
+    quotation_status: estado,
+  });
+  const apagada = { desde: 3_000_000, veLasVendidas: false };
+  const conPostVenta = { desde: 3_000_000, veLasVendidas: true };
+
+  it('no ve las que llegan al monto; las demás, sí', async () => {
+    const { alcance } = conInterruptores([], apagada);
+    expect(
+      await alcance.filtrar(vendedor, [q(2_999_999), q(3_000_000), q(9e6)]),
+    ).toEqual([q(2_999_999)]);
+    expect(await alcance.ve(vendedor, q(3_000_000))).toBe(false);
+    expect(
+      await alcance.ve(vendedor, { ...q(9e6), request_type: 'requerimiento' }),
+    ).toBe(true);
+  });
+
+  it('prendida, las ve todas', async () => {
+    const { alcance } = conInterruptores([]);
+    expect(await alcance.filtrar(vendedor, [q(9e6)])).toHaveLength(1);
+    await expect(
+      alcance.exigirQueLaCambie(vendedor, q(9e6), true),
+    ).resolves.toBeUndefined();
+  });
+
+  it('no la cancela ni la borra, tampoco ya vendida con Post-Venta', async () => {
+    const sin = conInterruptores([], apagada).alcance;
+    await expect(
+      sin.exigirQueLaCambie(vendedor, q(24_580_000), true),
+    ).rejects.toThrow('con estrella');
+    const con = conInterruptores([], conPostVenta).alcance;
+    await expect(
+      con.exigirQueLaCambie(vendedor, q(9e6, 'aceptada'), true),
+    ).rejects.toThrow('con estrella');
+    await expect(
+      con.exigirQueLaCambie(vendedor, q(9e6, 'aceptada'), false),
+    ).resolves.toBeUndefined();
+    await expect(
+      con.exigirQueLaCambie(vendedor, q(1e6), true),
+    ).resolves.toBeUndefined();
+  });
+
+  it('en la planificación siguen todos los eventos; en el calendario, sin plata', async () => {
+    const { alcance } = conInterruptores([], apagada);
+    const sesion = {
+      ...vendedor,
+      permisos: ['personal', 'calendario'] as const,
+    };
+    const filas = [q(9e6, 'aceptada')];
+    expect(await alcance.deLaLista(sesion, filas, 'personal')).toEqual(filas);
+    const [agenda] = await alcance.deLaLista(sesion, filas, 'calendario');
+    expect(agenda).toMatchObject({ solo_agenda: true });
+    expect(agenda).not.toHaveProperty('total_amount');
+    await expect(
+      alcance.deLaLista(
+        { ...vendedor, permisos: ['cotizaciones'] },
+        filas,
+        'personal',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('se suma a los tipos de cliente, no los reemplaza', async () => {
+    const { alcance } = conInterruptores([], apagada);
+    expect(
+      await alcance.filtrar(recepcion, [
+        q(1e6),
+        q(1e6, 'enviada', 'Empresas'),
+        q(9e6),
+      ]),
+    ).toEqual([q(1e6)]);
+  });
+
+  it('la ficha del cliente no las lista ni cobra', async () => {
+    const { alcance } = conInterruptores([], apagada);
+    const tipos = await alcance.tiposDelCargo(vendedor);
+    const r = sinLasDeEstrella(
+      {
+        quotations: [q(1e6), q(9e6)],
+        pendingPayments: [{ quotation_id: '9000000-enviada' }],
+      },
+      tipos,
+    );
+    expect(r).toEqual({ quotations: [q(1e6)], pendingPayments: [] });
   });
 });

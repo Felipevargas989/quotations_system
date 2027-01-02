@@ -1,7 +1,11 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PinoLogger } from 'nestjs-pino';
-import { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
+import {
+  AlcanceDeRecepcion,
+  noLoTrabaja,
+  type CotizacionParaElAlcance,
+} from 'src/clients/alcance-de-recepcion';
 import { ClientsService } from 'src/clients/clients.service';
 import { ConsultasService } from 'src/consultas/consultas.service';
 import { EmailService } from 'src/email/email.service';
@@ -34,6 +38,7 @@ describe('QuotationsService', () => {
   let loggerMock: jest.Mocked<PinoLogger>;
   let alcanceMock: {
     trabaja: jest.Mock;
+    exigirQueLaCambie: jest.Mock;
     exigirElTipoDelCliente: jest.Mock;
   };
 
@@ -118,6 +123,10 @@ describe('QuotationsService', () => {
     // Lo de fábrica (doc 22 §9): recepción trabaja los particulares y los
     // demás cargos, todos.
     alcanceMock = {
+      exigirQueLaCambie: jest.fn(async (s, q: CotizacionParaElAlcance) => {
+        const tipo = q.clients?.client_type;
+        if (!(await alcanceMock.trabaja(s, tipo))) throw noLoTrabaja(tipo);
+      }),
       trabaja: jest.fn((s: { role?: string }, tipo?: string | null) =>
         Promise.resolve(
           s.role !== UserRole.RECEPCION || tipo === 'Particulares',

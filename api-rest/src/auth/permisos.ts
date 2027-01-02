@@ -1,6 +1,11 @@
 import { ForbiddenException } from '@nestjs/common';
 import { UserRole } from 'src/users/entities/user.entity';
 import type { Derecho } from './derechos';
+import {
+  laEscondeLaEstrella,
+  type EstrellaApagada,
+  type ParaLaEstrella,
+} from './estrella';
 
 // LOS PERMISOS POR CARGO (doc 22, 05-11-2026).
 //
@@ -25,6 +30,8 @@ import type { Derecho } from './derechos';
 export type Permiso =
   | 'requerimientos'
   | 'cotizaciones'
+  // Las de alto valor, con el monto de Mi empresa (doc 22 §16, 02-01-2027).
+  | 'cotizaciones_estrella'
   | 'consultas'
   // La bandeja de Messenger e Instagram (doc 28, 21-12-2026).
   | 'conversaciones'
@@ -148,6 +155,17 @@ export const CATALOGO_DE_PERMISOS: readonly DefinicionDePermiso[] = [
     nombre: 'Cotizaciones',
     detalle:
       'Entrar a Cotizaciones: el tablero, la ficha y el cotizador; enviarlas por correo, hacerles seguimiento y usar menús y paquetes guardados.',
+    fabrica: CARGOS,
+    derecho: null,
+  },
+  // Felipe, 02-01-2027: «si yo le prendo que recepción puede ver estrella, lo
+  // va a poder cancelar. Si yo la apago, no la va a poder cancelar».
+  {
+    clave: 'cotizaciones_estrella',
+    area: 'ventas',
+    nombre: 'Cotizaciones con estrella',
+    detalle:
+      'Ver, trabajar y cancelar las cotizaciones de alto valor: las que llegan al monto puesto en Mi empresa. Apagado, no le aparecen y no las puede cambiar.',
     fabrica: CARGOS,
     derecho: null,
   },
@@ -638,6 +656,9 @@ export type TiposQueTrabaja = {
   /** Los clientes sin tipo: como hoy, todos los cargos menos recepción. No
    *  llevan interruptor: en producción hay uno solo (medido el 05-11-2026). */
   sinTipo: boolean;
+  /** Con «Cotizaciones con estrella» apagado (doc 22 §16): desde qué monto
+   *  no las ve. Sin esto, las ve todas. */
+  estrella?: EstrellaApagada;
 } | null;
 
 /** ¿Trabaja un cliente de este tipo? Sin mayúsculas ni espacios de
@@ -645,8 +666,11 @@ export type TiposQueTrabaja = {
 export const trabajaElTipo = (
   tipos: TiposQueTrabaja,
   tipo: string | null | undefined,
+  // La cotización, para mirar también su estrella.
+  q?: ParaLaEstrella,
 ): boolean => {
   if (!tipos) return true;
+  if (q && laEscondeLaEstrella(tipos, q)) return false;
   const t = normalDelTipo(tipo);
   if (tipos.prendidos.has(t)) return true;
   return !tipos.conocidos.has(t) && tipos.sinTipo;

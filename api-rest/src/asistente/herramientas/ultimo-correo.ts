@@ -53,10 +53,10 @@ export const ultimoCorreo: Herramienta = {
     }
     // La misma regla que la ficha (doc 20 §18): si su cargo no trabaja el
     // tipo del cliente, no la ve y no se buscan sus correos.
-    const trabaja = loTrabaja(await tiposPara(ctx), q.clients?.client_type);
+    const trabaja = loTrabaja(await tiposPara(ctx), q.clients?.client_type, q);
     if (trabaja === false && q.request_type !== RequestType.REQUERIMIENTO) {
       throw new ErrorDeHerramienta(
-        `La N° ${q.quotation_number} es de un tipo de cliente que el cargo de esta persona no trabaja (Permisos por cargo): no puede ver sus correos.`,
+        `La N° ${q.quotation_number} es de un tipo de cliente o de un monto que el cargo de esta persona no trabaja (Permisos por cargo): no puede ver sus correos.`,
       );
     }
     const r = await ctx.seguimiento.ultimoCorreo(q.id, ctx.usuario);

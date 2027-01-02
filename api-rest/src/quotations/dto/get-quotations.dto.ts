@@ -34,8 +34,10 @@ export class GetQuotationsDto {
 
   /** «calendario»: recepción ve todos los eventos, los que no son de
    *  particulares sin plata (doc 21). Sin ella, su lista es la del
-   *  tablero: los requerimientos y las cotizaciones de particulares. */
+   *  tablero: los requerimientos y las cotizaciones de particulares.
+   *  «personal»: los eventos de la planificación, también los de alto valor
+   *  (doc 22 §16). */
   @IsOptional()
-  @IsIn(['calendario'])
-  vista?: 'calendario';
+  @IsIn(['calendario', 'personal'])
+  vista?: 'calendario' | 'personal';
 }

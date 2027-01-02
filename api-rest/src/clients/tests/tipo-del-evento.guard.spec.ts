@@ -25,7 +25,7 @@ const armar = (
       clave === DEL_EVENTO_KEY ? donde : undefined,
     );
   const alcance = {
-    tiposDelCargo: jest
+    soloLosTipos: jest
       .fn()
       .mockResolvedValue(
         restringido
@@ -52,7 +52,7 @@ describe('TipoDelEventoGuard', () => {
   it('una puerta sin marca pasa sin preguntar', async () => {
     const { guard, alcance, contexto } = armar(undefined, {});
     expect(await guard.canActivate(contexto)).toBe(true);
-    expect(alcance.tiposDelCargo).not.toHaveBeenCalled();
+    expect(alcance.soloLosTipos).not.toHaveBeenCalled();
   });
 
   it('quien trabaja todos los tipos pasa sin buscar el evento', async () => {

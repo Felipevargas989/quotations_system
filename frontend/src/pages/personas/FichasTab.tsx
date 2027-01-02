@@ -7,8 +7,7 @@ import NumberInput from "../../components/inputs/NumberInput";
 import { horasTrabajadas } from "../../components/inputs";
 import Estrellas from "../../components/Estrellas";
 import { toast } from "../../components/toast/Toast";
-import { getQuotations } from "../../services/quotations.service";
-import { QuotationStatus } from "../../types/quotations.types";
+import { getEventosDelPersonal } from "../../services/quotations.service";
 import Modal from "../../components/Modal";
 import ConfirmInline from "../../components/ConfirmInline";
 import {
@@ -120,13 +119,9 @@ export const eventosQueryOptions = {
   // Cinco minutos: el catálogo de eventos no cambia a cada clic.
   staleTime: 5 * 60_000,
   queryFn: async () => {
-    const r = (await getQuotations(
-      undefined,
-      [QuotationStatus.ACEPTADA, QuotationStatus.REALIZADA],
-      "event_date",
-      "desc",
-      SEIS_MESES_ATRAS,
-    )) as { data?: unknown[] };
+    const r = (await getEventosDelPersonal(SEIS_MESES_ATRAS)) as {
+      data?: unknown[];
+    };
     return ((r?.data ?? r ?? []) as Record<string, unknown>[]).map((q) => ({
       id: String(q.id),
       numero: Number(q.quotation_number),

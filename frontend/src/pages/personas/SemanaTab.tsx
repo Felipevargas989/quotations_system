@@ -53,7 +53,7 @@ import {
 import type { SelectOption } from "../../components/selects/types";
 import { toast } from "../../components/toast/Toast";
 import { useAuth } from "../../contexts/AuthContext";
-import { getQuotations } from "../../services/quotations.service";
+import { getEventosDelPersonal } from "../../services/quotations.service";
 import { QuotationStatus } from "../../types/quotations.types";
 import { getManagementResources } from "../../services/logistics.service";
 import {
@@ -245,12 +245,7 @@ export default function SemanaTab({
   const { data: eventos = [] } = useQuery({
     queryKey: ["people", "eventos-semana"],
     queryFn: async () => {
-      const r = (await getQuotations(
-        undefined,
-        [QuotationStatus.ACEPTADA, QuotationStatus.REALIZADA],
-        "event_date",
-        "desc",
-      )) as { data?: unknown[] };
+      const r = (await getEventosDelPersonal()) as { data?: unknown[] };
       // Se guarda TODO lo que ya viene en la misma respuesta (15-08):
       // el resumen del día lo necesita y antes se botaba.
       return ((r?.data ?? r ?? []) as Record<string, unknown>[]).map((q) => {

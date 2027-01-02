@@ -21,6 +21,7 @@ import type { User } from 'src/users/entities/user.entity';
 import { logSafe } from '../logging/log-safe';
 import {
   AlcanceDeRecepcion,
+  sinLasDeEstrella,
   sinMontosDelResumen,
 } from './alcance-de-recepcion';
 import { ClientsService } from './clients.service';
@@ -171,7 +172,7 @@ export class ClientsController {
     // los totales y los pagos de todos.
     const cliente = resumen?.client as { client_type?: string | null } | null;
     return (await this.alcance.veLosMontos(user, cliente?.client_type))
-      ? resumen
+      ? sinLasDeEstrella(resumen, await this.alcance.tiposDelCargo(user))
       : sinMontosDelResumen(resumen);
   }
 

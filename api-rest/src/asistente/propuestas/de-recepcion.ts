@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import {
+  TEXTO_DE_LA_ESTRELLA,
   revisarLoQueCotiza,
   textoDeNoLoTrabaja,
   type AlcanceDeRecepcion,
@@ -55,9 +56,10 @@ export class LoQuePuedeRecepcion {
   private async loTrabaja(
     usuario: User,
     tipo: string | null | undefined,
+    q?: CotizacionParaCambiar,
   ): Promise<boolean> {
     if (!this.alcance) return !esRecepcion(usuario.role);
-    return this.alcance.trabaja(usuario, tipo);
+    return this.alcance.trabaja(usuario, tipo, q);
   }
 
   /** El motivo si su cargo no puede; null si puede. */
@@ -68,6 +70,12 @@ export class LoQuePuedeRecepcion {
   ): Promise<string | null> {
     if (para === 'anotar' && q.request_type === RequestType.REQUERIMIENTO) {
       return null;
+    }
+    if (
+      (await this.loTrabaja(usuario, q.clients?.client_type)) &&
+      !(await this.loTrabaja(usuario, q.clients?.client_type, q))
+    ) {
+      return `${TEXTO_DE_LA_ESTRELLA} Bela no la cambia.`;
     }
     if (!(await this.loTrabaja(usuario, q.clients?.client_type))) {
       return `${textoDeNoLoTrabaja(q.clients?.client_type)} Bela no la cambia: la ve quien trabaja ese tipo.`;

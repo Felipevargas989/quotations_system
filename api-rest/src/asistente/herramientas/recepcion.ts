@@ -1,3 +1,4 @@
+import { type ParaLaEstrella } from 'src/auth/estrella';
 import { trabajaElTipo, type TiposQueTrabaja } from 'src/auth/permisos';
 import type { AlcanceDeRecepcion } from 'src/clients/alcance-de-recepcion';
 import { UserRole } from 'src/users/entities/user.entity';
@@ -89,4 +90,6 @@ export const tiposPara = async (ctx: {
 export const loTrabaja = (
   tipos: TiposQueTrabaja,
   tipo: string | null | undefined,
-): boolean | null => (tipos ? trabajaElTipo(tipos, tipo) : null);
+  // La cotización, para mirar también su estrella (doc 22 §16).
+  q?: ParaLaEstrella,
+): boolean | null => (tipos ? trabajaElTipo(tipos, tipo, q) : null);
