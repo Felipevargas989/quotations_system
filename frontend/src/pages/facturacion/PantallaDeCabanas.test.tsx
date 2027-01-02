@@ -557,11 +557,7 @@ describe("Cabañas de quien emite", () => {
   it("«No emitir» de la solicitada la rechaza con su motivo", async () => {
     pintar({ emite: true, pendientes: [la7], solicitudes: [solicitud()] });
     fireEvent.click(await screen.findByRole("button", { name: "No emitir" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
-    expect(
-      screen.getByText("¿Rechazar? Recepción verá que estaba repetida."),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sí, rechazar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Está repetida" }));
     await waitFor(() =>
       expect(deRecepcion.rechazarSolicitud).toHaveBeenCalledWith(
         43,
