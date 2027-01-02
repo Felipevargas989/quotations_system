@@ -114,6 +114,20 @@ it('si vence hoy, el aviso dice solo la hora', () => {
   jest.useRealTimers();
 });
 
+it('en una sola noche no habla de pagar una noche', () => {
+  const texto = avisoDeReserva({
+    ...HECHA,
+    salida: '2027-01-13',
+    total: 130000,
+    link_monto: 130000,
+    link_pago: LINK,
+  });
+  expect(texto).toContain(
+    `Para confirmarla, paga el total en este link: ${LINK}`,
+  );
+  expect(texto).not.toMatch(/una noche|al llegar/);
+});
+
 it('el aviso dice cuánto, cómo y hasta cuándo', () => {
   jest.useFakeTimers().setSystemTime(new Date('2026-12-24T15:00:00Z'));
   expect(avisoDeReserva({ ...HECHA, link_pago: LINK })).toBe(

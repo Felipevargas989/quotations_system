@@ -54,7 +54,8 @@ export const avisoDeReserva = (r: ReservaDelChat): string => {
   const noche = Number(r.link_monto ?? unaNoche(r));
   return [
     `Listo, ${r.nombre}: te guardamos la ${estadia(r)}. Son ${pesos(total)} en total, con IVA.`,
-    `Para confirmarla, paga una noche (${pesos(noche)}) en este link: ${r.link_pago ?? ''}`,
+    // En una sola noche, una noche es todo: no queda nada para después.
+    `Para confirmarla, paga ${total > noche ? `una noche (${pesos(noche)})` : 'el total'} en este link: ${r.link_pago ?? ''}`,
     [
       r.vence_en && `Te la guardamos hasta ${hastaCuando(r.vence_en)}.`,
       total > noche &&

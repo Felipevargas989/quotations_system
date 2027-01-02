@@ -180,7 +180,7 @@ it('sin saber cuántos son dice lo que queda de cada una, sin precio', async () 
 });
 
 it('si no queda, trae las fechas vecinas que sí tienen, con su valor', async () => {
-  const { ver } = armar({ solo: ['2027-01-06', '2027-01-12'] });
+  const { ver } = armar({ solo: ['2027-01-06', '2027-01-12'], noches: 2 });
   expect(await ver()).toMatchObject({
     cabanas: [],
     otras_fechas: [
@@ -338,6 +338,60 @@ describe('la noche suelta del fin de semana (Felipe, 27-12-2026)', () => {
     const r = await ver(2, llegada, salida);
     expect(JSON.stringify(r)).toContain('minimo_de_noches');
     expect(JSON.stringify(r)).not.toContain('total');
+  });
+});
+
+describe('pidió dos noches y solo queda una (doc 28 §104)', () => {
+  const NO = { u2: 0, u4: 0, u6: 0 };
+  const DOS = { u2: 1, u4: 0, u6: 0 };
+  /** Aloha: la estadía de dos noches no queda; por noche, lo que se diga. */
+  const pide = async (
+    llegada: string,
+    salida: string,
+    una: Record<string, number>,
+    otra: Record<string, number>,
+  ) => {
+    const { ver, llamar } = armar({ quedan: NO });
+    const normal = llamar.getMockImplementation()!;
+    llamar.mockImplementation(async (que, p) => {
+      const { from, to } = p as { from: string; to: string };
+      const r = (await normal(que, p)) as {
+        units?: { items: { unit: { id: string } }[] };
+      };
+      const sola = Date.parse(to) - Date.parse(from) === 86_400_000;
+      if (que !== 'check_availability' || !sola) return r;
+      const q = from === llegada ? una : otra;
+      return {
+        units: {
+          items: r.units!.items.map((u) => ({
+            ...u,
+            available: !!q[u.unit.id],
+            remaining: q[u.unit.id],
+          })),
+        },
+      };
+    });
+    const visto = await ver(2, llegada, salida);
+    return 'otras_fechas' in visto
+      ? visto.otras_fechas?.map((o) => [o.llegada, o.salida])
+      : undefined;
+  };
+
+  it('el viernes, con el sábado vendido, se ofrece', async () => {
+    expect(await pide('2027-01-01', '2027-01-03', DOS, NO)).toEqual([
+      ['2027-01-01', '2027-01-02'],
+    ]);
+  });
+  it('el sábado, con el viernes vendido, también', async () => {
+    expect(await pide('2027-01-01', '2027-01-03', NO, DOS)).toEqual([
+      ['2027-01-02', '2027-01-03'],
+    ]);
+  });
+  it('con las dos igual de libres no se parte', async () => {
+    expect(await pide('2027-01-01', '2027-01-03', DOS, DOS)).toBeUndefined();
+  });
+  it('el 31 de diciembre no se suelta', async () => {
+    expect(await pide('2026-12-31', '2027-01-02', DOS, NO)).toBeUndefined();
   });
 });
 

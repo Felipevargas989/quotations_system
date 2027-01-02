@@ -13,9 +13,9 @@ import type { Canal } from '../tipos';
 import { CierraSolaRepository, type Quieta } from './cierra-sola.repository';
 import {
   DESPEDIDA_MS,
+  esDeCabana,
   queToca,
   recordatorio,
-  RECUERDA_LA_CABANA,
   SILENCIO_MAXIMO_MS,
 } from './que-toca';
 import { SigueLibreService } from './sigue-libre.service';
@@ -114,8 +114,7 @@ export class CierraSolaService {
     );
     if (!deSiempre) return null;
     const texto =
-      (deSiempre === RECUERDA_LA_CABANA &&
-        (await this.sigueLibre.texto(empresa, c.id))) ||
+      (esDeCabana(deSiempre) && (await this.sigueLibre.texto(empresa, c.id))) ||
       deSiempre;
     // Se marca antes de mandar: aunque falle, nunca salen dos.
     const marcado = await this.repo.siSigueIgual(empresa, c, {

@@ -115,6 +115,14 @@ const fechasVecinas = (e: Estadia): Estadia[] => [
   })),
 ];
 
+/** De dos noches que juntas ya no quedan, la que sí: de esa cabaña hay más
+ *  libres que en la otra, así que se vende suelta (doc 28 §95 y §104). */
+const laQueSiQueda = (una: TipoLibre[], otra: TipoLibre[]) =>
+  una.map((t) => {
+    const o = otra.find((x) => x.id === t.id);
+    return o && o.quedan < t.quedan ? t : { ...t, quedan: 0 };
+  });
+
 const esCierre = (w: { code?: string }) =>
   /CLOSED_TO_(ARRIVAL|DEPARTURE)$/.test(w.code ?? '');
 
@@ -304,7 +312,8 @@ export class EstadiasDeAlohaService {
   ): Promise<OtraFecha[]> {
     if (e.noches > NOCHES_PARA_BUSCAR_CERCA) return [];
     try {
-      const vistas = await Promise.all(
+      const sueltas = await this.nochesQueQuedan(e, hoy, buscar);
+      const vecinas = await Promise.all(
         fechasVecinas(e)
           .filter((x) => x.llegada > hoy)
           .map(async (x) => ({
@@ -313,7 +322,7 @@ export class EstadiasDeAlohaService {
           })),
       );
       return await Promise.all(
-        vistas
+        [...sueltas, ...vecinas]
           .filter((v) => v.caben.some((t) => t.quedan > 0))
           .slice(0, OTRAS_FECHAS)
           .map(async ({ x, caben }) => ({
@@ -327,6 +336,25 @@ export class EstadiasDeAlohaService {
     } catch {
       return [];
     }
+  }
+
+  /** Pidió dos noches y juntas no quedan: si una sí, es lo primero que se le
+   *  ofrece. El 31 de diciembre no se suelta. */
+  private async nochesQueQuedan(e: Estadia, hoy: string, buscar: Buscar) {
+    if (e.noches !== 2) return [];
+    const noches = [e.llegada, mover(e.llegada, 1)].map((llegada) => ({
+      ...e,
+      llegada,
+      salida: mover(llegada, 1),
+      noches: 1,
+    }));
+    const quedan = await Promise.all(noches.map((x) => buscar(x)));
+    return noches
+      .map((x, i) => ({
+        x,
+        caben: queCaben(laQueSiQueda(quedan[i], quedan[1 - i]), x.personas),
+      }))
+      .filter(({ x }) => x.llegada > hoy && !x.llegada.endsWith('-12-31'));
   }
 
   private async porElConector(
