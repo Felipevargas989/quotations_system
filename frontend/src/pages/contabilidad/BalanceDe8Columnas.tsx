@@ -152,7 +152,7 @@ export default function BalanceDe8Columnas({
         </p>
       ) : (
         <div
-          className={`max-h-[75vh] overflow-auto rounded-lg border border-gray-200 ${isFetching ? "opacity-60" : ""}`}
+          className={`isolate max-h-[75vh] overflow-auto rounded-lg border border-gray-200 ${isFetching ? "opacity-60" : ""}`}
           aria-busy={isFetching}
         >
           <table className="w-full border-separate border-spacing-0">
