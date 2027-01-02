@@ -2414,7 +2414,7 @@ por confirmar aparecieran solamente cuando hay por confirmar.»*
 Pruebas: `confirmar-turnos.spec.ts`, `LinkDeConfirmacion.test.tsx` y
 `ConfirmacionesDePlanificacion.test.tsx`.
 
-### 27.3 Lo confirmado es firme (02-01-2027; sin migración)
+### 27.3 Lo confirmado es firme (en producción desde el 02-01-2027; sin migración)
 
 **El pedido (Felipe, 02-01):** *«que cuando una persona confirme un turno no lo
 pueda desconfirmar».*
