@@ -187,6 +187,25 @@ describe("Cabañas por boletear", () => {
     );
   });
 
+  it("§9.92: «No emitir» saca todas las marcadas; recepción no lo ve", async () => {
+    vi.mocked(api.marcarYaBoleteada).mockResolvedValue(undefined as never);
+    pintar(false);
+    await screen.findByText(/^VDSQ-000623/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todas" }));
+    fireEvent.click(screen.getByRole("button", { name: "No emitir (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, sacar" }));
+    await waitFor(() =>
+      expect(
+        vi.mocked(api.marcarYaBoleteada).mock.calls.map((c) => c[0]),
+      ).toEqual(["01a22cba-4f28-73ae-bc13-8cb3accfcd2a", "otra"]),
+    );
+    cleanup();
+    pintar(true);
+    await screen.findByText(/^VDSQ-000623/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Marcar todas" }));
+    expect(screen.queryByRole("button", { name: /No emitir/ })).toBeNull();
+  });
+
   it("§9.80: un solo botón arriba, «Emitir seleccionadas»; sin «Emitir factura»", async () => {
     pintar(false);
     await screen.findByText(/^VDSQ-000623/);

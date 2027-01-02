@@ -158,6 +158,16 @@ const CONFIRMACION_DE_RECHAZO: Record<
   },
 };
 
+/** Lo mismo, de todo lo marcado (§9.92). */
+const CONFIRMACION_DE_VARIAS: Record<MotivoDeNoEmitir, (n: number) => string> =
+  {
+    "Ya está facturado": (n) =>
+      `¿Sacar ${n} de la lista? Quedan como notas de venta.`,
+    "Está repetida": (n) =>
+      `¿Rechazar ${n}? Recepción verá que estaban repetidas.`,
+    "Tiene un error": (n) => `¿Devolver ${n} a recepción para que las corrija?`,
+  };
+
 /**
  * La pregunta, en una línea bajo la fila. Con un solo motivo, una sola
  * pregunta: «¿Sacar de la lista porque ya está facturado?» Sí, sacar · No.
@@ -166,11 +176,13 @@ const CONFIRMACION_DE_RECHAZO: Record<
  */
 export function PreguntaDeNoEmitir({
   motivos = MOTIVOS_DE_NO_EMITIR,
+  cuantas = 1,
   ocupado = false,
   onSi,
   onNo,
 }: {
   readonly motivos?: readonly MotivoDeNoEmitir[];
+  readonly cuantas?: number;
   readonly ocupado?: boolean;
   readonly onSi: (motivo: MotivoDeNoEmitir) => void;
   readonly onNo: () => void;
@@ -185,7 +197,11 @@ export function PreguntaDeNoEmitir({
     return (
       <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
         <ConfirmInline
-          question={`¿Sacar de la lista porque ${motivos[0].toLowerCase()}?`}
+          question={
+            cuantas > 1
+              ? `¿Sacar ${cuantas} de la lista porque ya se facturaron?`
+              : `¿Sacar de la lista porque ${motivos[0].toLowerCase()}?`
+          }
           yesLabel="Sí, sacar"
           tono="normal"
           busy={ocupado}
@@ -197,7 +213,9 @@ export function PreguntaDeNoEmitir({
   }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-      <span className="font-medium text-gray-700">¿Por qué no se emite?</span>
+      <span className="font-medium text-gray-700">
+        {cuantas > 1 ? "¿Por qué no se emiten?" : "¿Por qué no se emite?"}
+      </span>
       <span
         role="radiogroup"
         aria-label="Por qué no se emite"
@@ -222,7 +240,11 @@ export function PreguntaDeNoEmitir({
       </span>
       {motivo ? (
         <ConfirmInline
-          question={CONFIRMACION_DE_RECHAZO[motivo].pregunta}
+          question={
+            cuantas > 1
+              ? CONFIRMACION_DE_VARIAS[motivo](cuantas)
+              : CONFIRMACION_DE_RECHAZO[motivo].pregunta
+          }
           yesLabel={CONFIRMACION_DE_RECHAZO[motivo].si}
           tono="normal"
           busy={ocupado}

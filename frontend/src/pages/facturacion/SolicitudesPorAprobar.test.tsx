@@ -214,6 +214,25 @@ describe("las solicitudes de recepción (§9.45)", () => {
     );
   });
 
+  it("§9.92: «No emitir» rechaza todas las marcadas con el mismo motivo", async () => {
+    abrir();
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Marcar todas" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "No emitir (2)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
+    expect(
+      screen.getByText("¿Rechazar 2? Recepción verá que estaban repetidas."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, rechazar" }));
+    await waitFor(() =>
+      expect(vi.mocked(api.rechazarSolicitud).mock.calls).toEqual([
+        [2, "Está repetida"],
+        [1, "Está repetida"],
+      ]),
+    );
+  });
+
   it("§9.71: en la pestaña de su origen, solo las de ahí, con el chip si mezcla", async () => {
     vi.mocked(api.getSolicitudes).mockResolvedValue({
       pendientes: 2,
