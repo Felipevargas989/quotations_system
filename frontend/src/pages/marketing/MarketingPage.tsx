@@ -1235,7 +1235,7 @@ function NuevaCampana({
           onChange={(e) => setCuerpo(e.target.value)}
           rows={6}
           placeholder={
-            "El cuerpo del correo. Párrafos separados por línea en blanco.\nSirve {nombre} y {empresa}. Ej: Hola {nombre}, ¿cómo está? Le escribe Felipe de..."
+            "El cuerpo del correo. Párrafos separados por línea en blanco.\nSirve {nombre} y {empresa}. Ej: Hola {nombre}, ¿cómo está? Le escribimos de..."
           }
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
         />
