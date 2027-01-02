@@ -11,6 +11,9 @@ import {
 } from "../../services/contabilidad.service";
 import { humanizeApiError } from "../../utils/apiErrors";
 import GraficoDeCaja from "./GraficoDeCaja";
+import LibroDiario from "./LibroDiario";
+import LibroMayor from "./LibroMayor";
+import { VerAsiento } from "./PiezasDeLibro";
 import PorCobrarYPorPagar, { type ListaAbierta } from "./PorCobrarYPorPagar";
 import SelectorDePeriodo from "./SelectorDePeriodo";
 import TablaPorMes, { type FilaDeTabla } from "./TablaPorMes";
@@ -32,8 +35,13 @@ const PESTANAS = [
   { id: "resultado", nombre: "Resultado" },
   { id: "caja", nombre: "Flujo de caja" },
   { id: "balance", nombre: "Balance" },
+  { id: "mayor", nombre: "Libro Mayor" },
+  { id: "diario", nombre: "Libro Diario" },
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
+/** Las que van por mes; los libros van movimiento a movimiento. */
+type PorMes = Exclude<Pestana, "mayor" | "diario">;
+const vaPorMes = (p: Pestana): p is PorMes => p !== "mayor" && p !== "diario";
 
 /** Desde aquí se avisa que los libros están atrasados. */
 const DIAS_DE_LIBROS = 7;
@@ -53,6 +61,10 @@ const EXPLICA: Record<Pestana, string> = {
   caja: "La plata del banco, con IVA. Cada evento se cobra 30 días después de hacerse, descontando lo ya abonado.",
   balance:
     "Lo que hay y lo que se debe al cierre de cada mes. El resultado del año va dentro del patrimonio.",
+  mayor:
+    "Los movimientos de una cuenta en el período elegido arriba. Toca el número para abrir el asiento. Un saldo en menos es lo que se debe o lo vendido.",
+  diario:
+    "Todos los asientos del período elegido arriba. Toca una cuenta para ir a su Libro Mayor.",
 };
 
 const deGrupos = (grupos: readonly Grupo[]): FilaDeTabla[] =>
@@ -62,7 +74,7 @@ const deGrupos = (grupos: readonly Grupo[]): FilaDeTabla[] =>
       : { tipo: "grupo", grupo: g },
   );
 
-const filasDe = (p: PanelDeContabilidad, pestana: Pestana): FilaDeTabla[] => {
+const filasDe = (p: PanelDeContabilidad, pestana: PorMes): FilaDeTabla[] => {
   if (pestana === "resultado") return deGrupos(p.resultado);
   if (pestana === "caja") return deGrupos(p.caja.grupos);
   const b = p.balance;
@@ -205,6 +217,14 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
   const [periodo, setPeriodo] = useState<Periodo>(() => alrededorDe(hoy));
   const [verPor, setVerPor] = useState<VerPor>("mes");
   const [pestana, setPestana] = useState<Pestana>("resultado");
+  // Los libros: la cuenta del Mayor y el asiento abierto.
+  const [cuenta, setCuenta] = useState("");
+  const [asiento, setAsiento] = useState<string | null>(null);
+  const irAlMayor = (codigo: string) => {
+    setCuenta(codigo);
+    setAsiento(null);
+    setPestana("mayor");
+  };
   const [lista, setLista] = useState<ListaAbierta>(null);
   const alternar = (cual: ListaAbierta) =>
     setLista((ya) => (ya === cual ? null : cual));
@@ -257,7 +277,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
     .map((f) => f.nombre);
 
   const unidad = verPor === "anio" ? "año" : verPor;
-  const filas = filasDe(panel, pestana);
+  const filas = vaPorMes(pestana) ? filasDe(panel, pestana) : [];
   const conSaldos: FilaDeTabla[] =
     pestana === "caja"
       ? [
@@ -385,7 +405,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
       <section className="rounded-xl bg-white p-4 shadow-sm">
         <div
           role="tablist"
-          className="mb-2 flex gap-6 border-b border-gray-200"
+          className="mb-2 flex gap-6 overflow-x-auto overflow-y-hidden border-b border-gray-200"
         >
           {PESTANAS.map((p) => (
             <button
@@ -394,7 +414,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
               role="tab"
               aria-selected={pestana === p.id}
               onClick={() => setPestana(p.id)}
-              className={`-mb-px border-b-2 pb-2 text-base font-semibold ${
+              className={`-mb-px whitespace-nowrap border-b-2 pb-2 text-base font-semibold ${
                 pestana === p.id
                   ? "border-blue-600 text-gray-900"
                   : "border-transparent text-gray-600 hover:text-gray-900"
@@ -421,7 +441,30 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
             </div>
           </div>
         )}
-        {pestana === "balance" && !delBalance.length ? (
+        {pestana === "mayor" && (
+          <LibroMayor
+            periodo={periodo}
+            cuenta={cuenta}
+            onCuenta={setCuenta}
+            onAsiento={setAsiento}
+          />
+        )}
+        {pestana === "diario" && (
+          <LibroDiario
+            periodo={periodo}
+            onCuenta={irAlMayor}
+            onAsiento={setAsiento}
+          />
+        )}
+        {asiento && (
+          <VerAsiento
+            id={asiento}
+            onCuenta={irAlMayor}
+            onCerrar={() => setAsiento(null)}
+          />
+        )}
+        {!vaPorMes(pestana) ? null : pestana === "balance" &&
+          !delBalance.length ? (
           <p className="py-6 text-sm text-gray-600">
             El balance no se proyecta. Elige un período hasta{" "}
             {rotuloDeMes(meses[hastaHoy - 1])}.

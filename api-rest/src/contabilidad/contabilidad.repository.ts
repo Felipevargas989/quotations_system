@@ -1,7 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type {
+  AsientoCompleto,
+  LibroDiario,
+  LibroMayor,
+  PedidoDeLibro,
+} from './libros';
 import type { DatosDelPanel } from './panel';
+
+const comoParametros = (companyId: number, p: PedidoDeLibro) => ({
+  p_company: companyId,
+  p_desde: p.desde,
+  p_hasta: p.hasta,
+  p_busca: p.busca,
+  p_limite: p.limite,
+  p_salto: p.salto,
+});
 
 export type TipoDeDetalle = 'resultado' | 'caja' | 'balance';
 
@@ -45,6 +60,52 @@ export class ContabilidadRepository {
     );
     if (error) throw this.falla('leer el detalle', error);
     return data as LineaDelDetalle[];
+  }
+
+  async cuentas(
+    companyId: number,
+  ): Promise<{ codigo: string; nombre: string; clase: string }[]> {
+    const { data, error } = await this.supabase.client
+      .from('contabilidad_cuentas')
+      .select('codigo, nombre, clase')
+      .eq('company_id', companyId)
+      .order('codigo');
+    if (error) throw this.falla('leer las cuentas', error);
+    return data;
+  }
+
+  async mayor(
+    companyId: number,
+    codigo: string,
+    pedido: PedidoDeLibro,
+  ): Promise<LibroMayor> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_mayor',
+      { ...comoParametros(companyId, pedido), p_codigo: codigo },
+    );
+    if (error) throw this.falla('leer el Libro Mayor', error);
+    return data as LibroMayor;
+  }
+
+  async diario(companyId: number, pedido: PedidoDeLibro): Promise<LibroDiario> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_diario',
+      comoParametros(companyId, pedido),
+    );
+    if (error) throw this.falla('leer el Libro Diario', error);
+    return data as LibroDiario;
+  }
+
+  async asiento(
+    companyId: number,
+    id: string,
+  ): Promise<AsientoCompleto | null> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_asiento',
+      { p_company: companyId, p_id: id },
+    );
+    if (error) throw this.falla('leer el asiento', error);
+    return data as AsientoCompleto | null;
   }
 
   async cargar(

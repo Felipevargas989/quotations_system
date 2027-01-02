@@ -100,6 +100,20 @@ Felipe: *"Repartir eventos"*, y sobre la tabla del reparto: *"Sí, aplícalo"*. 
 - El catálogo no dice quién hace un servicio fijo: los que hace otro están en una lista de códigos (`LOS_HACE_OTRO`). Uno que no esté ahí cae en «Salones y otros».
 - Una cotización sin servicios con precio queda en «Sin separar».
 
+### 3.6 Libro Mayor y Libro Diario (02-01-2027, migración 292)
+
+Felipe, al rechazar una pantalla de cierre inventada: *"lo que te pedí fue que vieras el descreme de Clay y lo trajéramos para acá… primero copiemos lo bueno y luego lo mejoramos, pero tengamos sprint de desarrollos probados"*. Son los dos libros de Clay, con sus columnas y filtros, en dos pestañas más de Contabilidad. Solo lectura.
+
+- **Libro Mayor**: se elige una cuenta y se ven sus movimientos: fecha, número de asiento, débito, crédito, saldo, documento, contraparte, RUT y tipo. Parte con el saldo anterior y cierra con el total.
+- **Libro Diario**: todos los asientos en orden de fecha, cada uno con sus cuentas. Se pagina por asiento, para no partir ninguno.
+- **Se cruzan**: el número abre el asiento entero; el nombre de una cuenta lleva a su Mayor.
+- **Filtros**: el período es el de arriba de la pantalla. La búsqueda acepta RUT (con o sin puntos y dígito), nombre, número de asiento o de documento. Buscando un RUT en Proveedores, el saldo es lo que se le debe.
+- **El saldo** es débito menos crédito. Una cuenta de resultado parte de cero cada 1 de enero; las demás arrastran. El banco suma lo que había al partir el año (`saldo_inicial`), así que dice lo mismo que el Balance, salvo los movimientos sin asiento, que se avisan al pie.
+- **«Descargar»** baja a Excel el período entero, no la página.
+- **No está de Clay**: el selector tributario o financiero (solo se cargan los libros financieros), el mayor para análisis y los centros de costo.
+
+El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas; Cierre y Apertura por mes; asiento de apertura 2027 y Plan de Cuentas.
+
 ## 4. Lo que el balance todavía no trae
 
 El capital de la empresa, los bienes (la política de la casa manda todo a gasto), la deuda del convenio con Tesorería y las otras cuentas abiertas de 2025. La pantalla avisa las cuentas con el signo al revés y cualquier mes que no cuadre.

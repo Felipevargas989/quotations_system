@@ -104,3 +104,68 @@ export const cargarLibros = async (
   });
   return data;
 };
+
+// El Libro Mayor y el Libro Diario (doc 29 §3.6).
+
+type Asiento = {
+  asiento: string;
+  numero: number | null;
+  fecha: string;
+  tipo: string;
+  glosa: string;
+  contraparte: string | null;
+  /** Solo el número, sin dígito verificador. */
+  rut: string | null;
+};
+export type MovimientoDelMayor = Asiento & {
+  debe: number;
+  haber: number;
+  acumulado: number;
+};
+export type AsientoCompleto = Asiento & {
+  lineas: { codigo: string; cuenta: string; debe: number; haber: number }[];
+};
+export type LibroMayor = {
+  cuenta: { codigo: string; nombre: string };
+  /** Lo que traía la cuenta antes del período. */
+  anterior: number;
+  debe: number;
+  haber: number;
+  cierre: number;
+  total: number;
+  /** Lo que el banco ya movió y todavía no tiene asiento. */
+  sinAsiento: { cuantos: number; monto: number };
+  filas: MovimientoDelMayor[];
+};
+export type LibroDiario = {
+  total: number;
+  debe: number;
+  haber: number;
+  asientos: AsientoCompleto[];
+};
+export type PedidoDeLibro = {
+  desde: string;
+  hasta: string;
+  busca: string;
+  limite: number;
+  salto: number;
+};
+
+export const getCuentas = (): Promise<
+  { codigo: string; nombre: string; clase: string }[]
+> => apiRequest(`${API_ROUTES.CONTABILIDAD}/cuentas`, "GET");
+
+export const getLibroMayor = (
+  cuenta: string,
+  pedido: PedidoDeLibro,
+): Promise<LibroMayor> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/mayor`, "GET", undefined, {
+    cuenta,
+    ...pedido,
+  });
+
+export const getLibroDiario = (pedido: PedidoDeLibro): Promise<LibroDiario> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/diario`, "GET", undefined, pedido);
+
+export const getAsiento = (id: string): Promise<AsientoCompleto> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/asientos/${id}`, "GET");

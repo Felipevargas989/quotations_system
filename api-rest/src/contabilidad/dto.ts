@@ -1,9 +1,13 @@
+import { Type } from 'class-transformer';
 import {
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 import type { TipoDeDetalle } from './contabilidad.repository';
 
@@ -29,4 +33,38 @@ export class MesDePagoDto {
   /** «2027-01», o vacío para dejarlo sin fecha. */
   @Matches(/^(20\d{2}-(0[1-9]|1[0-2]))?$/)
   mes: string;
+}
+
+/** Lo más que se lee de una vez: alcanza para descargar un año entero. */
+const TOPE_DE_LIBROS = 50_000;
+
+export class LibroDiarioDto {
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)
+  desde: string;
+
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)
+  hasta: string;
+
+  /** Un RUT, un nombre, el número del asiento o de la factura. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  busca?: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(TOPE_DE_LIBROS)
+  limite: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  salto: number;
+}
+
+export class LibroMayorDto extends LibroDiarioDto {
+  @IsString()
+  @MaxLength(20)
+  cuenta: string;
 }

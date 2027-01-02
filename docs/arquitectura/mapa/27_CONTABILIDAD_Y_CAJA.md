@@ -1,6 +1,6 @@
 # Mapa 27 · Contabilidad y caja
 
-Estado: verificado contra el código el 28-12-2026 (en producción desde ese día). Manda el doc 29.
+Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-12-2026; los libros, solo en el laboratorio). Manda el doc 29.
 
 ## 1. Piezas
 
@@ -10,6 +10,8 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `frontend/src/pages/contabilidad/TablaPorMes.tsx` | Grupo → línea → cuenta → nombres (o cabañas, o cargos), con la columna del color de su estado |
 | `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
 | `frontend/src/pages/contabilidad/periodos.ts` y `SelectorDePeriodo.tsx` | Qué período se mira, sus flechas y cómo se juntan los meses en trimestres o años (con pruebas; doc 29 §3.3) |
+| `frontend/src/pages/contabilidad/LibroMayor.tsx`, `LibroDiario.tsx`, `PiezasDeLibro.tsx`, `libros.ts` y `useBusca.ts` | El Libro Mayor y el Libro Diario, el asiento abierto y el Excel (doc 29 §3.6; `libros.ts`, con pruebas) |
+| `api-rest/src/contabilidad/libros.ts` | Limpia lo que se busca en los libros (con pruebas) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
 | `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
 | `api-rest/src/contabilidad/cuentas.ts` y `PorCobrarYPorPagar.tsx` | Lo por cobrar y lo por pagar, por nombre (doc 29 §3.2) |
@@ -31,6 +33,10 @@ Estado: verificado contra el código el 28-12-2026 (en producción desde ese dí
 | `GET /contabilidad/panel` | permiso `contabilidad` | Las tres tablas, un valor por mes |
 | `GET /contabilidad/detalle` | permiso `contabilidad` | Los nombres de una cuenta o de una línea de caja (`tipo`, `clave`); con `por` (`cabana` o `cargo`), el reparto del doc 29 §3.4 |
 | `PATCH /contabilidad/pagos` | permiso `contabilidad` | El mes en que se paga a un proveedor (`clave`, `mes`; vacío, sin fecha) |
+| `GET /contabilidad/cuentas` | permiso `contabilidad` | El plan de cuentas, para elegir una en el Mayor |
+| `GET /contabilidad/mayor` | permiso `contabilidad` | Los movimientos de una cuenta con su saldo (`cuenta`, `desde`, `hasta`, `busca`, `limite`, `salto`) |
+| `GET /contabilidad/diario` | permiso `contabilidad` | Los asientos en orden de fecha (`desde`, `hasta`, `busca`, `limite`, `salto`) |
+| `GET /contabilidad/asientos/:id` | permiso `contabilidad` | Un asiento entero |
 | `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
 | `GET /banco` | permiso `contabilidad` | Los saldos y lo que falta cruzar, con su propuesta |
 | `GET /banco/por-pagar` | permiso `contabilidad` | Las facturas recibidas con saldo |
@@ -55,6 +61,8 @@ Lo que se cruza solo (doc 29 §8.7): `banco/automatico.ts` decide (función pura
 
 Migración 290 (solo laboratorio): `impuestos_meses`, lo que se necesita para calcular cada F29. El resultado no se guarda.
 
+Migración 292 (solo funciones): `contabilidad_mayor`, `contabilidad_diario`, `contabilidad_asiento` y `contabilidad_calza` (lo que se busca).
+
 ## 4. Zonas de riesgo
 
 - **Si tocas** `calculo.ts` de impuestos, **se afecta** cada mes siguiente, **porque** el saldo a favor se arrastra.
@@ -70,6 +78,7 @@ Migración 290 (solo laboratorio): `impuestos_meses`, lo que se necesita para ca
 - **Si tocas** `AlohaClient.llegadas` o `filaDeLaReserva`, **se afecta** el hospedaje por cabaña, **porque** sale de ahí.
 - **Si tocas** el signo de una cuenta, **se afecta** el cuadre del balance, **porque** los saldos vienen como debe menos haber y solo el activo se muestra así.
 - **Si tocas** `contabilidad_caja_detalle`, **se afecta** el saldo del banco, **porque** el balance y la caja tienen que decir lo mismo.
+- **Si tocas** `saldo_inicial` de un banco, **se afecta** el saldo del Libro Mayor además del Balance, **porque** los dos parten de ahí.
 - La carga borra y vuelve a escribir los asientos del origen `clay`, los movimientos sin asiento y la proyección completa. Lo de origen `eventia` no se toca.
 - No es el Dashboard financiero (mapa 13): ese cuenta eventos y cuotas de Eventia; este, los libros.
 

@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -15,7 +17,7 @@ import { Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { ContabilidadService } from './contabilidad.service';
-import { DetalleDto, MesDePagoDto } from './dto';
+import { DetalleDto, LibroDiarioDto, LibroMayorDto, MesDePagoDto } from './dto';
 
 const MAX_BYTES_LIBROS = 20 * 1024 * 1024;
 
@@ -37,6 +39,29 @@ export class ContabilidadController {
   @Get('detalle')
   detalle(@CurrentUser() user: User, @Query() q: DetalleDto) {
     return this.service.detalle(user.company_id, q);
+  }
+
+  /** El plan de cuentas, para elegir una en el Mayor. */
+  @Get('cuentas')
+  cuentas(@CurrentUser() user: User) {
+    return this.service.cuentas(user.company_id);
+  }
+
+  /** Los movimientos de una cuenta (doc 29 §3.6). */
+  @Get('mayor')
+  mayor(@CurrentUser() user: User, @Query() q: LibroMayorDto) {
+    return this.service.mayor(user.company_id, q);
+  }
+
+  /** Los asientos en orden de fecha (doc 29 §3.6). */
+  @Get('diario')
+  diario(@CurrentUser() user: User, @Query() q: LibroDiarioDto) {
+    return this.service.diario(user.company_id, q);
+  }
+
+  @Get('asientos/:id')
+  asiento(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.asiento(user.company_id, id);
   }
 
   /** Cuándo se le paga a un proveedor (doc 29 §3.2). */

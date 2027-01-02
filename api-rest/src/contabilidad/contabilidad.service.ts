@@ -1,14 +1,32 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ContabilidadRepository } from './contabilidad.repository';
 import type { CuentasDeHoy } from './cuentas';
-import type { DetalleDto } from './dto';
+import type { DetalleDto, LibroDiarioDto, LibroMayorDto } from './dto';
 import { ForecastService } from './forecast.service';
+import { limpiarBusqueda, type PedidoDeLibro } from './libros';
 import { armarPanel, type Panel } from './panel';
 import { RepartoService } from './reparto.service';
 
 /** El archivo que arma la lectura de Clay: el plan, los asientos, los
  *  movimientos del banco sin asiento y lo que viene. */
 type ArchivoDeLibros = { cuentas?: unknown; asientos?: unknown };
+
+/** De meses enteros a fechas, con lo buscado ya limpio. */
+const pedidoDe = (q: LibroDiarioDto): PedidoDeLibro => {
+  const [anio, mes] = q.hasta.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  return {
+    desde: `${q.desde}-01`,
+    hasta: `${q.hasta}-${ultimo}`,
+    busca: limpiarBusqueda(q.busca),
+    limite: q.limite,
+    salto: q.salto,
+  };
+};
 
 @Injectable()
 export class ContabilidadService {
@@ -36,6 +54,26 @@ export class ContabilidadService {
     return por && tipo === 'resultado'
       ? this.reparto.de(companyId, por, clave)
       : this.repo.detalle(companyId, tipo, clave);
+  }
+
+  cuentas(companyId: number) {
+    return this.repo.cuentas(companyId);
+  }
+
+  async mayor(companyId: number, q: LibroMayorDto) {
+    const mayor = await this.repo.mayor(companyId, q.cuenta, pedidoDe(q));
+    if (!mayor.cuenta) throw new NotFoundException('Esa cuenta no existe.');
+    return mayor;
+  }
+
+  diario(companyId: number, q: LibroDiarioDto) {
+    return this.repo.diario(companyId, pedidoDe(q));
+  }
+
+  async asiento(companyId: number, id: string) {
+    const asiento = await this.repo.asiento(companyId, id);
+    if (!asiento) throw new NotFoundException('Ese asiento ya no existe.');
+    return asiento;
   }
 
   mesDePago(companyId: number, clave: string, mes: string) {

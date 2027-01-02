@@ -104,6 +104,13 @@ export const formatearRut = (valor: string): string => {
   return `${numero.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}-${dv}`;
 };
 
+/** De un número sin dígito (así viene en los libros contables) al RUT entero,
+ *  con puntos: `7093990` → `7.093.990-8`. */
+export const rutDesdeNumero = (numero: string): string =>
+  /^\d+$/.test(numero)
+    ? formatearRut(`${numero}-${digitoVerificador(numero)}`)
+    : numero;
+
 /**
  * Le pone los puntos MIENTRAS se escribe, sin estorbar.
  *
