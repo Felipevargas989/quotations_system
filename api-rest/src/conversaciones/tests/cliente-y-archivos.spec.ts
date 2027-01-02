@@ -1,3 +1,4 @@
+import { StorageService } from 'src/storage/storage.service';
 import type { User } from 'src/users/entities/user.entity';
 import { mockPinoLogger } from '../../testing/mocks';
 import { ArchivosDelChat, esDeMeta } from '../archivos.service';
@@ -138,10 +139,42 @@ describe('lo que sube el equipo para mandar (§87)', () => {
     ['de otro chat', 'c1/conversaciones/70/x.jpg'],
     ['de otra empresa', 'c2/conversaciones/7/x.jpg'],
     ['con vueltas', 'c1/conversaciones/7/../8/x.jpg'],
+    ['con vueltas de otra barra', 'c1/conversaciones/7/..\\8\\x.jpg'],
+    ['con vueltas disfrazadas', 'c1/conversaciones/7/%2e%2e/8/x.jpg'],
+    ['que es la carpeta de arriba', 'c1/conversaciones/7/..'],
+    ['sin nombre', 'c1/conversaciones/7/'],
   ])('no manda uno %s', async (_q, r) => {
     await expect(
       armar(JPG).subido(1, 7, { ruta: r, nombre: 'x.jpg' }),
     ).rejects.toThrow('no es de este chat');
+  });
+
+  // El 2-1-2027 no salía ninguna captura de un Mac en español: «p.m..png».
+  // El espacio de antes de «p.m.» es el U+202F que pone macOS.
+  it.each([
+    'Captura de pantalla 2027-01-02 a la(s) 4.36.10\u202fp.m..png',
+    'Captura de pantalla 2027-01-02 a la(s) 4.36.10 p.m..png',
+  ])('sale lo que recién se subió: %s', async (nombre) => {
+    const upload = jest.fn().mockResolvedValue({ error: null });
+    const storage = new StorageService(
+      { client: { storage: { from: () => ({ upload }) } } } as never,
+      mockPinoLogger() as never,
+    );
+    const { url } = await storage.upload(
+      { kind: 'archivo-del-chat', conversacion_id: '7' },
+      {
+        originalname: nombre,
+        mimetype: 'image/png',
+        size: 4,
+        buffer: JPG,
+      } as Express.Multer.File,
+      1,
+    );
+    expect(url).toContain('p.m..png');
+    expect(await armar(JPG).subido(1, 7, { ruta: url, nombre })).toMatchObject({
+      ruta: url,
+      mime: 'image/jpeg',
+    });
   });
 
   it('no manda otra cosa con nombre de foto', async () => {

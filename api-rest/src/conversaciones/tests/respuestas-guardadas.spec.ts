@@ -89,6 +89,13 @@ describe('guardar una respuesta', () => {
     expect(repo.guardarRespuesta).not.toHaveBeenCalled();
   });
 
+  it('un PDF con dos puntos seguidos en el nombre sí entra', async () => {
+    const { servicio, repo } = armar();
+    const ruta = 'c1/respuestas-guardadas/2027_Tarifas_p.m..pdf';
+    await servicio.guardar(USUARIO, { ...UNA, pdf: { nombre: 'a.pdf', ruta } });
+    expect(repo.guardarRespuesta).toHaveBeenCalled();
+  });
+
   it('lo que usa Bela lo cambia solo el administrador', async () => {
     const { servicio, repo } = armar();
     await expect(

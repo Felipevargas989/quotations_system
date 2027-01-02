@@ -42,6 +42,15 @@ export const sanitize = (name: string) =>
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-zA-Z0-9._-]/g, '_');
 
+/** ¿La ruta es de un archivo que está justo en esa carpeta? El nombre es uno
+ *  que deja `sanitize`: sin barras ni `%` no se sale de ahí, y los dos puntos
+ *  seguidos de «p.m..png» son parte del nombre (doc 28 §106). */
+export const estaEnLaCarpeta = (ruta: string, carpeta: string): boolean => {
+  if (!ruta.startsWith(carpeta)) return false;
+  const nombre = ruta.slice(carpeta.length);
+  return /^[a-zA-Z0-9._-]+$/.test(nombre) && !/^\.+$/.test(nombre);
+};
+
 const soloId = (v: string | undefined, campo: string): string => {
   if (!v || !/^[a-zA-Z0-9_-]+$/.test(v)) {
     throw new BadRequestException(`Falta o es inválido: ${campo}`);
