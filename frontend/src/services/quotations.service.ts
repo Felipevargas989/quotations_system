@@ -41,6 +41,18 @@ export const getQuotations = async (
   return { data: response as QuotationWithClient[] };
 };
 
+/** Los eventos vendidos de la planificación del personal, también los de alto
+ *  valor que su cargo no ve en Cotizaciones (doc 22 §16). */
+export const getEventosDelPersonal = (desde?: string) =>
+  getQuotations(
+    undefined,
+    [QuotationStatus.ACEPTADA, QuotationStatus.REALIZADA],
+    "event_date",
+    "desc",
+    desde,
+    "personal",
+  );
+
 // Declara el evento REALIZADO: cambia el estado y el backend envía la
 // encuesta de satisfacción al cliente (una sola vez).
 export interface MarkEventDoneResult {
