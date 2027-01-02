@@ -6,6 +6,7 @@ import {
   elCaso,
   MOTIVOS,
   SigueLaPersona,
+  VOLVIO,
 } from '../sola/sigue-la-persona.service';
 import { volvioTrasElSilencio } from '../sola/tras-el-silencio';
 import type { Canal, Conversacion, Mensaje } from '../tipos';
@@ -286,6 +287,17 @@ describe('lo que lee antes de retomarlo', () => {
       await leer(jest.fn().mockRejectedValue(new Error('caída'))).porQue(),
     ).toBe(MOTIVOS.duda);
     expect(await leer(dice(null)).porQue()).toBe(MOTIVOS.duda);
+  });
+
+  it('le marca dónde empieza lo nuevo', async () => {
+    const parse = dice({});
+    await leer(parse).porQue();
+    const [pedido] = parse.mock.calls[0] as [
+      { messages: { content: string }[] },
+    ];
+    const [antes, despues] = pedido.messages[0].content.split(VOLVIO);
+    expect(antes).toContain('EQUIPO: hola');
+    expect(despues.match(/CLIENTE/g)).toHaveLength(1);
   });
 
   it('lee las notas del equipo y anota lo que gastó', async () => {
