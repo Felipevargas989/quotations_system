@@ -7,7 +7,7 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import { ensenaABelia } from 'src/auth/permisos';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
-import { StorageService } from 'src/storage/storage.service';
+import { estaEnLaCarpeta, StorageService } from 'src/storage/storage.service';
 import type { User } from 'src/users/entities/user.entity';
 import type { RespuestaGuardadaDto } from './conversaciones.dto';
 import {
@@ -74,10 +74,7 @@ export class RespuestasGuardadas {
     if (belia || antes?.belia) this.exigirQueEnsene(user);
     if (belia && !cuando)
       throw new BadRequestException('Escribe cuándo la usa Bela.');
-    if (
-      pdf &&
-      (!pdf.ruta.startsWith(carpetaDePdf(empresa)) || pdf.ruta.includes('..'))
-    )
+    if (pdf && !estaEnLaCarpeta(pdf.ruta, carpetaDePdf(empresa)))
       throw new BadRequestException('Ese PDF no es de esta empresa.');
 
     const guardada = await this.repo.guardarRespuesta(empresa, {

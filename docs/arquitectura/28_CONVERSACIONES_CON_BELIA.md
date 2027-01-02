@@ -2957,3 +2957,17 @@ cuántos son», muchas veces a quien ya lo había dicho.
 - Los textos del recordatorio son fijos: no gastan IA (`que-toca.ts`).
 
 Rama `ajustes-de-bela`, sin migración.
+
+## 106. Las capturas del Mac no salían (2-1-2027)
+
+Al adjuntar «Captura de pantalla … 4.36.10 p.m..png», el archivo subía y al enviar decía «Ese archivo no
+es de este chat.». La revisión rechazaba cualquier ruta con dos puntos seguidos, y el Mac en español los
+pone en el nombre de toda captura («p.m.» más «.png»). Los paréntesis y los espacios no influían.
+
+- **Ahora** `estaEnLaCarpeta` (`storage.service.ts`) exige que el archivo esté justo en la carpeta del chat,
+  con un nombre como los que deja la subida: letras, números, punto, guion y guion bajo. Sigue sin pasar
+  uno de otro chat, de otra empresa o con `../`, y tampoco con `%2e%2e`, que antes sí pasaba.
+- Vale para WhatsApp, Messenger, Instagram y correo, que usan la misma revisión, y para el PDF de una
+  respuesta guardada (§41), que tenía el mismo defecto.
+
+Rama `fix/adjunto-captura-de-pantalla`, sin migración.

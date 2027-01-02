@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PinoLogger } from 'nestjs-pino';
-import { StorageService } from 'src/storage/storage.service';
+import { estaEnLaCarpeta, StorageService } from 'src/storage/storage.service';
 import { ConversacionesRepository } from './conversaciones.repository';
 import {
   mimeDelDocumento,
@@ -159,7 +159,7 @@ export class ArchivosDelChat {
     { ruta, nombre }: { ruta: string; nombre: string },
   ): Promise<Documento> {
     const carpeta = `c${companyId}/conversaciones/${conversacionId}/`;
-    if (!ruta.startsWith(carpeta) || ruta.includes('..'))
+    if (!estaEnLaCarpeta(ruta, carpeta))
       throw new BadRequestException('Ese archivo no es de este chat.');
     const contenido = await this.repo.bajarPdf(ruta).catch(() => null);
     if (!contenido)
