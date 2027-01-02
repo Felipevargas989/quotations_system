@@ -19,6 +19,7 @@ const TIPOS: Record<string, string> = {
   cash: "Efectivo",
   free: "Asiento libre",
   devengo: "Devengo",
+  apertura: "Apertura",
 };
 export const nombreDelTipo = (tipo: string): string => TIPOS[tipo] ?? tipo;
 

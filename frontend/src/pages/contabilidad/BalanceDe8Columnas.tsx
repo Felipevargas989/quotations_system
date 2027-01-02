@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import Interruptor from "../../components/Interruptor";
-import { getBalance8 } from "../../services/contabilidad.service";
+import MenuDeAcciones from "../../components/MenuDeAcciones";
+import { getApertura, getBalance8 } from "../../services/contabilidad.service";
+import AsientoDeApertura from "./AsientoDeApertura";
 import {
   COLUMNAS,
   armarBalance8,
@@ -51,9 +53,12 @@ function FilaDeCierre({
 
 export default function BalanceDe8Columnas({
   periodo,
+  anio,
   onCuenta,
 }: {
   readonly periodo: Periodo;
+  /** El año en curso: el que se abre. */
+  readonly anio: number;
   readonly onCuenta: (codigo: string) => void;
 }) {
   const [provisiones, setProvisiones] = useState(true);
@@ -66,6 +71,11 @@ export default function BalanceDe8Columnas({
     queryKey: ["contabilidad", "balance8", pedido],
     queryFn: () => getBalance8(pedido),
     placeholderData: keepPreviousData,
+  });
+  const [abriendo, setAbriendo] = useState(false);
+  const { data: apertura } = useQuery({
+    queryKey: ["contabilidad", "apertura", anio],
+    queryFn: () => getApertura(anio),
   });
   const armado = useMemo(() => armarBalance8(data?.cuentas ?? []), [data]);
 
@@ -100,7 +110,7 @@ export default function BalanceDe8Columnas({
           />
           Con provisiones
         </span>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
           <BotonDescargar
             descargar={() =>
               descargarExcel(
@@ -110,8 +120,26 @@ export default function BalanceDe8Columnas({
               )
             }
           />
+          <MenuDeAcciones
+            acciones={[
+              {
+                texto: `Asiento de Apertura al 01-01-${anio}`,
+                alElegir: () => setAbriendo(true),
+              },
+            ]}
+          />
         </div>
       </div>
+      {abriendo && (
+        <AsientoDeApertura anio={anio} onCerrar={() => setAbriendo(false)} />
+      )}
+      {apertura?.guardado && !apertura.guardado.alDia && (
+        <p className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <AlertTriangle size={16} className="shrink-0" />
+          Los libros de {anio - 1} cambiaron después del asiento de apertura:
+          ábrelo en el menú «⋯» y guárdalo de nuevo.
+        </p>
+      )}
       {!armado.cuadra && (
         <p className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <AlertTriangle size={16} className="shrink-0" />

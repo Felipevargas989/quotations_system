@@ -16,6 +16,7 @@ import GraficoDeCaja from "./GraficoDeCaja";
 import LibroDiario from "./LibroDiario";
 import LibroMayor from "./LibroMayor";
 import { VerAsiento } from "./PiezasDeLibro";
+import PlanDeCuentas from "./PlanDeCuentas";
 import PorCobrarYPorPagar, { type ListaAbierta } from "./PorCobrarYPorPagar";
 import SelectorDePeriodo from "./SelectorDePeriodo";
 import TablaPorMes, { type FilaDeTabla } from "./TablaPorMes";
@@ -41,6 +42,7 @@ const PESTANAS = [
   { id: "mayor", nombre: "Libro Mayor" },
   { id: "diario", nombre: "Libro Diario" },
   { id: "cierre", nombre: "Cierre / Apertura" },
+  { id: "plan", nombre: "Plan de Cuentas" },
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
 /** Las que van en columnas, un mes al lado del otro. */
@@ -74,6 +76,7 @@ const EXPLICA: Record<Pestana, string> = {
     "Todos los asientos del período elegido arriba. Toca una cuenta para ir a su Libro Mayor.",
   cierre:
     "En un mes cerrado nadie agrega, cambia ni borra asientos, tampoco la carga de Clay. Los eventos sin facturar de un mes que pasó siguen en él hasta que lo cierras. Se puede abrir y cerrar las veces que quieras.",
+  plan: "Todas las cuentas, con sus cuatro niveles. En azul, las que tienen movimientos: toca una para ir a su Libro Mayor.",
 };
 
 const deGrupos = (grupos: readonly Grupo[]): FilaDeTabla[] =>
@@ -456,7 +459,11 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           </div>
         )}
         {pestana === "balance8" && (
-          <BalanceDe8Columnas periodo={periodo} onCuenta={irAlMayor} />
+          <BalanceDe8Columnas
+            periodo={periodo}
+            anio={Number(hoy.slice(0, 4))}
+            onCuenta={irAlMayor}
+          />
         )}
         {pestana === "mayor" && (
           <LibroMayor
@@ -474,6 +481,7 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
           />
         )}
         {pestana === "cierre" && <CierreContable meses={meses} hoy={hoy} />}
+        {pestana === "plan" && <PlanDeCuentas onCuenta={irAlMayor} />}
         {asiento && (
           <VerAsiento
             id={asiento}

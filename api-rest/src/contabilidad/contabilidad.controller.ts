@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -18,6 +19,7 @@ import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { ContabilidadService } from './contabilidad.service';
 import {
+  AperturaDto,
   Balance8Dto,
   CerrarMesDto,
   DetalleDto,
@@ -70,6 +72,28 @@ export class ContabilidadController {
   @Get('balance8')
   balance8(@CurrentUser() user: User, @Query() q: Balance8Dto) {
     return this.service.balance8(user.company_id, q);
+  }
+
+  /** El plan de cuentas entero, con sus cuatro niveles (doc 29 §3.10). */
+  @Get('plan')
+  plan(@CurrentUser() user: User) {
+    return this.service.plan(user.company_id);
+  }
+
+  /** La propuesta del asiento de apertura y el guardado (doc 29 §3.9). */
+  @Get('apertura')
+  apertura(@CurrentUser() user: User, @Query() q: AperturaDto) {
+    return this.service.apertura(user.company_id, q.anio);
+  }
+
+  @Post('apertura')
+  guardarApertura(@CurrentUser() user: User, @Body() dto: AperturaDto) {
+    return this.service.guardarApertura(user.company_id, dto.anio);
+  }
+
+  @Delete('apertura')
+  quitarApertura(@CurrentUser() user: User, @Query() q: AperturaDto) {
+    return this.service.quitarApertura(user.company_id, q.anio);
   }
 
   @Get('asientos/:id')

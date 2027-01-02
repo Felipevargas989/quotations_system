@@ -26,9 +26,11 @@ export const NUMERO = "text-right tabular-nums";
 export function Buscador({
   texto,
   onTexto,
+  ejemplo = "RUT, nombre o número",
 }: {
   readonly texto: string;
   readonly onTexto: (t: string) => void;
+  readonly ejemplo?: string;
 }) {
   return (
     <div className="relative w-full sm:w-72">
@@ -41,7 +43,7 @@ export function Buscador({
         value={texto}
         maxLength={120}
         onChange={(e) => onTexto(e.target.value)}
-        placeholder="RUT, nombre o número"
+        placeholder={ejemplo}
         aria-label="Buscar en el libro"
         className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
       />

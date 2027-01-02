@@ -217,3 +217,47 @@ export const cerrarMes = (cambio: {
   cerrar: boolean;
 }): Promise<Cierres> =>
   apiRequest(`${API_ROUTES.CONTABILIDAD}/cierres`, "POST", cambio);
+
+/** El asiento de apertura de un año (doc 29 §3.9). */
+export type Apertura = {
+  anio: number;
+  lineas: {
+    codigo: string;
+    cuenta: string;
+    /** Por qué una cuenta sale en más de una línea. */
+    detalle: string;
+    debe: number;
+    haber: number;
+  }[];
+  /** Los doce meses del año anterior están cerrados. */
+  cerrado: boolean;
+  /** `alDia` falso: los libros cambiaron después de guardarlo. */
+  guardado: { asiento: string; en: string; alDia: boolean } | null;
+};
+
+export const getApertura = (anio: number): Promise<Apertura> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/apertura`, "GET", undefined, { anio });
+
+/** Guarda los saldos de ahora; si ya había una, la reemplaza. */
+export const guardarApertura = (anio: number): Promise<Apertura> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/apertura`, "POST", { anio });
+
+export const quitarApertura = (anio: number): Promise<Apertura> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/apertura`, "DELETE", undefined, {
+    anio,
+  });
+
+/** El plan de cuentas entero de Clay (doc 29 §3.10). */
+export type CuentaDelPlan = {
+  codigo: string;
+  nombre: string;
+  /** De 1 (Activo) a 4 (la cuenta que se usa). */
+  nivel: number;
+  clasificacion: string | null;
+  puente: boolean;
+  /** Cómo se llama en Eventia, si los libros la usan. */
+  enEventia: string | null;
+};
+
+export const getPlanDeCuentas = (): Promise<CuentaDelPlan[]> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/plan`, "GET");

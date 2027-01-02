@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { sinAperturaDeClay } from './apertura';
 import { ContabilidadRepository } from './contabilidad.repository';
 import type { CuentasDeHoy } from './cuentas';
 import type {
@@ -18,7 +19,12 @@ import { RepartoService } from './reparto.service';
 
 /** El archivo que arma la lectura de Clay: el plan, los asientos, los
  *  movimientos del banco sin asiento y lo que viene. */
-type ArchivoDeLibros = { cuentas?: unknown; asientos?: unknown };
+type ArchivoDeLibros = {
+  cuentas?: unknown;
+  asientos?: unknown;
+  /** El plan entero; un archivo de antes no lo trae. */
+  plan?: unknown;
+};
 
 /** De meses enteros a fechas: el primer día de uno y el último del otro. */
 const fechasDe = (q: { desde: string; hasta: string }) => {
@@ -107,6 +113,28 @@ export class ContabilidadService {
     return this.repo.cierres(companyId);
   }
 
+  plan(companyId: number) {
+    return this.repo.plan(companyId);
+  }
+
+  apertura(companyId: number, anio: number) {
+    return this.repo.apertura(companyId, anio);
+  }
+
+  /** Guarda los saldos de ahora. Si ya había una apertura, la reemplaza. */
+  async guardarApertura(companyId: number, anio: number) {
+    if (`${anio}-01` > mesEnChile(new Date().toISOString()))
+      throw new BadRequestException('Ese año todavía no empieza.');
+    await this.repo.quitarApertura(companyId, anio);
+    await this.repo.guardarApertura(companyId, anio);
+    return this.repo.apertura(companyId, anio);
+  }
+
+  async quitarApertura(companyId: number, anio: number) {
+    await this.repo.quitarApertura(companyId, anio);
+    return this.repo.apertura(companyId, anio);
+  }
+
   mesDePago(companyId: number, clave: string, mes: string) {
     return this.forecast.mesDePago(companyId, clave, mes);
   }
@@ -129,7 +157,12 @@ export class ContabilidadService {
     if (!datos.asientos.length) {
       throw new BadRequestException('El archivo no trae asientos.');
     }
-    const asientos = await this.repo.cargar(companyId, 'clay', datos);
+    const asientos = await this.repo.cargar(companyId, 'clay', {
+      ...datos,
+      asientos: sinAperturaDeClay(datos.asientos),
+    });
+    if (Array.isArray(datos.plan) && datos.plan.length)
+      await this.repo.cargarPlan(companyId, datos.plan);
     // La carga trae su propia proyección: la calculada la reemplaza.
     await this.forecast.alDia(companyId, true);
     return { asientos };

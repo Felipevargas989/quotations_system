@@ -13,6 +13,8 @@ Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-1
 | `frontend/src/pages/contabilidad/LibroMayor.tsx`, `LibroDiario.tsx`, `PiezasDeLibro.tsx`, `libros.ts` y `useBusca.ts` | El Libro Mayor y el Libro Diario, el asiento abierto y el Excel (doc 29 §3.6; `libros.ts`, con pruebas) |
 | `frontend/src/pages/contabilidad/BalanceDe8Columnas.tsx` y `balance8.ts` | El Balance de 8 Columnas (doc 29 §3.7; `balance8.ts`, con pruebas) |
 | `frontend/src/pages/contabilidad/CierreContable.tsx`, `cierre.ts` y `api-rest/src/contabilidad/cierres.ts` | El Cierre y Apertura por mes (doc 29 §3.8; `cierre.ts`, con pruebas) |
+| `frontend/src/pages/contabilidad/AsientoDeApertura.tsx` y `api-rest/src/contabilidad/apertura.ts` | El asiento de apertura: la propuesta, guardarla y eliminarla (doc 29 §3.9; `apertura.ts`, con pruebas) |
+| `frontend/src/pages/contabilidad/PlanDeCuentas.tsx` y `plan.ts` | El Plan de Cuentas (doc 29 §3.10; `plan.ts`, con pruebas) |
 | `api-rest/src/contabilidad/libros.ts` | Limpia lo que se busca en los libros (con pruebas) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
 | `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
@@ -42,6 +44,10 @@ Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-1
 | `GET /contabilidad/asientos/:id` | permiso `contabilidad` | Un asiento entero |
 | `GET /contabilidad/cierres` | permiso `contabilidad` | Los meses cerrados, el historial y lo que la última carga traía distinto en ellos |
 | `POST /contabilidad/cierres` | permiso `contabilidad` | Cierra o abre un mes (`mes`, `cerrar`) y calcula el forecast de nuevo |
+| `GET /contabilidad/apertura` | permiso `contabilidad` | La propuesta del asiento de apertura de un año (`anio`) y el guardado, con si sigue al día |
+| `POST /contabilidad/apertura` | permiso `contabilidad` | Guarda la propuesta de ese momento (`anio`); si ya había una, la reemplaza |
+| `DELETE /contabilidad/apertura` | permiso `contabilidad` | Elimina el asiento de apertura (`anio`) |
+| `GET /contabilidad/plan` | permiso `contabilidad` | El plan de cuentas entero, con sus cuatro niveles |
 | `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
 | `GET /banco` | permiso `contabilidad` | Los saldos y lo que falta cruzar, con su propuesta |
 | `GET /banco/por-pagar` | permiso `contabilidad` | Las facturas recibidas con saldo |
@@ -72,6 +78,8 @@ Migración 293 (solo una función): `contabilidad_balance8`.
 
 Migración 294: `contabilidad_cierres` (el historial; vale la última fila de cada mes), la vista `contabilidad_meses_cerrados`, `contabilidad_cargas.distintos`, y las funciones `contabilidad_cerrar_mes`, `contabilidad_ver_cierres`, `contabilidad_proyeccion_vigente` y `contabilidad_respeta_el_cierre` (el candado, en `contabilidad_asientos` y `contabilidad_lineas`). Rehace `contabilidad_panel`, `contabilidad_detalle` y `contabilidad_cargar`.
 
+Migración 295: `contabilidad_plan` (el plan de Clay) con `contabilidad_cargar_plan` y `contabilidad_ver_plan`; el asiento de tipo `apertura`, uno por año, con `contabilidad_propone_apertura`, `contabilidad_ver_apertura` y `contabilidad_guardar_apertura`. Rehace `contabilidad_caja_detalle`, `contabilidad_panel`, `contabilidad_detalle`, `contabilidad_mayor` y `contabilidad_balance8` para no contar la apertura dos veces.
+
 ## 4. Zonas de riesgo
 
 - **Si tocas** `calculo.ts` de impuestos, **se afecta** cada mes siguiente, **porque** el saldo a favor se arrastra.
@@ -90,6 +98,7 @@ Migración 294: `contabilidad_cierres` (el historial; vale la última fila de ca
 - **Si tocas** `saldo_inicial` de un banco, **se afecta** el saldo del Libro Mayor además del Balance, **porque** los dos parten de ahí.
 - **Si escribes** un asiento desde una función nueva, **se afecta** el cierre, **porque** la base lo rechaza (P0001) cuando el mes está cerrado: muestra ese mensaje.
 - **Si tocas** `contabilidad_proyeccion_vigente`, **se afectan** el Resultado y su detalle, **porque** los dos leen de ahí qué parte del forecast cuenta.
+- **Si sumas** asientos en una función nueva, **se afecta** el total, **porque** el de tipo `apertura` repite saldos que los libros ya traen: déjalo fuera.
 - La carga borra y vuelve a escribir los asientos del origen `clay` y los movimientos sin asiento de los meses abiertos, y la proyección completa. Lo de origen `eventia` no se toca.
 - No es el Dashboard financiero (mapa 13): ese cuenta eventos y cuotas de Eventia; este, los libros.
 

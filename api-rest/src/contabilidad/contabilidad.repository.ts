@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
+import type { Apertura, CuentaDelPlan } from './apertura';
 import type { Cierres } from './cierres';
 import type {
   AsientoCompleto,
@@ -156,6 +157,53 @@ export class ContabilidadRepository {
     );
     if (error) throw this.falla(cerrar ? 'cerrar' : 'abrir', error);
     return data as boolean;
+  }
+
+  async plan(companyId: number): Promise<CuentaDelPlan[]> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_ver_plan',
+      { p_company: companyId },
+    );
+    if (error) throw this.falla('leer el Plan de Cuentas', error);
+    return data as CuentaDelPlan[];
+  }
+
+  async cargarPlan(companyId: number, plan: unknown[]): Promise<void> {
+    const { error } = await this.supabase.client.rpc(
+      'contabilidad_cargar_plan',
+      { p_company: companyId, p_plan: plan },
+    );
+    if (error) throw this.falla('cargar el Plan de Cuentas', error);
+  }
+
+  async apertura(companyId: number, anio: number): Promise<Apertura> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_ver_apertura',
+      { p_company: companyId, p_anio: anio },
+    );
+    if (error) throw this.falla('leer la apertura', error);
+    return data as Apertura;
+  }
+
+  /** La base arma el asiento con los saldos de ese momento. */
+  async guardarApertura(companyId: number, anio: number): Promise<void> {
+    const { error } = await this.supabase.client.rpc(
+      'contabilidad_guardar_apertura',
+      { p_company: companyId, p_anio: anio },
+    );
+    if (error) throw this.falla('guardar la apertura', error);
+  }
+
+  /** Sus líneas se van con él. Con enero cerrado, la base no deja. */
+  async quitarApertura(companyId: number, anio: number): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('contabilidad_asientos')
+      .delete()
+      .eq('company_id', companyId)
+      .eq('tipo', 'apertura')
+      .eq('origen', 'eventia')
+      .eq('fecha', `${anio}-01-01`);
+    if (error) throw this.falla('quitar la apertura', error);
   }
 
   async cargar(

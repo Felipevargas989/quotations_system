@@ -48,6 +48,15 @@ class MesesDto {
   hasta: string;
 }
 
+export class AperturaDto {
+  /** El año que se abre. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(2027)
+  @Max(2099)
+  anio: number;
+}
+
 export class CerrarMesDto {
   /** «2026-12» */
   @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)

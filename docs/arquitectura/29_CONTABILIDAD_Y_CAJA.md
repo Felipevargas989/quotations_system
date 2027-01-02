@@ -112,7 +112,7 @@ Felipe, al rechazar una pantalla de cierre inventada: *"lo que te pedí fue que 
 - **«Descargar»** baja a Excel el período entero, no la página.
 - **No está de Clay**: el selector tributario o financiero (solo se cargan los libros financieros), el mayor para análisis y los centros de costo.
 
-El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas (§3.7); Cierre y Apertura por mes (§3.8); asiento de apertura 2027 y Plan de Cuentas.
+El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas (§3.7); Cierre y Apertura por mes (§3.8); asiento de apertura (§3.9) y Plan de Cuentas (§3.10).
 
 ### 3.7 Balance de 8 Columnas (02-01-2027, migración 293)
 
@@ -133,13 +133,32 @@ El de Clay, en su pestaña: una tarjeta por mes con «Cerrar Marzo» o «Abrir M
 - De un mes que ya pasó, el resto del forecast no cuenta: sus gastos son los de los libros. La regla está en `contabilidad_proyeccion_vigente`.
 - **Propio de Eventia:** un mes que todavía no empieza no se puede cerrar, porque borraría su forecast.
 
+### 3.9 Asiento de apertura (02-01-2027, migración 295)
+
+El de Clay, en el mismo lugar: el menú «⋯» del Balance de 8 Columnas, «Asiento de Apertura al 01-01-2027». Propone un asiento del 1 de enero con los saldos del año que terminó, para revisarlo y guardarlo. Arriba dice si cuadra.
+
+- **Qué trae:** el saldo de todas las cuentas de balance, con las provisiones. El resultado del año pasa a Utilidad & Pérdida Acumulada en su propia línea.
+- **Los bancos van con lo que hay de verdad.** Clay partió 2026 con los bancos en cero; aquí el asiento suma lo que había ese día, con su contraparte en otra línea de Utilidad & Pérdida Acumulada («Lo que había en los bancos al partir»).
+- **No se cuenta dos veces.** El Resultado, el Balance y la caja no lo miran: ya arrastran los saldos. El Libro Mayor parte de él. En el Balance de 8 Columnas entra solo si el período empieza ese 1 de enero.
+- **Si el año anterior cambia después**, el Balance de 8 Columnas avisa y se guarda de nuevo, con los saldos de ese momento. Se puede eliminar. Con enero cerrado, ninguna de las dos.
+- **El de Clay no se carga:** si alguien lo crea allá, la carga lo salta (`api-rest/src/contabilidad/apertura.ts`). El de Eventia es de origen `eventia`, número 0.
+- **No está de Clay:** cambiar los montos a mano antes de guardar. Llega con los asientos en Eventia.
+
+### 3.10 Plan de Cuentas (02-01-2027, migración 295)
+
+El de Clay entero, en su pestaña: Activo, Pasivo / Patrimonio, Gasto e Ingreso, con sus cuatro niveles, la clasificación de cada una y la «P» de las cuentas puente. Las que tienen movimientos llevan a su Libro Mayor; si en Eventia se llaman distinto, se ve al lado. Con buscador y «Descargar».
+
+- **Solo se mira.** El «Modo Editar» de Clay, el historial de cambios y la «Zona peligrosa» no están: mientras los libros vengan de Clay, una cuenta se agrega allá y llega con la carga siguiente.
+- Viene en la carga de los libros (`plan`, §5) y se guarda en `contabilidad_plan`. `contabilidad_cuentas` sigue siendo lo que usan los libros y las pantallas.
+- El nombre de un banco se carga sin su número de cuenta.
+
 ## 4. Lo que el balance todavía no trae
 
 El capital de la empresa, los bienes (la política de la casa manda todo a gasto), la deuda del convenio con Tesorería y las otras cuentas abiertas de 2025. La pantalla avisa las cuentas con el signo al revés y cualquier mes que no cuadre.
 
 ## 5. La carga
 
-`POST /contabilidad/libros` recibe un archivo con las cuentas, los asientos, los movimientos sin asiento y la proyección. Entra todo o nada: un asiento descuadrado bota la carga. Es la misma puerta que usará la conexión con Clay.
+`POST /contabilidad/libros` recibe un archivo con las cuentas, los asientos, los movimientos sin asiento y la proyección. Entra todo o nada: un asiento descuadrado bota la carga. Si trae `plan`, actualiza además el Plan de Cuentas (§3.10). Es la misma puerta que usará la conexión con Clay.
 
 ## 6. Lo que sigue
 
