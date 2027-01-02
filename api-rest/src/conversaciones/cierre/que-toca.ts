@@ -99,13 +99,38 @@ export const queToca = (
   return null;
 };
 
-export const RECUERDA_LA_CABANA =
-  'Hola 💛 ¿Siguen buscando cabaña? Cuéntennos qué días les acomodan y cuántos son, y les decimos qué nos queda libre.';
+/** Solo se pide lo que de verdad falta (§104): lo dice nuestra última pregunta. */
+const RECUERDA_LA_CABANA = {
+  todo: 'Hola 💛 ¿Siguen buscando cabaña? Cuéntennos qué días les acomodan y cuántos son, y les decimos qué nos queda libre.',
+  dias: 'Hola 💛 ¿Siguen buscando cabaña? Cuéntennos qué días les acomodan y les decimos qué nos queda libre.',
+  cuantos:
+    'Hola 💛 ¿Siguen buscando cabaña? Cuéntennos cuántos serían y les decimos cuál les acomoda.',
+  nada: 'Hola 💛 ¿Les acomoda la cabaña que les contamos? Si quieren, se la dejamos lista. Y si prefieren otros días, los vemos.',
+};
+export const esDeCabana = (texto: string) =>
+  Object.values(RECUERDA_LA_CABANA).includes(texto);
+
+const recuerdaLaCabana = (ultimo: string, vioValor: boolean) => {
+  const preguntas = (ultimo.match(/¿[^?]*\?/g) ?? []).join(' ');
+  // «¿Te sirve esa fecha?» no pide una: ya se le ofreció.
+  const dias =
+    /cu[aá]ndo|qu[eé] (?:otr[oa]s? )?(?:fecha|d[ií]a)|\botras? fecha/i.test(
+      preguntas,
+    );
+  const cuantos = /cu[aá]nt[oa]s/i.test(preguntas);
+  if (dias && cuantos) return RECUERDA_LA_CABANA.todo;
+  if (dias) return RECUERDA_LA_CABANA.dias;
+  if (cuantos) return RECUERDA_LA_CABANA.cuantos;
+  return vioValor ? RECUERDA_LA_CABANA.nada : RECUERDA_LA_CABANA.todo;
+};
 
 /** Preguntar «¿alojar en cabaña, venir por el día o hacer un evento?» no es
  *  hablar de cabaña: el cliente todavía no dice qué busca (§96). */
 const hablaDeCabana = (texto: string | null) =>
   /cabaña/i.test((texto ?? '').replace(/¿[^?]*por el d[ií]a[^?]*\?/gi, ''));
+
+const hablaDelDia = (texto: string | null) =>
+  /por el d[ií]a|\bentradas?\b|\bvendr[ií]an?\b/i.test(texto ?? '');
 
 /** «del 15 al 18 de enero», «del 30 de enero al 2 de febrero». */
 const deTalATal = (llegada: string, salida: string) => {
@@ -164,7 +189,16 @@ export const recordatorio = (
     )
   )
     return null;
-  return nuestros.slice(-3).some((m) => hablaDeCabana(m.texto))
-    ? RECUERDA_LA_CABANA
+  // De qué se habló al final: a quien terminó preguntando por el día no se le
+  // ofrece cabaña, ni cuenta el saludo que Meta manda a todos (§104).
+  const recientes = nuestros.slice(-3).filter((m) => !esAutomatica(m));
+  const tema = [...recientes]
+    .reverse()
+    .find((m) => hablaDeCabana(m.texto) || hablaDelDia(m.texto));
+  return tema && hablaDeCabana(tema.texto)
+    ? recuerdaLaCabana(
+        ultimo.texto ?? '',
+        recientes.some((m) => /\$\s?\d/.test(m.texto ?? '')),
+      )
     : 'Hola, ¿les podemos ayudar con algo más de su consulta? Escríbannos por aquí y lo vemos.';
 };

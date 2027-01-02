@@ -13,6 +13,7 @@ import { CorreoDelChat } from './correo/correo-del-chat.service';
 import { esFoto, type Documento } from './documento';
 import { resumenDe } from './meta/entrada';
 import { ErrorDeMeta, MetaClient } from './meta/meta.client';
+import { prometeQueOtroResponde } from './promete';
 
 export type { Documento } from './documento';
 
@@ -113,7 +114,12 @@ export class SalidaDelChat {
       }),
       pospuesta_hasta: null,
       escribe_en: null,
-      ...(user && { espera_equipo_en: null }),
+      // «Un ejecutivo la atiende» no es la respuesta: sigue pendiente (§104).
+      ...(user && {
+        espera_equipo_en: prometeQueOtroResponde(texto)
+          ? (conversacion.espera_equipo_en ?? new Date().toISOString())
+          : null,
+      }),
       // Responde una persona: el chat es suyo y BelIA deja de contestar.
       ...(user && conversacion.estado !== 'persona'
         ? { estado: 'persona' }
