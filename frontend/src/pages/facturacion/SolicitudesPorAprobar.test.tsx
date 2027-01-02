@@ -200,15 +200,11 @@ describe("las solicitudes de recepción (§9.45)", () => {
     abrir();
     await screen.findAllByRole("button", { name: "No emitir" });
     fireEvent.click(screen.getAllByRole("button", { name: "No emitir" })[1]);
-    // Sin elegir el porqué, todavía no se puede confirmar.
-    expect(screen.queryByRole("button", { name: /^Sí,/ })).toBeNull();
+    expect(api.rechazarSolicitud).not.toHaveBeenCalled();
     for (const m of ["Ya está facturado", "Está repetida", "Tiene un error"])
-      expect(screen.getByRole("radio", { name: m })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
-    expect(
-      screen.getByText("¿Rechazar? Recepción verá que estaba repetida."),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sí, rechazar" }));
+      expect(screen.getByRole("button", { name: m })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Está repetida" }));
+    // §9.93: tocar el motivo ya lo hace, sin otra pregunta.
     await waitFor(() =>
       expect(api.rechazarSolicitud).toHaveBeenCalledWith(1, "Está repetida"),
     );
@@ -220,11 +216,8 @@ describe("las solicitudes de recepción (§9.45)", () => {
       await screen.findByRole("checkbox", { name: "Marcar todas" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "No emitir (2)" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Está repetida" }));
-    expect(
-      screen.getByText("¿Rechazar 2? Recepción verá que estaban repetidas."),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sí, rechazar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Está repetida" }));
+    // §9.93: tocar el motivo ya lo hace, sin otra pregunta.
     await waitFor(() =>
       expect(vi.mocked(api.rechazarSolicitud).mock.calls).toEqual([
         [2, "Está repetida"],

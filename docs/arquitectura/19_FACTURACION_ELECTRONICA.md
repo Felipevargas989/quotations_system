@@ -5246,3 +5246,15 @@ casillas solo servían para emitir.
 
 **Dónde vive:** `NoEmitirVarias.tsx`, `NoEmitirLasCabanas`
 (`EmisionDeCabanas.tsx`) y `PreguntaDeNoEmitir` con `cuantas`.
+
+### 9.93 «No emitir» con un clic menos (1-1-2027; solo pantalla, sin migración)
+
+Felipe: *"sacar de la lista siempre, eso no hay que preguntarlo… no sé si
+tantos clics"*. En una solicitud de recepción eran tres: «No emitir», el
+motivo y «Sí, sacar». Ahora son dos: «No emitir» y el motivo, que ya lo hace.
+Vale para una fila y para todo lo marcado (§9.92). «Cancelar» cierra sin
+hacer nada, y cada motivo dice qué pasa al pasar el mouse.
+
+Eventos y las cabañas sin solicitud tienen un solo motivo y ya eran dos clics
+(«No emitir» y «Sí, sacar»): siguen igual. Si se marcó por error «Ya está
+facturado», vuelve con «✓ Emitir» desde «Emitidos» (§9.84).

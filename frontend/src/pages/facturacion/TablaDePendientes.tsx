@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import ConfirmInline from "../../components/ConfirmInline";
 import { CLASE_TABLA } from "./CajaDePendientes";
 import {
@@ -137,42 +137,19 @@ export function BotonNoEmitir({
   );
 }
 
-// Con varios motivos se está rechazando una solicitud de recepción, y cada
-// motivo termina distinto: la confirmación dice qué pasa (Felipe, 18-12-2026:
-// «¿cómo debería funcionar?»).
-const CONFIRMACION_DE_RECHAZO: Record<
-  MotivoDeNoEmitir,
-  { readonly pregunta: string; readonly si: string }
-> = {
-  "Ya está facturado": {
-    pregunta: "¿Sacar de la lista? Queda como nota de venta.",
-    si: "Sí, sacar",
-  },
-  "Está repetida": {
-    pregunta: "¿Rechazar? Recepción verá que estaba repetida.",
-    si: "Sí, rechazar",
-  },
-  "Tiene un error": {
-    pregunta: "¿Devolver a recepción para que la corrija?",
-    si: "Sí, devolver",
-  },
+/** Qué pasa con cada motivo, al pasar el mouse. */
+const QUE_PASA: Record<MotivoDeNoEmitir, string> = {
+  "Ya está facturado": "Sale de la lista y queda como nota de venta",
+  "Está repetida": "Se rechaza, y recepción ve que estaba repetida",
+  "Tiene un error": "Vuelve a recepción para que la corrija",
 };
 
-/** Lo mismo, de todo lo marcado (§9.92). */
-const CONFIRMACION_DE_VARIAS: Record<MotivoDeNoEmitir, (n: number) => string> =
-  {
-    "Ya está facturado": (n) =>
-      `¿Sacar ${n} de la lista? Quedan como notas de venta.`,
-    "Está repetida": (n) =>
-      `¿Rechazar ${n}? Recepción verá que estaban repetidas.`,
-    "Tiene un error": (n) => `¿Devolver ${n} a recepción para que las corrija?`,
-  };
-
 /**
- * La pregunta, en una línea bajo la fila. Con un solo motivo, una sola
- * pregunta: «¿Sacar de la lista porque ya está facturado?» Sí, sacar · No.
- * Con varios (una solicitud de recepción): «¿Por qué no se emite?», el
- * motivo y la confirmación de lo que pasa con ese motivo.
+ * La pregunta, en una línea bajo la fila. Con un solo motivo: «¿Sacar de la
+ * lista porque ya está facturado?» Sí, sacar · No. Con varios (una solicitud
+ * de recepción), tocar el motivo ya lo hace: elegirlo es la confirmación
+ * (§9.93; Felipe, 1-1-2027: *"sacar de la lista (…) no hay que
+ * preguntarlo"*).
  */
 export function PreguntaDeNoEmitir({
   motivos = MOTIVOS_DE_NO_EMITIR,
@@ -187,9 +164,6 @@ export function PreguntaDeNoEmitir({
   readonly onSi: (motivo: MotivoDeNoEmitir) => void;
   readonly onNo: () => void;
 }) {
-  const [motivo, setMotivo] = useState<MotivoDeNoEmitir | null>(
-    motivos.length === 1 ? motivos[0] : null,
-  );
   // Con un solo motivo, una sola pregunta (Felipe, 18-12-2026: «no
   // entiendo estas preguntas», cuando salían «¿Por qué?» y «¿No emitir?»
   // juntas y el único motivo parecía un botón).
@@ -216,50 +190,26 @@ export function PreguntaDeNoEmitir({
       <span className="font-medium text-gray-700">
         {cuantas > 1 ? "¿Por qué no se emiten?" : "¿Por qué no se emite?"}
       </span>
-      <span
-        role="radiogroup"
-        aria-label="Por qué no se emite"
-        className="inline-flex gap-1"
-      >
-        {motivos.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={motivo === m}
-            onClick={() => setMotivo(m)}
-            className={`whitespace-nowrap rounded-full border px-2.5 py-0.5 font-semibold ${
-              motivo === m
-                ? "border-blue-600 bg-blue-600 text-white"
-                : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            {m}
-          </button>
-        ))}
-      </span>
-      {motivo ? (
-        <ConfirmInline
-          question={
-            cuantas > 1
-              ? CONFIRMACION_DE_VARIAS[motivo](cuantas)
-              : CONFIRMACION_DE_RECHAZO[motivo].pregunta
-          }
-          yesLabel={CONFIRMACION_DE_RECHAZO[motivo].si}
-          tono="normal"
-          busy={ocupado}
-          onYes={() => onSi(motivo)}
-          onNo={onNo}
-        />
-      ) : (
+      {motivos.map((m) => (
         <button
+          key={m}
           type="button"
-          onClick={onNo}
-          className="rounded-lg bg-gray-100 px-2.5 py-1 font-semibold text-gray-600 hover:bg-gray-200"
+          title={QUE_PASA[m]}
+          disabled={ocupado}
+          onClick={() => onSi(m)}
+          className="whitespace-nowrap rounded-lg border border-blue-600 bg-white px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-600 hover:text-white disabled:opacity-50"
         >
-          No
+          {m}
         </button>
-      )}
+      ))}
+      <button
+        type="button"
+        disabled={ocupado}
+        onClick={onNo}
+        className="whitespace-nowrap rounded-lg bg-gray-100 px-2.5 py-1 font-semibold text-gray-600 hover:bg-gray-200 disabled:opacity-50"
+      >
+        Cancelar
+      </button>
     </div>
   );
 }
