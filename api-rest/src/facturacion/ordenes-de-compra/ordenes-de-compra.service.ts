@@ -9,7 +9,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { mensajeDe } from 'src/logging/mensaje-de-error';
 import { normalizarRut, revisarRut } from '../../people/utils/rut';
 import { esFechaDelArchivo, textoLimpio } from '../archivo/texto';
-import type { LineaDeLaOC } from './leer-orden-de-compra';
+import {
+  montosDeLaQueGuardoElNeto,
+  type LineaDeLaOC,
+} from './leer-orden-de-compra';
 import { LeerOrdenDeCompraService } from './leer-orden-de-compra.service';
 import {
   CrearOrdenDeCompraDto,
@@ -168,9 +171,22 @@ export class OrdenesDeCompraService {
     await Promise.all(
       sinLineas.map((o) => this.leerLasLineas(quotationId, companyId, o)),
     );
+    // §9.96: la leída antes con el neto como total se corrige sola.
+    const conElNeto = antes.flatMap((o) => {
+      const montos =
+        o.origen === 'pdf' && o.documento_id != null
+          ? montosDeLaQueGuardoElNeto(o)
+          : null;
+      return montos ? [{ id: o.id, montos }] : [];
+    });
+    await Promise.all(
+      conElNeto.map(({ id, montos }) =>
+        this.repo.editar(id, quotationId, companyId, montos),
+      ),
+    );
     return {
       ordenes:
-        nuevos.length || sinSuPdf.length || sinLineas.length
+        nuevos.length || sinSuPdf.length || sinLineas.length || conElNeto.length
           ? await this.repo.deCotizacion(quotationId, companyId)
           : antes,
       sinLeer: sinLeer.sort((a, b) => a.documento_id - b.documento_id),

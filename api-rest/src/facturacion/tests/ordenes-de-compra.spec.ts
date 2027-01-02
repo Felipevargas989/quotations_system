@@ -333,6 +333,50 @@ describe('Las OC salen de Documentos (doc 19 §9.20)', () => {
     expect(lector.leer).toHaveBeenCalledTimes(1);
   });
 
+  // La OC 3800039856 de FEPASA (#411), guardada el 2-1-2027 a las 12:59.
+  const DE_FEPASA = {
+    id: 26,
+    origen: 'pdf',
+    documento_id: 261,
+    neto: null,
+    iva: null,
+    total: 12713866,
+    lineas: [
+      {
+        descripcion: 'Día Fepasa Bío Bío',
+        cantidad: 1,
+        precio: 12713866,
+        con_iva: false,
+      },
+    ],
+  };
+
+  it('la OC leída con el neto como total se corrige sola, sin quitar el PDF (§9.96)', async () => {
+    const montos = { neto: 12713866, iva: 2415635, total: 15129501 };
+    const { service, repo, lector } = armar({ antes: [DE_FEPASA] });
+    const r = await service.deDocumentos('ev-481', 1, 'felipe');
+    expect(repo.editar).toHaveBeenCalledTimes(1);
+    expect(repo.editar).toHaveBeenCalledWith(26, 'ev-481', 1, montos);
+    expect(r.ordenes[0]).toMatchObject({ id: 26, ...montos });
+    expect(lector.leer).not.toHaveBeenCalled();
+    expect(repo.borrar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['ya corregida', { neto: 12713866, iva: 2415635, total: 15129501 }],
+    ['con su total de verdad', { total: 15129501 }],
+    [
+      'con precios con IVA',
+      { lineas: [{ ...DE_FEPASA.lineas[0], con_iva: true }] },
+    ],
+    ['sin líneas', { lineas: [] }],
+    ['escrita a mano', { origen: 'manual' }],
+  ])('la OC %s no se toca', async (_, cambios) => {
+    const { service, repo } = armar({ antes: [{ ...DE_FEPASA, ...cambios }] });
+    await service.deDocumentos('ev-481', 1, 'felipe');
+    expect(repo.editar).not.toHaveBeenCalled();
+  });
+
   it('la OC leída cuyo PDF se quitó de Documentos se va con él; la escrita a mano se queda', async () => {
     const { service, repo } = armar({
       pdfs: [],
