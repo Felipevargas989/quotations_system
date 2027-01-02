@@ -2,7 +2,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import { mockPinoLogger } from '../../testing/mocks';
 import { AUTOMATICA } from '../respuestas-automaticas';
 import { AtiendeSolaService } from '../sola/atiende-sola.service';
-import { MOTIVOS, SigueLaPersona } from '../sola/sigue-la-persona.service';
+import {
+  elCaso,
+  MOTIVOS,
+  SigueLaPersona,
+} from '../sola/sigue-la-persona.service';
 import { volvioTrasElSilencio } from '../sola/tras-el-silencio';
 import type { Canal, Conversacion, Mensaje } from '../tipos';
 
@@ -247,16 +251,34 @@ describe('lo que lee antes de retomarlo', () => {
     );
     return { uso, porQue: () => s.porQue(1, 7, VUELVE) };
   };
-  const dice = (caso: string | null) =>
+  const LIMPIO = {
+    reclamo: 'no_hubo',
+    deuda: 'no_hay',
+    es_empresa: false,
+    se_entiende: true,
+  };
+  const dice = (leyo: object | null) =>
     jest.fn().mockResolvedValue({
       usage: { input_tokens: 10, output_tokens: 2 },
-      parsed_output: caso && { caso },
+      parsed_output: leyo && { ...LIMPIO, ...leyo },
     });
 
   it('libre: Bela; lo demás dice por qué', async () => {
-    expect(await leer(dice('libre')).porQue()).toBeNull();
-    expect(await leer(dice('reclamo')).porQue()).toBe(MOTIVOS.reclamo);
-    expect(await leer(dice('le_debemos')).porQue()).toBe(MOTIVOS.le_debemos);
+    expect(await leer(dice({})).porQue()).toBeNull();
+    expect(await leer(dice({ reclamo: 'abierto' })).porQue()).toBe(
+      MOTIVOS.reclamo,
+    );
+  });
+
+  it.each([
+    [{ reclamo: 'cliente_conforme', deuda: 'cumplida' }, 'libre'],
+    [{ reclamo: 'abierto', es_empresa: true }, 'reclamo'],
+    [{ deuda: 'pendiente' }, 'le_debemos'],
+    [{ es_empresa: true }, 'empresa'],
+    [{ se_entiende: false }, 'duda'],
+    [{ reclamo: 'otra cosa' }, 'duda'],
+  ])('%j es %s', (leyo, caso) => {
+    expect(elCaso({ ...LIMPIO, ...leyo })).toBe(caso);
   });
 
   it('si la IA falla o no contesta, sigue la persona', async () => {
@@ -267,7 +289,7 @@ describe('lo que lee antes de retomarlo', () => {
   });
 
   it('lee las notas del equipo y anota lo que gastó', async () => {
-    const parse = dice('libre');
+    const parse = dice({});
     const x = leer(parse);
     await x.porQue();
     expect(JSON.stringify(parse.mock.calls[0])).toContain('Pide plata');

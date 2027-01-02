@@ -2923,7 +2923,9 @@ alguna pelea o algún reclamo»*.
 
 - **Se mira cuando el cliente escribe** (`volvioTrasElSilencio`), no con un reloj: a los chats quietos no
   les pasa nada y Bela no les escribe.
-- **Lo lee `SigueLaPersona`** con Haiku: las notas del equipo y los últimos 40 mensajes.
+- **Lo lee `SigueLaPersona`** con Sonnet: las notas del equipo y los últimos 40 mensajes. Contesta pregunta
+  por pregunta y decide el código (`elCaso`). Con Haiku y una sola etiqueta, en el ensayo tomó un reclamo
+  abierto. **Un reclamo solo se cierra si el cliente dijo que quedó conforme,** no porque le respondimos.
 - **Vale también para el que se cerró solo y se reabre,** si lo último se lo dijo una persona.
 - **Si lo retoma Bela,** queda sin encargado y con una nota que dice quién lo llevaba. Si sigue con la
   persona, entra a «Por atender» con la nota del porqué y no se revisa de nuevo con cada mensaje.
