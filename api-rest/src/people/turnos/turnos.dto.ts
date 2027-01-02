@@ -52,7 +52,8 @@ export class RespuestaDeTurnoDto {
   @IsString()
   firma: string;
 
-  /** «pendiente» es tocar «Cambiar»: la respuesta que tenía se borra. */
+  /** «pendiente» es tocar «Cambiar» en un «no puedo»: esa respuesta se
+   *  borra. Lo confirmado no se cambia desde el link (§27.3). */
   @IsIn(['si', 'no', 'pendiente'])
   respuesta: EstadoDelTurno;
 }

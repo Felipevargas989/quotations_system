@@ -2307,10 +2307,9 @@ día porque repetía lo que ya dice Planificación.
    desde Eventia, vuelve a `por_confirmar` (`trasElCambio`). Lo confirmado a
    mano por el equipo no se reabre. Y si cambió mientras la persona miraba,
    el motor no acepta la respuesta y le muestra lo nuevo.
-6. **«Cambiar» desconfirma de verdad** (Felipe, 12-12): la jornada vuelve a
-   `por_confirmar` y a faltar, también para el equipo. **Se puede hasta
-   responder todos**; después, escribe
-   por WhatsApp.
+6. **Lo confirmado no se cambia desde el link** (Felipe, 02-01-2027, §27.3;
+   reemplaza el «Cambiar» que desconfirmaba). «Cambiar» quedó solo para el
+   «no puedo», **hasta responder todos**; después, escribe por WhatsApp.
 7. **Un link por persona.** Mientras está vigente conserva el código y se
    alarga con los días nuevos; vencido, el próximo nace con otro. Cuánto dura
    lo dice el §27.1. Una persona bloqueada no puede abrirlo.
@@ -2414,6 +2413,26 @@ por confirmar aparecieran solamente cuando hay por confirmar.»*
 
 Pruebas: `confirmar-turnos.spec.ts`, `LinkDeConfirmacion.test.tsx` y
 `ConfirmacionesDePlanificacion.test.tsx`.
+
+### 27.3 Lo confirmado es firme (en producción desde el 02-01-2027; sin migración)
+
+**El pedido (Felipe, 02-01):** *«que cuando una persona confirme un turno no lo
+pueda desconfirmar».*
+
+1. **Desde el link no hay vuelta atrás.** El motor rechaza «no puedo» y
+   «Cambiar» sobre un turno confirmado (`TurnosService.responder`, 409), falten
+   otros por responder o no. Si viene junto con otras respuestas, no guarda
+   ninguna. Vale también para lo que confirmó el equipo por teléfono.
+2. **La página lo dice antes y después:** «Lo que confirmes ya no se puede
+   cambiar» sobre la lista, y en lo confirmado «¿Tienes un problema? Habla con
+   quien te citó», sin botón.
+3. **El equipo conserva todo**: desde Eventia saca a la persona, cambia el
+   turno o lo vuelve a `por_confirmar`. Reabierto, la persona responde de nuevo.
+4. **Si cambia el día, el horario o el monto**, sigue la regla 5: lo que ella
+   confirmó vuelve a «por confirmar» y puede responder sí o no.
+5. **El «no puedo» se puede cambiar** igual que antes: mientras le falte alguno.
+
+Pruebas: `confirmar-turnos.spec.ts` y `MisTurnosPage.test.tsx`.
 
 ## 28. LA HOJA DEL PLAN DEL DÍA CON EL FORMATO DE LA CASA (14-12-2026; sin migración)
 
