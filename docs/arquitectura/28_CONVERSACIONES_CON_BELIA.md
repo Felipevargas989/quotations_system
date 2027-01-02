@@ -2903,3 +2903,35 @@ teléfono y sus dispositivos. No hay otra vía documentada. Corrige el §10.1, q
   pero su contenido no queda registrado.
 
 Rama `feature/contestado-desde-meta`, sin migración.
+
+## 103. Bela retoma un chat tras 24 horas de silencio (2-1-2027)
+
+Un chat que llevaba una persona seguía siendo suyo hasta que se cerraba solo, a las 48 horas (§51). Entre
+medio nadie contestaba de noche: el 30-12 a las 21:16 una clienta quiso reservar dos cabañas y esperó casi
+12 horas. Y al revés, un reclamo que se cerraba solo se reabría con Bela. Felipe: *«después de 24 horas sin
+interacción, debería volver a retomar automáticamente… excepto en los casos donde haya alguna disputa o
+alguna pelea o algún reclamo»*.
+
+| El cliente vuelve a escribir | Quién contesta |
+|---|---|
+| 24 horas o más después de lo último nuestro, y no queda nada abierto | Bela |
+| Hay un reclamo, una pelea, una devolución o un cobro en disputa sin resolver | La persona, sin plazo |
+| Quedamos de responderle algo, o es una empresa | La persona |
+| La IA no lo tiene claro, o falla | La persona |
+| Su mensaje anterior quedó sin contestar, o el chat está en «Por atender» | La persona: se lo debemos |
+| Antes de las 24 horas | La persona |
+
+- **Se mira cuando el cliente escribe** (`volvioTrasElSilencio`), no con un reloj: a los chats quietos no
+  les pasa nada y Bela no les escribe.
+- **Lo lee `SigueLaPersona`** con Sonnet: las notas del equipo y los últimos 40 mensajes. Contesta pregunta
+  por pregunta y decide el código (`elCaso`). Con Haiku y una sola etiqueta, en el ensayo tomó un reclamo
+  abierto. **Un reclamo solo se cierra si el cliente dijo que quedó conforme,** no porque le respondimos.
+  El chat va con una línea que marca dónde volvió: sin ella contaba la pregunta nueva como algo pendiente.
+- **Vale también para el que se cerró solo y se reabre,** si lo último se lo dijo una persona.
+- **Si lo retoma Bela,** queda sin encargado y con una nota que dice quién lo llevaba. Si sigue con la
+  persona, entra a «Por atender» con la nota del porqué y no se revisa de nuevo con cada mensaje.
+- Si alguien lo toma o le contesta mientras se lee, no se toca.
+- «Que siga Bela» sirve igual que antes para devolvérselo a mano.
+- Solo WhatsApp, Instagram y Messenger, donde Bela contesta sola. Por correo no cambia nada (§78).
+
+Rama `feature/bela-retoma-24h`, sin migración.

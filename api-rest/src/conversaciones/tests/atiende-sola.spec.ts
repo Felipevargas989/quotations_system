@@ -161,6 +161,7 @@ const armar = (
     encargado as never,
     mockPinoLogger() as never,
     {} as never,
+    {} as never,
   );
   servicio.conectar(enviar);
   const notas = () =>
