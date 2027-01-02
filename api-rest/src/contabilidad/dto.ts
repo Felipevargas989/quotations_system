@@ -38,13 +38,22 @@ export class MesDePagoDto {
 /** Lo más que se lee de una vez: alcanza para descargar un año entero. */
 const TOPE_DE_LIBROS = 50_000;
 
-export class LibroDiarioDto {
+/** De un mes a otro, los dos enteros. */
+class MesesDto {
   @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)
   desde: string;
 
   @Matches(/^20\d{2}-(0[1-9]|1[0-2])$/)
   hasta: string;
+}
 
+export class Balance8Dto extends MesesDto {
+  /** «no» deja fuera las provisiones (los asientos de devengo). */
+  @IsIn(['si', 'no'])
+  provisiones: 'si' | 'no';
+}
+
+export class LibroDiarioDto extends MesesDto {
   /** Un RUT, un nombre, el número del asiento o de la factura. */
   @IsOptional()
   @IsString()

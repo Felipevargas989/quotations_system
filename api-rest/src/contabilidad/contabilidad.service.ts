@@ -5,7 +5,12 @@ import {
 } from '@nestjs/common';
 import { ContabilidadRepository } from './contabilidad.repository';
 import type { CuentasDeHoy } from './cuentas';
-import type { DetalleDto, LibroDiarioDto, LibroMayorDto } from './dto';
+import type {
+  Balance8Dto,
+  DetalleDto,
+  LibroDiarioDto,
+  LibroMayorDto,
+} from './dto';
 import { ForecastService } from './forecast.service';
 import { limpiarBusqueda, type PedidoDeLibro } from './libros';
 import { armarPanel, type Panel } from './panel';
@@ -15,18 +20,20 @@ import { RepartoService } from './reparto.service';
  *  movimientos del banco sin asiento y lo que viene. */
 type ArchivoDeLibros = { cuentas?: unknown; asientos?: unknown };
 
-/** De meses enteros a fechas, con lo buscado ya limpio. */
-const pedidoDe = (q: LibroDiarioDto): PedidoDeLibro => {
+/** De meses enteros a fechas: el primer día de uno y el último del otro. */
+const fechasDe = (q: { desde: string; hasta: string }) => {
   const [anio, mes] = q.hasta.split('-').map(Number);
   const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
-  return {
-    desde: `${q.desde}-01`,
-    hasta: `${q.hasta}-${ultimo}`,
-    busca: limpiarBusqueda(q.busca),
-    limite: q.limite,
-    salto: q.salto,
-  };
+  return { desde: `${q.desde}-01`, hasta: `${q.hasta}-${ultimo}` };
 };
+
+/** Lo mismo, con lo buscado ya limpio. */
+const pedidoDe = (q: LibroDiarioDto): PedidoDeLibro => ({
+  ...fechasDe(q),
+  busca: limpiarBusqueda(q.busca),
+  limite: q.limite,
+  salto: q.salto,
+});
 
 @Injectable()
 export class ContabilidadService {
@@ -68,6 +75,11 @@ export class ContabilidadService {
 
   diario(companyId: number, q: LibroDiarioDto) {
     return this.repo.diario(companyId, pedidoDe(q));
+  }
+
+  balance8(companyId: number, q: Balance8Dto) {
+    const { desde, hasta } = fechasDe(q);
+    return this.repo.balance8(companyId, desde, hasta, q.provisiones === 'si');
   }
 
   async asiento(companyId: number, id: string) {

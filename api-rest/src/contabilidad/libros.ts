@@ -34,6 +34,19 @@ export type LibroDiario = {
   asientos: AsientoCompleto[];
 };
 
+/** Lo movido en cada cuenta; las ocho columnas las arma la pantalla. */
+export type Balance8 = {
+  cuentas: {
+    codigo: string;
+    nombre: string;
+    clase: string;
+    debe: number;
+    haber: number;
+  }[];
+  banco: number;
+  contable: number;
+};
+
 export type PedidoDeLibro = {
   desde: string;
   hasta: string;

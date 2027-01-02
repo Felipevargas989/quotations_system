@@ -17,7 +17,13 @@ import { Permiso } from 'src/auth/permiso.decorator';
 import { ADMIN_ONLY, Roles } from 'src/auth/roles.decorator';
 import type { User } from 'src/users/entities/user.entity';
 import { ContabilidadService } from './contabilidad.service';
-import { DetalleDto, LibroDiarioDto, LibroMayorDto, MesDePagoDto } from './dto';
+import {
+  Balance8Dto,
+  DetalleDto,
+  LibroDiarioDto,
+  LibroMayorDto,
+  MesDePagoDto,
+} from './dto';
 
 const MAX_BYTES_LIBROS = 20 * 1024 * 1024;
 
@@ -57,6 +63,12 @@ export class ContabilidadController {
   @Get('diario')
   diario(@CurrentUser() user: User, @Query() q: LibroDiarioDto) {
     return this.service.diario(user.company_id, q);
+  }
+
+  /** Lo que se movió en cada cuenta (doc 29 §3.7). */
+  @Get('balance8')
+  balance8(@CurrentUser() user: User, @Query() q: Balance8Dto) {
+    return this.service.balance8(user.company_id, q);
   }
 
   @Get('asientos/:id')

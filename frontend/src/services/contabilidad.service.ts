@@ -169,3 +169,25 @@ export const getLibroDiario = (pedido: PedidoDeLibro): Promise<LibroDiario> =>
 
 export const getAsiento = (id: string): Promise<AsientoCompleto> =>
   apiRequest(`${API_ROUTES.CONTABILIDAD}/asientos/${id}`, "GET");
+
+export type CuentaMovida = {
+  codigo: string;
+  nombre: string;
+  clase: string;
+  debe: number;
+  haber: number;
+};
+/** El Balance de 8 Columnas (doc 29 §3.7): lo movido en cada cuenta. */
+export type Balance8 = {
+  cuentas: CuentaMovida[];
+  /** El saldo de los bancos, con y sin lo que falta anotar. */
+  banco: number;
+  contable: number;
+};
+
+export const getBalance8 = (pedido: {
+  desde: string;
+  hasta: string;
+  provisiones: "si" | "no";
+}): Promise<Balance8> =>
+  apiRequest(`${API_ROUTES.CONTABILIDAD}/balance8`, "GET", undefined, pedido);

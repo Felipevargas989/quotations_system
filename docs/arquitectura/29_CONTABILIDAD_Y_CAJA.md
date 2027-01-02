@@ -112,7 +112,16 @@ Felipe, al rechazar una pantalla de cierre inventada: *"lo que te pedí fue que 
 - **«Descargar»** baja a Excel el período entero, no la página.
 - **No está de Clay**: el selector tributario o financiero (solo se cargan los libros financieros), el mayor para análisis y los centros de costo.
 
-El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas; Cierre y Apertura por mes; asiento de apertura 2027 y Plan de Cuentas.
+El orden que sigue, cada uno probado por Felipe antes del siguiente: Balance de 8 Columnas (§3.7); Cierre y Apertura por mes; asiento de apertura 2027 y Plan de Cuentas.
+
+### 3.7 Balance de 8 Columnas (02-01-2027, migración 293)
+
+El de Clay, en su pestaña: sumas (débito y crédito), saldos (deudor y acreedor), inventario (activo y pasivo) y resultado (pérdida y ganancia). Cada cuenta lleva a su Libro Mayor, y «Descargar» lo baja a Excel.
+
+- **Suma solo lo del período** elegido arriba, igual que Clay. Un año nuevo parte de cero hasta que tenga su asiento de apertura, y el saldo que el banco traía al partir 2026 tampoco está: por eso el saldo de Santander aquí es menor que el del Balance. Arriba se muestran el saldo en el banco y el contable, que sí lo traen.
+- **«Con provisiones»**: prendido suma los asientos de devengo (hoy, las vacaciones), como el Resultado. Apagado, da lo mismo que Clay.
+- **El resultado del período** cierra la tabla: los cuatro pares terminan iguales. Si no, la pantalla avisa.
+- La cuenta está en `frontend/src/pages/contabilidad/balance8.ts`, función pura con sus pruebas.
 
 ## 4. Lo que el balance todavía no trae
 

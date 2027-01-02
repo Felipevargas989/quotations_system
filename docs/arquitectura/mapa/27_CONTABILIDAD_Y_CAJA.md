@@ -11,6 +11,7 @@ Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-1
 | `frontend/src/pages/contabilidad/mesesYMontos.ts` | Estado del mes y detalle por nombre (con pruebas) |
 | `frontend/src/pages/contabilidad/periodos.ts` y `SelectorDePeriodo.tsx` | Qué período se mira, sus flechas y cómo se juntan los meses en trimestres o años (con pruebas; doc 29 §3.3) |
 | `frontend/src/pages/contabilidad/LibroMayor.tsx`, `LibroDiario.tsx`, `PiezasDeLibro.tsx`, `libros.ts` y `useBusca.ts` | El Libro Mayor y el Libro Diario, el asiento abierto y el Excel (doc 29 §3.6; `libros.ts`, con pruebas) |
+| `frontend/src/pages/contabilidad/BalanceDe8Columnas.tsx` y `balance8.ts` | El Balance de 8 Columnas (doc 29 §3.7; `balance8.ts`, con pruebas) |
 | `api-rest/src/contabilidad/libros.ts` | Limpia lo que se busca en los libros (con pruebas) |
 | `api-rest/src/contabilidad/panel.ts` | Arma las tres tablas, sin base (con pruebas) |
 | `api-rest/src/contabilidad/forecast.ts` | El forecast, sin base (con pruebas); reglas en el doc 29 §3.1 |
@@ -36,6 +37,7 @@ Estado: verificado contra el código el 02-01-2027 (en producción desde el 28-1
 | `GET /contabilidad/cuentas` | permiso `contabilidad` | El plan de cuentas, para elegir una en el Mayor |
 | `GET /contabilidad/mayor` | permiso `contabilidad` | Los movimientos de una cuenta con su saldo (`cuenta`, `desde`, `hasta`, `busca`, `limite`, `salto`) |
 | `GET /contabilidad/diario` | permiso `contabilidad` | Los asientos en orden de fecha (`desde`, `hasta`, `busca`, `limite`, `salto`) |
+| `GET /contabilidad/balance8` | permiso `contabilidad` | Lo movido en cada cuenta (`desde`, `hasta`, `provisiones`: `si` o `no`) y el saldo de los bancos |
 | `GET /contabilidad/asientos/:id` | permiso `contabilidad` | Un asiento entero |
 | `POST /contabilidad/libros` | permiso `contabilidad` | Reemplaza los libros de Clay con un archivo |
 | `GET /banco` | permiso `contabilidad` | Los saldos y lo que falta cruzar, con su propuesta |
@@ -62,6 +64,8 @@ Lo que se cruza solo (doc 29 §8.7): `banco/automatico.ts` decide (función pura
 Migración 290 (solo laboratorio): `impuestos_meses`, lo que se necesita para calcular cada F29. El resultado no se guarda.
 
 Migración 292 (solo funciones): `contabilidad_mayor`, `contabilidad_diario`, `contabilidad_asiento` y `contabilidad_calza` (lo que se busca).
+
+Migración 293 (solo una función): `contabilidad_balance8`.
 
 ## 4. Zonas de riesgo
 

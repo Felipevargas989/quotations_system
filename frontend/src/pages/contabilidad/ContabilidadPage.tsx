@@ -10,6 +10,7 @@ import {
   type PanelDeContabilidad,
 } from "../../services/contabilidad.service";
 import { humanizeApiError } from "../../utils/apiErrors";
+import BalanceDe8Columnas from "./BalanceDe8Columnas";
 import GraficoDeCaja from "./GraficoDeCaja";
 import LibroDiario from "./LibroDiario";
 import LibroMayor from "./LibroMayor";
@@ -35,13 +36,15 @@ const PESTANAS = [
   { id: "resultado", nombre: "Resultado" },
   { id: "caja", nombre: "Flujo de caja" },
   { id: "balance", nombre: "Balance" },
+  { id: "balance8", nombre: "Balance 8 Columnas" },
   { id: "mayor", nombre: "Libro Mayor" },
   { id: "diario", nombre: "Libro Diario" },
 ] as const;
 type Pestana = (typeof PESTANAS)[number]["id"];
 /** Las que van por mes; los libros van movimiento a movimiento. */
-type PorMes = Exclude<Pestana, "mayor" | "diario">;
-const vaPorMes = (p: Pestana): p is PorMes => p !== "mayor" && p !== "diario";
+type PorMes = Exclude<Pestana, "balance8" | "mayor" | "diario">;
+const vaPorMes = (p: Pestana): p is PorMes =>
+  !["balance8", "mayor", "diario"].includes(p);
 
 /** Desde aquí se avisa que los libros están atrasados. */
 const DIAS_DE_LIBROS = 7;
@@ -61,6 +64,8 @@ const EXPLICA: Record<Pestana, string> = {
   caja: "La plata del banco, con IVA. Cada evento se cobra 30 días después de hacerse, descontando lo ya abonado.",
   balance:
     "Lo que hay y lo que se debe al cierre de cada mes. El resultado del año va dentro del patrimonio.",
+  balance8:
+    "Lo que se movió en cada cuenta en el período elegido arriba. Toca una cuenta para ir a su Libro Mayor.",
   mayor:
     "Los movimientos de una cuenta en el período elegido arriba. Toca el número para abrir el asiento. Un saldo en menos es lo que se debe o lo vendido.",
   diario:
@@ -440,6 +445,9 @@ function Contenido({ panel }: { readonly panel: PanelDeContabilidad }) {
               )}
             </div>
           </div>
+        )}
+        {pestana === "balance8" && (
+          <BalanceDe8Columnas periodo={periodo} onCuenta={irAlMayor} />
         )}
         {pestana === "mayor" && (
           <LibroMayor

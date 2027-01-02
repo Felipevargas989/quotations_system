@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { SupabaseService } from 'src/supabase/supabase.service';
 import type {
   AsientoCompleto,
+  Balance8,
   LibroDiario,
   LibroMayor,
   PedidoDeLibro,
@@ -94,6 +95,25 @@ export class ContabilidadRepository {
     );
     if (error) throw this.falla('leer el Libro Diario', error);
     return data as LibroDiario;
+  }
+
+  async balance8(
+    companyId: number,
+    desde: string,
+    hasta: string,
+    provisiones: boolean,
+  ): Promise<Balance8> {
+    const { data, error } = await this.supabase.client.rpc(
+      'contabilidad_balance8',
+      {
+        p_company: companyId,
+        p_desde: desde,
+        p_hasta: hasta,
+        p_provisiones: provisiones,
+      },
+    );
+    if (error) throw this.falla('leer el Balance de 8 Columnas', error);
+    return data as Balance8;
   }
 
   async asiento(

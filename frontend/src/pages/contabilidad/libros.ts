@@ -49,7 +49,7 @@ export const queSeVe = (pagina: number, total: number): string => {
   return total ? `${n(desde)} a ${n(hasta)} de ${n(total)}` : "0";
 };
 
-type Celda = string | number | null;
+export type Celda = string | number | null;
 
 export const mayorEnExcel = (m: LibroMayor): Celda[][] => [
   [`${m.cuenta.codigo} ${m.cuenta.nombre}`],
