@@ -1157,8 +1157,8 @@ Esto reemplaza el «siempre desde contacto@» del 28-11 (§20) para esos dos.
 - La tarjeta dice «Desde» en negrita, «· queda como borrador» en ámbar, el
   aviso y el botón «Sí, dejar el borrador». «Enviar todas» envía las de los
   compartidos y deja como borrador las de los personales.
-- La IA escribe con la voz del buzón (felipe@ en primera persona; los
-  compartidos en plural). Las firmas de reservas@ y recepcion@ se copiaron de
+- La IA escribe siempre como Valle del Sol, en plural, también en felipe@
+  (desde el 02-01-2027, doc 18 §14). Las firmas de reservas@ y recepcion@ se copiaron de
   «Borradores de correo/herramientas/firmas» (`firma-de-reservas.ts`,
   `firma-de-recepcion.ts`; desde el §25, una sola: `firma-del-complejo.ts`).
 - El seguimiento que queda como borrador se registra como los del botón: al

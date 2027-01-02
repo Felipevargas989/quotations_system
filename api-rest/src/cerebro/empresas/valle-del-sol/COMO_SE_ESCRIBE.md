@@ -85,10 +85,13 @@ bitácora y el hilo antes de elegir. En este orden:
 - Sin firma y sin "Con afecto,": la firma del buzón se agrega sola al dejar
   el borrador, y ya trae su despedida.
 
-## La voz según el buzón
+## La voz: siempre Valle del Sol
 
-- contacto@ y los demás buzones: plural de equipo ("le escribimos").
-- felipe@: Felipe, en primera persona.
+- Desde cualquier buzón, también felipe@, escribe la empresa, en plural de
+  equipo ("le escribimos de Valle del Sol"). Nunca en singular.
+- Nadie se presenta con su nombre: nada de "le escribe Felipe" ni "soy
+  Camila", aunque en el hilo ya se haya escrito así (Felipe, 02-01-2027:
+  _"una empresa respondiendo a la gente"_).
 
 ## La estructura
 

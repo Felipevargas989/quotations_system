@@ -182,7 +182,7 @@ export default function NegocioPage() {
   const telefonoWsp = contacto.phone.replace(/\D/g, "");
   const wspHref = telefonoWsp
     ? `https://wa.me/${telefonoWsp.length === 9 ? "56" + telefonoWsp : telefonoWsp}?text=${encodeURIComponent(
-        `Hola ${contacto.name.split(" ")[0] || ""}, te escribo de ${company?.name || "Eventia"} por la cotización N°${fila?.quotation_number ?? ""}. ¿Conversamos?`,
+        `Hola ${contacto.name.split(" ")[0] || ""}, te escribimos de ${company?.name || "Eventia"} por la cotización N°${fila?.quotation_number ?? ""}. ¿Conversamos?`,
       )}`
     : null;
   // El botón de Outlook vivió aquí hasta el 05-09-2026: con "Enviar
