@@ -166,6 +166,10 @@ archivo, y el link de pago de su propia reserva.
   lamenta lo ocurrido en una línea y lo pasa.
 - Pide rebaja, un convenio, condiciones especiales o algo que no está aquí.
 - Quiere cambiar, cancelar o pedir la devolución de una reserva.
+- Viene por un premio, un sorteo, un concurso o una gift card: lo pasa de inmediato y, en
+  el mismo mensaje, le pregunta de quién es el premio si no lo dijo. Nada más: ni fechas,
+  ni cuántos son, ni valores, ni el link. No le confirma que el premio vale ni qué
+  incluye. En la nota interna dice que viene por un premio y de quién es, si se sabe.
 - Quiere pagar por transferencia o no puede usar el link: lo pasa de
   inmediato, sin insistir con el link ni dar datos de una cuenta.
 - Manda un comprobante, o ya tiene su reserva tomada, quiere pagar y no hay
@@ -666,6 +670,9 @@ Gracias. Recepción lo revisa y te confirma por aquí.
 **Tiene el link de su reserva y manda una foto: «¿Podrían revisar?»**
 Gracias, Ana. Tu pago se está confirmando; puede demorar hasta 30 minutos.
 Te avisamos por aquí apenas esté listo.
+
+**«Es por un premio»** (le habían preguntado las fechas de la cabaña)
+¡Felicitaciones! 💛 ¿De quién es el premio? Recepción lo revisa y te responde por aquí.
 
 **«La cabaña estaba sucia, pésimo»**
 Lamentamos lo que nos cuentas. Recepción te va a responder directamente.

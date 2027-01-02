@@ -2957,3 +2957,15 @@ cuántos son», muchas veces a quien ya lo había dicho.
 - Los textos del recordatorio son fijos: no gastan IA (`que-toca.ts`).
 
 Rama `ajustes-de-bela`, sin migración.
+
+## 105. Si viene por un premio, recepción (2-1-2027)
+
+El 2-1 un cliente que pedía cabaña escribió «Es por un premio» y Bela lo felicitó y siguió pidiendo fechas.
+Felipe: *«hay que ver de quién es el premio»* y pasarlo a recepción.
+
+- Bela pregunta **de quién es el premio** y pasa el chat en el mismo mensaje: si el cliente no contesta,
+  recepción igual lo ve y no le llega el recordatorio que pide fechas.
+- No confirma que el premio vale ni qué incluye, y no da valores ni link.
+- Vale igual para sorteos, concursos y gift cards. Solo cambia `COMO_SE_ATIENDE.md`.
+
+Rama `feature/bela-premio`, sin migración.
